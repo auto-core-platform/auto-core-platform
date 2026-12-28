@@ -154,6 +154,8 @@ export function salesOrderAmountDue(
   let requested = 0
   for (const payment of payments) {
     if (payment.status === 'CANCELLED') continue
+    // Already taken off an earlier invoice: it does not pay for what is billed next.
+    if (payment.status === 'DEDUCTED' && outstanding === 'none') continue
     // A settled down payment counts in full, also when a small rest was written off.
     const received = Number(payment.status === 'OPEN' ? (payment.paid ?? 0) : payment.gross)
     paid += received

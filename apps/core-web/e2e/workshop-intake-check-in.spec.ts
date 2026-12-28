@@ -83,7 +83,7 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
     await testInfo.attach('aut-1952-check-in-later-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.goto(`/workshop/orders/${ORDER_ID}`)
-    await expect(page.getByTestId('order-check-in-open')).toHaveText(DE_WORKSHOP.orderHeader.checkInOpen)
+    await expect(page.getByTestId('order-check-in-open')).toHaveText(DE_WORKSHOP.orderPage.notice.checkIn)
     expect(errors).toEqual([])
     await testInfo.attach('aut-1952-order-check-in-open-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })

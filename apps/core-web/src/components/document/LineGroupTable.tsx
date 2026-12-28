@@ -1,14 +1,15 @@
-import { useId, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
+import { isRepeatedClick } from './line-group-click'
 
 /** Where a column goes on the stacked card of a narrow container. */
 export type LineGroupMobileArea = 'title' | 'amount' | 'badge' | 'meta'
 
 export interface LineGroupRowState {
   expanded: boolean
-  /** Toggles the detail of this row. */
+  /** Toggles the detail of this row; its button carries `data-row-toggle`. */
   toggle: () => void
   /** Id of the detail region, for `aria-controls`. */
   detailId: string
@@ -52,21 +53,24 @@ function toggleFromRowClick(event: MouseEvent<HTMLTableRowElement>, toggle: () =
   // Clicks from portals (select lists, menus, dialogs) bubble through React but are not inside the row.
   if (!target || !event.currentTarget.contains(target)) return
   if (target.closest(ROW_CLICK_IGNORE)) return
-  if (window.getSelection()?.toString()) return
+  // Text of this row is being selected; a selection elsewhere on the page does not matter.
+  const selection = window.getSelection()
+  if (selection?.toString() && event.currentTarget.contains(selection.anchorNode)) return
   toggle()
 }
 
 const AREA_CLASS: Record<LineGroupMobileArea, string> = {
-  title: 'col-start-1 row-start-1',
-  amount: 'col-start-2 row-start-1 text-right',
-  badge: 'col-span-2',
-  meta: 'col-span-2 text-xs text-muted-foreground',
+  title: 'flex-1',
+  amount: 'shrink-0 text-right',
+  badge: 'order-2',
+  // A dash (`data-nothing`) keeps its place in the table and disappears on the card.
+  meta: 'order-2 has-[[data-nothing]]:hidden @min-[44rem]/lines:has-[[data-nothing]]:table-cell text-xs text-muted-foreground @min-[44rem]/lines:text-sm @min-[44rem]/lines:text-foreground',
 }
 
 /**
  * Rows of one document group (e.g. the tasks of a work order) as a table with expandable detail. One DOM for both
- * layouts: from 32rem of container width it is a real table with a header row, below it each row group becomes a
- * stacked card (title and amount on top, then the badge and the meta lines with their column label). No horizontal
+ * layouts: from 44rem of container width it is a real table with a header row, below it each row group becomes a
+ * stacked card (title and amount on top, then one line with the badge and the other values). No horizontal
  * scroll on phones. Generic over the row type; all text comes from the caller.
  */
 export function LineGroupTable<Row>({
@@ -82,21 +86,31 @@ export function LineGroupTable<Row>({
   className,
 }: LineGroupTableProps<Row>) {
   const baseId = useId()
+  const changedAt = useRef(0)
+  useLayoutEffect(() => {
+    changedAt.current = performance.now()
+  }, [expandedRowId])
+  /** A click repeated before the row was seen open must not close it; the other controls of the row keep theirs. */
+  const dropRepeatedClick = (event: MouseEvent<HTMLTableRowElement>) => {
+    const control = (event.target as Element).closest(ROW_CLICK_IGNORE)
+    if (control && !control.hasAttribute('data-row-toggle')) return
+    if (isRepeatedClick(event, changedAt.current)) event.stopPropagation()
+  }
   if (rows.length === 0) return <>{emptyState ?? null}</>
   return (
     <div className={cn('@container/lines min-w-0', className)} data-testid="line-group-table">
       <table
         aria-label={label}
-        className="block w-full text-sm @min-[32rem]/lines:table @min-[32rem]/lines:table-fixed"
+        className="block w-full text-sm @min-[44rem]/lines:table @min-[44rem]/lines:table-fixed"
       >
-        <TableHeader className="sr-only @min-[32rem]/lines:not-sr-only @min-[32rem]/lines:table-header-group">
-          <TableRow className="hover:bg-transparent">
+        <TableHeader className="sr-only @min-[44rem]/lines:not-sr-only @min-[44rem]/lines:table-header-group">
+          <TableRow className="bg-transparent hover:bg-transparent [&>th]:bg-muted/60">
             {columns.map((column, index) => (
               <TableHead
                 key={column.id}
                 scope="col"
                 className={cn(
-                  'h-9 px-3 text-xs font-medium',
+                  'h-9 px-2 text-xs font-medium first:rounded-tl-xl first:pl-3 last:rounded-tr-xl last:pr-3',
                   column.align === 'end' && 'text-right',
                   index > 0 && column.className,
                 )}
@@ -122,16 +136,19 @@ export function LineGroupTable<Row>({
               key={id}
               {...rowProps}
               className={cn(
-                'mb-2 block rounded-lg border transition-colors hover:bg-accent focus:outline-none',
-                '@min-[32rem]/lines:mb-0 @min-[32rem]/lines:table-row-group @min-[32rem]/lines:rounded-none @min-[32rem]/lines:border-0 @min-[32rem]/lines:border-t',
+                'block border-t transition-colors first-of-type:border-t-0 focus:outline-none',
+                expanded ? 'bg-muted/15' : 'hover:bg-accent',
+                '@min-[44rem]/lines:table-row-group',
                 rowClass,
               )}
             >
               {/* A click anywhere on the summary row toggles it (large pointer target); the keyboard uses the toggle button in the cell. */}
               <TableRow
+                onClickCapture={expandable ? dropRepeatedClick : undefined}
                 onClick={expandable ? (event) => toggleFromRowClick(event, state.toggle) : undefined}
                 className={cn(
-                  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-0 px-3 py-2.5 hover:bg-transparent @min-[32rem]/lines:table-row @min-[32rem]/lines:p-0',
+                  // The empty box breaks the line of the card after title and amount.
+                  'flex flex-wrap items-center gap-x-3 gap-y-1 border-0 px-3 py-2 after:order-1 after:h-0 after:basis-full after:content-[""] hover:bg-transparent @min-[44rem]/lines:table-row @min-[44rem]/lines:p-0 @min-[44rem]/lines:after:content-none',
                   expandable && 'cursor-pointer',
                 )}
               >
@@ -142,11 +159,11 @@ export function LineGroupTable<Row>({
                       key={column.id}
                       data-label={column.header}
                       className={cn(
-                        'block min-w-0 p-0 @min-[32rem]/lines:table-cell @min-[32rem]/lines:px-3 @min-[32rem]/lines:py-2.5',
+                        'block min-w-0 p-0 @min-[44rem]/lines:table-cell @min-[44rem]/lines:px-2 @min-[44rem]/lines:py-1.5 @min-[44rem]/lines:first:pl-3 @min-[44rem]/lines:last:pr-3',
                         AREA_CLASS[area],
                         area === 'meta' &&
-                          'before:mr-1 before:content-[attr(data-label)_":"] @min-[32rem]/lines:before:content-none',
-                        column.align === 'end' && '@min-[32rem]/lines:text-right',
+                          'before:mr-1 before:content-[attr(data-label)_":"] @min-[44rem]/lines:before:content-none',
+                        column.align === 'end' && '@min-[44rem]/lines:text-right',
                       )}
                     >
                       {column.cell(row, state)}
@@ -155,12 +172,12 @@ export function LineGroupTable<Row>({
                 })}
               </TableRow>
               {expanded && renderDetail ? (
-                <TableRow role="presentation" className="block border-0 hover:bg-transparent @min-[32rem]/lines:table-row">
+                <TableRow role="presentation" className="block border-0 hover:bg-transparent @min-[44rem]/lines:table-row">
                   <TableCell
                     role="presentation"
                     id={detailId}
                     colSpan={columns.length}
-                    className="block p-0 @min-[32rem]/lines:table-cell"
+                    className="block p-0 @min-[44rem]/lines:table-cell"
                   >
                     {renderDetail(row)}
                   </TableCell>

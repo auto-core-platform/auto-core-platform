@@ -1,0 +1,499 @@
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
+import { motion } from 'framer-motion'
+import { Package, Receipt, SlidersHorizontal, Trash2, Wrench } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { useUndoIssueWorkshopPartLine } from '@/api/workshop-part-lines'
+import type { WorkshopLineItemType } from '@/api/types'
+import { DocumentMoreMenu, type MenuEntry } from '@/components/document/DocumentMoreMenu'
+import {
+  CardLabel,
+  LINE_MENU_TRIGGER,
+  LINE_NUMBER,
+  LINE_NUMBER_INSET,
+  LINE_ROW,
+  LINE_TEXT,
+  LineUnit,
+} from '@/components/document/document-line-layout'
+import { SIDE_ACTION } from '@/components/document/SideCardHeader'
+import { PriceNote } from '@/components/parts/PriceNote'
+import { ReplacedPartNote } from '@/components/ReplacedPartNote'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
+import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
+import { PartBlockerList, PartStepButton } from '@/features/workshop/components/PartBlockerList'
+import { UndoIssueBinDialog } from '@/features/workshop/components/UndoIssueBinDialog'
+import { partBlockerAction, partBlockerLabel } from '@/features/workshop/part-blockers'
+import { runUndoIssue } from '@/features/workshop/run-part-line-action'
+import { formatNumber } from '@/lib/format'
+import { useUnitLabel } from '@/lib/inventory-unit'
+import { stripLeadingNoBrand } from '@/lib/part-line-text'
+import { cn, formatCurrency } from '@/lib/utils'
+import { CoreLineControls } from './CoreLineControls'
+import { DeductionLineDetails } from './DeductionLineDetails'
+import { laborStandardHours } from './labor-resolution'
+import { LaborTimeSourceBadge } from './LaborTimeChoice'
+import type { LineDiscountPatch } from './line-discount'
+import { LineDiscountField } from './LineDiscountField'
+import { LineNumberInput } from './LineNumberInput'
+import { hasNoPrice, LinePriceHint } from './LinePriceHint'
+import { LineVatField, type LineVat } from './LineVatField'
+import { RequestedTextNote } from './RequestedTextNote'
+import { StandardFeeAutoBadge } from './standard-fee-lines'
+import { formatLineNumberTwoDecimals } from './line-number-input'
+import { taskLineNet } from './task-line-item-edits'
+import type { TaskLineItem } from './TaskLineItemEditor'
+import type { useLineItemFieldError } from './useLineItemFieldError'
+
+/** Type, description, quantity, unit price, state, net total, menu. The literals are for Tailwind. */
+export const TASK_LINE_COLUMNS =
+  '@min-[30rem]:grid-cols-[6rem_6rem_minmax(0,1fr)_6rem] line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_9rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_9rem_5.5rem_2rem]'
+
+const TYPE_ICON = { LABOR: Wrench, PART: Package, FEE: Receipt }
+const HOURS_FORMAT = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+
+/** Row name for accessible labels: the description, else the item number. */
+function lineName(item: TaskLineItem): string {
+  return item.description || item.itemNo
+}
+
+export interface TaskLineUpdates {
+  onRemove: (id: string) => void
+  onQuantity: (id: string, qty: number) => void
+  onUnitPrice: (id: string, price: number) => void
+  onDiscount: (id: string, patch: LineDiscountPatch) => void
+  onVat: (id: string, vat: LineVat) => void
+  onActualHours: (id: string, hours: number | null) => void
+}
+
+interface TaskLineRowProps {
+  item: TaskLineItem
+  readOnly: boolean
+  orderId: string
+  taskId: string
+  lineError: ReturnType<typeof useLineItemFieldError>
+  updates: TaskLineUpdates
+  /** The quantity was just raised by adding the same line again. */
+  merged: boolean
+  /** The lines of the task have different VAT rates, so each one says its own. */
+  mixedVat: boolean
+  /** The work is finished: a part without a stock step counts as fitted. */
+  taskDone?: boolean
+}
+
+type CellProps = Pick<TaskLineRowProps, 'item' | 'readOnly' | 'lineError' | 'updates'>
+
+function TypeMark({ type }: { type: WorkshopLineItemType }) {
+  const Icon = TYPE_ICON[type]
+  return <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+}
+
+function isFreeText({ type, catalogItemId, laborOperationId }: TaskLineItem): boolean {
+  return (type === 'PART' && !catalogItemId) || (type === 'LABOR' && !laborOperationId)
+}
+
+/** The discount of the line, in percent or as a net amount. */
+function DiscountMark({ item: { lineDiscountPercent: percent, lineDiscountAmount: amount } }: { item: TaskLineItem }) {
+  const { t } = useTranslation('workshop')
+  if (amount) return <span>{t('taskLineEditor.discountAmountValue', { amount: formatCurrency(amount) })}</span>
+  return percent ? <span>{t('taskLineEditor.discountValue', { percent: formatNumber(percent) })}</span> : null
+}
+
+/** Number once and what kind of line it is, on one line below the description. */
+function LineMeta({ item, mixedVat, onEnterPrice }: Pick<TaskLineRowProps, 'item' | 'mixedVat'> & { onEnterPrice?: () => void }) {
+  const { t } = useTranslation('workshop')
+  const description = stripLeadingNoBrand(item.description)
+  const showVat = item.taxRate !== undefined && (mixedVat || item.taxRate === 0)
+  const marks: ReactNode[] = [
+    item.itemNo && item.itemNo !== description ? <span key="no" className="[overflow-wrap:anywhere]">{item.itemNo}</span> : null,
+    isFreeText(item) ? <span key="free">{t('taskLineEditor.freeText')}</span> : null,
+    item.isFixedPrice ? <span key="fixed">{t(item.unitPrice === 0 ? 'taskLineEditor.freeOfCharge' : 'taskLineEditor.fixedPrice')}</span> : null,
+    <DiscountMark key="discount" item={item} />,
+    showVat ? <span key="vat">{t('taskLineEditor.vatLabel')} {formatNumber(item.taxRate ?? 0)} %{item.taxReason ? ` · ${item.taxReason}` : ''}</span> : null,
+  ].filter(Boolean)
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground empty:hidden">
+      {marks}
+      <StandardFeeAutoBadge auto={item.standardFeeAuto} />
+      {onEnterPrice && hasNoPrice(item) ? (
+        <button
+          type="button"
+          className="inline-flex items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+          aria-label={t('taskLineEditor.enterPriceAria', { name: lineName(item) })}
+          data-action-exempt="ui-state"
+          onClick={onEnterPrice}
+        >
+          <LinePriceHint line={item} />
+        </button>
+      ) : (
+        <LinePriceHint line={item} />
+      )}
+    </div>
+  )
+}
+
+/** What the reader must not miss; an ordinary line has none of it. */
+function LineNotes({ item }: { item: TaskLineItem }) {
+  return (
+    <>
+      <RequestedTextNote requestedText={item.requestedText} description={item.description} />
+      <ReplacedPartNote replacesItemNo={item.replacesItemNo} listPrice={item.replacementListPrice} unitPrice={item.unitPrice} />
+      <DeductionLineDetails item={item} />
+      <LineSupplyInfo lineId={item.id} />
+    </>
+  )
+}
+
+/** "Std." for labor by time, the unit of the part ("Stk." without one); a fee or a fixed price counts nothing. */
+function useLineUnit(item: TaskLineItem): { unit: string; hours: boolean } {
+  const { t } = useTranslation('workshop')
+  const unitLabel = useUnitLabel()
+  const hours = item.type === 'LABOR' && !item.isFixedPrice
+  if (hours) return { unit: t('taskLineEditor.hoursUnit'), hours }
+  return { unit: item.type === 'PART' ? unitLabel(item.unit) : '', hours }
+}
+
+function QuantityCell({ item, readOnly, lineError, updates, merged }: CellProps & { merged: boolean }) {
+  const { t } = useTranslation('workshop')
+  const { unit, hours } = useLineUnit(item)
+  if (readOnly) {
+    return (
+      <span className={cn(LINE_TEXT, 'gap-1 tabular-nums line-table:justify-end')}>
+        {hours ? formatLineNumberTwoDecimals(item.qty) : formatNumber(item.qty)}
+        <LineUnit>{unit}</LineUnit>
+      </span>
+    )
+  }
+  return (
+    <motion.div
+      animate={merged ? { scale: [1, 1.2, 1] } : { scale: 1 }}
+      transition={{ duration: 0.24, ease: 'easeOut' }}
+      className="flex origin-center items-center gap-1"
+    >
+      <div className="min-w-0 flex-1">
+        <LineNumberInput
+          key={`${item.id}-${item.qty}`}
+          kind="qty"
+          value={item.qty}
+          twoDecimals={hours}
+          ariaLabel={t('taskLineEditor.quantityAria', { name: lineName(item) })}
+          onCommit={(qty) => qty !== null && updates.onQuantity(item.id, qty)}
+          serverError={lineError.fieldError(item.id, 'qty')}
+          refusedValue={lineError.refusedValue(item.id, 'qty')}
+          onRevert={lineError.dismiss}
+        />
+      </div>
+      <LineUnit>{unit}</LineUnit>
+    </motion.div>
+  )
+}
+
+function PriceCell({ item, readOnly, lineError, updates }: CellProps) {
+  const { t } = useTranslation('workshop')
+  if (readOnly) return <span className={cn(LINE_TEXT, 'tabular-nums line-table:justify-end')}>{formatCurrency(item.unitPrice)}</span>
+  return (
+    <LineNumberInput
+      key={`${item.id}-${item.unitPrice}`}
+      kind="price"
+      value={item.unitPrice}
+      ariaLabel={t('taskLineEditor.unitPriceAria', { name: lineName(item) })}
+      className={cn(hasNoPrice(item) && 'border-warning/50 bg-warning/10 line-quiet:border-warning/50 line-quiet:bg-warning/10')}
+      onCommit={(price) => price !== null && updates.onUnitPrice(item.id, price)}
+      serverError={lineError.fieldError(item.id, 'unitPrice')}
+      refusedValue={lineError.refusedValue(item.id, 'unitPrice')}
+      onRevert={lineError.dismiss}
+    />
+  )
+}
+
+/** Worked and planned hours of a labor line; from the planned time on in yellow. */
+function LaborState({ item, readOnly, lineError, updates }: CellProps) {
+  const { t } = useTranslation('workshop')
+  const standard = laborStandardHours(item) ?? 0
+  const over = standard > 0 && (item.actualHours ?? 0) >= standard
+  if (readOnly) {
+    const hours = { actual: formatNumber(item.actualHours ?? 0, HOURS_FORMAT), standard: formatNumber(standard, HOURS_FORMAT) }
+    return <span className={cn(LINE_TEXT, 'tabular-nums', over && 'font-medium text-warning')}>{t('taskLineEditor.actualPair', hours)}</span>
+  }
+  return (
+    <div className={cn('flex items-center gap-1.5', over && 'text-warning')}>
+      <div className="w-16 shrink-0">
+        <LineNumberInput
+          key={`${item.id}-${item.actualHours ?? 'none'}`}
+          kind="hours"
+          value={item.actualHours ?? null}
+          ariaLabel={`${t('taskLineEditor.actualHoursAria')}: ${lineName(item)}`}
+          className="line-quiet:border-input"
+          onCommit={(hours) => updates.onActualHours(item.id, hours)}
+          serverError={lineError.fieldError(item.id, 'actualHours')}
+          refusedValue={lineError.refusedValue(item.id, 'actualHours')}
+          onRevert={lineError.dismiss}
+        />
+      </div>
+      <span className="whitespace-nowrap tabular-nums">{t('taskLineEditor.actualOf', { hours: formatNumber(standard, HOURS_FORMAT) })}</span>
+    </div>
+  )
+}
+
+const PART_STATES = {
+  REQUESTED: 'text-warning',
+  PENDING_PICK: 'text-warning',
+  STAGED: 'text-info',
+  CONSUMED: 'text-success',
+  CANCELLED: 'text-muted-foreground',
+} as const
+
+/** An open part says why it is open, as far as the site knows. */
+function usePartSupplyWord(item: TaskLineItem): { text: string; look: string } | null {
+  const { t } = useTranslation('workshop')
+  const supply = usePartSupplyState()
+  if (item.partExecutionStatus !== 'REQUESTED' && item.partExecutionStatus !== 'PENDING_PICK') return null
+  if ((supply?.lines.get(item.id)?.orders.length ?? 0) > 0) return { text: t('taskLineEditor.partOrdered'), look: 'text-info' }
+  if (!supply?.missingLineIds) return null
+  if (supply.missingLineIds.has(item.id)) return { text: t('taskLineEditor.partMissing'), look: 'text-warning' }
+  return item.catalogItemId ? { text: t('taskLineEditor.partInStock'), look: 'text-info' } : null
+}
+
+function StateDot() {
+  return <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
+}
+
+function isPartState(status: string | null | undefined): status is keyof typeof PART_STATES {
+  return Boolean(status) && status! in PART_STATES
+}
+
+/** Where the part is; a staged one is taken from here, for any other open step the word opens the details. */
+function PartState({ item, readOnly, orderId, taskId, taskDone, onShowDetails }: Pick<TaskLineRowProps, 'item' | 'readOnly' | 'orderId' | 'taskId' | 'taskDone'> & { onShowDetails: () => void }) {
+  const { t } = useTranslation(['workshop', 'enums'])
+  const status = item.partExecutionStatus
+  const word = usePartSupplyWord(item)
+  if (!isPartState(status) && taskDone) {
+    return <span className={cn(LINE_TEXT, 'gap-1.5 font-medium', PART_STATES.CONSUMED)}><StateDot />{t('enums:status.CONSUMED')}</span>
+  }
+  if (!isPartState(status)) return <span className={cn(LINE_TEXT, 'hidden text-muted-foreground line-table:flex')}>–</span>
+  const label = word?.text ?? t(`enums:status.${status}`)
+  const look = cn('gap-1.5 text-left font-medium', word?.look ?? PART_STATES[status])
+  if (readOnly || !item.blocksCompletion) return <span className={cn(LINE_TEXT, look)}><StateDot />{label}</span>
+  if (partBlockerAction(item) === 'ISSUE') {
+    return (
+      <PartStepButton
+        orderId={orderId}
+        taskId={taskId}
+        line={item}
+        className="h-11 px-2.5 line-table:pointer-fine:h-8 line-table:pointer-fine:text-xs"
+      />
+    )
+  }
+  return (
+    <button
+      type="button"
+      className={cn(LINE_TEXT, look, 'rounded-sm underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring')}
+      aria-label={t('workshop:taskLineEditor.nextStepAria', { status: label, name: lineName(item) })}
+      data-action-exempt="ui-state"
+      onClick={onShowDetails}
+    >
+      <StateDot />
+      {label}
+    </button>
+  )
+}
+
+function ConsumedPartUndoButton({ item, orderId, taskId }: { item: TaskLineItem; orderId: string; taskId: string }) {
+  const { t } = useTranslation('workshop')
+  const undoIssue = useUndoIssueWorkshopPartLine()
+  const [needsBin, setNeedsBin] = useState(false)
+  return (
+    <div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className={SIDE_ACTION}
+        disabled={undoIssue.isPending}
+        data-action-id={ENTITY_ACTION_IDS.workshopPartLineUndoIssue}
+        aria-label={t('partBlockers.undoIssueAria', { label: partBlockerLabel(item) })}
+        onClick={() =>
+          void runUndoIssue(
+            () => undoIssue.mutateAsync({ orderId, taskId, lineItemId: item.id }),
+            { done: t('partBlockers.undone'), failed: t('partBlockers.undoFailed') },
+            () => setNeedsBin(true),
+          )
+        }
+      >
+        {t('partBlockers.undoIssue')}
+      </Button>
+      {needsBin && <UndoIssueBinDialog orderId={orderId} taskId={taskId} line={item} onClose={() => setNeedsBin(false)} />}
+    </div>
+  )
+}
+
+/** Next step of a part that blocks completing the task, and undoing an issue. */
+function PartSteps({ item, orderId, taskId }: { item: TaskLineItem; orderId: string; taskId: string }) {
+  if (item.type !== 'PART') return null
+  // A partly issued line is not CONSUMED yet, but it can only be reduced or removed after undoing the issue.
+  return (
+    <>
+      {(item.consumedQty ?? 0) > 0 && <ConsumedPartUndoButton item={item} orderId={orderId} taskId={taskId} />}
+      {item.blocksCompletion && <PartBlockerList orderId={orderId} taskId={taskId} lines={[item]} inLine />}
+    </>
+  )
+}
+
+function Efficiency({ item }: { item: TaskLineItem }) {
+  const { t } = useTranslation('workshop')
+  const standard = laborStandardHours(item)
+  if (standard == null || !item.actualHours) return null
+  const ratio = standard / item.actualHours
+  return (
+    <Badge variant="outline" className={cn('text-xs', ratio >= 1 ? 'border-success/30 bg-success/15 text-success' : 'border-warning/30 bg-warning/15 text-warning')}>
+      {t('taskLineEditor.efficiency', { ratio: formatNumber(ratio, HOURS_FORMAT) })}
+    </Badge>
+  )
+}
+
+/** What is needed now and then: discount, VAT, price group, core charge, time source, and the steps of the part. */
+function LineDetails({ item, readOnly, orderId, taskId, updates, onOpen }: Pick<TaskLineRowProps, 'item' | 'readOnly' | 'orderId' | 'taskId' | 'updates'> & { onOpen: () => void }) {
+  const isPart = item.type === 'PART'
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        {isPart ? <PriceNote groupCode={item.priceSource === 'MANUAL' ? null : item.priceGroupCode} ruleName={item.priceRuleName} /> : null}
+        {!readOnly && !item.deductionReason ? (
+          <LineDiscountField
+            percent={item.lineDiscountPercent ?? 0}
+            amount={item.lineDiscountAmount ?? 0}
+            lineAmount={item.qty * item.unitPrice}
+            lineName={lineName(item)}
+            onCommit={(patch) => updates.onDiscount(item.id, patch)}
+          />
+        ) : null}
+        <LineVatField
+          taxRate={item.taxRate}
+          taxReason={item.taxReason}
+          lineName={lineName(item)}
+          readOnly={readOnly}
+          onChange={(vat) => updates.onVat(item.id, vat)}
+        />
+        {item.type === 'LABOR' ? (
+          <>
+            <LaborTimeSourceBadge source={item.standardTimeSource} />
+            <Efficiency item={item} />
+          </>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap items-start gap-2 empty:hidden">
+        {readOnly ? null : <PartSteps item={item} orderId={orderId} taskId={taskId} />}
+        <CoreLineControls item={item} readOnly={readOnly} orderId={orderId} taskId={taskId} onOpen={onOpen} />
+      </div>
+    </div>
+  )
+}
+
+function useLineMenu({ item, readOnly, open, toggle, remove }: { item: TaskLineItem; readOnly: boolean; open: boolean; toggle: () => void; remove: () => void }): MenuEntry[] {
+  const { t } = useTranslation('workshop')
+  const details: MenuEntry = {
+    id: `line-details-${item.id}`,
+    label: t(open ? 'taskLineEditor.hideDetails' : 'taskLineEditor.showDetails'),
+    icon: SlidersHorizontal,
+    disabled: false,
+    danger: false,
+    run: toggle,
+  }
+  const removal: MenuEntry = {
+    id: `line-remove-${item.id}`,
+    label: t('taskLineEditor.removeLine'),
+    icon: Trash2,
+    disabled: false,
+    danger: true,
+    run: remove,
+  }
+  return readOnly ? [details] : [details, removal]
+}
+
+/** One labor, part or fee of a task on the line grid of the documents: a table row, or a card in a narrow container. */
+export function TaskLineRow({ item, readOnly, orderId, taskId, lineError, updates, merged, mixedVat, taskDone }: TaskLineRowProps) {
+  const { t } = useTranslation('workshop')
+  const detailsId = useId()
+  const [open, setOpen] = useState(false)
+  const show = useCallback(() => setOpen(true), [])
+  const priceRef = useRef<HTMLDivElement>(null)
+  const enterPrice = () => {
+    const field = priceRef.current?.querySelector('input')
+    field?.focus()
+    field?.select()
+  }
+  const menu = useLineMenu({ item, readOnly, open, toggle: () => setOpen((shown) => !shown), remove: () => updates.onRemove(item.id) })
+  // Amount of a deduction is changed by removing and adding it again.
+  const cell = { item, lineError, updates, readOnly: readOnly || Boolean(item.deductionReason) }
+  return (
+    <div
+      role="row"
+      data-line-item-id={item.id}
+      tabIndex={-1}
+      className={cn(LINE_ROW, TASK_LINE_COLUMNS, 'relative px-3 transition-colors duration-500 last:border-b-0 focus:outline-none', merged && 'bg-info/10')}
+    >
+      <div role="cell" className={cn(LINE_TEXT, 'hidden line-table:flex')}>
+        <TypeMark type={item.type} />
+        <span className="sr-only">{t(`taskLineEditor.type.${item.type}`)}</span>
+      </div>
+      <div role="cell" className="col-span-3 min-w-0 pr-12 @min-[30rem]:col-span-4 line-table:col-span-1 line-table:py-1.5 line-table:pr-0">
+        <div className="flex items-start gap-1.5 font-medium [overflow-wrap:anywhere]">
+          <span className="mt-0.5 line-table:hidden"><TypeMark type={item.type} /></span>
+          <span className={cn('min-w-0', !open && 'line-table:line-clamp-1')} title={lineName(item)}>{stripLeadingNoBrand(item.description) || item.itemNo}</span>
+        </div>
+        <LineMeta item={item} mixedVat={mixedVat} onEnterPrice={cell.readOnly ? undefined : enterPrice} />
+        <LineNotes item={item} />
+      </div>
+      <div role="cell" className="min-w-0">
+        <CardLabel>{t('taskLineEditor.colQty')}</CardLabel>
+        <QuantityCell {...cell} merged={merged} />
+      </div>
+      <div role="cell" ref={priceRef} className="min-w-0">
+        <CardLabel>{t('taskLineEditor.colUnitPrice')}</CardLabel>
+        <PriceCell {...cell} />
+      </div>
+      <div role="cell" className="order-1 col-span-3 min-w-0 empty:hidden @min-[30rem]:order-none @min-[30rem]:col-span-1 @min-[30rem]:self-end line-table:self-start line-table:pl-2 line-table:empty:block">
+        {item.type === 'LABOR' ? (
+          <>
+            <CardLabel>{t('taskList.columns.hours')}</CardLabel>
+            <LaborState item={item} readOnly={readOnly} lineError={lineError} updates={updates} />
+          </>
+        ) : null}
+        {item.type === 'PART' ? <PartState item={item} readOnly={readOnly} orderId={orderId} taskId={taskId} taskDone={taskDone} onShowDetails={show} /> : null}
+      </div>
+      <div role="cell" className={cn(LINE_NUMBER, 'min-w-0 text-right')}>
+        <CardLabel>{t('taskLineEditor.colTotal')}</CardLabel>
+        <span className={cn(LINE_TEXT, 'justify-end font-semibold')} data-testid={`line-net-${item.id}`}>
+          {formatCurrency(taskLineNet(item))}
+        </span>
+      </div>
+      <div role="cell" className="absolute right-1 top-2 line-table:static">
+        <DocumentMoreMenu entries={menu} label={t('taskLineEditor.lineMenu', { name: lineName(item) })} triggerClassName={LINE_MENU_TRIGGER} />
+      </div>
+      <div id={detailsId} hidden={!open} className="order-2 col-span-full pb-2 line-table:order-none line-table:pl-7">
+        <LineDetails item={item} readOnly={readOnly} orderId={orderId} taskId={taskId} updates={updates} onOpen={show} />
+      </div>
+    </div>
+  )
+}
+
+/** Column headers; they only show in the table layout. */
+export function TaskLineHeader() {
+  const { t } = useTranslation('workshop')
+  const head = 'min-w-0 truncate'
+  return (
+    <div
+      role="row"
+      className={cn('hidden gap-x-2 rounded-t-lg border-b bg-muted/50 px-3 py-1.5 text-xs font-medium text-muted-foreground line-table:grid', TASK_LINE_COLUMNS)}
+    >
+      <div role="columnheader"><span className="sr-only">{t('taskLineEditor.colKind')}</span></div>
+      <div role="columnheader" className={head}>{t('taskLineEditor.colDescription')}</div>
+      <div role="columnheader" className={cn(head, LINE_NUMBER, LINE_NUMBER_INSET)}>{t('taskLineEditor.colQty')}</div>
+      <div role="columnheader" className={cn(head, LINE_NUMBER, LINE_NUMBER_INSET)}>{t('taskLineEditor.colUnitPrice')}</div>
+      <div role="columnheader" className={cn(head, 'pl-2')}>{t('taskLineEditor.colState')}</div>
+      <div role="columnheader" className={cn(head, LINE_NUMBER)}>{t('taskLineEditor.colTotal')}</div>
+      <div role="columnheader"><span className="sr-only">{t('taskLineEditor.colMenu')}</span></div>
+    </div>
+  )
+}

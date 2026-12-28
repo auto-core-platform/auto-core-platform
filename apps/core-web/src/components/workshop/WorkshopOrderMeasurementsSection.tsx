@@ -18,7 +18,7 @@ import {
   MEASUREMENT_WHEEL_SIDE_LABELS,
 } from '@/api/measurement-labels'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { DocumentRow, ROW_ACTION } from '@/components/document/DocumentRows'
 import {
   Dialog,
   DialogContent,
@@ -289,7 +289,7 @@ export function WorkshopOrderMeasurementsSection({
   const applyMutation = useApplyWorkshopMeasurement(orderId)
 
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [reference, setReference] = useState('SYNTH-NATIVE-RESULT-1')
+  const [reference, setReference] = useState('')
   const [deviceSourceId, setDeviceSourceId] = useState('')
   const [preview, setPreview] = useState<
     Awaited<ReturnType<typeof previewMutation.mutateAsync>> | null
@@ -314,26 +314,39 @@ export function WorkshopOrderMeasurementsSection({
   const { access, measurementActions, measurementRecord, measurementRunContext } =
     useMeasurementSectionAction(orderId, t, openImport)
 
+  const rows = measurementsQuery.data?.data ?? []
+  // Without a test bench at this site there is nothing to import.
+  if (rows.length === 0 && deviceSources.length === 0) return null
+
   return (
-    <Card className='min-w-0 overflow-hidden'>
-      <CardHeader className='flex flex-col gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between'>
-        <div className='min-w-0'>
-          <CardTitle>{t('measurementsSection.title')}</CardTitle>
-        </div>
-        <RegistryActionButton
-          action={measurementActions[0]}
-          record={measurementRecord}
-          runContext={measurementRunContext}
-          access={access}
-          variant='outline'
-          showIcon={false}
-          className='shrink-0 self-start sm:self-center'
-        />
-      </CardHeader>
-      <CardContent className='space-y-2'>
-        <MeasurementList rows={measurementsQuery.data?.data ?? []} />
-        <MeasurementPagination page={page} totalPages={totalPages} setPage={setPage} />
-      </CardContent>
+    <>
+      <DocumentRow
+        title={t('orderMeasurements.brakes')}
+        testId='order-brakes-row'
+        action={
+          deviceSources.length > 0 ? (
+            <RegistryActionButton
+              action={measurementActions[0]}
+              record={measurementRecord}
+              runContext={measurementRunContext}
+              access={access}
+              label={t('orderMeasurements.import')}
+              aria-label={t('measurementsSection.import')}
+              variant='outline'
+              size='sm'
+              showIcon={false}
+              className={ROW_ACTION}
+            />
+          ) : null
+        }
+      >
+        {rows.length > 0 ? (
+          <>
+            <MeasurementList rows={rows} />
+            <MeasurementPagination page={page} totalPages={totalPages} setPage={setPage} />
+          </>
+        ) : null}
+      </DocumentRow>
 
       <Dialog
         open={dialogOpen}
@@ -401,6 +414,6 @@ export function WorkshopOrderMeasurementsSection({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </>
   )
 }

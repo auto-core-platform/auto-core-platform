@@ -94,6 +94,9 @@ async function attach2836(page: Page, testInfo: TestInfo, name: string) {
 }
 
 test.describe('AUT-2626: Fahrzeug annehmen auf geplantem Auftrag', () => {
+  // A tablet has the width of a desktop and needs the same 44 px as a phone.
+  test.use({ hasTouch: true })
+
   for (const viewport of VIEWPORTS) {
     test(`WHEN an advisor opens a SCHEDULED order THEN "Fahrzeug annehmen" is the main button (${viewport.name})`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)

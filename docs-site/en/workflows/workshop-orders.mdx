@@ -3,7 +3,7 @@ title: "Workshop orders"
 description: "Run the job: tasks, parts, notes, job card PDF, then checkout invoice."
 ---
 
-**Workshop Orders** lists open work. At the default **Opened** sort, the table loads more rows as you scroll (up to **2,000** loaded rows); other sorts keep page numbers. Click a row for a preview; **Open** or **O** with row focus opens the full job; the quick actions in the peek sit behind **⋯**. Right-click a row for quick actions (e.g. **Vehicle check-in**, **Job card PDF**, **Assign mechanic**, **Task status** per task) when your role and status allow. The same actions appear in **Global Search** under **Current record** while the order is open. Top-right: **Parts pick queue** and **Order**.
+**Workshop Orders** lists open work. At the default **Opened** sort, the table loads more rows as you scroll (up to **2,000** loaded rows); other sorts keep page numbers. Click a row for a preview; **Open** or **O** with row focus opens the full job; the quick actions in the peek sit behind **⋯**. Right-click a row for quick actions (e.g. **Vehicle check-in**, **Job card (PDF)**, **Assign mechanic**, **Task status** per task) when your role and status allow. The same actions appear in **Global Search** under **Current record** while the order is open. Top-right: **Parts pick queue** and **Order**.
 
 Order statuses: **Scheduled → Check-in → In Progress → Completed → Invoiced**. Appointments booked in the [Workshop Planner](/en/workflows/workshop-planner) start in **Scheduled** holding the bay, then advance to **Check-in** when the car arrives.
 
@@ -11,29 +11,60 @@ Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Cu
 
 <Steps>
   <Step title="Open the job">
-    The order has two columns: the main column on the left (reported issue, estimate with the cost frame, repair tasks) and the context column on the right (**Order info**, **Customer info**, **Vehicle info**, **Note to the workshop**, **Internal notes**, customer communication). When the content area is narrow (for example on a phone, or on a small screen with the sidebar open) the context column sits below the main column. Measurements, tyre sets, and vehicle identity follow below at full width. The header shows the order number and a status badge, a line **Customer · Vehicle · Plate**, and the **Order progress** steps (**Scheduled → Check-in → In Progress → Completed → Invoiced**; none for **Cancelled**). Above the **Order progress** steps, the **Next step** line says in one sentence what the order waits for and since when, with one secondary link. Priority: open vehicle check-in (**Go to check-in**), a mechanic finding without an answer (**1 finding open**), estimate sent and not approved (**Waiting for customer approval, 2 h ago**, **Open estimate**), extra costs above the approval that the customer was not told, a task **Waiting for customer** (with since when), missing parts (**Waiting for 1 part**, with the delivery day when known: requested, on order or not covered by free stock), parts to pick (**Pick 2 parts**: they are in stock), all tasks done (**Go to billing** jumps to the footer; only for roles that can bill). While supply data is not loaded or failed to load, it says **2 parts open**. If the car is with the customer, the line says so (after extra costs, before waiting for the customer). Otherwise it only shows progress (**In progress: 1 of 3 tasks done**). **Invoiced** and **Cancelled** orders have no line. The main action stays in the footer. Only secondary actions sit at the top right (**Print job card**, **Change history**). The facts bar directly under the header shows what exists for the order: **In the workshop since** (time the vehicle check-in was completed), **Pickup promised**, and **Loaner car** (with return date, status and the loaner actions). You do not pick the order status; it follows the work (**Check-in** after intake, **Completed** once every task is **Done**). Change **Assigned tech** and **Promised time** in **Order info** with searchable pickers; assigning or clearing the mechanic shows a toast. Add tasks; the repair tasks are a table with the columns **Task**, **Planned time** (in h), **Parts** (count, with a note for open parts), **Status**, and **Net**; on a phone each task is a card. Click a task row to expand its lines. Each task shows under **Who** who does it: the mechanic of the order in grey, an own one in normal colour. The list (**Same as order** first) changes it for this task; changing the mechanic of the order leaves own ones untouched. If time is running on the task, the page asks first whether to end it. Task status uses a searchable picker — a status change toast includes **Undo**. Lines: **Search labor or part number...**, pick a result, **+ Add**. Also **Add package** and **Fitment search**. **Add deduction** adds a negative line with its own text, gross amount, reason and revenue account (for example a redeemed bonus credit). Labor and stock parts never go negative, and ACP refuses an invoice below 0.00. **Internal notes** and reported issue save inline until the job is **Invoiced**. After editing notes, **Undo** appears briefly — also in **Ctrl+K** on the open order.
+    **Header.** Order number and status, on the right **Documents** and **⋯**. You do not pick the status; it follows the work. A click on it shows the steps and **Go to billing**, **Cancel order** and **Stop work**. Behind **⋯** is what you need less often: **Hand over vehicle**, **Customer takes the car along**, **Book loaner**, **Goods without an order**, **Change history**.
 
-    Use **Note to the workshop** for what the mechanic needs to know (e.g. where the wheel lock is): it shows on the mechanic task and the job card, not on customer documents. **Internal notes** are visible to the office only and are not printed on the job card.
+    **Key facts.** Below it **Customer** (with phone), **Vehicle** with plate, **Odometer**, **Ready by**, **Bay** and **Mechanic**. **Invoice to** shows only for another payer. Change odometer, pickup time and mechanic right there.
+
+    **Notices.** What needs an answer first stands on top: a safety defect, open mechanic findings, an open vehicle check-in, missing warranty details.
+
+    **On the left** are the customer request with its priority, the repair tasks and one row per vehicle topic (for example tyres, measurements, vehicle data). **On the right** are the estimate, open **Parts** with their delivery day, **Loaner car**, **Payer**, invoices and **Notes**. Cards without content are left out. **More details** holds **Promised time**, call back number, approval limit, fuel level, VIN and **In the workshop since**. When the content area is narrow (for example on a phone), the right column sits below the left one.
   </Step>
-  <Step title="Print the job card">
-    **Print job card** queues or downloads the PDF. Toast: **Generating Job Card PDF...**
+  <Step title="Tasks and lines">
+    The table shows **Task**, **Mechanic**, **Actual / plan h**, **Parts** (open, ordered, ready or fitted), **State** and **Net total**; on a phone each task is a card. Type a new task into the last row. Click a task to expand its lines.
+
+    **Mechanic** names who does the task: the mechanic of the order in grey, an own one in normal colour. The list (**Same as order** first) changes it for this task; changing the mechanic of the order leaves own ones untouched. If time is running on the task, the page asks first whether to end it. Change **State** with a searchable picker; the toast offers **Undo**.
+
+    Lines: **Search labor or part number...**, pick a result, **Add**. Next to it are **Matching parts**, **Package** and **Deduction**. Change quantity, actual hours and price in the row; **No price** can be clicked and jumps to the price field. Open discount and further values from the **⋯** menu of the line with **Show details**; removing the line is there too. **Delete task** is in the **⋯** menu of the task.
+
+    **Deduction** adds a negative line with its own text, gross amount, reason and revenue account (for example a redeemed bonus credit). Labor and stock parts never go negative, and ACP refuses an invoice below 0.00.
+  </Step>
+  <Step title="Notes">
+    In the **Notes** card, use **Note to the workshop** for what the mechanic needs to know (e.g. where the wheel lock is): it shows on the mechanic task and the job card, not on customer documents. **Internal notes** are visible to the office only and are not printed on the job card. Notes and the customer request save when you leave the field, until the job is **Invoiced**. After editing internal notes, **Undo** appears briefly — also in **Ctrl+K** on the open order.
+  </Step>
+  <Step title="Documents: job card and check-in record">
+    **Documents → Job card (PDF)** creates and downloads the card. Toast: **Creating job card (PDF)…** After a completed vehicle check-in the **Check-in record** can be printed or mailed to the customer from there too. If the confirmed email address is missing, the entry says so.
   </Step>
   <Step title="Discount">
-    Every line has a **Discount** field in % or € (net). More than 100 % or more than the line amount is refused. **Discount on all lines** with **Apply** replaces the discounts of all lines the customer pays; an amount in € is split by net value. Lines added later do not get it. The estimate, the PDF, the customer page and the invoice show the discount. After approval a change counts as a deviation only if it gets more expensive.
+    Every line has a **Discount** field in % or € (net) under **Show details**. More than 100 % or more than the line amount is refused. **Discount on all lines** with **Apply** replaces the discounts of all lines the customer pays; an amount in € is split by net value. Lines added later do not get it. The estimate, the PDF, the customer page and the invoice show the discount. After approval a change counts as a deviation only if it gets more expensive.
   </Step>
   <Step title="Cost estimate (Kostenvoranschlag)">
-    OWNER, ADMIN, and SALES see the **Estimate** card while the job is in **Check-in** or **In Progress**. **Create estimate** snapshots tasks and lines; **Send to customer** emails a PDF and optional notification. The customer opens the public approval link (`/approve/:token`), reviews totals, and approves or declines. **Record confirmation** captures phone or in-person approval when they do not use the link. **Change decision** withdraws a recorded decision until the order is completed, with a required reason; the version then awaits approval again, without an expiry date, and the old decision stays visible. An approval the customer gave over the link can only be changed with **Withdrawn by customer**. Revisions create a new draft version; overrun warnings appear when work exceeds the approved total. The **Cost frame** block at the top of the card always shows the tiles **Approved (estimate)**, **Current**, and **Difference** (gross, with percent), plus a thin bar with the approved share of the current total; the difference is marked as a warning once the order is over the threshold and the customer has not been told. With no approved version it reads **No estimate approved yet**. The approval limit from vehicle intake (gross) is shown below it: **Limit … · now … · ask the customer** once the order is above it. While no estimate has been sent and the total is within the limit, the limit counts as approval (**within the limit**): finishing and billing then ask for no reason. A later estimate approval takes precedence. Browse every estimate at the site from [Estimates (list)](/en/workflows/workshop-estimates).
+    OWNER, ADMIN, and SALES see the **Estimate** card on the right while the job is in **Check-in** or **In Progress**. **Create estimate** snapshots tasks and lines; **Send to customer** emails a PDF and optional notification. The customer opens the public approval link (`/approve/:token`), reviews totals, and approves or declines. **Record confirmation** captures phone or in-person approval when they do not use the link. **Change decision** withdraws a recorded decision until the order is completed, with a required reason; the version then awaits approval again, without an expiry date, and the old decision stays visible. New version, PDF, **Change decision**, copy and discard are in the **⋯** menu of the version. An approval the customer gave over the link can only be changed with **Withdrawn by customer**. Revisions create a new draft version; overrun warnings appear when work exceeds the approved total. When the order differs from the approved amount, the card shows the **Cost frame (gross)**: **Approved (estimate)**, **Current** and **Difference**. The difference is marked as a warning once the order is over the threshold and the customer has not been told. The approval limit from vehicle intake (gross) is shown below it: **Limit … · now … · ask the customer** once the order is above it. While no estimate has been sent and the total is within the limit, the limit counts as approval (**within the limit**): finishing and billing then ask for no reason. A later estimate approval takes precedence. Browse every estimate at the site from [Estimates (list)](/en/workflows/workshop-estimates).
 
     If an extra part is already issued when you choose **Limit to the approved amount**, the dialog asks whether **Internal** or **Goodwill** carries the cost and requires a **Reason**. **Internal** means the workshop carries the cost and no invoice is created. **Goodwill** means an invoice goes to the payer configured for goodwill (not selectable without one). Stock and part cost stay unchanged, and the choice appears in the change history. This needs **Split invoicing** to be on. Alternatively, **Undo issue** opens the line.
   </Step>
   <Step title="Footer: main action and totals">
-    The fixed footer shows **Net**, **VAT** (per rate), **Total** (gross), and the one primary action of the page: **Vehicle check-in** while the order is in **Check-in** and the vehicle check-in is open, otherwise **Checkout** (or **Open invoice**). If an order **In Progress** still has an open vehicle check-in, **Check-in open** in the header leads there. The header has no primary action. When the order is above the approved estimate (from the first cent, also below the threshold) and the customer has not been told that amount yet, **Over approval: … gross** appears next to the totals (a hint only; **Checkout** stays available). When an order without an approved estimate is above the approval limit from intake, **Over limit … · ask the customer** appears there; the **Mark finished** dialog names it too. Mechanic findings nobody has answered yet are listed with task and text under **Open findings**, in the **Mark finished** dialog and in **Checkout** until the invoice is issued (a hint only). A finding that expired unanswered after 7 days is no longer listed.
+    The fixed footer shows **Net**, **VAT** (per rate), **Customer pays** (gross) and the one main action of the page. **Open** or **Paid** stands beside the amount once there is an invoice; with down payments or part payments it shows what is left to pay. **Ctrl+Enter** presses the main action.
+
+    | Main action | When |
+    | --- | --- |
+    | **Accept vehicle** | Order **Scheduled** |
+    | **Vehicle check-in** | Order in **Check-in**, vehicle check-in open |
+    | **Car is back** | The customer took the car along |
+    | **Add task** | No task yet |
+    | **Open approval** | The estimate waits for the customer, or extra costs have to be cleared |
+    | **Mark finished** | Open tasks |
+    | **Checkout** | All tasks done |
+    | **Open invoice** | Order **Invoiced** |
+
+    Below it stands what the order waits for, for example **Waiting for customer approval**. A step your role may not take is not offered.
+
+    When the order is above the approved estimate (from the first cent, also below the threshold) and the customer has not been told that amount yet, **Over approval: … gross** appears in the footer (a hint only). When an order without an approved estimate is above the approval limit from intake, **Over limit … · ask the customer** appears there; the **Mark finished** dialog names it too. Mechanic findings nobody has answered yet are listed with task and text under **Open findings**, in the **Mark finished** dialog and in **Checkout** until the invoice is issued (a hint only). A finding that expired unanswered after 7 days is no longer listed.
   </Step>
   <Step title="Checkout">
-    **Checkout** opens checkout at the bottom of the order. **Create draft invoice** works only once the order is **Completed**. Before that, checkout shows **Only possible once all tasks are done (n open)** with **Open task** per open task. Then **Issue invoice**. The confirm dialog uses that same title and button and shows **Recipient**, **Net**, **VAT**, and **Gross**. Then **Open invoice**. **Regenerate draft** and **Discard draft** apply to the draft. **Edit items** on a task jumps back to its lines. If the customer address is missing, issuing fails with **Customer identity is incomplete for invoice issuance.** Complete the address under **More details** on the customer, then **Regenerate draft**. After issue the order is **Invoiced** and tasks lock. A discount is stored on the draft invoice: when you create the draft and, on an existing draft, when you leave the discount field. If you leave the page with a discount that is not stored, the app asks first.
+    **Checkout** opens checkout at the bottom of the order; before the order is finished, use the status and **Go to billing**. While it is open, **Create draft invoice** or **Issue invoice** is the main action. **Create draft invoice** works only once the order is **Completed**. Before that, checkout shows **Only possible once all tasks are done (n open)** with **Open task** per open task. Then **Issue invoice**. The confirm dialog uses that same title and button and shows **Recipient**, **Net**, **VAT**, and **Gross**. Then **Open invoice**. **Regenerate draft** and **Discard draft** apply to the draft. **Edit items** on a task jumps back to its lines. If the customer address is missing, issuing fails with **Customer identity is incomplete for invoice issuance.** Complete the address under **More details** on the customer, then **Regenerate draft**. After issue the order is **Invoiced** and tasks lock. A discount is stored on the draft invoice: when you create the draft and, on an existing draft, when you leave the discount field. If you leave the page with a discount that is not stored, the app asks first.
   </Step>
   <Step title="Ready-for-pickup email">
-    When every task is **Done**, the order becomes **Completed** and the platform queues one transactional ready-for-pickup email to the customer (no marketing; language follows the customer or tenant default, typically German or English), if the customer has a confirmed email for order communication. The **Customer communication** card shows delivery state, **Confirm email**, and **Informed by phone**. Advisors can **Resend** when contact details were missing at completion or delivery failed; mechanics cannot send or resend.
+    When every task is **Done**, the order becomes **Completed** and the platform queues one transactional ready-for-pickup email to the customer (no marketing; language follows the customer or tenant default, typically German or English), if the customer has a confirmed email for order communication. The **Pick-up message** card shows the delivery state and lets you record that you called the customer; the history is under **Customer communication**. Advisors can **Resend** when contact details were missing at completion or delivery failed; mechanics cannot send or resend.
   </Step>
 </Steps>
 
@@ -45,16 +76,9 @@ When the mechanic sends a finding marked as **Safety defect**, it shows at the t
 
 ## Customer takes the car along
 
-If a part is missing or the customer needs the car, choose **Customer takes the car along** on an order in progress (reason, mileage, who takes it, whether the car may be driven). Stop running time entries first. Only the workshop manager, **ADMIN** or **OWNER** can release a car that must not be driven.
+If a part is missing or the customer needs the car, choose **Customer takes the car along** behind **⋯** on an order in progress (reason, mileage, who takes it, whether the car may be driven). Stop running time entries first. Only the workshop manager, **ADMIN** or **OWNER** can release a car that must not be driven.
 
 The order stays open and shows **Car with customer**; bay and mechanic are free at once. **Plan next visit** books the new appointment, **Car is back** records mileage and new damage. **Undo car taken along** works until then; the old bay is only taken again if it is free. The order can be completed only once the car is back.
-
-| Button | When it shows |
-| --- | --- |
-| Vehicle check-in | Footer, while the vehicle check-in is open |
-| Checkout | Footer, check-in completed, order not invoiced yet |
-| Open invoice | Order invoiced |
-| Close Checkout | You are in checkout view |
 
 <Warning>
 You cannot delete tasks after the order is invoiced or already has a linked invoice. Labor time entries are never deleted.
@@ -62,7 +86,7 @@ You cannot delete tasks after the order is invoiced or already has a linked invo
 
 ## A leasing or fleet company approves
 
-1. Choose the **bill-to customer** on the order.
+1. Choose the **bill-to customer** in the **Payer** card of the order with **Change payer**.
 2. Under **Who approves?** choose the customer (driver), the bill-to customer or another contact. The cost estimate goes there.
 3. If the approval comes by phone or a portal, enter it with **Record approval**: approval number, gross limit, date, name and, if you like, the PDF. Work above the limit shows the missing amount.
 4. Enter the company's **order number**. Order number and approval are printed on the invoice and sent as the order reference of the e-invoice.
@@ -74,7 +98,7 @@ On the customer record of a company, set whether an order number or an approval 
     Finish the job first. The draft invoice works only in status **Completed**. Open remaining tasks from checkout with **Open task**.
   </Accordion>
   <Accordion title="Undo and the checkout bar">
-    After you change **internal notes**, **Undo** appears briefly — also in **Ctrl+K**. The toast sits above the sticky checkout footer on phones and desktop so **Undo** and **Checkout** do not overlap.
+    After you change **internal notes**, **Undo** appears briefly — also in **Ctrl+K**. The toast sits above the fixed footer on phones and desktop so **Undo** and the main action do not overlap.
   </Accordion>
 </AccordionGroup>
 

@@ -27,14 +27,18 @@ import { toast } from "sonner";
 import { formattedCurrencyPattern } from "@/test/format-assertions";
 import { deWorkshop } from "@/test/de-workshop";
 import deCommon from "../../../../../locales/de/common.json" with { type: "json" };
+import deEnums from "../../../../../locales/de/enums.json" with { type: "json" };
 import { DEFAULT_TIME_ZONE } from "@/lib/i18n/constants";
 import { workshopScheduleDateOptions } from "./workshop-schedule-date";
 import errorsDe from "../../../../../locales/de/errors.json" with { type: "json" };
 import { fetchWithAuth } from "@/api/client";
+import { useWorkshopOrderCommunications } from "@/api/workshop-communications";
 import { workshopCheckInKeys } from "@/api/workshop-check-in";
 import { BoardHandoverHost } from "@/features/actions/BoardHandoverHost";
 import { changeUiLanguage } from "@/lib/i18n";
+import { orderFindingsQuery } from "@/components/workshop/MechanicFindingAdvisorPanel";
 import { registerGermanUiForTests } from "@/test/german-ui";
+import { chooseFromMoreMenu, openMoreMenu } from "@/test/more-menu";
 
 registerGermanUiForTests();
 
@@ -257,10 +261,14 @@ function createMutationMock(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** The done checkbox of the first task row; the add-task form has a checkbox of its own. */
-function firstTaskCheckbox() {
-  return within(screen.getByRole("table", { name: taskListCopy.tableLabel })).getAllByRole("checkbox")[0]!;
+/** Sets the status of the first task in its row. */
+function setTaskStatus(status: "IN_PROGRESS" | "DONE") {
+  fireEvent.click(screen.getByTestId("task-status-picker-task-1"));
+  fireEvent.click(screen.getByRole("option", { name: deEnums.status[status] }));
 }
+
+const documentsMenu = deWorkshop.orderPage.documents;
+const jobCard = "Werkstattkarte (PDF)";
 
 function setupDefaultMocks(orderOverride?: unknown) {
   asMock(workshopApi.useWorkshopOrder).mockReturnValue({
@@ -340,6 +348,9 @@ async function confirmIssueInDialog() {
   fireEvent.click(within(dialog).getByRole("button", { name: deWorkshop.checkoutSummary.issue }));
 }
 
+// The whole page renders in each test; a busy CI runner needs more than the default 5 s for the longest.
+vi.setConfig({ testTimeout: 15_000 });
+
 describe("WorkshopOrderDetails Characterization", () => {
   let queryClient: QueryClient;
 
@@ -361,6 +372,8 @@ describe("WorkshopOrderDetails Characterization", () => {
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
+    // Read before: the main action waits until the findings of the order are known.
+    queryClient.setQueryData(orderFindingsQuery("order-1").queryKey, { data: [], job_media: [] });
     vi.clearAllMocks();
     asMock(authSessionApi.selectEffectiveCapabilities).mockReturnValue({ nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true });
     asMock(
@@ -417,12 +430,14 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
 
       await waitFor(() => expect(screen.getAllByText("Oil Change").length).toBeGreaterThan(0));
-      expect(screen.queryByTestId("audit-history-link") !== null).toBe(shown);
+      const menu = screen.queryByRole("button", { name: deCommon.peek.moreActions });
+      if (menu) openMoreMenu(deCommon.peek.moreActions);
+      expect(screen.queryByRole("menuitem", { name: deCommon.actions.auditHistory }) !== null).toBe(shown);
     });
   });
 
   describe("intake approval limit (AUT-3894)", () => {
-    it("hands the order's check to the estimate card and the footer", async () => {
+    it("warns in the footer when the order is above the limit", async () => {
       setupDefaultMocks({
         ...baseOrder,
         approvalLimitCheck: { limit_cents: 5000, current_gross: "113.05", exceeded: true, covers_approval: false },
@@ -430,14 +445,19 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      expect(await screen.findByTestId("approval-limit-line")).toHaveTextContent("113,05");
-      expect(screen.getByTestId("checkout-approval-limit-hint")).toHaveTextContent("50,00");
+      expect(await screen.findByTestId("checkout-approval-limit-hint")).toHaveTextContent("50,00");
     });
   });
 
   describe("communication timeline", () => {
-    it("is shown beside the estimate card to an estimate role", async () => {
+    it("is shown beside the estimate card to an estimate role once something was sent", async () => {
       accessRole.role = "SALES";
+      vi.mocked(useWorkshopOrderCommunications).mockReturnValue({
+        isPending: false,
+        isError: false,
+        data: [{ id: "outbox-1", kind: "ESTIMATE_EMAIL", channel: "EMAIL", version: 1, occurred_at: "2026-01-16T09:00:00.000Z", status: "SENT", decision: null, actor_name: null }],
+        refetch: vi.fn(),
+      } as never);
 
       renderComponent();
 
@@ -462,12 +482,16 @@ describe("WorkshopOrderDetails Characterization", () => {
     queryClient.setQueryData(workshopCheckInKeys.record("order-1"), { id: "ci-1", workshop_order_id: "order-1", status: "COMPLETED" });
   };
 
-  const renderComponent = () => {
+  const openCheckIn = () => {
+    queryClient.setQueryData(workshopCheckInKeys.record("order-1"), { id: "ci-1", workshop_order_id: "order-1", status: "DRAFT" });
+  };
+
+  const renderComponent = (search = "") => {
     asMock(estimateApi.fetchWorkshopOrderEstimate).mockResolvedValue(null);
     return render(
       <QueryClientProvider client={queryClient}>
         <EntityActionConfirmHost />
-        <MemoryRouter initialEntries={["/workshop/orders/order-1"]}>
+        <MemoryRouter initialEntries={[`/workshop/orders/order-1${search}`]}>
           <Routes>
             <Route
               path="/workshop/orders/:id"
@@ -588,7 +612,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.getByText("WO-001")).toBeInTheDocument();
     });
 
-    it("shows customer, vehicle, and plate in the header", () => {
+    it("shows the number in the header and customer, vehicle and plate in the facts below it", () => {
       renderComponent();
 
       const header = screen.getByRole("banner");
@@ -596,20 +620,21 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(
         within(header).getByRole("heading", { name: "WO-001" }),
       ).toBeInTheDocument();
-      expect(within(header).getByText(/John Doe/)).toBeInTheDocument();
-      expect(
-        within(header).getByText(/2020 Toyota Corolla/),
-      ).toBeInTheDocument();
-      expect(within(header).getByText(/ABC-123/)).toBeInTheDocument();
+      const facts = screen.getByRole("group", { name: orderHeaderCopy.facts.label });
+      expect(facts).toHaveTextContent("John Doe");
+      expect(facts).toHaveTextContent("2020 Toyota Corolla");
+      expect(facts).toHaveTextContent("ABC-123");
     });
 
-    it("WHEN a work order has no value set THEN header shows no Nicht gesetzt/Nicht zugewiesen labels and no facts bar", () => {
+    it("WHEN a work order has no value set THEN the facts say offen and never Nicht gesetzt", () => {
       renderComponent();
 
       const header = screen.getByRole("banner");
 
       expect(within(header).getByRole("heading", { name: "WO-001" })).toBeInTheDocument();
-      expect(screen.queryByTestId("document-facts")).not.toBeInTheDocument();
+      const facts = screen.getByTestId("document-facts");
+      expect(within(facts).getAllByText(deWorkshop.orderPage.facts.none).length).toBeGreaterThan(0);
+      expect(facts).not.toHaveTextContent("Nicht gesetzt");
       expect(within(header).queryByText(/Nicht gesetzt/)).not.toBeInTheDocument();
       expect(within(header).queryByText(/Nicht zugewiesen/)).not.toBeInTheDocument();
       expect(screen.queryByText("Waiter")).not.toBeInTheDocument();
@@ -619,7 +644,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.queryByText("Est. Margin")).not.toBeInTheDocument();
     });
 
-    it("shows the booked loaner once, in the facts bar with its link, not in the header", () => {
+    it("shows the booked loaner once, in its card beside the tasks", () => {
       setupDefaultMocks({
         ...baseOrder,
         loanerBooking: {
@@ -636,10 +661,9 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
       renderComponent();
 
-      const facts = screen.getByTestId("document-facts");
-      expect(within(screen.getByRole("banner")).queryByText(/W-LOAN 1/)).toBeNull();
+      expect(screen.getAllByText(/W-LOAN 1/)).toHaveLength(1);
       expect(
-        within(facts).getByRole("link", {
+        screen.getByRole("link", {
           name: /Golf Ersatz · W-LOAN 1 · bis/i,
         }),
       ).toHaveAttribute(
@@ -677,20 +701,15 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.queryByTestId("order-online-request")).not.toBeInTheDocument();
     });
 
-    it("puts Werkstattkarte (PDF) in the header and keeps invoice actions out of it", () => {
+    it("puts Werkstattkarte (PDF) under Belege in the header and keeps invoice actions out of it", () => {
       renderComponent();
 
       const header = screen.getByRole("banner");
 
-      expect(
-        within(header).getByRole("button", { name: /Werkstattkarte \(PDF\)/i }),
-      ).toBeInTheDocument();
-      expect(
-        within(header).queryByRole("button", { name: /Generate Invoice/i }),
-      ).not.toBeInTheDocument();
-      expect(
-        within(header).queryByRole("button", { name: /Open Checkout/i }),
-      ).not.toBeInTheDocument();
+      expect(within(header).queryByRole("button", { name: checkoutCopy.primaryAction })).not.toBeInTheDocument();
+      expect(within(header).getByRole("button", { name: documentsMenu })).toBeInTheDocument();
+      openMoreMenu(documentsMenu);
+      expect(screen.getAllByRole("menuitem").map((entry) => entry.textContent)).toEqual([jobCard]);
     });
 
     it("renders customer info for PRIVATE customer", () => {
@@ -867,7 +886,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(toast.error).not.toHaveBeenCalled();
     });
 
-    it("disables assigned tech select when the order is invoiced", () => {
+    it("shows no tech select when the order is invoiced", () => {
       setupDefaultMocks(invoicedOrder);
       asMock(workshopApi.useWorkshopResources).mockReturnValue({
         data: {
@@ -887,10 +906,11 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      expect(screen.getByTestId("assigned-tech-select")).toBeDisabled();
+      expect(screen.getByTestId("document-facts")).toBeInTheDocument();
+      expect(screen.queryByTestId("assigned-tech-select")).not.toBeInTheDocument();
     });
 
-    it("disables assigned tech select when the order is completed", () => {
+    it("shows no tech select when the order is completed", () => {
       setupDefaultMocks(completedOrder);
       asMock(workshopApi.useWorkshopResources).mockReturnValue({
         data: {
@@ -910,7 +930,8 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      expect(screen.getByTestId("assigned-tech-select")).toBeDisabled();
+      expect(screen.getByTestId("document-facts")).toBeInTheDocument();
+      expect(screen.queryByTestId("assigned-tech-select")).not.toBeInTheDocument();
     });
 
     it("unassigns a technician from the order detail select", async () => {
@@ -972,7 +993,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       expect(screen.queryByTestId("assigned-tech-select")).not.toBeInTheDocument();
       expect(screen.queryByText("Nicht zugewiesen")).not.toBeInTheDocument();
-      expect(screen.getAllByText("Nicht gesetzt").length).toBeGreaterThanOrEqual(2);
+      expect(screen.getByTestId("order-fact-mechanic")).toHaveTextContent("Nicht gesetzt");
     });
 
     describe("read-only role (AUT-2406)", () => {
@@ -1022,6 +1043,11 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       it("WHEN SALES opens the same order THEN the write buttons and reads stay", async () => {
         accessRole.role = "SALES";
+        // Brake values can only be imported where the site has a test bench.
+        asMock(fetchWithAuth).mockImplementation(async (url: string) => ({
+          ok: true,
+          json: async () => ({ data: url.includes("/inspection-device-sources") ? [{ id: "bench-1", serial: "BPS-1", label: "Prüfstand" }] : [] }),
+        }));
         setupDefaultMocks(scheduledCompleted);
         renderComponent();
 
@@ -1029,7 +1055,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
         expect(screen.getByRole("button", { name: checkoutSummaryCopy.createDraft })).toBeInTheDocument();
         expect(screen.getAllByRole("button", { name: checkoutSummaryCopy.reopenTask }).length).toBeGreaterThan(0);
-        expect(screen.getByRole("button", { name: deWorkshop.measurementsSection.import, hidden: true })).toBeInTheDocument();
+        expect(await screen.findByRole("button", { name: deWorkshop.measurementsSection.import })).toBeInTheDocument();
         expect(screen.getByTestId("order-pickup-trigger")).toBeInTheDocument();
         await waitFor(() => expect(requestedReadUrls().length).toBeGreaterThan(0));
       });
@@ -1288,13 +1314,14 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(screen.getAllByText(formattedCurrencyPattern(55))[0]).toBeInTheDocument();
     });
 
-    it("renders the repair tasks as a table with the columns Aufgabe, Soll-Zeit, Teile, Status and Netto", () => {
+    it("renders the repair tasks as a table with the columns Aufgabe, Mechaniker, Ist / Soll, Teile, Stand and Summe", () => {
       renderComponent();
 
       const table = screen.getByRole("table", { name: taskListCopy.tableLabel });
       expect(within(table).getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
         taskListCopy.columns.task,
-        taskListCopy.columns.hours,
+        taskListCopy.columns.who,
+        taskListCopy.columns.hoursShort,
         taskListCopy.columns.parts,
         taskListCopy.columns.status,
         taskListCopy.columns.net,
@@ -1308,15 +1335,15 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(within(row).getByTestId("task-details-task-1")).toBeInTheDocument();
     });
 
-    it("places the context column (Auftragsinfo, Kundeninfo, Interne Notizen) next to the main column's task table", () => {
+    it("places the context column (Zahler, Notizen, weitere Angaben) next to the main column's task table", () => {
       renderComponent();
 
       const main = screen.getByTestId("document-main");
       const aside = screen.getByRole("complementary", { name: deWorkshop.orderDetail.contextLabel });
       expect(within(main).getByRole("table", { name: taskListCopy.tableLabel })).toBeInTheDocument();
       expect(within(main).getByText(taskListCopy.reportedIssue)).toBeInTheDocument();
-      expect(within(aside).getByText(orderHeaderCopy.orderInfo)).toBeInTheDocument();
-      expect(within(aside).getByText(orderHeaderCopy.customerInfo)).toBeInTheDocument();
+      expect(within(aside).getByTestId("order-payer-card")).toBeInTheDocument();
+      expect(within(aside).getByTestId("order-more-details")).toBeInTheDocument();
       expect(within(aside).getByText(taskListCopy.internalNotes)).toBeInTheDocument();
       expect(within(main).queryByText(taskListCopy.internalNotes)).not.toBeInTheDocument();
     });
@@ -1333,8 +1360,9 @@ describe("WorkshopOrderDetails Characterization", () => {
     it("renders task list with title, total, and status", () => {
       renderComponent();
 
-      expect(screen.getAllByText("Reparaturaufgaben")[0]).toBeInTheDocument();
-      expect(screen.getAllByText("Oil Change")[0]).toBeInTheDocument();
+      const tasks = within(screen.getByRole("table", { name: "Reparaturaufgaben" }));
+      expect(tasks.getByText("Oil Change")).toBeInTheDocument();
+      expect(tasks.getByTestId("task-status-picker-task-1")).toHaveTextContent(deEnums.status.IN_PROGRESS);
     });
 
     it("expands a task in place and keeps only one task expanded", () => {
@@ -1383,17 +1411,14 @@ describe("WorkshopOrderDetails Characterization", () => {
     it("renders reported issue and internal notes cards", () => {
       renderComponent();
 
-      expect(screen.getAllByText("Gemeldetes Problem")[0]).toBeInTheDocument();
-      expect(screen.getAllByText("Interne Notizen")[0]).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: taskListCopy.reportedIssue })).toHaveTextContent("Strange noise from engine");
+      expect(screen.getByTestId("order-notes-card")).toHaveTextContent("Customer waiting in lobby");
     });
 
     it("renders call customer button when phone is present", () => {
       renderComponent();
 
-      const callButtons = screen.getAllByText("Kunde anrufen");
-      expect(callButtons.length).toBeGreaterThan(0);
-      const callLinks = screen.getAllByRole("link", { name: /Kunde anrufen/i });
-      expect(callLinks[0]).toHaveAttribute("href", "tel:123456789");
+      expect(screen.getByRole("link", { name: "123456789 anrufen" })).toHaveAttribute("href", "tel:123456789");
     });
 
     it("does not render call customer button when phone is missing", () => {
@@ -1403,7 +1428,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
       renderComponent();
 
-      expect(screen.queryByText("Kunde anrufen")).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /anrufen/ })).not.toBeInTheDocument();
     });
   });
 
@@ -1420,18 +1445,12 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
     });
 
-    it("disables the new task input and add button", () => {
+    it("offers no new task and no other task status", () => {
       renderComponent();
 
-      const taskInputs = screen.getAllByPlaceholderText(taskListCopy.newTaskPlaceholder);
-      taskInputs.forEach((input) => expect(input).toBeDisabled());
-    });
-
-    it("disables task checkboxes", () => {
-      renderComponent();
-
-      const checkboxes = screen.getAllByRole("checkbox");
-      checkboxes.forEach((cb) => expect(cb).toBeDisabled());
+      expect(screen.getByRole("table", { name: taskListCopy.tableLabel })).toBeInTheDocument();
+      expect(screen.queryByPlaceholderText(taskListCopy.newTaskPlaceholder)).not.toBeInTheDocument();
+      expect(screen.queryByTestId("task-status-picker-task-1")).not.toBeInTheDocument();
     });
 
     it("shows open-invoice action in the checkout footer", () => {
@@ -1559,9 +1578,12 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      // Leave input empty, click add
-      const addButtons = screen.getAllByRole("button", { name: taskListCopy.addTask });
-      fireEvent.click(addButtons[0]);
+      const input = screen.getByPlaceholderText(taskListCopy.newTaskPlaceholder);
+      expect(screen.queryByRole("button", { name: taskListCopy.addTask })).not.toBeInTheDocument();
+      fireEvent.keyDown(input, { key: "Enter" });
+      fireEvent.change(input, { target: { value: "   " } });
+      expect(screen.queryByRole("button", { name: taskListCopy.addTask })).not.toBeInTheDocument();
+      fireEvent.keyDown(input, { key: "Enter" });
 
       expect(mockMutateAsync).not.toHaveBeenCalled();
     });
@@ -1634,37 +1656,6 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(toast.error).not.toHaveBeenCalledWith("Server error");
     });
 
-    it("disables task input when order is INVOICED", () => {
-      setupDefaultMocks(invoicedOrder);
-      asMock(salesApi.useInvoice).mockReturnValue({
-        data: invoicedOrder.invoice,
-        isLoading: false,
-      });
-
-      renderComponent();
-
-      const inputs = screen.getAllByPlaceholderText(taskListCopy.newTaskPlaceholder);
-      inputs.forEach((input) => expect(input).toBeDisabled());
-    });
-
-    it("renders quick-add controls and disables them when order is INVOICED", () => {
-      setupDefaultMocks(invoicedOrder);
-      asMock(salesApi.useInvoice).mockReturnValue({
-        data: invoicedOrder.invoice,
-        isLoading: false,
-      });
-
-      renderComponent();
-
-      const input = screen.getByPlaceholderText(taskListCopy.newTaskPlaceholder);
-      const addButton = screen.getByRole("button", { name: taskListCopy.addTask });
-
-      expect(input).toBeInTheDocument();
-      expect(addButton).toBeInTheDocument();
-      expect(input).toBeDisabled();
-      expect(addButton).toBeDisabled();
-    });
-
     it("creates exactly one task on rapid double click while request is in flight", async () => {
       let resolveMutation!: (val: { id: string }) => void;
       const pendingPromise = new Promise<{ id: string }>((resolve) => {
@@ -1701,12 +1692,11 @@ describe("WorkshopOrderDetails Characterization", () => {
       // Resolve in-flight request
       resolveMutation({ id: "task-brake" });
 
-      // The title is cleared after success, so the next add waits for a new title and says so.
+      // The title is cleared after success, so there is nothing to add until the next title.
       await waitFor(() => {
         expect(screen.getByPlaceholderText(taskListCopy.newTaskPlaceholder)).toHaveValue("");
-        expect(screen.getByRole("button", { name: taskListCopy.addTask })).toBeDisabled();
+        expect(screen.queryByRole("button", { name: taskListCopy.addTask })).not.toBeInTheDocument();
       });
-      expect(screen.getByText(taskListCopy.addTaskNeedsTitle)).toBeVisible();
 
       expect(mockMutateAsync).toHaveBeenCalledTimes(1);
       expect(mockMutateAsync).toHaveBeenCalledWith({
@@ -1752,12 +1742,11 @@ describe("WorkshopOrderDetails Characterization", () => {
       // Resolve the in-flight request
       resolveMutation({ id: "task-oil" });
 
-      // The title is cleared after success, so the next add waits for a new title and says so.
+      // The title is cleared after success, so there is nothing to add until the next title.
       await waitFor(() => {
         expect(screen.getByPlaceholderText(taskListCopy.newTaskPlaceholder)).toHaveValue("");
-        expect(screen.getByRole("button", { name: taskListCopy.addTask })).toBeDisabled();
+        expect(screen.queryByRole("button", { name: taskListCopy.addTask })).not.toBeInTheDocument();
       });
-      expect(screen.getByText(taskListCopy.addTaskNeedsTitle)).toBeVisible();
 
       expect(mockMutateAsync).toHaveBeenCalledTimes(1);
       expect(mockMutateAsync).toHaveBeenCalledWith({
@@ -1801,7 +1790,7 @@ describe("WorkshopOrderDetails Characterization", () => {
   });
 
   describe("handleToggleTask", () => {
-    it("calls updateTask with DONE when checkbox is checked", async () => {
+    it("calls updateTask with DONE when the task is set to done", async () => {
       const mockMutateAsync = vi.fn().mockResolvedValue({});
       asMock(workshopApi.useUpdateWorkshopTask).mockReturnValue(
         createMutationMock({
@@ -1811,7 +1800,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      fireEvent.click(firstTaskCheckbox());
+      setTaskStatus("DONE");
       fireEvent.click(
         await screen.findByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
       );
@@ -1835,7 +1824,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       );
       renderComponent();
 
-      fireEvent.click(firstTaskCheckbox());
+      setTaskStatus("DONE");
 
       const dialog = await screen.findByRole("alertdialog");
       expect(within(dialog).getByText(/WO-001/)).toBeInTheDocument();
@@ -1854,19 +1843,14 @@ describe("WorkshopOrderDetails Characterization", () => {
     it("does not offer Pickerl recording to TECH when the §57a task is completed", async () => {
       setupDefaultMocks({
         ...baseOrder,
-        tasks: [{ ...baseOrder.tasks[0]!, title: "§57a Begutachtung", is_pickerl: true }],
+        tasks: [{ ...baseOrder.tasks[0]!, title: "§57a Begutachtung", is_pickerl: true, status: "DONE", done: true }],
       });
       accessRole.role = "TECH";
-      asMock(workshopApi.useUpdateWorkshopTask).mockReturnValue(
-        createMutationMock({ mutateAsync: vi.fn().mockResolvedValue({}) }),
-      );
 
       renderComponent();
-      fireEvent.click(firstTaskCheckbox());
 
-      await waitFor(() => {
-        expect(workshopApi.useUpdateWorkshopTask).toHaveBeenCalled();
-      });
+      expect(await screen.findByText("§57a Begutachtung")).toBeInTheDocument();
+      await waitFor(() => expect(vehicleInspectionApi.useVehicleInspectionRecords).toHaveBeenCalled());
       expect(
         screen.queryByRole("heading", { name: "Neue Plakette eintragen" }),
       ).not.toBeInTheDocument();
@@ -1886,7 +1870,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       ).mockReturnValue(createMutationMock() as never);
 
       renderComponent();
-      fireEvent.click(firstTaskCheckbox());
+      setTaskStatus("DONE");
       fireEvent.click(
         await screen.findByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
       );
@@ -1983,7 +1967,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       setupDefaultMocks(completedOrder);
       renderAt("?action=workOrder.checkout");
 
-      expect(screen.getByRole("heading", { level: 3, name: checkoutSummaryCopy.title })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 2, name: checkoutSummaryCopy.title })).toBeInTheDocument();
     });
 
     it("waits for the linked invoice before issuing it from Cmd+K", async () => {
@@ -2152,8 +2136,8 @@ describe("WorkshopOrderDetails Characterization", () => {
   });
 
   describe("checkout view", () => {
-    it("shows net, VAT and gross in the footer and the one primary action: Abrechnung once the check-in is completed", () => {
-      completeCheckIn();
+    it("shows net, VAT and gross in the footer and the one primary action: Abrechnung once the order is completed", () => {
+      setupDefaultMocks(completedOrder);
       renderComponent();
 
       const footer = within(document.getElementById("order-checkout")!);
@@ -2167,6 +2151,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
     it("shows Fahrzeugannahme instead of Abrechnung as the footer's primary action while the order is in Annahme", () => {
       setupDefaultMocks({ ...baseOrder, status: "INTAKE" });
+      openCheckIn();
       renderComponent();
 
       const footer = within(document.getElementById("order-checkout")!);
@@ -2194,7 +2179,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
 
-      expect(screen.getByRole("heading", { level: 3, name: checkoutSummaryCopy.title })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 2, name: checkoutSummaryCopy.title })).toBeInTheDocument();
       expect(screen.getAllByText("Oil Change").length).toBeGreaterThan(0);
     });
 
@@ -2211,10 +2196,10 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
 
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
-      expect(screen.getByRole("heading", { level: 3, name: checkoutSummaryCopy.title })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 2, name: checkoutSummaryCopy.title })).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: checkoutCopy.close }));
-      expect(screen.queryByRole("heading", { level: 3, name: checkoutSummaryCopy.title })).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { level: 2, name: checkoutSummaryCopy.title })).not.toBeInTheDocument();
     });
 
     it("shows Create Draft Invoice button when no invoice linked", () => {
@@ -2230,9 +2215,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
     it("disables Create Draft Invoice until the order is COMPLETED", () => {
       completeCheckIn();
-      renderComponent();
-
-      fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
+      renderComponent("?action=workOrder.checkout");
 
       expect(
         screen.getByRole("button", { name: checkoutSummaryCopy.createDraft }),
@@ -2418,7 +2401,7 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderComponent();
 
       const footer = within(document.getElementById("order-checkout")!);
-      expect(footer.getByText(checkoutCopy.totals.gross)).toBeInTheDocument();
+      expect(footer.getByText(deWorkshop.costBearers.customerPays)).toBeInTheDocument();
       expect(footer.getByTestId("checkout-gross")).toHaveTextContent(formattedCurrencyPattern(58.15));
     });
 
@@ -2733,7 +2716,8 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      expect(screen.getAllByText("Werkstattkarte (PDF)")[0]?.closest("button")).toBeDisabled();
+      openMoreMenu(documentsMenu);
+      expect(screen.getByRole("menuitem", { name: jobCard })).toHaveAttribute("aria-disabled", "true");
     });
 
     it("calls PDF generation and triggers download", async () => {
@@ -2749,12 +2733,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      const printButtons = screen.getAllByText("Werkstattkarte (PDF)");
-      expect(printButtons[0]?.closest("button")).toHaveAttribute(
-        "data-action-id",
-        "workOrder.jobCardPdf",
-      );
-      fireEvent.click(printButtons[0]);
+      await chooseFromMoreMenu(documentsMenu, jobCard);
 
       await waitFor(() => {
         expect(mockGenerate.mutateAsync).toHaveBeenCalledWith("order-1");
@@ -2782,18 +2761,18 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      const button = screen.getAllByText("Werkstattkarte (PDF)")[0]?.closest("button") as HTMLButtonElement;
-      fireEvent.click(button);
+      await chooseFromMoreMenu(documentsMenu, jobCard);
 
       await waitFor(() => {
         expect(workshopApi.downloadWorkshopPdf).toHaveBeenCalledWith("order-1", { poll: true });
       });
-      expect(button).toBeDisabled();
+      openMoreMenu(documentsMenu);
+      expect(screen.getByRole("menuitem", { name: jobCard })).toHaveAttribute("aria-disabled", "true");
 
       resolveDownload(new Blob());
 
       await waitFor(() => {
-        expect(button).not.toBeDisabled();
+        expect(screen.getByRole("menuitem", { name: jobCard })).not.toHaveAttribute("aria-disabled");
         expect(window.URL.createObjectURL).toHaveBeenCalled();
       });
     });
@@ -2839,18 +2818,17 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
       renderComponent();
 
-      const callLinks = screen.getAllByRole("link", { name: /Kunde anrufen/i });
-      expect(callLinks[0]).toHaveAttribute("href", "tel:+31612345678");
+      expect(screen.getByTestId("order-call-customer-link")).toHaveAttribute("href", "tel:+31612345678");
     });
 
     it.each([
       ["an open order without a set priority", undefined],
       ["a COMPLETED order", completedOrder],
-    ])("shows the reported-issue card and no priority badge on %s", (_label, order) => {
+    ])("shows what the customer wants and no raised priority on %s", (_label, order) => {
       if (order) setupDefaultMocks(order);
       renderComponent();
 
-      expect(screen.getAllByText("Gemeldetes Problem")[0]).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: taskListCopy.reportedIssue })).toBeInTheDocument();
       expect(screen.queryByText("Hohe Priorität")).not.toBeInTheDocument();
     });
 
@@ -2950,6 +2928,14 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
 
     describe("workshop note (AUT-3207)", () => {
+      /** A note that is not there yet is added with "+"; its editor is then open. */
+      const addWorkshopNote = async (text: string) => {
+        await chooseFromMoreMenu(deWorkshop.orderPage.side.addNote, taskListCopy.workshopNote);
+        const textarea = await screen.findByLabelText(taskListCopy.workshopNote);
+        fireEvent.change(textarea, { target: { value: text } });
+        fireEvent.blur(textarea);
+      };
+
       it("saves the note with the known value and says that internal notes stay in the office", async () => {
         const mutateAsync = vi.fn().mockResolvedValue({});
         asMock(workshopApi.useUpdateWorkshopOrderNotes).mockReturnValue(
@@ -2957,8 +2943,8 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
         renderComponent();
 
-        expect(screen.getByText("Nur im Büro sichtbar")).toBeTruthy();
-        editInline(deWorkshop.taskList.workshopNoteEmpty, deWorkshop.taskList.workshopNote, "Radschloss im Handschuhfach");
+        expect(screen.getByTitle("Nur im Büro sichtbar")).toHaveTextContent(taskListCopy.internalNotes);
+        await addWorkshopNote("Radschloss im Handschuhfach");
 
         await waitFor(() =>
           expect(mutateAsync).toHaveBeenCalledWith({
@@ -2976,7 +2962,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
         renderComponent();
 
-        editInline(deWorkshop.taskList.workshopNoteEmpty, deWorkshop.taskList.workshopNote, "Radschloss");
+        await addWorkshopNote("Radschloss");
 
         await waitFor(() =>
           expect(toast.error).toHaveBeenCalledWith(orderDetailToast.workshopNoteSaveFailed),
@@ -3094,12 +3080,13 @@ describe("WorkshopOrderDetails Characterization", () => {
 
         editInline("Strange noise from engine", deWorkshop.taskList.reportedIssueAria, "Rattle");
 
-        const marker = await screen.findByRole("alert");
-        expect(marker).toHaveTextContent("WO-001: Gemeldetes Problem nicht gespeichert");
+        const saveFailed = () => screen.queryAllByRole("alert").filter((alert) => alert.textContent?.includes("WO-001: Gemeldetes Problem nicht gespeichert"));
+        await waitFor(() => expect(saveFailed()).toHaveLength(1));
+        const marker = saveFailed()[0]!;
         fireEvent.click(within(marker).getByRole("button", { name: "Erneut laden" }));
 
         await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
-        await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+        await waitFor(() => expect(saveFailed()).toEqual([]));
       });
 
       it("renders the notes read-only when the order is invoiced", () => {
@@ -3115,7 +3102,7 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
 
     describe("task status and mechanic notes", () => {
-      it("sends IN_PROGRESS when a done task is unchecked", async () => {
+      it("sends IN_PROGRESS when a done task is opened again", async () => {
         const mutateAsync = vi.fn().mockResolvedValue({});
         setupDefaultMocks({
           ...baseOrder,
@@ -3126,7 +3113,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
         renderComponent();
 
-        fireEvent.click(firstTaskCheckbox());
+        setTaskStatus("IN_PROGRESS");
 
         await waitFor(() =>
           expect(mutateAsync).toHaveBeenCalledWith({
@@ -3143,7 +3130,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
         renderComponent();
 
-        fireEvent.click(firstTaskCheckbox());
+        setTaskStatus("DONE");
         fireEvent.click(
           await screen.findByRole("button", { name: deWorkshop.orderDetail.finishOrder.confirm }),
         );
@@ -3196,16 +3183,17 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
 
     describe("task deletion", () => {
-      const openDeleteDialog = () => {
+      const taskMenu = taskListCopy.taskMenu.replace("{{title}}", "Oil Change");
+      const openDeleteDialog = async () => {
         fireEvent.click(screen.getByText("Oil Change"));
-        fireEvent.click(screen.getByRole("button", { name: taskListCopy.deleteTask }));
-        return screen.getByRole("alertdialog");
+        await chooseFromMoreMenu(taskMenu, taskListCopy.deleteTask);
+        return screen.findByRole("alertdialog");
       };
 
-      it("asks for confirmation naming the task", () => {
+      it("asks for confirmation naming the task", async () => {
         renderComponent();
 
-        const dialog = openDeleteDialog();
+        const dialog = await openDeleteDialog();
 
         expect(within(dialog).getByText(orderDetailCopy.deleteTaskTitle)).toBeInTheDocument();
         expect(within(dialog).getByText(/Oil Change/)).toBeInTheDocument();
@@ -3218,7 +3206,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
         renderComponent();
 
-        const dialog = openDeleteDialog();
+        const dialog = await openDeleteDialog();
         fireEvent.click(within(dialog).getByRole("button", { name: orderDetailCopy.deleteTask }));
 
         await waitFor(() =>
@@ -3240,7 +3228,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
         renderComponent();
 
-        const dialog = openDeleteDialog();
+        const dialog = await openDeleteDialog();
         fireEvent.click(within(dialog).getByRole("button", { name: orderDetailCopy.deleteTask }));
 
         await waitFor(() =>
@@ -3258,7 +3246,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
         renderComponent();
 
-        const dialog = openDeleteDialog();
+        const dialog = await openDeleteDialog();
         fireEvent.click(within(dialog).getByRole("button", { name: orderDetailCopy.cancel }));
 
         await waitFor(() =>
@@ -3268,10 +3256,10 @@ describe("WorkshopOrderDetails Characterization", () => {
       });
 
       it.each([
-        ["DRAFT", false, undefined],
-        ["ISSUED", true, undefined],
-        ["ISSUED", true, "INVOICED"],
-      ])("with a linked %s invoice, deletion is disabled: %s %s (AUT-4051)", (status, disabled, orderStatus) => {
+        ["DRAFT", true, undefined],
+        ["ISSUED", false, undefined],
+        ["ISSUED", false, "INVOICED"],
+      ])("with a linked %s invoice, the entry is offered: %s %s (AUT-4051)", (status, offered, orderStatus) => {
         setupDefaultMocks({ ...baseOrder, status: orderStatus ?? baseOrder.status, invoice: { id: "inv-1" } });
         asMock(salesApi.useInvoice).mockReturnValue({
           data: { id: "inv-1", status, invoice_number: "RE-1", items: [] },
@@ -3281,11 +3269,11 @@ describe("WorkshopOrderDetails Characterization", () => {
 
         fireEvent.click(screen.getByText("Oil Change"));
 
-        const button = screen.getByRole("button", { name: taskListCopy.deleteTask });
-        expect(button.hasAttribute("disabled")).toBe(disabled);
+        expect(screen.getByTestId("task-details-task-1")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: taskMenu }) !== null).toBe(offered);
       });
 
-      it("disables the delete button while a deletion is pending", () => {
+      it("disables the delete entry while a deletion is pending", () => {
         asMock(workshopApi.useDeleteWorkshopTask).mockReturnValue(
           createMutationMock({ isPending: true }),
         );
@@ -3293,7 +3281,8 @@ describe("WorkshopOrderDetails Characterization", () => {
 
         fireEvent.click(screen.getByText("Oil Change"));
 
-        expect(screen.getByRole("button", { name: taskListCopy.deleteTask })).toBeDisabled();
+        openMoreMenu(taskMenu);
+        expect(screen.getByRole("menuitem", { name: taskListCopy.deleteTask })).toHaveAttribute("aria-disabled", "true");
       });
     });
 
@@ -3307,7 +3296,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         window.URL.revokeObjectURL = vi.fn();
         renderComponent();
 
-        fireEvent.click(screen.getAllByText("Werkstattkarte (PDF)")[0]!);
+        await chooseFromMoreMenu(documentsMenu, jobCard);
 
         await waitFor(() =>
           expect(toast.success).toHaveBeenCalledWith(orderDetailToast.jobCardPdfDownloaded, {
@@ -3332,7 +3321,7 @@ describe("WorkshopOrderDetails Characterization", () => {
           });
         renderComponent();
 
-        fireEvent.click(screen.getAllByText("Werkstattkarte (PDF)")[0]!);
+        await chooseFromMoreMenu(documentsMenu, jobCard);
 
         await waitFor(() =>
           expect(toast.success).toHaveBeenCalledWith(orderDetailToast.jobCardPdfDownloaded, {
@@ -3349,7 +3338,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
         renderComponent();
 
-        fireEvent.click(screen.getAllByText("Werkstattkarte (PDF)")[0]!);
+        await chooseFromMoreMenu(documentsMenu, jobCard);
 
         await waitFor(() =>
           expect(toast.error).toHaveBeenCalledWith(orderDetailToast.jobCardPdfFailed, {
@@ -3593,6 +3582,7 @@ describe("WorkshopOrderDetails Characterization", () => {
     describe("check-in link", () => {
       it("links to the check-in page from the footer while INTAKE", () => {
         setupDefaultMocks({ ...baseOrder, status: "INTAKE" });
+        openCheckIn();
         renderComponent();
 
         expect(screen.getByTestId("workshop-order-check-in-link")).toHaveAttribute(
@@ -3601,15 +3591,33 @@ describe("WorkshopOrderDetails Characterization", () => {
         );
       });
 
-      it("AUT-2719: offers Abrechnung in the footer while IN_PROGRESS and keeps the open check-in as a header link", () => {
+      it("AUT-2719: offers Fertigmelden in the footer while IN_PROGRESS and keeps the open check-in as a notice", () => {
         setupDefaultMocks({ ...baseOrder, status: "IN_PROGRESS" });
-        queryClient.setQueryData(workshopCheckInKeys.record("order-1"), { id: "ci-1", workshop_order_id: "order-1", status: "DRAFT" });
+        openCheckIn();
         renderComponent();
 
         const footer = within(document.getElementById("order-checkout")!);
-        expect(footer.getByRole("button", { name: checkoutCopy.primaryAction })).toBeInTheDocument();
+        expect(footer.getByTestId("workshop-order-finish")).toHaveTextContent(deWorkshop.orderPage.main.finish);
         expect(screen.queryByTestId("workshop-order-check-in-link")).not.toBeInTheDocument();
-        expect(within(screen.getByRole("banner")).getByTestId("order-check-in-open")).toHaveAttribute(
+        expect(screen.getByRole("link", { name: deWorkshop.orderPage.notice.checkInAction })).toHaveAttribute(
+          "href",
+          "/workshop/orders/order-1/check-in",
+        );
+      });
+
+      it("keeps the way to an open check-in when a more serious notice stands before it", () => {
+        setupDefaultMocks({
+          ...baseOrder,
+          status: "IN_PROGRESS",
+          openSafetyDefects: [{ id: "defect-1", finding_text: "Bremsleitung undicht" }],
+        } as never);
+        openCheckIn();
+        renderComponent();
+
+        const notices = within(screen.getByTestId("document-notices"));
+        expect(notices.queryByRole("link", { name: deWorkshop.orderPage.notice.checkInAction })).not.toBeInTheDocument();
+        fireEvent.click(notices.getByRole("button", { expanded: false }));
+        expect(notices.getByRole("link", { name: deWorkshop.orderPage.notice.checkInAction })).toHaveAttribute(
           "href",
           "/workshop/orders/order-1/check-in",
         );

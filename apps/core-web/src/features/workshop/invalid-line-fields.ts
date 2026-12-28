@@ -28,8 +28,12 @@ export function useReportInvalidLineField(inputId: string, invalid: boolean): vo
   }, [inputId, invalid])
 }
 
+export function hasInvalidLineField(): boolean {
+  return invalidFieldIds.size > 0
+}
+
 export function useHasInvalidLineField(): boolean {
-  return useSyncExternalStore(subscribe, () => invalidFieldIds.size > 0)
+  return useSyncExternalStore(subscribe, hasInvalidLineField)
 }
 
 /** Scrolls to the first invalid line field and focuses it. */

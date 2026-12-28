@@ -159,7 +159,7 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     )
 
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
-    await page.getByRole('link', { name: W.claimsPage.title }).click()
+    await page.getByRole('link', { name: DE_WORKSHOP.orderPage.warranty }).click()
 
     await page.waitForURL(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
     await expect(page.getByRole('heading', { name: W.claimsPage.title })).toBeVisible()

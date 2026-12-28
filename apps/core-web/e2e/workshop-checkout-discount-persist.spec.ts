@@ -153,7 +153,7 @@ for (const width of [1280, 375]) {
       await colleague.getByRole('button', { name: copy.issue, exact: true }).click()
       await colleague.getByRole('alertdialog').getByRole('button', { name: copy.issue, exact: true }).click()
       await expect(
-        colleague.getByRole('heading', { level: 3, name: copy.titleIssued.replace('{{number}}', 'RE-2026-4046') }),
+        colleague.getByRole('heading', { level: 2, name: copy.titleIssued.replace('{{number}}', 'RE-2026-4046') }),
       ).toBeVisible()
       await expect(gross(colleague)).toContainText('540,00')
       await attach(colleague, 'aut-4046-issued-with-discount')

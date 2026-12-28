@@ -1,0 +1,88 @@
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
+import type { WorkshopOrder } from '@/api/types'
+import { registerGermanUiForTests } from '@/test/german-ui'
+import { WorkshopOrderFacts } from './WorkshopOrderFacts'
+
+const auth = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
+vi.mock('./OrderIntakeValueField', () => ({ OrderIntakeValueField: () => <span>51.200 km</span> }))
+vi.mock('./OrderPickupField', () => ({ OrderPickupField: () => <span>Do., 24.12.</span> }))
+
+registerGermanUiForTests()
+
+type Tech = Parameters<typeof WorkshopOrderFacts>[0]['tech']
+
+const base = {
+  id: 'o1',
+  status: 'IN_PROGRESS',
+  customer: { id: 'c1', type: 'PRIVATE', first_name: 'Erika', last_name: 'Muster', phone: '+43 660 1234567' },
+  vehicle: { id: 'v1', make: 'Skoda', model: 'Skoda Octavia', year: 2020, plate: 'W-TEST 1' },
+} as unknown as WorkshopOrder
+
+function renderFacts(order: Partial<WorkshopOrder> = {}, tech: Partial<Tech> = {}) {
+  return render(
+    <MemoryRouter>
+      <WorkshopOrderFacts order={{ ...base, ...order }} tech={{ activeMechanics: [], ...tech } as Tech} />
+    </MemoryRouter>,
+  )
+}
+
+const labels = () => screen.getAllByRole('term').map((el) => el.textContent)
+
+beforeEach(() => {
+  auth.role = 'SALES'
+})
+afterEach(cleanup)
+
+describe('WorkshopOrderFacts', () => {
+  it('answers who, which car, until when, where and by whom', () => {
+    renderFacts({}, { assignedBayName: 'Bühne 2', assignedTechName: 'Anna Elektrik' })
+    expect(labels()).toEqual(['Kunde', 'Fahrzeug', 'km-Stand', 'Fertig bis', 'Bühne', 'Mechaniker'])
+    expect(screen.getByTestId('order-header-plate')).toHaveTextContent('W-TEST 1')
+    expect(screen.getByText('Bühne 2')).toBeInTheDocument()
+    expect(screen.getByTestId('order-fact-mechanic')).toHaveTextContent('Anna Elektrik')
+  })
+
+  it('opens the customer and the car, and calls the customer', () => {
+    renderFacts()
+    expect(screen.getByRole('link', { name: 'Erika Muster' })).toHaveAttribute('href', '/customers/c1')
+    // The model already starts with the make: it stands there once.
+    expect(screen.getByRole('link', { name: '2020 Skoda Octavia' })).toHaveAttribute('href', '/vehicles/v1')
+    expect(screen.getByTestId('order-call-customer-link')).toHaveAttribute('href', 'tel:+436601234567')
+  })
+
+  it('says dealer stock and offers no call without a customer', () => {
+    renderFacts({ customer: null as never })
+    expect(within(screen.getByTestId('order-fact-customer')).queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('order-call-customer-link')).not.toBeInTheDocument()
+  })
+
+  it('names the payer only when it is not the customer', () => {
+    renderFacts()
+    expect(screen.queryByTestId('order-fact-bill-to')).not.toBeInTheDocument()
+    cleanup()
+    renderFacts({ bill_to_customer_id: 'c2', bill_to_customer: { id: 'c2', type: 'COMPANY', company_name: 'Leasing Beispiel GmbH' } } as never)
+    expect(screen.getByTestId('order-fact-bill-to')).toHaveTextContent('Leasing Beispiel GmbH')
+  })
+
+  it('shows on a closed order only what was set, nothing that asks for a value', () => {
+    renderFacts({ status: 'INVOICED' })
+    expect(labels()).toEqual(['Kunde', 'Fahrzeug', 'km-Stand'])
+    cleanup()
+    renderFacts({ status: 'INVOICED' }, { assignedTechName: 'Anna Elektrik', onAssignedTechChange: vi.fn() })
+    expect(labels()).toEqual(['Kunde', 'Fahrzeug', 'km-Stand', 'Mechaniker'])
+    expect(screen.queryByTestId('assigned-tech-select')).not.toBeInTheDocument()
+  })
+
+  it('offers the mechanic as a choice to members who may assign one', () => {
+    renderFacts({}, { onAssignedTechChange: vi.fn(), assignedTechId: null })
+    expect(screen.getByTestId('assigned-tech-select')).toBeInTheDocument()
+    cleanup()
+    renderFacts({}, { onAssignedTechChange: undefined, assignedTechId: null })
+    expect(screen.queryByTestId('assigned-tech-select')).not.toBeInTheDocument()
+  })
+})

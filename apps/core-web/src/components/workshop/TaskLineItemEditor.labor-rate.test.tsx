@@ -1,10 +1,11 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import * as laborApi from '@/api/labor'
 import * as standardFeesApi from '@/api/standard-fees'
 import { initI18n } from '@/lib/i18n'
 import { deWorkshop } from '@/test/de-workshop'
+import { renderWithQueryClient } from '@/test/render-with-query-client'
 import { TaskLineItemEditor } from './TaskLineItemEditor'
 
 const tle = deWorkshop.taskLineEditor
@@ -35,10 +36,10 @@ function mockGroupRate(rate: number | null) {
 
 function chooseFreeTextLabor(text = 'Scheibe kleben') {
   const onChange = vi.fn()
-  render(
+  renderWithQueryClient(
     <TaskLineItemEditor workshopOrderId='wo-1' laborContext={{ customerId: 'cus-1' }} taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={onChange} />,
   )
-  fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: text } })
+  fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), { target: { value: text } })
   act(() => vi.advanceTimersByTime(300))
   fireEvent.click(screen.getByText(`„${text}“ als Arbeit hinzufügen`))
   act(() => vi.advanceTimersByTime(50))
@@ -114,8 +115,8 @@ describe('TaskLineItemEditor free-text labor rate (AUT-4461)', () => {
     mockSuggestions([unrelated])
     mockGroupRate(120)
     const onChange = vi.fn()
-    render(<TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={onChange} />)
-    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'Klima' } })
+    renderWithQueryClient(<TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={onChange} />)
+    fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), { target: { value: 'Klima' } })
     act(() => vi.advanceTimersByTime(300))
     fireEvent.click(screen.getByText(unrelated.description))
     fireEvent.click(addButton())
@@ -144,8 +145,8 @@ describe('TaskLineItemEditor fixed-price operation (AUT-4352)', () => {
   ])('WHEN an operation with fixed price %s is added THEN it is billed once at that price', (fixedPriceNet) => {
     mockSuggestions([{ ...unrelated, standardHours: 2.5, fixedPriceNet }])
     const onChange = vi.fn()
-    render(<TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={onChange} />)
-    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'Klima' } })
+    renderWithQueryClient(<TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={onChange} />)
+    fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), { target: { value: 'Klima' } })
     act(() => vi.advanceTimersByTime(300))
     fireEvent.click(screen.getByText(unrelated.description))
     fireEvent.click(addButton())
@@ -157,7 +158,7 @@ describe('TaskLineItemEditor fixed-price operation (AUT-4352)', () => {
     [0, tle.freeOfCharge],
   ])('WHEN a line has a fixed price of %s THEN it says so', (unitPrice, label) => {
     mockSuggestions([])
-    render(
+    renderWithQueryClient(
       <TaskLineItemEditor
         workshopOrderId='wo-1'
         taskId='task-1'

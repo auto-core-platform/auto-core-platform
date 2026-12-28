@@ -112,7 +112,7 @@ function AppMain() {
   const { pathname } = useLocation()
   const access = useAccess()
   return (
-    <SidebarInset id="main-content" tabIndex={-1} className="min-w-0 pb-[max(env(safe-area-inset-bottom,0px),var(--phone-nav-h))]">
+    <SidebarInset id="main-content" tabIndex={-1} className="min-w-0 pb-[max(env(safe-area-inset-bottom,0px),var(--phone-nav-h))] has-data-document-canvas:overflow-x-clip has-data-document-canvas:bg-canvas">
       <header className="sticky top-0 z-10 flex min-h-12 shrink-0 items-center gap-2 border-b border-border bg-background pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] pt-[env(safe-area-inset-top,0px))]">
         <SidebarTrigger className="-ml-1" />
       </header>

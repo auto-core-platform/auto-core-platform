@@ -8,6 +8,7 @@ import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handsh
 import { trackErrors } from './utils/track-errors'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
+import { addOrderNote } from './utils/workshop-order-page'
 
 /** AUT-4018: two advisors on one order. The mock holds the stored order and refuses saves like the API does. */
 const ORDER_ID = 'wo-4018'
@@ -119,7 +120,7 @@ for (const { language, locale, width, height } of [
 test('WHEN the own note is discarded THEN the colleague note stays and nothing more is saved', async ({ page }, testInfo) => {
   const errors = trackErrors(page, { status: 409, urlSuffix: PATCH_URL })
   const { stored, patches } = await openOrder(page)
-  await page.getByRole('button').filter({ hasText: deWorkshop.taskList.internalNotesEmpty }).click()
+  await addOrderNote(page, deWorkshop.taskList.internalNotes)
   const editor = page.getByLabel(deWorkshop.taskList.internalNotesAria)
   stored.notes = 'Kunde wartet'
   await editor.fill('Teile bestellt')

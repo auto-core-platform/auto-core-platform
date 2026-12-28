@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams, type NavigateFunction, type NavigateOptions, type To } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { Access } from '@/access/access'
@@ -11,17 +12,21 @@ import { createWorkshopOrderTyreMeasurementAction } from '@/features/actions/wor
 import { canRecordTyreMeasurement } from '@/features/actions/action-role-predicates'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { DocumentRow, ROW_ACTION } from '@/components/document/DocumentRows'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { generateId } from '@/lib/id'
 import { useDelayedFlag } from '@/hooks/useDelayedFlag'
-import { TyreReport } from './TyreReport'
+import { formatNumber } from '@/lib/format'
+import { TyreReport, TyreStatusMark, type TyreReportMeasurement } from './TyreReport'
 import { useSuggestedSeason } from './suggested-season'
 import { TyreMeasurementForm, type TyreMeasurementFormState } from './TyreMeasurementForm'
 
 type Props = {
   parent: TyreMeasurementParent
   orderId: string
+  /** One line of the order page instead of a card of its own. */
+  asRow?: boolean
   readOnly?: boolean
   onFormStateChange?: (state: TyreMeasurementFormState) => void
   onPhoto?: (file: File) => Promise<string>
@@ -103,15 +108,50 @@ function keepTaskId(navigate: NavigateFunction, taskId: string | null): Navigate
     typeof to === 'number' ? navigate(to) : navigate(withTask(to), options)) as NavigateFunction
 }
 
+/** One line of the order page: the verdict and the lowest tread; the whole report opens below it. */
+function TyreRow({ latest, empty, mediaUrls, failure, action }: {
+  latest?: TyreReportMeasurement
+  /** Said while nothing is measured; null as long as that is not known. */
+  empty: string | null
+  mediaUrls: Record<string, string>
+  /** Stands below the line while the measurements cannot be read. */
+  failure: ReactNode
+  action: ReactNode
+}) {
+  const { t } = useTranslation('workshop')
+  const [open, setOpen] = useState(false)
+  const treads = (latest?.wheels ?? []).map((wheel) => wheel.evaluation.minimumTreadMm).filter((mm) => mm != null)
+  const info = latest ? (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-foreground">
+      <TyreStatusMark worstStatus={latest.worstStatus} />
+      {treads.length > 0 ? <span>{t('orderMeasurements.lowestTread', { mm: formatNumber(Math.min(...treads)) })}</span> : null}
+      <Button variant="link" size="sm" className="min-h-11 px-0 sm:ml-auto sm:pointer-fine:h-6 sm:pointer-fine:min-h-6" data-action-exempt="ui-state" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        {t(open ? 'orderMeasurements.hide' : 'orderMeasurements.show')}
+      </Button>
+    </div>
+  ) : (
+    empty
+  )
+  if (!latest && !action && !failure) return null
+  return (
+    <DocumentRow title={t('orderMeasurements.tyres')} testId="order-tyres-row" info={info} action={action}>
+      {failure}
+      {latest && open ? <TyreReport measurement={latest} mediaUrls={mediaUrls} titled={false} /> : null}
+    </DocumentRow>
+  )
+}
+
 function OrderTyreSection({
   orderId,
   parent,
+  asRow,
   readOnly,
   access,
   siteId,
   mediaUrls,
   onFormStateChange,
 }: {
+  asRow: boolean
   orderId: string
   parent: TyreMeasurementParent
   readOnly: boolean
@@ -140,23 +180,39 @@ function OrderTyreSection({
     closeModal()
   }
 
+  const button = { action: createWorkshopOrderTyreMeasurementAction(t), record: { id: orderId }, runContext: { navigate: taskNavigate, generatePdf, t }, access }
+  const history = <TyreMeasurementHistory measurements={measurements} mediaUrls={urls} />
+
   return (
-    <Card className="min-w-0">
-      <CardHeader className="flex flex-wrap items-center justify-between gap-3 sm:flex-row">
-        <CardTitle>{t('tyreReport.title')}</CardTitle>
-        {editable && (
-          <RegistryActionButton
-            action={createWorkshopOrderTyreMeasurementAction(t)}
-            record={{ id: orderId }}
-            runContext={{ navigate: taskNavigate, generatePdf, t }}
-            access={access}
-            className="min-h-11"
-          />
-        )}
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <TyreMeasurementHistory measurements={measurements} mediaUrls={urls} />
-      </CardContent>
+    <>
+      {asRow ? (
+        <TyreRow
+          latest={lastMeasurement}
+          empty={measurements.data ? t('orderMeasurements.notRecorded') : null}
+          mediaUrls={urls}
+          failure={measurements.isError ? history : null}
+          action={
+            editable ? (
+              <RegistryActionButton
+                {...button}
+                label={t(lastMeasurement ? 'orderMeasurements.update' : 'orderMeasurements.record')}
+                aria-label={t('tyreReport.record')}
+                size="sm"
+                showIcon={false}
+                className={ROW_ACTION}
+              />
+            ) : null
+          }
+        />
+      ) : (
+        <Card className="min-w-0">
+          <CardHeader className="flex flex-wrap items-center justify-between gap-3 sm:flex-row">
+            <CardTitle>{t('tyreReport.title')}</CardTitle>
+            {editable && <RegistryActionButton {...button} className="min-h-11" />}
+          </CardHeader>
+          <CardContent className="space-y-4">{history}</CardContent>
+        </Card>
+      )}
       <OrderMeasurementDialog open={isModalOpen} onClose={closeModal} title={t('tyreReport.record')}>
         {editable && measurements.data && suggested.ready && (
           <TyreMeasurementForm
@@ -170,7 +226,7 @@ function OrderTyreSection({
           />
         )}
       </OrderMeasurementDialog>
-    </Card>
+    </>
   )
 }
 
@@ -227,6 +283,7 @@ function CheckInTyreSection({
 export function TyreMeasurementSection({
   parent,
   orderId,
+  asRow = false,
   readOnly = false,
   onFormStateChange,
   onPhoto,
@@ -243,6 +300,7 @@ export function TyreMeasurementSection({
       <OrderTyreSection
         orderId={orderId}
         parent={parent}
+        asRow={asRow}
         readOnly={readOnly}
         access={access}
         siteId={session?.activeSiteId}

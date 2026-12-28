@@ -1,0 +1,222 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
+import type { AvailableStandardFee } from '@/api/standard-fees'
+import { useCatalogSearch } from '@/api/workshop'
+import type { CatalogLaborSearchItem, CatalogPartSearchItem, CostBearer, WorkshopLineItemType } from '@/api/types'
+import {
+  chosenLaborTime,
+  isStagedLaborLoading,
+  laborQtyText,
+  needsLaborTimeChoice,
+  stagedLaborQtyText,
+  type LaborResolveContext,
+  type LaborTimeCandidate,
+} from './labor-resolution'
+import { activeOptionIndex, lineOptions, partMeant, wasReplaced, type LineOption } from './line-suggestion-options'
+import type { LineSearchState } from './LineSuggestions'
+import { standardFeeDraft, useStandardFeeSuggestions } from './standard-fee-lines'
+import { draftToLine, laborDraft, partDraft, priceDraft, type TaskLineDraft } from './task-line-draft'
+import { buildFreeTextDraft } from './task-line-item-edits'
+import type { TaskLineItem } from './TaskLineItemEditor'
+import { useFreeTextPrice } from './useFreeTextPrice'
+import { usePartScans, type PartScan } from './usePartScans'
+import { useQuickEntryQty } from './useQuickEntryQty'
+import { useStagedLabor } from './useStagedLaborResolution'
+
+const NO_LABOR: CatalogLaborSearchItem[] = []
+const NO_PARTS: CatalogPartSearchItem[] = []
+const SEARCH_DEBOUNCE_MS = 300
+const MIN_SEARCH_LENGTH = 2
+
+interface TaskLineEntryInput {
+  workshopOrderId: string
+  laborContext: LaborResolveContext | undefined
+  taskCostBearer: CostBearer | undefined
+  /** Unique id for the next line. */
+  nextLineId: () => string
+  addLine: (line: TaskLineItem) => void
+}
+
+function addBlockedReason(loading: boolean, staged: TaskLineDraft | null, missingRate: boolean, t: TFunction<'workshop'>): string | null {
+  if (loading) return t('taskLineEditor.loadingLaborMeta')
+  if (needsLaborTimeChoice(staged)) return t('taskLineEditor.addNeedsTime')
+  return missingRate ? t('taskLineEditor.addNeedsRate') : null
+}
+
+function focusAndSelect(input: HTMLInputElement | null) {
+  requestAnimationFrame(() => {
+    input?.focus()
+    input?.select()
+  })
+}
+
+/** The hits for the text in the field, and which one Enter takes. */
+function useLineSearch(text: string, workshopOrderId: string, active: boolean) {
+  const [searched, setSearched] = useState('')
+  const [chosenKey, setChosenKey] = useState<string | null>(null)
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setSearched(text), SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(timeout)
+  }, [text])
+  useEffect(() => setChosenKey(null), [text])
+
+  const open = active && text.length >= MIN_SEARCH_LENGTH
+  const query = open && searched === text ? text : ''
+  const { data, isError, isFetching, refetch } = useCatalogSearch(query, workshopOrderId)
+  const fees = useStandardFeeSuggestions(query, true)
+  const state: LineSearchState = query && data ? 'ready' : query && isError && !isFetching ? 'failed' : 'searching'
+  const hits = { labor: data?.labor ?? NO_LABOR, parts: data?.parts ?? NO_PARTS, fees }
+  const options = open && state === 'ready' ? lineOptions(hits, text) : []
+  const meant = state === 'ready' ? partMeant(text, hits) : null
+  const activeIndex = activeOptionIndex(options, chosenKey, meant)
+
+  function move(step: number) {
+    if (options.length > 0) setChosenKey(options[(activeIndex + step + options.length) % options.length].key)
+  }
+
+  return { open, state, options, activeIndex, meant, move, retry: () => void refetch() }
+}
+
+/** The entry row at the end of a task's lines: search, scan queue, and the picked position until it is added. */
+export function useTaskLineEntry({ workshopOrderId, laborContext, taskCostBearer, nextLineId, addLine }: TaskLineEntryInput) {
+  const { t } = useTranslation('workshop')
+  const [text, setText] = useState('')
+  const [staged, setStaged] = useState<TaskLineDraft | null>(null)
+  const [added, setAdded] = useState('')
+  const [closed, setClosed] = useState(false)
+  const returned = useRef<string | null>(null)
+  const searchRef = useRef<HTMLInputElement | null>(null)
+  const qtyRef = useRef<HTMLInputElement | null>(null)
+  const typed = text.trim()
+  const qty = useQuickEntryQty()
+  const [price, priceRef] = useFreeTextPrice(staged, laborContext, text)
+  const search = useLineSearch(typed, workshopOrderId, !staged && !closed)
+  const labor = useStagedLabor(laborContext, staged, setStaged, qty.setNewQty)
+  const scans = usePartScans({ workshopOrderId, addPart, returnText })
+  const reason = staged ? addBlockedReason(isStagedLaborLoading(staged, labor.isFetchingOperation), staged, price.missingRate, t) : null
+
+  /** One piece at the customer's price; the price is there before the line can be merged into another. */
+  async function addPart(part: CatalogPartSearchItem) {
+    const draft = await priceDraft(partDraft(part), laborContext, taskCostBearer)
+    addLine(draftToLine(nextLineId(), draft, { qty: 1, unitPrice: draft.unitPrice }))
+    setAdded(t('taskLineEditor.addedPart', { part: draft.label }))
+  }
+
+  function returnText(value: string): boolean {
+    if (searchRef.current?.value !== '') return false
+    returned.current = value
+    setClosed(false)
+    setText(value)
+    if (document.activeElement === searchRef.current) focusAndSelect(searchRef.current)
+    return true
+  }
+
+  function type(value: string) {
+    if (wasReplaced(returned.current, value)) scans.keep(returned.current)
+    returned.current = null
+    setClosed(false)
+    setStaged(null)
+    setText(value)
+  }
+
+  function clear() {
+    returned.current = null
+    setStaged(null)
+    setText('')
+    qty.resetQty()
+    requestAnimationFrame(() => searchRef.current?.focus())
+  }
+
+  function stage(draft: TaskLineDraft, qtyText?: string) {
+    returned.current = null
+    setStaged(draft)
+    setText(draft.label)
+    qty.resetQty(qtyText)
+    if (draft.isFreeText) price.start()
+    else requestAnimationFrame(() => focusAndSelect(qtyRef.current))
+  }
+
+  function stagePart(part: CatalogPartSearchItem) {
+    const draft = partDraft(part)
+    stage(draft)
+    void priceDraft(draft, laborContext, taskCostBearer).then((priced) =>
+      setStaged((current) => (current?.catalogItemId && current.catalogItemId === priced.catalogItemId ? priced : current)),
+    )
+  }
+
+  function stageLabor(operation: CatalogLaborSearchItem) {
+    stage(laborDraft(operation), stagedLaborQtyText(operation))
+    void labor.resolveStagedLabor(operation)
+  }
+
+  const stageFee = (fee: AvailableStandardFee) => stage(standardFeeDraft(fee))
+  const stageFreeText = (lineType: WorkshopLineItemType, value: string) => stage(buildFreeTextDraft(lineType, value))
+
+  function pick(option: LineOption) {
+    if (option.kind === 'labor') stageLabor(option.operation)
+    else if (option.kind === 'part') stagePart(option.part)
+    else if (option.kind === 'fee') stageFee(option.fee)
+    else stageFreeText(option.type, typed)
+  }
+
+  function send(known?: CatalogPartSearchItem) {
+    scans.enqueue(typed, known)
+    returned.current = null
+    setText('')
+  }
+
+  function enterText() {
+    if (staged) return focusAndSelect(qtyRef.current)
+    if (typed.length < MIN_SEARCH_LENGTH) return
+    if (!search.open || search.state === 'searching') return send()
+    if (search.state === 'failed') return search.retry()
+    const option = search.options[search.activeIndex]
+    if (option.kind === 'part' && option.part === search.meant) send(option.part)
+    else pick(option)
+  }
+
+  function confirm() {
+    if (!staged || reason) return
+    const amount = qty.validateQty()
+    if (amount === null) return
+    const unitPrice = price.resolve(staged)
+    if (unitPrice === null) return
+    addLine(draftToLine(nextLineId(), staged, { qty: amount, unitPrice, internalCostRate: labor.internalCostRate }))
+    setAdded(t('taskLineEditor.addedPart', { part: staged.label }))
+    clear()
+  }
+
+  function chooseTime(candidate: LaborTimeCandidate) {
+    setStaged((draft) => (draft ? { ...draft, ...chosenLaborTime(candidate) } : draft))
+    if (!staged?.isFixedPrice) qty.resetQty(laborQtyText(candidate.standardHours))
+  }
+
+  function searchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    // Ctrl+Enter is the main action of the page.
+    if (event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return
+    const run: Record<string, (() => void) | undefined> = {
+      Enter: enterText,
+      ArrowDown: () => search.move(1),
+      ArrowUp: () => search.move(-1),
+      Escape: search.open ? () => setClosed(true) : staged ? clear : undefined,
+    }
+    const action = run[event.key]
+    if (!action) return
+    event.preventDefault()
+    event.stopPropagation()
+    action()
+  }
+
+  /** A scan that is still to be assigned goes back into the field, or becomes a part without stock. */
+  function takeScan(scan: PartScan) {
+    scans.drop(scan.id)
+    if (scan.state === 'none') return stageFreeText('PART', scan.text)
+    type(scan.text)
+    searchRef.current?.focus()
+  }
+
+  const entry = { text, staged, reason, added, qty, price, search, scans, type, pick, confirm, chooseTime, searchKeyDown, takeScan }
+  // Refs stand apart, so the rest can be read while rendering.
+  return [entry, searchRef, qtyRef, priceRef] as const
+}

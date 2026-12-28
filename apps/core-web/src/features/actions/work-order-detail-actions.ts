@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
 import {
+  CircleCheckBig,
   Eye,
   FilePlus2,
   FileText,
@@ -72,6 +73,7 @@ export type WorkOrderDetailPageHandlers = {
   previewDraftInvoice?: () => void
   reopenTask?: (taskId: string) => void
   addTask?: () => void
+  finishOrder?: () => void
   openFitmentSearch?: (taskId: string) => void
   openPackagePicker?: (taskId: string) => void
   openDeductionDialog?: (taskId: string) => void
@@ -136,6 +138,11 @@ export function canDeleteWorkOrderTasks(record: WorkOrderDetailRecord): boolean 
 
 function isOrderOpen(record: WorkOrderDetailRecord): boolean {
   return !isWorkshopOrderLockedStatus(record.status)
+}
+
+/** Work can be finished while a task is open; the palette cannot see task states, so the page checks again. */
+export function canFinishWorkOrder({ status, tasks }: WorkOrderDetailRecord): boolean {
+  return (status === 'INTAKE' || status === 'IN_PROGRESS') && (tasks ?? []).some((task) => task.status !== 'DONE')
 }
 
 function hasTasks(record: WorkOrderDetailRecord): boolean {
@@ -316,6 +323,15 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
 
 function taskActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition[] {
   return [
+    {
+      id: ENTITY_ACTION_IDS.workOrderFinish,
+      kind: 'dialog',
+      label: t('orderPage.main.finish'),
+      icon: CircleCheckBig,
+      isAllowed: canManageWorkshopTasks,
+      isEnabled: canFinishWorkOrder,
+      run: pageOrLink(ENTITY_ACTION_IDS.workOrderFinish, (page) => page.finishOrder),
+    },
     {
       id: ENTITY_ACTION_IDS.workOrderAddTask,
       kind: 'dialog',

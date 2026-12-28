@@ -69,7 +69,8 @@ function PickerOptions({
     const previousHtml = html.style.overflow
     const previousBody = body.style.overflow
     html.style.overflow = 'hidden'
-    body.style.overflow = 'hidden'
+    // Not `hidden`: that would make the body a scroll container and move the sticky footer of a document.
+    body.style.overflow = 'clip'
     return () => {
       html.style.overflow = previousHtml
       body.style.overflow = previousBody

@@ -45,7 +45,7 @@ export interface NextStepInput {
     scheduled_start_at?: string | null
     scheduledStartAt?: string | null
   }
-  estimate?: Pick<WorkshopEstimate, 'versions' | 'current_total_gross' | 'overrun_warning'> | null
+  estimate?: Pick<WorkshopEstimate, 'versions' | 'current_total_gross' | 'overrun_warning' | 'deviates'> | null
   /** The vehicle check-in is not completed yet (only meaningful while the order is in Annahme or In Arbeit). */
   checkInOpen: boolean
   /** Mechanic findings of the order that nobody has answered. */
@@ -87,7 +87,8 @@ function awaitingApproval(estimate: NextStepInput['estimate']): NextStep | null 
 }
 
 function overApproval(estimate: NextStepInput['estimate']): NextStep | null {
-  const amount = overApprovedAmount(estimate)
+  // Only above the threshold somebody must ask the customer (ADR-0025); below it the footer names the amount.
+  const amount = estimate?.deviates === true ? overApprovedAmount(estimate) : null
   if (amount === null) return null
   const versions = estimate?.versions ?? []
   return { kind: 'OVER_APPROVAL', amount, estimateVersion: versions.at(-1)?.version ?? null }

@@ -72,7 +72,7 @@ for (const width of [375, 1280]) {
       replaced = body
     })
 
-    await page.getByPlaceholder(tle.searchPlaceholder).fill('NB')
+    await page.getByRole('combobox', { name: tle.searchPlaceholder }).fill('NB')
     const noBrand = page.getByRole('option').filter({ hasText: 'NB-100' })
     await expect(noBrand).toBeVisible()
     await expect(noBrand).toContainText('Dichtung')

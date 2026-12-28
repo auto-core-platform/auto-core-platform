@@ -103,7 +103,9 @@ function DownPaymentsContent({ source, canRequest, heldDeposit, compact = false 
   const context = useMemo(() => ({ openRequest: () => setOpen(true) }), [])
   usePublishPageActions(published, NO_RECORD, context, access)
 
-  if (!allowed || (!canRequest && !data?.length)) return null
+  // Beside a document an empty card needs at least its button.
+  const mayRequest = canRequest && (!compact || action.isAllowed(access))
+  if (!allowed || (!mayRequest && !data?.length)) return null
 
   return (
     <Card data-testid="down-payments">

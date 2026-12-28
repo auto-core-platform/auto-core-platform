@@ -301,7 +301,7 @@ test.describe('Workshop order: unconfirmed extra work (AUT-3871)', () => {
     await openTaskLineEditor(page, base, { width: 375, height: 812, lang: 'de', taskTitle: 'Inspektion', getOrder: () => order })
     await page.route(AutoCorePage.apiRouteMatcher(`${ORDER_API}/estimates`), (route) => route.fulfill(json({ data: [estimate(added)] })))
 
-    await page.getByPlaceholder(COPY.de.taskLineEditor.searchPlaceholder).fill('Bremsen')
+    await page.getByRole('combobox', { name: COPY.de.taskLineEditor.searchPlaceholder }).fill('Bremsen')
     await page.getByRole('option', { name: '„Bremsen“ als Arbeit hinzufügen' }).click()
     await page.getByRole('textbox', { name: COPY.de.taskLineEditor.newRateAria }).fill('240')
     await page.getByRole('button', { name: COPY.de.taskLineEditor.add }).click()

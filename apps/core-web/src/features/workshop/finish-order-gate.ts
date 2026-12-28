@@ -17,12 +17,13 @@ function showInShell(element: ReturnType<typeof createElement>): void {
 }
 
 /** Announces the finish of the order in the app shell (AUT-2026). Resolves with the choice, or null when cancelled. */
-export function askFinishOrder(order: WorkshopOrder, taskId: string): Promise<FinishOrderDecision | null> {
+export function askFinishOrder(order: WorkshopOrder, taskId: string, openTaskIds?: string[]): Promise<FinishOrderDecision | null> {
   return new Promise((resolve) => {
     showInShell(
       createElement(FinishOrderDialog, {
         order,
         taskId,
+        openTaskIds,
         onDecision: (decision) => {
           showInShell(createElement(Fragment))
           resolve(decision)

@@ -244,9 +244,9 @@ OpenAPI regeneration checklist applies when implemented.
 
 ## UX Compliance
 
-- Workshop order detail: top-right **Send estimate**, **Record approval**, **Resume waiting tasks** in `ActionGroup`.
-- Estimate status on order header as `StatusBadge` (sent / approved / declined / expired).
-- Order detail: **Kommunikation mit dem Kunden** card under the estimate card, for the estimate roles. It lists the estimate emails and the customer decisions, newest first, with German states (AUT-356 phase 6).
+- Workshop order detail: **An Kunden senden** and **Bestätigung erfassen** in the estimate card of the side column; everything else of a version is in its "⋯" menu.
+- Estimate status at each version of that card (sent / approved / declined / expired). The footer names what the order waits for.
+- Order detail: **Kommunikation mit dem Kunden** in the side column (absent while empty), for the estimate roles. It lists the estimate emails and the customer decisions, newest first, with German states (AUT-356 phase 6).
 - Send dialog: confirm recipient email, validity, legal preview; block send if email missing (with advisor-recorded path visible).
 - Overrun banner on order when threshold exceeded; actions **Kunden informiert** and **Send revised estimate**.
 - Public `/approve/:token`: mobile-first, `noindex`, confirm step, mandatory legal blocks above primary button.

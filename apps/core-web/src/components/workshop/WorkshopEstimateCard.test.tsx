@@ -15,6 +15,7 @@ import * as estimateApi from '@/api/workshop-estimates'
 import type { WorkshopEstimateOverrunWarning } from '@/api/workshop-estimates'
 import * as customersApi from '@/api/customers'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
+import { chooseFromMoreMenu, openMoreMenu } from '@/test/more-menu'
 import { LineNumberInput } from './LineNumberInput'
 import { workshopKeys } from '@/api/workshop'
 import { ApprovalLimitContext, type ApprovalLimitCheck } from '@/features/workshop/approval-limit'
@@ -48,6 +49,15 @@ vi.mock('@/hooks/usePdfDownload', () => ({ usePdfDownload: vi.fn() }))
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), info: vi.fn(), error: vi.fn(), loading: vi.fn().mockReturnValue('toast-id'), dismiss: vi.fn() },
 }))
+
+const versionMenu = (version: number) => `Mehr zu Version ${version}`
+/** The names of the steps in the "⋯" of a version; closes it again. */
+function versionSteps(version: number): string[] {
+  openMoreMenu(versionMenu(version))
+  const names = screen.getAllByRole('menuitem').map((item) => item.textContent ?? '')
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  return names
+}
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 
@@ -316,7 +326,8 @@ describe('WorkshopEstimateCard', () => {
     expect(line).toContain('Anruf 10:12')
   })
 
-  it('shows the exceeded intake approval limit of the order, also before an estimate exists (AUT-3894)', () => {
+  it('shows the exceeded intake approval limit of the order (AUT-3894)', () => {
+    store.versions = [DRAFT_V1]
     approvalLimit = { limit_cents: 5000, current_gross: '113.05', exceeded: true, covers_approval: false, source: 'INTAKE', missing_gross: '0.00' }
     renderCard()
 
@@ -327,7 +338,6 @@ describe('WorkshopEstimateCard', () => {
     renderCard('INTAKE')
 
     expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeTruthy()
-    expect(screen.getByText('Noch kein Kostenvoranschlag für diesen Auftrag.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'PDF herunterladen' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'An Kunden senden' })).toBeNull()
   })
@@ -374,19 +384,19 @@ describe('WorkshopEstimateCard', () => {
 
     expect(screen.queryByRole('button', { name: 'Neue Version erstellen' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'An Kunden senden' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'PDF herunterladen' })).toBeTruthy()
+    expect(versionSteps(1)).toContain('PDF herunterladen')
+    expect(versionSteps(1)).not.toContain('Neue Version erstellen')
   })
 
   it('offers copy and discard on a draft, and only copy on a sent version (AUT-3893)', () => {
     store.versions = [DRAFT_V1]
     const view = renderCard()
-    expect(screen.getByRole('button', { name: 'Für anderes Fahrzeug kopieren' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Entwurf verwerfen' })).toBeTruthy()
+    expect(versionSteps(1)).toEqual(['Für anderes Fahrzeug kopieren', 'Entwurf verwerfen'])
 
     store.versions = [sentVersion('v1', 1)]
     rerenderCard(view)
-    expect(screen.getByRole('button', { name: 'Für anderes Fahrzeug kopieren' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Entwurf verwerfen' })).toBeNull()
+    expect(versionSteps(1)).toContain('Für anderes Fahrzeug kopieren')
+    expect(versionSteps(1)).not.toContain('Entwurf verwerfen')
   })
 
   // AUT-2023: after invoicing, the open draft is not sendable and the card says so instead of a misleading tooltip.
@@ -418,18 +428,13 @@ describe('WorkshopEstimateCard', () => {
     renderCard('SCHEDULED')
 
     expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeTruthy()
-    expect(screen.getByTestId('estimate-empty-state').textContent).toBe('Noch kein Kostenvoranschlag für diesen Auftrag.')
   })
 
-  it.each([
-    ['COMPLETED', 'Auftrag abgeschlossen – kein neuer KVA möglich'],
-    ['INVOICED', 'Auftrag abgerechnet – kein neuer KVA möglich'],
-  ])('names the reason on an empty %s order', (status, text) => {
+  it.each(['COMPLETED', 'INVOICED'])('shows no card on a %s order that never had an estimate', (status) => {
     store.versions = null
-    renderCard(status)
+    const { container } = renderCard(status)
 
-    expect(screen.getByTestId('estimate-empty-state').textContent).toBe(text)
-    expect(screen.queryByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeNull()
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('shows no closed-order note while the order is still open', () => {
@@ -515,8 +520,8 @@ describe('WorkshopEstimateCard', () => {
     store.versions = [DRAFT_V1]
     renderCard()
 
-    const row = screen.getByTestId('estimate-version-1')
-    expect(within(row).queryByRole('button', { name: 'PDF herunterladen' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'PDF herunterladen' })).toBeNull()
+    expect(versionSteps(1)).not.toContain('PDF herunterladen')
     expect(downloadMock).not.toHaveBeenCalled()
   })
 
@@ -660,7 +665,7 @@ describe('WorkshopEstimateCard', () => {
     expect(screen.getByTestId('estimate-revoked-decisions').textContent).toContain(
       `Telefonisch beauftragt am ${formatDateTime(SENT_AT)}`,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Entscheidung ändern' }))
+    await chooseFromMoreMenu(versionMenu(1), 'Entscheidung ändern')
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'Entscheidung ändern · Version 1' })).toBeTruthy()
   })
@@ -714,7 +719,7 @@ describe('WorkshopEstimateCard', () => {
       }),
     ]
     renderCard('COMPLETED')
-    expect(screen.queryByRole('button', { name: 'Entscheidung ändern' })).toBeNull()
+    expect(versionSteps(1)).not.toContain('Entscheidung ändern')
   })
 
   it('offers no one-step revision while customer sending is off', () => {
@@ -754,7 +759,7 @@ describe('WorkshopEstimateCard', () => {
     expect(screen.getByTestId('estimate-version-1').textContent).toContain('Gesendet')
 
     // 3. Revise: a new DRAFT version 2 appears; version 1 is still listed and downloadable.
-    fireEvent.click(screen.getByRole('button', { name: 'Neue Version erstellen' }))
+    await chooseFromMoreMenu(versionMenu(1), 'Neue Version erstellen')
     await waitFor(() => expect(reviseMutateAsync).toHaveBeenCalledWith(ORDER_ID))
     rerenderCard(view)
     expect(screen.getByTestId('estimate-version-2').textContent).toContain('Entwurf')
@@ -775,7 +780,7 @@ describe('WorkshopEstimateCard', () => {
     downloadMock.mockClear()
 
     // 5. Download the revised PDF, then the superseded one. Each uses its own URL and file name.
-    fireEvent.click(within(screen.getByTestId('estimate-version-2')).getByRole('button', { name: 'PDF herunterladen' }))
+    await chooseFromMoreMenu(versionMenu(2), 'PDF herunterladen')
     await waitFor(() => expect(downloadMock).toHaveBeenCalledTimes(1))
     expect(downloadMock).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -785,7 +790,7 @@ describe('WorkshopEstimateCard', () => {
       }),
     )
 
-    fireEvent.click(within(screen.getByTestId('estimate-version-1')).getByRole('button', { name: 'PDF herunterladen' }))
+    await chooseFromMoreMenu(versionMenu(1), 'PDF herunterladen')
     await waitFor(() => expect(downloadMock).toHaveBeenCalledTimes(2))
     expect(downloadMock).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -816,7 +821,7 @@ describe('WorkshopEstimateCard', () => {
     expect(within(row).getByRole('alert').textContent).toContain('Das PDF konnte nicht erstellt werden. Bitte erneut versuchen.')
     expect(within(row).queryByText(/PDF generation failed/)).toBeNull()
     expect(within(row).getByRole('button', { name: 'Erneut versuchen' })).toBeTruthy()
-    expect(within(row).getByRole('button', { name: 'PDF herunterladen' })).toBeTruthy()
+    expect(versionSteps(1)).toContain('PDF herunterladen')
   })
 })
 

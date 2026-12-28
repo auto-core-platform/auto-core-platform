@@ -9,6 +9,7 @@ import {
   useTyreSetsByVehicle,
   type TyreSet,
 } from '@/api/tyre-storage'
+import { DocumentRow } from '@/components/document/DocumentRows'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
 import { formatIsoDateOnly } from '@/lib/format'
@@ -27,7 +28,8 @@ type Props = {
   vehicleId?: string
   customerId?: string
   readOnly?: boolean
-  as?: 'h2' | 'h3'
+  /** One line of the order page; without a stored set there is none. */
+  asRow?: boolean
   /** Work order of the Räderwechsel; set only while the order is open. */
   swapOrder?: SwapOrder
   /** AUT-3638: vehicle record only; names the customer of a set that is not the holder's. */
@@ -118,7 +120,7 @@ function usePermittedTyreSets(vehicleId: string | undefined, customerId: string 
   }
 }
 
-export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: Heading = 'h3', swapOrder, nameOtherOwner = false }: Props) {
+export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, asRow = false, swapOrder, nameOtherOwner = false }: Props) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
@@ -133,14 +135,33 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
 
   if (!vehicleId && !customerId) return null
   if (hiddenWithoutRead) return null
+  if (asRow && (isLoading || sets.length === 0)) return null
   if (isLoading) {
     return <p className="text-sm text-muted-foreground">{t('tyreStorage.summary.loading')}</p>
+  }
+
+  const chips = sets.length > 0 ? (
+    <div className="flex flex-wrap gap-2">
+      {[...sets]
+        .sort((a, b) => Number(b.status === 'IN_STORAGE') - Number(a.status === 'IN_STORAGE'))
+        .map((set) => (
+          <TyreSetChip key={set.id} set={set} readOnly={readOnly} setEditSet={setEditSet} nameOtherOwner={nameOtherOwner} />
+        ))}
+    </div>
+  ) : null
+
+  if (asRow) {
+    return (
+      <DocumentRow title={t('tyreStorage.summary.title')} info={chips} action={<TyreSwapAction order={swapOrder} sets={sets} />} testId="order-tyre-storage-row">
+        {swapOrder ? <TyreOutboundAssignment order={swapOrder} sets={sets} /> : null}
+      </DocumentRow>
+    )
   }
 
   return (
     <div className="space-y-2 border-t pt-4">
       <div className="flex items-center justify-between gap-2">
-        <Heading className="text-sm font-medium text-foreground">{t('tyreStorage.summary.title')}</Heading>
+        <h3 className="text-sm font-medium text-foreground">{t('tyreStorage.summary.title')}</h3>
         <TyreSwapAction order={swapOrder} sets={sets} />
         {resolvedCustomerId && !readOnly && canCreate ? (
           <Button
@@ -156,15 +177,7 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
           </Button>
         ) : null}
       </div>
-      {sets.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {[...sets]
-            .sort((a, b) => Number(b.status === 'IN_STORAGE') - Number(a.status === 'IN_STORAGE'))
-            .map((set) => (
-              <TyreSetChip key={set.id} set={set} readOnly={readOnly} setEditSet={setEditSet} nameOtherOwner={nameOtherOwner} />
-            ))}
-        </div>
-      ) : null}
+      {chips}
       <TyreOutboundAssignment order={swapOrder} sets={sets} />
       <SummaryDialogs createOpen={createOpen} setCreateOpen={setCreateOpen} editSet={editSet} setEditSet={setEditSet}
         customerId={canCreate && !readOnly ? resolvedCustomerId : undefined} vehicleId={vehicleId} readOnly={readOnly} />

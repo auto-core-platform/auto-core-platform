@@ -148,7 +148,7 @@ test.describe('Workshop order: ready notice actions', () => {
       const calls = await mockOrder(page, NOT_CONFIRMED)
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
-      await expect(page.getByText('E-Mail-Adresse des Kunden für Auftragskommunikation bestätigen.')).toBeVisible()
+      await expect(page.getByText('E-Mail-Adresse des Kunden bestätigen.')).toBeVisible()
       const confirm = page.getByRole('button', { name: 'E-Mail bestätigen' })
       await expect(confirm).toBeVisible()
       await expect(page.getByRole('button', { name: 'Erneut senden' })).toHaveCount(0)
@@ -200,13 +200,14 @@ test.describe('Workshop order: ready notice actions', () => {
     expect(errors).toEqual([])
   })
 
-  test('"Telefonisch informiert" adds a timeline entry with the user', async ({ page }, testInfo) => {
+  test('"Angerufen" adds a timeline entry with the user', async ({ page }, testInfo) => {
     const errors = trackFlowErrors(page)
     const calls = await mockOrder(page, NOT_CONFIRMED)
     await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
-    await expect(page.getByText('Noch keine Kommunikation mit dem Kunden.')).toBeVisible()
+    await expect(page.getByTestId('order-ready-email-card')).toBeVisible()
+    await expect(page.getByTestId('workshop-communication-timeline')).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Telefonisch informiert' }).click()
+    await page.getByRole('button', { name: 'Angerufen' }).click()
 
     const entry = page.getByText('Kunde telefonisch informiert, dass das Auto fertig ist (von Anna Berger)')
     await expect(entry).toBeVisible()
@@ -227,15 +228,15 @@ test.describe('Workshop order: ready notice actions', () => {
       const errors = trackFlowErrors(page)
       const calls = await mockOrder(page, NOT_CONFIRMED)
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
-      await expect(page.getByText('E-Mail-Adresse des Kunden für Auftragskommunikation bestätigen.')).toBeVisible()
+      await expect(page.getByText('E-Mail-Adresse des Kunden bestätigen.')).toBeVisible()
       // The German text comes from the code, never the English API fallback.
       await expect(page.getByText(NOT_CONFIRMED.message)).toHaveCount(0)
 
-      await page.getByRole('button', { name: 'Telefonisch informiert' }).click()
+      await page.getByRole('button', { name: 'Angerufen' }).click()
 
       await expect(page.getByText(/^Telefonisch informiert, /)).toBeVisible()
-      await expect(page.getByText('E-Mail-Adresse des Kunden für Auftragskommunikation bestätigen.')).toHaveCount(0)
-      await expect(page.getByRole('button', { name: 'Telefonisch informiert' })).toHaveCount(0)
+      await expect(page.getByText('E-Mail-Adresse des Kunden bestätigen.')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Angerufen' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'E-Mail bestätigen' })).toHaveCount(0)
       expect(calls.phone).toBe(1)
       await testInfo.attach(`ready-phone-informed-resolved-de-${width}`, {

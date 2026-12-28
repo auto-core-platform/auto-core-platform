@@ -165,11 +165,13 @@ export function EstimateSignatureSection(props: EstimateSignatureSectionProps) {
 
   const versions = props.estimate?.versions ?? []
   const hasHistory = [...history.byVersion.values()].some((requests) => requests.length > 0)
-  if (!record.version || (!canRequest && !hasHistory)) return null
+  // Without a connection or a way to start one there is nothing to do here, so no dead buttons either.
+  const canStart = canRequest && actions.some((action) => CREATE_ACTIONS.some((id) => id === action.id) && action.isEnabled(record))
+  if (!record.version || (!canStart && !hasHistory)) return null
   const buttonProps = { actions, record, context, access, busy: handlers.busy, reasonIdPrefix: 'signature-reason' }
 
   return (
-    <section aria-labelledby='estimate-signature-heading' className='space-y-3 rounded-md border p-3' data-testid='estimate-signature'>
+    <section aria-labelledby='estimate-signature-heading' className='space-y-2 border-t pt-3' data-testid='estimate-signature'>
       <div className='flex items-center gap-2'>
         <h3 id='estimate-signature-heading' className='text-sm font-semibold'>
           {t('estimateSignature.title')}
@@ -178,9 +180,7 @@ export function EstimateSignatureSection(props: EstimateSignatureSectionProps) {
       </div>
       {record.request ? (
         <SignatureStatusBlock request={record.request} />
-      ) : (
-        <p className='text-sm text-muted-foreground'>{t('estimateSignature.none')}</p>
-      )}
+      ) : null}
       <SignatureWarningBanner request={record.request} />
       <div className='flex flex-wrap items-start gap-2' data-testid='signature-actions'>
         <RegistryActionRow {...buttonProps} ids={CREATE_ACTIONS} />

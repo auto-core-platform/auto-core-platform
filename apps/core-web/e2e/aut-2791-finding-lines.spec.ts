@@ -7,6 +7,9 @@ import { trackErrors } from './utils/track-errors'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { expectNoPageScroll } from './utils/phone-layout'
 
+// The controls are measured for touch, also on a tablet as wide as a desktop.
+test.use({ hasTouch: true })
+
 /** AUT-2791: the proposed lines of a mechanic finding show on the supervision card and on the order, and one click adds them. */
 const ORDER_ID = 'order-finding-lines'
 const TASK_ID = 'task-finding-lines'

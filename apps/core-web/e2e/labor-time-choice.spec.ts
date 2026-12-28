@@ -119,7 +119,6 @@ for (const viewport of [
         await expect(choice.getByRole('radio', { checked: true })).toHaveCount(0);
         await expect(page.getByPlaceholder(tle.qtyPlaceholder)).toHaveValue('');
         await expect(page.getByText(tle.addNeedsTime)).toBeVisible();
-        await expect(page.getByTestId('staged-not-added')).toHaveCount(0);
         for (const label of await choice.locator('label').all()) {
           expect((await label.boundingBox())?.height).toBeGreaterThanOrEqual(44);
         }

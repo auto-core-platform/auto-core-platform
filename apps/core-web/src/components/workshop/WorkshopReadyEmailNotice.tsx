@@ -1,14 +1,15 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Loader2, Mail } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { resendWorkshopReadyEmail, type WorkshopReadyEmailNotice } from '@/api/workshop-ready-email'
 import { workshopKeys } from '@/api/workshop'
 import { workshopCommunicationKeys } from '@/api/workshop-communications'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { SIDE_ACTION, SideCardContent, SideCardHeader } from '@/components/document/SideCardHeader'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { useAccess } from '@/access/use-access'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
@@ -36,7 +37,7 @@ export interface ReadyEmailCustomer {
 function ResendButton({ pending, onClick }: { pending: boolean; onClick: () => void }) {
   const { t } = useTranslation('workshop')
   return (
-    <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={pending} onClick={onClick}>
+    <Button type="button" size="sm" variant="outline" className={SIDE_ACTION} disabled={pending} onClick={onClick}>
       {pending ? (
         <>
           <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
@@ -49,20 +50,16 @@ function ResendButton({ pending, onClick }: { pending: boolean; onClick: () => v
   )
 }
 
-function alertVariant(code: WorkshopReadyEmailNotice['code']) {
-  return isReadyEmailDeliveryError(code) ? 'destructive' : 'default'
-}
-
-function PhoneInformedAlert({ at }: { at: string }) {
+/** One card of the side column; the text says what happened, not that there is a card. */
+function NoticeCard({ children }: { children: ReactNode }) {
   const { t } = useTranslation('workshop')
   return (
-    <Alert>
-      <Mail className="h-4 w-4" />
-      <AlertTitle as="h3">{t('readyEmail.title')}</AlertTitle>
-      <AlertDescription>
-        <p>{phoneInformedText(t, at)}</p>
-      </AlertDescription>
-    </Alert>
+    <Card data-testid="order-ready-email-card">
+      <SideCardHeader title={t('readyEmail.title')} compact />
+      <SideCardContent compact empty={false} className="space-y-2 text-sm">
+        {children}
+      </SideCardContent>
+    </Card>
   )
 }
 
@@ -78,7 +75,7 @@ function PhoneInformedButton({
   const { t } = useTranslation('workshop')
   if (!canRecordPhoneInformed(code)) return null
   return (
-    <Button type="button" size="sm" variant="outline" className="min-h-11" disabled={pending} onClick={onClick}>
+    <Button type="button" size="sm" variant="outline" className={SIDE_ACTION} disabled={pending} onClick={onClick}>
       {t('readyEmail.phoneInformed')}
     </Button>
   )
@@ -97,7 +94,6 @@ function DeliveryStatusLine({ code }: { code: WorkshopReadyEmailNotice['code'] }
   if (code === 'SENT') {
     return (
       <p className="flex items-center gap-2 text-xs text-success">
-        <AlertTriangle className="h-3 w-3 opacity-0" aria-hidden="true" />
         {t('readyEmail.sent')}
       </p>
     )
@@ -123,21 +119,21 @@ function FixAction({
   if (fix === 'RESEND') return <ResendButton pending={resendPending} onClick={onResend} />
   if (fix === 'CONFIRM_EMAIL' && customer) {
     return (
-      <Button type="button" size="sm" variant="outline" className="min-h-11" onClick={onConfirm}>
+      <Button type="button" size="sm" variant="outline" className={SIDE_ACTION} onClick={onConfirm}>
         {t('readyEmail.confirmEmail')}
       </Button>
     )
   }
   if (fix === 'ADD_EMAIL' && customer) {
     return (
-      <Button asChild size="sm" variant="outline" className="min-h-11">
+      <Button asChild size="sm" variant="outline" className={SIDE_ACTION}>
         <Link to={`/customers/${customer.id}`}>{t('readyEmail.addEmail')}</Link>
       </Button>
     )
   }
   if (fix === 'SELLER_SETTINGS') {
     return (
-      <Button asChild size="sm" variant="outline" className="min-h-11">
+      <Button asChild size="sm" variant="outline" className={SIDE_ACTION}>
         <Link to="/settings/legal-entities">{t('readyEmail.sellerSettings')}</Link>
       </Button>
     )
@@ -202,15 +198,16 @@ export function WorkshopReadyEmailNotice({
   }
 
   if (notice.phone_informed_at) {
-    return <PhoneInformedAlert at={notice.phone_informed_at} />
+    return (
+      <NoticeCard>
+        <p>{phoneInformedText(t, notice.phone_informed_at)}</p>
+      </NoticeCard>
+    )
   }
 
   return (
-    <Alert variant={alertVariant(notice.code)}>
-      <Mail className="h-4 w-4" />
-      <AlertTitle as="h3">{t('readyEmail.title')}</AlertTitle>
-      <AlertDescription className="space-y-2">
-        <p>{noticeText(t, notice.code)}</p>
+    <NoticeCard>
+        <p className={isReadyEmailDeliveryError(notice.code) ? 'text-destructive' : 'text-muted-foreground'}>{noticeText(t, notice.code)}</p>
         <div className="flex flex-wrap gap-2">
           <FixAction
             code={notice.code}
@@ -222,7 +219,6 @@ export function WorkshopReadyEmailNotice({
           <PhoneInformedButton code={notice.code} pending={phonePending} onClick={() => void recordPhone()} />
         </div>
         <DeliveryStatusLine code={notice.code} />
-      </AlertDescription>
       <ReadyEmailConfirmDialog
         open={confirmOpen}
         customer={customer}
@@ -234,6 +230,6 @@ export function WorkshopReadyEmailNotice({
           await refresh()
         }}
       />
-    </Alert>
+    </NoticeCard>
   )
 }

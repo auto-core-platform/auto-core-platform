@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,8 @@ import type { FixtureRole } from '@/access/role-permissions'
 import { fetchWithAuth } from '@/api/client'
 import type { PartSupplyKind, PartSupplyLine, PartSupplyOrder } from '@/api/part-supply'
 import type { WorkshopOrder } from '@/api/types'
-import { OrderNextStep } from '@/pages/workshop/components/OrderNextStep'
+import { PartsCard } from '@/pages/workshop/components/WorkshopOrderSide'
+import { useWorkshopOrderStep } from '@/pages/workshop/hooks/useWorkshopOrderStep'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { LineSupplyInfo } from './LineSupplyInfo'
 import { markAfterPromised } from './mark-after-promised'
@@ -51,6 +52,11 @@ const task = (...statuses: string[]) => ({
   lineItems: statuses.map((partExecutionStatus, index) => ({ id: `line-${index + 1}`, type: 'PART', partExecutionStatus })),
 })
 
+/** What the order waits for, as the footer says it under the main action. */
+function OrderReason({ order }: { order: WorkshopOrder }) {
+  return <p data-testid="order-next-step">{useWorkshopOrderStep(order, null).text}</p>
+}
+
 function renderSupply(kind: PartSupplyKind = 'workshop', promisedAt: string | null = null) {
   const order = { id: 'o1', status: 'IN_PROGRESS', tasks: [task('REQUESTED')] } as unknown as WorkshopOrder
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -58,7 +64,8 @@ function renderSupply(kind: PartSupplyKind = 'workshop', promisedAt: string | nu
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <PartSupplyProvider kind={kind} orderId="o1" promisedAt={promised}>
-          <OrderNextStep order={order} checkInHref={null} />
+          <OrderReason order={order} />
+          <PartsCard order={order} />
           <PartSupplyLoadError />
           <LineSupplyInfo lineId="line-1" />
         </PartSupplyProvider>
@@ -101,7 +108,7 @@ describe('part supply on an order (AUT-3297)', () => {
   it.each([
     [{ overdue: true }, null, 'überfällig'],
     [{}, '2026-12-23T15:00:00.000Z', 'nach Zusage'],
-  ])('marks %o with pickup promised %s red on the line and in the header', async (over, promisedAt, word) => {
+  ])('marks %o with pickup promised %s red on the line and in the parts card, and says it in the header', async (over, promisedAt, word) => {
     answer([supply([purchase(over)])])
     renderSupply('workshop', promisedAt)
 
@@ -109,7 +116,7 @@ describe('part supply on an order (AUT-3297)', () => {
     expect(line).toHaveTextContent(word)
     expect(line).toHaveClass('text-destructive')
     expect(header()).toHaveTextContent(`Wartet auf 1 Teil · 24.12. · ${word}`)
-    expect(header().querySelector('.text-destructive')).not.toBeNull()
+    expect(within(screen.getByTestId('order-parts-card')).getByText(/Wartet auf 1 Teil/)).toHaveClass('text-destructive')
   })
 
   it('moves the mark on line and header when the promised pickup changes, without loading again', async () => {
@@ -190,7 +197,7 @@ describe('reload after a part line changes (AUT-4742)', () => {
       <QueryClientProvider client={client}>
         <MemoryRouter>
           <PartSupplyProvider kind="workshop" orderId="o1" revision={partLinesRevision(list)}>
-            <OrderNextStep order={{ id: 'o1', status: 'IN_PROGRESS', tasks: list } as unknown as WorkshopOrder} checkInHref={null} />
+            <OrderReason order={{ id: 'o1', status: 'IN_PROGRESS', tasks: list } as unknown as WorkshopOrder} />
           </PartSupplyProvider>
         </MemoryRouter>
       </QueryClientProvider>

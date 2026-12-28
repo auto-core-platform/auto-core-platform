@@ -106,7 +106,7 @@ for (const viewport of viewports) {
       const laborOption = page.getByRole('option', { name: /BRK-001/ });
       await expect(laborOption).toContainText(scenario.option);
       await expect(laborOption).not.toContainText(/\bAW\b/);
-      await page.getByPlaceholder(tle.searchPlaceholder).evaluate((el) => {
+      await page.getByRole('combobox', { name: tle.searchPlaceholder }).evaluate((el) => {
         document.body.style.paddingBottom = '800px'; el.scrollIntoView({ block: 'start' });
       });      await testInfo.attach(`labor-line-search-${scenario.key}-de-${viewport.name}`, {
         body: await page.getByRole('listbox').filter({ has: laborOption }).first().screenshot(),

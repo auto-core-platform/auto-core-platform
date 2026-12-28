@@ -26,8 +26,8 @@ async function expectUncovered(locator: Locator) {
 import { trackErrors } from './utils/track-errors'
 
 /**
- * AUT-2719: Kostenrahmen, order progress, "Über Freigabe" hint in the footer and the work order layout (header, facts bar,
- * main and context column, task table, footer with the one primary action). Screenshots at 375, 1280 and 1440 with a
+ * AUT-2719: Kostenrahmen, extra cost in the footer and the work order layout (header, facts, main and context column,
+ * task table, footer with the one primary action). Screenshots at 375, 1280 and 1440 with a
  * device scale factor of 2: whole layouts with `fullPage`, close-ups with `locator.screenshot()`.
  */
 test.use({ deviceScaleFactor: 2 })
@@ -243,36 +243,8 @@ async function fullPageShot(page: Page) {
   return page.screenshot({ fullPage: true })
 }
 
-test.describe('AUT-2719: order progress and overrun hint', () => {
+test.describe('AUT-2719: extra cost in the footer', () => {
   for (const viewport of VIEWPORTS) {
-    test(`WHEN the order is in progress THEN the header marks "In Bearbeitung" as the current step (${viewport.name})`, async ({ page }, testInfo) => {
-      const errors = await open(page, viewport)
-      await mockOrder(page, [], 'IN_PROGRESS')
-      await openOrder(page)
-
-      const progress = page.getByRole('list', { name: 'Auftragsfortschritt' })
-      await expect(progress.getByRole('listitem')).toHaveText(['Geplant', 'Annahme', 'In Bearbeitung', 'Abgeschlossen', 'Verrechnet'])
-      await expect(progress.locator('[aria-current="step"]')).toHaveText('In Bearbeitung')
-      expect(await fitsWidth(page), "elements past the screen edge").toBe(true)
-      await testInfo.attach(`aut2719-order-progress-in-progress-de-${viewport.name}`, {
-        body: await page.locator('header').filter({ hasText: 'WO-2026-0003' }).screenshot(),
-        contentType: 'image/png',
-      })
-      expect(errors).toEqual([])
-    })
-
-    test(`WHEN the order is cancelled THEN the header shows no stepper (${viewport.name})`, async ({ page }, testInfo) => {
-      const errors = await open(page, viewport)
-      await mockOrder(page, [], 'CANCELLED')
-      await openOrder(page)
-      await expect(page.getByTestId('order-progress')).toHaveCount(0)
-      await testInfo.attach(`aut2719-order-progress-cancelled-de-${viewport.name}`, {
-        body: await page.locator('header').filter({ hasText: 'WO-2026-0003' }).screenshot(),
-        contentType: 'image/png',
-      })
-      expect(errors).toEqual([])
-    })
-
     test(`WHEN the order is above the approved amount and the customer is not told THEN the footer warns and billing stays enabled (${viewport.name})`, async ({ page }, testInfo) => {
       const errors = await open(page, viewport)
       await mockOrder(page, [estimate([version(1, 'APPROVED')], OVERRUN, { current_total_gross: '270.00', deviation_pct: '25.0', deviates: true })], 'COMPLETED')
@@ -282,9 +254,10 @@ test.describe('AUT-2719: order progress and overrun hint', () => {
       await expect(footer.getByTestId('checkout-net')).toContainText('225,00')
       await expect(footer.getByTestId('checkout-vat-20')).toContainText('45,00')
       await expect(footer.getByTestId('checkout-gross')).toContainText('270,00')
-      await expect(footer.getByTestId('checkout-overrun-hint')).toContainText('Über Freigabe')
-      await expect(footer.getByTestId('checkout-overrun-hint')).toContainText('54,00')
-      await expect(footer.getByTestId('checkout-overrun-hint')).toContainText('brutto')
+      await expect(footer.locator('#workshop-order-main-reason')).toContainText('Mehrkosten mit dem Kunden klären')
+      await expect(footer.locator('#workshop-order-main-reason')).toContainText('54,00')
+      // Said once: the hint below the totals would repeat the amount.
+      await expect(footer.getByTestId('checkout-overrun-hint')).toHaveCount(0)
       await expect(footer.getByRole('button', { name: /Abrechnung/ })).toBeEnabled()
       await testInfo.attach(`aut2719-footer-overrun-hint-de-${viewport.name}`, { body: await footer.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
@@ -297,19 +270,19 @@ test.describe('AUT-2719: order progress and overrun hint', () => {
       const footer = page.locator('#order-checkout')
       await expect(footer.getByRole('button', { name: /Abrechnung/ })).toBeVisible()
       await expect(footer.getByTestId('checkout-overrun-hint')).toHaveCount(0)
+      await expect(footer.getByText('Mehrkosten mit dem Kunden klären')).toHaveCount(0)
       await testInfo.attach(`aut2719-footer-overrun-hint-notified-de-${viewport.name}`, { body: await footer.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 
-    test(`WHEN no estimate is approved THEN the Kostenrahmen shows one line and no numbers (${viewport.name})`, async ({ page }, testInfo) => {
+    test(`WHEN no estimate is approved THEN there is no Kostenrahmen, the version says that it waits (${viewport.name})`, async ({ page }, testInfo) => {
       const errors = await open(page, viewport)
       await mockOrder(page, [estimate([version(1, 'SENT')])], 'IN_PROGRESS')
       await openOrder(page)
-      const none = page.getByTestId('cost-frame-none')
-      await expect(none).toHaveText('Noch kein KVA beauftragt')
+      const sent = page.getByTestId('estimate-version-1')
+      await expect(sent).toBeVisible()
       await expect(page.getByTestId('cost-frame')).toHaveCount(0)
-      await expectUncovered(none)
-      await testInfo.attach(`aut2719-cost-frame-no-approval-de-${viewport.name}`, { body: await none.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`aut2719-cost-frame-no-approval-de-${viewport.name}`, { body: await sent.screenshot(), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
   }
@@ -342,10 +315,14 @@ test.describe('AUT-2719: order progress and overrun hint', () => {
         await expect(frame.getByTestId('cost-frame-difference')).toHaveAttribute('data-tone', scenario.tone)
         // The frame and the footer state the same current total.
         await expect(page.locator('#order-checkout').getByTestId('checkout-gross')).toContainText(scenario.frame.current_total_gross.replace('.', ','))
-        // The footer hint uses the same numbers: above the approval from the first cent until the customer is told.
-        const hint = page.locator('#order-checkout').getByTestId('checkout-overrun-hint')
-        if (scenario.name === 'customer-notified') await expect(hint).toHaveCount(0)
-        else await expect(hint).toContainText(scenario.text)
+        // The footer names the same amount once: a quiet hint, above the threshold the step to take, nothing once the customer knows.
+        const footer = page.locator('#order-checkout')
+        const step = footer.getByText('Mehrkosten mit dem Kunden klären')
+        const hint = footer.getByTestId('checkout-overrun-hint')
+        if (scenario.name === 'under-threshold') await expect(hint).toContainText(scenario.text)
+        else await expect(hint).toHaveCount(0)
+        if (scenario.name === 'over-threshold') await expect(step).toContainText(scenario.text)
+        else await expect(step).toHaveCount(0)
         await expectUncovered(frame.getByTestId('cost-frame-difference'))
         await expectUncovered(frame.getByTestId('cost-frame-current'))
         await testInfo.attach(`aut2719-cost-frame-${scenario.name}-de-${viewport.name}`, { body: await frame.screenshot(), contentType: 'image/png' })
@@ -363,56 +340,50 @@ test.describe('AUT-2719: work order layout', () => {
   }
 
   for (const viewport of VIEWPORTS) {
-    test(`WHEN the order is in progress THEN header, facts bar, main and context column, task table and the one primary action show (${viewport.name})`, async ({ page }, testInfo) => {
+    test(`WHEN the order is in progress THEN header, facts, main and context column, task table and the one primary action show (${viewport.name})`, async ({ page }, testInfo) => {
       const errors = await open(page, viewport)
       await mockOrder(page, OVER, 'IN_PROGRESS', { checkIn: 'completed', extras: FACTS })
       await openOrder(page)
 
-      // Header: status, "Kunde · Fahrzeug · Kennzeichen", only secondary actions.
+      // Header: number, status, documents and "⋯", only secondary actions.
       const header = page.locator('header').filter({ hasText: 'WO-2026-0003' })
-      await expect(header.getByRole('button', { name: 'Werkstattkarte (PDF)' })).toBeVisible()
+      await expect(header.getByRole('button', { name: 'Belege', exact: true })).toBeVisible()
       await expect(header.locator('[data-action-id="workOrder.checkIn"], [data-action-id="workOrder.checkout"]')).toHaveCount(0)
-      // Facts bar: only the facts the order has.
+      // Facts: who, which car, until when.
       const facts = page.getByTestId('document-facts')
-      await expect(facts).toContainText('Im Haus seit')
-      await expect(facts).toContainText('Abholung zugesagt')
-      await expect(facts).toContainText('Ersatzwagen')
-      await expect(facts).toContainText('VW Polo')
-      // Main column: reported issue, estimate with Kostenrahmen, repair tasks. Context column: order info, customer, notes.
+      for (const label of ['Kunde', 'Fahrzeug', 'km-Stand', 'Fertig bis', 'Mechaniker']) {
+        await expect(facts.getByText(label, { exact: true })).toBeVisible()
+      }
+      // Main column: what the customer wants and the repair tasks. Context column: estimate, loaner, notes, the rest folded.
       const main = page.getByTestId('document-main')
       const aside = page.getByRole('complementary', { name: 'Auftragsumfeld' })
-      await expect(main.getByText('Gemeldetes Problem', { exact: true })).toBeVisible()
-      await expect(main.getByTestId('cost-frame')).toBeVisible()
+      await expect(main.getByText('Kundenwunsch', { exact: true })).toBeVisible()
       await expect(main.getByRole('table', { name: 'Reparaturaufgaben' })).toBeVisible()
-      await expect(aside.getByText('Auftragsinfo', { exact: true })).toBeVisible()
-      await expect(aside.getByText('Kundeninfo', { exact: true })).toBeVisible()
-      await expect(aside.getByText('Interne Notizen', { exact: true })).toBeVisible()
-      const mainBox = (await main.boundingBox())!
-      const asideBox = (await aside.boundingBox())!
-      if (viewport.width >= 1280) {
-        // Context column on the right of the main column.
-        expect(asideBox.x).toBeGreaterThan(mainBox.x + mainBox.width - 1)
-        expect(asideBox.width).toBeLessThanOrEqual(360)
-      } else {
-        // Below the main column on a phone.
-        expect(asideBox.y).toBeGreaterThan(mainBox.y + mainBox.height - 1)
+      await expect(aside.getByTestId('cost-frame')).toBeVisible()
+      await expect(aside.getByTestId('order-loaner-fact')).toContainText('VW Polo')
+      await expect(aside.getByTestId('order-notes-card')).toBeVisible()
+      await expect(aside.getByTestId('order-in-house-since')).toBeHidden()
+      // Beside the main column on a wide screen; below it while the table needs the width.
+      const asidePlace = async () => {
+        const [mainBox, asideBox] = await Promise.all([main.boundingBox(), aside.boundingBox()])
+        if (!mainBox || !asideBox) return 'unknown'
+        if (asideBox.x > mainBox.x + mainBox.width - 1) return 'beside'
+        return asideBox.y > mainBox.y + mainBox.height - 1 ? 'below' : 'overlapping'
       }
+      await expect.poll(asidePlace).toBe(viewport.width >= 1440 ? 'beside' : 'below')
       // Task table: columns, one row per task, the status picker and the net amount per task.
       const table = main.getByRole('table', { name: 'Reparaturaufgaben' })
       if (viewport.width >= 1280) {
         // A visible table, also at 1280 with the sidebar open: the header row is laid out, not only kept for readers.
-        await expect(table.getByRole('columnheader')).toHaveText(['Aufgabe', 'Soll-Zeit', 'Teile', 'Status', 'Netto'])
-        const headerBox = (await table.getByRole('columnheader', { name: 'Soll-Zeit' }).boundingBox())!
-        expect(headerBox.height).toBeGreaterThan(1)
-        expect(headerBox.width).toBeGreaterThan(1)
+        await expect(table.getByRole('columnheader')).toHaveText(['Aufgabe', 'Mechaniker', 'Ist / Soll Std.', 'Teile', 'Stand', 'Summe netto'])
         await expect(table.locator('thead')).toHaveCSS('display', 'table-header-group')
       }
       await expect(page.getByTestId('task-net-TASK-1')).toContainText('155,00')
       await expect(page.getByTestId('task-net-TASK-2')).toContainText('70,00')
       // Exactly one primary action on the page, in the footer.
       const footer = page.locator('#order-checkout')
-      await expect(footer.getByRole('button', { name: 'Abrechnung' })).toBeVisible()
-      await expect(page.locator('[data-action-id="workOrder.checkout"]')).toHaveCount(1)
+      await expect(footer.getByRole('link', { name: 'Freigabe öffnen' })).toBeVisible()
+      await expect(page.locator('[data-action-id="workOrder.checkout"]')).toHaveCount(0)
       await expect(page.locator('[data-action-id="workOrder.checkIn"]')).toHaveCount(0)
       expect(await fitsWidth(page), "elements past the screen edge").toBe(true)
       await testInfo.attach(`aut2719-layout-order-in-progress-de-${viewport.name}`, { body: await fullPageShot(page), contentType: 'image/png' })
@@ -441,7 +412,7 @@ test.describe('AUT-2719: work order layout', () => {
         expect(box.x).toBeGreaterThanOrEqual(editorBox.x - 1)
         expect(box.x + box.width).toBeLessThanOrEqual(editorBox.x + editorBox.width + 1)
       }
-      const scrollsSideways = await editor.locator('[role="region"]').evaluate((region) => region.scrollWidth > region.clientWidth + 1)
+      const scrollsSideways = await editor.evaluate((element) => element.scrollWidth > element.clientWidth + 1)
       expect(scrollsSideways, 'line table scrolls sideways').toBe(false)
       expect(await fitsWidth(page), "elements past the screen edge").toBe(true)
       await testInfo.attach(`aut2719-layout-task-expanded-de-${viewport.name}`, { body: await fullPageShot(page), contentType: 'image/png' })
@@ -458,7 +429,6 @@ test.describe('AUT-2719: work order layout', () => {
       await expect(page.getByTestId('workshop-order-check-in-link')).toHaveCount(1)
       await expect(footer.getByRole('button', { name: 'Abrechnung' })).toHaveCount(0)
       await expect(page.locator('header').filter({ hasText: 'WO-2026-0003' }).getByRole('link', { name: 'Fahrzeugannahme' })).toHaveCount(0)
-      await expect(page.getByTestId('document-facts')).toHaveCount(0)
       expect(await fitsWidth(page), "elements past the screen edge").toBe(true)
       await testInfo.attach(`aut2719-layout-check-in-open-de-${viewport.name}`, { body: await fullPageShot(page), contentType: 'image/png' })
       expect(errors).toEqual([])

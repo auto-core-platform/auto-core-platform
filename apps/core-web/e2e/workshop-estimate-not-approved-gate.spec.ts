@@ -3,6 +3,7 @@ import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
+import { setTaskStatus } from './utils/workshop-order-page'
 
 /**
  * AUT-2023: completing the last task (or drafting the invoice) of an order whose estimate (KVA) was never approved
@@ -134,7 +135,7 @@ function watchErrors(page: Page) {
 async function openAndCompleteLastTask(page: Page) {
   const corePage = new AutoCorePage(page, 'Order')
   await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
-  await page.getByRole('checkbox', { name: 'Aufgabe „Ölwechsel“ als erledigt markieren' }).click()
+  await setTaskStatus(page)
 }
 
 /** The invoice draft asks through the shared warning; the draft request is refused until a reason is sent. */
@@ -222,7 +223,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await mockTaskPatch(page)
     const corePage = new AutoCorePage(page, 'Order')
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
-    await page.getByRole('checkbox', { name: /Ölwechsel/ }).click()
+    await setTaskStatus(page, 'TASK-1', 'Done')
 
     const dialog = page.getByRole('alertdialog')
     await expect(dialog.getByTestId('finish-order-open-items')).toContainText('Estimate KV-2026-0004 not ordered.')
@@ -294,7 +295,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
   })
 
   for (const [name, width] of [['desktop', 1280], ['375', 375]] as const) {
-    test(`"Bestätigung erfassen" has no intro and no hint lines, version and total are in the title (${name}, AUT-2534)`, async ({ page }, testInfo) => {
+    test(`"Bestätigung erfassen" has no intro and no hint lines, version and total stand below the title (${name}, AUT-2534)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 800 })
       await mockOrder(page, 'COMPLETED', 'SENT')
       await mockDraftInvoice(page)
@@ -302,7 +303,8 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
       await page.getByRole('dialog').getByRole('button', { name: 'Freigabe erfassen' }).click()
 
       const dialog = page.getByRole('dialog')
-      await expect(dialog.getByRole('heading', { name: /Entscheidung des Kunden erfassen · Version \d+ · / })).toBeVisible()
+      await expect(dialog.getByRole('heading', { name: 'Entscheidung des Kunden erfassen' })).toBeVisible()
+      await expect(dialog.getByText(/^Version \d+ · /)).toBeVisible()
       await expect(dialog.getByText('Der Kunde hat dem Kostenvoranschlag')).toHaveCount(0)
       await expect(dialog.getByText('Muss dem Gesamtbetrag der Version entsprechen.')).toHaveCount(0)
       await expect(dialog.getByText('Leer lassen, wenn die Entscheidung gerade eben gefallen ist.')).toHaveCount(0)

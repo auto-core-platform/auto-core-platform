@@ -25,15 +25,15 @@ function collectBrowserErrors(page: Page) {
   return errors
 }
 
+const TEST_BENCH = { id: 'src-1', device_model: 'Prüfstand', device_serial: 'SN-1' }
 const STORED_SET = { id: 'set-1', label: 'Winter 205/55 R16', status: 'IN_STORAGE', customerId: 'cus-1', locationCode: 'A1', binLabel: null, plannedSwapOn: null }
 
-async function openOrder(page: Page, tyreSets: unknown[] = []) {
+async function openOrder(page: Page, { tyreSets = [], deviceSources = [] }: { tyreSets?: unknown[]; deviceSources?: unknown[] } = {}) {
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
   const emptyPaths = [
     '/api/saved-views',
     '/api/finance/settings',
     '/api/settings/catalog-providers',
-    '/api/workshop-orders/inspection-device-sources',
     `/api/workshop-orders/${ORDER_ID}/measurements`,
     `/api/workshop-orders/${ORDER_ID}/tyre-measurements`,
     `/api/workshop-orders/${ORDER_ID}/tyre-measurements/media`,
@@ -42,6 +42,9 @@ async function openOrder(page: Page, tyreSets: unknown[] = []) {
   ]
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
     route.fulfill(json({ mechanics: [], bays: [], resources: [] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop-orders/inspection-device-sources'), (route) =>
+    route.fulfill(json({ data: deviceSources })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   // No check-in record yet: the footer decides its single primary action from it.
@@ -54,7 +57,7 @@ async function openOrder(page: Page, tyreSets: unknown[] = []) {
   )
   await mockScopeContextHandshake(page)
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
-    route.fulfill(json({ ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0003' }), status: 'INVOICED', loanerBooking: null })),
+    route.fulfill(json({ ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0003' }), status: 'COMPLETED', loanerBooking: null })),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/mechanic-findings`), (route) => route.fulfill(json([])))
   for (const sub of ['estimates', 'communications']) {
@@ -64,9 +67,6 @@ async function openOrder(page: Page, tyreSets: unknown[] = []) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => route.fulfill(json(createMockListResponse([]))))
   await page.goto(`/workshop/orders/${ORDER_ID}`)
 }
-
-const customerCard = () => deWorkshop.orderHeader.customerInfo
-const orderCard = () => deWorkshop.orderHeader.orderInfo
 
 async function documentTop(locator: Locator) {
   await expect(locator).toBeVisible()
@@ -80,53 +80,40 @@ test.describe('Workshop order: tasks before empty optional sections (AUT-2036)',
       await page.setViewportSize({ width: viewport.width, height: viewport.height })
       await openOrder(page)
 
-      const tasks = page.getByText(deWorkshop.taskList.repairTasks, { exact: true }).first()
-      const tasksTop = await documentTop(tasks)
-      if (viewport.name === 'desktop') {
-        expect(tasksTop).toBeLessThan(viewport.height)
-      } else {
-        // Single column: tasks come before the customer and order/vehicle cards (the estimate card sits above them in the main column).
-        for (const title of [customerCard(), orderCard()]) {
-          const top = await documentTop(page.getByText(title, { exact: true }).first())
-          expect(tasksTop, title).toBeLessThan(top)
-        }
+      const tasksTop = await documentTop(page.getByRole('region', { name: deWorkshop.taskList.repairTasks }))
+      expect(tasksTop).toBeLessThan(viewport.height)
+      const vehicleRows = page.getByTestId('order-vehicle-rows')
+      if (viewport.name !== 'desktop') {
+        // Single column: the tasks come before the cards beside them.
+        expect(tasksTop).toBeLessThan(await documentTop(page.getByTestId('order-more-details')))
       }
 
-      // Empty measurement sections are one collapsed row; both actions stay reachable after one tap.
-      const group = page.getByTestId('order-measurements-group')
-      const toggle = group.getByRole('button', { name: new RegExp(deWorkshop.orderMeasurements.title) })
-      await expect(toggle).toContainText(deWorkshop.orderMeasurements.emptyHint)
-      expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-      expect(await documentTop(toggle)).toBeGreaterThan(tasksTop)
-      await expect(group.getByRole('button', { name: deWorkshop.measurementsSection.import })).toBeHidden()
-      await group.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-      await testInfo.attach(`order-measurements-collapsed-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
-      await toggle.click()
-      const tyreAction = group.getByRole('button', { name: deWorkshop.tyreReport.record })
-      const importAction = group.getByRole('button', { name: deWorkshop.measurementsSection.import })
-      await expect(tyreAction).toBeVisible()
-      await expect(importAction).toBeVisible()
+      // The vehicle card stands below the tasks and has only lines that say something.
+      expect(await documentTop(vehicleRows)).toBeGreaterThan(tasksTop)
+      await expect(vehicleRows.getByRole('heading', { name: deWorkshop.orderMeasurements.tyres })).toBeVisible()
+      await expect(vehicleRows.getByTestId('order-brakes-row')).toHaveCount(0)
+      await expect(vehicleRows.getByTestId('order-tyre-storage-row')).toHaveCount(0)
       expect(errors).toEqual([])
-      await group.evaluate((el) => el.scrollIntoView({ block: 'start' }))
-      await expect(importAction).toBeInViewport()
-      await testInfo.attach(`order-measurements-expanded-de-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+      await vehicleRows.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await testInfo.attach(`order-vehicle-rows-de-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
       await page.evaluate(() => window.scrollTo(0, 0))
       await testInfo.attach(`order-tasks-first-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
-  test('stored tyre sets keep the measurement group open', async ({ page }, testInfo) => {
+  test('stored tyre sets and a test bench get their own line in the vehicle card', async ({ page }, testInfo) => {
     const errors = collectBrowserErrors(page)
     await page.setViewportSize({ width: 390, height: 844 })
-    await openOrder(page, [STORED_SET])
+    await openOrder(page, { tyreSets: [STORED_SET], deviceSources: [TEST_BENCH] })
 
-    const group = page.getByTestId('order-measurements-group')
-    await expect(group.getByText(STORED_SET.label)).toBeVisible()
-    await expect(group.getByRole('button', { name: deWorkshop.measurementsSection.import })).toBeVisible()
-    await expect(group.getByText(deWorkshop.orderMeasurements.emptyHint)).toHaveCount(0)
+    const vehicleRows = page.getByTestId('order-vehicle-rows')
+    await expect(vehicleRows.getByText(STORED_SET.label)).toBeVisible()
+    const importAction = vehicleRows.getByRole('button', { name: deWorkshop.measurementsSection.import })
+    await expect(importAction).toBeVisible()
+    await expect.poll(async () => (await importAction.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     expect(errors).toEqual([])
-    await group.evaluate((el) => el.scrollIntoView({ block: 'start' }))
-    await testInfo.attach('order-measurements-open-with-tyre-sets-de-390', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+    await vehicleRows.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await testInfo.attach('order-vehicle-rows-with-tyre-sets-de-390', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
   })
 })

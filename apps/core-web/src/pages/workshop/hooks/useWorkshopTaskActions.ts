@@ -28,6 +28,14 @@ interface UseWorkshopTaskActionsOptions {
   pickerl: { available?: boolean; canManagePickerl: boolean; offerRecording: () => void }
 }
 
+interface SendTaskStatusOptions {
+  /** Why the order is finished without an approved estimate. */
+  reason?: string
+  notifyCustomer?: true
+  safetyDefectAnswer?: SafetyDefectAnswer
+  among?: WorkshopTask[]
+}
+
 /** True when the question about the unapproved estimate is shown instead of sending the update. */
 function askAboutEstimateFirst(input: {
   gate: EstimateApprovalGate | undefined
@@ -102,18 +110,19 @@ export function useWorkshopTaskActions({
     })
   }
 
+  /** Sends the status; true once it is saved. `among`: the tasks as they are now when several change in a row. */
   const sendTaskStatus = async (
     taskId: string,
     status: WorkshopTaskStatus,
-    reason?: string,
-    notifyCustomer?: true,
-    safetyDefectAnswer?: SafetyDefectAnswer,
-  ) => {
-    if (isLocked) return
-    const task = tasks.find((candidate) => candidate.id === taskId)
-    const resume = (reasonText?: string) => sendTaskStatus(taskId, status, reasonText ?? '', notifyCustomer, safetyDefectAnswer)
+    { reason, notifyCustomer, safetyDefectAnswer, among = tasks }: SendTaskStatusOptions = {},
+  ): Promise<boolean> => {
+    if (isLocked) return false
+    const task = among.find((candidate) => candidate.id === taskId)
+    const resume = async (reasonText?: string) => {
+      await sendTaskStatus(taskId, status, { reason: reasonText ?? '', notifyCustomer, safetyDefectAnswer, among })
+    }
     // Ask before sending, so the refusal of the server stays a backstop.
-    if (await askAboutEstimateFirst({ gate: estimateGate, orderId: order.id, tasks, taskId, status, reason, resume })) return
+    if (await askAboutEstimateFirst({ gate: estimateGate, orderId: order.id, tasks: among, taskId, status, reason, resume })) return false
     const saved = await runUpdateWorkshopOrderTaskStatus(
       order.id,
       taskId,
@@ -130,32 +139,32 @@ export function useWorkshopTaskActions({
       undefined,
       safetyDefectAnswer,
     )
-    if (!saved) return
+    if (!saved) return false
     if (status === 'DONE' && task?.is_pickerl && pickerl.canManagePickerl) {
       pickerl.offerRecording()
     }
+    return true
   }
 
   /** Checking off the last open task finishes the order: announce that first, nothing is sent until it is confirmed. */
-  const changeTaskStatus = async (taskId: string, status: WorkshopTaskStatus, reason?: string) => {
+  const changeTaskStatus = async (taskId: string, status: WorkshopTaskStatus) => {
     // The server refuses a task with open parts: name them with their next step instead of sending the update.
     // The last task shows them in the finish dialog, which then offers no "Fertigmelden".
     if (!isLocked && needsPartsBlockedDialog(tasks, taskId, status)) {
       await askTaskPartsBlocked({ ...order, tasks }, taskId)
       return
     }
-    if (isLocked || reason !== undefined || !completesOrder(tasks, taskId, status)) {
-      await sendTaskStatus(taskId, status, reason)
+    if (isLocked || !completesOrder(tasks, taskId, status)) {
+      await sendTaskStatus(taskId, status)
       return
     }
     const decision = await askFinishOrder({ ...order, tasks }, taskId)
     if (!decision) return
-    const notify = decision.notifyCustomer ? true : undefined
-    await sendTaskStatus(taskId, status, decision.estimateOverrideReason, notify, decision.safetyDefectAnswer)
-  }
-
-  const toggleTask = async (taskId: string, checked: boolean) => {
-    await changeTaskStatus(taskId, checked ? 'DONE' : 'IN_PROGRESS')
+    await sendTaskStatus(taskId, status, {
+      reason: decision.estimateOverrideReason,
+      notifyCustomer: decision.notifyCustomer ? true : undefined,
+      safetyDefectAnswer: decision.safetyDefectAnswer,
+    })
   }
 
   const requestDeleteTask = (taskId: string) => {
@@ -194,8 +203,8 @@ export function useWorkshopTaskActions({
     taskPendingDelete,
     cancelDeleteTask: () => setTaskPendingDelete(null),
     addTask,
-    toggleTask,
     changeTaskStatus,
+    sendTaskStatus,
     requestDeleteTask,
     confirmDeleteTask,
   }
