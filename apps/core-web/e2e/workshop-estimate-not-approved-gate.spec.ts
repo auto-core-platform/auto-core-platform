@@ -213,7 +213,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     expect(bodies).toHaveLength(0)
   })
 
-  test('the finish dialog shows the reason in English too', async ({ page }) => {
+  test('the finish dialog shows the reason in English too', async ({ page }, testInfo) => {
     await page.addInitScript(
       ([key]) => window.localStorage.setItem(key, 'en'),
       [UI_LANGUAGE_STORAGE_KEY],
@@ -229,9 +229,10 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await expect(dialog.getByRole('textbox', { name: /Reason/ })).toBeFocused()
     await expect(dialog.getByTestId('disabled-reason')).toHaveText('Reason required')
     await expect(dialog.getByRole('button', { name: 'Mark finished' })).toBeDisabled()
+    await testInfo.attach('finish-dialog-not-ordered-en-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('the server refusal stays a backstop: an unknown estimate opens the shared warning once', async ({ page }) => {
+  test('the server refusal stays a backstop: an unknown estimate opens the shared warning once', async ({ page }, testInfo) => {
     await mockOrder(page, 'IN_PROGRESS', 'DRAFT', false)
     const bodies = await mockTaskPatch(page)
 
@@ -241,6 +242,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByRole('heading', { name: 'KVA KV-2026-0004 nicht beauftragt' })).toBeVisible()
     expect(bodies).toHaveLength(1)
+    await testInfo.attach('estimate-gate-server-refusal-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('the warning of the invoice draft shows the status and no "Freigabe erfassen" for a draft', async ({ page }, testInfo) => {
