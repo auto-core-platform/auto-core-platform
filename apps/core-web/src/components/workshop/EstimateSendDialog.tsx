@@ -345,6 +345,12 @@ function useDialogSendGate({
   }
 }
 
+/** The advisor's tick for an address that still needs confirming, and whether "send by email" is open. */
+function useEmailConfirmation(recipient: ReturnType<typeof useSendRecipient>, busy: boolean) {
+  const [emailConfirmed, setEmailConfirmed] = useState(false)
+  return { emailConfirmed, setEmailConfirmed, canEmail: !busy && canSendByEmail(recipient, emailConfirmed) }
+}
+
 /** Stored on the order, or just answered "Nein" in this dialog (AUT-3885). */
 function blocksRemoteLink(stored: boolean | undefined, answer: string | null | undefined): boolean {
   return stored === true || answer === 'REMOTE_ONLY'
@@ -363,7 +369,6 @@ function EstimateSendDialogBody({
   onClose,
 }: BodyProps) {
   const { t } = useTranslation('workshop')
-  const [emailConfirmed, setEmailConfirmed] = useState(false)
   const recipient = useSendRecipient(customer)
   const { email, needsConfirmation } = recipient
   const autosign = useEstimateAutosignOptions(version.id, version.id !== PENDING_REVISION_ID)
@@ -377,7 +382,7 @@ function EstimateSendDialogBody({
     onSend: alongside.after(onSend),
   })
   const busy = working !== null || isSending
-  const canEmail = !busy && canSendByEmail(recipient, emailConfirmed)
+  const { emailConfirmed, setEmailConfirmed, canEmail } = useEmailConfirmation(recipient, busy)
   const gate = useDialogSendGate({ totalGross, totalRefreshing, busy, unanswered: visit.unanswered, onClose })
 
   return (
