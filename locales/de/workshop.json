@@ -3371,6 +3371,7 @@
       "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",
       "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
     },
+    "declineReason": "Ablehnungsgrund: {{reason}}",
     "changeDecision": "Entscheidung ändern"
   },
   "invoiceOverrun": {
@@ -4017,7 +4018,9 @@
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.",
         "ESTIMATE_ORDER_CLOSED": "Dieser Kostenvoranschlag ist nicht mehr gültig. Bitte wenden Sie sich an die Werkstatt.",
-        "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail."
+        "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail.",
+        "ESTIMATE_QUESTION_EMPTY": "Bitte schreiben Sie Ihre Frage.",
+        "ESTIMATE_QUESTION_LIMIT_REACHED": "Schon viele Fragen gestellt. Bitte rufen Sie die Werkstatt an."
       }
     },
     "workshop": "Werkstatt",
@@ -4061,6 +4064,21 @@
     "uid": "UID {{vatId}}",
     "decidedApproved": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr angenommen.",
     "decidedDeclined": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr abgelehnt.",
+    "callWorkshop": "Werkstatt anrufen: {{phone}}",
+    "question": {
+      "open": "Frage stellen",
+      "label": "Ihre Frage *",
+      "send": "Frage senden",
+      "missing": "Bitte schreiben Sie Ihre Frage.",
+      "sent": "Frage gesendet. Die Werkstatt meldet sich."
+    },
+    "declineReason": {
+      "label": "Grund (freiwillig)",
+      "comment": "Anmerkung (freiwillig)",
+      "TOO_EXPENSIVE": "Zu teuer",
+      "LATER": "Später",
+      "ELSEWHERE": "Anderswo"
+    },
     "lineDiscountPercent": "Rabatt {{percent}} % −{{amount}}",
     "lineDiscountAmount": "Rabatt −{{amount}}"
   },

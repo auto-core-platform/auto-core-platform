@@ -5848,6 +5848,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/estimate-approvals/{token}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the phone number of the workshop behind an approval link
+         * @description Also answers for expired, used and replaced links, so that the customer can still call.
+         */
+        get: operations["PublicEstimateApprovalController_contact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/estimate-approvals/{token}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the workshop a question about a sent estimate
+         * @description The estimate keeps its status and the link stays usable. The advisor gets a task with the question.
+         */
+        post: operations["PublicEstimateApprovalController_ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/estimate-approvals/{token}/tyre-photos/{position}": {
         parameters: {
             query?: never;
@@ -25545,8 +25585,16 @@ export interface components {
             /** @description Open part lines that free stock of the site cannot cover (requested or on order); empty for sales orders. */
             missingLineIds: string[];
         };
+        PublicEstimateQuestionDto: {
+            question: string;
+        };
         /** @enum {string} */
         PublicEstimateDecision: "APPROVE" | "DECLINE";
+        /**
+         * @description Optional reason, only kept with DECLINE.
+         * @enum {string}
+         */
+        EstimateDeclineReason: "TOO_EXPENSIVE" | "LATER" | "ELSEWHERE";
         PublicEstimateDecisionDto: {
             decision: components["schemas"]["PublicEstimateDecision"];
             typed_full_name?: string;
@@ -25554,6 +25602,10 @@ export interface components {
             legal_blocks_accepted: boolean;
             /** @description The customer has accepted the B2C non-binding declaration (KSchG § 5 Abs 2). Must be true to approve. */
             b2c_declaration_accepted: boolean;
+            /** @description Optional reason, only kept with DECLINE. */
+            decline_reason?: components["schemas"]["EstimateDeclineReason"];
+            /** @description Optional free text, only kept with DECLINE. */
+            decline_comment?: string;
             /**
              * @description The language version of the legal texts the customer saw when deciding. Kept as evidence.
              * @enum {string}
@@ -28310,6 +28362,15 @@ export interface components {
             recorded_at: string;
             /** @description Name the customer entered on the link, the signature or at the counter. */
             customer_name: string | null;
+            /** @description Why the customer declined on the link, if they said so. */
+            decline_reason: components["schemas"]["EstimateDeclineReason"] | null;
+            decline_comment: string | null;
+        };
+        WorkshopEstimateCustomerQuestionDto: {
+            id: string;
+            text: string;
+            /** Format: date-time */
+            asked_at: string;
         };
         WorkshopEstimateRevokedApprovalDto: {
             id: string;
@@ -28352,6 +28413,7 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            customer_questions: components["schemas"]["WorkshopEstimateCustomerQuestionDto"][];
             /** @description Withdrawn decisions, newest first. */
             revoked_approvals: components["schemas"]["WorkshopEstimateRevokedApprovalDto"][];
             changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
@@ -28532,6 +28594,7 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            customer_questions: components["schemas"]["WorkshopEstimateCustomerQuestionDto"][];
             /** @description Withdrawn decisions, newest first. */
             revoked_approvals: components["schemas"]["WorkshopEstimateRevokedApprovalDto"][];
             changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
@@ -28594,6 +28657,7 @@ export interface components {
             requested_by_customer: boolean;
             follow_up_call_block_reason: components["schemas"]["EstimateFollowUpCallBlockReason"] | null;
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
+            customer_questions: string[];
         };
         WorkshopEstimateListPageMetaDto: {
             page_size: number;
@@ -51345,6 +51409,99 @@ export interface operations {
                 content?: never;
             };
             /** @description The confirmations for an approval are missing. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicEstimateApprovalController_contact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The phone number, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link is not valid. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicEstimateApprovalController_ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicEstimateQuestionDto"];
+            };
+        };
+        responses: {
+            /** @description The question was received. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link is not valid. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The estimate can no longer be decided. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link has expired or was used. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The question is empty. */
             422: {
                 headers: {
                     [name: string]: unknown;

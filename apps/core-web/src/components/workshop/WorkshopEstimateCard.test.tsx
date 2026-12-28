@@ -98,6 +98,7 @@ function summary(overrides: Partial<WorkshopEstimateVersionSummary>): WorkshopEs
     legal_hold: false,
     pdf_generated_at: null,
     pdf_generation_error: null,
+    customer_questions: [],
     ...overrides,
   }
 }
@@ -297,6 +298,8 @@ describe('WorkshopEstimateCard', () => {
           recorded_by_name: 'Anna Berger',
           recorded_at: SENT_AT,
           customer_name: null,
+          decline_reason: null,
+          decline_comment: null,
         },
       }),
     ]
@@ -627,6 +630,8 @@ describe('WorkshopEstimateCard', () => {
           recorded_by_name: 'Sam Berater',
           recorded_at: SENT_AT,
           customer_name: null,
+          decline_reason: null,
+          decline_comment: null,
         },
         revoked_approvals: [
           {

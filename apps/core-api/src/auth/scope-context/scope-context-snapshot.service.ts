@@ -45,6 +45,7 @@ type CursorListTable =
   | 'partsReservation'
   | 'salesOrder'
   | 'site'
+  | 'staffTask'
   | 'storageLocation'
   | 'stockTransferLine'
   | 'tyreSet'

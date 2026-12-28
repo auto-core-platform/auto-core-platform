@@ -68,12 +68,18 @@ function setup(options: { state: State; requested?: boolean }) {
         estimate: { requested_by_customer: options.requested ?? true },
       })),
     );
+  const questionFindMany = jest
+    .fn<(args: object) => Promise<object[]>>()
+    .mockResolvedValue([
+      { workshop_estimate_version_id: 'v2', text: 'Kundenfrage: A' },
+    ]);
   const db = {
     customer: { findMany: customerFindMany },
     followUpEntry: { findMany: entryFindMany },
+    staffTask: { findMany: questionFindMany },
     workshopEstimateVersion: { findMany: versionFindMany },
   };
-  return { db, customerFindMany, entryFindMany, loadConsent };
+  return { db, customerFindMany, entryFindMany, questionFindMany, loadConsent };
 }
 
 describe('attachEstimateListContact (AUT-1929)', () => {
@@ -126,6 +132,32 @@ describe('attachEstimateListContact (AUT-1929)', () => {
           tenant_id: 'tenant-1',
           is_current: true,
         }),
+      }),
+    );
+  });
+
+  it('adds the customer questions of each version, scoped by tenant (AUT-3887)', async () => {
+    const { db, questionFindMany, loadConsent } = setup({ state: 'GRANTED' });
+
+    const rows = await attachEstimateListContact(
+      db as never,
+      { loadPhoneContactStateByCustomerIds: loadConsent },
+      'tenant-1',
+      'site-1',
+      [baseRow('v1', 'c1'), baseRow('v2', 'c2')],
+      NOW,
+    );
+
+    expect(rows.map((row) => row.customer_questions)).toEqual([
+      [],
+      ['Kundenfrage: A'],
+    ]);
+    expect(questionFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          workshop_estimate_version_id: { in: ['v1', 'v2'] },
+        },
       }),
     );
   });

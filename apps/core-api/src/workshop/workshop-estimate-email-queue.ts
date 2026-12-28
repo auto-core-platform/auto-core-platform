@@ -24,6 +24,7 @@ export interface EstimateEmailInput {
   vehicle: { make: string; model: string };
   customer: Customer;
   sellerName: string;
+  workshopPhone: string | null;
   estimateNumber: string;
   approvalBaseUrl: string;
   validUntil: Date;
@@ -52,6 +53,7 @@ export async function queueEstimateEmailInTx(
     tenantDefaultLocale: tenant?.default_locale ?? 'de',
     vehicle: input.vehicle,
     sellerName: input.sellerName,
+    workshopPhone: input.workshopPhone,
     estimateNumber: input.estimateNumber,
     approvalBaseUrl: input.approvalBaseUrl,
     approvalToken: token.raw,

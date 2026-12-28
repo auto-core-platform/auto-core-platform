@@ -15,7 +15,7 @@ export type FailedDecisionOutcome =
   /** Nothing is recorded; the form stays and shows the error. */
   | { kind: 'form'; error: unknown }
 
-const isTerminal = (error: unknown) => error instanceof PublicEstimateApprovalError && TERMINAL_STATUSES.has(error.status)
+export const isTerminal = (error: unknown) => error instanceof PublicEstimateApprovalError && TERMINAL_STATUSES.has(error.status)
 
 /** No answer from the server (lost response, offline) or a server error: the decision may be stored all the same. */
 export function mayHaveArrived(error: unknown): boolean {

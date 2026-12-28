@@ -408,6 +408,8 @@ function fetchEstimates({ prisma, tenantId, customerId }: Scope) {
               user_agent: true,
               accept_language: true,
               customer_reaction: true,
+              decline_reason: true,
+              decline_comment: true,
               note: true,
               revoked_at: true,
               revoke_reason: true,
