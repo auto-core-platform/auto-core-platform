@@ -823,6 +823,66 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     });
   });
 
+  it('AUT-3805: WHEN the hold would end on a closed day THEN it runs until 09:30 on the next working day of this site only', async () => {
+    const localDate = (at: Date) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(at);
+    const weekend = (day: string) => [0, 6].includes(new Date(day).getUTCDay());
+    const closedDay = localDate(new Date(Date.now() + 24 * 3_600_000));
+    const next = new Date(closedDay);
+    do {
+      next.setUTCDate(next.getUTCDate() + 1);
+    } while (weekend(localDate(next)));
+    const main = await prisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantId, id: siteId },
+    });
+    const otherSite = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: main.legal_entity_id,
+        code: 'A3805',
+        name: 'AUT-3805 other site',
+      },
+    });
+    // The fixture opens Saturday mornings; close them so the next opening is a weekday at 07:30.
+    const saturday = { tenant_id: tenantId, site_id: siteId, weekday: 6 };
+    const before = await prisma.workshopOpeningHour.findFirstOrThrow({
+      where: saturday,
+    });
+    await prisma.workshopOpeningHour.updateMany({
+      where: saturday,
+      data: { is_closed: true },
+    });
+    // The other site is closed on the expected day; that must not move this site's hold.
+    await prisma.workshopHoliday.createMany({
+      data: [
+        { site_id: siteId, observed_on: new Date(closedDay) },
+        { site_id: otherSite.id, observed_on: next },
+      ].map((row) => ({ ...row, tenant_id: tenantId, name: 'Closed' })),
+    });
+    try {
+      const id = await pendingRequest('hold-3805@example.com', 'W 3805 AA');
+      const res = await verify(id, slotAt(19, 15)).expect(200);
+      expect((res.body as { holdExpiresAt: string }).holdExpiresAt).toBe(
+        zonedWallClockToUtc(
+          TIME_ZONE,
+          next.getUTCFullYear(),
+          next.getUTCMonth() + 1,
+          next.getUTCDate(),
+          9,
+          30,
+        ).toISOString(),
+      );
+    } finally {
+      await prisma.workshopHoliday.deleteMany({
+        where: { tenant_id: tenantId, name: 'Closed' },
+      });
+      await prisma.workshopOpeningHour.updateMany({
+        where: saturday,
+        data: { is_closed: before.is_closed },
+      });
+    }
+  });
+
   it('AUT-3440: WHEN 5 hours are held at 08:00 with a 12-13 break THEN the hold ends at 14:00', async () => {
     const long = await prisma.workshopAppointmentType.create({
       data: {

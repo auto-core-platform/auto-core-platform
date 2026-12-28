@@ -170,6 +170,14 @@ describe('BookingRequestsPage', () => {
     expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual([copy.accept, copy.reschedule, copy.reject])
   })
 
+  it('AUT-3805: WHEN a hold was moved past a weekend THEN the card shows that end', () => {
+    const holdExpiresAt = '2026-12-14T08:30:00.000Z'
+    mockList({ data: [{ ...request, slotStartAt: '2026-12-16T09:00:00.000Z', holdExpiresAt }] })
+    mockMutations()
+    renderPage()
+    expect(screen.getByTestId('booking-request-card').textContent).toContain(formatDateTime(holdExpiresAt))
+  })
+
   it('links phone and email and shows the bay; omits absent contact data', () => {
     mockList({ data: [{ ...request, phone: '+43 676 1234567' }, { ...request, id: 'req-2', phone: null, email: '', bayName: '' }] })
     mockMutations()
