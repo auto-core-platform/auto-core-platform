@@ -53,6 +53,7 @@ import {
   generateNextWorkshopOrderNumber,
   type WorkshopIntakeServices,
 } from './workshop-intake.helpers.js';
+import { findSimilarIntakeHits } from './workshop-search-suggestions.js';
 import { loadIntakeValueChanges } from './workshop-intake-values-history.helpers.js';
 import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
 import {
@@ -404,6 +405,13 @@ export class WorkshopIntakeService {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
     const siteId = await services.siteContext.getSiteId();
-    return executeSearchWorkshop(services.prisma, tenantId, siteId, query);
+    return executeSearchWorkshop(services.prisma, tenantId, siteId, query, () =>
+      findSimilarIntakeHits(services.prisma, {
+        tenantId,
+        siteId,
+        role: services.tenantContext.getAuthenticatedUser()?.role ?? '',
+        query,
+      }),
+    );
   }
 }

@@ -85,4 +85,26 @@ test.describe('AUT-1964: Trefferkarten der Annahme-Suche', () => {
     await expect(page.getByTestId('intake-phone-link')).toHaveCount(0)
     await testInfo.attach('intake-hit-cards-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  test('AUT-3924: a mistyped plate shows the similar car under "Meinten Sie" above registering a new one', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await openIntake(page, {
+      data: { vehicles: [], customers: [], suggestions: { vehicles: [SEARCH.data.vehicles[0]], customers: [] } },
+      meta: { total: 0, page: 1, limit: 100, totalPages: 0 },
+    })
+    await page.getByPlaceholder(deWorkshop.intakeDashboard.searchPlaceholder).fill('W12345B')
+
+    const heading = page.getByRole('heading', { name: deWorkshop.intakeDashboard.didYouMean })
+    const register = page.getByRole('button', { name: deWorkshop.intakeDashboard.registerNew })
+    await expect(page.getByText('W-12345A').first()).toBeVisible()
+    await expect(register).toBeVisible()
+    const headingBox = await heading.boundingBox()
+    const registerBox = await register.boundingBox()
+    expect(headingBox!.y).toBeLessThan(registerBox!.y)
+    expect(registerBox!.height).toBeGreaterThanOrEqual(44)
+    await expect(page.getByText(deWorkshop.intakeDashboard.noResults)).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    expect(problems, 'console, page and network errors').toEqual([])
+    await testInfo.attach('intake-search-did-you-mean-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
 })
