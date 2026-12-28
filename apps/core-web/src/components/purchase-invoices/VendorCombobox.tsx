@@ -68,13 +68,13 @@ export function VendorCombobox({ value, onChange, clearLabel, onClear, triggerPr
           aria-label={onClear ? clearLabel : undefined}
           className={cn(onClear ? "h-11 w-full justify-between md:h-8 md:w-56" : "w-full justify-between", triggerProps?.className)}
         >
-          {selectedVendor ? selectedVendor.name : (onClear ? clearLabel : t('purchaseInvoices.vendorCombobox.placeholder'))}
+          <span className="truncate">{selectedVendor ? selectedVendor.name : (onClear ? clearLabel : t('purchaseInvoices.vendorCombobox.placeholder'))}</span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[300px] p-0">
         <Command>
-          <CommandInput placeholder={t('purchaseInvoices.vendorCombobox.searchPlaceholder')} />
+          <CommandInput className="max-sm:h-11" placeholder={t('purchaseInvoices.vendorCombobox.searchPlaceholder')} />
           <CommandList>
             <CommandEmpty>{t('purchaseInvoices.vendorCombobox.empty')}</CommandEmpty>
             <CommandGroup>
@@ -93,6 +93,7 @@ export function VendorCombobox({ value, onChange, clearLabel, onClear, triggerPr
                 <CommandItem
                   key={vendor.id}
                   value={vendor.name}
+                  className="max-sm:min-h-11"
                   onSelect={() => {
                     onChange(vendor.id)
                     setOpen(false)

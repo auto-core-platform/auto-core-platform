@@ -175,7 +175,7 @@ export function sumLinkedRecords(count: {
 }
 
 export type VendorContactInput = {
-  name: string;
+  name?: string | null;
   role?: string | null;
   phone?: string | null;
   email?: string | null;
@@ -191,7 +191,7 @@ function normalizeContacts(
   contacts: VendorContactInput[] | undefined,
 ): Prisma.InputJsonValue {
   return (contacts ?? []).map((contact) => ({
-    name: contact.name.trim(),
+    name: normalizeText(contact.name) ?? '',
     role: normalizeText(contact.role),
     phone: normalizeText(contact.phone),
     email: normalizeText(contact.email),

@@ -98,3 +98,45 @@ describe('Vendor DTO text fields (AUT-1834)', () => {
     expect(dto.accountNumber).toHaveLength(VENDOR_ACCOUNT_NUMBER_MAX_LENGTH);
   });
 });
+
+describe('Vendor contact name or role (AUT-3713)', () => {
+  const bodies = [
+    [CreateVendorDto, valid],
+    [UpdateVendorDto, {}],
+  ] as const;
+
+  it.each([
+    ['a role and no name', { role: 'Bestellannahme', phone: '+43 1 555' }],
+    ['a role and an empty name', { name: '', role: 'Bestellannahme' }],
+    ['a name only', { name: 'Huber' }],
+  ])('accepts %s on create and update', async (_n, contact) => {
+    for (const [metatype, base] of bodies) {
+      await expect(
+        validate(metatype, { ...base, contacts: [contact] }),
+      ).resolves.toMatchObject({ contacts: [contact] });
+    }
+  });
+
+  it.each([
+    ['a whitespace name', { name: '   ' }],
+    ['whitespace name and role', { name: '  ', role: ' ', phone: '+43 1' }],
+    ['a phone only', { phone: '+43 1 555' }],
+    ['a null name and no role', { name: null, role: null }],
+  ])('rejects %s with a field issue at the name', async (_n, contact) => {
+    for (const [metatype, base] of bodies) {
+      await expect(
+        validate(metatype, { ...base, contacts: [contact] }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'VENDOR_VALIDATION_FAILED',
+          field_issues: [
+            {
+              field: 'contacts.0.name',
+              code: 'VENDOR_CONTACT_NAME_OR_ROLE_REQUIRED',
+            },
+          ],
+        },
+      });
+    }
+  });
+});

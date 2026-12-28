@@ -42,6 +42,12 @@
     ],
     "note": "Names who changed the vendor and which fields (AUT-3701)."
   },
+  "VENDOR_CONTACT_NAME_OR_ROLE_REQUIRED": {
+    "en": "Enter a name or a role.",
+    "de": "Name oder Funktion eingeben.",
+    "public": true,
+    "note": "AUT-3713: field issue at contacts.N.name when a contact has neither."
+  },
   "VENDOR_COUNTRY_INVALID": {
     "en": "The country is invalid. Use a two-letter code such as AT or DE.",
     "de": "Das Land ist ungültig. Zweistelligen Code wie AT oder DE eingeben.",

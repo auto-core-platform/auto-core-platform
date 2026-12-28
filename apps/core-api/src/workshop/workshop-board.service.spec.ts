@@ -215,6 +215,22 @@ describe('WorkshopBoardService.getBoardActive', () => {
     ]);
   });
 
+  it('returns the order priority within the tenant and site scope (AUT-3740)', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      { ...baseOrder, priority: 'URGENT' },
+      { ...baseOrder, id: 'o2', priority: null },
+    ]);
+    const { service } = build(findMany);
+
+    const result = await service.getBoardActive();
+
+    expect(result.data.map((o) => o.priority)).toEqual(['URGENT', null]);
+    expect(findMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+    });
+  });
+
   it('returns an empty completed list when nothing is waiting for pickup', async () => {
     const { service } = build(jest.fn().mockResolvedValue([]));
     const result = await service.getBoardActive();
