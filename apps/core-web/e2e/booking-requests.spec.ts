@@ -30,8 +30,8 @@ type MockRequest = {
     orderNumber: string
     scheduledStartAt: string | null
     separateAllowed: boolean
-    customerName: string | null
-    requesterMatches: boolean
+    customerName?: string | null
+    requesterMatches?: boolean
   } | null
 }
 
@@ -121,6 +121,8 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
       openOrder: null,
       plateHolderName: options.match?.vehicleStatus === 'OTHER_OWNER' ? options.match.vehicle?.ownerName : null,
       ...item,
+      // AUT-3816: a mocked order belongs to the requester unless the test says otherwise.
+      ...(item.openOrder ? { openOrder: { customerName: item.customerName, requesterMatches: true, ...item.openOrder } } : {}),
     }))
   let items = withStatus(options.items ?? [REQUEST])
   const decisions: Array<{ url: string; body: unknown }> = []
