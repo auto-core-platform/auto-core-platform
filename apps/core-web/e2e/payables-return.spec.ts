@@ -58,6 +58,11 @@ async function mockPage(page: Page) {
   await mockPurchaseInvoiceSummary(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+  // The payment dialog reads the supplier and its bank history (AUT-3703).
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}`), (route) =>
+    route.fulfill(json({ ...vendor, iban: 'AT611904300234573201' })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/bank-history`), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
     route.fulfill(json({ data: [vendor], total: 1, page: 1, pageSize: 20 })),
   )

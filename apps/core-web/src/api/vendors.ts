@@ -273,10 +273,11 @@ export function useVendorDuplicates(name: string, email: string) {
 }
 
 /** Who changed the IBAN or BIC and when (AUT-1828). Values come masked from the API. */
-export function useVendorBankHistory(vendorId: string | null | undefined) {
+export function useVendorBankHistory(vendorId: string | null | undefined, options?: { fresh?: boolean }) {
     return useQuery({
         queryKey: vendorKeys.bankHistory(vendorId ?? ''),
         enabled: Boolean(vendorId),
+        ...(options?.fresh ? { staleTime: 0, refetchOnMount: 'always' as const } : {}),
         queryFn: async () => {
             const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/bank-history`)
             if (!res.ok) {

@@ -1446,7 +1446,23 @@
         "without": "Ohne Skonto zahlen",
         "with": "Mit Skonto zahlen"
       },
-      "cancelDate": "Stornodatum"
+      "cancelDate": "Stornodatum",
+      "payee": {
+        "title": "Überweisungsdaten",
+        "recipient": "Empfänger",
+        "iban": "IBAN",
+        "reference": "Verwendungszweck",
+        "copy": "{{field}} kopieren",
+        "copied": "{{field}} kopiert",
+        "copyFailed": "Kopieren nicht möglich",
+        "loading": "Bankdaten werden geladen …",
+        "loadFailed": "Bankdaten nicht geladen",
+        "historyFailed": "IBAN-Änderungen nicht prüfbar",
+        "noIban": "Keine IBAN hinterlegt",
+        "openVendor": "Zur Lieferantenakte",
+        "ibanChanged": "IBAN geändert am {{date}} von {{actor}} – telefonisch bestätigt?",
+        "ibanAdded": "IBAN hinterlegt am {{date}} von {{actor}} – telefonisch bestätigt?"
+      }
     },
     "taxCode": {
       "DOMESTIC": "Inland",

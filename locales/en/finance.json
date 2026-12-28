@@ -1446,7 +1446,23 @@
         "without": "Pay without discount",
         "with": "Pay with discount"
       },
-      "cancelDate": "Cancellation date"
+      "cancelDate": "Cancellation date",
+      "payee": {
+        "title": "Transfer details",
+        "recipient": "Recipient",
+        "iban": "IBAN",
+        "reference": "Payment reference",
+        "copy": "Copy {{field}}",
+        "copied": "{{field}} copied",
+        "copyFailed": "Copy failed",
+        "loading": "Loading bank details …",
+        "loadFailed": "Bank details not loaded",
+        "historyFailed": "IBAN changes cannot be checked",
+        "noIban": "No IBAN on file",
+        "openVendor": "Open supplier",
+        "ibanChanged": "IBAN changed on {{date}} by {{actor}} – confirmed by phone?",
+        "ibanAdded": "IBAN added on {{date}} by {{actor}} – confirmed by phone?"
+      }
     },
     "taxCode": {
       "DOMESTIC": "Domestic",
