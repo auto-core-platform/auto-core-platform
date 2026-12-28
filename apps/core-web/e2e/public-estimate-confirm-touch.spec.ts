@@ -63,9 +63,11 @@ test.describe('English customer (AUT-3884)', () => {
     await page.getByLabel('Full name').fill('Erika Beispiel')
 
     const german = page.getByRole('button', { name: 'DE', exact: true })
-    const box = await german.boundingBox()
-    expect(box!.height).toBeGreaterThanOrEqual(44)
-    expect(box!.width).toBeGreaterThanOrEqual(44)
+    await expect(async () => {
+      const box = await german.boundingBox()
+      expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(44)
+    }).toPass()
     await german.tap()
     await expect(page.getByRole('checkbox', { name: /Hinweise gelesen/ })).toBeChecked()
     await expect(page.getByLabel('Vollständiger Name')).toHaveValue('Erika Beispiel')

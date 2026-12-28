@@ -549,8 +549,14 @@ describe('PublicEstimateApprovalPage in the customer language (AUT-3884)', () =>
     )
     render(<PublicEstimateApprovalPage token='tok-1' errorLanguage={preferredPageLanguage('en-GB')} />)
 
-    expect(await screen.findByText('This estimate has expired. Please contact the workshop.')).toBeTruthy()
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe('This estimate has expired. Please contact the workshop.'),
+    )
     fireEvent.click(screen.getByRole('button', { name: 'DE' }))
-    expect(await screen.findByText(/Dieser Kostenvoranschlag ist abgelaufen/)).toBeTruthy()
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.',
+      ),
+    )
   })
 })
