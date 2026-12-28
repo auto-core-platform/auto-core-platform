@@ -1678,6 +1678,8 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       orderNumber: order.order_number,
       scheduledStartAt: order.scheduled_start_at?.toISOString(),
       separateAllowed: false,
+      customerName: 'Max Mustermann',
+      requesterMatches: false,
     });
     expect(openOrders.get(free.id)).toBeNull();
 
@@ -1703,6 +1705,8 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       orderNumber: order.order_number,
       scheduledStartAt: null,
       separateAllowed: true,
+      customerName: 'Max Mustermann',
+      requesterMatches: false,
     });
 
     const res = await post(salesToken, `${id}/accept`, {
@@ -1736,6 +1740,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
 
     const res = await post(salesToken, `${id}/accept`, {
       attachToOrderId: order.id,
+      confirmOtherRequester: true,
     }).expect(200);
     expect(res.body).toMatchObject({
       requestId: id,
@@ -1807,6 +1812,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
 
     await post(salesToken, `${id}/accept`, {
       attachToOrderId: order.id,
+      confirmOtherRequester: true,
       scheduledStartAt: other.start.toISOString(),
       scheduledEndAt: other.end.toISOString(),
     }).expect(200);
@@ -1843,6 +1849,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
 
     await post(salesToken, `${id}/accept`, {
       attachToOrderId: order.id,
+      confirmOtherRequester: true,
     }).expect(200);
     await expectStatus(id, 'ACCEPTED');
     const outbox = await prisma.notificationOutbox.findFirstOrThrow({
@@ -1856,6 +1863,44 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     }).format(window.start);
     expect(outbox.body).toContain(`Ihr Wunschtermin am ${wish} entfällt.`);
     expect(outbox.subject).not.toMatch(/\d{2}:\d{2}/);
+  });
+
+  it('AUT-3816: WHEN the requester is not the order customer THEN attach without confirmation answers 409 with a code and nothing changes', async () => {
+    const plate = `H${randomUUID().slice(0, 6).toUpperCase()}`;
+    const order = await liveOrderFor(plate);
+    const { id } = await heldRequest({ plateNormalized: plate });
+    const mailsBefore = notifier.accepted.length;
+
+    const res = await post(salesToken, `${id}/accept`, {
+      attachToOrderId: order.id,
+    }).expect(409);
+    expect(res.body).toMatchObject({
+      code: 'ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH',
+    });
+    await expectStatus(id, 'HELD');
+    const untouched = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: order.id, tenant_id: tenantId },
+    });
+    expect(untouched.notes).toBe('Existing note');
+    expect(notifier.accepted.length).toBe(mailsBefore);
+  });
+
+  it('AUT-3816: WHEN the requester is the order customer THEN the list says so and attach needs no confirmation', async () => {
+    const plate = `I${randomUUID().slice(0, 6).toUpperCase()}`;
+    const order = await liveOrderFor(plate);
+    await prisma.customer.updateMany({
+      where: { id: order.customer_id ?? '', tenant_id: tenantId },
+      data: { first_name: 'Erika', last_name: 'Beispiel' },
+    });
+    const { id } = await heldRequest({ plateNormalized: plate });
+
+    expect((await listedOpenOrders()).get(id)).toMatchObject({
+      customerName: 'Erika Beispiel',
+      requesterMatches: true,
+    });
+    await post(salesToken, `${id}/accept`, {
+      attachToOrderId: order.id,
+    }).expect(200);
   });
 
   it('AUT-1890: WHEN the target order belongs to another plate, is not live or does not exist THEN attach answers 404 and the request stays HELD', async () => {
@@ -1977,6 +2022,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
 
     await post(salesToken, `${id}/accept`, {
       attachToOrderId: order.id,
+      confirmOtherRequester: true,
     }).expect(200);
 
     const stored = await prisma.workshopOrder.findFirstOrThrow({

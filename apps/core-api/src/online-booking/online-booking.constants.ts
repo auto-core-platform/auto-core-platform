@@ -88,6 +88,8 @@ export const ONLINE_BOOKING_REQUEST_NOT_HELD_CODE =
 /** AUT-1893: the 409 names why the request is closed: hold ran out, or a colleague accepted it. */
 export const ONLINE_BOOKING_REQUEST_EXPIRED_CODE =
   'ONLINE_BOOKING_REQUEST_EXPIRED';
+export const ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH_CODE =
+  'ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH';
 export const ONLINE_BOOKING_REQUEST_ACCEPTED_CODE =
   'ONLINE_BOOKING_REQUEST_ACCEPTED';
 /** AUT-1888: rejecting with reason OTHER needs a note for the customer. */

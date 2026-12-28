@@ -717,7 +717,10 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
       const { id, res } = await hold(slotAt(20, 10), 'W 990 AT');
       expect(res.status).toBe(200);
 
-      await accept(id, { attachToOrderId: (order.body as { id: string }).id });
+      await accept(id, {
+        attachToOrderId: (order.body as { id: string }).id,
+        confirmOtherRequester: true,
+      });
 
       await expectBookable(slotAt(20, 14));
     });

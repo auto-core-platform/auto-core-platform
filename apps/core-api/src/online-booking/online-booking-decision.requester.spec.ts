@@ -83,7 +83,7 @@ const attachData = (tx: ReturnType<typeof setup>['tx']) =>
 describe('OnlineBookingDecisionService attach keeps the requester (AUT-3778)', () => {
   it('writes name and number into the note and fills an empty callback number, scoped by tenant and site', async () => {
     const { service, tx } = setup(null);
-    await service.accept('r-1', { attachToOrderId: 'order-1' }, NOW);
+    await service.accept('r-1', { attachToOrderId: 'order-1', confirmOtherRequester: true }, NOW);
     expect(attachData(tx).where).toMatchObject({
       tenant_id: 't-1',
       site_id: 's-1',
@@ -96,9 +96,42 @@ describe('OnlineBookingDecisionService attach keeps the requester (AUT-3778)', (
 
   it('never overwrites an existing callback number', async () => {
     const { service, tx } = setup('0660 999');
-    await service.accept('r-1', { attachToOrderId: 'order-1' }, NOW);
+    await service.accept('r-1', { attachToOrderId: 'order-1', confirmOtherRequester: true }, NOW);
     expect(attachData(tx).data).not.toHaveProperty('callback_phone');
     expect(attachData(tx).data.notes).toContain(PHONE);
+  });
+});
+
+describe('OnlineBookingDecisionService attach for another person (AUT-3816)', () => {
+  it('answers 409 with a code and writes nothing without the confirmation', async () => {
+    const { service, tx } = setup(null);
+
+    await expect(
+      service.accept('r-1', { attachToOrderId: 'order-1' }, NOW),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH' },
+    });
+    expect(tx.workshopOrder.updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['name', { first_name: 'Petra' }],
+    ['e-mail', { email: 'MAX@example.at' }],
+  ])('needs no confirmation when the %s matches', async (_label, match) => {
+    const { service, tx } = setup(null);
+    tx.workshopOrder.findFirst.mockResolvedValue({
+      id: 'order-1',
+      order_number: 'WO-1',
+      notes: null,
+      scheduled_start_at: null,
+      callback_phone: null,
+      customer: { ...CUSTOMER, ...match },
+    });
+
+    await service.accept('r-1', { attachToOrderId: 'order-1' }, NOW);
+
+    expect(tx.workshopOrder.updateMany).toHaveBeenCalled();
   });
 });
 

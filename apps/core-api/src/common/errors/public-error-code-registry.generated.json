@@ -4627,6 +4627,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_CAPTCHA_INVALID": {
       "public": true,
       "params": []
