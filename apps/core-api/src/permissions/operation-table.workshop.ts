@@ -457,7 +457,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopEstimateController.discardPreview': op(
-    'workshop.estimate.read',
+    'workshop.estimate.revise',
     BACK_OFFICE,
     'site',
     ['document_site'],

@@ -1175,6 +1175,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderRecordEstimateDecision)
     expect(ids).toContain(ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderSendEstimate)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderChangeEstimateDecision)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderResumeWaitingTasks)
   })
 

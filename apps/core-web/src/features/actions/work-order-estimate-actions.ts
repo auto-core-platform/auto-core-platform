@@ -247,7 +247,7 @@ export function createWorkOrderEstimateActions(
       kind: 'dialog',
       label: t('estimateCard.changeDecision'),
       icon: Undo2,
-      isAllowed: canOpenEstimate,
+      isAllowed: canManageWorkshopEstimates,
       isEnabled: (record) =>
         canEditEstimate(record) && Boolean(latestEstimateVersion(record.estimate)?.approval),
       run: pageOrLink(
