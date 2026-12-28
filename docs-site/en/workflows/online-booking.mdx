@@ -72,6 +72,8 @@ If the plate already belongs to another customer, **Accept** stops: **This plate
 
 After **Accept**, the customer receives **Appointment confirmation …** with name, time, type, licence plate, address and phone, including *This confirms an appointment, not a repair order.* A rejection or an expired reservation is **Your appointment request at …** with name, requested time, type, licence plate and reason.
 
+A hold that would end outside the opening hours (closed days and holidays included) lasts until two hours after the next opening, but never past the appointment start.
+
 When the hold expires, the customer receives **The reservation has expired.** The job that releases expired requests is listed under [Scheduled core API jobs](/en/operations/core-api-scheduled-jobs).
 
 ## Turn it off
