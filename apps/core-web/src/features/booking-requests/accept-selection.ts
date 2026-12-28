@@ -24,18 +24,36 @@ export function customerName(customer: { firstName: string; lastName: string; co
   return formatCustomerNameWithContact({ ...customer, type: customer.companyName ? 'COMPANY' : null })
 }
 
+export type Requester = { customerName: string; email: string }
+
+type MatchedCustomer = BookingRequestMatch['candidates'][number]
+
+const foldName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
+
+/** The customer holds the request's e-mail but has another name (AUT-3779). Name rule as on the server. */
+export function isOtherPersonOnEmail(customer: MatchedCustomer, requester: Requester): boolean {
+  if (foldName(customer.email ?? '') !== foldName(requester.email)) return false
+  const { firstName, lastName, companyName } = customer
+  const own = foldName(requester.customerName)
+  return ![`${firstName} ${lastName}`, `${lastName} ${firstName}`, companyName ?? ''].some((name) => foldName(name) === own)
+}
+
 /**
  * What the dialog starts with. An exact e-mail match and a known vehicle are preselected; candidates and a
  * vehicle of another owner stay open so staff decide. "New" is preselected only when nothing matches at all.
+ * An e-mail match with another name preselects neither that customer nor their vehicle (AUT-3779).
  */
-export function initialSelection(match: BookingRequestMatch): AcceptSelection {
-  const customer: CustomerSelection = match.customer
-    ? { kind: 'existing', id: match.customer.id, name: customerName(match.customer) }
+export function initialSelection(match: BookingRequestMatch, requester: Requester): AcceptSelection {
+  const otherPerson = match.customer !== null && isOtherPersonOnEmail(match.customer, requester)
+  const hit = otherPerson ? null : match.customer
+  const theirVehicle = otherPerson && match.vehicle?.customerId === match.customer?.id
+  const customer: CustomerSelection = hit
+    ? { kind: 'existing', id: hit.id, name: customerName(hit) }
     : match.customerStatus === 'NEW'
       ? { kind: 'new' }
       : null
   const vehicle: VehicleSelection =
-    match.vehicle && match.vehicleStatus === 'KNOWN'
+    match.vehicle && match.vehicleStatus === 'KNOWN' && !theirVehicle
       ? { kind: 'existing', id: match.vehicle.id, label: match.vehicle.plate ?? match.vehicle.id }
       : match.vehicleStatus === 'NEW'
         ? { kind: 'new' }

@@ -4211,6 +4211,8 @@
     "customerSection": "Customer",
     "vehicleSection": "Vehicle",
     "createNew": "Create new",
+    "nameDiffers": "Name differs: {{name}}",
+    "selectionMissing": "Choose customer and vehicle",
     "open": "Open",
     "customerSearch": "Search other customer",
     "customerSearchPlaceholder": "Name, email, phone",

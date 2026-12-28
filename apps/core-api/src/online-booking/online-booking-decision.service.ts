@@ -1168,10 +1168,11 @@ export class OnlineBookingDecisionService {
       tenantId,
       request,
     );
-    if (exact) {
+    // `createCustomer` is staff's explicit choice: it wins over an e-mail match (another person on a
+    // shared address, AUT-3779) and over candidates.
+    if (exact && !dto.createCustomer) {
       return exact.id;
     }
-    // Staff may explicitly choose to create a new customer despite candidates (`createCustomer`).
     if (candidates.length > 0 && !dto.createCustomer) {
       throw customerCandidates(candidates);
     }

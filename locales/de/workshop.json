@@ -4211,6 +4211,8 @@
     "customerSection": "Kunde",
     "vehicleSection": "Fahrzeug",
     "createNew": "Neu anlegen",
+    "nameDiffers": "Name weicht ab: {{name}}",
+    "selectionMissing": "Kunde und Fahrzeug wählen",
     "open": "Öffnen",
     "customerSearch": "Anderen Kunden suchen",
     "customerSearchPlaceholder": "Name, E-Mail, Telefon",

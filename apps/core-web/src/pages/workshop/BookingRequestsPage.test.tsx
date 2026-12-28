@@ -310,6 +310,26 @@ describe('BookingRequestsPage', () => {
     await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: { createCustomer: true } }))
   })
 
+  it('AUT-3779: names the other name on an e-mail match, preselects nothing and creates the new customer', async () => {
+    mockMatch(exactMatch)
+    mockList({ data: [{ ...request, customerName: 'Petra Muster', email: 'erika@example.com' }] })
+    const { accept } = mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    const picker = within(dialog).getByTestId('booking-request-candidates')
+    expect(picker.textContent).toContain(copy.nameDiffers.replace('{{name}}', 'Petra Muster'))
+    expect(within(dialog).getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)).toEqual([])
+    const confirm = within(dialog).getByRole('button', { name: copy.acceptConfirm })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    expect(within(dialog).getByTestId('disabled-reason').textContent).toBe(copy.selectionMissing)
+    fireEvent.click(within(picker).getByRole('radio', { name: copy.createNew }))
+    fireEvent.click(within(within(dialog).getByTestId('booking-request-vehicle')).getByRole('radio', { name: /W 123 AB/ }))
+    expect(within(dialog).queryByTestId('disabled-reason')).toBeNull()
+    fireEvent.click(confirm)
+    await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: { createCustomer: true, vehicleId: 'v-1' } }))
+  })
+
   it('requires a choice among candidates and a vehicle of another owner before accepting', async () => {
     mockMatch(candidateMatch)
     mockList({ data: [request] })

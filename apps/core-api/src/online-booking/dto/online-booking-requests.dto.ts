@@ -265,7 +265,7 @@ export class AcceptBookingRequestDto {
 
   @ApiPropertyOptional({
     description:
-      'Explicit choice to create a new customer although candidates exist; ignored when customerId is set.',
+      'Explicit choice to create a new customer although an e-mail match or candidates exist; ignored when customerId is set.',
   })
   @IsOptional()
   @IsBoolean()
