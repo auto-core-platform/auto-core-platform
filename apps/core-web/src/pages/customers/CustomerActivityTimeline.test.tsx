@@ -191,3 +191,40 @@ describe('CustomerActivityTimeline old and new value (AUT-4447)', () => {
     expect(await screen.findByText(deCustomers.detail.fieldLabels.phone)).not.toHaveTextContent('→')
   })
 })
+
+describe('CustomerActivityTimeline contacts (AUT-3671)', () => {
+  it('shows Pickerl contacts and warranty follow-ups with result, person, note and link', async () => {
+    renderTimeline([
+      {
+        ...item,
+        id: 'log-1',
+        type: 'pickerl_contact',
+        title: 'VW Golf (W-1)',
+        ref_link: '/vehicles/veh-1',
+        summary: {
+          channel: 'PHONE',
+          outcome: 'APPOINTMENT_BOOKED',
+          actor_name: 'Max Berater',
+          note: 'Kommt am 8.1.',
+          follow_up_on: '2026-01-08',
+        },
+      },
+      {
+        ...item,
+        id: 'fu-1',
+        type: 'warranty_follow_up',
+        title: 'Opel Astra',
+        ref_link: '/vehicle-stock/sales/sale-1',
+        summary: { outcome: 'NO_ANSWER', actor_name: null, note: null, follow_up_on: null },
+      },
+    ])
+
+    expect(await screen.findByRole('link', { name: 'VW Golf (W-1)' })).toHaveAttribute('href', '/vehicles/veh-1')
+    expect(screen.getByText('Pickerl-Kontakt')).toBeInTheDocument()
+    expect(screen.getByText('Telefon · Termin vereinbart · Max Berater · Wiedervorlage 08.01.2026')).toBeInTheDocument()
+    expect(screen.getByText('Kommt am 8.1.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Opel Astra' })).toHaveAttribute('href', '/vehicle-stock/sales/sale-1')
+    expect(screen.getByText('Nicht erreicht')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Kontakte' })).toBeInTheDocument()
+  })
+})

@@ -17,6 +17,11 @@
     "saveViewTitle": "Fahrzeugbestand",
     "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Kunde",
     "statusFilterAria": "Status filtern",
+    "filters": {
+      "make": "Marke",
+      "priceMax": "Preis bis (€)",
+      "standingOver": "Standtage über"
+    },
     "allStatuses": "Alle Status",
     "deleteDraftTitle": "Ankauf-Entwurf löschen",
     "deleteDraftConfirm": "Diesen Ankauf-Entwurf wirklich löschen?",
@@ -54,6 +59,22 @@
     "reservationExpiredFilter": "Reservierung abgelaufen",
     "saleDraftFilter": "Verkauf in Arbeit",
     "tradeInPending": "Inzahlungnahme offen"
+  },
+  "moveSite": {
+    "action": "Standort wechseln",
+    "title": "Standort wechseln",
+    "site": "Filiale",
+    "lot": "Stellplatz",
+    "choose": "Bitte wählen",
+    "submit": "Wechseln",
+    "submitWithDraft": "Mit Entwurf wechseln",
+    "pickBoth": "Filiale und Stellplatz wählen.",
+    "noLots": "Diese Filiale hat keinen Fahrzeugstellplatz.",
+    "noSites": "Keine andere Filiale verfügbar.",
+    "loadFailed": "Filialen konnten nicht geladen werden.",
+    "failed": "Standortwechsel fehlgeschlagen.",
+    "done": "Standort gewechselt",
+    "invoiceAt": "Rechnung in Filiale {{site}} ausstellen."
   },
   "stockDetail": {
     "sold": {
@@ -765,7 +786,10 @@
       "over90": "Über 90 Tage",
       "over90Detail": "{{count}} · {{cost}} · {{share}}",
       "over90DetailNoCost": "{{count}} · {{share}}",
-      "aria": "Kennzahlen Standzeit"
+      "aria": "Kennzahlen Standzeit",
+      "missingCost_one": "{{missing}} von {{count}} Auto ohne Einstandswert",
+      "missingCost_other": "{{missing}} von {{count}} Autos ohne Einstandswert",
+      "missingCostClear": "Alle Autos zeigen"
     },
     "marginTotals": {
       "sales": "Verkäufe",

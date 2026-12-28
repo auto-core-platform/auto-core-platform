@@ -38,7 +38,12 @@ describe('VendorListService linked records (AUT-1836)', () => {
         }),
       ),
     };
-    const service = new VendorListService(scopeContext as never);
+    const service = new VendorListService(
+      scopeContext as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
 
     const page = await service.findAllWithCursor({}, undefined);
 

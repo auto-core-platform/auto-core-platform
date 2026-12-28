@@ -91,8 +91,12 @@ async function setup(
       },
     }),
   )
+  // AUT-3682: the create sheet asks for the vehicle's open notices.
+  await mockJson(page, /\/api\/vehicles\/v-plan-\d+\/notices(\?.*)?$/, { data: [], open_count: 0 })
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/vehicles\/v-plan-\d+\/pickerl-contacts$/), (route) =>
-    route.fulfill({ status: 201, json: { id: 'log-1', phone_consent_allowed: true } }),
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { data: [], open_follow_up_on: null } })
+      : route.fulfill({ status: 201, json: { id: 'log-1', phone_consent_allowed: true } }),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
     // The planner sheet looks up the vehicle's open orders (GET): there are none here.

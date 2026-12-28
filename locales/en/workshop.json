@@ -4008,6 +4008,7 @@
     "addTask": "Add campaign task",
     "taskAdded": "Task on this order",
     "plannedElsewhere": "Planned on another order",
+    "plannedOn": "Planned in {{orderNumber}}",
     "taskAddedToast": "Task added.",
     "taskFailed": "The task could not be added.",
     "takeAsTask": "Add as task",

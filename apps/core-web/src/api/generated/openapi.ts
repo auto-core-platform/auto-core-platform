@@ -8971,6 +8971,22 @@ export interface paths {
         patch: operations["VehicleStockController_patch"];
         trace?: never;
     };
+    "/api/vehicle-stock/{vehicleId}/move-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleStockController_moveTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/{vehicleId}/move-site": {
         parameters: {
             query?: never;
@@ -9425,6 +9441,38 @@ export interface paths {
         get: operations["FollowUpController_history"];
         put?: never;
         post: operations["FollowUpController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/follow-ups/vehicle-notices/{noticeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FollowUpController_vehicleNoticeHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/follow-ups/vehicle-notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FollowUpController_recordForVehicleNotices"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10996,7 +11044,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["VehicleController_findPickerlContacts"];
         put?: never;
         post: operations["VehicleController_recordPickerlContact"];
         delete?: never;
@@ -18342,6 +18390,11 @@ export interface components {
         };
         /** @enum {string} */
         PurchaseCostType: "PARTS" | "FREIGHT" | "PACKAGING" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
+        VendorSearchMatchDto: {
+            /** @enum {string} */
+            field: "contact" | "phone" | "ownCustomerNumber" | "vatId" | "address" | "iban";
+            value: string;
+        };
         BrandResponseDto: {
             id: number;
             name: string;
@@ -18381,6 +18434,8 @@ export interface components {
             vat_id?: string | null;
             /** @description Orders, bills, vehicle purchases and article mappings that block deleting the vendor */
             linked_records_count?: number;
+            /** @description List search only: why the row matches when the name does not explain it */
+            search_match?: components["schemas"]["VendorSearchMatchDto"] | null;
             supportedBrands?: components["schemas"]["BrandResponseDto"][];
             /** Format: date-time */
             createdAt: string;
@@ -21013,6 +21068,8 @@ export interface components {
             identity_input_fingerprint?: string | null;
             /** Format: date-time */
             identity_resolved_at?: string | null;
+            vehicle_type?: string | null;
+            national_code?: string | null;
             fuel_type?: string | null;
             power_kw?: number | null;
             customer_id?: string | null;
@@ -22049,7 +22106,7 @@ export interface components {
             /** @description Stable item identifier within its source */
             id: string;
             /** @enum {string} */
-            type: "workshop_order" | "sales_order" | "invoice" | "credit_note" | "email" | "consent" | "vehicle_notice" | "loaner_booking" | "customer_note" | "task" | "dunning_notice" | "audit";
+            type: "workshop_order" | "sales_order" | "invoice" | "credit_note" | "email" | "consent" | "vehicle_notice" | "loaner_booking" | "customer_note" | "task" | "dunning_notice" | "audit" | "pickerl_contact" | "warranty_follow_up";
             /** Format: date-time */
             occurred_at: string;
             title: string;
@@ -25769,6 +25826,8 @@ export interface components {
             identity_input_fingerprint?: string | null;
             /** Format: date-time */
             identity_resolved_at?: string | null;
+            vehicle_type?: string | null;
+            national_code?: string | null;
             fuel_type?: string | null;
             power_kw?: number | null;
             customer_id?: string | null;
@@ -25865,6 +25924,8 @@ export interface components {
             identity_input_fingerprint?: string | null;
             /** Format: date-time */
             identity_resolved_at?: string | null;
+            vehicle_type?: string | null;
+            national_code?: string | null;
             fuel_type?: string | null;
             power_kw?: number | null;
             customer_id?: string | null;
@@ -25949,6 +26010,8 @@ export interface components {
             identity_input_fingerprint?: string | null;
             /** Format: date-time */
             identity_resolved_at?: string | null;
+            vehicle_type?: string | null;
+            national_code?: string | null;
             fuel_type?: string | null;
             power_kw?: number | null;
             customer_id?: string | null;
@@ -26394,6 +26457,8 @@ export interface components {
             vat_id?: string | null;
         };
         WorkshopVehicleSummaryDto: {
+            vehicle_type?: string | null;
+            fuel_type?: string | null;
             id: string;
             make: string;
             model: string;
@@ -29809,7 +29874,8 @@ export interface components {
             stock_in_date: string | null;
             /** @enum {string|null} */
             age_bucket: "0_30" | "31_60" | "61_90" | "91_180" | "over_180" | null;
-            cost_basis: string;
+            /** @description null when no purchase price is recorded, also for an opening-balance car with later costs. */
+            cost_basis: string | null;
             asking_price: string | null;
             /** @enum {string|null} */
             asking_price_source: "LISTING" | "SALE_DRAFT" | null;
@@ -29830,6 +29896,7 @@ export interface components {
         VehicleStockAgeReportTotalsDto: {
             count: number;
             cost_basis: string;
+            missing_cost_count: number;
             average_days_in_stock: number | null;
             over_90_count: number;
             over_90_cost_basis: string;
@@ -30006,10 +30073,24 @@ export interface components {
             key_number?: string;
             registration_certificate_no?: string;
         };
+        VehicleMoveTargetLotDto: {
+            id: string;
+            name: string;
+        };
+        VehicleMoveTargetSiteDto: {
+            id: string;
+            name: string;
+            lots: components["schemas"]["VehicleMoveTargetLotDto"][];
+        };
+        VehicleMoveTargetsDto: {
+            sites: components["schemas"]["VehicleMoveTargetSiteDto"][];
+        };
         MoveVehicleSiteDto: {
             toSiteId: string;
             toLocationId: string;
             expectedLocationId: string;
+            /** @description Confirms that open draft sales move with the vehicle. */
+            moveDraftSales?: boolean;
         };
         /** @enum {string} */
         VehicleCostKind: "COST" | "CREDIT";
@@ -30233,7 +30314,7 @@ export interface components {
         };
         RecordFollowUpDto: {
             /** @enum {string} */
-            subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION";
+            subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION" | "VEHICLE_NOTICE";
             /** @description Id of the subject, e.g. the vehicle sale. */
             subject_id: string;
             /** @enum {string} */
@@ -30244,6 +30325,18 @@ export interface components {
              * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
              */
             follow_up_on?: string | null;
+        };
+        RecordVehicleNoticeFollowUpDto: {
+            /** @enum {string} */
+            outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED";
+            note?: string | null;
+            /**
+             * Format: date
+             * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
+             */
+            follow_up_on?: string | null;
+            /** @description Open campaigns or recalls of the same vehicle. */
+            notice_ids: string[];
         };
         OpenLoanerFeeDto: {
             booking: components["schemas"]["LoanerBookingResponseDto"];
@@ -32289,6 +32382,22 @@ export interface components {
             data: components["schemas"]["VehicleResponseDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
         };
+        PickerlContactHistoryEntryDto: {
+            id: string;
+            contacted_at: string;
+            /** @enum {string} */
+            channel: "PHONE" | "EMAIL" | "SMS" | "IN_PERSON" | "POST";
+            /** @enum {string|null} */
+            outcome: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            note: string | null;
+            follow_up_on: string | null;
+            actor_name: string | null;
+        };
+        PickerlContactHistoryResponseDto: {
+            data: components["schemas"]["PickerlContactHistoryEntryDto"][];
+            /** @description Follow-up day of the current due month that is still open. */
+            open_follow_up_on: string | null;
+        };
         RecordPickerlContactDto: {
             /**
              * @default PHONE
@@ -32322,10 +32431,10 @@ export interface components {
             /** @description Free-text note (trimmed; empty counts as none). */
             note?: string;
             /**
-             * @description Follow-up day (YYYY-MM-DD, Vienna calendar). Must not be in the past.
+             * @description Follow-up day (YYYY-MM-DD, Vienna calendar). Left out keeps the open follow-up, null removes it. A new day must not be in the past.
              * @example 2026-12-15
              */
-            follow_up_on?: string;
+            follow_up_on?: string | null;
         };
         PickerlContactLogResponseDto: {
             id: string;
@@ -32374,6 +32483,16 @@ export interface components {
             emission_class?: string | null;
             /** @description Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t). */
             pickerl_annual?: boolean;
+            /**
+             * @description Vehicle type: car, truck up to 3.5 t, motorcycle, trailer.
+             * @enum {string|null}
+             */
+            vehicle_type?: "CAR" | "LIGHT_TRUCK" | "MOTORCYCLE" | "TRAILER" | null;
+            fuel_type?: string | null;
+            /** @description Engine power in kW. */
+            power_kw?: number | null;
+            color?: string | null;
+            national_code?: string | null;
             make: string;
             model: string;
             /** @description Omitted when unknown (e.g. booked on the phone). */
@@ -32460,6 +32579,11 @@ export interface components {
             typenschein_no?: string | null;
             nova_class?: string | null;
             emission_class?: string | null;
+            vehicle_type?: string | null;
+            fuel_type?: string | null;
+            power_kw?: number | null;
+            color?: string | null;
+            national_code?: string | null;
             pickerl_annual?: boolean;
             /** Format: uuid */
             customer_id?: string | null;
@@ -32485,6 +32609,16 @@ export interface components {
             emission_class?: string | null;
             /** @description Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t). */
             pickerl_annual?: boolean;
+            /**
+             * @description Vehicle type: car, truck up to 3.5 t, motorcycle, trailer.
+             * @enum {string|null}
+             */
+            vehicle_type?: "CAR" | "LIGHT_TRUCK" | "MOTORCYCLE" | "TRAILER" | null;
+            fuel_type?: string | null;
+            /** @description Engine power in kW. */
+            power_kw?: number | null;
+            color?: string | null;
+            national_code?: string | null;
             make?: string;
             model?: string;
             year?: number;
@@ -32634,6 +32768,8 @@ export interface components {
         /** @enum {string} */
         OpenVehicleNoticeState: "OPEN" | "PLANNED" | "DONE" | "DISMISSED";
         /** @enum {string} */
+        OpenVehicleNoticeContactFilter: "NOT_CONTACTED" | "RESUBMISSION_DUE";
+        /** @enum {string} */
         VehicleNoticeStatus: "OPEN" | "DONE" | "DISMISSED";
         /**
          * @description Why the notice was closed without a workshop order.
@@ -32694,6 +32830,8 @@ export interface components {
             customer: components["schemas"]["OpenVehicleNoticeCustomerDto"] | null;
             /** @description Newest open workshop order of the vehicle at the active site, if any */
             open_order: components["schemas"]["OpenVehicleNoticeOrderDto"] | null;
+            /** @description Latest follow-up entry of this case; null without contact. */
+            follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
         };
         OpenVehicleNoticeActionDto: {
             external_ref: string | null;
@@ -38510,6 +38648,8 @@ export interface components {
             id: string;
             firstName: string;
             lastName: string;
+            /** @description Company name of a business customer. */
+            companyName: string | null;
             email: string | null;
             phone: string | null;
             blockLevel: string;
@@ -55861,7 +56001,10 @@ export interface operations {
     VehicleStockController_cappedCount: {
         parameters: {
             query: {
+                make?: string;
+                price_max?: string;
                 search: string;
+                standing_days_over?: string;
                 stock_status: string;
             };
             header: {
@@ -55888,13 +56031,16 @@ export interface operations {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
                 limit?: number;
+                make?: string;
                 page?: number;
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                price_max?: string;
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
+                standing_days_over?: string;
                 stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD" | "PURCHASE_DRAFT" | "RESERVATION_EXPIRED" | "SALE_DRAFT";
             };
             header?: {
@@ -55924,6 +56070,8 @@ export interface operations {
                 /** @description Only the company (legal entity): its sites for stock, its invoices for margin. */
                 legalEntityId?: string;
                 limit?: number;
+                /** @description Only vehicles without a recorded purchase price. Ignored without vehicle_stock.cost.read or vehicle_stock.report.margin. */
+                missing_cost?: "true";
                 page?: number;
                 /** @description Search in plate, VIN, make and model */
                 q?: string;
@@ -56125,6 +56273,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehicleStockController_moveTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleMoveTargetsDto"];
+                };
             };
         };
     };
@@ -56805,7 +56974,7 @@ export interface operations {
         parameters: {
             query: {
                 subject_id: string;
-                subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION";
+                subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION" | "VEHICLE_NOTICE";
             };
             header?: never;
             path?: never;
@@ -56842,6 +57011,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FollowUpEntryResponseDto"];
+                };
+            };
+        };
+    };
+    FollowUpController_vehicleNoticeHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpHistoryResponseDto"];
+                };
+            };
+        };
+    };
+    FollowUpController_recordForVehicleNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordVehicleNoticeFollowUpDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUpHistoryResponseDto"];
                 };
             };
         };
@@ -59782,6 +59995,27 @@ export interface operations {
             };
         };
     };
+    VehicleController_findPickerlContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickerlContactHistoryResponseDto"];
+                };
+            };
+        };
+    };
     VehicleController_recordPickerlContact: {
         parameters: {
             query?: never;
@@ -60454,6 +60688,8 @@ export interface operations {
             query?: {
                 /** @description Exact campaign code of one action (summary row click). */
                 action_ref?: string;
+                /** @description NOT_CONTACTED = no follow-up entry yet, RESUBMISSION_DUE = latest entry in progress with a resubmission day of today or earlier (Europe/Vienna). */
+                contact?: components["schemas"]["OpenVehicleNoticeContactFilter"];
                 /** @description Campaign code, case-insensitive part. */
                 external_ref?: string;
                 limit?: number;
