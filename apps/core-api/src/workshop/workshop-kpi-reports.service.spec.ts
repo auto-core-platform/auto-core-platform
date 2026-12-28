@@ -3212,9 +3212,9 @@ describe('WorkshopKpiReportsService.getReport line classification', () => {
       fees_net_revenue: '27.90',
     });
     expect(
-      new Prisma.Decimal(labor_net_revenue)
-        .plus(parts_net_revenue)
-        .plus(fees_net_revenue)
+      new Prisma.Decimal(labor_net_revenue as string)
+        .plus(parts_net_revenue as string)
+        .plus(fees_net_revenue as string)
         .toFixed(2),
     ).toBe('603.00');
     expect(report.totals.sold_hours).toBe('3.50');

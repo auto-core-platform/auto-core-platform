@@ -89,7 +89,8 @@ export class WorkshopKpiReportRowDto {
     description: 'True when the report range cuts the week or month short.',
   })
   period_partial!: boolean;
-  @ApiProperty({ type: String, nullable: true }) available_hours!: string | null;
+  @ApiProperty({ type: String, nullable: true }) available_hours!:
+    string | null;
   @ApiProperty({
     type: String,
     nullable: true,
@@ -99,9 +100,12 @@ export class WorkshopKpiReportRowDto {
   attended_hours!: string | null;
   @ApiProperty({ type: String, nullable: true }) clocked_hours!: string | null;
   @ApiProperty({ type: String, nullable: true }) sold_hours!: string | null;
-  @ApiProperty({ type: String, nullable: true }) labor_net_revenue!: string | null;
-  @ApiProperty({ type: String, nullable: true }) parts_net_revenue!: string | null;
-  @ApiProperty({ type: String, nullable: true }) fees_net_revenue!: string | null;
+  @ApiProperty({ type: String, nullable: true }) labor_net_revenue!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) parts_net_revenue!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) fees_net_revenue!:
+    string | null;
   @ApiProperty({ type: String, nullable: true }) utilisation_percent!:
     string | null;
   @ApiProperty({

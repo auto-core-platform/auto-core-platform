@@ -905,15 +905,7 @@ function addCreditNotes(
       amounts,
       toIsoDate(credit.date),
     );
-    addToBuckets(
-      buckets,
-      order,
-      laborByMechanic,
-      period,
-      amounts,
-      totalNet,
-      0,
-    );
+    addToBuckets(buckets, order, laborByMechanic, period, amounts, totalNet, 0);
   }
 }
 
