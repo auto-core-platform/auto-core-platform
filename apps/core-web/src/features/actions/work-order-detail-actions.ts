@@ -43,7 +43,7 @@ export type WorkOrderNoticeTarget = { id: string; label: string }
 export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoice'> & {
   /** Order purpose; stock preparation cannot be cancelled. Unknown in the palette. */
   purpose?: string | null
-  /** AUT-3915: the order is an accepted appointment whose intake can be taken back. Unknown in the palette. */
+  /** AUT-3915: the order came from an accepted appointment that can be put back. */
   intakeUndoOffered?: boolean
   tasks?: (Pick<WorkshopTask, 'id' | 'title'> & Partial<Pick<WorkshopTask, 'status'>>)[] | null
   /** Status of the linked invoice once the page loaded it. Unknown (undefined) in the palette. */

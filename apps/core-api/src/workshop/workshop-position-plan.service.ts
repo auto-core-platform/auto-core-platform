@@ -421,6 +421,15 @@ export class WorkshopPositionPlanService {
         tenant_id: tenantId,
         deferred_part_reservation: true,
         workshop_task: { workshop_order_id: orderId },
+        // A removed part stays as a CANCELLED line and takes no reservation. No status is not cancelled.
+        OR: [
+          { part_execution_status: null },
+          {
+            part_execution_status: {
+              not: WorkshopPartLineExecutionStatus.CANCELLED,
+            },
+          },
+        ],
       },
       select: {
         id: true,

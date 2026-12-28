@@ -209,6 +209,15 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
 
     await accept(appointment);
     expect((await state()).reserved).toBe(2);
+
+    // Taken back once more and the part removed: it keeps its released reservation, so the line is only cancelled.
+    await undo(appointment.order.id).expect(200);
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { id: line.id, tenant_id: tenantId },
+      data: { part_execution_status: 'CANCELLED', quantity: 0 },
+    });
+    await accept(appointment);
+    expect((await state()).reserved).toBe(0);
   });
 
   it('names a taken bay, keeps the order accepted and takes a new time', async () => {
