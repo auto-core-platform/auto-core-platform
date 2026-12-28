@@ -843,6 +843,15 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
         name: 'AUT-3805 other site',
       },
     });
+    // The fixture opens Saturday mornings; close them so the next opening is a weekday at 07:30.
+    const saturday = { tenant_id: tenantId, site_id: siteId, weekday: 6 };
+    const before = await prisma.workshopOpeningHour.findFirstOrThrow({
+      where: saturday,
+    });
+    await prisma.workshopOpeningHour.updateMany({
+      where: saturday,
+      data: { is_closed: true },
+    });
     // The other site is closed on the expected day; that must not move this site's hold.
     await prisma.workshopHoliday.createMany({
       data: [
@@ -866,6 +875,10 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     } finally {
       await prisma.workshopHoliday.deleteMany({
         where: { tenant_id: tenantId, name: 'Closed' },
+      });
+      await prisma.workshopOpeningHour.updateMany({
+        where: saturday,
+        data: { is_closed: before.is_closed },
       });
     }
   });
