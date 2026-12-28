@@ -16,6 +16,7 @@ type StoredVendor = ReturnType<typeof createMockVendor> & Record<string, unknown
 async function mockVendor(page: Page, options: { rejectWith?: string } = {}) {
   const vendor: StoredVendor = createMockVendor({ id: VENDOR_ID, name: 'Mahle Filter' })
   const puts: Array<Record<string, unknown>> = []
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/duplicates'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/bank-history`), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/payables`), (route) =>

@@ -97,7 +97,7 @@ beforeEach(() => {
   post = http(500, {})
   vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
     const path = String(url)
-    if (path.startsWith('/api/vendors') && init?.method === 'POST') {
+    if (path === '/api/vendors' && init?.method === 'POST') {
       posts.push(JSON.parse(String(init.body)))
       return post
     }

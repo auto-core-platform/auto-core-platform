@@ -8,6 +8,7 @@ import { DE_SETTINGS } from '../helpers/de-settings';
 import { A11Y_SMOKE_IDS, A11Y_SMOKE_PATHS_BY_NAME } from './a11y-smoke-route-paths';
 import inventoryDe from '../../../../locales/de/inventory.json' with { type: 'json' };
 import workshopDe from '../../../../locales/de/workshop.json' with { type: 'json' };
+import vehicleStockDe from '../../../../locales/de/vehicleStock.json' with { type: 'json' };
 import financeDe from '../../../../locales/de/finance.json' with { type: 'json' };
 import hrDe from '../../../../locales/de/hr.json' with { type: 'json' };
 import {
@@ -163,6 +164,26 @@ async function mockTyrePrepare(page: Page) {
     ],
   });
 }
+
+const TEST_DRIVE_PROTOCOL = {
+  id: 'test-drive-a11y-1',
+  vehicleId: 'vehicle-a11y-1',
+  startsAt: '2026-03-02T09:00:00.000Z',
+  endsAt: '2026-03-02T09:30:00.000Z',
+  plate: 'W-PROBE1',
+  mileageOut: 42000,
+  knownDamages: null,
+  driverName: 'Max Muster',
+  driverCompanyName: null,
+  driverAddress: 'Gasse 1, 1010 Wien',
+  driverPhone: null,
+  licenceChecked: true,
+  licenceCheckedName: 'Anna Huber',
+  make: 'VW',
+  model: 'Golf',
+  vin: 'VIN1',
+  operator: { name: 'Demo GmbH', addressStreet: null, addressZip: null, addressCity: null, phone: null, email: null },
+};
 
 export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
   {
@@ -971,6 +992,17 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     mock: mockTyrePrepare,
     ready: async (page) => {
       await expect(page.getByTestId('prepare-print-box').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'test drive protocol',
+    path: A11Y_SMOKE_PATHS_BY_NAME['test drive protocol'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/vehicle-stock/test-drives/test-drive-a11y-1', TEST_DRIVE_PROTOCOL);
+    },
+    ready: async (page) => {
+      await expect(page.getByRole('heading', { name: vehicleStockDe.testDrive.print.title })).toBeVisible();
     },
   },
   {

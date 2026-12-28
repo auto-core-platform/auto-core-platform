@@ -2661,10 +2661,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Vendors of the tenant with the same name or email (AUT-1833) */
-        get: operations["VendorController_findDuplicates"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Vendors of the tenant with a similar name or the same email, VAT ID or IBAN */
+        post: operations["VendorController_findDuplicates"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9318,6 +9318,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicle-stock/test-drives/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Data of one test drive protocol */
+        get: operations["VehicleTestDriveController_protocol"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/test-drives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Test drives of a stock vehicle */
+        get: operations["VehicleTestDriveController_list"];
+        put?: never;
+        /** Record a test drive */
+        post: operations["VehicleTestDriveController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-stock/{vehicleId}/test-drives/driver-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retained drivers of erased customers */
+        get: operations["VehicleTestDriveController_driverRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
         parameters: {
             query?: never;
@@ -9345,6 +9397,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["RegistrationIntakeController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/registration-intakes/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RegistrationIntakeController_availability"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11103,6 +11171,22 @@ export interface paths {
         get: operations["VehicleController_findAll"];
         put?: never;
         post: operations["VehicleController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/identity-lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleController_identityLookup"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -20616,11 +20700,12 @@ export interface components {
             credit_amount: string;
             vendor_id: string;
         };
+        CheckVendorDuplicatesDto: Record<string, never>;
         VendorDuplicateCandidateDto: {
             id: string;
             name: string;
             accountNumber: string | null;
-            matchedOn: ("name" | "email")[];
+            matchedOn: ("name" | "similarName" | "email" | "vatId" | "iban")[];
         };
         VendorBankConfirmationDto: {
             /** @description Day of the phone call, YYYY-MM-DD */
@@ -29842,7 +29927,7 @@ export interface components {
             customer: components["schemas"]["GewaehrleistungDueCustomerDto"];
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
             /**
-             * @description Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry, else IN_PROGRESS.
+             * @description Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline without a resubmission day, else OPEN without an entry, else IN_PROGRESS.
              * @enum {string}
              */
             stand: "OPEN" | "IN_PROGRESS" | "DONE";
@@ -30229,6 +30314,98 @@ export interface components {
         SaveStockPrepFeeCostsDto: {
             lines: components["schemas"]["StockPrepFeeCostEntryDto"][];
         };
+        VehicleTestDriveOperatorDto: {
+            name: string;
+            addressStreet: string | null;
+            addressZip: string | null;
+            addressCity: string | null;
+            phone: string | null;
+            email: string | null;
+        };
+        VehicleTestDriveProtocolDto: {
+            id: string;
+            vehicleId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            plate: string;
+            mileageOut: number | null;
+            knownDamages: string | null;
+            driverName: string | null;
+            driverCompanyName: string | null;
+            driverAddress: string | null;
+            driverPhone: string | null;
+            licenceChecked: boolean;
+            licenceCheckedName: string | null;
+            make: string;
+            model: string;
+            vin: string | null;
+            operator: components["schemas"]["VehicleTestDriveOperatorDto"];
+        };
+        VehicleTestDriveDto: {
+            id: string;
+            vehicleId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            plate: string;
+            mileageOut: number | null;
+            knownDamages: string | null;
+            driverName: string | null;
+            driverCompanyName: string | null;
+            driverAddress: string | null;
+            driverPhone: string | null;
+            licenceChecked: boolean;
+            licenceCheckedName: string | null;
+        };
+        VehicleTestDriveListDto: {
+            data: components["schemas"]["VehicleTestDriveDto"][];
+        };
+        VehicleTestDriveDriverRecordDto: {
+            id: string;
+            vehicleId: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            plate: string;
+            mileageOut: number | null;
+            knownDamages: string | null;
+            driverName: string | null;
+            driverCompanyName: string | null;
+            driverAddress: string | null;
+            driverPhone: string | null;
+            licenceChecked: boolean;
+            licenceCheckedName: string | null;
+            /**
+             * Format: date-time
+             * @description The driver data is removed after this moment
+             */
+            retainUntil: string;
+        };
+        VehicleTestDriveDriverRecordListDto: {
+            data: components["schemas"]["VehicleTestDriveDriverRecordDto"][];
+        };
+        CreateVehicleTestDriveDto: {
+            /** Format: uuid */
+            customerId: string;
+            /** @description The person at the wheel */
+            driverName: string;
+            /** Format: date-time */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description Planned return
+             */
+            endsAt: string;
+            /** @description Plate on the car, e.g. the dealer test plate */
+            plate: string;
+            /** @description The driving licence was shown */
+            licenceChecked: boolean;
+            knownDamages?: string;
+        };
         /** @enum {string} */
         Autoscout24DmsPushActionDto: "UPSERT" | "DEACTIVATE";
         Autoscout24DmsPushRequestDto: {
@@ -30248,6 +30425,9 @@ export interface components {
             last_sync_at: Record<string, never> | null;
             last_sync_error_code: Record<string, never> | null;
             idempotent_replay: boolean;
+        };
+        RegistrationIntakeAvailabilityDto: {
+            available: boolean;
         };
         HolderDto: {
             firstName: string;
@@ -32506,6 +32686,14 @@ export interface components {
             custom_fields?: {
                 [key: string]: unknown;
             };
+        };
+        VehicleIdentitySuggestionDto: {
+            make: string;
+            year: number | null;
+        };
+        VehicleIdentityLookupResponseDto: {
+            available: boolean;
+            suggestion: components["schemas"]["VehicleIdentitySuggestionDto"] | null;
         };
         VehicleValuationResponseDto: {
             id: string;
@@ -44646,16 +44834,16 @@ export interface operations {
     };
     VendorController_findDuplicates: {
         parameters: {
-            query?: {
-                email?: string;
-                excludeId?: string;
-                name?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckVendorDuplicatesDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -56159,8 +56347,8 @@ export interface operations {
                 endsWithinDays?: 30 | 60 | 90;
                 /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
                 expiredWithinDays?: 30;
-                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default). */
-                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE";
+                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done, or the resubmission day is reached), FOLLOW_UP_DUE (resubmission day today or earlier, whatever the result; the period parameter is still required but not applied) or ALL (default). */
+                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE" | "FOLLOW_UP_DUE";
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
@@ -56200,8 +56388,8 @@ export interface operations {
                 endsWithinDays?: 30 | 60 | 90;
                 /** @description Expired Basisfrist of the last 30 days (today excluded). Mutually exclusive with endsWithinDays. */
                 expiredWithinDays?: 30;
-                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default). */
-                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE";
+                /** @description Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done, or the resubmission day is reached), FOLLOW_UP_DUE (resubmission day today or earlier, whatever the result; the period parameter is still required but not applied) or ALL (default). */
+                followUpStand?: "ALL" | "ACTIVE" | "OPEN" | "IN_PROGRESS" | "DONE" | "FOLLOW_UP_DUE";
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
                 /** @description Not accepted in cursor mode (400 LIST_CURSOR_PARAM_FORBIDDEN). */
@@ -56804,6 +56992,94 @@ export interface operations {
             };
         };
     };
+    VehicleTestDriveController_protocol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleTestDriveProtocolDto"];
+                };
+            };
+        };
+    };
+    VehicleTestDriveController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleTestDriveListDto"];
+                };
+            };
+        };
+    };
+    VehicleTestDriveController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleTestDriveDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleTestDriveDto"];
+                };
+            };
+        };
+    };
+    VehicleTestDriveController_driverRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleTestDriveDriverRecordListDto"];
+                };
+            };
+        };
+    };
     Autoscout24DmsPushController_push: {
         parameters: {
             query?: never;
@@ -56845,6 +57121,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    RegistrationIntakeController_availability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationIntakeAvailabilityDto"];
+                };
             };
         };
     };
@@ -60174,6 +60469,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleController_identityLookup: {
+        parameters: {
+            query?: {
+                vin?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleIdentityLookupResponseDto"];
                 };
             };
         };

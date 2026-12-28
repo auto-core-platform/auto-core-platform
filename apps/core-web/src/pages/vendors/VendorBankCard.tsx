@@ -13,6 +13,7 @@ import { formatDate, formatDateTime } from '@/lib/format/display'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { diffVendorFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
 import { VendorConflictNotice } from './VendorConflictNotice'
+import { VendorDuplicateHint } from './vendor-duplicate'
 import {
   isConfirmationComplete,
   needsIbanConfirmation,
@@ -166,6 +167,7 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
               )}
             </div>
           ))}
+          <VendorDuplicateHint enabled={canEdit} iban={draft.iban} excludeId={vendor.id} />
           {conflicts.conflict && (
             <VendorConflictNotice
               actor={conflicts.conflict.actor}

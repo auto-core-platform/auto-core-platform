@@ -90,6 +90,7 @@ async function mockStock(page: Page, initial: Photo[] = [], role?: string) {
     ['/api/me/sites', [{ id: 'site-1', code: 'MAIN', name: 'Main site', legalEntityId: 'entity-1', legalEntityName: 'Synthetic Motors GmbH' }]],
     ['/api/saved-views', []],
     ['/api/vehicle-equipment-options', { data: [] }],
+    [`/api/vehicle-stock/${VEHICLE_ID}/test-drives`, { data: [] }],
     [`/api/vehicle-stock/${VEHICLE_ID}/equipment`, { stock_purchase_id: PURCHASE_ID, selections: [], free_text_items: [] }],
     [`/api/vehicle-stock/${VEHICLE_ID}/listing/export/validate`, { channels: [] }],
   ]

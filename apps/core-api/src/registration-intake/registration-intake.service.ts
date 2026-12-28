@@ -267,6 +267,12 @@ export class RegistrationIntakeService {
     }
   }
 
+  /** Whether an upload can be read at all; without a provider the web app hides the upload. */
+  availability() {
+    assertRegistrationIntakeRole(this.tenantContext);
+    return { available: this.provider?.isAvailable() ?? false };
+  }
+
   async get(id: string) {
     assertRegistrationIntakeRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();

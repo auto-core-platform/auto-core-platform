@@ -48,6 +48,14 @@ export function StockDetailActions({ vehicle, detailActions, runContext, access 
       />
       <RegistryActionButton
         {...common}
+        action={detailActions.testDrive}
+        record={vehicle}
+        variant="outline"
+        whenUnavailable="disable"
+        aria-describedby={detailActions.testDrive.isEnabled(vehicle) ? undefined : REASON_ID}
+      />
+      <RegistryActionButton
+        {...common}
         action={detailActions.sell}
         record={vehicle}
         variant="default"

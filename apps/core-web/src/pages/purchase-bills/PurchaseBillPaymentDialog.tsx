@@ -37,10 +37,12 @@ type Props = {
     openAmount: number
     /** Bill terms for the Skonto and date checks; the server checks again. */
     terms?: BillTerms
+    /** Who gets the transfer, shown above the form. */
+    payee?: React.ReactNode
 }
 
 /** "Zahlung erfassen": date (today), amount (open amount), optional Skonto and note. */
-export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openAmount, terms }: Props) {
+export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openAmount, terms, payee }: Props) {
     const { t } = useTranslation('finance')
     const payMutation = usePayPurchaseInvoice()
     const announceRecorded = usePaymentRecordedToast(invoiceId)
@@ -97,6 +99,7 @@ export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openA
                     </p>
                 </DialogHeader>
                 <form onSubmit={guardDateTextSubmit(handleSubmit)} className="space-y-4" noValidate>
+                    {payee}
                     {terms && (
                         <PurchaseBillPaymentSkonto
                             values={values}

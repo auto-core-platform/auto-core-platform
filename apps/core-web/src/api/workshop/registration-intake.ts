@@ -3,6 +3,7 @@ import { parseHttpError, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from '../client'
 import type { CreateWorkshopOrderPayload, RegisterIntakePayload } from '../types'
+import type { components } from '../generated/openapi'
 import { workshopKeys } from './keys'
 import { WORKSHOP_API } from './request'
 
@@ -57,6 +58,7 @@ export type RegistrationIntakeDetail = {
 }
 
 export const registrationIntakeKeys = {
+  availability: () => [...workshopKeys.all, 'registration-intake', 'availability'] as const,
   detail: (id: string) => [...workshopKeys.all, 'registration-intake', id] as const,
 }
 
@@ -106,6 +108,22 @@ export function useRegistrationIntake(id: string | null) {
       return response.json()
     },
     enabled: Boolean(id),
+  })
+}
+
+/** False without an extraction provider; the upload is then not offered (AUT-3644). */
+export function useRegistrationUploadAvailability(enabled: boolean) {
+  return useQuery({
+    queryKey: registrationIntakeKeys.availability(),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/registration-intakes/availability`)
+      if (!response.ok) {
+        throw await parseWorkshopApiError(response, 'Failed to load upload availability')
+      }
+      return response.json() as Promise<components['schemas']['RegistrationIntakeAvailabilityDto']>
+    },
+    enabled,
+    staleTime: 5 * 60_000,
   })
 }
 

@@ -8230,6 +8230,22 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_TEST_DRIVE_LICENCE_UNCHECKED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TEST_DRIVE_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TEST_DRIVE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TEST_DRIVE_PERIOD_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_TRADE_IN_ACTUAL_VALUE_CAR_SOLD": {
       "public": true,
       "params": []
@@ -8341,6 +8357,10 @@
         "changedBy",
         "fields"
       ]
+    },
+    "VENDOR_CONTACT_NAME_OR_ROLE_REQUIRED": {
+      "public": true,
+      "params": []
     },
     "VENDOR_COUNTRY_INVALID": {
       "public": true,
