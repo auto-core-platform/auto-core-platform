@@ -20,7 +20,7 @@
     "PRIVACY_NEVER": "Never signed",
     "KVA_DRAFT": "Estimate draft",
     "KVA_PENDING": "Estimate pending",
-    "KVA_APPROVED": "Estimate approved",
+    "KVA_APPROVED": "Estimate ordered",
     "KVA_DECLINED": "Estimate declined",
     "KVA_EXPIRED": "Estimate expired",
     "KVA_DEVIATES": "Estimate deviates",
@@ -631,7 +631,7 @@
   "emailTemplate": {
     "customer": {
       "estimate_sent": "Estimate sent",
-      "estimate_approval_confirmed": "Estimate approval confirmed",
+      "estimate_approval_confirmed": "Estimate order confirmed",
       "order_ready": "Order ready for pickup"
     },
     "workshop_order_ready": "Order ready for pickup",

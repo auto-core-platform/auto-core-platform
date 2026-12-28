@@ -236,12 +236,12 @@ export async function freezeAndApproveByPhoneInTx(
     traceId: deps.traceId ?? approval.id,
     domainEventStore: deps.domainEventStore,
   });
-  const confirmationId = await deps.confirmations.queueInTx(tx, {
+  const confirmation = await deps.confirmations.queueInTx(tx, {
     tenantId,
     versionId,
     approvalId: approval.id,
     channel: input.channel,
     approvedAt: decidedAt,
   });
-  return { versionId, totalGross, confirmationId };
+  return { versionId, totalGross, confirmationId: confirmation?.id ?? null };
 }

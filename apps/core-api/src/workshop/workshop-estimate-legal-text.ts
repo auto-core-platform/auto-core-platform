@@ -11,10 +11,10 @@ import { createHash } from 'node:crypto';
  * CUSTOMER_ESTIMATE_SEND_ENABLED until the lawyer approves; the next approved
  * wording must ship as a new version id.
  */
-export const WORKSHOP_ESTIMATE_LEGAL_TEXT_VERSION = 'kv-legal-de-v1';
+export const WORKSHOP_ESTIMATE_LEGAL_TEXT_VERSION = 'kv-legal-de-v2';
 
 export const WORKSHOP_ESTIMATE_NON_BINDING_DECLARATION_DE =
-  'Dieser Kostenvoranschlag ist unverbindlich. Er beruht auf der Einschätzung der Arbeiten und Teile zum Zeitpunkt der Erstellung und verpflichtet Sie nicht zur Beauftragung.';
+  'Dieser Kostenvoranschlag ist unverbindlich. Er beruht auf der Einschätzung der Arbeiten und Teile zum Zeitpunkt der Erstellung. Sie müssen die Arbeiten nicht beauftragen; beauftragen Sie sie, ist der Auftrag zahlungspflichtig.';
 
 export const WORKSHOP_ESTIMATE_FREE_OF_CHARGE_DE =
   'Die Erstellung dieses Kostenvoranschlags ist für Sie kostenlos.';
@@ -23,15 +23,15 @@ export const WORKSHOP_ESTIMATE_PRIVACY_NOTICE_DE =
   'Hinweise zur Verarbeitung Ihrer personenbezogenen Daten finden Sie in der Datenschutzerklärung unseres Betriebs.';
 
 /**
- * English translation of `kv-legal-de-v1` (AUT-3884). The German block stays authoritative; the last
+ * English translation of `kv-legal-de-v2` (AUT-3884, AUT-3885). The German block stays authoritative; the last
  * paragraph says so, and that a translation error does not count against the consumer. It repeats
  * `legal.authoritativeGermanNotice` of the English PDF bundle, so there is one wording only.
  * DRAFT like the German text: the English wording still needs a lawyer's confirmation.
  */
-export const WORKSHOP_ESTIMATE_LEGAL_TEXT_VERSION_EN = 'kv-legal-en-v1';
+export const WORKSHOP_ESTIMATE_LEGAL_TEXT_VERSION_EN = 'kv-legal-en-v2';
 
 export const WORKSHOP_ESTIMATE_NON_BINDING_DECLARATION_EN =
-  'This cost estimate is non-binding. It is based on the assessment of the work and parts at the time of preparation and does not oblige you to place an order.';
+  'This cost estimate is non-binding. It is based on the assessment of the work and parts at the time of preparation. You do not have to order the work; if you do, you must pay for the order.';
 
 export const WORKSHOP_ESTIMATE_FREE_OF_CHARGE_EN =
   'This cost estimate is prepared free of charge.';

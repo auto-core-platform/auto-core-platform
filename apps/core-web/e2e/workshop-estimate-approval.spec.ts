@@ -246,8 +246,8 @@ async function checkCounterApproval(page: Page, testInfo: TestInfo, viewport: { 
   await testInfo.attach(`counter-proof-filled-note-optional-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
   await save.click()
-  await expect(page.getByTestId('estimate-derived-badge')).toContainText('Freigegeben')
-  const entry = page.getByText('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät freigegeben')
+  await expect(page.getByTestId('estimate-derived-badge')).toContainText('Beauftragt')
+  const entry = page.getByText('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät beauftragt')
   await expect(entry).toBeVisible()
   expect(recorded[0]).toMatchObject({ channel: 'IN_PERSON', customer_name: 'Maria Muster', customer_confirmed: true })
   expect(recorded[0]).not.toHaveProperty('note')
@@ -287,9 +287,9 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await dialog.getByLabel('Notiz (Pflicht)').fill('Telefonisch bestätigt, Termin am Freitag gewünscht.')
     await dialog.getByRole('button', { name: 'Bestätigung speichern' }).click()
 
-    await expect(page.getByTestId('estimate-derived-badge')).toContainText('Freigegeben')
-    await expect(page.getByTestId('estimate-approval-1')).toContainText(/Telefonisch freigegeben am .+ · aufgenommen von Anna Berger/)
-    await expect(page.getByText('Die Freigabe des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (Telefon)')).toBeVisible()
+    await expect(page.getByTestId('estimate-derived-badge')).toContainText('Beauftragt')
+    await expect(page.getByTestId('estimate-approval-1')).toContainText(/Telefonisch beauftragt am .+ · aufgenommen von Anna Berger/)
+    await expect(page.getByText('Die Beauftragung des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (Telefon)')).toBeVisible()
 
     const planButton = page.getByTestId('estimate-next-steps').getByRole('button', { name: 'Termin planen' })
     await expect(planButton).toBeVisible()

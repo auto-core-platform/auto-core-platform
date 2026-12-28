@@ -7493,6 +7493,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/check-in/complete-without-customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopCheckInController_completeWithoutCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/check-in/protocol/pdf": {
         parameters: {
             query?: never;
@@ -16333,6 +16349,23 @@ export interface paths {
         put?: never;
         /** Germany: send a refused closing to the DSFinV-K service again (OWNER/ADMIN) */
         post: operations["GermanExportController_resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-orders/{id}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What "Kassieren" takes for this order: recipient, gross, down payments, amount and payment way (AUT-4731) */
+        get: operations["SalesOrderCheckoutController_checkout"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -28489,6 +28522,10 @@ export interface components {
             overrun_warning: components["schemas"]["WorkshopEstimateOverrunWarningDto"] | null;
             /** @description False until CUSTOMER_ESTIMATE_SEND_ENABLED is on (legal copy approval pending). Sending is refused with 503 while false. */
             send_enabled: boolean;
+            /** @description The send dialog must ask whether the customer was in the shop: private recipient, car never in the shop, not answered yet (AUT-3885). */
+            intake_question_required: boolean;
+            /** @description AUT-3885: a private customer who was never in the shop, so no signing link may be created. */
+            remote_link_blocked: boolean;
             overrun_threshold_pct: string;
             /** @description Gross total of the order lines as they are now, i.e. what sending the draft or a new version would freeze (AUT-3874). */
             live_total_gross: string;
@@ -28735,12 +28772,15 @@ export interface components {
             /** @description Address for `LINK_EMAIL`. Without it the confirmed email address of the customer is used. */
             recipientEmail?: string;
         };
+        /** @enum {string} */
+        WorkshopIntakeChannel: "IN_PERSON" | "REMOTE_ONLY";
         SendWorkshopEstimateVersionDto: {
             /** @default false */
             notifyCustomerByEmail: boolean;
             /** @example 300.00 */
             expectedTotalGross?: string;
             signature?: components["schemas"]["EstimateSignatureInputDto"];
+            intakeChannel?: components["schemas"]["WorkshopIntakeChannel"];
         };
         AutosignClientDto: {
             /** Format: uuid */
@@ -28989,6 +29029,8 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        /** @enum {string} */
+        WorkshopCheckInAbsenceReason: "KEY_DROP" | "TOWING" | "DRIVER";
         WorkshopCheckInResponseDto: {
             /** Format: uuid */
             id: string;
@@ -29017,6 +29059,8 @@ export interface components {
             signed_at?: string | null;
             /** Format: uuid */
             signature_media_id?: string | null;
+            customer_absent_reason?: components["schemas"]["WorkshopCheckInAbsenceReason"] | null;
+            recorded_by_name?: string | null;
             created_at: string;
             updated_at: string;
         };
@@ -29091,6 +29135,14 @@ export interface components {
             /** @enum {string} */
             acknowledgement_locale: "de" | "en";
             acknowledged: boolean;
+        };
+        CompleteWorkshopCheckInWithoutCustomerDto: {
+            expected_revision: number;
+            reason: components["schemas"]["WorkshopCheckInAbsenceReason"];
+            /** @example check-in-customer-absent-v1 */
+            acknowledgement_version: string;
+            /** @enum {string} */
+            acknowledgement_locale: "de" | "en";
         };
         WorkshopCheckInProtocolEmailResponseDto: {
             sentTo: string;
@@ -39201,6 +39253,31 @@ export interface components {
             from: string;
             /** @example 2027-01-31 */
             to: string;
+        };
+        CheckoutInvoiceDto: {
+            id: string;
+            number: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
+        };
+        SalesOrderCheckoutDto: {
+            recipientName: string;
+            recipientEmail: string | null;
+            /** @description Gross before down payments, two decimals. */
+            gross: string;
+            /** @description Down payments the invoice deducts. */
+            downPayments: string;
+            /** @description Open amount after down payments and payments. */
+            amountToPay: string;
+            /**
+             * @description Null: the company takes no cash or card in ACP.
+             * @enum {string|null}
+             */
+            paymentWay: "REGISTER" | "EXTERNAL_KASSE" | "SIGNED" | null;
+            registers: components["schemas"]["RegisterPaymentRegisterDto"][];
+            /** @enum {string|null} */
+            blocker: "CUSTOMER_BLOCKED" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER" | null;
+            invoice: components["schemas"]["CheckoutInvoiceDto"] | null;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -54694,6 +54771,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CompleteWorkshopCheckInDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopCheckInController_completeWithoutCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteWorkshopCheckInWithoutCustomerDto"];
             };
         };
         responses: {
@@ -70400,6 +70502,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GermanExportOverviewDto"];
+                };
+            };
+        };
+    };
+    SalesOrderCheckoutController_checkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderCheckoutDto"];
                 };
             };
         };

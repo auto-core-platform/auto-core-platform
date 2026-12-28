@@ -332,7 +332,7 @@ describe('Workshop order communications (e2e)', () => {
       const mails = await confirmationMails(orderId);
       expect(mails).toHaveLength(1);
       expect(mails[0].document_locale).toBe('en');
-      expect(mails[0].body).toContain('thank you for approving estimate');
+      expect(mails[0].body).toContain('thank you for your order on estimate');
     } finally {
       await prisma.customer.update({
         where: { id: customerId },

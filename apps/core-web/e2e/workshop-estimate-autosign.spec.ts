@@ -233,7 +233,7 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         await expect(section.getByTestId('signature-status')).toContainText('Unterschrieben')
         await expect(section.getByTestId('signature-status')).toContainText('Maria Muster')
         await expect(section.getByRole('button', { name: SIGN.actions.signedPdf })).toBeVisible()
-        await expect(page.getByText('Freigegeben – elektronisch unterschrieben (autosign)')).toBeVisible()
+        await expect(page.getByText('Beauftragt – elektronisch unterschrieben (autosign)')).toBeVisible()
         // On the phone the toasts can appear under the resting pointer, and a hovered toast never times out.
         await page.mouse.move(0, 0)
         await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })

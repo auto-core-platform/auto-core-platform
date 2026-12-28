@@ -125,7 +125,7 @@ describe('WorkshopCommunicationTimeline', () => {
 
     const items = screen.getAllByRole('listitem')
     expect(items).toHaveLength(2)
-    expect(within(items[0]).getByText('Der Kunde hat den Kostenvoranschlag (Version 1) über den Link freigegeben')).toBeInTheDocument()
+    expect(within(items[0]).getByText('Der Kunde hat den Kostenvoranschlag (Version 1) über den Link beauftragt')).toBeInTheDocument()
     expect(items[0]).toHaveTextContent('11.10.2026, 09:30')
     expect(within(items[1]).getByText('Der Kostenvoranschlag (Version 1) wurde per E-Mail gesendet')).toBeInTheDocument()
     expect(items[1]).toHaveTextContent('10.10.2026, 10:05')
@@ -197,7 +197,7 @@ describe('describeCommunication', () => {
     [entry({ status: 'SENT', version: null }), 'Der Kostenvoranschlag wurde per E-Mail gesendet'],
     [
       entry({ kind: 'ESTIMATE_APPROVAL', channel: 'LINK', decision: 'APPROVED', status: null }),
-      'Der Kunde hat den Kostenvoranschlag (Version 1) über den Link freigegeben',
+      'Der Kunde hat den Kostenvoranschlag (Version 1) über den Link beauftragt',
     ],
     [
       entry({ kind: 'ESTIMATE_APPROVAL', channel: 'LINK', decision: 'DECLINED', status: null }),
@@ -209,7 +209,7 @@ describe('describeCommunication', () => {
     ],
     [
       entry({ kind: 'ESTIMATE_APPROVAL', channel: 'ADVISOR_RECORDED', decision: 'APPROVED', status: null }),
-      'Die Freigabe des Kostenvoranschlags (Version 1) wurde vom Berater erfasst',
+      'Die Beauftragung des Kostenvoranschlags (Version 1) wurde vom Berater erfasst',
     ],
     [
       entry({ kind: 'ESTIMATE_APPROVAL', channel: 'ADVISOR_RECORDED', decision: 'DECLINED', status: null }),
@@ -242,7 +242,7 @@ describe('describeCommunication for AUT-355 entries', () => {
           decision: 'APPROVED',
         }),
       ),
-    ).toBe('Die Freigabe des Kostenvoranschlags (Version 2) wurde vom Berater erfasst (Telefon)')
+    ).toBe('Die Beauftragung des Kostenvoranschlags (Version 2) wurde vom Berater erfasst (Telefon)')
   })
 
   it('names the customer who confirmed on the device at the counter', () => {
@@ -256,7 +256,7 @@ describe('describeCommunication for AUT-355 entries', () => {
           customer_name: 'Maria Muster',
         }),
       ),
-    ).toBe('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät freigegeben')
+    ).toBe('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät beauftragt')
     expect(
       describeCommunication(
         entry({

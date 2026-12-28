@@ -63,10 +63,15 @@ export const ESTIMATE_APPROVAL_ERRORS = {
     message:
       'Dieser Kostenvoranschlag wurde durch eine neue Version ersetzt. Bitte verwenden Sie den Link in der neuen E-Mail.',
   },
+  remoteOnly: {
+    code: 'ESTIMATE_ORDER_REMOTE_ONLY',
+    message:
+      'Online kann dieser Auftrag nicht erteilt werden. Bitte rufen Sie uns an oder bringen Sie das Fahrzeug.',
+  },
   notDecidable: {
     code: 'ESTIMATE_NOT_DECIDABLE',
     message:
-      'Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.',
+      'Dieser Kostenvoranschlag kann nicht mehr beauftragt oder abgelehnt werden.',
   },
   orderClosed: {
     code: 'ESTIMATE_ORDER_CLOSED',

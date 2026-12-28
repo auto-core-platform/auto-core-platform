@@ -209,6 +209,8 @@ export function toWorkshopEstimateDto(params: {
     current_total_gross: string;
   } | null;
   sendEnabled: boolean;
+  intakeQuestionRequired: boolean;
+  remoteLinkBlocked: boolean;
   thresholdPct: string;
   liveTotalGross: string;
   customerSendBlockers: EstimateCustomerSendBlocker[];
@@ -234,6 +236,8 @@ export function toWorkshopEstimateDto(params: {
     })),
     overrun_warning: toWorkshopEstimateOverrunDto(params.overrun),
     send_enabled: params.sendEnabled,
+    intake_question_required: params.intakeQuestionRequired,
+    remote_link_blocked: params.remoteLinkBlocked,
     overrun_threshold_pct: params.thresholdPct,
     live_total_gross: params.liveTotalGross,
     customer_send_blockers: params.customerSendBlockers,

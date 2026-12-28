@@ -93,11 +93,14 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     return orderId;
   }
 
-  async function sendWithEmail(versionId: string) {
+  async function sendWithEmail(versionId: string, intakeChannel?: string) {
     await api()
       .post(`/api/workshop/estimates/${versionId}/send`)
       .set(adminAuth())
-      .send({ notifyCustomerByEmail: true })
+      .send({
+        notifyCustomerByEmail: true,
+        ...(intakeChannel && { intakeChannel }),
+      })
       .expect(200);
     const row = await prisma.notificationOutbox.findFirstOrThrow({
       where: { source_entity_id: versionId },
@@ -465,7 +468,7 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     expect(view.body.legal_en.paragraphs.join(' ')).toContain(
       'will not be to your disadvantage as a consumer',
     );
-    expect(view.body.legal.text_version).toBe('kv-legal-de-v1');
+    expect(view.body.legal.text_version).toBe('kv-legal-de-v2');
 
     await publicDecide(rawToken, { ...APPROVE, legal_language: 'en' }).expect(
       200,
@@ -476,9 +479,9 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     });
     expect(evidence).toMatchObject({
       legal_language: 'en',
-      legal_text_version: 'kv-legal-de-v1',
+      legal_text_version: 'kv-legal-de-v2',
       legal_text_sha256: view.body.legal.text_sha256,
-      legal_translation_version: 'kv-legal-en-v1',
+      legal_translation_version: 'kv-legal-en-v2',
       legal_translation_sha256: view.body.legal_en.text_sha256,
     });
   });
@@ -992,6 +995,35 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     });
   });
 
+  it('keeps online ordering off for a private customer who was never in the shop, until work starts (AUT-3885)', async () => {
+    const orderId = await createOrderWithLabor(2, 80);
+    const created = await api()
+      .post(`/api/workshop/orders/${orderId}/estimates`)
+      .set(adminAuth())
+      .expect(201);
+    expect(created.body.intake_question_required).toBe(true);
+    const versionId = created.body.versions[0].id as string;
+    const rawToken = await sendWithEmail(versionId, 'REMOTE_ONLY');
+
+    const answered = await api()
+      .get(`/api/workshop/orders/${orderId}/estimates`)
+      .set(adminAuth())
+      .expect(200);
+    expect(answered.body.data[0].intake_question_required).toBe(false);
+    const read = await publicRead(rawToken).expect(200);
+    expect(read.body.online_order_available).toBe(false);
+    const refused = await publicDecide(rawToken, APPROVE).expect(409);
+    expect(refused.body.code).toBe('ESTIMATE_ORDER_REMOTE_ONLY');
+
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { status: 'IN_PROGRESS' },
+    });
+    const arrived = await publicRead(rawToken).expect(200);
+    expect(arrived.body.online_order_available).toBe(true);
+    await publicDecide(rawToken, APPROVE).expect(200);
+  });
+
   describe('changing a decision (AUT-3892)', () => {
     async function activeApproval(versionId: string) {
       return prisma.workshopEstimateApproval.findFirstOrThrow({
@@ -1090,9 +1122,10 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
 
     it('WHEN the reason is missing THEN the change is refused', async () => {
       const { versionId, approval } = await declinedByAdvisor();
-      await revoke(versionId, { approval_id: approval.id, reason: '   ' }).expect(
-        400,
-      );
+      await revoke(versionId, {
+        approval_id: approval.id,
+        reason: '   ',
+      }).expect(400);
     });
 
     it('WHEN the customer approved over the link THEN only a withdrawal by the customer changes it, and the used link dies', async () => {

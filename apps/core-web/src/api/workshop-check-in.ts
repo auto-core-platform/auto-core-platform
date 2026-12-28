@@ -4,7 +4,10 @@ import { fetchWithAuth } from '@/api/client'
 import { CHECK_IN_INSPECTION_SAVE_KEY } from '@/api/workshop-check-in-inspection-save'
 import { workshopKeys } from '@/api/workshop'
 import { createCheckInHttpError } from '@/features/workshop/check-in/check-in-errors'
-import { CHECK_IN_ACKNOWLEDGEMENT_VERSION } from '@/features/workshop/check-in/check-in-signature'
+import {
+  CHECK_IN_ABSENT_ACKNOWLEDGEMENT_VERSION,
+  CHECK_IN_ACKNOWLEDGEMENT_VERSION,
+} from '@/features/workshop/check-in/check-in-signature'
 
 const WORKSHOP_API = '/api/workshop'
 
@@ -100,32 +103,54 @@ export async function updateWorkshopCheckInDraft(
   return response.json() as Promise<WorkshopCheckIn>
 }
 
+export type CheckInAbsenceReason = components['schemas']['WorkshopCheckInAbsenceReason']
+
 export type CompleteWorkshopCheckInPayload = {
   expectedRevision: number
-  signatureMediaId: string
-  signedByName: string
   acknowledgementLocale: 'de' | 'en'
+} & (
+  | { signatureMediaId: string; signedByName: string }
+  /** The customer is not there: a reason replaces name and signature. */
+  | { absenceReason: CheckInAbsenceReason }
+)
+
+function completionRequest(payload: CompleteWorkshopCheckInPayload) {
+  const common = {
+    expected_revision: payload.expectedRevision,
+    acknowledgement_locale: payload.acknowledgementLocale,
+  }
+  if ('absenceReason' in payload) {
+    return {
+      url: (orderId: string) => `${WORKSHOP_API}/orders/${orderId}/check-in/complete-without-customer`,
+      body: {
+        ...common,
+        reason: payload.absenceReason,
+        acknowledgement_version: CHECK_IN_ABSENT_ACKNOWLEDGEMENT_VERSION,
+      },
+    }
+  }
+  return {
+    url: (orderId: string) => `${WORKSHOP_API}/orders/${orderId}/check-in/complete`,
+    body: {
+      ...common,
+      signature_media_id: payload.signatureMediaId,
+      signed_by_name: payload.signedByName,
+      acknowledgement_version: CHECK_IN_ACKNOWLEDGEMENT_VERSION,
+      acknowledged: true,
+    },
+  }
 }
 
 export async function completeWorkshopCheckIn(
   orderId: string,
   payload: CompleteWorkshopCheckInPayload,
 ): Promise<WorkshopCheckIn> {
-  const response = await fetchWithAuth(
-    `${WORKSHOP_API}/orders/${orderId}/check-in/complete`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        expected_revision: payload.expectedRevision,
-        signature_media_id: payload.signatureMediaId,
-        signed_by_name: payload.signedByName,
-        acknowledgement_version: CHECK_IN_ACKNOWLEDGEMENT_VERSION,
-        acknowledgement_locale: payload.acknowledgementLocale,
-        acknowledged: true,
-      }),
-    },
-  )
+  const { url, body } = completionRequest(payload)
+  const response = await fetchWithAuth(url(orderId), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
   if (!response.ok) {
     return parseCheckInErrorResponse(response)
   }
@@ -259,19 +284,8 @@ export function useUpdateWorkshopCheckInDraft() {
 export function useCompleteWorkshopCheckIn() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (payload: {
-      orderId: string
-      expectedRevision: number
-      signatureMediaId: string
-      signedByName: string
-      acknowledgementLocale: 'de' | 'en'
-    }) =>
-      completeWorkshopCheckIn(payload.orderId, {
-        expectedRevision: payload.expectedRevision,
-        signatureMediaId: payload.signatureMediaId,
-        signedByName: payload.signedByName,
-        acknowledgementLocale: payload.acknowledgementLocale,
-      }),
+    mutationFn: (payload: CompleteWorkshopCheckInPayload & { orderId: string }) =>
+      completeWorkshopCheckIn(payload.orderId, payload),
     onSuccess: (data, payload) => {
       queryClient.setQueryData(workshopCheckInKeys.record(payload.orderId), data)
     },

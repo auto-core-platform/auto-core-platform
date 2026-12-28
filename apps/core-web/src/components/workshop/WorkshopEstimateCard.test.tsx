@@ -132,6 +132,8 @@ function estimate(versions: WorkshopEstimateVersionSummary[], extra: Partial<Wor
     current_total_gross: null,
     deviation_pct: null,
     deviates: false,
+    intake_question_required: false,
+    remote_link_blocked: false,
     overrun_threshold_pct: '15.00',
     ...extra,
   }
@@ -144,6 +146,7 @@ function estimate(versions: WorkshopEstimateVersionSummary[], extra: Partial<Wor
 const store: {
   versions: WorkshopEstimateVersionSummary[] | null
   sendEnabled: boolean
+  intakeQuestionRequired?: boolean
   customerSendBlockers: WorkshopEstimate['customer_send_blockers']
   overrun: WorkshopEstimate['overrun_warning']
 } = {
@@ -220,6 +223,7 @@ function syncStore(): void {
       ? null
       : estimate(store.versions, {
           send_enabled: store.sendEnabled,
+          intake_question_required: store.intakeQuestionRequired === true,
           customer_send_blockers: store.customerSendBlockers,
           overrun_warning: store.overrun,
         })
@@ -248,6 +252,7 @@ beforeEach(() => {
   approvalLimit = null
   store.versions = null
   store.sendEnabled = false
+  store.intakeQuestionRequired = false
   store.customerSendBlockers = []
   store.overrun = null
   createMutateAsync.mockClear()
@@ -280,7 +285,7 @@ afterEach(() => {
 
 describe('WorkshopEstimateCard', () => {
   it.each([
-    ['APPROVED', 'Telefonisch freigegeben am'],
+    ['APPROVED', 'Telefonisch beauftragt am'],
     ['DECLINED', 'Telefonisch abgelehnt am'],
   ] as const)('names time and recorder of a %s decision on the version row (AUT-3895)', (decision, headline) => {
     store.versions = [
@@ -653,7 +658,7 @@ describe('WorkshopEstimateCard', () => {
 
     expect(screen.getByTestId('estimate-revoked-decisions').textContent).toContain('Sam Berater: Falsch erfasst')
     expect(screen.getByTestId('estimate-revoked-decisions').textContent).toContain(
-      `Telefonisch freigegeben am ${formatDateTime(SENT_AT)}`,
+      `Telefonisch beauftragt am ${formatDateTime(SENT_AT)}`,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Entscheidung ändern' }))
     const dialog = await screen.findByRole('dialog')
@@ -816,13 +821,46 @@ describe('WorkshopEstimateCard', () => {
 })
 
 describe('WorkshopEstimateCard send dialog', () => {
-  function openSendDialog() {
+  function openSendDialog(intakeQuestionRequired = false) {
+    store.intakeQuestionRequired = intakeQuestionRequired
     store.versions = [DRAFT_V1]
     store.sendEnabled = true
     renderCard()
     fireEvent.click(screen.getByRole('button', { name: 'An Kunden senden' }))
     return screen.findByRole('dialog')
   }
+
+  describe('visit question of the send dialog (AUT-3885)', () => {
+    const PRINT = 'Drucken und aushändigen'
+    const question = 'War der Kunde für diesen Auftrag im Betrieb?'
+
+    it('WHEN no answer is needed THEN nothing is asked and nothing is sent along', async () => {
+      orderCustomer = CUSTOMER
+      const dialog = await openSendDialog()
+      expect(within(dialog).queryByRole('radiogroup')).toBeNull()
+      expect(within(dialog).getByRole('button', { name: PRINT })).toHaveProperty('disabled', false)
+    })
+
+    it.each([
+      ['Ja', 'IN_PERSON'],
+      ['Nein', 'REMOTE_ONLY'],
+    ])('WHEN the question is open THEN sending waits for the answer, and %s is sent as %s', async (label, channel) => {
+      orderCustomer = CUSTOMER
+      const dialog = await openSendDialog(true)
+      const print = within(dialog).getByRole('button', { name: PRINT })
+      expect(within(dialog).getByRole('radiogroup', { name: question })).toBeTruthy()
+      expect(print).toHaveProperty('disabled', true)
+      expect(within(dialog).getByText('Frage zum Besuch beantworten.')).toBeTruthy()
+
+      fireEvent.click(within(dialog).getByRole('radio', { name: label }))
+      expect(within(dialog).queryByText('Frage zum Besuch beantworten.')).toBeNull()
+      fireEvent.click(print)
+
+      await waitFor(() =>
+        expect(sendMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ intakeChannel: channel })),
+      )
+    })
+  })
 
   it('shows the recipient, the validity and the snapshot note', async () => {
     orderCustomer = CUSTOMER
@@ -1249,6 +1287,7 @@ describe('WorkshopEstimateCard send gate (AUT-3874)', () => {
     )
     expect(sendMutateAsync).not.toHaveBeenCalled()
   })
+
 })
 
 describe('WorkshopEstimateCard change after send (AUT-3878)', () => {

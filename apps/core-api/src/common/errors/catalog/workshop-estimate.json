@@ -196,7 +196,7 @@
     "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
   },
   "ESTIMATE_NOT_DECIDABLE": {
-    "en": "Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.",
+    "en": "Dieser Kostenvoranschlag kann nicht mehr beauftragt oder abgelehnt werden.",
     "de": "Über diesen Kostenvoranschlag kann nicht mehr entschieden werden (Annahme oder Ablehnung).",
     "public": true,
     "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
@@ -229,6 +229,12 @@
     "de": "Dieser Kostenvoranschlag ist nicht mehr gültig, weil der Auftrag storniert oder abgerechnet ist.",
     "public": true,
     "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_ORDER_REMOTE_ONLY": {
+    "en": "This work cannot be ordered online. Please call us or bring the vehicle in.",
+    "de": "Online kann dieser Auftrag nicht erteilt werden. Bitte rufen Sie uns an oder bringen Sie das Fahrzeug.",
+    "public": true,
+    "note": "Public estimate approval link: private customer whose car was not in the shop (AUT-3885)."
   },
   "ESTIMATE_PDF_NOT_GENERATED": {
     "en": "This estimate has no PDF yet.",

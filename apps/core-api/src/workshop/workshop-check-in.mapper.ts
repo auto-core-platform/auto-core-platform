@@ -1,6 +1,13 @@
 import type { WorkshopCheckIn } from '@prisma/client';
 import type { WorkshopCheckInResponseDto } from './dto/workshop-check-in.dto.js';
 
+function recordedByName(row: WorkshopCheckIn): string | null {
+  const snapshot = row.snapshot_json as {
+    customer_absent?: { recorded_by_name?: string | null };
+  } | null;
+  return snapshot?.customer_absent?.recorded_by_name ?? null;
+}
+
 export function toWorkshopCheckInResponse(
   row: WorkshopCheckIn,
   signatureMediaId: string | null = null,
@@ -25,7 +32,10 @@ export function toWorkshopCheckInResponse(
     pdf_sha256: row.pdf_sha256,
     signed_by_name: row.signed_by_name,
     signed_at: row.signed_at?.toISOString() ?? null,
-    signature_media_id: signatureMediaId,
+    // A signature uploaded by a failed attempt is not evidence of a record completed without the customer.
+    signature_media_id: row.customer_absent_reason ? null : signatureMediaId,
+    customer_absent_reason: row.customer_absent_reason,
+    recorded_by_name: recordedByName(row),
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),
   };

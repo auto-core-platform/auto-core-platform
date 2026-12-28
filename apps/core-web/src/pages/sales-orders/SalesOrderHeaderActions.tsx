@@ -20,6 +20,8 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { openInvoiceLabelKey } from './sales-order-invoice-link'
 import { menuEntry, SalesOrderMoreMenu } from './SalesOrderMoreMenu'
 import { SalesOrderPrintMenu } from './SalesOrderPrintMenu'
+import { SalesOrderCheckoutButton } from './SalesOrderCheckoutButton'
+import { useSalesOrderCheckout } from './use-sales-order-checkout'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 import { useSalesOrderCancel } from './useSalesOrderCancel'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
@@ -29,13 +31,15 @@ const PRIMARY = { variant: 'default', size: 'lg', className: 'gap-2 max-sm:min-h
 
 type InvoiceProps = { order: SalesOrder; onCreateInvoice: (order: SalesOrder) => void; pending: boolean }
 
-function InvoiceButton({ order, onCreateInvoice, pending }: InvoiceProps) {
+/** `secondary`: "Kassieren" is the main step of this order (AUT-4731). */
+function InvoiceButton({ order, onCreateInvoice, pending, secondary }: InvoiceProps & { secondary: boolean }) {
   const { t } = useTranslation('sales')
   const navigate = useNavigate()
   const access = useAccess()
   return (
     <RegistryActionButton
       {...PRIMARY}
+      variant={secondary ? 'outline' : PRIMARY.variant}
       action={createSalesOrderInvoiceAction(t)}
       label={order.invoice ? t(openInvoiceLabelKey(order.invoice)) : undefined}
       record={order}
@@ -117,12 +121,14 @@ function useOrderMenu(order: SalesOrder) {
 /** Header of an order: print, everything else in "⋯", and the next useful step as the only filled button. */
 export function SalesOrderHeaderActions({ order, onCreateInvoice, pending }: InvoiceProps) {
   const { dialog, nextStep, entries } = useOrderMenu(order)
+  const checkout = useSalesOrderCheckout(order, pending)
   return (
     <div className="flex flex-col gap-1 sm:items-end">
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
         <SalesOrderPrintMenu order={order} />
         <SalesOrderMoreMenu entries={entries} />
-        <InvoiceButton order={order} onCreateInvoice={onCreateInvoice} pending={pending} />
+        <SalesOrderCheckoutButton order={order} checkout={checkout} />
+        <InvoiceButton order={order} onCreateInvoice={onCreateInvoice} pending={pending} secondary={checkout.primary} />
         {nextStep}
       </div>
       <InvoiceHints order={order} />

@@ -164,6 +164,8 @@ export async function commitSendVersionInTx(
     });
   }
 
+  await storeIntakeChannel(tx, scope.tenantId, order.id, options);
+
   if (logo) {
     await tx.workshopEstimateBrandAssetReference.create({
       data: {
@@ -211,6 +213,20 @@ export async function commitSendVersionInTx(
         : null,
   });
   return { outboxId, signatureRequest };
+}
+
+/** The first answer stands (AUT-3885): the question is asked once per order. */
+async function storeIntakeChannel(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+  options: EstimateSendOptions,
+): Promise<void> {
+  if (!options.intakeChannel) return;
+  await tx.workshopOrder.updateMany({
+    where: { id: orderId, tenant_id: tenantId, intake_channel: null },
+    data: { intake_channel: options.intakeChannel },
+  });
 }
 
 function assertExpectedTotal(

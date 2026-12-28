@@ -80,6 +80,14 @@ export async function printRegisterReceipt(siteId: string, movementId: string, f
   return (await request(`${path(siteId)}/${movementId}/receipt/print`, { format })).blob()
 }
 
+export async function payRegisterPayment(
+  siteId: string,
+  movementId: string,
+  input: PayRegisterPaymentInput,
+): Promise<RegisterPayment> {
+  return (await request(`${path(siteId)}/${movementId}/pay`, input)).json()
+}
+
 /** After money moved: the invoice, the open items and the register entries. */
 function useAfterRegisterMoney(invoiceId: string) {
   const refresh = useRefreshInvoice(invoiceId)
@@ -94,8 +102,8 @@ export function usePayRegisterPayment(siteId: string, invoiceId: string) {
   const done = useAfterRegisterMoney(invoiceId)
   return useMutation({
     mutationKey: [...registerPaymentKeys.all, 'pay'],
-    mutationFn: async ({ movementId, input }: { movementId: string; input: PayRegisterPaymentInput }) =>
-      (await request(`${path(siteId)}/${movementId}/pay`, input)).json() as Promise<RegisterPayment>,
+    mutationFn: ({ movementId, input }: { movementId: string; input: PayRegisterPaymentInput }) =>
+      payRegisterPayment(siteId, movementId, input),
     onSettled: done,
   })
 }
