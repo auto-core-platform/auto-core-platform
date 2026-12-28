@@ -1,6 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsUUID, Matches, Max, Min } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsUUID,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
 
 export const PLANNER_SLOTS_MIN_DURATION_MINUTES = 15;
 export const PLANNER_SLOTS_MAX_DURATION_MINUTES = 12 * 60;
@@ -33,6 +41,15 @@ export class PlannerSlotsQueryDto {
   @IsOptional()
   @IsUUID()
   bayId?: string;
+
+  @ApiPropertyOptional({
+    enum: ['true', 'false'],
+    description:
+      'Also propose windows over several working days when the duration exceeds the longest working day.',
+  })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  multiDay?: 'true' | 'false';
 
   @ApiPropertyOptional({
     minimum: 1,
@@ -69,6 +86,12 @@ export class PlannerSlotsResponseDto {
     description: 'Searched length after rounding to the slot grid.',
   })
   durationMinutes!: number;
+
+  @ApiProperty({
+    description:
+      'Working minutes (without the break) of the longest day in the searched weeks; a longer duration fits no single day.',
+  })
+  workdayMinutes!: number;
 
   @ApiProperty({ type: [PlannerFreeSlotDto] })
   slots!: PlannerFreeSlotDto[];

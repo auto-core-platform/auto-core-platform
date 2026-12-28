@@ -25750,6 +25750,8 @@ export interface components {
             timezone: string;
             /** @description Searched length after rounding to the slot grid. */
             durationMinutes: number;
+            /** @description Working minutes (without the break) of the longest day in the searched weeks; a longer duration fits no single day. */
+            workdayMinutes: number;
             slots: components["schemas"]["PlannerFreeSlotDto"][];
         };
         WorkshopCapacityAbsentMechanicDto: {
@@ -51109,6 +51111,8 @@ export interface operations {
                 /** @description First local day to search (site timezone). Defaults to today; slots in the past are never returned. */
                 fromDate?: string;
                 limit?: number;
+                /** @description Also propose windows over several working days when the duration exceeds the longest working day. */
+                multiDay?: "true" | "false";
             };
             header?: never;
             path?: never;

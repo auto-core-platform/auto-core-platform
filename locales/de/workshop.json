@@ -2083,7 +2083,10 @@
       "search": "Suchen",
       "empty": "Kein freier Termin in den nächsten 8 Wochen.",
       "error": "Suche fehlgeschlagen.",
-      "invalidHours": "{{min}} bis {{max}} Stunden eingeben."
+      "invalidHours": "{{min}} bis {{max}} Stunden eingeben.",
+      "span": "{{from}} bis {{to}}",
+      "longerThanDay": "Länger als ein Arbeitstag ({{hours}}).",
+      "planMultiDay": "Mehrtägigen Termin planen"
     },
     "move": {
       "trigger": "{{number}} verschieben",

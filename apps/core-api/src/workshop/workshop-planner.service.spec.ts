@@ -743,8 +743,40 @@ describe('WorkshopPlannerService', () => {
       ).resolves.toEqual({
         timezone: 'Europe/Vienna',
         durationMinutes: 60,
+        workdayMinutes: expect.any(Number) as number,
         slots: [],
       });
+    });
+
+    it('reports the workday length and offers no single-day slot for longer work', async () => {
+      const result = await service.findNextSlots({ durationMinutes: 720 });
+
+      expect(result.durationMinutes).toBeGreaterThan(result.workdayMinutes);
+      expect(result.slots).toEqual([]);
+    });
+
+    it('proposes windows over several days for longer work when asked', async () => {
+      const result = await service.findNextSlots({
+        durationMinutes: 720,
+        multiDay: 'true',
+        limit: 1,
+      });
+
+      const [slot] = result.slots;
+      expect(slot.endAt.slice(0, 10) > slot.startAt.slice(0, 10)).toBe(true);
+      expect(slot.bayName).toBe('Bay 1');
+    });
+
+    it('rejects an unknown bay in the multi-day search', async () => {
+      mockPrisma.bay.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.findNextSlots({
+          durationMinutes: 720,
+          multiDay: 'true',
+          bayId: 'bay-9',
+        }),
+      ).rejects.toThrow('Bay bay-9 not found');
     });
 
     it('rejects an impossible fromDate', async () => {

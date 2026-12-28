@@ -41,12 +41,18 @@ import { loadPlannerTyreSets } from './workshop-planner.tyre-sets.js';
 import {
   addIsoDays,
   formatLocalDate,
+  eachLocalDate,
   isValidIsoDate,
   isWithinWorkshopDateRange,
   parseLocalDate,
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
 import { pickSlotProposals } from './workshop-planner.next-slots.js';
+import {
+  findMultiDaySlots,
+  longestWorkdayMinutes,
+  MULTI_DAY_SPILL_DAYS,
+} from './workshop-planner.multi-day-slots.js';
 import {
   findWorkshopSlots,
   type WorkshopSlotCandidate,
@@ -295,23 +301,54 @@ export class WorkshopPlannerService {
       return zonedWallClockToUtc(timeZone, year, month, day, 0, 0);
     };
 
+    const holidays = await this.prisma.workshopHoliday.findMany({
+      where: { tenant_id: tenantId, site_id: siteId },
+    });
+    const searchEnd = addIsoDays(fromDate, SLOT_SEARCH_WEEKS * 7);
+    const workdayMinutes = longestWorkdayMinutes(
+      eachLocalDate(midnight(fromDate), midnight(searchEnd), timeZone),
+      { holidays, openingHours: settings.openingHours },
+    );
+    const overOneDay = workdayMinutes > 0 && durationMinutes > workdayMinutes;
+
     const found: WorkshopSlotCandidate[] = [];
-    let weekStart = fromDate;
-    for (let week = 0; week < SLOT_SEARCH_WEEKS; week += 1) {
-      const nextWeekStart = addIsoDays(weekStart, 7);
-      const windowStart = midnight(weekStart);
-      const result = await this.listAvailableSlots({
-        tenantId,
-        siteId,
-        from: (windowStart > now ? windowStart : now).toISOString(),
-        to: midnight(nextWeekStart).toISOString(),
-        durationMinutes,
-        bayId: query.bayId,
-      });
-      found.push(...result.slots);
-      weekStart = nextWeekStart;
-      if (pickSlotProposals(found, limit).length >= limit) {
-        break;
+    if (overOneDay && query.multiDay === 'true') {
+      const from = midnight(fromDate);
+      const range = {
+        from: from > now ? from : now,
+        to: midnight(addIsoDays(searchEnd, MULTI_DAY_SPILL_DAYS)),
+      };
+      const data = await loadSiteSlotData(
+        { prisma: this.prisma, settings: this.settingsService },
+        { tenantId, siteId, range, bayId: query.bayId },
+      );
+      if (query.bayId && data.bays.length === 0) {
+        throw new NotFoundException(`Bay ${query.bayId} not found`);
+      }
+      found.push(
+        ...findMultiDaySlots(
+          { ...data, range, durationMinutes },
+          addIsoDays(searchEnd, -1),
+        ),
+      );
+    } else {
+      let weekStart = fromDate;
+      for (let week = 0; week < SLOT_SEARCH_WEEKS; week += 1) {
+        const nextWeekStart = addIsoDays(weekStart, 7);
+        const windowStart = midnight(weekStart);
+        const result = await this.listAvailableSlots({
+          tenantId,
+          siteId,
+          from: (windowStart > now ? windowStart : now).toISOString(),
+          to: midnight(nextWeekStart).toISOString(),
+          durationMinutes,
+          bayId: query.bayId,
+        });
+        found.push(...result.slots);
+        weekStart = nextWeekStart;
+        if (pickSlotProposals(found, limit).length >= limit) {
+          break;
+        }
       }
     }
 
@@ -330,6 +367,7 @@ export class WorkshopPlannerService {
     return {
       timezone: timeZone,
       durationMinutes,
+      workdayMinutes,
       slots: picked.map((slot) => ({
         bayId: slot.bayId,
         bayName: bayNames.get(slot.bayId) ?? '',

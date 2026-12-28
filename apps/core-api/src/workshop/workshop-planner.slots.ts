@@ -74,7 +74,7 @@ function occupancyForOrder(
     : occupancy.window;
 }
 
-function openingWindowForDay(
+export function openingWindowForDay(
   timeZone: string,
   isoDate: string,
   holidays: WorkshopHoliday[],
@@ -173,19 +173,10 @@ function staffedDates(input: FindWorkshopSlotsInput): string[] {
     : dates;
 }
 
-/**
- * Lists free bay windows of at least `durationMinutes` of work inside site opening hours (the break is not work),
- * aligned to `slotMinutes`, using the same occupancy rules as the planner grid.
- */
-export function findWorkshopSlots(
+/** Booked orders and online holds as the time windows that block each bay. */
+export function bayOccupancies(
   input: FindWorkshopSlotsInput,
-): WorkshopSlotCandidate[] {
-  const durationMs = input.durationMinutes * 60_000;
-  const stepMs = input.slotMinutes * 60_000;
-  if (durationMs <= 0 || stepMs <= 0) {
-    return [];
-  }
-
+): Map<string, TimeWindow[]> {
   const todayLocal = formatLocalDate(input.now, input.timeZone);
   const todayHours = effectiveHours(
     todayLocal,
@@ -209,6 +200,23 @@ export function findWorkshopSlots(
   }
 
   addHoldOccupancies(occupanciesByBay, input.holds);
+  return occupanciesByBay;
+}
+
+/**
+ * Lists free bay windows of at least `durationMinutes` of work inside site opening hours (the break is not work),
+ * aligned to `slotMinutes`, using the same occupancy rules as the planner grid.
+ */
+export function findWorkshopSlots(
+  input: FindWorkshopSlotsInput,
+): WorkshopSlotCandidate[] {
+  const durationMs = input.durationMinutes * 60_000;
+  const stepMs = input.slotMinutes * 60_000;
+  if (durationMs <= 0 || stepMs <= 0) {
+    return [];
+  }
+
+  const occupanciesByBay = bayOccupancies(input);
 
   const localDates = staffedDates(input);
   const slots: WorkshopSlotCandidate[] = [];

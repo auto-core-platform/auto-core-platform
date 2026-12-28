@@ -18582,6 +18582,19 @@
               "default": 5,
               "type": "number"
             }
+          },
+          {
+            "name": "multiDay",
+            "required": false,
+            "in": "query",
+            "description": "Also propose windows over several working days when the duration exceeds the longest working day.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
           }
         ],
         "responses": {
@@ -80387,6 +80400,10 @@
             "type": "number",
             "description": "Searched length after rounding to the slot grid."
           },
+          "workdayMinutes": {
+            "type": "number",
+            "description": "Working minutes (without the break) of the longest day in the searched weeks; a longer duration fits no single day."
+          },
           "slots": {
             "type": "array",
             "items": {
@@ -80397,6 +80414,7 @@
         "required": [
           "timezone",
           "durationMinutes",
+          "workdayMinutes",
           "slots"
         ]
       },

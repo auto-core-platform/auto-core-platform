@@ -2083,7 +2083,10 @@
       "search": "Search",
       "empty": "No free slot in the next 8 weeks.",
       "error": "Search failed.",
-      "invalidHours": "Enter {{min}} to {{max}} hours."
+      "invalidHours": "Enter {{min}} to {{max}} hours.",
+      "span": "{{from}} to {{to}}",
+      "longerThanDay": "Longer than one working day ({{hours}}).",
+      "planMultiDay": "Plan multi-day appointment"
     },
     "move": {
       "trigger": "Move {{number}}",

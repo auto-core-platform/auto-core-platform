@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useWorkshopFreeSlots, type FreeSlotSearch as SlotSearch } from '@/api/workshop-free-slots'
 import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
@@ -17,13 +17,12 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatHours } from '@/lib/format'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import {
-  buildSlotCreateHref,
-  formatSlotParts,
   hoursToMinutes,
   SLOT_SEARCH_DEFAULT_HOURS,
   SLOT_SEARCH_MAX_HOURS,
   SLOT_SEARCH_MIN_HOURS,
 } from '@/features/workshop/planner/free-slots'
+import { FreeSlotLink, LongWorkNotice } from './FreeSlotResultParts'
 import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 
 /** `?action=find-slot&hours=3`: the target of the Cmd+K command "Freier Termin 3 h". */
@@ -46,28 +45,25 @@ function FreeSlotResults({ search }: { search: SlotSearch }) {
   if (!slots.data) {
     return <Skeleton className="h-24 w-full rounded-md" />
   }
-  if (slots.data.slots.length === 0) {
-    return <p className="text-sm text-muted-foreground">{t('capacity.slots.empty')}</p>
-  }
+  const { durationMinutes, workdayMinutes, timezone } = slots.data
+  const found = slots.data.slots
+  const longerThanDay = workdayMinutes > 0 && durationMinutes > workdayMinutes
   return (
-    <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5" data-testid="free-slot-results">
-      {slots.data.slots.map((slot) => {
-        const parts = formatSlotParts(slot, slots.data.timezone)
-        return (
-          <li key={`${slot.bayId}-${slot.startAt}`}>
-            <Link
-              to={buildSlotCreateHref(slot, slots.data.timezone)}
-              className="flex min-h-11 flex-col justify-center rounded-md border px-3 py-2 text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <span className="font-medium">
-                {parts.day} · {parts.time}
-              </span>
-              <span className="text-muted-foreground">{slot.bayName}</span>
-            </Link>
-          </li>
-        )
-      })}
-    </ul>
+    <>
+      {longerThanDay ? (
+        <LongWorkNotice workdayMinutes={workdayMinutes} bayId={search.bayId} found={found.length > 0} />
+      ) : null}
+      {found.length > 0 ? (
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5" data-testid="free-slot-results">
+          {found.map((slot) => (
+            <FreeSlotLink key={`${slot.bayId}-${slot.startAt}`} slot={slot} timezone={timezone} />
+          ))}
+        </ul>
+      ) : null}
+      {found.length === 0 && !longerThanDay ? (
+        <p className="text-sm text-muted-foreground">{t('capacity.slots.empty')}</p>
+      ) : null}
+    </>
   )
 }
 
@@ -92,6 +88,7 @@ export function FreeSlotSearch({ bays }: FreeSlotSearchProps) {
         durationMinutes,
         fromDate: fromDate || undefined,
         bayId: bayId === ANY_BAY ? undefined : bayId,
+        multiDay: true,
       })
     },
     [fromDate, bayId],

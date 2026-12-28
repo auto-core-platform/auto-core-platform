@@ -125,6 +125,25 @@ describe('Workshop planner next free slots (e2e)', () => {
     }
   });
 
+  it('proposes multi-day windows for work longer than a day only when asked', async () => {
+    const search = (query: string) =>
+      request(app.getHttpServer())
+        .get(`/api/workshop/planner/slots?durationMinutes=720${query}`)
+        .set('Authorization', `Bearer ${salesToken}`)
+        .expect(200);
+
+    const single = await search('');
+    expect(single.body.workdayMinutes).toBeLessThan(720);
+    expect(single.body.slots).toEqual([]);
+
+    const multi = await search('&multiDay=true');
+    expect(multi.body.slots.length).toBeGreaterThan(0);
+    const [slot] = multi.body.slots;
+    expect(
+      new Date(slot.endAt).getTime() - new Date(slot.startAt).getTime(),
+    ).toBeGreaterThan(720 * 60_000);
+  });
+
   it.each([
     '/api/workshop/planner/slots?durationMinutes=180',
     `/api/workshop/planner?from=${PLANNER_FROM.toISOString()}&to=${new Date(PLANNER_FROM.getTime() + 86_400_000).toISOString()}`,
