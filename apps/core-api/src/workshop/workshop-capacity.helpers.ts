@@ -61,6 +61,9 @@ export type CapacityOrderRow = {
   /** Number of days the order occupies (1 for single-day orders). */
   dayCount: number;
   scheduledStartAt: Date | null;
+  scheduledEndAt: Date | null;
+  /** Window in which the booking check refuses other orders on the bay (see `withBayOccupancy`). */
+  blocking?: TimeWindow;
   /** Site-local day of the planned start when the order was carried over to today. */
   carriedOverFrom: string | null;
   customerNotInformed?: boolean;
@@ -408,6 +411,9 @@ function toOrderDto(order: CapacityOrderRow): WorkshopCapacityOrderDto {
     dayIndex: order.dayIndex,
     dayCount: order.dayCount,
     scheduledStartAt: order.scheduledStartAt?.toISOString() ?? null,
+    scheduledEndAt: order.scheduledEndAt?.toISOString() ?? null,
+    blocksFrom: order.blocking?.start.toISOString() ?? null,
+    blocksUntil: order.blocking?.end.toISOString() ?? null,
     carriedOverFrom: order.carriedOverFrom,
     ...(order.customerNotInformed && { customerNotInformed: true }),
   };
@@ -486,6 +492,7 @@ export function toCapacityOrderRows(
       dayIndex: share.dayIndex,
       dayCount: shares.length,
       scheduledStartAt: scheduled,
+      scheduledEndAt: order.scheduled_end_at,
       carriedOverFrom,
       tasks: order.tasks,
     }));
@@ -539,6 +546,7 @@ function toOpenOrderRow(
     dayIndex: 1,
     dayCount: 1,
     scheduledStartAt: scheduled,
+    scheduledEndAt: order.scheduled_end_at,
     carriedOverFrom: scheduled ? startDate : null,
   };
 }

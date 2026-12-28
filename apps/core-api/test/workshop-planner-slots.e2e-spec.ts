@@ -182,6 +182,83 @@ describe('Workshop planner next free slots (e2e)', () => {
     },
   );
 
+  it('filters by time of day and weekday and pages on with `after`', async () => {
+    const list = async (query: string) =>
+      (
+        await request(app.getHttpServer())
+          .get(
+            `/api/workshop/planner/slots?durationMinutes=60&limit=2&${query}`,
+          )
+          .set('Authorization', `Bearer ${salesToken}`)
+          .expect(200)
+      ).body as { slots: { startAt: string }[]; hasMore: boolean };
+
+    const first = await list('timeOfDay=morning&weekdays=1,2,3,4,5');
+    expect(first.slots.length).toBeGreaterThan(0);
+    expect(first.hasMore).toBe(true);
+
+    const last = first.slots[first.slots.length - 1].startAt;
+    const next = await list(
+      `timeOfDay=morning&weekdays=1,2,3,4,5&after=${last}`,
+    );
+    expect(new Date(next.slots[0].startAt).getTime()).toBeGreaterThan(
+      new Date(last).getTime(),
+    );
+  });
+
+  it.each([
+    'timeOfDay=evening',
+    'weekdays=8',
+    'after=yesterday',
+    'after=2026-W50-3',
+    'maxPerDay=0',
+  ])('rejects %s with 400', async (query) => {
+    await request(app.getHttpServer())
+      .get(`/api/workshop/planner/slots?durationMinutes=60&${query}`)
+      .set('Authorization', `Bearer ${salesToken}`)
+      .expect(400);
+  });
+
+  it('AUT-3842: offers the lift before an earlier listed alignment rig, and only the rig when it is selected', async () => {
+    const prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const rig = await prisma.bay.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        name: 'Alignment Rig',
+        kind: 'ALIGNMENT',
+        sort_order: 0,
+      },
+    });
+    const lift = await prisma.bay.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        name: 'Lift',
+        kind: 'LIFT',
+        sort_order: 2,
+      },
+    });
+    const bayIds = async (query: string) => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/workshop/planner/slots?durationMinutes=180${query}`)
+        .set('Authorization', `Bearer ${salesToken}`)
+        .expect(200);
+      const slots = res.body.slots as { bayId: string }[];
+      return [...new Set(slots.map((slot) => slot.bayId))];
+    };
+
+    try {
+      await expect(bayIds('')).resolves.toEqual([lift.id]);
+      await expect(bayIds(`&bayId=${rig.id}`)).resolves.toEqual([rig.id]);
+    } finally {
+      await prisma.bay.deleteMany({
+        where: { tenant_id: tenantId, id: { in: [rig.id, lift.id] } },
+      });
+    }
+  });
+
   it('does not expose a bay of another tenant', async () => {
     await request(app.getHttpServer())
       .get(`/api/workshop/planner/slots?durationMinutes=60&bayId=${otherBayId}`)

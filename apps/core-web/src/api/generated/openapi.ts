@@ -2730,7 +2730,7 @@ export interface paths {
         };
         get: operations["VendorController_getArticles"];
         put?: never;
-        post?: never;
+        post: operations["VendorArticleController_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2768,6 +2768,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/{id}/articles/{articleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["VendorArticleController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["VendorArticleController_update"];
         trace?: never;
     };
     "/api/sales/invoices": {
@@ -5852,6 +5868,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/estimate-approvals/{token}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the PDF of a decided estimate by its approval link
+         * @description Serves the archived PDF of the version the customer decided through this link.
+         */
+        get: operations["PublicEstimateApprovalController_readPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/holidays": {
         parameters: {
             query?: never;
@@ -6090,6 +6126,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["WorkshopController_assignBoard"];
+        trace?: never;
+    };
+    "/api/workshop/board/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getReassignPreview"];
+        put?: never;
+        post: operations["WorkshopController_reassignBoard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/workshop/orders": {
@@ -9510,6 +9562,22 @@ export interface paths {
         get: operations["FollowUpController_history"];
         put?: never;
         post: operations["FollowUpController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/follow-ups/call-reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FollowUpController_recordCallReason"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20851,6 +20919,8 @@ export interface components {
             vendor_article_no: string;
             /** @example 45.5 */
             last_cost?: number | null;
+            /** Format: date-time */
+            last_cost_at?: string | null;
             /** @example 89.9 */
             last_rrp?: number | null;
             catalog_item?: components["schemas"]["VendorArticleCatalogItemDto"];
@@ -20915,6 +20985,16 @@ export interface components {
             occurredAt: string;
             changes: components["schemas"]["VendorHistoryChangeResponseDto"][];
             confirmation: components["schemas"]["VendorBankConfirmationResponseDto"] | null;
+        };
+        CreateVendorArticleDto: {
+            vendorArticleNo?: string;
+            lastCost?: number | null;
+            /** Format: uuid */
+            catalogItemId: string;
+        };
+        UpdateVendorArticleDto: {
+            vendorArticleNo?: string;
+            lastCost?: number | null;
         };
         /**
          * @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server.
@@ -21304,6 +21384,11 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            /**
+             * @description UNKNOWN: never asked. BLOCKED: objected or restricted.
+             * @enum {string}
+             */
+            phone_contact?: "GRANTED" | "UNKNOWN" | "BLOCKED";
             customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -24885,6 +24970,11 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            /**
+             * @description Set on a line that is billed at a gross price (loaner fee); totals must add up this price.
+             * @example 35.00
+             */
+            gross_unit_price?: string | null;
             /** @description The net value of the line is under the cost of the part. The cost itself needs stock.cost.read. */
             below_cost?: boolean;
             replaces_item_no?: string | null;
@@ -25751,6 +25841,8 @@ export interface components {
             /** @description Searched length after rounding to the slot grid. */
             durationMinutes: number;
             slots: components["schemas"]["PlannerFreeSlotDto"][];
+            /** @description More proposals follow after the last one. */
+            hasMore: boolean;
         };
         WorkshopCapacityAbsentMechanicDto: {
             name: string;
@@ -25863,6 +25955,15 @@ export interface components {
             dayCount: number;
             /** Format: date-time */
             scheduledStartAt?: string | null;
+            /** Format: date-time */
+            scheduledEndAt: string | null;
+            /**
+             * Format: date-time
+             * @description From here until `blocksUntil` the booking check refuses other orders on this bay; null when the order blocks nothing (finished).
+             */
+            blocksFrom: string | null;
+            /** Format: date-time */
+            blocksUntil: string | null;
             /**
              * Format: date
              * @description Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor).
@@ -26072,6 +26173,11 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            /**
+             * @description UNKNOWN: never asked. BLOCKED: objected or restricted.
+             * @enum {string}
+             */
+            phone_contact?: "GRANTED" | "UNKNOWN" | "BLOCKED";
             customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -26178,6 +26284,11 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            /**
+             * @description UNKNOWN: never asked. BLOCKED: objected or restricted.
+             * @enum {string}
+             */
+            phone_contact?: "GRANTED" | "UNKNOWN" | "BLOCKED";
             customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -26272,6 +26383,11 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            /**
+             * @description UNKNOWN: never asked. BLOCKED: objected or restricted.
+             * @enum {string}
+             */
+            phone_contact?: "GRANTED" | "UNKNOWN" | "BLOCKED";
             customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
@@ -26401,6 +26517,15 @@ export interface components {
             year: number;
             plate?: string | null;
         };
+        BoardNextStepDto: {
+            /** @enum {string} */
+            kind: "ACCEPT" | "FINISH";
+            /** @description The last open task; checking it off finishes the order. */
+            taskId: string | null;
+            /** @enum {string|null} */
+            blockedReason: "NO_TASKS" | "OPEN_TASKS" | "CAR_WITH_CUSTOMER" | null;
+            openTaskCount: number;
+        };
         BoardMechanicHoursDto: {
             /** @description Null: the order's mechanic. */
             mechanicId: string | null;
@@ -26478,6 +26603,8 @@ export interface components {
              * @example 2.5
              */
             plannedLaborHours?: number;
+            /** @description The status step the board offers (AUT-3757). */
+            nextStep?: components["schemas"]["BoardNextStepDto"] | null;
             /**
              * @description Open LABOR hours (tasks not DONE) that fall on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).
              * @example 1.5
@@ -26549,6 +26676,48 @@ export interface components {
             expectedMechanicId?: string | null;
             /** @description Bay the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check. */
             expectedBayId?: string | null;
+        };
+        ReassignPreviewOrderDto: {
+            orderId: string;
+            orderNumber: string;
+            plate: string | null;
+            /** Format: date-time */
+            scheduledStartAt: string | null;
+            /** @description Open hours that move with the order */
+            hours: number;
+            /** @description Labor time is running; moving the order ends it */
+            runningTime: boolean;
+            suggestedMechanicId: string | null;
+        };
+        ReassignPreviewCandidateDto: {
+            id: string;
+            name: string;
+            /** @description Present on the board day */
+            present: boolean;
+            /** @description Free hours on the board day */
+            freeHours: number | null;
+        };
+        ReassignBoardPreviewDto: {
+            mechanicName: string;
+            /** @description Last day of the booked absence (YYYY-MM-DD) */
+            leaveUntil: string;
+            orders: components["schemas"]["ReassignPreviewOrderDto"][];
+            candidates: components["schemas"]["ReassignPreviewCandidateDto"][];
+        };
+        ReassignBoardMoveDto: {
+            orderId: string;
+            /** @description Mechanic the caller saw on the order; if it has another one now, nothing is saved */
+            expectedMechanicId: string;
+            /** @description Mechanic who takes the order over */
+            mechanicId: string;
+            /** @description Confirms that open labor time on the order ends */
+            endRunningTime?: boolean;
+        };
+        ReassignBoardDto: {
+            moves: components["schemas"]["ReassignBoardMoveDto"][];
+        };
+        ReassignBoardResponseDto: {
+            moved: number;
         };
         /** @enum {string} */
         WorkshopOrderPurpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
@@ -26975,6 +27144,11 @@ export interface components {
              * @enum {string|null}
              */
             pick_stage?: "PLANNED" | "RETURN" | null;
+            /**
+             * @description Pick list rows and order detail (AUT-3875): the estimate is not approved yet, or was declined.
+             * @enum {string|null}
+             */
+            pick_approval?: "WAITING" | "DECLINED" | null;
             scheduled_start_at?: string | null;
             /** @description Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078). */
             reschedule_notice_from_start_at?: string | null;
@@ -27951,6 +28125,10 @@ export interface components {
             /** @description The user who recorded an advisor decision. Null for a customer link decision. */
             recorded_by_user_id: string | null;
         };
+        WorkshopEstimateSentChangeDto: {
+            /** @description Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed. */
+            current_total_gross: string;
+        };
         WorkshopEstimateVersionSummaryDto: {
             id: string;
             version: number;
@@ -27974,6 +28152,7 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
         };
         WorkshopEstimateOverrunWarningDto: {
             total_over_threshold: boolean;
@@ -28028,10 +28207,10 @@ export interface components {
             data: components["schemas"]["WorkshopEstimateResponseDto"][];
         };
         WorkshopOrderCommunicationDto: {
-            /** @description Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
+            /** @description Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "ESTIMATE_CONFIRMATION_EMAIL" | "ESTIMATE_CONFIRMATION_SKIPPED" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -28042,7 +28221,7 @@ export interface components {
             /** Format: date-time */
             occurred_at: string;
             /**
-             * @description Delivery state. Set for an estimate email only.
+             * @description Delivery state. Set for emails only.
              * @enum {string|null}
              */
             status: "QUEUED" | "SENT" | "FAILED" | "SUPPRESSED" | null;
@@ -28151,6 +28330,7 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
             estimate_id: string;
             estimate_number: string;
             workshop_order_id: string;
@@ -28201,6 +28381,7 @@ export interface components {
             current_total_gross: string | null;
             deviation_pct: string | null;
             deviates: boolean;
+            changed_since_send: boolean;
             draft_preview_total_gross: string | null;
             draft_line_count: number | null;
             customer_phone: string | null;
@@ -30078,6 +30259,11 @@ export interface components {
             work_order: components["schemas"]["GewaehrleistungDueWorkOrderDto"] | null;
             /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
             phone_consent_allowed: boolean;
+            /**
+             * @description UNKNOWN: never asked for phone consent. BLOCKED: objected, withdrawn or restricted.
+             * @enum {string}
+             */
+            phone_contact: "GRANTED" | "UNKNOWN" | "BLOCKED";
             customer_hint: components["schemas"]["CustomerContactHintDto"] | null;
         };
         GewaehrleistungDueListResponseDto: {
@@ -30637,7 +30823,7 @@ export interface components {
             /** @description Open orders of the vehicle the user was warned about and confirmed (the `orderId` of a 409 VEHICLE_HAS_ACTIVE_ORDER). Any other open order still blocks the create. */
             confirmedOpenOrderIds?: string[];
         };
-        RecordFollowUpDto: {
+        RecordGewaehrleistungFollowUpDto: {
             /** @enum {string} */
             subject_type: "GEWAEHRLEISTUNG_SALE" | "ESTIMATE_VERSION" | "VEHICLE_NOTICE";
             /** @description Id of the subject, e.g. the vehicle sale. */
@@ -30650,6 +30836,27 @@ export interface components {
              * @description Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead.
              */
             follow_up_on?: string | null;
+            /** @description When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER. */
+            revoke_phone_consent?: boolean;
+            /** @description When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers. */
+            grant_phone_consent?: boolean;
+            /** @description Version of the consent wording shown. */
+            phone_consent_text_version?: string;
+            /** @description Consent wording exactly as shown. */
+            phone_consent_text_snapshot?: string;
+            /** @description Language (e.g. de) of the wording. */
+            phone_consent_text_language?: string;
+        };
+        RecordCallReasonDto: {
+            /** @description Id of the vehicle sale of the case. */
+            sale_id: string;
+            /** @enum {string} */
+            reason: "CUSTOMER_REQUESTED_CALLBACK" | "DEFECT_OR_OPEN_ORDER" | "SAFETY_RECALL";
+        };
+        CallReasonResponseDto: {
+            /** @enum {string} */
+            reason: "CUSTOMER_REQUESTED_CALLBACK" | "DEFECT_OR_OPEN_ORDER" | "SAFETY_RECALL";
+            recorded_at: string;
         };
         RecordVehicleNoticeFollowUpDto: {
             /** @enum {string} */
@@ -32724,6 +32931,16 @@ export interface components {
             open_follow_up_on: string | null;
         };
         RecordPickerlContactDto: {
+            /** @description When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER. */
+            revoke_phone_consent?: boolean;
+            /** @description When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers. */
+            grant_phone_consent?: boolean;
+            /** @description Version of the consent wording shown. */
+            phone_consent_text_version?: string;
+            /** @description Consent wording exactly as shown. */
+            phone_consent_text_snapshot?: string;
+            /** @description Language (e.g. de) of the wording. */
+            phone_consent_text_language?: string;
             /**
              * @default PHONE
              * @enum {string}
@@ -32743,16 +32960,6 @@ export interface components {
              * @enum {string}
              */
             no_consent_reason?: "CUSTOMER_CALLED" | "ACTIVE_ORDER" | "MARKETING_CALL_WITHOUT_CONSENT";
-            /** @description When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER. */
-            revoke_phone_consent?: boolean;
-            /** @description When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers. */
-            grant_phone_consent?: boolean;
-            /** @description Version of the consent wording shown. */
-            phone_consent_text_version?: string;
-            /** @description Consent wording exactly as shown. */
-            phone_consent_text_snapshot?: string;
-            /** @description Language (e.g. de) of the wording. */
-            phone_consent_text_language?: string;
             /** @description Free-text note (trimmed; empty counts as none). */
             note?: string;
             /**
@@ -38922,6 +39129,8 @@ export interface components {
             emailDeliveryAvailable: boolean;
             /** @description Booking rules of the site; null while online booking is off or the site has no settings row */
             rules: components["schemas"]["OnlineBookingRulesDto"] | null;
+            /** @description Privacy notice link of the booking page of the active site */
+            privacyNoticeUrl: string | null;
         };
         UpdateOnlineBookingSettingsDto: {
             enabled?: boolean;
@@ -38929,6 +39138,8 @@ export interface components {
             publicSlug?: string;
             /** @description Creates the booking link of the active site if it has none */
             createLink?: boolean;
+            /** @description http(s) link to the privacy notice of the active site; empty or null removes it */
+            privacyNoticeUrl?: string | null;
             minLeadHours?: number;
             maxDaysAhead?: number;
             dailyOnlineCap?: number;
@@ -38987,6 +39198,8 @@ export interface components {
             customerStatus: "MATCHED" | "CANDIDATES" | "NEW";
             /** @enum {string} */
             vehicleStatus: "KNOWN" | "OTHER_OWNER" | "NEW";
+            /** @description Holder of the requested plate when it is not the matched customer. */
+            plateHolderName: string | null;
             /** @description Live workshop order of the requested plate at this site, if any. */
             openOrder: components["schemas"]["BookingRequestOpenOrderDto"] | null;
         };
@@ -39014,6 +39227,7 @@ export interface components {
             plate: string | null;
             label: string | null;
             customerId: string | null;
+            ownerName: string | null;
         };
         BookingRequestMatchResponseDto: {
             /** @enum {string} */
@@ -39126,8 +39340,12 @@ export interface components {
             durationMinutes: number;
         };
         PublicSiteProfileDto: {
-            /** @description Workshop display name (the site name) */
+            /** @description Legal entity name, the sender of the booking mails */
             workshopName: string;
+            /** @description Name of the booked site */
+            siteName: string;
+            /** @description Privacy notice of the workshop; null when none is maintained */
+            privacyNoticeUrl: string | null;
             addressStreet: string | null;
             addressZip: string | null;
             addressCity: string | null;
@@ -45152,7 +45370,10 @@ export interface operations {
     };
     VendorController_getArticles: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only links of this part. */
+                catalogItemId?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -45167,6 +45388,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorArticleResponseDto"][];
+                };
+            };
+        };
+    };
+    VendorArticleController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVendorArticleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorArticleResponseDto"];
                 };
             };
         };
@@ -45214,6 +45460,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorHistoryEntryResponseDto"][];
+                };
+            };
+        };
+    };
+    VendorArticleController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                articleId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VendorArticleController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                articleId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateVendorArticleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorArticleResponseDto"];
                 };
             };
         };
@@ -50854,6 +51146,55 @@ export interface operations {
             };
         };
     };
+    PublicEstimateApprovalController_readPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description The link is not valid, or the PDF is not ready yet. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The estimate has no decision yet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link has expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopController_listHolidays: {
         parameters: {
             query?: {
@@ -51105,12 +51446,20 @@ export interface operations {
     WorkshopPlannerController_listNextSlots: {
         parameters: {
             query: {
+                /** @description Only proposals that start after this one (next page). */
+                after?: string;
                 bayId?: string;
                 /** @description Wanted slot length. Rounded up to the site slot grid. */
                 durationMinutes: number;
                 /** @description First local day to search (site timezone). Defaults to today; slots in the past are never returned. */
                 fromDate?: string;
                 limit?: number;
+                /** @description Most proposals per day. Without it a day is not capped. */
+                maxPerDay?: number;
+                /** @description Start before (morning) or from (afternoon) 12:00 site time. */
+                timeOfDay?: "morning" | "afternoon";
+                /** @description Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone). */
+                weekdays?: string;
             };
             header?: never;
             path?: never;
@@ -51263,6 +51612,53 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_getReassignPreview: {
+        parameters: {
+            query: {
+                /** @description Board day (YYYY-MM-DD), default today */
+                date?: string;
+                /** @description Absent mechanic (employee) ID */
+                mechanicId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassignBoardPreviewDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_reassignBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReassignBoardDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassignBoardResponseDto"];
+                };
             };
         };
     };
@@ -51444,6 +51840,8 @@ export interface operations {
     WorkshopController_pickList: {
         parameters: {
             query?: {
+                /** @description Estimate filter: waiting keeps only orders whose estimate is not approved yet */
+                approval?: "waiting";
                 /** @description Page number */
                 page?: number;
                 /** @description Items per page (max 100) */
@@ -57465,7 +57863,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RecordFollowUpDto"];
+                "application/json": components["schemas"]["RecordGewaehrleistungFollowUpDto"];
             };
         };
         responses: {
@@ -57475,6 +57873,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FollowUpEntryResponseDto"];
+                };
+            };
+        };
+    };
+    FollowUpController_recordCallReason: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCallReasonDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallReasonResponseDto"];
                 };
             };
         };

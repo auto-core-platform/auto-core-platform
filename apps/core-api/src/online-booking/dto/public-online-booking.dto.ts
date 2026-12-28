@@ -54,8 +54,20 @@ export class PublicSlotsResponseDto {
 }
 
 export class PublicSiteProfileDto {
-  @ApiProperty({ description: 'Workshop display name (the site name)' })
+  @ApiProperty({
+    description: 'Legal entity name, the sender of the booking mails',
+  })
   workshopName!: string;
+
+  @ApiProperty({ description: 'Name of the booked site' })
+  siteName!: string;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Privacy notice of the workshop; null when none is maintained',
+  })
+  privacyNoticeUrl!: string | null;
 
   @ApiProperty({ nullable: true, type: String })
   addressStreet!: string | null;

@@ -1,4 +1,11 @@
 {
+  "noShow": {
+    "menuAria": "Resolve appointment of {{orderNumber}}",
+    "newAppointment": "New appointment",
+    "arrived": "Arrived after all",
+    "cancel": "Cancel order",
+    "loadFailed": "Order could not be loaded"
+  },
   "orderPriorityBadge": {
     "URGENT": "Urgent",
     "HIGH": "High"
@@ -229,6 +236,30 @@
     "loadError": {
       "title": "Could not load board"
     },
+    "bulkReassign": {
+      "action_one": "Reassign {{count}} order",
+      "action_other": "Reassign {{count}} orders",
+      "paletteAction_one": "Reassign {{count}} order of {{name}}",
+      "paletteAction_other": "Reassign {{count}} orders of {{name}}",
+      "title": "Orders of {{name}}",
+      "absentUntil": "Absent until {{date}}",
+      "empty": "No orders in this period.",
+      "targetAria": "Mechanic for {{orderNumber}}",
+      "keep": "Do not reassign",
+      "optionFree": "{{name}} · {{hours}} h free",
+      "optionAbsent": "{{name}} · not here",
+      "hours": "{{hours}} h",
+      "runningTime": "Running time will stop",
+      "noneChosen": "No mechanic chosen.",
+      "confirm_one": "Reassign {{count}}",
+      "confirm_other": "Reassign {{count}}",
+      "rowError": "{{orderNumber}}: {{message}}",
+      "nothingSaved": "Nothing was saved.",
+      "done_one": "{{count}} order reassigned",
+      "done_other": "{{count}} orders reassigned",
+      "undone": "Reassignment undone",
+      "loadError": "Reassign not loaded · Retry"
+    },
     "reassign": {
       "title": "Reassign",
       "hintAria": "About Reassign",
@@ -251,6 +282,24 @@
     "bayUnassigned": "Bay unassigned",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Undo",
+    "step": {
+      "menu": "Status",
+      "menuAria": "Change status of {{orderNumber}}",
+      "finish": "Mark finished",
+      "changed": "The order changed in the meantime",
+      "loadFailed": "Could not load the order",
+      "blocked": {
+        "noReturn": "No way back",
+        "derived": "Follows from the work",
+        "automatic": "Set automatically",
+        "acceptFirst": "Accept first",
+        "openTasks_one": "{{count}} task open",
+        "openTasks_other": "{{count}} tasks open",
+        "noTasks": "No task",
+        "carAway": "Car is with the customer",
+        "noPermission": "No permission"
+      }
+    },
     "a11y": {
       "orderFallback": "Workshop order",
       "unknownColumn": "an unknown column",
@@ -752,6 +801,7 @@
     "promiseOverdueHours": "Promise missed by {{count}} h",
     "promiseOverdueDays": "Promise missed by {{count}} d",
     "scheduleStartMissed": "Start missed",
+    "noShow": "No-show",
     "scheduleWindowAria": "Scheduled {{window}}",
     "laborHours": "{{hours}} h planned",
     "warrantyMark": "Warranty",
@@ -816,7 +866,7 @@
     },
     "onlineRequest": {
       "region": "Online requests",
-      "label": "Online request ({{name}})",
+      "label": "Online request · {{name}}",
       "open": "Open request"
     },
     "grid": {
@@ -1088,7 +1138,8 @@
         "neededFrom": "Needed from",
         "mechanic": "Mechanic",
         "progress": "Open / lines",
-        "staging": "Picking"
+        "staging": "Picking",
+        "approval": "Approval"
       },
       "progress": {
         "quantity": "{{picked}} of {{required}} staged",
@@ -1113,6 +1164,10 @@
         "confirmReturnFor": "Put back: {{orderNo}}",
         "returned": "Box is free again",
         "returnFailed": "Confirmation failed"
+      },
+      "approval": {
+        "waiting": "Awaiting approval",
+        "declined": "Estimate declined"
       }
     },
     "drawer": {
@@ -1179,7 +1234,9 @@
       "reason": {
         "noStock": "no stock",
         "partialStock": "not enough stock"
-      }
+      },
+      "waitingApproval": "Estimate not approved yet.",
+      "declined": "Estimate declined: do not pick."
     },
     "requests": {
       "title": "Part requests",
@@ -1984,6 +2041,14 @@
     "loadFailed": "Findings not checked. Please reload."
   },
   "capacity": {
+    "conflicts": {
+      "mechanicsOverbooked_one": "{{count}} mechanic overbooked",
+      "mechanicsOverbooked_other": "{{count}} mechanics overbooked",
+      "mechanicsAway_one": "{{count}} mechanic away with orders",
+      "mechanicsAway_other": "{{count}} mechanics away with orders",
+      "baysOverbooked_one": "{{count}} bay overbooked",
+      "baysOverbooked_other": "{{count}} bays overbooked"
+    },
     "weekGrid": {
       "caption": "Planned labour per bay and day for the selected week",
       "bay": "Bay",
@@ -2084,7 +2149,21 @@
       "search": "Search",
       "empty": "No free slot in the next 8 weeks.",
       "error": "Search failed.",
-      "invalidHours": "Enter {{min}} to {{max}} hours."
+      "invalidHours": "Enter {{min}} to {{max}} hours.",
+      "timeOfDay": "Time of day",
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "weekdays": "Weekdays",
+      "weekday": {
+        "1": "Mon",
+        "2": "Tue",
+        "3": "Wed",
+        "4": "Thu",
+        "5": "Fri",
+        "6": "Sat",
+        "7": "Sun"
+      },
+      "more": "More slots"
     },
     "move": {
       "trigger": "Move {{number}}",
@@ -2093,7 +2172,9 @@
       "noTargets": "No free room",
       "done": "Order moved",
       "failed": "Move failed",
-      "occupied": "Bay is taken at that time"
+      "occupied": "Bay is taken at that time",
+      "laterTarget": "{{target}} · from {{time}}",
+      "heldOnline": "Bay reserved online from {{range}}"
     },
     "switchAndPlan": {
       "title": "Switch to {{site}} and plan?",
@@ -2355,6 +2436,14 @@
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
       }
     },
+    "blocked": {
+      "channel": "Choose a channel",
+      "reaction": "Choose a reaction",
+      "amount": "Check the amount",
+      "counter": "Add name and confirmation",
+      "noteMissing": "Add a note (min. 3 characters)",
+      "noteTooLong": "Note: 500 characters at most"
+    },
     "record": {
       "title": "Record confirmation · Version {{version}} · {{total}}",
       "decision": "Decision",
@@ -2363,6 +2452,7 @@
       "channel": "Channel",
       "channelPlaceholder": "Select channel",
       "amount": "Gross amount (EUR)",
+      "amountExpected": "The sent total is {{total}}.",
       "reaction": "Customer reaction (optional)",
       "reactionPlaceholder": "Not specified",
       "decidedAt": "Decision time (optional)",
@@ -2387,6 +2477,7 @@
       "reactionPlaceholder": "Select reaction",
       "amount": "Gross amount (EUR)",
       "amountHint": "Must match the current job total.",
+      "amountExpected": "The current total is {{total}}.",
       "note": "Note (required)",
       "notePlaceholder": "What the customer was told and how they reacted",
       "cancel": "Cancel",
@@ -2409,6 +2500,14 @@
     "reResolveShort": "Re-resolve"
   },
   "communicationTimeline": {
+    "confirmationEmail": {
+      "QUEUED": "The confirmation for {{dative}} is being emailed",
+      "SENT": "The confirmation for {{dative}} was emailed",
+      "FAILED": "The confirmation for {{dative}} could not be sent",
+      "SUPPRESSED": "The confirmation for {{dative}} was not sent",
+      "default": "Confirmation for {{dative}} by email"
+    },
+    "confirmationSkipped": "No confirmation email for {{dative}}: no confirmed email address",
     "title": "Customer communication",
     "loading": "Loading communication …",
     "loadErrorTitle": "Could not load communication.",
@@ -3098,6 +3197,11 @@
     "overrunBannerTitle": "Job exceeds approved estimate",
     "notifyCustomer": "Customer notified",
     "reviseAndSend": "Send revised estimate",
+    "sentChange": {
+      "sameTotal": "Lines changed since sending, total {{sent}}",
+      "sendNewVersion": "Send new version",
+      "total": "Job changed since sending: {{sent}} → {{current}}"
+    },
     "versionDraftSubline": "Not sent yet",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
     "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
@@ -3775,6 +3879,11 @@
     }
   },
   "publicEstimateApproval": {
+    "nextStep": "We will contact you about the appointment.",
+    "approvedAmount": "Amount: {{amount}}",
+    "call": "Call: {{phone}}",
+    "savePdf": "Save PDF",
+    "pdfFailed": "PDF not available right now. Please try again later.",
     "lineFixedPrice": "Fixed price",
     "lineFreeOfCharge": "Free of charge",
     "pageTitle": "Estimate",
@@ -3831,6 +3940,7 @@
     "decidedDeclined": "You declined this estimate on {{date}}."
   },
   "estimateList": {
+    "changedSinceSend": "Job changed",
     "title": "Estimates",
     "description": "All estimates of the site. A click opens the work order at that version.",
     "searchPlaceholder": "No., customer, plate",
@@ -4080,7 +4190,8 @@
       "controller": "Controller: {{name}}{{address}}.",
       "purpose": "Purpose: handle your appointment request. Legal basis: Art. 6(1)(b) GDPR.",
       "retention": "We keep your request only as long as needed. If you do not confirm it, we delete it {{unverifiedDays}} days after it expires. Otherwise we remove your data from the request {{decidedDays}} days after the decision. If it becomes an order, the retention periods of the order apply.",
-      "noMarketing": "No marketing."
+      "noMarketing": "No marketing.",
+      "link": "Privacy policy"
     },
     "validation": {
       "type": "Please choose a type.",
@@ -4164,7 +4275,7 @@
     "reject": "Reject",
     "cancel": "Cancel",
     "acceptTitle": "Accept request?",
-    "candidatesHint": "Same phone number, or same name and plate:",
+    "candidatesHint": "Same phone number, same name or plate holder:",
     "savePhone": "Save new number to customer",
     "newCustomerCompany": "New customer is a company",
     "candidateBlocked": "Blocked",
@@ -4232,6 +4343,7 @@
     "vehicleSearchPlaceholder": "Plate, make, model",
     "searchLoading": "Loading …",
     "searchEmpty": "No results",
+    "plateHolder": "Holder of {{plate}}: {{owner}}",
     "ownerOther": "Other owner",
     "ownerConflict": "{{plate}} belongs to {{owner}}.",
     "ownerConflictUnknown": "{{plate}} belongs to another customer.",

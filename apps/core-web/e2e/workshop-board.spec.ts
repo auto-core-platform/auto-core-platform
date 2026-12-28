@@ -419,7 +419,7 @@ test.describe('Blueprint: Workshop Board', () => {
       expect(errors).toEqual([])
     })
 
-    test('WHEN a card is in the status view THEN it offers no assign menu and no move handle (display only)', async ({ page }, testInfo) => {
+    test('WHEN a card has no status step THEN the status view offers no assign menu and no move handle', async ({ page }, testInfo) => {
       await setup(page)
       await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
       const card = page.getByTestId('workshop-order-card-st-3')
@@ -505,6 +505,95 @@ test.describe('Blueprint: Workshop Board', () => {
       await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
       await expect(page.getByText(DE_WORKSHOP.board.loadError.title)).toBeVisible()
       await testInfo.attach('status-view-error-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    /** Cards with a status step, plus what the finish dialog reads and writes. */
+    async function setupSteps(page: import('@playwright/test').Page) {
+      const taskWrites: unknown[] = []
+      const task = { id: 't-1', title: 'Service', status: 'IN_PROGRESS', done: false, lineItems: [], mechanicNotes: '' }
+      const order = createMockWorkshopOrder({ id: 'st-5', order_number: 'WO-2026-0005', status: 'IN_PROGRESS', tasks: [task] })
+      const data = [
+        statusOrder('st-5', 'WO-2026-0005', {
+          status: 'IN_PROGRESS',
+          tasks: [{ ...task, mechanicId: null }],
+          nextStep: { kind: 'FINISH', taskId: 't-1', blockedReason: null, openTaskCount: 1 },
+        }),
+        statusOrder('st-12', 'WO-2026-0012', {
+          status: 'IN_PROGRESS',
+          nextStep: { kind: 'FINISH', taskId: null, blockedReason: 'OPEN_TASKS', openTaskCount: 2 },
+        }),
+      ]
+      await setup(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+        route.fulfill({ json: { data, completed: [] } }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/st-5'), (route) => route.fulfill({ json: order }))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/st-5/estimates'), (route) =>
+        route.fulfill({ json: [] }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/st-5/mechanic-findings'), (route) =>
+        route.fulfill({ json: [] }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/st-5/tasks/t-1'), (route) => {
+        taskWrites.push(route.request().postDataJSON())
+        return route.fulfill({ json: { ...order, status: 'COMPLETED', tasks: [{ ...task, status: 'DONE', done: true }] } })
+      })
+      return taskWrites
+    }
+
+    /** Picks the card up with the mouse and holds it over the middle of the given lane. */
+    async function holdOver(page: import('@playwright/test').Page, cardId: string, lane: string) {
+      const card = (await page.getByTestId(`workshop-order-card-${cardId}`).boundingBox())!
+      const column = (await page.getByTestId(`board-column-${lane}`).boundingBox())!
+      await page.mouse.move(card.x + card.width / 2, card.y + 40)
+      await page.mouse.down()
+      await page.mouse.move(column.x + column.width / 2, column.y + 300, { steps: 12 })
+    }
+
+    test('WHEN a card is dragged in the status view THEN closed lanes are grey with a reason and only Fertig finishes it', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const taskWrites = await setupSteps(page)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+
+      await holdOver(page, 'st-5', 'scheduled')
+      await expect(page.getByTestId('board-column-scheduled')).toContainText(deWorkshop.board.step.blocked.noReturn)
+      await expect(page.getByTestId('board-column-done')).not.toHaveAttribute('aria-disabled', 'true')
+      await testInfo.attach('aut-3757-status-drag-closed-lanes-de-1920', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.mouse.up()
+      await expect(page.getByTestId('board-column-blocked-reason')).toHaveCount(0)
+      await expect(page.getByRole('alertdialog')).toHaveCount(0)
+
+      await holdOver(page, 'st-5', 'done')
+      await page.mouse.up()
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog).toContainText('WO-2026-0005')
+      expect(taskWrites).toEqual([])
+      await dialog.getByRole('button', { name: deWorkshop.orderDetail.finishOrder.confirm }).click()
+      await expect.poll(() => taskWrites).toEqual([expect.objectContaining({ status: 'DONE' })])
+      expect(errors).toEqual([])
+    })
+
+    test('WHEN the status menu is used by keyboard at 375px THEN Fertigmelden opens the finish dialog and a blocked step says why', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      await page.setViewportSize({ width: 375, height: 812 })
+      const taskWrites = await setupSteps(page)
+      await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
+
+      const blocked = page.getByTestId('order-card-step-st-12')
+      await blocked.press('Enter')
+      await expect(page.getByTestId('board-step-finish')).toHaveAttribute('aria-disabled', 'true')
+      await expect(page.getByTestId('board-step-reason')).toHaveText('2 Aufgaben offen')
+      await page.keyboard.press('Escape')
+
+      const trigger = page.getByTestId('order-card-step-st-5')
+      await expect.poll(async () => (await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+      await trigger.press('Enter')
+      await page.getByTestId('board-step-finish').press('Enter')
+      await expect(page.getByRole('alertdialog')).toContainText('WO-2026-0005')
+      await expectNoPageScroll(page)
+      await testInfo.attach('aut-3757-board-finish-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      expect(taskWrites).toEqual([])
+      expect(errors).toEqual([])
     })
 
     test('WHEN the status view is opened at 375px THEN the toggle fits and the page does not scroll sideways', async ({ page }, testInfo) => {
@@ -1294,7 +1383,7 @@ test.describe('Blueprint: Workshop Board', () => {
         scheduled('o-tomorrow', 'WO-2026-0001', 'SCHEDULED', '2026-12-08T07:00:00.000Z', null),
         scheduled('o-missed', 'WO-2026-0004', 'INTAKE', '2026-12-07T08:00:00.000Z', '2026-12-07T11:30:00.000Z'),
         scheduled('o-overdue', 'WO-2026-0003', 'INTAKE', '2026-12-07T07:00:00.000Z', '2026-12-07T09:00:00.000Z'),
-        // AUT-2408: a planned (not yet accepted) appointment never shows "Start verpasst".
+        // AUT-3766: a planned (not accepted) appointment 60 minutes past its start is a no-show, not overdue.
         scheduled('o-planned', 'WO-2026-0005', 'SCHEDULED', '2026-12-07T08:30:00.000Z', '2026-12-07T11:30:00.000Z'),
       ])
 
@@ -1304,7 +1393,9 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(page.getByTestId('workshop-order-card-o-missed').getByTestId('order-schedule-delay')).toHaveText(
         'Start verpasst',
       )
-      await expect(page.getByTestId('workshop-order-card-o-planned').getByTestId('order-schedule-delay')).toHaveCount(0)
+      await expect(page.getByTestId('workshop-order-card-o-planned').getByTestId('order-schedule-delay')).toHaveText(
+        'Nicht erschienen',
+      )
       const tomorrow = page.getByTestId('workshop-order-card-o-tomorrow')
       await expect(tomorrow.getByTestId('order-schedule-window')).toHaveText('08.12. 08:00')
       await expect(tomorrow.getByTestId('order-schedule-delay')).toHaveCount(0)
@@ -1323,6 +1414,8 @@ test.describe('Blueprint: Workshop Board', () => {
         'workshop-order-card-o-none',
       ])
       expect(errors, 'no console or network errors').toEqual([])
+      // The no-show is the third card: below the fold without scrolling.
+      await page.getByTestId('workshop-order-card-o-planned').scrollIntoViewIfNeeded()
       await testInfo.attach('board-schedule-delay-de-desktop', {
         body: await page.screenshot(),
         contentType: 'image/png',

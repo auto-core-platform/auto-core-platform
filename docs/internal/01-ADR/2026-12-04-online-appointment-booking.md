@@ -95,7 +95,7 @@ Restricting a type to specific bays is out of scope for v1 (all active bays of t
 | `daily_online_cap` | `4` | max online bookings per local calendar day at this site (§6.2) |
 | `max_open_holds` | `20` | max unexpired `HELD` requests at this site at any time (§6.3) |
 | `online_share_percent` | `50` | max share (1–100) of the day's bookable bay-minutes that online bookings may occupy |
-| `hold_ttl_hours` | `24` | lifetime of a verified hold (2–72) |
+| `hold_ttl_hours` | `24` | lifetime of a verified hold (2–72), extended over closed hours (§4.3) |
 | `min_lead_hours` | `24` | earliest offered slot start relative to now |
 | `max_days_ahead` | `42` | booking horizon |
 | `privacy_notice_url` | — | required to publish (§9.1) |
@@ -137,7 +137,7 @@ PENDING_VERIFICATION ──verify──▶ HELD ──accept──▶ ACCEPTED (
       - Still `PENDING_VERIFICATION` (attempts or time used up) → expire it with a guarded `updateMany where { id, tenant_id, site_id, status: PENDING_VERIFICATION }`, then `410 ONLINE_BOOKING_REQUEST_GONE`.
       - Anything else, including an unknown id or an id of another workshop → `410 ONLINE_BOOKING_REQUEST_GONE`, same body.
    3. Code older than 10 minutes (`otp_issued_at`) → `410 ONLINE_BOOKING_OTP_EXPIRED` (the customer may resend). Code hash differs (constant-time compare) → `400 ONLINE_BOOKING_OTP_INVALID`.
-   4. Run the booking path (§5). On success the request becomes `HELD` with `bay_id`, `scheduled_start_at`, `scheduled_end_at`, `hold_expires_at = min(now + hold_ttl_hours, slot start)`.
+   4. Run the booking path (§5). On success the request becomes `HELD` with `bay_id`, `scheduled_start_at`, `scheduled_end_at`, `hold_expires_at = min(now + hold_ttl_hours, slot start)`. If `now + hold_ttl_hours` falls outside the site's effective opening hours (closed weekdays and holidays count, the break does not), the end moves to two hours after the next opening, still never past the slot start (AUT-3805).
    5. Slot gone or invalid → `409 ONLINE_BOOKING_SLOT_TAKEN`; the request stays `PENDING_VERIFICATION` and the customer may call verify again with another slot and the same code while attempts and time remain. Open-hold or per-person limit reached (§6.3–6.4) → `409 ONLINE_BOOKING_CONTACT_WORKSHOP`, one generic "please call the workshop" message that does not say which limit hit. Daily cap or online share of the day reached (§6.2, §6.5) → `409 ONLINE_BOOKING_DAY_FULL` (AUT-3432): the slot list already omits full days, so the page sends the customer back to the calendar with every input kept.
 4. **Accept** (staff, §7): `HELD` → `ACCEPTED`, creates the `WorkshopOrder`.
 5. **Reject** (staff): `HELD` → `REJECTED` with a reason (§8); no free text goes to the customer.

@@ -54,8 +54,8 @@ function slotsFor(orders: PlannerBookableOrder[]) {
     range: RANGE,
     durationMinutes: 180,
     bays: [
-      { id: 'bay-1', sort_order: 0 },
-      { id: 'bay-2', sort_order: 1 },
+      { id: 'bay-1', kind: 'LIFT', sort_order: 0 },
+      { id: 'bay-2', kind: 'LIFT', sort_order: 1 },
     ],
     holidays: [],
     openingHours: OPENINGS,

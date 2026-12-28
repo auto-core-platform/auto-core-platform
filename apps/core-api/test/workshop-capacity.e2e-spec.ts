@@ -837,6 +837,65 @@ describe('Workshop capacity week (e2e)', () => {
       return res.body as CapacityWeek;
     }
 
+    it('AUT-3845: the reported block window is what a move is checked against', async () => {
+      const day = futureHoldDay();
+      // Retry-safe, and free of what other tests of this block put on that day.
+      await prisma.workshopBookingRequest.deleteMany({
+        where: { bay_id: bayTwoId },
+      });
+      // 08:00 to 16:00 with only 2 labor hours.
+      const standing = await createOrder({
+        orderNumber: `AUT3845-A-${Date.now()}`,
+        bayId: bayTwoId,
+        status: 'SCHEDULED',
+        scheduledStartAt: day.at(8),
+        laborHours: ['2'],
+        appointmentHours: 8,
+      });
+      const mover = await createOrder({
+        orderNumber: `AUT3845-B-${Date.now()}`,
+        bayId: null,
+        status: 'SCHEDULED',
+        scheduledStartAt: day.at(14),
+        laborHours: ['2'],
+      });
+      const bearer = `Bearer ${authToken}`;
+
+      const week = await getWeekAs(bearer, day.iso);
+      const [reported] = week.bays
+        .find((bay) => bay.name === 'Bay 2')!
+        .days.find((item) => item.date === day.iso)!.orders;
+      expect(reported).toMatchObject({
+        orderId: standing.id,
+        scheduledEndAt: day.at(16),
+        blocksFrom: day.at(8),
+        blocksUntil: day.at(16),
+      });
+
+      const move = (startHour: number) =>
+        request(app.getHttpServer())
+          .patch(`/api/workshop/orders/${mover.id}`)
+          .set('Authorization', bearer)
+          .send({
+            bayId: bayTwoId,
+            scheduledStartAt: day.at(startHour),
+            scheduledEndAt: day.at(startHour + 2),
+          });
+      const refused = await move(14).expect(409);
+      expect(refused.body).toMatchObject({
+        code: 'WORKSHOP_BAY_OCCUPIED',
+        orderNumber: standing.order_number,
+        startAt: day.at(8),
+        endAt: day.at(16),
+      });
+      await move(16).expect(200);
+
+      await prisma.workshopOrder.updateMany({
+        where: { id: { in: [standing.id, mover.id] } },
+        data: { status: 'CANCELLED' },
+      });
+    });
+
     it('keeps capacity, planner and slot search in line and never frees a bay whose create fails with the hold code', async () => {
       const day = futureHoldDay();
       // Retry-safe: a CI retry must not see the hold of the failed first attempt.

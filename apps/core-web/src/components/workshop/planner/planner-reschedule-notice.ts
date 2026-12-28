@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { toast } from 'sonner'
 import type { PlannerBooking } from '@/api/workshop'
+import type { MoveAppointmentTarget, MoveWindow } from '@/features/workshop/reschedule/move-appointment'
 
 /** The order a "Kunde informieren" dialog is about. */
 export type RescheduleNoticeTarget = {
@@ -106,4 +107,16 @@ export function toldTimeChanged(
 ): boolean {
   if (!saved?.bring_at) return true
   return Date.parse(booking.bringAt ?? booking.scheduledStartAt) !== new Date(saved.bring_at).getTime()
+}
+
+/** After "Termin verschieben" outside the planner grid: who still has to be told, or null. */
+export function rescheduleNoticeAfterMove(
+  moved: MoveAppointmentTarget,
+  window: MoveWindow,
+  saved: SavedTimes | undefined,
+): RescheduleNoticeTarget | null {
+  const startMoved = Date.parse(window.startAt) !== Date.parse(moved.startIso)
+  const told = { scheduledStartAt: moved.startIso, bringAt: moved.bring?.bringAt || undefined }
+  if (!startMoved || !toldTimeChanged(told, saved) || moved.status !== 'SCHEDULED' || !moved.customerName) return null
+  return { orderId: moved.orderId, orderNumber: moved.orderNumber, customerName: moved.customerName }
 }

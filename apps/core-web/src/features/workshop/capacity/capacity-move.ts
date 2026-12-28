@@ -1,10 +1,12 @@
 import type { WorkshopCapacityBay, WorkshopCapacityCell, WorkshopCapacityOrder, WorkshopCapacityWeek } from '@/api/workshop'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { addLocalDays, formatLocalDate, localWallClockOnDate, parseLocalDate } from '@/features/workshop/planner/planner-time'
-import { formatHours, isFinishedCapacityOrder } from './capacity-format'
+import { formatTimeInZone } from '@/lib/format'
+import { formatHours } from './capacity-format'
 
-export type CapacityMoveBayTarget = { bayId: string; name: string }
-export type CapacityMoveDayTarget = { date: string }
+/** `laterStartIso` is set when the order's own time is taken and the target only fits from then on. */
+export type CapacityMoveBayTarget = { bayId: string; name: string; laterStartIso?: string }
+export type CapacityMoveDayTarget = { date: string; laterStartIso?: string }
 
 export type CapacityMoveOptions = {
   bays: CapacityMoveBayTarget[]
@@ -16,6 +18,8 @@ export type CapacityMoveRequest = {
   bayId?: string
   /** Local day the order should start on; omitted keeps the order's own day. */
   targetDate?: string
+  /** Later start offered because the order's own time is taken; the duration is kept. */
+  startIso?: string
 }
 
 export type CapacitySpaceHint = { name: string; hours: string }
@@ -44,78 +48,103 @@ export function listSpaceOnSameDay(week: WorkshopCapacityWeek, bayId: string, da
     .map(({ bay, cell }) => ({ name: bay.name, hours: formatHours(cell?.freeHours ?? 0) }))
 }
 
-const HOUR_MS = 3_600_000
-const DAY_MS = 24 * HOUR_MS
-
 type TimeWindow = { start: number; end: number }
 
-/** Approximate window of a chip on its day: start plus this day's labor hours; null when it has no start. */
-function windowOf(order: WorkshopCapacityOrder): TimeWindow | null {
-  if (!order.scheduledStartAt) return null
-  const start = new Date(order.scheduledStartAt).getTime()
-  return { start, end: start + order.plannedLaborHours * HOUR_MS }
+/** Windows in which the API refuses other orders on this bay (AUT-3845): bookings, cars on the floor, online holds. */
+function blockedWindows(bay: WorkshopCapacityBay, orderId: string): TimeWindow[] {
+  return bay.days
+    .flatMap((day) => day.orders)
+    .flatMap((other) =>
+      other.orderId !== orderId && other.blocksFrom && other.blocksUntil
+        ? [{ start: Date.parse(other.blocksFrom), end: Date.parse(other.blocksUntil) }]
+        : [],
+    )
 }
 
-function holdsWholeDay(other: WorkshopCapacityOrder, cellDate: string, today: string): boolean {
-  // A multi-day order blocks its middle and last days entirely; a walk-in on the floor blocks today.
-  if (other.dayCount > 1 && other.dayIndex > 1) return true
-  return other.occupancyKind === 'UNSCHEDULED_ON_FLOOR' && other.status !== 'SCHEDULED' && cellDate === today
+/** First free start at or after `start`, on a quarter hour once it has to move. */
+function firstFreeStart(blocked: TimeWindow[], start: number, durationMs: number): number {
+  let candidate = start
+  for (const window of [...blocked].sort((a, b) => a.start - b.start)) {
+    if (window.start < candidate + durationMs && candidate < window.end) candidate = Math.ceil(window.end / SLOT_MS) * SLOT_MS
+  }
+  return candidate
+}
+
+type MoveContext = {
+  timezone: string
+  today: string
+  nowMs: number
+  days: WorkshopCapacityWeek['days']
+  order: { startIso: string; endIso: string }
+}
+
+/** True when a later start still lies on the wanted day, before the workshop closes. */
+function startsInOpeningHours(context: MoveContext, wantedIso: string, startMs: number): boolean {
+  const start = new Date(startMs)
+  const date = formatLocalDate(new Date(wantedIso), context.timezone)
+  if (formatLocalDate(start, context.timezone) !== date) return false
+  const closeTime = context.days.find((day) => day.date === date)?.closeTime
+  const time = formatTimeInZone(start.toISOString(), context.timezone)
+  return !!closeTime && !!time && time < closeTime
 }
 
 /**
- * True when the order, shifted by `offsetMs`, would collide with an order in the target cell: a timed order that
- * overlaps its window, the rest of the day after a multi-day order starts, or a day held whole (see holdsWholeDay).
+ * How the order fits into a target bay: at its own time (`{}`), only from a later start that day, or not at all
+ * (null). `date` is the cell that must be open with room; `targetDate` shifts the order to another day.
  */
-function collidesIn(
-  cell: WorkshopCapacityCell | undefined,
-  order: WorkshopCapacityOrder,
-  offsetMs: number,
-  today: string,
-): boolean {
-  if (!cell) return false
-  const own = windowOf(order)
-  return cell.orders.some((other) => {
-    // A finished order blocks no time: the planner accepts a booking over it.
-    if (other.orderId === order.orderId || isFinishedCapacityOrder(other)) return false
-    if (holdsWholeDay(other, cell.date, today)) return true
-    const window = windowOf(other)
-    if (!own || !window) return false
-    const otherEnd = other.dayCount > 1 ? Number.POSITIVE_INFINITY : window.end
-    return window.start < own.end + offsetMs && own.start + offsetMs < otherEnd
-  })
-}
-
-function isFreeFor(
-  cell: WorkshopCapacityCell | undefined,
-  order: WorkshopCapacityOrder,
-  offsetMs: number,
-  today: string,
-): boolean {
-  return isOpenWithRoom(cell) && !collidesIn(cell, order, offsetMs, today)
+function fitInto(
+  bay: WorkshopCapacityBay,
+  date: string,
+  orderId: string,
+  targetDate: string | undefined,
+  context: MoveContext,
+): { laterStartIso?: string } | null {
+  if (!isOpenWithRoom(cellOn(bay, date))) return null
+  const wanted = planMoveSchedule(context.order, { ...context, targetDate })
+  const durationMs = Date.parse(wanted.endIso) - Date.parse(wanted.startIso)
+  const blocked = blockedWindows(bay, orderId)
+  const wantedMs = Date.parse(wanted.startIso)
+  if (firstFreeStart(blocked, wantedMs, durationMs) === wantedMs) return {}
+  // A later start is a changed one, so it must not lie in the past.
+  const fromMs = Math.max(wantedMs, Math.ceil(context.nowMs / SLOT_MS) * SLOT_MS)
+  const startMs = firstFreeStart(blocked, fromMs, durationMs)
+  return startsInOpeningHours(context, wanted.startIso, startMs) ? { laterStartIso: new Date(startMs).toISOString() } : null
 }
 
 /**
- * Targets an order of this cell can be moved to: other bays that day, other days on the same bay. Targets with
- * room that day but an overlapping order at the order's time are left out, since the API refuses them (409).
+ * Targets an order of this cell can be moved to: other bays that day, other days on the same bay. Only targets the
+ * API accepts are listed; where the order's own time is taken they carry the next free start (AUT-3845).
  */
 export function buildMoveOptions(
   week: WorkshopCapacityWeek,
   bayId: string,
   date: string,
   order: WorkshopCapacityOrder,
+  nowMs: number = Date.now(),
 ): CapacityMoveOptions {
-  if (date < week.today) return { bays: [], days: [] }
-  const ownBay = week.bays.find((bay) => bay.id === bayId)
-  const offsetTo = (targetDate: string) =>
-    order.scheduledStartAt ? dayDeltaToDate(order.scheduledStartAt, targetDate, week.timezone) * DAY_MS : 0
+  if (date < week.today || !order.scheduledStartAt || !order.scheduledEndAt) return { bays: [], days: [] }
+  const context: MoveContext = {
+    timezone: week.timezone,
+    today: week.today,
+    nowMs,
+    days: week.days,
+    order: { startIso: order.scheduledStartAt, endIso: order.scheduledEndAt },
+  }
   // A bay move keeps the order's day, except for carried-over orders, which land on this cell's day.
-  const bayOffset = order.carriedOverFrom ? offsetTo(date) : 0
+  const bayDate = order.carriedOverFrom ? date : undefined
   const bays = week.bays
-    .filter((bay) => bay.id !== bayId && bay.isActive !== false && isFreeFor(cellOn(bay, date), order, bayOffset, week.today))
-    .map((bay) => ({ bayId: bay.id, name: bay.name }))
+    .filter((bay) => bay.id !== bayId && bay.isActive !== false)
+    .flatMap((bay) => {
+      const fit = fitInto(bay, date, order.orderId, bayDate, context)
+      return fit ? [{ bayId: bay.id, name: bay.name, ...fit }] : []
+    })
+  const ownBay = week.bays.find((bay) => bay.id === bayId)
   const days = (ownBay?.days ?? [])
-    .filter((day) => day.date !== date && day.date >= week.today && isFreeFor(day, order, offsetTo(day.date), week.today))
-    .map((day) => ({ date: day.date }))
+    .filter((day) => day.date !== date && day.date >= week.today)
+    .flatMap((day) => {
+      const fit = ownBay && fitInto(ownBay, day.date, order.orderId, day.date, context)
+      return fit ? [{ date: day.date, ...fit }] : []
+    })
   return { bays, days }
 }
 
@@ -154,6 +183,12 @@ export function clampStartToNow(startIso: string, endIso: string, nowMs: number)
   const durationMs = new Date(endIso).getTime() - startMs
   const newStartMs = Math.ceil(nowMs / SLOT_MS) * SLOT_MS
   return { startIso: new Date(newStartMs).toISOString(), endIso: new Date(newStartMs + durationMs).toISOString() }
+}
+
+/** A later start offered by the menu, keeping the order's duration. */
+export function startingAt(current: { startIso: string; endIso: string }, startIso: string): { startIso: string; endIso: string } {
+  const durationMs = Date.parse(current.endIso) - Date.parse(current.startIso)
+  return { startIso, endIso: new Date(Date.parse(startIso) + durationMs).toISOString() }
 }
 
 /**

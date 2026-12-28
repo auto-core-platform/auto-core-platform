@@ -1,5 +1,6 @@
 import * as React from 'react'
 import type { TFunction } from 'i18next'
+import type { components } from '@/api/generated/openapi'
 import { useTranslation } from 'react-i18next'
 import { useDroppable } from '@dnd-kit/core'
 import type { PlannerBooking } from '@/api/workshop'
@@ -10,6 +11,15 @@ import { bayKindLabel, plannerBayLabel, useBayKindLabels, type PlannerBayLike } 
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 import { PlannerExtendMenu } from './PlannerExtendMenu'
 import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
+import { PlannerOnlineRequestBlock } from './PlannerOnlineRequestBlock'
+
+type PlannerOnlineRequest = components['schemas']['PlannerOnlineRequestDto']
+
+/** What takes up time on a bay row: an order, or a time an online request holds. */
+type DayEntry = { bayId?: string | null; startAt: string; endAt: string; minWidth: number } & (
+  | { booking: PlannerBooking; request?: undefined }
+  | { request: PlannerOnlineRequest; booking?: undefined }
+)
 
 type PlannerDayGridProps = {
   bays: PlannerBayLike[]
@@ -19,6 +29,7 @@ type PlannerDayGridProps = {
   hours: EffectiveHours
   bookings: PlannerBooking[]
   onSlotClick: (bayId: string, startIso: string) => void
+  onlineRequests?: PlannerOnlineRequest[]
   /** Injectable clock for tests; defaults to the current time. */
   now?: Date
 }
@@ -38,20 +49,38 @@ function cardMinWidth(booking: PlannerBooking, canExtend: boolean) {
   return canExtend && hasExtendTrigger(booking) ? CARD_MIN_WIDTH + EXTEND_TRIGGER_WIDTH : CARD_MIN_WIDTH
 }
 
+function dayEntries(bookings: PlannerBooking[], requests: PlannerOnlineRequest[], canExtend: boolean): DayEntry[] {
+  return [
+    ...bookings.map((booking) => ({
+      booking,
+      bayId: booking.bayId,
+      startAt: booking.scheduledStartAt,
+      endAt: booking.scheduledEndAt,
+      minWidth: cardMinWidth(booking, canExtend),
+    })),
+    ...requests.map((request) => ({
+      request,
+      bayId: request.bayId,
+      startAt: request.start,
+      endAt: request.end,
+      minWidth: CARD_MIN_WIDTH,
+    })),
+  ]
+}
+
 function buildDayTimeline(
   slots: PlannerSlot[],
-  bookings: PlannerBooking[],
+  entries: DayEntry[],
   { start, end }: ReturnType<typeof buildDayWindow>,
-  canExtend: boolean,
 ) {
   const first = start.getTime()
   const last = end.getTime()
   const slotSpans = slots.map((slot) => ({ start: slot.start.getTime(), end: slot.end.getTime() }))
-  const bookingSpans = bookings.map((booking) => {
+  const entrySpans = entries.map((entry) => {
     // Keep orders outside opening hours visible at the nearest edge.
-    const start = Math.min(last - 1, Math.max(first, Date.parse(booking.scheduledStartAt)))
-    const end = Math.min(last, Math.max(start + 1, Date.parse(booking.scheduledEndAt)))
-    return { booking, start, end }
+    const start = Math.min(last - 1, Math.max(first, Date.parse(entry.startAt)))
+    const end = Math.min(last, Math.max(start + 1, Date.parse(entry.endAt)))
+    return { entry, start, end }
   })
 
   const minimumWidthsByEnd = new Map<number, Array<{ start: number; width: number }>>([
@@ -60,11 +89,7 @@ function buildDayTimeline(
   ])
   for (const span of [
     ...slotSpans.map((slot) => ({ ...slot, width: SLOT_MIN_WIDTH })),
-    ...bookingSpans.map(({ booking, start, end }) => ({
-      start,
-      end,
-      width: cardMinWidth(booking, canExtend),
-    })),
+    ...entrySpans.map(({ entry, start, end }) => ({ start, end, width: entry.minWidth })),
   ]) {
     if (!minimumWidthsByEnd.has(span.start)) minimumWidthsByEnd.set(span.start, [])
     const endingHere = minimumWidthsByEnd.get(span.end) ?? []
@@ -90,32 +115,32 @@ function buildDayTimeline(
     const width = offsets.get(slot.end)! - offsets.get(slot.start)!
     return `minmax(${width}px, ${width}fr)`
   }).join(' ')
-  const positionedBookings = bookingSpans.map((span) => ({
+  const positioned = entrySpans.map((span) => ({
     ...span,
     left: offsets.get(span.start)! / width * 100,
     width: (offsets.get(span.end)! - offsets.get(span.start)!) / width * 100,
   }))
 
-  return { slotColumns, width, positionedBookings }
+  return { slotColumns, width, positioned }
 }
 
-type PositionedBooking = ReturnType<typeof buildDayTimeline>['positionedBookings'][number]
+type PositionedEntry = ReturnType<typeof buildDayTimeline>['positioned'][number]
 
 function DayBookingLanes({
-  bookings,
+  entries,
   dayEnd,
   conflictOf,
   timezone,
   date,
 }: {
-  bookings: PositionedBooking[]
+  entries: PositionedEntry[]
   date: string
   dayEnd: Date | null
   timezone: string
   conflictOf: (booking: PlannerBooking) => HoursConflict | null
 }) {
   const laneEnds: number[] = []
-  const bookingsWithLanes = [...bookings]
+  const entriesWithLanes = [...entries]
     .sort((a, b) => a.start - b.start)
     .map((span) => {
       const availableLane = laneEnds.findIndex((laneEnd) => laneEnd <= span.start)
@@ -129,8 +154,20 @@ function DayBookingLanes({
       className="pointer-events-none relative"
       style={{ height: `${Math.max(1, laneEnds.length) * LANE_HEIGHT_REM}rem` }}
     >
-      {bookingsWithLanes.map(({ booking, left, width, lane }) => {
+      {entriesWithLanes.map(({ entry, left, width, lane }) => {
         const position = { left: `${left}%`, width: `${width}%`, top: `${lane * LANE_HEIGHT_REM + 0.25}rem` }
+        if (entry.request) {
+          return (
+            <PlannerOnlineRequestBlock
+              key={entry.request.requestId}
+              request={entry.request}
+              timezone={timezone}
+              style={position}
+              className="absolute h-26"
+            />
+          )
+        }
+        const { booking } = entry
         return (
           <React.Fragment key={booking.orderId}>
             <PlannerBookingBlock booking={booking} conflict={conflictOf(booking)} style={position} timezone={timezone} date={date} />
@@ -196,6 +233,7 @@ export function PlannerDayGrid({
   hours,
   bookings,
   onSlotClick,
+  onlineRequests = [],
   now = new Date(),
 }: PlannerDayGridProps) {
   const { t } = useTranslation('workshop')
@@ -204,11 +242,11 @@ export function PlannerDayGrid({
   const closingTime = closingTimeOf(hours, dayWindow)
   const conflictOf = (booking: PlannerBooking) => bookingHoursConflict(booking, hours, timezone, date, now)
   const canExtend = React.useContext(PlannerExtendContext) !== undefined
-  const { width, slotColumns, positionedBookings } = buildDayTimeline(slots, bookings, dayWindow, canExtend)
+  const { width, slotColumns, positioned } = buildDayTimeline(slots, dayEntries(bookings, onlineRequests, canExtend), dayWindow)
   const rows = bays.map((bay) => ({
     ...bay,
     label: plannerBayLabel(bay, t('planner.grid.inactiveBay'), bayKindLabel(bay, bayKindLabels)),
-    bookings: positionedBookings.filter(({ booking }) => booking.bayId === bay.id),
+    entries: positioned.filter(({ entry }) => entry.bayId === bay.id),
   }))
 
   if (slots.length === 0) {
@@ -219,7 +257,7 @@ export function PlannerDayGrid({
             <p className="text-sm font-semibold text-foreground mb-2">{bay.label}</p>
             <div className="overflow-x-auto rounded-md border border-dashed border-border bg-card">
               <div style={{ minWidth: width }}>
-                <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} conflictOf={conflictOf} timezone={timezone} date={date} />
+                <DayBookingLanes entries={bay.entries} dayEnd={closingTime} conflictOf={conflictOf} timezone={timezone} date={date} />
               </div>
             </div>
           </div>
@@ -267,7 +305,7 @@ export function PlannerDayGrid({
                   />
                 ))}
               </div>
-              <DayBookingLanes bookings={bay.bookings} dayEnd={closingTime} conflictOf={conflictOf} timezone={timezone} date={date} />
+              <DayBookingLanes entries={bay.entries} dayEnd={closingTime} conflictOf={conflictOf} timezone={timezone} date={date} />
             </div>
           </React.Fragment>
         ))}

@@ -44,6 +44,7 @@ describe('FollowUpService generic route (AUT-1929)', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
     await expect(
@@ -81,12 +82,20 @@ describe('FollowUpService.recordForEstimateVersion realtime (AUT-2530)', () => {
     const tx = {
       workshopEstimateVersion: {
         findFirst: jest
-          .fn<(args: unknown) => Promise<{ id: string; status: string } | null>>()
-          .mockResolvedValue(versionExists ? { id: 'version-1', status: 'SENT' } : null),
+          .fn<
+            (args: unknown) => Promise<{ id: string; status: string } | null>
+          >()
+          .mockResolvedValue(
+            versionExists ? { id: 'version-1', status: 'SENT' } : null,
+          ),
       },
       followUpEntry: {
-        updateMany: jest.fn<() => Promise<{ count: number }>>().mockResolvedValue({ count: 0 }),
-        create: jest.fn<() => Promise<typeof entryRow>>().mockResolvedValue(entryRow),
+        updateMany: jest
+          .fn<() => Promise<{ count: number }>>()
+          .mockResolvedValue({ count: 0 }),
+        create: jest
+          .fn<() => Promise<typeof entryRow>>()
+          .mockResolvedValue(entryRow),
       },
     };
     const prisma = {
@@ -103,6 +112,7 @@ describe('FollowUpService.recordForEstimateVersion realtime (AUT-2530)', () => {
       { recordTenantMutation: async () => undefined } as never,
       { emitVersion } as never,
       { listAuthorizedSiteIds: async () => ['site-1', 'site-2'] } as never,
+      {} as never,
     );
     return { service, emitVersion, tx };
   }
@@ -159,6 +169,7 @@ describe('FollowUpService sale scope (AUT-3658)', () => {
       {} as never,
       {} as never,
       { listAuthorizedSiteIds: async () => ['site-1', 'site-2'] } as never,
+      {} as never,
     );
     return { service, findSale };
   }

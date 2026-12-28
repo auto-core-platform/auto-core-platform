@@ -25,6 +25,7 @@ export function createWorkshopBoardAnnouncements(
   const columnLabel = (id: UniqueIdentifier) => {
     const column = columns.find((candidate) => candidate.id === String(id))
     if (!column) return t('board.a11y.unknownColumn')
+    if (viewMode === 'status') return column.label
     if (column.id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID) return t('board.reassign.title')
     return column.id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID
       ? t('board.unassigned')

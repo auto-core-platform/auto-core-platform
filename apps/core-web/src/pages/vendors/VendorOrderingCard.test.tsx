@@ -9,6 +9,7 @@ import deFinance from '../../../../../locales/de/finance.json'
 import enFinance from '../../../../../locales/en/finance.json'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { VendorOrderingCard } from './VendorOrderingCard'
+import { VendorSaveBar } from './VendorSaveBar'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
@@ -24,7 +25,9 @@ function renderCard(overrides: Partial<Vendor> = {}, canEdit = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <VendorOrderingCard vendor={{ ...vendor, ...overrides }} canEdit={canEdit} />
+      <VendorSaveBar>
+        <VendorOrderingCard vendor={{ ...vendor, ...overrides }} canEdit={canEdit} />
+      </VendorSaveBar>
     </QueryClientProvider>,
   )
 }
@@ -33,7 +36,8 @@ function fill(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
 }
 
-const save = () => fireEvent.click(screen.getByRole('button', { name: labels.save }))
+const saveName = { name: deFinance.vendors.detail.saveBar.save }
+const save = () => fireEvent.click(screen.getByRole('button', saveName))
 const sentBody = () => JSON.parse(String(vi.mocked(fetchWithAuth).mock.calls[0][1]?.body))
 
 beforeEach(async () => {
@@ -66,12 +70,13 @@ describe('VendorOrderingCard (AUT-3723)', () => {
     })
   })
 
-  it('WHEN nothing is stored THEN every field is empty and saving sends nothing', async () => {
+  it('WHEN nothing is stored THEN every field is empty, there is no save bar and Enter sends nothing', async () => {
     renderCard()
     expect(screen.getByLabelText(labels.leadDays)).toHaveValue('')
     expect(screen.getByText(labels.noAddresses)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: labels.openPortal })).not.toBeInTheDocument()
-    save()
+    expect(screen.queryByRole('button', saveName)).not.toBeInTheDocument()
+    fireEvent.submit(screen.getByTestId('vendor-ordering-form'))
 
     await waitFor(() => expect(toast.info).toHaveBeenCalled())
     expect(fetchWithAuth).not.toHaveBeenCalled()
@@ -80,6 +85,7 @@ describe('VendorOrderingCard (AUT-3723)', () => {
   it.each([
     [labels.leadDays, '31', labels.errors.leadDays],
     [labels.portalUrl, 'portal.example', labels.errors.portalUrl],
+    [labels.leadDays, 'abc', labels.errors.leadDays],
   ])('WHEN %s is %s THEN an error is shown and nothing is sent', (label, value, error) => {
     renderCard()
     fill(label, value)
@@ -130,7 +136,7 @@ describe('VendorOrderingCard (AUT-3723)', () => {
 
     expect(screen.getByLabelText(labels.leadDays)).toHaveAttribute('readonly')
     expect(screen.getByLabelText(labels.parts.street)).toHaveAttribute('readonly')
-    expect(screen.queryByRole('button', { name: labels.save })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', saveName)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: labels.add.RETURN })).not.toBeInTheDocument()
   })
 

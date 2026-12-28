@@ -11,8 +11,9 @@ import { CapacitySiteNote, CapacitySiteSelect } from '@/components/workshop/capa
 import { useCapacitySiteView } from '@/features/workshop/capacity/use-capacity-site-view'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BoardViewToggle } from '@/components/workshop/BoardViewToggle'
-import { CapacityWeekContent, type CapacityView } from '@/components/workshop/capacity/CapacityWeekContent'
+import { CapacityWeekContent } from '@/components/workshop/capacity/CapacityWeekContent'
 import { CapacityWeekToolbar } from '@/components/workshop/capacity/CapacityWeekToolbar'
+import { capacityViewParams, type CapacityView } from '@/features/workshop/capacity/capacity-view-params'
 import { useCapacityWeekParam } from '@/features/workshop/capacity-week-param'
 import { addLocalDays } from '@/features/workshop/planner/planner-time'
 
@@ -32,15 +33,7 @@ function useCapacityView(): [CapacityView, (view: CapacityView) => void] {
   const [searchParams, setSearchParams] = useSearchParams()
   const view: CapacityView = searchParams.get('view') === 'mechanic' ? 'mechanic' : 'bay'
   const setView = (next: CapacityView) =>
-    setSearchParams(
-      (previous) => {
-        const params = new URLSearchParams(previous)
-        if (next === 'mechanic') params.set('view', 'mechanic')
-        else params.delete('view')
-        return params
-      },
-      { replace: true },
-    )
+    setSearchParams((previous) => capacityViewParams(previous, next), { replace: true })
   return [view, setView]
 }
 

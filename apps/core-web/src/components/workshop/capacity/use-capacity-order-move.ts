@@ -16,11 +16,12 @@ import {
   toldTimeChanged,
   type SavedTimes,
 } from '@/components/workshop/planner/planner-reschedule-notice'
-import { planMoveSchedule, type CapacityMoveRequest } from '@/features/workshop/capacity/capacity-move'
+import { planMoveSchedule, startingAt, type CapacityMoveRequest } from '@/features/workshop/capacity/capacity-move'
+import { moveErrorMessage } from '@/features/workshop/capacity/capacity-move-error'
 import { noticeSubject, noticeTarget, undoMovePayload, type CapacitySlot } from '@/features/workshop/capacity/capacity-move-undo'
 import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
 import { scheduleChangedMessage, slotLabel } from '@/features/workshop/planner/planner-schedule-changed'
-import { getErrorStatus, getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 
 type MoveWeek = Pick<WorkshopCapacityWeek, 'timezone' | 'today' | 'bays'>
 
@@ -75,7 +76,7 @@ export function useCapacityOrderMove(week: MoveWeek) {
   const announceMove = useAnnounceMove(week)
   const [movingId, setMovingId] = React.useState<string | null>(null)
 
-  const move = async ({ orderId, bayId, targetDate }: CapacityMoveRequest) => {
+  const move = async ({ orderId, bayId, targetDate, startIso: laterStartIso }: CapacityMoveRequest) => {
     setMovingId(orderId)
     try {
       const order = await queryClient.fetchQuery({ ...workshopOrderDetailQueryOptions(orderId), staleTime: 0 })
@@ -87,7 +88,9 @@ export function useCapacityOrderMove(week: MoveWeek) {
       const previous = { bayId: order.bayId, startIso: order.scheduledStartAt, endIso: order.scheduledEndAt }
       const next = {
         bayId: targetBayId,
-        ...planMoveSchedule(previous, { targetDate, timezone, today, nowMs: Date.now() }),
+        ...(laterStartIso
+          ? startingAt(previous, laterStartIso)
+          : planMoveSchedule(previous, { targetDate, timezone, today, nowMs: Date.now() })),
       }
       const saved = await updateOrder.mutateAsync({
         id: orderId,
@@ -98,11 +101,7 @@ export function useCapacityOrderMove(week: MoveWeek) {
       await queryClient.invalidateQueries({ queryKey: [...workshopKeys.all, 'capacity'] })
       announceMove(order, previous, next, saved)
     } catch (error) {
-      toast.error(
-        getErrorStatus(error) === 409
-          ? t('capacity.move.occupied')
-          : getPermissionAwareErrorMessage(error, t('capacity.move.failed')),
-      )
+      toast.error(moveErrorMessage(error, t, timezone))
     } finally {
       setMovingId(null)
     }

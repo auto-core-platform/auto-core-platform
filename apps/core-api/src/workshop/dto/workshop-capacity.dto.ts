@@ -102,6 +102,21 @@ export class WorkshopCapacityOrderDto {
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
   scheduledStartAt!: string | null;
 
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  scheduledEndAt!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'From here until `blocksUntil` the booking check refuses other orders on this bay; null when the order blocks nothing (finished).',
+  })
+  blocksFrom!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  blocksUntil!: string | null;
+
   @ApiProperty({
     type: String,
     format: 'date',

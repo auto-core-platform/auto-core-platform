@@ -22,6 +22,7 @@ describe('VehiclePickerlDueService', () => {
   };
   let customerConsent: {
     loadPhoneConsentBySite: jest.Mock;
+    loadPhoneContactStateBySite: jest.Mock;
     revokePhonePickerlConsents: jest.Mock;
   };
   let auditService: {
@@ -82,6 +83,11 @@ describe('VehiclePickerlDueService', () => {
       loadBarrierFlagsByVehicleIds: jest.fn().mockResolvedValue(new Map()),
     };
     customerConsent = {
+      loadPhoneContactStateBySite: jest
+        .fn()
+        .mockImplementation(async (_tenant, rows) =>
+          (rows as unknown[]).map(() => 'UNKNOWN'),
+        ),
       loadPhoneConsentBySite: jest
         .fn()
         .mockImplementation(async (_tenant, rows) =>

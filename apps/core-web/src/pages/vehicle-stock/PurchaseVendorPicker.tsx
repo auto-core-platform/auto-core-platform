@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Check, ChevronsUpDown, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -12,7 +12,7 @@ import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { getErrorMessage } from '@/lib/error-utils'
-import { describePendingCreateError } from '@/features/interaction/use-list-pending-create'
+import { describePendingCreateError, type ReopenedCreate } from '@/features/interaction/use-list-pending-create'
 import { VendorDialog } from '@/pages/vendors/VendorDialog'
 import type { VendorCreateRequest } from '@/pages/vendors/useVendorPendingCreate'
 import { parseAccountNumberTaken } from '@/pages/vendors/vendor-duplicate'
@@ -30,11 +30,16 @@ function useVendorMatches(search: string, enabled: boolean): { matches: Vendor[]
   return { matches: data?.data ?? [], loaded: data !== undefined }
 }
 
-/** Creates the vendor, selects it and reports the outcome; a refusal leaves the selection unchanged. */
+/**
+ * Creates the vendor, selects it and reports the outcome. A refusal leaves the selection unchanged and hands the
+ * entries back as `draft`, so the dialog opens again with them (AUT-3710).
+ */
 function useCreateVendorAndSelect(onChange: (vendorId: string) => void) {
   const { t: tf } = useTranslation('finance')
   const createVendor = useCreateVendor()
-  return (input: VendorCreateRequest) => {
+  const [draft, setDraft] = useState<ReopenedCreate<VendorCreateRequest> | null>(null)
+  const clearDraft = useCallback(() => setDraft(null), [])
+  const create = (input: VendorCreateRequest) => {
     createVendor.mutateAsync(input).then(
       (created) => {
         onChange(created.id)
@@ -45,10 +50,13 @@ function useCreateVendorAndSelect(onChange: (vendorId: string) => void) {
           unconfirmed: tf('vendors.dialog.createUnconfirmed'),
           failed: tf('vendors.dialog.createFailed'),
         })
-        toast.error(parseAccountNumberTaken(error) ? getErrorMessage(error, tf('vendors.dialog.createFailed')) : fallback)
+        const message = parseAccountNumberTaken(error) ? getErrorMessage(error, tf('vendors.dialog.createFailed')) : fallback
+        toast.error(message)
+        setDraft({ payload: input, error, message })
       },
     )
   }
+  return { create, draft, clearDraft }
 }
 
 function VendorOptions({
@@ -101,7 +109,7 @@ export function PurchaseVendorPicker({ value, onChange, disabled, required }: Pu
   const debouncedSearch = useDebouncedValue(search.trim(), 250)
   const { matches, loaded } = useVendorMatches(debouncedSearch, open)
   const { data: selected } = useVendor(value)
-  const handleCreate = useCreateVendorAndSelect(onChange)
+  const { create, draft, clearDraft } = useCreateVendorAndSelect(onChange)
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
@@ -150,7 +158,9 @@ export function PurchaseVendorPicker({ value, onChange, disabled, required }: Pu
           </Command>
         </PopoverContent>
       </Popover>
-      {mayCreate ? <VendorDialog open={dialogOpen} onOpenChange={setDialogOpen} onCreate={handleCreate} /> : null}
+      {mayCreate ? (
+        <VendorDialog open={dialogOpen} onOpenChange={setDialogOpen} onCreate={create} draft={draft} onDraftConsumed={clearDraft} />
+      ) : null}
     </>
   )
 }

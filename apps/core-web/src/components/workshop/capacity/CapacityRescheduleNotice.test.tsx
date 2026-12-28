@@ -52,11 +52,11 @@ const patches = () =>
     .mock.calls.filter(([, init]) => init?.method === 'PATCH')
     .map(([, init]) => JSON.parse(String(init?.body)))
 
-function Mover({ bayId, targetDate }: { bayId?: string; targetDate?: string }) {
+function Mover({ bayId, targetDate, startIso }: { bayId?: string; targetDate?: string; startIso?: string }) {
   // "today" is before every target day, so no start is clamped to the real clock.
   const { move } = useCapacityOrderMove({ timezone: 'Europe/Vienna', today: '2026-10-11', bays: BAYS })
   return (
-    <button type="button" onClick={() => void move({ orderId: 'order-1', bayId, targetDate })}>
+    <button type="button" onClick={() => void move({ orderId: 'order-1', bayId, targetDate, startIso })}>
       move
     </button>
   )
@@ -179,6 +179,16 @@ describe('Capacity move and "Kunde informieren" (AUT-3844)', () => {
     expect(screen.queryByTestId('planner-reschedule-notice-dialog')).not.toBeInTheDocument()
     await act(async () => undoFromMessage().onClick())
     expect(patches()[1]).toMatchObject({ bayId: 'bay-1' })
+  })
+
+  it('WHEN a bay change only fits from a later time THEN "Kunde informieren" opens', async () => {
+    mockApi()
+    renderInPage(<Mover bayId="bay-3" startIso="2026-10-13T09:00:00.000Z" />)
+
+    fireEvent.click(screen.getByText('move'))
+
+    expect(await screen.findByTestId('planner-reschedule-notice-dialog')).toBeVisible()
+    expect(patches()[0]).toMatchObject({ bayId: 'bay-3', scheduledStartAt: '2026-10-13T09:00:00.000Z' })
   })
 
   it.each([

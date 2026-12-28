@@ -286,6 +286,26 @@ function standardSaleLines(input: {
   ];
 }
 
+/** AUT-4724: the net the invoice of a standard-VAT sale gets for its price; a down payment takes the same. */
+export function standardSaleNet(input: {
+  salePrice: Prisma.Decimal;
+  taxRate: Prisma.Decimal;
+  lines: readonly SaleLine[];
+  groups: DefaultRevenueGroups;
+}): Prisma.Decimal | undefined {
+  if (extraLines(input.lines).length === 0) {
+    return input.salePrice.sub(vatInGross(input.salePrice, input.taxRate));
+  }
+  const { totals, nonRevenueTotal } = buildSaleLineInvoice({
+    ...input,
+    vehicleDescription: '',
+  });
+  // Money paid for the customer (AUT-4550) is on the invoice but no part of the price.
+  return totals.totalGross.sub(nonRevenueTotal).eq(input.salePrice)
+    ? totals.totalNet.sub(nonRevenueTotal)
+    : undefined;
+}
+
 /**
  * The handover day is the date of supply (§ 14 (4) no. 6 UStG), as noon UTC like the default date of supply.
  * Without one it stays open, and the invoice day is used.

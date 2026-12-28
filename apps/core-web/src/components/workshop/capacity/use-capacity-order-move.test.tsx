@@ -32,7 +32,7 @@ function patches() {
     .map(([url, init]) => ({ url, body: JSON.parse(String(init?.body)) }))
 }
 
-async function move(request: { bayId?: string; targetDate?: string }) {
+async function move(request: { bayId?: string; targetDate?: string; startIso?: string }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -81,5 +81,17 @@ describe('useCapacityOrderMove with the snake_case order detail (AUT-3822)', () 
 
     expect(patches()).toEqual([])
     expect(toast.error).toHaveBeenCalledWith('capacity.move.failed')
+  })
+
+  it('AUT-3845: WHEN a later start was picked THEN the PATCH starts there and keeps the duration', async () => {
+    mockApi(API_ORDER)
+
+    await move({ bayId: 'bay-3', startIso: '2026-10-13T14:00:00.000Z' })
+
+    expect(patches()[0]?.body).toEqual({
+      bayId: 'bay-3',
+      scheduledStartAt: '2026-10-13T14:00:00.000Z',
+      scheduledEndAt: '2026-10-13T17:30:00.000Z',
+    })
   })
 })
