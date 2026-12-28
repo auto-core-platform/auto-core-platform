@@ -26988,6 +26988,8 @@ export interface components {
             mechanic_notes?: string | null;
             mechanicNotes?: string | null;
             done: boolean;
+            /** @description AUT-4739: own mechanic of the task; null = the mechanic of the order. */
+            mechanic_id?: string | null;
             /** @enum {string} */
             cost_bearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
             warranty_claim_id?: string | null;
@@ -27707,6 +27709,11 @@ export interface components {
             /** @description The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite. */
             expectedMechanicNotes?: string | null;
             /**
+             * Format: uuid
+             * @description AUT-4739: own mechanic of the task; null = the mechanic of the order. Needs workshop.board.assign. Running time of another mechanic is refused with 409 WORKSHOP_TASK_LABOR_RUNNING unless endOpenLabor is true.
+             */
+            mechanicId?: string | null;
+            /**
              * @description Cost bearer of the task lines (AUT-640). Anything but CUSTOMER needs split invoicing.
              * @enum {string}
              */
@@ -27727,7 +27734,7 @@ export interface components {
             safetyDefectAnswer?: components["schemas"]["SafetyDefectAnswerDto"];
             /** @description AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice. */
             notifyCustomer?: boolean;
-            /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
+            /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS or a change of the mechanic (AUT-4739) is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
             endOpenLabor?: boolean;
         };
         /** @enum {string} */

@@ -84384,6 +84384,11 @@
           "done": {
             "type": "boolean"
           },
+          "mechanic_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4739: own mechanic of the task; null = the mechanic of the order."
+          },
           "cost_bearer": {
             "type": "string",
             "enum": [
@@ -86668,6 +86673,12 @@
             "nullable": true,
             "description": "The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite."
           },
+          "mechanicId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "AUT-4739: own mechanic of the task; null = the mechanic of the order. Needs workshop.board.assign. Running time of another mechanic is refused with 409 WORKSHOP_TASK_LABOR_RUNNING unless endOpenLabor is true."
+          },
           "costBearer": {
             "type": "string",
             "enum": [
@@ -86709,7 +86720,7 @@
           },
           "endOpenLabor": {
             "type": "boolean",
-            "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
+            "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS or a change of the mechanic (AUT-4739) is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
           }
         }
       },

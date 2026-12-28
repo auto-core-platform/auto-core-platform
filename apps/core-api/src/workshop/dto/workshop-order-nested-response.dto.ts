@@ -447,6 +447,15 @@ export class WorkshopTaskResponseDto {
   @ApiProperty()
   done!: boolean;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'AUT-4739: own mechanic of the task; null = the mechanic of the order.',
+  })
+  mechanic_id?: string | null;
+
   @ApiProperty({ enum: CostBearer, required: false })
   cost_bearer?: CostBearer;
 
