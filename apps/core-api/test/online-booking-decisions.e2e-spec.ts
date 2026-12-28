@@ -1152,20 +1152,37 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   });
 
   it('AUT-3779: WHEN another person books with a known e-mail THEN createCustomer creates a new customer with that e-mail instead of taking the match', async () => {
-    const { id } = await heldRequest();
+    const { id } = await heldRequest({ customerName: 'Erika Beispiel' });
     const email = `hold-${id}@example.com`;
     const existing = await prisma.customer.create({
-      data: { tenant_id: tenantId, first_name: 'Max', last_name: 'Beispiel', email },
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Max',
+        last_name: 'Beispiel',
+        email,
+      },
     });
-    expect((await getMatch(salesToken, id).expect(200)).body.customerStatus).toBe('MATCHED');
+    expect(
+      (await getMatch(salesToken, id).expect(200)).body.customerStatus,
+    ).toBe('MATCHED');
 
-    const accepted = await post(salesToken, `${id}/accept`, { createCustomer: true }).expect(200);
+    const accepted = await post(salesToken, `${id}/accept`, {
+      createCustomer: true,
+    }).expect(200);
     const order = await prisma.workshopOrder.findFirstOrThrow({
-      where: { id: (accepted.body as { orderId: string }).orderId, tenant_id: tenantId },
+      where: {
+        id: (accepted.body as { orderId: string }).orderId,
+        tenant_id: tenantId,
+      },
       include: { customer: true },
     });
     expect(order.customer_id).not.toBe(existing.id);
-    expect(order.customer).toMatchObject({ tenant_id: tenantId, first_name: 'Erika', last_name: 'Beispiel', email });
+    expect(order.customer).toMatchObject({
+      tenant_id: tenantId,
+      first_name: 'Erika',
+      last_name: 'Beispiel',
+      email,
+    });
   });
 
   it('AUT-3687: WHEN a company with a contact person matches THEN match names the company', async () => {
