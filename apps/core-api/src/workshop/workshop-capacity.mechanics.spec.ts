@@ -463,4 +463,86 @@ describe('workshop-capacity.mechanics', () => {
       });
     });
   });
+
+  describe('open leave requests (AUT-3835)', () => {
+    const team = ['Florian', 'Petra', 'Lukas'].map((name) =>
+      mechanic({ id: name, name }),
+    );
+    const request = (dayPart?: 'MORNING' | 'AFTERNOON') => ({
+      startOn: '2026-10-12',
+      endOn: '2026-10-12',
+      dayPart,
+    });
+    const monday = (mechanics: CapacityMechanicInput[], bays = 3) =>
+      buildCapacityDays(
+        days,
+        [],
+        bays,
+        buildCapacityStaffing({ mechanics, days, siteId: SITE }),
+      )[0];
+
+    it('counts the request with its hours and keeps the hours available', () => {
+      const [first, second, third] = team;
+      const day = monday([
+        first,
+        second,
+        { ...third, pendingLeaves: [request()] },
+      ]);
+
+      expect(day).toMatchObject({
+        availableHours: 24,
+        presentMechanicCount: 3,
+        absentMechanicNames: [],
+        pendingLeave: { count: 1, hours: 8 },
+      });
+      expect(JSON.stringify(day.pendingLeave)).not.toContain('Lukas');
+    });
+
+    it('takes half the hours for a half day and adds up to a full day', () => {
+      expect(
+        monday([mechanic({ pendingLeaves: [request('MORNING')] })])
+          .pendingLeave,
+      ).toEqual({ count: 1, hours: 4 });
+      expect(
+        monday([
+          mechanic({
+            pendingLeaves: [request('MORNING'), request('AFTERNOON')],
+          }),
+        ]).pendingLeave,
+      ).toEqual({ count: 2, hours: 8 });
+    });
+
+    it('takes only what the bay window does not already absorb', () => {
+      const pending = team.map((entry, index) =>
+        index === 0 ? { ...entry, pendingLeaves: [request()] } : entry,
+      );
+      // One bay offers 9.5 h less break; 16 h remain after approval.
+      expect(monday(pending, 1).pendingLeave).toEqual({ count: 1, hours: 0 });
+    });
+
+    it('is silent without a request that would change the day', () => {
+      expect(monday(team).pendingLeave).toBeNull();
+      expect(
+        monday([
+          mechanic({
+            leaves: [request()],
+            pendingLeaves: [request('MORNING')],
+          }),
+        ]).pendingLeave,
+      ).toBeNull();
+      // Sunday: closed and no working day.
+      const staffing = buildCapacityStaffing({
+        mechanics: [
+          mechanic({
+            pendingLeaves: [{ startOn: '2026-10-18', endOn: '2026-10-18' }],
+          }),
+        ],
+        days,
+        siteId: SITE,
+      });
+      expect(
+        buildCapacityDays(days, [], 3, staffing)[3].pendingLeave,
+      ).toBeNull();
+    });
+  });
 });

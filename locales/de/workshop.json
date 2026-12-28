@@ -1991,6 +1991,8 @@
       "staffingNone": "Keine Mechaniker",
       "staffingHours": "{{hours}} verfügbar",
       "staffingAway": "Abwesend: {{names}}",
+      "pendingLeave_one": "{{count}} Antrag offen",
+      "pendingLeave_other": "{{count}} Anträge offen",
       "total": "Gesamt",
       "totalBooked": "{{booked}} / {{available}}",
       "totalFree": "{{hours}} frei · {{percent}}",

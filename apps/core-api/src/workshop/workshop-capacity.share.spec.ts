@@ -19,8 +19,12 @@ describe('productive share as capacity (AUT-3066)', () => {
     const { findMany, load } = sharesFor([]);
     const shareOf = await load;
 
-    expect(shareOf({ id: 'a', role: EmployeeRole.MECHANIC }, '2030-01-07')).toBe(100);
-    expect(shareOf({ id: 'b', role: EmployeeRole.APPRENTICE }, '2030-01-07')).toBe(50);
+    expect(
+      shareOf({ id: 'a', role: EmployeeRole.MECHANIC }, '2030-01-07'),
+    ).toBe(100);
+    expect(
+      shareOf({ id: 'b', role: EmployeeRole.APPRENTICE }, '2030-01-07'),
+    ).toBe(50);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { tenant_id: 't1' } }),
     );

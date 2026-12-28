@@ -728,6 +728,41 @@ describe('Workshop capacity week (e2e)', () => {
     expect(row?.days[5]).toMatchObject({ capacityHours: 0, absence: null });
   });
 
+  it('AUT-3835: shows an open leave request without name or reason and changes hours only on approval', async () => {
+    const before = (await getWeek(`?weekStart=${WEEK_START}`)).days[0];
+    const request = await prisma.leaveRequest.create({
+      data: {
+        tenant_id: tenantId,
+        employee_id: mechanicId,
+        start_on: new Date(`${WEEK_START}T00:00:00.000Z`),
+        end_on: new Date(`${WEEK_START}T00:00:00.000Z`),
+        status: LeaveRequestStatus.REQUESTED,
+        minutes_charged: 480,
+        note: 'Family matter',
+      },
+    });
+    try {
+      const open = (await getWeek(`?weekStart=${WEEK_START}`)).days[0];
+      expect(open).toEqual({
+        ...before,
+        pendingLeave: { count: 1, hours: 8 },
+      });
+      expect(JSON.stringify(open)).not.toMatch(/Capacity Mechanic|Family/);
+
+      await prisma.leaveRequest.update({
+        where: { id: request.id },
+        data: { status: LeaveRequestStatus.BOOKED },
+      });
+      const approved = (await getWeek(`?weekStart=${WEEK_START}`)).days[0];
+      expect(approved).toMatchObject({
+        availableHours: 0,
+        pendingLeave: null,
+      });
+    } finally {
+      await prisma.leaveRequest.delete({ where: { id: request.id } });
+    }
+  });
+
   it('collects orders without a mechanic in their own row and leaves out inactive and foreign mechanics (AUT-1904)', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
     const withoutMechanic = week.unassignedMechanic.flatMap((day) =>

@@ -80310,6 +80310,25 @@
           "dayPart"
         ]
       },
+      "WorkshopCapacityPendingLeaveDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "example": 1,
+            "description": "Open requests that cost hours."
+          },
+          "hours": {
+            "type": "number",
+            "example": 8.5,
+            "description": "Hours approval would take from availableHours."
+          }
+        },
+        "required": [
+          "count",
+          "hours"
+        ]
+      },
       "WorkshopCapacityDayDto": {
         "type": "object",
         "properties": {
@@ -80389,6 +80408,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityAbsentMechanicDto"
             }
+          },
+          "pendingLeave": {
+            "nullable": true,
+            "description": "Leave requests awaiting a decision; availableHours still counts these mechanics in full. No names.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCapacityPendingLeaveDto"
+              }
+            ]
           }
         },
         "required": [
