@@ -20,7 +20,10 @@ import {
   isInsideBookingWindow,
   keepSlotsOnDaysWithOnlineRoom,
 } from './online-booking-limits.js';
-import { bookingAddress } from './online-booking-address.js';
+import {
+  bookingAddress,
+  type AddressColumns,
+} from './online-booking-address.js';
 import { PublicOnlineBookingLookup } from './public-online-booking.lookup.js';
 
 export type PublicSlotsView = {
@@ -28,6 +31,26 @@ export type PublicSlotsView = {
   appointmentType: { id: string; name: string; durationMinutes: number };
   slots: { startAt: string; endAt: string; bringAt?: string }[];
 };
+
+type IdentityRow = AddressColumns & {
+  name: string;
+  legal_entity: AddressColumns & { name: string; phone: string | null };
+  onlineBookingSettings: { privacy_notice_url: string | null } | null;
+};
+
+/** Name, address and phone as the booking mails give them: the legal entity is the controller. */
+function publicIdentity(row: IdentityRow) {
+  const address = bookingAddress(row);
+  return {
+    workshopName: row.legal_entity.name.trim(),
+    siteName: row.name,
+    addressStreet: address.address_street?.trim() || null,
+    addressZip: address.address_zip?.trim() || null,
+    addressCity: address.address_city?.trim() || null,
+    privacyNoticeUrl: row.onlineBookingSettings?.privacy_notice_url ?? null,
+    phone: row.legal_entity.phone?.trim() || null,
+  };
+}
 
 /**
  * Public, unauthenticated slot list of one site (ADR-0041 §3, §6.6). The slug resolves to `{ tenantId, siteId }`
@@ -210,16 +233,8 @@ export class PublicOnlineBookingService {
     if (!row) {
       throw this.notFound();
     }
-    const address = bookingAddress(row);
     return {
-      // Name, address and phone as the booking mails give them: the legal entity is the controller.
-      workshopName: row.legal_entity.name.trim(),
-      siteName: row.name,
-      addressStreet: address.address_street?.trim() || null,
-      addressZip: address.address_zip?.trim() || null,
-      addressCity: address.address_city?.trim() || null,
-      privacyNoticeUrl: row.onlineBookingSettings?.privacy_notice_url ?? null,
-      phone: row.legal_entity.phone?.trim() || null,
+      ...publicIdentity(row),
       timezone: siteSettings.timezone,
       maxDaysAhead: limits.maxDaysAhead,
       minLeadHours: limits.minLeadHours,

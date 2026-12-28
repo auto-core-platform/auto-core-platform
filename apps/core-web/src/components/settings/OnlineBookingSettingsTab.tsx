@@ -414,8 +414,12 @@ export function OnlineBookingSettingsTab() {
           {(settings.publicSlug || canManage) && (
             <BookingLinkCard slug={settings.publicSlug} siteName={settings.siteName} canManage={canManage} />
           )}
-          {settings.rules && <OnlineBookingRulesCard rules={settings.rules} canManage={canManage} />}
-          {settings.rules && <BookingPrivacyUrlCard url={settings.privacyNoticeUrl} canManage={canManage} />}
+          {settings.rules && (
+            <>
+              <OnlineBookingRulesCard rules={settings.rules} canManage={canManage} />
+              <BookingPrivacyUrlCard url={settings.privacyNoticeUrl} canManage={canManage} />
+            </>
+          )}
           <AppointmentTypesCard slotMinutes={settings.slotMinutes} />
         </>
       )}
