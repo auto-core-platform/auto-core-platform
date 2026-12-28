@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -17,6 +16,7 @@ import {
 import { getErrorMessage } from '@/lib/error-utils'
 import { isBeforeDateInput, todayInputValue } from '@/lib/date-utils'
 import { formatDateTime, formatDateUtcMedium } from '@/lib/format'
+import { ContactSaveButton } from './ContactSaveButton'
 import { FollowUpHistory } from './FollowUpHistory'
 import { useFollowUpLabels } from './follow-up-labels'
 import { Textarea } from '@/components/ui/textarea'
@@ -36,13 +36,15 @@ type FollowUpDialogProps = {
   onOpenChange: (open: boolean) => void
   /** Extra block of the subject (e.g. the call rules of an estimate), shown above the history. */
   extra?: React.ReactNode
+  /** Further cases that the same result is recorded for. */
+  alsoSubjectIds?: string[]
 }
 
 /**
  * Contact result of one due-list case (result, note, optional resubmission day) with the history of earlier entries.
  * Generic: a due list passes its subject type and id (AUT-1769).
  */
-export function FollowUpDialog({ subjectType, subjectId, caseLabel, summary, open, onOpenChange, extra }: FollowUpDialogProps) {
+export function FollowUpDialog({ subjectType, subjectId, caseLabel, summary, open, onOpenChange, extra, alsoSubjectIds }: FollowUpDialogProps) {
   const { t } = useTranslation(['vehicles', 'common'])
   const labels = useFollowUpLabels()
   const [outcome, setOutcome] = useState<FollowUpOutcome | ''>('')
@@ -64,6 +66,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, summary, ope
         outcome,
         note: note.trim() || undefined,
         follow_up_on: followUpOn || undefined,
+        also_subject_ids: alsoSubjectIds?.length ? alsoSubjectIds : undefined,
       })
       toast.success(t('vehicles:followUp.saveSuccess'))
       onOpenChange(false)
@@ -135,10 +138,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, summary, ope
             <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => onOpenChange(false)}>
               {t('common:actions.cancel')}
             </Button>
-            <Button type="submit" className="max-sm:min-h-11" disabled={!canSubmit}>
-              {record.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {record.isPending ? t('common:documentSave.saving') : t('common:actions.save')}
-            </Button>
+            <ContactSaveButton pending={record.isPending} disabled={!canSubmit} />
           </DialogFooter>
         </form>
       </DialogContent>

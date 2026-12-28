@@ -29300,7 +29300,8 @@
               "type": "string",
               "enum": [
                 "GEWAEHRLEISTUNG_SALE",
-                "ESTIMATE_VERSION"
+                "ESTIMATE_VERSION",
+                "VEHICLE_NOTICE"
               ]
             }
           }
@@ -29341,6 +29342,67 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
+        ]
+      }
+    },
+    "/api/follow-ups/vehicle-notices/{noticeId}": {
+      "get": {
+        "operationId": "FollowUpController_vehicleNoticeHistory",
+        "parameters": [
+          {
+            "name": "noticeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
+        ]
+      }
+    },
+    "/api/follow-ups/vehicle-notices": {
+      "post": {
+        "operationId": "FollowUpController_recordForVehicleNotices",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordVehicleNoticeFollowUpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpHistoryResponseDto"
                 }
               }
             }
@@ -35374,6 +35436,15 @@
             "description": "Exact campaign code of one action (summary row click).",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "contact",
+            "required": false,
+            "in": "query",
+            "description": "NOT_CONTACTED = no follow-up entry yet, RESUBMISSION_DUE = latest entry in progress with a resubmission day of today or earlier (Europe/Vienna).",
+            "schema": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeContactFilter"
             }
           },
           {
@@ -55951,6 +56022,29 @@
           "OTHER"
         ]
       },
+      "VendorSearchMatchDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "phone",
+              "ownCustomerNumber",
+              "vatId",
+              "address",
+              "iban"
+            ]
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "value"
+        ]
+      },
       "BrandResponseDto": {
         "type": "object",
         "properties": {
@@ -56085,6 +56179,16 @@
           "linked_records_count": {
             "type": "number",
             "description": "Orders, bills, vehicle purchases and article mappings that block deleting the vendor"
+          },
+          "search_match": {
+            "nullable": true,
+            "description": "List search only: why the row matches when the name does not explain it",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorSearchMatchDto"
+              }
+            ]
           },
           "supportedBrands": {
             "type": "array",
@@ -95701,7 +95805,8 @@
             "type": "string",
             "enum": [
               "GEWAEHRLEISTUNG_SALE",
-              "ESTIMATE_VERSION"
+              "ESTIMATE_VERSION",
+              "VEHICLE_NOTICE"
             ]
           },
           "subject_id": {
@@ -95733,6 +95838,44 @@
           "subject_type",
           "subject_id",
           "outcome"
+        ]
+      },
+      "RecordVehicleNoticeFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "follow_up_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead."
+          },
+          "notice_ids": {
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "Open campaigns or recalls of the same vehicle.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "outcome",
+          "notice_ids"
         ]
       },
       "OpenLoanerFeeDto": {
@@ -104023,6 +104166,13 @@
           "DISMISSED"
         ]
       },
+      "OpenVehicleNoticeContactFilter": {
+        "type": "string",
+        "enum": [
+          "NOT_CONTACTED",
+          "RESUBMISSION_DUE"
+        ]
+      },
       "VehicleNoticeStatus": {
         "type": "string",
         "enum": [
@@ -104254,6 +104404,16 @@
                 "$ref": "#/components/schemas/OpenVehicleNoticeOrderDto"
               }
             ]
+          },
+          "follow_up": {
+            "nullable": true,
+            "description": "Latest follow-up entry of this case; null without contact.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+              }
+            ]
           }
         },
         "required": [
@@ -104276,7 +104436,8 @@
           "updatedAt",
           "vehicle",
           "customer",
-          "open_order"
+          "open_order",
+          "follow_up"
         ]
       },
       "OpenVehicleNoticeActionDto": {

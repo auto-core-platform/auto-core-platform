@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   Dialog,
@@ -9,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { ContactSaveButton } from '@/components/follow-up/ContactSaveButton'
 import { NoConsentReasonField } from './NoConsentReasonField'
 import { PickerlContactHistory } from './PickerlContactHistory'
 import { PickerlFollowUpFields } from './PickerlFollowUpFields'
@@ -142,16 +142,6 @@ function contactChoiceFields(p: {
     no_consent_reason: p.needsConsentReason && p.noConsentReason ? p.noConsentReason : undefined,
     revoke_phone_consent: p.revokeConsent || undefined,
   }
-}
-
-function SaveButton({ pending, disabled }: { pending: boolean; disabled: boolean }) {
-  const { t } = useTranslation('common')
-  return (
-    <Button type="submit" className="max-sm:min-h-11" disabled={disabled}>
-      {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-      {pending ? t('documentSave.saving') : t('actions.save')}
-    </Button>
-  )
 }
 
 export function RecordPickerlContactDialog({
@@ -288,7 +278,7 @@ export function RecordPickerlContactDialog({
             >
               {t('common:actions.cancel')}
             </Button>
-            <SaveButton pending={recordMutation.isPending} disabled={!canSubmit} />
+            <ContactSaveButton pending={recordMutation.isPending} disabled={!canSubmit} />
           </DialogFooter>
         </form>
       </DialogContent>
