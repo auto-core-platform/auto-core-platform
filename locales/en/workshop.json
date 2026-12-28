@@ -4113,11 +4113,12 @@
       "default": "That did not work. Please try again."
     },
     "done": {
-      "title": "Appointment reserved",
+      "title": "Request received – not yet confirmed",
       "slot": "{{slot}} · {{type}}",
+      "plate": "Licence plate: {{plate}}",
       "pending": "The workshop confirms by email.",
-      "holdUntil": "Held until {{date}}.",
-      "thanks": "Thank you for booking with {{name}}."
+      "hearBy": "You will hear from us by {{date}}.",
+      "thanks": "Thank you for your request to {{name}}."
     }
   },
   "taskPackage": {

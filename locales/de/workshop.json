@@ -4113,11 +4113,12 @@
       "default": "Das hat nicht geklappt. Bitte erneut versuchen."
     },
     "done": {
-      "title": "Termin reserviert",
+      "title": "Anfrage erhalten – noch nicht bestätigt",
       "slot": "{{slot}} · {{type}}",
+      "plate": "Kennzeichen: {{plate}}",
       "pending": "Die Werkstatt bestätigt per E-Mail.",
-      "holdUntil": "Reserviert bis {{date}}.",
-      "thanks": "Danke für Ihre Buchung bei {{name}}."
+      "hearBy": "Sie hören bis {{date}} von uns.",
+      "thanks": "Danke für Ihre Anfrage bei {{name}}."
     }
   },
   "taskPackage": {
