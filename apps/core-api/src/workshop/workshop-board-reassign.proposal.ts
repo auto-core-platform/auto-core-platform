@@ -1,15 +1,21 @@
+import type { Appointment } from './workshop-board-reassign.leave.js';
+
 export interface ProposalOrder {
   orderId: string;
   /** Board day the order has to be worked on. */
   day: string;
   /** Open hours that move with the order. */
   hours: number;
+  appointment?: Appointment;
 }
 
 export interface ProposalCandidate {
   id: string;
   /** Free hours on a day; null when unknown, undefined when the mechanic cannot take work then. */
-  freeHoursOn: (day: string) => number | null | undefined;
+  freeHoursOn: (
+    day: string,
+    appointment?: Appointment,
+  ) => number | null | undefined;
 }
 
 interface Ranked {
@@ -25,14 +31,14 @@ function ranksBefore(next: Ranked, best: Ranked | null): boolean {
 
 /** `room` of an unknown schedule ranks last; absent candidates are skipped. */
 function pickCandidate(
-  day: string,
+  { day, appointment }: ProposalOrder,
   candidates: ProposalCandidate[],
   taken: Map<string, number>,
   count: Map<string, number>,
 ): Ranked | null {
   let best: Ranked | null = null;
   for (const candidate of candidates) {
-    const free = candidate.freeHoursOn(day);
+    const free = candidate.freeHoursOn(day, appointment);
     if (free === undefined) continue;
     const room =
       free === null
@@ -60,7 +66,7 @@ export function proposeReassignment(
   const count = new Map<string, number>();
   const proposal = new Map<string, string | null>();
   for (const order of [...orders].sort((a, b) => b.hours - a.hours)) {
-    const best = pickCandidate(order.day, candidates, taken, count);
+    const best = pickCandidate(order, candidates, taken, count);
     proposal.set(order.orderId, best?.id ?? null);
     if (!best) continue;
     const key = `${best.id}:${order.day}`;

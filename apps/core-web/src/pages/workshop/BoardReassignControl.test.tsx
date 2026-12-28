@@ -42,8 +42,18 @@ function givenPreview(state: { data?: workshopApi.ReassignBoardPreview; isError?
   vi.mocked(workshopApi.useBoardReassignPreview).mockReturnValue({ isError: false, refetch, ...state } as never)
 }
 
-function givenMutation(error: unknown = null) {
-  vi.mocked(workshopApi.useReassignBoard).mockReturnValue({ mutateAsync, isPending: false, error } as never)
+function givenMutation() {
+  vi.mocked(workshopApi.useReassignBoard).mockReturnValue({ mutateAsync, isPending: false } as never)
+}
+
+/** The error the client gets for this response body. */
+const serverError = (body: Record<string, string>, status: number) =>
+  parseHttpError(new Response(JSON.stringify(body), { status }))
+
+async function submitAll() {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: '2 umverteilen' }))
+  })
 }
 
 const openDialog = () => fireEvent.click(screen.getByRole('button', { name: '3 Aufträge umverteilen' }))
@@ -141,25 +151,46 @@ describe('BoardReassignControl (AUT-3753)', () => {
     expect(toast.success).toHaveBeenLastCalledWith('Umverteilung rückgängig')
   })
 
-  it('names the failing row and says that nothing was saved', async () => {
-    const body = { code: 'WORKSHOP_BOARD_ORDER_NOT_FOUND', orderId: '2', orderNumber: 'WO-2' }
-    givenMutation(await parseHttpError(new Response(JSON.stringify(body), { status: 404 })))
-    render(<BoardReassignControl mechanicId="max" />)
+  it('names the failing row although the server sends no number for a vanished order', async () => {
+    mutateAsync.mockRejectedValue(await serverError({ code: 'WORKSHOP_BOARD_ORDER_NOT_FOUND', orderId: '2' }, 404))
+    const view = render(<BoardReassignControl mechanicId="max" />)
     openDialog()
+    await submitAll()
+    // The reloaded list no longer holds the order.
+    givenPreview({ data: { ...preview, orders: [preview.orders[0]!, preview.orders[2]!] } })
+    view.rerender(<BoardReassignControl mechanicId="max" />)
 
     const alert = screen.getByRole('alert').textContent ?? ''
     const reason = errorsDe.codes.WORKSHOP_BOARD_ORDER_NOT_FOUND.replace('{{orderNumber}}', 'WO-2')
     expect(alert).toBe(`${reason} Nichts gespeichert.`)
-    expect(screen.getAllByTestId('board-reassign-row')[1].className).toContain('border-destructive')
+    expect(alert).not.toContain('{{')
   })
 
-  it('prefixes the order number to a reason that does not name it', async () => {
-    const body = { code: 'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED', orderId: '1', orderNumber: 'WO-1' }
-    givenMutation(await parseHttpError(new Response(JSON.stringify(body), { status: 404 })))
+  it('marks the failing row and prefixes its number to a reason without one', async () => {
+    const body = { code: 'WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED', orderId: '2', orderNumber: 'WO-2' }
+    mutateAsync.mockRejectedValue(await serverError(body, 409))
     render(<BoardReassignControl mechanicId="max" />)
     openDialog()
+    await submitAll()
 
-    expect(screen.getByRole('alert').textContent).toContain(`WO-1: ${errorsDe.codes.WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED}`)
+    expect(screen.getByRole('alert').textContent).toContain(
+      `WO-2: ${errorsDe.codes.WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED}`,
+    )
+    expect(screen.getAllByTestId('board-reassign-row')[1]!.className).toContain('border-destructive')
+  })
+
+  it('names a vanished order when the undo fails', async () => {
+    render(<BoardReassignControl mechanicId="max" />)
+    openDialog()
+    await submitAll()
+    const options = vi.mocked(toast.success).mock.calls[0]![1] as unknown as { action: { onClick: () => void } }
+    mutateAsync.mockRejectedValue(await serverError({ code: 'WORKSHOP_BOARD_ORDER_NOT_FOUND', orderId: '1' }, 404))
+
+    await act(async () => options.action.onClick())
+
+    expect(toast.error).toHaveBeenCalledWith(
+      errorsDe.codes.WORKSHOP_BOARD_ORDER_NOT_FOUND.replace('{{orderNumber}}', 'WO-1'),
+    )
   })
 
   it('explains the disabled confirm button when no row has a mechanic', () => {

@@ -37,20 +37,22 @@ export function reverseReassignMoves(moves: ReassignBoardMove[]): ReassignBoardM
 
 type RowError = { orderId?: string; orderNumber?: string }
 
-/** The failing row the server names in its error body. */
-function rowErrorOf(error: unknown): RowError | undefined {
-  return (error as { data?: RowError } | null)?.data
-}
+export type ReassignFailure = { orderId: string | null; message: string }
 
-export function failedReassignOrderId(error: unknown): string | null {
-  return rowErrorOf(error)?.orderId ?? null
-}
-
-/** "WO-1: reason" for a failing row, the plain reason otherwise. */
-export function reassignErrorMessage(t: TFunction<'workshop'>, error: unknown): string {
-  const orderNumber = rowErrorOf(error)?.orderNumber
+/**
+ * "WO-1: reason" for a failing row, the plain reason otherwise. The server cannot name an order it no longer
+ * finds, so the number comes from the list the user submitted (`orderNumbers`, order id → number).
+ */
+export function reassignFailure(
+  t: TFunction<'workshop'>,
+  error: unknown,
+  orderNumbers: ReadonlyMap<string, string>,
+): ReassignFailure {
+  const row = (error as { data?: RowError } | null)?.data
+  const orderId = row?.orderId ?? null
+  const orderNumber = row?.orderNumber ?? orderNumbers.get(orderId ?? '')
   const message = getErrorMessage(error, t('board.assignError'), { orderNumber })
   // Some texts name the order themselves.
-  if (!orderNumber || message.includes(orderNumber)) return message
-  return t('board.bulkReassign.rowError', { orderNumber, message })
+  if (!orderNumber || message.includes(orderNumber)) return { orderId, message }
+  return { orderId, message: t('board.bulkReassign.rowError', { orderNumber, message }) }
 }

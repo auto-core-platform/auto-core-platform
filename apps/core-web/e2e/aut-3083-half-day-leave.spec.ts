@@ -265,9 +265,6 @@ test.describe('AUT-3083: Half-day leave in planner, capacity and board', () => {
       }),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) => route.fulfill({ json: { data: [] } }))
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/reassign'), (route) =>
-      route.fulfill({ json: { mechanicName: 'Lukas Hofer', leaveUntil: '2026-12-21', orders: [], candidates: [] } }),
-    )
 
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
 

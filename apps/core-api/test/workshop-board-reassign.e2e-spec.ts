@@ -55,7 +55,12 @@ describe('Workshop Board Reassign (e2e)', () => {
     return created.id;
   };
 
-  const bookLeave = (employeeId: string, from: number, to: number) =>
+  const bookLeave = (
+    employeeId: string,
+    from: number,
+    to: number,
+    dayPart: 'FULL' | 'MORNING' = 'FULL',
+  ) =>
     prisma.leaveRequest.create({
       data: {
         tenant_id: tenantId,
@@ -64,6 +69,7 @@ describe('Workshop Board Reassign (e2e)', () => {
         end_on: inDays(to),
         status: 'BOOKED',
         leave_type: 'SICK',
+        day_part: dayPart,
         minutes_charged: 0,
       },
     });
@@ -287,6 +293,24 @@ describe('Workshop Board Reassign (e2e)', () => {
 
   it('refuses the preview for a mechanic without booked absence', async () => {
     const { body } = await preview(presentId).expect(422);
+    expect(body.code).toBe('WORKSHOP_BOARD_MECHANIC_NOT_ABSENT');
+  });
+
+  it('offers no bulk handover on a half-day absence with an afternoon appointment', async () => {
+    const halfDayId = await employee('Half Day Mechanic', siteId);
+    await bookLeave(halfDayId, 0, 0, 'MORNING');
+    const order = await createOrder({ startsInDays: 0, mechanic: halfDayId });
+    const afternoon = new Date(today.getTime() + 13 * 3_600_000);
+    await prisma.workshopOrder.update({
+      where: { id: order.id, tenant_id: tenantId },
+      data: {
+        scheduled_start_at: afternoon,
+        scheduled_end_at: new Date(afternoon.getTime() + 3_600_000),
+      },
+    });
+
+    const { body } = await preview(halfDayId).expect(422);
+
     expect(body.code).toBe('WORKSHOP_BOARD_MECHANIC_NOT_ABSENT');
   });
 

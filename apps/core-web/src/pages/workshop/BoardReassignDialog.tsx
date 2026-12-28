@@ -14,10 +14,10 @@ import { cn } from '@/lib/utils'
 import {
   buildReassignMoves,
   chosenMechanicId,
-  failedReassignOrderId,
-  reassignErrorMessage,
+  reassignFailure,
   reverseReassignMoves,
   type ReassignChoices,
+  type ReassignFailure,
 } from './board-reassign'
 
 type Order = ReassignBoardPreview['orders'][number]
@@ -79,27 +79,29 @@ function ReassignRow({
 }
 
 /** Saves all moves at once and offers one undo for all of them. */
-function useReassignSubmit(onSaved: () => void) {
+function useReassignSubmit(orders: Order[], onSaved: () => void) {
   const { t } = useTranslation('workshop')
-  const { mutateAsync, isPending, error } = useReassignBoard()
-
-  const undo = (moves: ReassignBoardMove[]) => {
-    mutateAsync(reverseReassignMoves(moves))
-      .then(() => toast.success(t('board.bulkReassign.undone')))
-      .catch((undoError: unknown) => toast.error(reassignErrorMessage(t, undoError)))
-  }
+  const { mutateAsync, isPending } = useReassignBoard()
+  // Kept as text: the list reloads after a failure and may no longer hold the failing order.
+  const [failure, setFailure] = React.useState<ReassignFailure | null>(null)
 
   const submit = (moves: ReassignBoardMove[]) => {
+    const orderNumbers = new Map(orders.map((order) => [order.orderId, order.orderNumber]))
+    const undo = () => {
+      mutateAsync(reverseReassignMoves(moves))
+        .then(() => toast.success(t('board.bulkReassign.undone')))
+        .catch((error: unknown) => toast.error(reassignFailure(t, error, orderNumbers).message))
+    }
+    setFailure(null)
     mutateAsync(moves)
       .then(() => {
         onSaved()
-        toastSuccessWithUndo(t('board.bulkReassign.done', { count: moves.length }), t('board.undoMove'), () => undo(moves))
+        toastSuccessWithUndo(t('board.bulkReassign.done', { count: moves.length }), t('board.undoMove'), undo)
       })
-      // Shown in the dialog from the mutation state.
-      .catch(() => undefined)
+      .catch((error: unknown) => setFailure(reassignFailure(t, error, orderNumbers)))
   }
 
-  return { submit, isPending, error }
+  return { submit, isPending, failure }
 }
 
 export function BoardReassignDialog({
@@ -113,11 +115,10 @@ export function BoardReassignDialog({
 }) {
   const { t } = useTranslation('workshop')
   const [choices, setChoices] = React.useState<ReassignChoices>({})
-  const { submit, isPending, error } = useReassignSubmit(onClose)
+  const { submit, isPending, failure } = useReassignSubmit(preview.orders, onClose)
   const reasonId = React.useId()
   const moves = buildReassignMoves(preview, mechanicId, choices)
   const reason = moves.length === 0 ? t('board.bulkReassign.noneChosen') : null
-  const failedOrderId = failedReassignOrderId(error)
 
   return (
     <TitledDialog open onClose={onClose} title={t('board.bulkReassign.title', { name: preview.mechanicName })}>
@@ -133,14 +134,14 @@ export function BoardReassignDialog({
               order={order}
               candidates={preview.candidates}
               value={chosenMechanicId(order, choices)}
-              failed={order.orderId === failedOrderId}
+              failed={order.orderId === failure?.orderId}
               onChange={(value) => setChoices((current) => ({ ...current, [order.orderId]: value }))}
             />
           ))}
         </ul>
-        {error && (
+        {failure && (
           <p role="alert" className="text-sm text-destructive">
-            {reassignErrorMessage(t, error)} {t('board.bulkReassign.nothingSaved')}
+            {failure.message} {t('board.bulkReassign.nothingSaved')}
           </p>
         )}
         <DialogFooter className="gap-2">

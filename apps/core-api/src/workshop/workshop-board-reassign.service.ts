@@ -5,7 +5,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { LeaveRequestStatus, type Prisma } from '@prisma/client';
+import { LeaveDayPart, LeaveRequestStatus, type Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { PLANNABLE_WHERE } from '../employee/employee-plannable.js';
@@ -22,13 +22,23 @@ import {
   BoardPresenceStatus,
   canReadBoardAttendance,
   loadBoardPresence,
+  type BoardPresence,
 } from './workshop-board-presence.helpers.js';
+import {
+  appointmentInLeave,
+  isHalfDay,
+  leavePartOn,
+} from './workshop-board-reassign.leave.js';
 import {
   proposeReassignment,
   type ProposalCandidate,
 } from './workshop-board-reassign.proposal.js';
 import { applyReassignMoves } from './workshop-board-reassign.write.js';
-import { boardActiveScope, endOfBoardDayUtc } from './workshop-board-scope.js';
+import {
+  BOARD_TIME_ZONE,
+  boardActiveScope,
+  endOfBoardDayUtc,
+} from './workshop-board-scope.js';
 import { loadBoardWeek } from './workshop-board-week.js';
 import { plannedLaborHoursOnDay } from './workshop-capacity.helpers.js';
 import { applyShare, loadProductiveShares } from './workshop-capacity.share.js';
@@ -64,21 +74,16 @@ type ReassignOrder = Prisma.WorkshopOrderGetPayload<{
   select: typeof ORDER_SELECT;
 }>;
 
-interface BoardLeave {
-  employee_id: string;
-  start_on: Date;
-  end_on: Date;
-}
-
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
-function isOnLeave(leaves: BoardLeave[], employeeId: string, day: string) {
-  return leaves.some(
-    (leave) =>
-      leave.employee_id === employeeId &&
-      isoDay(leave.start_on) <= day &&
-      isoDay(leave.end_on) >= day,
-  );
+/** Without clock data a half-day absence does not tell which half the colleague is away now. */
+function isPresent(
+  presence: BoardPresence | undefined,
+  readsAttendance: boolean,
+): boolean {
+  if (!presence) return false;
+  if (!readsAttendance && isHalfDay(presence.leaveDayPart)) return true;
+  return !ABSENT_STATUSES.includes(presence.presenceStatus);
 }
 
 /** Bulk handover of an absent mechanic's orders (AUT-3753). */
@@ -111,7 +116,12 @@ export class WorkshopBoardReassignService {
         start_on: { lte: to ?? from },
         end_on: { gte: from },
       },
-      select: { employee_id: true, start_on: true, end_on: true },
+      select: {
+        employee_id: true,
+        start_on: true,
+        end_on: true,
+        day_part: true,
+      },
     });
   }
 
@@ -135,10 +145,11 @@ export class WorkshopBoardReassignService {
       });
     }
     const absence = await this.bookedLeave(tenantId, [mechanicId], boardDay);
-    if (absence.length === 0) {
+    // On a half day the mechanic is there for the rest of it: nothing to hand over in bulk.
+    if (leavePartOn(absence, mechanicId, day) !== LeaveDayPart.FULL) {
       throw new UnprocessableEntityException({
         code: WORKSHOP_BOARD_ERROR_CODES.MECHANIC_NOT_ABSENT,
-        message: 'The mechanic has no booked absence on this day.',
+        message: 'The mechanic has no full-day absence on this day.',
       });
     }
     const leaveUntil = absence.map((leave) => isoDay(leave.end_on)).sort();
@@ -158,13 +169,14 @@ export class WorkshopBoardReassignService {
     const own = openOrders.filter((order) => order.mechanic_id === mechanicId);
     const orderDay = (order: ReassignOrder) => {
       const start = order.scheduled_start_at;
-      const startDay = start ? formatLocalDate(start, 'Europe/Vienna') : day;
+      const startDay = start ? formatLocalDate(start, BOARD_TIME_ZONE) : day;
       return startDay > day ? startDay : day;
     };
     const listed = own.map((order) => ({
       order,
       orderId: order.id,
       day: orderDay(order),
+      appointment: order,
       // Only tasks without an own mechanic follow the order.
       hours: hoursOf(order, orderDay(order))
         .filter((share) => share.mechanicId === null)
@@ -280,24 +292,22 @@ export class WorkshopBoardReassignService {
       worksAtSite(employee.workSchedules, siteId),
     );
     const ids = atSite.map((employee) => employee.id);
+    // Same gate as the board header: clock events are HR data and describe the present only.
+    const readsAttendance =
+      canReadBoardAttendance(this.tenantContext.getAuthenticatedUser()?.role) &&
+      boardDay.getTime() === siteToday.getTime();
     const [presence, leaves, shareOf] = await Promise.all([
-      loadBoardPresence(
-        this.prisma,
-        tenantId,
-        ids,
-        boardDay,
-        // Same gate as the board header: clock events are HR data and describe the present only.
-        canReadBoardAttendance(
-          this.tenantContext.getAuthenticatedUser()?.role,
-        ) && boardDay.getTime() === siteToday.getTime(),
-      ),
+      loadBoardPresence(this.prisma, tenantId, ids, boardDay, readsAttendance),
       this.bookedLeave(tenantId, ids, boardDay, input.lastDay),
       loadProductiveShares(this.prisma, tenantId),
     ]);
 
     return atSite.map((employee) => {
-      const status = presence.get(employee.id)?.presenceStatus;
-      const freeHoursOn: ProposalCandidate['freeHoursOn'] = (day) => {
+      const freeHoursOn: ProposalCandidate['freeHoursOn'] = (
+        day,
+        appointment,
+      ) => {
+        const leavePart = leavePartOn(leaves, employee.id, day);
         const target = applyShare(
           targetHoursForDay(
             employee.workSchedules,
@@ -305,10 +315,11 @@ export class WorkshopBoardReassignService {
           ),
           shareOf(employee, day),
         );
-        // On leave or not working that day: cannot take the order.
-        if (isOnLeave(leaves, employee.id, day) || target === 0) {
-          return undefined;
-        }
+        // Away (all day, or at the appointment) or not working that day: cannot take the order.
+        const away =
+          leavePart === LeaveDayPart.FULL ||
+          (appointment && appointmentInLeave(leavePart, appointment, day));
+        if (away || target === 0) return undefined;
         if (target === null) return null;
         const load = openOrders
           .flatMap((order) =>
@@ -318,12 +329,14 @@ export class WorkshopBoardReassignService {
             ),
           )
           .reduce((sum, share) => sum + share.hours, 0);
-        return Math.round((target - load) * 100) / 100;
+        // A half day offers half the hours, as in the capacity view.
+        const offered = isHalfDay(leavePart) ? target / 2 : target;
+        return Math.round((offered - load) * 100) / 100;
       };
       return {
         id: employee.id,
         name: employee.name,
-        present: status !== undefined && !ABSENT_STATUSES.includes(status),
+        present: isPresent(presence.get(employee.id), readsAttendance),
         freeHoursOn,
       };
     });
