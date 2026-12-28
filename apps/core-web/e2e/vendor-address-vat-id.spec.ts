@@ -142,10 +142,12 @@ test.describe('Vendor ordering and delivery card (AUT-3723)', () => {
       card.getByRole('button', { name: O.add.PICKUP }),
       card.getByRole('button', { name: O.save }),
     ]) {
-      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await control.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     }
-    const box = (await card.boundingBox())!
-    expect(box.x + box.width).toBeLessThanOrEqual(375)
+    await expect.poll(async () => {
+      const box = await card.boundingBox()
+      return box ? Math.round(box.x + box.width) : Infinity
+    }).toBeLessThanOrEqual(375)
     await shot(page, testInfo, 'vendor-ordering-card-de-375')
     expect(errors.consoleErrors).toEqual([])
     expect(apiFailures).toEqual([])
