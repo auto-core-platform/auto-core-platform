@@ -22,6 +22,7 @@ export function RevokedDecisions({ approvals }: { approvals: WorkshopEstimateVer
               recorded_by_name: null,
               recorded_at: approval.decided_at,
               customer_name: null,
+              without_send: false,
               decline_reason: null,
               decline_comment: null,
             })}

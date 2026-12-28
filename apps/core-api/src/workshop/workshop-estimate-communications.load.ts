@@ -210,6 +210,7 @@ export async function loadWorkshopOrderCommunications(
             decision: true,
             decided_at: true,
             typed_full_name: true,
+            without_send: true,
             revoked_at: true,
             revoked_by_user: {
               select: { firstName: true, lastName: true },

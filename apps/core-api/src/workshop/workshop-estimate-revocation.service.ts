@@ -22,6 +22,11 @@ import type { RevokeWorkshopEstimateDecisionDto } from './dto/revoke-workshop-es
 import type { WorkshopEstimateVersionDetailDto } from './dto/workshop-estimate-response.dto.js';
 import { lockWorkshopOrderForUpdate } from './workshop-check-in-lock.helpers.js';
 import {
+  restorePayerApprovalInTx,
+  type PayerBefore,
+} from './workshop-estimate-phone-payer.js';
+import { createEstimateRevisionInTx } from './workshop-estimate-revision.command.js';
+import {
   resolveActorUserId,
   resolveEstimateScope,
   type EstimateScope,
@@ -50,7 +55,8 @@ function decisionChanged(): ConflictException {
 
 /**
  * AUT-3892: staff withdraw a recorded decision until the order is completed. One transaction marks the evidence row
- * as revoked, puts the version back to SENT and writes the audit row. Nothing is sent to the customer.
+ * as revoked, puts the version back to SENT and writes the audit row. Nothing is sent to the customer. A phone
+ * approval of a never sent version (AUT-4737) opens a new draft instead and restores the payer approval.
  */
 @Injectable()
 export class WorkshopEstimateRevocationService {
@@ -96,7 +102,7 @@ export class WorkshopEstimateRevocationService {
     actorUserId: string,
   ): Promise<void> {
     const { tenantId } = scope;
-    const { validUntil } = await this.assertVersionChangeable(
+    const { validUntil, orderId } = await this.assertVersionChangeable(
       tx,
       scope,
       versionId,
@@ -107,7 +113,13 @@ export class WorkshopEstimateRevocationService {
         workshop_estimate_version_id: versionId,
         revoked_at: null,
       },
-      select: { id: true, channel: true, decision: true },
+      select: {
+        id: true,
+        channel: true,
+        decision: true,
+        without_send: true,
+        payer_before: true,
+      },
     });
     if (!approval || approval.id !== dto.approval_id) {
       throw decisionChanged();
@@ -135,12 +147,20 @@ export class WorkshopEstimateRevocationService {
           ],
         },
       },
-      // No expiry while it waits again: a version past its validity would turn EXPIRED at once and
-      // could never take the corrected decision. The customer link keeps its own end (`expires_at`).
-      data: { status: WorkshopEstimateStatus.SENT, valid_until: null },
+      // A never sent version (AUT-4737) must not wait as sent: it is replaced by a new draft below.
+      // Otherwise no expiry while it waits again: a version past its validity would turn EXPIRED at once
+      // and could never take the corrected decision. The customer link keeps its own end (`expires_at`).
+      data: approval.without_send
+        ? { status: WorkshopEstimateStatus.SUPERSEDED }
+        : { status: WorkshopEstimateStatus.SENT, valid_until: null },
     });
     if (revoked.count !== 1 || reopened.count !== 1) {
       throw decisionChanged();
+    }
+    if (approval.without_send) {
+      await createEstimateRevisionInTx(tx, scope, orderId);
+      const before = approval.payer_before as PayerBefore | null;
+      if (before) await restorePayerApprovalInTx(tx, scope, orderId, before);
     }
     // A used link would otherwise show the next decision as the customer's own answer.
     await tx.workshopEstimateApprovalToken.updateMany({
@@ -181,7 +201,7 @@ export class WorkshopEstimateRevocationService {
     tx: Prisma.TransactionClient,
     scope: EstimateScope,
     versionId: string,
-  ): Promise<{ validUntil: Date | null }> {
+  ): Promise<{ validUntil: Date | null; orderId: string }> {
     const version = await tx.workshopEstimateVersion.findFirst({
       where: {
         id: versionId,
@@ -218,7 +238,7 @@ export class WorkshopEstimateRevocationService {
           'There is a newer version of this estimate. Only its decision can be changed.',
       });
     }
-    return { validUntil: current.valid_until };
+    return { validUntil: current.valid_until, orderId };
   }
 }
 

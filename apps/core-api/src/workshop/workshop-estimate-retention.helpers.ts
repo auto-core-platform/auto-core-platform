@@ -21,9 +21,9 @@ export function retainUntilAtSend(sentAt: Date): Date {
 }
 
 /**
- * When the linked order is invoiced, sent versions move to the longer period.
- * Only ever extends: a later date already stored is kept. Returns the number of
- * rows changed. Drafts have no document yet and are never touched.
+ * When the linked order is invoiced, frozen versions move to the longer period: the sent ones, and those approved
+ * without ever being sent (AUT-4737), whose document date is `valid_from`. Only ever extends: a later date already
+ * stored is kept. Returns the number of rows changed. Drafts have no document yet and are never touched.
  */
 export async function extendEstimateRetentionForInvoicedOrder(
   tx: Prisma.TransactionClient,
@@ -41,14 +41,14 @@ export async function extendEstimateRetentionForInvoicedOrder(
     return 0;
   }
 
-  const sentVersions = await tx.workshopEstimateVersion.findMany({
+  const frozenVersions = await tx.workshopEstimateVersion.findMany({
     where: {
       tenant_id: tenantId,
       estimate_id: estimate.id,
       status: { not: WorkshopEstimateStatus.DRAFT },
-      sent_at: { not: null },
+      OR: [{ sent_at: { not: null } }, { valid_from: { not: null } }],
     },
-    select: { sent_at: true },
+    select: { id: true, sent_at: true, valid_from: true },
   });
 
   // Converted to an invoice: the estimate is kept like a booking voucher of the seller's country.
@@ -56,21 +56,22 @@ export async function extendEstimateRetentionForInvoicedOrder(
     'BOOKING_VOUCHER',
     estimate.site.legal_entity.country_iso,
   );
-  const documentYears = new Set(
-    sentVersions.map((version) => calendarYearInVienna(version.sent_at!)),
-  );
+  const idsByDocumentYear = new Map<number, string[]>();
+  for (const version of frozenVersions) {
+    const year = calendarYearInVienna((version.sent_at ?? version.valid_from)!);
+    idsByDocumentYear.set(year, [
+      ...(idsByDocumentYear.get(year) ?? []),
+      version.id,
+    ]);
+  }
   const results = await Promise.all(
-    [...documentYears].map((documentYear) => {
+    [...idsByDocumentYear].map(([documentYear, ids]) => {
       const target = endOfDecemberRetention(documentYear, years);
       return tx.workshopEstimateVersion.updateMany({
         where: {
           tenant_id: tenantId,
           estimate_id: estimate.id,
-          status: { not: WorkshopEstimateStatus.DRAFT },
-          sent_at: {
-            gte: new Date(`${documentYear}-01-01T00:00:00.000+01:00`),
-            lte: endOfDecemberRetention(documentYear, 0),
-          },
+          id: { in: ids },
           OR: [{ retain_until: null }, { retain_until: { lt: target } }],
         },
         data: { retain_until: target },

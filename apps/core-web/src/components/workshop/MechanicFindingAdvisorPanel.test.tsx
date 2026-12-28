@@ -1,11 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { WorkshopTask } from '@/api/types'
 import { changeUiLanguage } from '@/lib/i18n'
 import { MechanicFindingAdvisorPanel } from './MechanicFindingAdvisorPanel'
 
 const fetchWithAuth = vi.hoisted(() => vi.fn())
 vi.mock('@/api/client', () => ({ fetchWithAuth }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 
 beforeEach(async () => {
   await changeUiLanguage('de')
@@ -32,11 +37,11 @@ const finding = (lines: unknown[]) => ({
   created_at: '2026-08-27T10:00:00.000Z',
 })
 
-function renderPanel() {
+function renderPanel(tasks?: WorkshopTask[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <MechanicFindingAdvisorPanel orderId='order-1' />
+      <MechanicFindingAdvisorPanel orderId='order-1' tasks={tasks} />
     </QueryClientProvider>,
   )
 }
@@ -65,6 +70,22 @@ describe('MechanicFindingAdvisorPanel', () => {
 
     expect(await screen.findByText('Bremsscheibe verschlissen')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'image/jpeg öffnen' })).toHaveAttribute('href', 'https://storage.test/m1.jpg')
+  })
+
+  it('keeps a declined finding on the order without offering its lines for adoption', async () => {
+    const task = { id: 'task-1', title: 'Radlager', status: 'IN_PROGRESS', lineItems: [], lineItemsVersion: 1 } as unknown as WorkshopTask
+    const serve = (status: string) =>
+      fetchWithAuth.mockResolvedValue({ ok: true, json: async () => ({ data: [{ ...finding(LINES), status }] }) })
+    // The same finding when accepted offers the adoption, so the absence below means something.
+    serve('APPROVED')
+    renderPanel([task])
+    expect(await screen.findByRole('button', { name: /übernehmen/i })).toBeInTheDocument()
+    cleanup()
+
+    serve('REJECTED')
+    renderPanel([task])
+    expect(await screen.findByText('Radlager hinten links hat Spiel')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /übernehmen/i })).not.toBeInTheDocument()
   })
 
   it('leaves open findings to the banner at the top of the order', async () => {

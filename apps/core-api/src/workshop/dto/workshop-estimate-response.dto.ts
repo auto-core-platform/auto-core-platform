@@ -131,6 +131,12 @@ export class WorkshopEstimateApprovalDto {
   customer_name!: string | null;
 
   @ApiProperty({
+    description:
+      'Agreed by phone or in person on a version that was never sent (AUT-4737).',
+  })
+  without_send!: boolean;
+
+  @ApiProperty({
     enum: EstimateDeclineReason,
     enumName: 'EstimateDeclineReason',
     nullable: true,

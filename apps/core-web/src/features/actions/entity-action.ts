@@ -209,6 +209,7 @@ export const ENTITY_ACTION_IDS = {
   workshopFindingAdoptLines: 'workshopFinding.adoptLines',
   workshopFindingAccept: 'workshopFinding.accept',
   workshopFindingReject: 'workshopFinding.reject',
+  workshopFindingPhone: 'workshopFinding.phoneAnswer',
   agentProposalClearSelection: 'agentProposal.clearSelection',
   agentProposalSwitchSite: 'agentProposal.switchSite',
   agentSupervisionMarkSeen: 'agentSupervision.markSeen',
