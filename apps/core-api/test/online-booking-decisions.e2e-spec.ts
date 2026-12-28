@@ -1979,14 +1979,19 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   it('AUT-3816: WHEN the requester is the order customer THEN the list says so and attach needs no confirmation', async () => {
     const plate = `I${randomUUID().slice(0, 6).toUpperCase()}`;
     const order = await liveOrderFor(plate);
+    // Unique: a same name would make other requests of this suite candidates (AUT-3780).
+    const lastName = `Beispiel${randomUUID().slice(0, 8)}`;
     await prisma.customer.updateMany({
       where: { id: order.customer_id ?? '', tenant_id: tenantId },
-      data: { first_name: 'Erika', last_name: 'Beispiel' },
+      data: { first_name: 'Nora', last_name: lastName },
     });
-    const { id } = await heldRequest({ plateNormalized: plate });
+    const { id } = await heldRequest({
+      plateNormalized: plate,
+      customerName: `Nora ${lastName}`,
+    });
 
     expect((await listedOpenOrders()).get(id)).toMatchObject({
-      customerName: 'Erika Beispiel',
+      customerName: `Nora ${lastName}`,
       requesterMatches: true,
     });
     await post(salesToken, `${id}/accept`, {
