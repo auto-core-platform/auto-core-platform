@@ -164,6 +164,19 @@ describe('WorkshopBoard status steps (AUT-3757)', () => {
     expect(dnd.draggable.size).toBe(0)
   })
 
+  it.each(['INTAKE', 'IN_PROGRESS'])('keeps the waiting reason on a draggable %s card', (status) => {
+    const waiting = boardOrder(
+      'waits',
+      status,
+      { kind: 'FINISH', taskId: 'task-1', blockedReason: null, openTaskCount: 1 },
+      { estimateState: 'PENDING' },
+    )
+    vi.mocked(workshopApi.useBoardActive).mockReturnValue({ data: { data: [waiting] }, isLoading: false } as never)
+    renderBoard('status')
+    expect(dnd.draggable).toContain('waits')
+    expect(screen.getByTestId('order-card-waiting-reason-waits')).toHaveTextContent('Grund: KVA ausstehend')
+  })
+
   it('greys the closed status columns with their reason while a card is dragged', () => {
     renderBoard('status')
     expect(screen.queryByTestId('board-column-blocked-reason')).toBeNull()
@@ -172,6 +185,11 @@ describe('WorkshopBoard status steps (AUT-3757)', () => {
     expect(screen.getByTestId('board-column-done')).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByTestId('board-column-intake')).toHaveTextContent('Kein Zurück')
     expect(screen.getByTestId('board-column-inProgress')).not.toHaveAttribute('aria-disabled')
+    // The grey must replace the lane background, else the stylesheet order decides and nothing changes.
+    expect(screen.getByTestId('board-column-done')).toHaveClass('bg-foreground/10')
+    expect(screen.getByTestId('board-column-done')).not.toHaveClass('bg-muted/50')
+    expect(screen.getByTestId('board-column-inProgress')).toHaveClass('bg-muted/50')
+    expect(screen.getByTestId('board-column-inProgress')).not.toHaveClass('bg-foreground/10')
   })
 
   it('runs the step when the card is dropped on its allowed column, and nothing on a closed one', async () => {

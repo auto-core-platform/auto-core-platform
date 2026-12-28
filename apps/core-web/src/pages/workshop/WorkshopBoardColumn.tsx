@@ -4,6 +4,7 @@ import { WorkshopOrderCard } from '@/components/workshop/WorkshopOrderCard'
 import type { BoardAssignmentTarget, BoardOrder } from '@/api/workshop'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Spinner } from '@/components/ui/spinner'
+import { cn } from '@/lib/utils'
 import { WorkshopBoardLoadMeter } from '@/components/workshop/WorkshopBoardLoadMeter'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
@@ -35,15 +36,14 @@ function columnBorderClassName(isReassign: boolean, isOver: boolean) {
 
 /** Lane classes: pinned unassigned lane, border by drag state, dimmed while the mechanic is on leave (AUT-1868). */
 function boardColumnClassName(state: { isUnassigned: boolean; isReassign: boolean; isOver: boolean; onLeave: boolean; isBlocked: boolean }) {
-  return [
+  // cn, not join: a later background has to replace the lane's own `bg-muted/50`.
+  return cn(
     workshopBoardColumnClassName,
     state.isUnassigned && workshopBoardUnassignedColumnClassName,
     columnBorderClassName(state.isReassign, state.isOver),
     state.onLeave && 'opacity-70',
-    state.isBlocked && 'border-dashed bg-muted',
-  ]
-    .filter(Boolean)
-    .join(' ')
+    state.isBlocked && 'border-dashed bg-foreground/10',
+  )
 }
 
 function shownOrderCount(orders: BoardOrder[], matchingIds: ReadonlySet<string> | null) {

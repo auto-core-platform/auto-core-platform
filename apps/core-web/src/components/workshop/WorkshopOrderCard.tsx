@@ -529,6 +529,7 @@ function DraggableWorkshopOrderCard({
   quickAssignTargets = [],
   assignmentHintKind = null,
   taskMechanicNames = [],
+  showWaitingReason,
   onQuickAssign,
   onQuickUnassign,
 }: Omit<WorkshopOrderCardProps, 'canAssign' | 'searchMatch'>) {
@@ -545,6 +546,7 @@ function DraggableWorkshopOrderCard({
       quickAssignTargets={quickAssignTargets}
       assignmentHintKind={assignmentHintKind}
       taskMechanicNames={taskMechanicNames}
+      showWaitingReason={showWaitingReason}
       onQuickAssign={onQuickAssign}
       onQuickUnassign={onQuickUnassign}
       setNodeRef={setNodeRef}
