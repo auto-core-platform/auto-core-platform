@@ -244,3 +244,41 @@ describe('workshop-capacity.occupancy (AUT-3824)', () => {
     });
   });
 });
+
+describe('workshop-capacity.occupancy blocking window (AUT-3845)', () => {
+  const planned = ['2026-10-12T06:00:00Z', '2026-10-12T14:00:00Z'] as const;
+  const blockOf = (day: ReturnType<typeof cells>[number]) => [
+    day.orders[0]?.blocksFrom,
+    day.orders[0]?.blocksUntil,
+  ];
+
+  it('reports the appointment end, not start plus labor hours', () => {
+    const [monday] = cells([order(planned[0], planned[1], '2')]);
+
+    expect(monday.orders[0]?.scheduledEndAt).toBe('2026-10-12T14:00:00.000Z');
+    expect(blockOf(monday)).toEqual([
+      '2026-10-12T06:00:00.000Z',
+      '2026-10-12T14:00:00.000Z',
+    ]);
+  });
+
+  it('blocks nothing once finished', () => {
+    const [monday] = cells([
+      order(planned[0], planned[1], '2', { status: 'COMPLETED' }),
+    ]);
+
+    expect(blockOf(monday)).toEqual([null, null]);
+  });
+
+  it('holds today until closing for a car that is overdue on the floor', () => {
+    const [, tuesday] = cells(
+      [order(planned[0], planned[1], '2', { status: 'IN_PROGRESS' })],
+      { today: '2026-10-13', now: new Date('2026-10-13T08:00:00Z') },
+    );
+
+    expect(blockOf(tuesday)).toEqual([
+      '2026-10-13T05:30:00.000Z',
+      '2026-10-13T15:00:00.000Z',
+    ]);
+  });
+});

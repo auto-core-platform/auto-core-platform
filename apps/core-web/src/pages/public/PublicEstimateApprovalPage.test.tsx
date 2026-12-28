@@ -14,6 +14,7 @@ vi.mock('@/api/public-estimate-approvals', async () => {
     submitPublicEstimateDecision: vi.fn(),
     askPublicEstimateQuestion: vi.fn(),
     fetchPublicEstimateContact: vi.fn(),
+    fetchPublicEstimatePdf: vi.fn(),
   }
 })
 
@@ -479,6 +480,67 @@ describe('fixed-price line on the public estimate (AUT-4352)', () => {
     })
     render(<PublicEstimateApprovalPage token='tok-1' />)
     expect(await screen.findByText(new RegExp(`\\(${label}\\)`))).toBeInTheDocument()
+  })
+})
+
+describe('PublicEstimateApprovalPage next steps after approval (AUT-3882)', () => {
+  const APPROVED = { decision: 'APPROVED' as const, decided_at: '2026-10-11T09:00:00.000Z' }
+  const WITH_PHONE: PublicEstimateView = { ...VIEW, seller: { ...VIEW.seller, phone: '+43 1 234 5678' } }
+
+  async function approve(view: PublicEstimateView) {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue(view)
+    asMock(publicApi.submitPublicEstimateDecision).mockResolvedValue(APPROVED)
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByRole('button', { name: APPROVE_LABEL })
+    tickAndName()
+    fireEvent.click(screen.getByRole('button', { name: APPROVE_LABEL }))
+    await screen.findByTestId('approved-next-steps')
+  }
+
+  it('shows the next step, the amount, the phone number and the PDF button', async () => {
+    await approve(WITH_PHONE)
+    expect(screen.getByText('Wir melden uns wegen des Termins.')).toBeTruthy()
+    expect(screen.getByTestId('approved-next-steps').textContent).toMatch(/Betrag:.*120,00/)
+    expect(screen.getByRole('link', { name: 'Anrufen: +43 1 234 5678' }).getAttribute('href')).toBe('tel:+4312345678')
+    expect(screen.getByRole('button', { name: 'PDF speichern' })).toBeTruthy()
+  })
+
+  it('leaves out the phone link when the workshop has no number', async () => {
+    await approve(VIEW)
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('downloads the PDF with the estimate number as its name', async () => {
+    asMock(publicApi.fetchPublicEstimatePdf).mockResolvedValue(new Blob(['%PDF']))
+    URL.createObjectURL = vi.fn().mockReturnValue('blob:pdf')
+    URL.revokeObjectURL = vi.fn()
+    const names: string[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download)
+    })
+    await approve(VIEW)
+    fireEvent.click(screen.getByRole('button', { name: 'PDF speichern' }))
+    await waitFor(() => expect(names).toEqual(['KV-2026-0001-v2.pdf']))
+    expect(asMock(publicApi.fetchPublicEstimatePdf)).toHaveBeenCalledWith('tok-1')
+    click.mockRestore()
+  })
+
+  it('says so when the PDF is not available', async () => {
+    asMock(publicApi.fetchPublicEstimatePdf).mockRejectedValue(new Error('404'))
+    await approve(VIEW)
+    fireEvent.click(screen.getByRole('button', { name: 'PDF speichern' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('PDF derzeit nicht verfügbar')
+  })
+
+  it('shows the same block when the link is opened again after approval, and none after a decline', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByTestId('approved-next-steps')
+    cleanup()
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: { ...APPROVED, decision: 'DECLINED' } })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByTestId('recorded-decision')
+    expect(screen.queryByTestId('approved-next-steps')).toBeNull()
   })
 })
 

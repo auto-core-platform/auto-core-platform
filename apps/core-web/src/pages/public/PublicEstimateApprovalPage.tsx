@@ -24,6 +24,7 @@ import {
 import type { PublicEstimateDecisionResult, PublicEstimateView, PublicTyreReportView } from '@/api/public-estimate-approvals'
 import { TyreReport, type TyreReportMeasurement } from '@/features/tyre-report/TyreReport'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
+import { EstimateApprovedNextSteps } from './EstimateApprovedNextSteps'
 
 const MAX_NAME_LENGTH = 120
 const MIN_NAME_LENGTH = 2
@@ -409,7 +410,7 @@ type PageState =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
   | { kind: 'view'; view: PublicEstimateView }
-  | { kind: 'decided'; result: PublicEstimateDecisionResult }
+  | { kind: 'decided'; result: PublicEstimateDecisionResult; view: PublicEstimateView }
 
 export interface PublicEstimateApprovalPageProps {
   token: string
@@ -496,15 +497,19 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
               <p className='text-sm text-slate-500'>{t('publicEstimateApproval.version', { version: state.view.document.version })}</p>
             </CardHeader>
             <CardContent className='space-y-5'>
-              <WorkshopCallButton phone={phone} />
+              {/* An approved estimate has its own call link in the next steps (AUT-3882). */}
+              {state.view.decision?.decision !== 'APPROVED' && <WorkshopCallButton phone={phone} />}
               {state.view.decision && <RecordedDecision decision={state.view.decision} />}
+              {state.view.decision?.decision === 'APPROVED' && (
+                <EstimateApprovedNextSteps token={token} view={state.view} />
+              )}
               <EstimateSummary token={token} view={state.view} />
               {!state.view.decision && (
                 <>
                   <DecisionForm
                     token={token}
                     paragraphs={state.view.legal.paragraphs}
-                    onDecided={(result) => setState({ kind: 'decided', result })}
+                    onDecided={(result) => setState({ kind: 'decided', result, view: state.view })}
                     onTerminalError={(message) => setState({ kind: 'error', message })}
                   />
                   <QuestionForm
@@ -532,7 +537,8 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
                   ? t('publicEstimateApproval.approvedAt', { date: formatDateTime(state.result.decided_at) })
                   : t('publicEstimateApproval.decidedAt', { date: formatDateTime(state.result.decided_at) })}
               </p>
-              <WorkshopCallButton phone={phone} />
+              {state.result.decision === 'APPROVED' && <EstimateApprovedNextSteps token={token} view={state.view} />}
+              {state.result.decision !== 'APPROVED' && <WorkshopCallButton phone={phone} />}
             </CardContent>
           </Card>
         )}

@@ -5908,6 +5908,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/estimate-approvals/{token}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the PDF of a decided estimate by its approval link
+         * @description Serves the archived PDF of the version the customer decided through this link.
+         */
+        get: operations["PublicEstimateApprovalController_readPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/holidays": {
         parameters: {
             query?: never;
@@ -25985,6 +26005,15 @@ export interface components {
             dayCount: number;
             /** Format: date-time */
             scheduledStartAt?: string | null;
+            /** Format: date-time */
+            scheduledEndAt: string | null;
+            /**
+             * Format: date-time
+             * @description From here until `blocksUntil` the booking check refuses other orders on this bay; null when the order blocks nothing (finished).
+             */
+            blocksFrom: string | null;
+            /** Format: date-time */
+            blocksUntil: string | null;
             /**
              * Format: date
              * @description Site-local planned day when this still-active order is shown on today because its planned day has passed (overdue or still on the floor).
@@ -28215,10 +28244,10 @@ export interface components {
             data: components["schemas"]["WorkshopEstimateResponseDto"][];
         };
         WorkshopOrderCommunicationDto: {
-            /** @description Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
+            /** @description Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "ESTIMATE_CONFIRMATION_EMAIL" | "ESTIMATE_CONFIRMATION_SKIPPED" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -28229,7 +28258,7 @@ export interface components {
             /** Format: date-time */
             occurred_at: string;
             /**
-             * @description Delivery state. Set for an estimate email only.
+             * @description Delivery state. Set for emails only.
              * @enum {string|null}
              */
             status: "QUEUED" | "SENT" | "FAILED" | "SUPPRESSED" | null;
@@ -39206,6 +39235,8 @@ export interface components {
             customerStatus: "MATCHED" | "CANDIDATES" | "NEW";
             /** @enum {string} */
             vehicleStatus: "KNOWN" | "OTHER_OWNER" | "NEW";
+            /** @description Holder of the requested plate when it is not the matched customer. */
+            plateHolderName: string | null;
             /** @description Live workshop order of the requested plate at this site, if any. */
             openOrder: components["schemas"]["BookingRequestOpenOrderDto"] | null;
         };
@@ -39233,6 +39264,7 @@ export interface components {
             plate: string | null;
             label: string | null;
             customerId: string | null;
+            ownerName: string | null;
         };
         BookingRequestMatchResponseDto: {
             /** @enum {string} */
@@ -51229,6 +51261,55 @@ export interface operations {
                 content?: never;
             };
             /** @description The link has expired or was used. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicEstimateApprovalController_readPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description The link is not valid, or the PDF is not ready yet. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The estimate has no decision yet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link has expired. */
             410: {
                 headers: {
                     [name: string]: unknown;

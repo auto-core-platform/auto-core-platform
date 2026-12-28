@@ -155,6 +155,11 @@ function build() {
   const estimateRealtime = {
     emitVersion: jest.fn().mockResolvedValue(undefined),
   };
+  const confirmations = {
+    queueInTx: jest.fn().mockResolvedValue('outbox-1'),
+    wakeUp: jest.fn().mockResolvedValue(undefined),
+  };
+  const pdfs = { getPdf: jest.fn().mockResolvedValue({ filename: 'kv.pdf' }) };
   const service = new PublicEstimateApprovalService(
     lookup as never,
     tenantContext as never,
@@ -167,9 +172,13 @@ function build() {
     estimateDecidedConsumerWakeUps as never,
     mediaStorage as never,
     estimateRealtime as never,
+    confirmations as never,
+    pdfs as never,
   );
   return {
     service,
+    confirmations,
+    pdfs,
     estimateRealtime,
     tx,
     prisma,
@@ -885,6 +894,64 @@ describe('PublicEstimateApprovalService on a closed order (AUT-3873)', () => {
   });
 });
 
+describe('PublicEstimateApprovalService confirmation and PDF (AUT-3882)', () => {
+  it('queues the confirmation in the decision transaction and wakes it after the commit', async () => {
+    const { service, confirmations, tx } = build();
+
+    await service.decide(TOKEN, approval(), REQUEST, NOW);
+
+    expect(confirmations.queueInTx).toHaveBeenCalledWith(tx, {
+      tenantId: 'tenant-1',
+      versionId: 'version-1',
+      approvalId: 'approval-1',
+      channel: 'LINK',
+      approvedAt: NOW,
+    });
+    expect(confirmations.wakeUp).toHaveBeenCalledWith('outbox-1', 'tenant-1');
+  });
+
+  it('queues no confirmation for a decline', async () => {
+    const { service, confirmations } = build();
+
+    await service.decide(
+      TOKEN,
+      approval({ decision: PublicEstimateDecision.DECLINE }),
+      REQUEST,
+      NOW,
+    );
+
+    expect(confirmations.queueInTx).not.toHaveBeenCalled();
+  });
+
+  it('serves the PDF of a version that was approved through the link', async () => {
+    const { service, pdfs, prisma, lookup } = build();
+    lookup.findByTokenHash.mockResolvedValue(tokenRow({ consumed_at: NOW }));
+    prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+      versionRow({ status: 'APPROVED' }),
+    );
+    prisma.workshopEstimateApproval.findFirst.mockResolvedValue({
+      decision: 'APPROVED',
+      decided_at: NOW,
+    });
+
+    await service.readPdf(TOKEN, NOW);
+
+    expect(pdfs.getPdf).toHaveBeenCalledWith(
+      { tenantId: 'tenant-1', siteId: 'site-1' },
+      'version-1',
+    );
+  });
+
+  it('refuses the PDF while the estimate has no decision', async () => {
+    const { service, pdfs } = build();
+
+    await expect(service.readPdf(TOKEN, NOW)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(pdfs.getPdf).not.toHaveBeenCalled();
+  });
+});
+
 describe('PublicEstimateApprovalService workshop contact (AUT-3887)', () => {
   it('adds the trimmed workshop phone to the estimate view', async () => {
     const { service } = build();
@@ -933,7 +1000,8 @@ describe('PublicEstimateApprovalService workshop contact (AUT-3887)', () => {
 });
 
 describe('PublicEstimateApprovalService.ask (AUT-3887)', () => {
-  function buildAsking({ asked = 0, sender = 'member-1' } = {}) {
+  function buildAsking(options: { asked?: number; sender?: string | null } = {}) {
+    const { asked = 0, sender = 'member-1' } = options;
     const built = build();
     const staffTask = {
       count: jest.fn().mockResolvedValue(asked),

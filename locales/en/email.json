@@ -17,7 +17,7 @@
     },
     "estimateApprovalConfirmed": {
       "subject": "Confirmation of your approval: estimate {{estimateNumber}}",
-      "thanks": "thank you for approving estimate {{estimateNumber}} on {{approvedAt}}.",
+      "thanks": "thank you for approving estimate {{estimateNumber}} (version {{version}}) for {{totalGross}} gross on {{approvedAt}}.",
       "confirm": "We hereby confirm your approval. {{contactSentence}}"
     },
     "orderReady": {

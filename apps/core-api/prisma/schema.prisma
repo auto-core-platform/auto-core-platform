@@ -8349,6 +8349,8 @@ enum NotificationEventType {
   ONLINE_BOOKING_OTP
   /// AUT-3803: "request received, not confirmed yet" to the customer once the code is verified.
   ONLINE_BOOKING_RECEIVED
+  /// AUT-3882: confirmation to the customer after an estimate approval.
+  CUSTOMER_ESTIMATE_APPROVAL_CONFIRMED
   /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
   WORKSHOP_PART_REQUESTED
   /// AUT-1682: stock transfer requested; in-app notice to the source site.

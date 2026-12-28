@@ -80,7 +80,9 @@ test.describe('Vendor payment terms on purchase bill (AUT-1537)', () => {
     const form = page.getByTestId('vendor-payment-terms-form')
     await expect(form).toBeVisible()
     await form.getByLabel(labels.skontoDays).fill('14')
-    await form.getByRole('button', { name: labels.save }).click()
+    const save = page.getByTestId('vendor-save-bar').getByRole('button', { name: deFinance.vendors.detail.saveBar.save })
+    await expect.poll(async () => (await save.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await save.click()
     await expect(form.getByRole('alert')).toHaveText(labels.errors.skontoPair)
     expect(puts).toHaveLength(0)
     await shot(page, testInfo, 'vendor-payment-terms-invalid-de-375')
@@ -88,7 +90,7 @@ test.describe('Vendor payment terms on purchase bill (AUT-1537)', () => {
     await form.getByLabel(labels.netDays).fill('30')
     await form.getByLabel(labels.skontoPercent).fill('2')
     const saved = page.waitForResponse((res) => res.request().method() === 'PUT' && res.url().includes(`/api/vendors/${VENDOR_ID}`))
-    await form.getByRole('button', { name: labels.save }).click()
+    await save.click()
     await saved
 
     expect(puts[0]).toMatchObject({ paymentTermDays: 30, skontoDays: 14, skontoPercent: 2 })
@@ -101,9 +103,6 @@ test.describe('Vendor payment terms on purchase bill (AUT-1537)', () => {
         return box ? box.x + box.width : 9999
       })
       .toBeLessThanOrEqual(375)
-    await expect
-      .poll(async () => (await form.getByRole('button').first().boundingBox())?.height ?? 0)
-      .toBeGreaterThanOrEqual(44)
     await shot(page, testInfo, 'vendor-payment-terms-saved-de-375')
     expect(errors.consoleErrors).toEqual([])
     expect(errors.failedResponses).toEqual([])

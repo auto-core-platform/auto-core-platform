@@ -102,7 +102,8 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
         tenant_id: tenantId,
         site_id: siteId,
         appointment_type_id: appointmentTypeId,
-        customer_name: 'Max Muster',
+        // Unique: a same name would be a candidate on accept (AUT-3780).
+        customer_name: `Max Muster ${id.slice(0, 8)}`,
         email,
         email_normalized: email.trim().toLowerCase(),
         plate,

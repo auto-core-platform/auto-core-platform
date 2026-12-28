@@ -34,6 +34,7 @@ export interface PublicEstimateView {
     country_iso: string
     vat_id: string | null
     tax_number: string | null
+    phone?: string | null
   }
   customer: {
     type: string
@@ -157,10 +158,10 @@ export function publicTyrePhotoUrl(token: string, position: PublicTyreWheelView[
   )
 }
 
-async function request<T>(token: string, init: RequestInit, path = ''): Promise<T> {
+async function send(url: RequestInfo | URL, init: RequestInit): Promise<Response> {
   let response: Response
   try {
-    response = await fetch(`${String(approvalUrl(token))}${path}`, { ...NO_SIDE_CHANNEL_INIT, ...init })
+    response = await fetch(url, { ...NO_SIDE_CHANNEL_INIT, ...init })
   } catch {
     throw new PublicEstimateApprovalError(0, null, 'Network error')
   }
@@ -172,7 +173,19 @@ async function request<T>(token: string, init: RequestInit, path = ''): Promise<
       '',
     )
   }
+  return response
+}
+
+async function request<T>(token: string, init: RequestInit, path = ''): Promise<T> {
+  const response = await send(`${String(approvalUrl(token))}${path}`, init)
   return (response.status === 204 ? undefined : await response.json()) as T
+}
+
+/** The archived PDF of a decided estimate. */
+export async function fetchPublicEstimatePdf(token: string): Promise<Blob> {
+  const url = resolveApiUrl(`/api/public/estimate-approvals/${encodeURIComponent(token)}/pdf`)
+  const response = await send(url, { method: 'GET' })
+  return response.blob()
 }
 
 export function fetchPublicEstimate(token: string, signal?: AbortSignal): Promise<PublicEstimateView> {

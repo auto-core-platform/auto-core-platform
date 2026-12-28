@@ -11,7 +11,10 @@ import {
   isCustomerNameValid,
   isNoteAcceptable,
   isRecordableNote,
+  decisionBlocker,
+  formatGrossAmountInput,
   isSameGrossAmount,
+  overrunNoticeBlocker,
   messageForErrorCode,
   normalizeGrossAmount,
   overrunNoticeErrorMessages,
@@ -38,16 +41,49 @@ beforeAll(async () => {
 })
 
 describe('normalizeGrossAmount', () => {
-  it('accepts a dot or comma decimal with exactly two places', () => {
-    expect(normalizeGrossAmount('192.00')).toBe('192.00')
-    expect(normalizeGrossAmount(' 192,00 ')).toBe('192.00')
+  it.each([
+    ['192.00', '192.00'],
+    [' 192,00 ', '192.00'],
+    ['192', '192.00'],
+    ['192.5', '192.50'],
+    ['1.920,00', '1920.00'],
+    ['1.200', '1200.00'],
+  ])('reads %j like the line editor does, as %s (AUT-3881)', (raw, amount) => {
+    expect(normalizeGrossAmount(raw)).toBe(amount)
   })
 
-  it('rejects amounts without cents or with more places', () => {
-    expect(normalizeGrossAmount('192')).toBeNull()
-    expect(normalizeGrossAmount('192.5')).toBeNull()
-    expect(normalizeGrossAmount('1.920,00')).toBeNull()
-    expect(normalizeGrossAmount('abc')).toBeNull()
+  it.each(['', '-5', '12,345', '1234.500', 'abc'])('rejects %j', (raw) => {
+    expect(normalizeGrossAmount(raw)).toBeNull()
+  })
+})
+
+describe('formatGrossAmountInput (AUT-3881)', () => {
+  it('prefills with a decimal comma and no thousands dot', () => {
+    expect(formatGrossAmountInput('323.88')).toBe('323,88')
+    expect(formatGrossAmountInput('1611.8')).toBe('1611,80')
+    expect(formatGrossAmountInput(null)).toBe('')
+  })
+})
+
+describe('estimate dialog blockers (AUT-3881)', () => {
+  const decision = { channel: 'PHONE', amountMatches: true, note: 'Telefonisch', noteOptional: false, counterUsable: true } as const
+  const notice = { channel: 'PHONE', reaction: 'AGREED', amountMatches: true, note: 'Telefonisch' } as const
+
+  it('names the first thing that keeps the decision from being saved', () => {
+    expect(decisionBlocker(decision)).toBeNull()
+    expect(decisionBlocker({ ...decision, channel: '' })).toBe('channel')
+    expect(decisionBlocker({ ...decision, amountMatches: false })).toBe('amount')
+    expect(decisionBlocker({ ...decision, counterUsable: false })).toBe('counter')
+    expect(decisionBlocker({ ...decision, note: '' })).toBe('noteMissing')
+    expect(decisionBlocker({ ...decision, note: 'x'.repeat(501) })).toBe('noteTooLong')
+  })
+
+  it('names the first thing that keeps the notice from being saved', () => {
+    expect(overrunNoticeBlocker(notice)).toBeNull()
+    expect(overrunNoticeBlocker({ ...notice, channel: '' })).toBe('channel')
+    expect(overrunNoticeBlocker({ ...notice, reaction: '' })).toBe('reaction')
+    expect(overrunNoticeBlocker({ ...notice, amountMatches: false })).toBe('amount')
+    expect(overrunNoticeBlocker({ ...notice, note: 'ab' })).toBe('noteMissing')
   })
 })
 

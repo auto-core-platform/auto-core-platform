@@ -16,7 +16,7 @@ export function WorkshopCallButton({ phone }: { phone: string | null | undefined
     <Button asChild variant='outline' className='h-auto min-h-11 w-full whitespace-normal'>
       <a href={contactHref('phone', dialable(phone))}>
         <Phone className='mr-2 h-4 w-4 shrink-0' aria-hidden />
-        {t('publicEstimateApproval.call', { phone: phone.trim() })}
+        {t('publicEstimateApproval.callWorkshop', { phone: phone.trim() })}
       </a>
     </Button>
   )
