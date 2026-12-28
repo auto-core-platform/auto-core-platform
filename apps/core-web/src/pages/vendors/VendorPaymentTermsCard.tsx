@@ -10,6 +10,8 @@ import { Label } from '@/components/ui/label'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { parsePaymentTerms, paymentTermsChanged, type PaymentTermsDraft, type PaymentTermsField, type PaymentTermsError } from './vendor-payment-terms'
 import { useVendorSaveEntry } from './vendor-save-bar-context'
+import { useVendorUnsaved } from './vendor-unsaved'
+import { VendorUnsavedBadge } from './VendorUnsavedGuard'
 
 function toDraft(vendor: Vendor): PaymentTermsDraft {
   return {
@@ -42,29 +44,38 @@ export function VendorPaymentTermsCard({ vendor, canEdit }: { vendor: Vendor; ca
     const parsed = parsePaymentTerms(draft)
     if (!parsed.ok) {
       setInvalid({ field: parsed.field, error: parsed.error })
-      return
+      return false
     }
     try {
-      await updateVendor.mutateAsync({ id: vendor.id, data: parsed.value })
+      const saved = await updateVendor.mutateAsync({ id: vendor.id, data: parsed.value })
+      // The stored spelling, so "2,0" does not stay marked as unsaved next to a stored "2".
+      setDraft(toDraft(saved as Vendor))
       toast.success(t('vendors.detail.paymentTerms.saved'))
+      return true
     } catch (error: unknown) {
       toast.error(getPermissionAwareErrorMessage(error, t('vendors.detail.paymentTerms.saveFailed')))
+      return false
     }
   }
 
-  const submit = useVendorSaveEntry('paymentTerms', {
-    label: t('vendors.detail.paymentTerms.title'),
-    dirty: canEdit && paymentTermsChanged(draft, toDraft(vendor)),
-    save,
-  })
+  const title = t('vendors.detail.paymentTerms.title')
+  const dirty = canEdit && paymentTermsChanged(draft, toDraft(vendor))
+  const submit = useVendorSaveEntry('paymentTerms', { label: title, dirty, save })
+  const formRef = useVendorUnsaved({ title, dirty, save })
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className='text-base font-semibold'>{t('vendors.detail.paymentTerms.title')}</CardTitle>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <CardTitle className='text-base font-semibold'>{t('vendors.detail.paymentTerms.title')}</CardTitle>
+          <VendorUnsavedBadge dirty={dirty} />
+        </div>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className='grid gap-4' data-testid='vendor-payment-terms-form'>
+        <form
+          ref={formRef}
+          onSubmit={submit}
+          className='grid gap-4' data-testid='vendor-payment-terms-form'>
           <div className='grid gap-2'>
             <Label htmlFor='vendor-net-days'>{t('vendors.detail.paymentTerms.netDays')}</Label>
             <Input

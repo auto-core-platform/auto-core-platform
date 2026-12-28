@@ -60,7 +60,13 @@ async function findCustomers(
       last_name: { equals: name.last, mode: 'insensitive' },
     },
     take: MATCH_LIMIT,
-    select: { id: true, first_name: true, last_name: true },
+    select: {
+      id: true,
+      first_name: true,
+      last_name: true,
+      type: true,
+      company_name: true,
+    },
   });
   return rows
     .filter((row) =>
@@ -70,6 +76,7 @@ async function findCustomers(
       id: row.id,
       firstName: row.first_name,
       lastName: row.last_name,
+      companyName: row.type === 'COMPANY' ? row.company_name : null,
     }));
 }
 

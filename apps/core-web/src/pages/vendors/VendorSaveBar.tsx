@@ -19,7 +19,7 @@ function useSaveAll(noChanges: string) {
   const [saving, setSaving] = useState(false)
   const [finishedSaves, setFinishedSaves] = useState(0)
   const current = useRef<Entries>({})
-  const savers = useRef(new Map<VendorSaveSection, () => Promise<void>>())
+  const savers = useRef(new Map<VendorSaveSection, () => Promise<unknown>>())
   const running = useRef(false)
 
   const publish = useCallback((id: VendorSaveSection, entry: VendorSaveEntry | null) => {
@@ -30,7 +30,7 @@ function useSaveAll(noChanges: string) {
     setEntries(next)
   }, [])
 
-  const setSaver = useCallback((id: VendorSaveSection, save: () => Promise<void>) => {
+  const setSaver = useCallback((id: VendorSaveSection, save: () => Promise<unknown>) => {
     savers.current.set(id, save)
   }, [])
 

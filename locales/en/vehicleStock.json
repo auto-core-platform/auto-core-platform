@@ -17,6 +17,11 @@
     "saveViewTitle": "Vehicle Stock",
     "searchPlaceholder": "VIN, plate, vehicle, customer",
     "statusFilterAria": "Filter by status",
+    "filters": {
+      "make": "Make",
+      "priceMax": "Price up to (€)",
+      "standingOver": "Days in stock over"
+    },
     "allStatuses": "All statuses",
     "deleteDraftTitle": "Delete draft purchase",
     "deleteDraftConfirm": "Delete this draft purchase?",
@@ -54,6 +59,22 @@
     "reservationExpiredFilter": "Reservation expired",
     "saleDraftFilter": "Sale in progress",
     "tradeInPending": "Trade-in not booked in"
+  },
+  "moveSite": {
+    "action": "Change site",
+    "title": "Change site",
+    "site": "Site",
+    "lot": "Parking lot",
+    "choose": "Please choose",
+    "submit": "Move",
+    "submitWithDraft": "Move with draft",
+    "pickBoth": "Choose site and parking lot.",
+    "noLots": "This site has no vehicle lot.",
+    "noSites": "No other site available.",
+    "loadFailed": "Could not load sites.",
+    "failed": "Could not change the site.",
+    "done": "Site changed",
+    "invoiceAt": "Issue the invoice at {{site}}."
   },
   "stockDetail": {
     "sold": {
@@ -765,7 +786,10 @@
       "over90": "Over 90 days",
       "over90Detail": "{{count}} · {{cost}} · {{share}}",
       "over90DetailNoCost": "{{count}} · {{share}}",
-      "aria": "Stock age totals"
+      "aria": "Stock age totals",
+      "missingCost_one": "{{missing}} of {{count}} car without cost basis",
+      "missingCost_other": "{{missing}} of {{count}} cars without cost basis",
+      "missingCostClear": "Show all cars"
     },
     "marginTotals": {
       "sales": "Sales",

@@ -4,6 +4,7 @@ import { createMockVendor } from './utils/mock-factories'
 import { trackFlowErrors } from './helpers/flow-errors'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import { controlsOutsideTheirCard, controlsShorterThan44 } from './utils/phone-layout'
+import { DE_SHELL } from './helpers/de-shell'
 
 /** AUT-1828: IBAN and BIC of a vendor with a change history (synthetic data, mocked API). */
 const VENDOR_ID = 'vendor-bank-1828'
@@ -175,4 +176,110 @@ test.describe('Vendor bank confirmation and right (AUT-3702)', () => {
       await testInfo.attach(`vendor-bank-readonly-sales-de-${width}`, { body: await shootPaymentCard(page), contentType: 'image/png' })
     })
   }
+})
+
+test.describe('Unsaved input on the vendor page (AUT-3709)', () => {
+  const unsaved = deFinance.vendors.detail.unsaved
+  const address = deFinance.vendors.detail.address
+  const terms = deFinance.vendors.detail.paymentTerms
+  const CARDS = [
+    { card: 'address', form: 'vendor-address-form', label: address.street, value: 'Ringstraße 1' },
+    { card: 'bank', form: 'vendor-bank-form', label: bank.iban, value: IBAN_INPUT },
+    { card: 'terms', form: 'vendor-payment-terms-form', label: terms.netDays, value: '30' },
+  ]
+
+  async function mockCustomers(page: Page) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 20, pageCount: 0 } })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/capped-count'), (route) =>
+      route.fulfill(json({ count: 0, isCapped: false })),
+    )
+  }
+
+  /** Starts on the customer list and moves to the vendor inside the app, so that "back" stays in the app. */
+  async function openWithHistory(page: Page) {
+    await mockCustomers(page)
+    await new AutoCorePage(page, 'Kunden').navigate('/customers')
+    await page.evaluate((path) => {
+      window.history.pushState({ idx: 1, key: 'vendor', usr: null }, '', path)
+      window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
+    }, `/vendors/${VENDOR_ID}`)
+    await expect(page.getByTestId('vendor-bank-form')).toBeVisible()
+  }
+
+  for (const { card, form, label, value } of CARDS) {
+    test(`WHEN the ${card} card is changed THEN sidebar, browser back, Strg+K and reload ask and Zurück keeps the input`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      const errors = trackFlowErrors(page)
+      const vendorFailures = trackVendorFailures(page)
+      const puts = await mockVendor(page, { iban: null, bic: null }, [])
+      await openWithHistory(page)
+      const dialog = page.getByRole('alertdialog')
+      const field = page.getByTestId(form).getByLabel(label, { exact: true })
+      const back = async () => {
+        await dialog.getByRole('button', { name: unsaved.back }).click()
+        await expect(dialog).toHaveCount(0)
+        await expect(page).toHaveURL(new RegExp(`/vendors/${VENDOR_ID}$`))
+        await expect(field).toHaveValue(value)
+      }
+
+      await field.fill(value)
+      await expect(page.getByText(unsaved.badge, { exact: true })).toHaveCount(1)
+
+      await page
+        .getByRole('navigation', { name: DE_SHELL.mainNavigation })
+        .getByRole('link', { name: DE_SHELL.modules.customers, exact: true })
+        .first()
+        .click()
+      await expect(dialog).toContainText(unsaved.title)
+      await testInfo.attach(`vendor-unsaved-${card}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+      await back()
+
+      await page.goBack()
+      await expect(dialog).toContainText(unsaved.title)
+      await back()
+
+      await page.keyboard.press('Control+k')
+      await page.getByRole('dialog').getByRole('combobox').fill(DE_SHELL.modules.customers)
+      await page.getByRole('dialog').getByRole('option', { name: DE_SHELL.modules.customers }).first().click()
+      await expect(dialog).toContainText(unsaved.title)
+      await back()
+
+      const reloadQuestion = page.waitForEvent('dialog')
+      await page.evaluate(() => void setTimeout(() => window.location.reload()))
+      const question = await reloadQuestion
+      expect(question.type()).toBe('beforeunload')
+      await question.dismiss()
+      await expect(field).toHaveValue(value)
+
+      expect(puts).toEqual([])
+      expect(errors.consoleErrors).toEqual([])
+      expect(errors.failedResponses).toEqual([])
+      expect(vendorFailures).toEqual([])
+    })
+  }
+
+  test('375px DE: WHEN Speichern is chosen on browser back THEN the address is saved and the page is left', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackFlowErrors(page)
+    const vendorFailures = trackVendorFailures(page)
+    const puts = await mockVendor(page, { iban: null, bic: null }, [])
+    await openWithHistory(page)
+
+    await page.getByLabel(address.street, { exact: true }).fill('Ringstraße 1')
+    await page.goBack()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText(address.title)
+    expect(await controlsShorterThan44(dialog)).toEqual([])
+    await testInfo.attach('vendor-unsaved-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('button', { name: unsaved.save }).click()
+    await expect(page).toHaveURL(/\/customers$/)
+    expect(puts).toHaveLength(1)
+    expect(puts[0]).toMatchObject({ addressStreet: 'Ringstraße 1' })
+    expect(errors.consoleErrors).toEqual([])
+    expect(errors.failedResponses).toEqual([])
+    expect(vendorFailures).toEqual([])
+  })
 })

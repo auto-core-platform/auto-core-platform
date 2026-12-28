@@ -13,7 +13,7 @@ export type VendorSaveEntry = {
 
 export type VendorSaveBarApi = {
   publish: (id: VendorSaveSection, entry: VendorSaveEntry | null) => void
-  setSaver: (id: VendorSaveSection, save: () => Promise<void>) => void
+  setSaver: (id: VendorSaveSection, save: () => Promise<unknown>) => void
   saveAll: () => Promise<void>
 }
 
@@ -22,7 +22,7 @@ export const VendorSaveBarContext = createContext<VendorSaveBarApi | null>(null)
 /** Registers a card with the shared save bar. Returns the submit handler for the card's form (Enter saves all). */
 export function useVendorSaveEntry(
   id: VendorSaveSection,
-  { label, dirty, blockedReason = null, save }: { label: string; dirty: boolean; blockedReason?: string | null; save: () => Promise<void> },
+  { label, dirty, blockedReason = null, save }: { label: string; dirty: boolean; blockedReason?: string | null; save: () => Promise<unknown> },
 ) {
   const api = useContext(VendorSaveBarContext)
   if (!api) throw new Error('useVendorSaveEntry needs a VendorSaveBar')

@@ -128,6 +128,12 @@ export class VehicleResponseDto extends DryRunMetaDto {
   identity_resolved_at?: Date | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
+  vehicle_type?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  national_code?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
   fuel_type?: string | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })

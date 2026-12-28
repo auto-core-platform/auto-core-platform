@@ -2,6 +2,7 @@ import type { components } from '@/api/generated/openapi'
 import type { Customer, Vehicle } from '@/api/types'
 import { EMPTY_REGULATORY, type VehicleFormValues } from './vehicle-dialog-values'
 import type { VehicleNovaClass, VehicleRegulatoryValues } from './VehicleRegulatorySection'
+import { hasEngine, isVehicleType } from './vehicle-technical'
 import { normalizeVin } from './vehicle-vin'
 
 type CreateVehicleDto = components['schemas']['CreateVehicleDto']
@@ -35,6 +36,28 @@ export function formValuesFromVehicle(vehicle: Vehicle): VehicleFormValues {
         vin: vehicle.vin || '',
         plate: vehicle.plate || '',
         pickerl_annual: vehicle.pickerl_annual === true,
+        vehicle_type: vehicle.vehicle_type || '',
+        fuel_type: vehicle.fuel_type || '',
+        power_kw: vehicle.power_kw == null ? '' : String(vehicle.power_kw),
+        color: vehicle.color || '',
+        national_code: vehicle.national_code || '',
+    }
+}
+
+type TechnicalKey = 'vehicle_type' | 'engine_code' | 'fuel_type' | 'power_kw' | 'color' | 'national_code'
+
+/** The technical fields as the API takes them. A trailer sends no motor data (undefined), so a stored value stays. */
+function technicalPayload(data: VehicleFormValues): { [K in TechnicalKey]: CreateVehicleDto[K] } {
+    const orNull = (value: string) => value.trim() || null
+    const engine = hasEngine(data.vehicle_type)
+    const powerKw = data.power_kw.trim() ? Number(data.power_kw) : null
+    return {
+        vehicle_type: isVehicleType(data.vehicle_type) ? data.vehicle_type : null,
+        color: orNull(data.color),
+        national_code: orNull(data.national_code),
+        engine_code: engine ? data.engine_code : undefined,
+        fuel_type: engine ? orNull(data.fuel_type) : undefined,
+        power_kw: engine ? powerKw : undefined,
     }
 }
 
@@ -46,6 +69,7 @@ export function buildVehiclePayload(
     const { year, ...rest } = data
     return {
         ...rest,
+        ...technicalPayload(data),
         make: data.make.trim(),
         model: data.model.trim(),
         vin: normalizeVin(data.vin),
@@ -76,7 +100,7 @@ export function buildVehicleEdit(payload: CreateVehicleDto, base: EditedVehicle)
     const changed: VehicleEditField[] = (Object.keys(payload) as (keyof CreateVehicleDto)[])
         .filter(isComparedField)
         // The dialog cannot change an owner the vehicle already has, so it never sends one then.
-        .filter((key) => !(key === 'customer_id' && base.customer) && payload[key] !== before[key])
+        .filter((key) => !(key === 'customer_id' && base.customer) && payload[key] !== undefined && payload[key] !== before[key])
     if (changed.length === 0) return null
     return {
         ...Object.fromEntries(changed.map((field) => [field, payload[field]])),

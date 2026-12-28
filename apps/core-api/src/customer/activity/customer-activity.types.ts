@@ -13,6 +13,8 @@ export const CUSTOMER_ACTIVITY_TYPES = [
   'task',
   'dunning_notice',
   'audit',
+  'pickerl_contact',
+  'warranty_follow_up',
 ] as const;
 
 export type CustomerActivityType = (typeof CUSTOMER_ACTIVITY_TYPES)[number];

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { formatCustomerName } from '@/lib/format-customer-name'
+import { customerContactName, formatCustomerName } from '@/lib/format-customer-name'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -25,12 +25,14 @@ interface IntakeCustomerCardProps {
 /** Customer hit of the intake search: its vehicles with "Service" and "+ Fahrzeug", also without vehicles. */
 export function IntakeCustomerCard({ customer, paymentHint, canRegister, canCreateOrder, onAddVehicle, onService }: IntakeCustomerCardProps) {
   const { t } = useTranslation('workshop')
+  const contact = customerContactName(customer)
   return (
     <Card className="hover:bg-muted/50 transition-colors">
       <CardContent className="p-4">
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="font-bold">{formatCustomerName(customer)}</div>
+            {contact && <div className="text-sm" data-testid="intake-contact-person">{contact}</div>}
             {paymentHint && <PaymentHintBadge asOf={paymentHint.as_of} />}
             <div className="flex flex-wrap items-center gap-x-3 text-sm">
               <IntakePhoneLink phone={customer.phone} />

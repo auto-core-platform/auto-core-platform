@@ -8,7 +8,7 @@ import { scheduleFieldErrorMessage } from '@/features/workshop/planner/planner-s
 import { heldByOnlineRequestId } from '@/features/workshop/online-request-conflict'
 import { useWorkshopResources } from '@/api/workshop'
 import { usePlannerCreateOrder } from '@/features/workshop/planner/usePlannerCreateOrder'
-import { usePlannerNoticeTask } from '@/features/workshop/planner/usePlannerNoticeTask'
+import { usePlannerNoticeTasks } from '@/features/workshop/planner/usePlannerNoticeTasks'
 import { usePlannerFreeTimeSuggestion } from '@/features/workshop/planner/usePlannerFreeTimeSuggestion'
 import { PlannerUnknownBayAlert } from '@/components/workshop/planner/PlannerUnknownBayAlert'
 import { usePlannerBaySelection } from '@/features/workshop/planner/usePlannerBaySelection'
@@ -72,7 +72,7 @@ export type PlannerCreatePrefill = {
   orderId?: string
   /** A §57a appointment: the order gets the inspection task and the planner returns to the list. */
   pickerlPlan?: PickerlPlan
-  /** Open campaign or recall of the vehicle; becomes a task of the new order. */
+  /** Open campaign or recall the sheet was opened for; pre-checked to become a task of the new order. */
   noticeId?: string
 }
 
@@ -115,7 +115,7 @@ export function PlannerCreateSheet({
   const { reportedIssue, setReportedIssue } = inputs
   const { createOrder, payerChoice, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
   const pickerl = usePlannerPickerlBooking(prefill, open)
-  const addPlannedNotice = usePlannerNoticeTask(prefill)
+  const noticeTasks = usePlannerNoticeTasks(prefill, selectedVehicle?.id, scheduledOrderId)
   const typeSelection = usePlannerAppointmentTypeSelection({
     open: pickerl.typesOpen,
     scheduledOrderId,
@@ -151,6 +151,7 @@ export function PlannerCreateSheet({
     inputs.reset()
     setHeldBay(null)
     setScheduleError(null)
+    noticeTasks.reset()
     confirmation.reset()
   }
 
@@ -192,7 +193,7 @@ export function PlannerCreateSheet({
     bayCollision,
     checking: slotDays.status === 'loading',
   })
-  const submitPending = createOrder.isPending || isScheduling
+  const submitPending = createOrder.isPending || isScheduling || noticeTasks.attaching
 
   async function handleCreate() {
     if (scheduledOrderId) {
@@ -224,7 +225,7 @@ export function PlannerCreateSheet({
       await payerChoice.remember()
       pickerl.assertBooked(order, startAt)
       toast.success(t('planner.createSheet.toastScheduled'))
-      await addPlannedNotice(order.id, selectedVehicle.id)
+      await noticeTasks.attach(order.id)
       await confirmation.notifyAfterCreate(order.id)
       handleOpenChange(false)
       pickerl.leave(order.id, selectedVehicle.id)
@@ -257,6 +258,8 @@ export function PlannerCreateSheet({
             onSelectVehicle={setSelectedVehicle}
           />
           )}
+
+          {noticeTasks.banner}
 
           <OrderPayerChoice state={payerChoice} />
 

@@ -317,6 +317,35 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
     });
   });
 
+  it('reports the car without a price as missing its cost basis (AUT-3620)', async () => {
+    const report = async (query: string) =>
+      (
+        await request(suite.app.getHttpServer())
+          .get(`/api/vehicle-stock/reports/stock-age?limit=100${query}`)
+          .set('Authorization', bearer())
+          .expect(200)
+      ).body;
+    const unpricedId = vehicleIds.get('V-3');
+    // The imported transport cost alone is no cost basis.
+    expect(Number((await stockVehicle('V-3')).stock_cost_basis)).toBe(500);
+
+    const sorted = await report('&sort=cost_basis:asc');
+    const rows: { id: string; cost_basis: string | null }[] = sorted.data;
+    expect(rows.at(-1)).toMatchObject({ id: unpricedId, cost_basis: null });
+    expect(rows.filter((row) => row.cost_basis === null)).toHaveLength(1);
+    expect(sorted.summary.totals.missing_cost_count).toBe(1);
+
+    const only = await report('&missing_cost=true');
+    expect(only.data.map((row: { id: string }) => row.id)).toEqual([
+      unpricedId,
+    ]);
+    expect(only.meta.total).toBe(1);
+    expect(only.summary.totals).toMatchObject({
+      missing_cost_count: 1,
+      cost_basis: '500.00',
+    });
+  });
+
   it('refuses the sale without a price and takes the price once', async () => {
     const purchase = await openingPurchase('V-3');
     const refused = await sell('V-3', 25000);
@@ -343,6 +372,11 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
 
     expect(second.body.code).toBe('VEHICLE_PURCHASE_PRICE_NOT_PENDING');
     expect(Number((await stockVehicle('V-3')).stock_cost_basis)).toBe(20500);
+    const priced = await request(suite.app.getHttpServer())
+      .get('/api/vehicle-stock/reports/stock-age?missing_cost=true')
+      .set('Authorization', bearer())
+      .expect(200);
+    expect(priced.body.meta.total).toBe(0);
   });
 
   it('sells imported cars with the imported price, costs and tax basis', async () => {

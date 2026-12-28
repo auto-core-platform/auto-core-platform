@@ -10,6 +10,8 @@ import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@
 import { diffVendorFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
 import { VendorConflictNotice } from './VendorConflictNotice'
 import { useVendorSaveEntry } from './vendor-save-bar-context'
+import { useVendorUnsaved } from './vendor-unsaved'
+import { VendorUnsavedBadge } from './VendorUnsavedGuard'
 import {
   ADDRESS_FIELD_BY_PAYLOAD_KEY,
   addressFieldForErrorCode,
@@ -72,39 +74,46 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
 
   const errorFor = (field: VendorAddressField) => (fieldError?.field === field ? fieldError.text : null)
 
-  const changes = diffVendorFields(toAddressPayload(draft), toAddressPayload(base))
   const save = async () => {
     setFieldError(null)
     conflicts.clear()
+    const changes = diffVendorFields(toAddressPayload(draft), toAddressPayload(base))
     try {
       const saved = await updateVendor.mutateAsync({ id: vendor.id, data: { ...changes.data, expected: changes.expected } })
       reset(toAddressDraft(saved as Vendor))
       toast.success(t('vendors.detail.address.saved'))
+      return true
     } catch (error: unknown) {
-      if (await conflicts.handle(error, (current) => rebase(toAddressDraft(current)))) return
+      if (await conflicts.handle(error, (current) => rebase(toAddressDraft(current)))) return false
       const field = addressFieldForErrorCode(getErrorCode(error))
       if (field) {
         setFieldError({ field, text: getErrorMessage(error) })
-        return
+        return false
       }
       toast.error(getPermissionAwareErrorMessage(error, t('vendors.detail.address.saveFailed')))
+      return false
     }
   }
 
-  const submit = useVendorSaveEntry('address', {
-    label: t('vendors.detail.address.title'),
-    dirty: canEdit && !changes.isEmpty,
-    save,
-  })
+  const title = t('vendors.detail.address.title')
+  const dirty = canEdit && !diffVendorFields(toAddressPayload(draft), toAddressPayload(base)).isEmpty
+  const submit = useVendorSaveEntry('address', { label: title, dirty, save })
+  const formRef = useVendorUnsaved({ title, dirty, save })
 
   const shared = { draft, onChange: setField, readOnly: !canEdit }
   return (
     <Card>
       <CardHeader>
-        <CardTitle className='text-base font-semibold'>{t('vendors.detail.address.title')}</CardTitle>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <CardTitle className='text-base font-semibold'>{t('vendors.detail.address.title')}</CardTitle>
+          <VendorUnsavedBadge dirty={dirty} />
+        </div>
       </CardHeader>
       <CardContent>
-        <form onSubmit={submit} className='grid gap-4' data-testid='vendor-address-form'>
+        <form
+          ref={formRef}
+          onSubmit={submit}
+          className='grid gap-4' data-testid='vendor-address-form'>
           <AddressField {...shared} field='street' label={t('vendors.detail.address.street')} error={errorFor('street')} />
           <div className='grid grid-cols-3 gap-4'>
             <AddressField {...shared} field='zip' label={t('vendors.detail.address.zip')} error={errorFor('zip')} />
