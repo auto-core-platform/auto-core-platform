@@ -56,7 +56,7 @@ describe('workshop-board-schedule', () => {
     }
     expect(getBoardScheduleDelay(order, NOW)).toEqual(expected)
     expect(getBoardPromiseDelay(order, NOW)).toBeNull()
-    expect(isBoardOrderOverdue(order, NOW)).toBe(false)
+    expect(isBoardOrderLate(order, NOW)).toBe(expected !== null)
   })
 
   it('counts overdue work in days from one full day on', () => {

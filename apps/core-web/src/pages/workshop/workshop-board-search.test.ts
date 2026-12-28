@@ -63,12 +63,14 @@ describe('workshop board search', () => {
     expect(findMatchingBoardOrderIds(orders, { query: 'zzzz', ...none }, NOW)).toEqual(new Set())
   })
 
-  it('late matches a missed start of an accepted order, not a planned appointment', () => {
-    const planned = { scheduledStartAt: '2026-06-10T10:00:00.000Z', scheduledEndAt: '2026-06-10T15:00:00.000Z' }
-    const missed = order({ id: 'missed', status: 'INTAKE', ...planned })
-    const scheduled = order({ id: 'scheduled', status: 'SCHEDULED', ...planned })
-    expect(findMatchingBoardOrderIds([missed, scheduled], { query: '', ...none, late: true }, NOW)).toEqual(
-      new Set(['missed']),
+  // AUT-3766: a no-show is late too, as its card says so; a planned start still ahead is not.
+  it('late matches a missed start, of an accepted order and of a planned appointment', () => {
+    const passed = { scheduledStartAt: '2026-06-10T10:00:00.000Z', scheduledEndAt: '2026-06-10T15:00:00.000Z' }
+    const missed = order({ id: 'missed', status: 'INTAKE', ...passed })
+    const noShow = order({ id: 'no-show', status: 'SCHEDULED', ...passed })
+    const ahead = order({ id: 'ahead', status: 'SCHEDULED', scheduledStartAt: '2026-06-10T13:00:00.000Z' })
+    expect(findMatchingBoardOrderIds([missed, noShow, ahead], { query: '', ...none, late: true }, NOW)).toEqual(
+      new Set(['missed', 'no-show']),
     )
   })
 
