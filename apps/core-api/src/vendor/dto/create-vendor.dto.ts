@@ -11,11 +11,16 @@ import {
   Min,
   ValidateNested,
   ArrayMaxSize,
+  IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
 import { PHONE_NUMBER_MAX_LENGTH } from '../../common/decorators/phone-number.decorator.js';
 import { TrimmedNonEmptyString } from '../../common/decorators/trimmed-non-empty-string.decorator.js';
+import {
+  VENDOR_ADDRESS_KINDS,
+  type VendorAddressKind,
+} from '../vendor-delivery.js';
 
 export const VENDOR_TEXT_ERROR_CODES = {
   summary: 'VENDOR_VALIDATION_FAILED',
@@ -45,6 +50,45 @@ export class VendorContactDto {
   @IsEmail()
   @IsOptional()
   email?: string | null;
+}
+
+export class VendorExtraAddressDto {
+  @ApiProperty({
+    enum: VENDOR_ADDRESS_KINDS,
+    enumName: 'VendorAddressKind',
+  })
+  @IsIn(VENDOR_ADDRESS_KINDS)
+  kind!: VendorAddressKind;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  @IsString()
+  @MaxLength(120)
+  @IsOptional()
+  name?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  @IsString()
+  @MaxLength(200)
+  @IsOptional()
+  street?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  @IsString()
+  @MaxLength(20)
+  @IsOptional()
+  zip?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  @IsString()
+  @MaxLength(100)
+  @IsOptional()
+  city?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  @IsString()
+  @MaxLength(64)
+  @IsOptional()
+  country?: string | null;
 }
 
 export class CreateVendorDto {

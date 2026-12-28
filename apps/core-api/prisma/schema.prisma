@@ -3695,6 +3695,13 @@ model Vendor {
   address_city        String?
   address_country     String?  @db.VarChar(2)
   vat_id              String?
+  /// AUT-3723: usual delivery time in working days; null = unknown, no delivery day is suggested.
+  delivery_lead_days Int?
+  /// AUT-3723: order cut-off `HH:MM` in the time of the ordering site.
+  order_cutoff_time  String?
+  order_portal_url   String?
+  /// AUT-3723: further addresses: [{ kind: 'RETURN' | 'PICKUP', name?, street?, zip?, city?, country? }].
+  extra_addresses    Json    @default("[]")
   supportedBrands     Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]

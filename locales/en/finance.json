@@ -1812,6 +1812,42 @@
         "save": "Save",
         "saved": "Cost type saved",
         "saveFailed": "Cost type not saved"
+      },
+      "ordering": {
+        "title": "Ordering and delivery",
+        "hintLabel": "About the delivery date",
+        "hint": "New orders suggest the delivery date: before the order cut-off from today, otherwise from the next working day. Weekends and recorded public holidays do not count.",
+        "leadDays": "Lead time (working days)",
+        "cutoff": "Order cut-off",
+        "portalUrl": "Portal link",
+        "openPortal": "Open portal",
+        "addresses": "Other addresses",
+        "noAddresses": "No other addresses",
+        "kinds": {
+          "RETURN": "Return",
+          "PICKUP": "Pickup"
+        },
+        "add": {
+          "RETURN": "Return address",
+          "PICKUP": "Pickup address"
+        },
+        "parts": {
+          "name": "Label",
+          "street": "Street",
+          "zip": "Postcode",
+          "city": "City",
+          "country": "Country (ISO)"
+        },
+        "remove": "Remove",
+        "removeAria": "Remove {{title}}",
+        "save": "Save",
+        "saved": "Delivery data saved",
+        "saveFailed": "Delivery data not saved",
+        "errors": {
+          "leadDays": "Enter a whole number from 0 to 30",
+          "portalUrl": "Enter a link with http:// or https://",
+          "cutoff": "Enter a time as HH:MM"
+        }
       }
     },
     "dialog": {

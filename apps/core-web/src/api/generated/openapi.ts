@@ -18442,6 +18442,16 @@ export interface components {
         };
         /** @enum {string} */
         PurchaseCostType: "PARTS" | "FREIGHT" | "PACKAGING" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
+        /** @enum {string} */
+        VendorAddressKind: "RETURN" | "PICKUP";
+        VendorExtraAddressResponseDto: {
+            kind: components["schemas"]["VendorAddressKind"];
+            name?: string | null;
+            street?: string | null;
+            zip?: string | null;
+            city?: string | null;
+            country?: string | null;
+        };
         VendorSearchMatchDto: {
             /** @enum {string} */
             field: "contact" | "phone" | "ownCustomerNumber" | "vatId" | "address" | "iban";
@@ -18484,6 +18494,12 @@ export interface components {
             address_city?: string | null;
             address_country?: string | null;
             vat_id?: string | null;
+            /** @description Usual delivery time in working days (AUT-3723) */
+            delivery_lead_days?: number | null;
+            /** @description Order cut-off HH:MM, time of the ordering site */
+            order_cutoff_time?: string | null;
+            order_portal_url?: string | null;
+            extra_addresses?: components["schemas"]["VendorExtraAddressResponseDto"][];
             /** @description Orders, bills, vehicle purchases and article mappings that block deleting the vendor */
             linked_records_count?: number;
             /** @description List search only: why the row matches when the name does not explain it */
@@ -20678,7 +20694,16 @@ export interface components {
             /** @description Day of the phone call, YYYY-MM-DD */
             confirmedOn: string;
         };
+        VendorExtraAddressDto: {
+            kind: components["schemas"]["VendorAddressKind"];
+            name?: string | null;
+            street?: string | null;
+            zip?: string | null;
+            city?: string | null;
+            country?: string | null;
+        };
         VendorExpectedDto: {
+            extraAddresses?: Record<string, never>[];
             contacts?: Record<string, never>[];
         };
         UpdateVendorDto: {
@@ -20686,6 +20711,7 @@ export interface components {
             /** @description Preset cost type of this supplier's bill lines (AUT-3274) */
             defaultCostType?: components["schemas"]["PurchaseCostType"] | null;
             bankConfirmation?: components["schemas"]["VendorBankConfirmationDto"];
+            extraAddresses?: components["schemas"]["VendorExtraAddressDto"][];
             expected?: components["schemas"]["VendorExpectedDto"];
         };
         VendorPayablesDto: {

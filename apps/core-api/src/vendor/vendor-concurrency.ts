@@ -15,6 +15,10 @@ export const VENDOR_GUARDED_COLUMNS = {
   email: 'email',
   phone: 'phone',
   contacts: 'contacts',
+  deliveryLeadDays: 'delivery_lead_days',
+  orderCutoffTime: 'order_cutoff_time',
+  orderPortalUrl: 'order_portal_url',
+  extraAddresses: 'extra_addresses',
 } as const;
 
 export type VendorGuardedField = keyof typeof VENDOR_GUARDED_COLUMNS;
@@ -52,6 +56,17 @@ function contactList(value: unknown): string {
   );
 }
 
+function addressList(value: unknown): string {
+  const rows = Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
+  return JSON.stringify(
+    rows.map((row) =>
+      ['kind', 'name', 'street', 'zip', 'city', 'country'].map((key) =>
+        text(row[key]),
+      ),
+    ),
+  );
+}
+
 const CANONICAL: Partial<
   Record<VendorGuardedField, (value: unknown) => string>
 > = {
@@ -60,6 +75,8 @@ const CANONICAL: Partial<
   vatId: compact,
   addressCountry: (value) => text(value).toUpperCase(),
   contacts: contactList,
+  deliveryLeadDays: (value) => (typeof value === 'number' ? String(value) : ''),
+  extraAddresses: addressList,
 };
 
 function canonical(field: VendorGuardedField, value: unknown): string {

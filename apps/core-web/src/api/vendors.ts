@@ -139,6 +139,11 @@ type UpdateVendorVariables = { id: string; data: Partial<Vendor> & {
         addressCity?: string
         addressCountry?: string
         vatId?: string
+        /** AUT-3723: ordering and delivery data; null or an empty string clears. */
+        deliveryLeadDays?: number | null
+        orderCutoffTime?: string
+        orderPortalUrl?: string
+        extraAddresses?: NonNullable<Vendor['extra_addresses']>
         /** AUT-3701: the values the sent fields were based on; the server answers 409 if they changed. */
         expected?: object
     }
@@ -190,6 +195,10 @@ export function useUpdateVendor() {
                     addressCity: data.addressCity,
                     addressCountry: data.addressCountry,
                     vatId: data.vatId,
+                    deliveryLeadDays: data.deliveryLeadDays,
+                    orderCutoffTime: data.orderCutoffTime,
+                    orderPortalUrl: data.orderPortalUrl,
+                    extraAddresses: data.extraAddresses,
                     expected: data.expected,
                 }),
             })
