@@ -631,6 +631,30 @@ describe('OpenCampaignsList contact and appointment (AUT-3661)', () => {
     expect(screen.queryByRole('link', { name: contact.phone })).toBeNull()
   })
 
+  it('marks a customer who must not be contacted and links neither phone nor e-mail (AUT-3681)', () => {
+    show({
+      customer: { ...contact, phone_consent_allowed: false },
+      customer_hint: { block_level: 'ALL', block_reason: 'Zahlungsausfall', do_not_contact: true },
+    })
+
+    screen.getByText('Zahlungsausfall')
+    screen.getByText(deVehicles.customerContact.doNotContact)
+    expect(screen.queryByRole('link', { name: contact.phone })).toBeNull()
+    expect(screen.queryByRole('link', { name: contact.email })).toBeNull()
+  })
+
+  it('keeps a safety recall of a blocked customer callable (AUT-3681)', () => {
+    show({
+      type: 'RECALL',
+      customer: contact,
+      customer_hint: { block_level: 'ALL', block_reason: null, do_not_contact: false },
+    })
+
+    screen.getByTestId('customer-contact-hint')
+    expect(screen.getByRole('link', { name: contact.phone }).getAttribute('href')).toBe(`tel:${contact.phone}`)
+    expect(screen.queryByText(deVehicles.customerContact.doNotContact)).toBeNull()
+  })
+
   it('links "Termin planen" to the planner with vehicle, reason and case', () => {
     show({ customer: contact })
 

@@ -68,6 +68,10 @@ import {
   expectedBoardStateWhere,
 } from './workshop-board-expected-state.helpers.js';
 import { linePriceResponseFields } from './workshop-line-pricing.js';
+import {
+  findDoubleBookedOrderIds,
+  findMechanicOverlaps,
+} from './workshop-board-overlap.helpers.js';
 
 const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
@@ -445,6 +449,16 @@ export class WorkshopBoardService {
       }
     }
 
+    const doubleBooked = await findDoubleBookedOrderIds(
+      {
+        db: this.prisma,
+        tenantId,
+        siteId,
+        statuses: ACTIVE_ORDER_STATUSES,
+      },
+      orders,
+    );
+
     // Compute partsStatus in-memory
     const data = orders.map((order) => {
       const { partsStatus, partsAffectedLineItemIds } = computeBoardPartsStatus(
@@ -481,6 +495,7 @@ export class WorkshopBoardService {
           plate: order.vehicle.plate,
         },
         mechanicId: order.mechanic_id,
+        mechanicOverlap: doubleBooked.has(order.id),
         bayId: order.bay_id,
         stagingLocationId: order.staging_location_id,
         partsStatus,
@@ -732,6 +747,23 @@ export class WorkshopBoardService {
       },
     });
 
+    const mechanicOverlaps = mechanicChanges
+      ? await findMechanicOverlaps(
+          {
+            db: this.prisma,
+            tenantId,
+            siteId,
+            statuses: ACTIVE_ORDER_STATUSES,
+          },
+          {
+            id: order.id,
+            mechanic_id: updated.mechanic_id,
+            scheduled_start_at: order.scheduled_start_at,
+            scheduled_end_at: order.scheduled_end_at,
+          },
+        )
+      : [];
+
     return {
       id: updated.id,
       orderNumber: updated.order_number,
@@ -742,6 +774,8 @@ export class WorkshopBoardService {
       updatedAt: updated.updatedAt,
       /** Set when an order without its own appointment got a bay that is booked later today (AUT-3749). */
       bayNextBookedAt,
+      /** The new mechanic's other appointments at the same time (AUT-3754). */
+      mechanicOverlaps,
     };
   }
 }

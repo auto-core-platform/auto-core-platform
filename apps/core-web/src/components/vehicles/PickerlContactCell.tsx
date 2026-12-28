@@ -82,13 +82,19 @@ export function PickerlContactCell({
 export function PickerlPhoneCell({
   phone,
   phoneConsentAllowed,
+  doNotContact = false,
   emDash,
 }: {
   phone: string
   phoneConsentAllowed: boolean
+  /** The ban is named next to the customer, so no "obtain consent" hint here. */
+  doNotContact?: boolean
   emDash: string
 }) {
   const { t } = useTranslation('vehicles')
+  if (doNotContact) {
+    return <span className="text-muted-foreground">{phone || emDash}</span>
+  }
   if (phoneConsentAllowed) {
     if (!phone) {
       return <span>{emDash}</span>

@@ -496,6 +496,30 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(failedBookingCalls).toEqual([])
   })
 
+  test('AUT-3779: WHEN another person books with a known e-mail THEN the dialog names the difference and accepts a new customer', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, { items: [{ ...REQUEST, customerName: 'Petra Muster' }] })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+    await page.setViewportSize(SIZES[1])
+    await page.goto('/workshop/booking-requests')
+    await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
+    const dialog = page.getByRole('dialog')
+    const picker = dialog.getByTestId('booking-request-candidates')
+    await expect(picker).toContainText(de.nameDiffers.replace('{{name}}', 'Petra Muster'))
+    await expect(dialog.getByRole('radio', { checked: true })).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: de.acceptConfirm })).toBeDisabled()
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'booking-requests-name-differs-de-375')
+
+    await picker.getByRole('radio', { name: de.createNew }).check()
+    await dialog.getByTestId('booking-request-vehicle').getByRole('radio', { name: /W 123 AB/ }).check()
+    await dialog.getByRole('button', { name: de.acceptConfirm }).click()
+    await expect(page.getByText(de.empty)).toBeVisible()
+    expect(decisions[0]?.body).toEqual({ createCustomer: true, vehicleId: 'veh-1' })
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
   test('WHEN a single-word name is accepted as new company THEN the checkbox is offered and accept sends newCustomerCompany', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     const decisions = await mockRequests(page, { match: NEW_MATCH, items: [{ ...REQUEST, customerName: 'Schmidt', email: 'office@schmidt-bau.at' }] })
@@ -516,7 +540,7 @@ test.describe('Booking requests (AUT-1153)', () => {
       await attach(page, testInfo, `booking-requests-new-company-de-${width}`)
       await dialog.getByRole('button', { name: de.acceptConfirm }).click()
       await expect(page.getByText(de.empty)).toBeVisible()
-      expect(decisions[0]?.body).toEqual({ createCustomer: true, newCustomerCompany: true })
+      expect(decisions[0]?.body).toEqual({ newCustomerCompany: true })
     }
     expect(consoleErrors).toEqual([])
     expect(failedResponses).toEqual([])

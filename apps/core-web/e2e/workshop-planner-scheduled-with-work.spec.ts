@@ -94,7 +94,7 @@ test.describe('AUT-2408: scheduled appointment with work stays plannable', () =>
               bayId: BAY.id,
               stagingLocationId: null,
               partsStatus: 'NO_PARTS',
-              tasks: [{ id: 't1', title: 'Kupplung', status: 'NOT_STARTED' }],
+              tasks: [{ id: 't1', title: 'Kupplung', status: 'NOT_STARTED', lineItems: [] }],
               scheduledStartAt: '2026-08-17T10:00:00.000Z',
               scheduledEndAt: '2026-08-17T14:00:00.000Z',
               createdAt: new Date().toISOString(),

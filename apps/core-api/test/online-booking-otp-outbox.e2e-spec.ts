@@ -77,7 +77,7 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
     await teardownTestApp(app, basePrisma);
   });
 
-  it('WHEN a customer submits THEN one OTP outbox row exists, the code from its mail verifies and the request shows up for staff', async () => {
+  it('WHEN a customer submits THEN one OTP outbox row exists, the code from its mail verifies, one received mail follows and staff see the request', async () => {
     const altcha = await solveAltcha(app, api('/altcha-challenge'));
     const submitted = await request(app.getHttpServer())
       .post(api('/requests'))
@@ -111,11 +111,34 @@ describe('Online booking confirmation code mail (AUT-1876 e2e)', () => {
     expect(JSON.stringify(row?.payload)).not.toContain(code);
 
     const start = nextBookableSlot();
-    await request(app.getHttpServer())
-      .post(api(`/requests/${requestId}/verify`))
-      .set('Idempotency-Key', `key-${randomUUID()}`)
-      .send({ code, slotStartAt: start.toISOString() })
-      .expect(200);
+    const received = () =>
+      prisma.notificationOutbox.findMany({
+        where: {
+          tenant_id: tenantId,
+          source_entity_id: requestId,
+          event_type: 'ONLINE_BOOKING_RECEIVED',
+        },
+      });
+    expect(await received()).toHaveLength(0);
+
+    const key = `key-${randomUUID()}`;
+    const verify = () =>
+      request(app.getHttpServer())
+        .post(api(`/requests/${requestId}/verify`))
+        .set('Idempotency-Key', key)
+        .send({ code, slotStartAt: start.toISOString() })
+        .expect(200);
+    await verify();
+    // AUT-3803: a replayed verify adds no second mail.
+    await verify();
+    const acknowledgements = await received();
+    expect(acknowledgements).toHaveLength(1);
+    expect(acknowledgements[0]).toMatchObject({
+      tenant_id: tenantId,
+      recipient_email: 'kunde@example.com',
+      document_locale: 'en',
+    });
+    expect(acknowledgements[0]?.subject).toContain('not yet confirmed');
 
     const list = await request(app.getHttpServer())
       .get('/api/online-booking/requests')

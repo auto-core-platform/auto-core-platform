@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { InfoHint } from '@/components/ui/info-hint'
+import { CustomerContactHintBadges, type CustomerContactHint } from '@/components/customers/CustomerContactHintBadges'
 import { PickerlStatusBadge } from './PickerlStatusBadge'
 import { formatIsoDateOnly, formatIsoDateOnlyLocalized, formatIsoMonth } from '@/lib/format/display'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -25,6 +26,7 @@ export type PickerlDueRow = {
   plate: string
   vehicle: string
   customer: string
+  customerHint?: CustomerContactHint | null
   contactPerson: string | null
   dueMonth: string
   status: string
@@ -202,6 +204,7 @@ export function mapPickerlDueRow(
     plate: vehicle.plate || '',
     vehicle: `${vehicle.make} ${vehicle.model}`,
     customer: formatCustomerName(vehicle.customer),
+    customerHint: vehicle.customer_hint,
     contactPerson: companyContactPerson(vehicle.customer),
     dueMonth: dueMonthRaw ? formatIsoMonth(String(dueMonthRaw)) : emDash,
     status,
@@ -299,7 +302,12 @@ export function buildPickerlDueColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.customer')} />
       ),
-      cell: ({ row }) => <span>{row.original.customer}</span>,
+      cell: ({ row }) => (
+        <div className="space-y-1">
+          <span>{row.original.customer}</span>
+          <CustomerContactHintBadges hint={row.original.customerHint} />
+        </div>
+      ),
     },
     {
       accessorKey: 'dueMonth',
@@ -383,6 +391,7 @@ export function buildPickerlDueColumns({
         <PickerlPhoneCell
           phone={row.original.phone}
           phoneConsentAllowed={row.original.phoneConsentAllowed}
+          doNotContact={row.original.customerHint?.do_not_contact}
           emDash={emDash}
         />
       ),

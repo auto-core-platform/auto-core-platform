@@ -7,6 +7,10 @@ import { PurchaseCostType } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { BrandResponseDto } from '../../brand/dto/brand-response.dto.js';
+import {
+  VENDOR_ADDRESS_KINDS,
+  type VendorAddressKind,
+} from '../vendor-delivery.js';
 import type { VendorMatchReason } from '../vendor-duplicate.js';
 
 export class VendorContactResponseDto {
@@ -32,6 +36,29 @@ export class VendorSearchMatchDto {
 
   @ApiProperty()
   value!: string;
+}
+
+export class VendorExtraAddressResponseDto {
+  @ApiProperty({
+    enum: VENDOR_ADDRESS_KINDS,
+    enumName: 'VendorAddressKind',
+  })
+  kind!: VendorAddressKind;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  label?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  street?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  zip?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  city?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  country?: string | null;
 }
 
 export class VendorResponseDto {
@@ -114,6 +141,28 @@ export class VendorResponseDto {
 
   @ApiProperty({ type: String, nullable: true, required: false })
   vat_id?: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    required: false,
+    description: 'Usual delivery time in working days (AUT-3723)',
+  })
+  delivery_lead_days?: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    description: 'Order cut-off HH:MM, time of the ordering site',
+  })
+  order_cutoff_time?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  order_portal_url?: string | null;
+
+  @ApiProperty({ type: [VendorExtraAddressResponseDto], required: false })
+  extra_addresses?: VendorExtraAddressResponseDto[];
 
   @ApiProperty({
     type: Number,

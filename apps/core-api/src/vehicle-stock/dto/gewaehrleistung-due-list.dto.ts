@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { CustomerContactHintDto } from '../../customer-consent/dto/customer-contact-hint.dto.js';
 import { Type } from 'class-transformer';
 import { FollowUpEntryResponseDto } from '../../follow-up/follow-up.dto.js';
 import {
@@ -237,6 +238,9 @@ export class GewaehrleistungDueListItemDto {
       'False when the customer has no active phone consent or is contact-blocked: do not call.',
   })
   phone_consent_allowed!: boolean;
+
+  @ApiProperty({ type: () => CustomerContactHintDto, nullable: true })
+  customer_hint!: CustomerContactHintDto | null;
 }
 
 export class GewaehrleistungDueListResponseDto {
