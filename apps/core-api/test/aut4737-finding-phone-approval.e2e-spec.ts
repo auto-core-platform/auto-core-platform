@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { calendarYearInVienna } from '../src/workshop/workshop-estimate-number.helpers.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { cleanupTestUsers, seedTestTenantMember } from './tenant-test-utils.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
@@ -219,6 +220,10 @@ describe('Finding approved on the phone (e2e, AUT-4737)', () => {
   afterAll(async () => {
     restoreEstimateSend();
     await deleteDocumentBrandRows(basePrisma, prisma, tenantId);
+    // An invoice would keep its order from being deleted.
+    await prisma.invoiceItem.deleteMany();
+    await prisma.invoice.deleteMany();
+    await prisma.invoiceSequence.deleteMany();
     await cleanupE2eTenantGraph(basePrisma, tenantId);
     await cleanupTestUsers(basePrisma, createdUserIds);
     await teardownTestApp(app, prisma);
@@ -444,6 +449,39 @@ describe('Finding approved on the phone (e2e, AUT-4737)', () => {
       { status: 'SUPERSEDED', sent_at: null, is_latest: false },
       { status: 'DRAFT', sent_at: null, is_latest: true },
     ]);
+  });
+
+  it('WHEN an order with a phone approval is invoiced THEN the never sent estimate is kept for the booking period', async () => {
+    const finding = await seedOrderWithFinding();
+    const approved = await yes(finding).expect(201);
+    const version = () =>
+      prisma.workshopEstimateVersion.findFirstOrThrow({
+        where: { id: approved.body.version_id as string },
+        select: { sent_at: true, valid_from: true, retain_until: true },
+      });
+    const before = await version();
+    expect(before.sent_at).toBeNull();
+
+    await api()
+      .patch(`/api/workshop/orders/${finding.orderId}/tasks/${finding.taskId}`)
+      .set(adminAuth())
+      .send({ status: 'DONE' })
+      .expect(200);
+    const draft = await api()
+      .post('/api/invoices/drafts')
+      .set(adminAuth())
+      .send({ workshopOrderId: finding.orderId })
+      .expect(201);
+    await api()
+      .patch(`/api/invoices/${draft.body.id as string}/issue`)
+      .set(adminAuth())
+      .expect(200);
+
+    // AT: seven years after the year of the document, instead of three.
+    const after = await version();
+    expect(after.retain_until!.getUTCFullYear()).toBe(
+      calendarYearInVienna(before.valid_from!) + 7,
+    );
   });
 
   it('WHEN a payer phone approval is withdrawn THEN the earlier payer approval and its limit return', async () => {
