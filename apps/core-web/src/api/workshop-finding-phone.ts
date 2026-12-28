@@ -3,6 +3,7 @@ import { agentProposalKeys } from '@/api/agent-proposals'
 import { workshopCommunicationKeys } from '@/api/workshop-communications'
 import { workshopKeys } from '@/api/workshop/keys'
 import { estimateQueryRoots } from '@/api/estimate-query-keys'
+import { findingPhoneKeys } from '@/api/workshop-finding-phone-keys'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import { throwHttpError } from '@/lib/error-utils'
@@ -30,8 +31,7 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 /** Old, extra and new gross total of a yes. Read fresh on every opening: the order may have changed. */
 export function useFindingPhonePreview(target: Target, lines: FindingPhoneLines) {
   return useQuery({
-    // Outside the order's keys: a realtime refresh must not swap the amount the advisor is telling the customer.
-    queryKey: ['workshop-phone-preview', target.orderId, target.proposalId, lines.line_items_version ?? null],
+    queryKey: findingPhoneKeys.preview(target.orderId, target.proposalId, lines.line_items_version ?? null),
     queryFn: () => post<FindingPhonePreview>(`${url(target)}/preview`, lines),
     gcTime: 0,
     staleTime: Infinity,
@@ -42,6 +42,7 @@ export function useFindingPhonePreview(target: Target, lines: FindingPhoneLines)
 export function useApproveFindingByPhone(target: Target) {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: findingPhoneKeys.approve,
     mutationFn: (body: ApproveFindingByPhoneBody) => post(url(target), body),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(target.orderId) })

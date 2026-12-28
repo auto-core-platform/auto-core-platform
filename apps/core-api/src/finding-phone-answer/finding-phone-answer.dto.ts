@@ -8,9 +8,11 @@ import {
   IsISO8601,
   IsOptional,
   IsString,
-  Length,
   Matches,
+  Max,
+  MaxLength,
   Min,
+  MinLength,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
@@ -39,6 +41,7 @@ export class FindingPhonePreviewDto {
   @ValidateIf((dto: FindingPhonePreviewDto) => dto.line_items !== undefined)
   @IsInt()
   @Min(0)
+  @Max(2147483647)
   line_items_version?: number;
 }
 
@@ -57,7 +60,8 @@ export class ApproveFindingByPhoneDto extends FindingPhonePreviewDto {
   @ApiProperty({ minLength: 2, maxLength: 120 })
   @Transform(trim)
   @IsString()
-  @Length(2, 120)
+  @MinLength(2)
+  @MaxLength(120)
   customer_name!: string;
 
   @ApiProperty({ enum: WORKSHOP_ADVISOR_DECISION_CHANNELS })
@@ -73,14 +77,16 @@ export class ApproveFindingByPhoneDto extends FindingPhonePreviewDto {
   @Transform(trim)
   @IsOptional()
   @IsString()
-  @Length(1, 500)
+  @MinLength(1)
+  @MaxLength(500)
   note?: string;
 
   @ApiPropertyOptional({ maxLength: 100 })
   @Transform(trim)
   @IsOptional()
   @IsString()
-  @Length(1, 100)
+  @MinLength(1)
+  @MaxLength(100)
   approval_number?: string;
 
   @ApiPropertyOptional({

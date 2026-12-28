@@ -89,7 +89,11 @@ async function recordPayerApproval(
   decidedAt: Date,
 ): Promise<void> {
   const order = await tx.workshopOrder.findFirst({
-    where: { id: input.orderId, tenant_id: scope.tenantId },
+    where: {
+      id: input.orderId,
+      tenant_id: scope.tenantId,
+      site_id: scope.siteId,
+    },
     select: { approver_kind: true, payer_approval_limit_cents: true },
   });
   if (order?.approver_kind !== WorkshopApproverKind.PAYER) return;
@@ -102,7 +106,11 @@ async function recordPayerApproval(
   const amountCents = new Prisma.Decimal(input.amountGross).times(100);
   const limit = order.payer_approval_limit_cents;
   await tx.workshopOrder.updateMany({
-    where: { id: input.orderId, tenant_id: scope.tenantId },
+    where: {
+      id: input.orderId,
+      tenant_id: scope.tenantId,
+      site_id: scope.siteId,
+    },
     data: {
       payer_approval_number: input.approvalNumber,
       payer_approval_name: input.customerName,

@@ -216,7 +216,7 @@ export class FindingPhoneAnswerService {
     const person = resolveEstimateRecipient(order);
     const payer = order.approver_kind === WorkshopApproverKind.PAYER;
     const row = await tx.workshopOrder.findFirst({
-      where: { id: orderId, tenant_id: scope.tenantId },
+      where: { id: orderId, tenant_id: scope.tenantId, site_id: scope.siteId },
       select: { callback_phone: true, payer_approval_number: true },
     });
     return {
