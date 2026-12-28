@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { siteDay as siteDayOf } from '../src/common/i18n/vienna-date-time.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTenantAwarePrisma } from './tenant-test-utils.js';
 import { InvoicePdfRenderer } from '../src/invoices/invoice-pdf.renderer.js';
@@ -20,7 +21,6 @@ import {
 } from './helpers/vehicle-stock-suite.js';
 import type { VehicleStockSuite } from './helpers/vehicle-stock-suite.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
-import { calendarDateInTimeZone } from '../src/sales/helpers/invoice-number.helpers.js';
 
 describe('Vehicle stock trading (e2e)', () => {
   let app: INestApplication;
@@ -93,9 +93,8 @@ describe('Vehicle stock trading (e2e)', () => {
       gross_margin_eur: '-1000.00',
       cost_basis_snapshot: '10000.00',
       // Only the day is shown; the stored time of day is the invoice's own.
-      // The stored invoice date is the Vienna day; the finalize response still carries the instant.
       sold_on: expect.stringContaining(
-        calendarDateInTimeZone(new Date(finalized.body.invoice.date)),
+        siteDayOf(new Date(finalized.body.invoice.date)),
       ),
       buyer_name: expect.any(String),
       invoice: { id: finalized.body.invoice.id },

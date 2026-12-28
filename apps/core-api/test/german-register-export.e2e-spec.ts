@@ -429,6 +429,9 @@ describe('German register export (e2e)', () => {
       ...tenantWhere(),
       legal_entity_id: existing.legal_entity_id,
       kind: 'DSFINVK' as const,
+      // As in every real row: the job reads them when a retried test runs after this one.
+      from_day: today,
+      to_day: today,
     };
     await suite.tenantPrisma.germanRegisterArchive.createMany({
       data: [

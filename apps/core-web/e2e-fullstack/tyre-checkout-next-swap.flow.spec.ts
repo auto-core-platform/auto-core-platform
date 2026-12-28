@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { formatLocalDateInZone } from '../src/lib/format/timezone.ts'
+import { siteDay } from '../../core-api/src/common/i18n/vienna-date-time.ts'
 import { E2E_FULLSTACK_API_PORT } from '../../core-api/test/e2e-fullstack/constants.ts'
 import { loadE2eFullstackFixture } from './fixture.ts'
 import { gotoWithReadySession } from './harness.ts'
@@ -11,16 +11,13 @@ function germanDate(isoDate: string): string {
   return `${day}.${month}.${year}`
 }
 
-/** Today as the API validates it: the Vienna day, which is a day ahead of UTC late in the evening. */
-function viennaToday(): string {
-  return formatLocalDateInZone(new Date(), 'Europe/Vienna')
-}
-
 test.describe('Full-stack tyre storage check-out (AUT-2108)', () => {
   test('WHEN a stored set with a swap date of today is checked out THEN the detail shows the API next swap day', async ({ page }, testInfo) => {
     const fixture = loadE2eFullstackFixture()
     const headers = { Authorization: `Bearer ${fixture.authToken}` }
     const suffix = Date.now().toString(36)
+    // The API counts in the day of the site. From 00:00 to 01:00 Vienna time the UTC day is still yesterday.
+    const today = siteDay(new Date())
 
     const parentRes = await page.request.post(`${apiBase}/inventory/locations`, {
       headers,
@@ -47,7 +44,7 @@ test.describe('Full-stack tyre storage check-out (AUT-2108)', () => {
         label: `Sommerräder ${suffix}`,
         season: 'SUMMER',
         locationId: location.id,
-        plannedSwapOn: viennaToday(),
+        plannedSwapOn: today,
       },
     })
     expect(createRes.ok(), `create tyre set: ${createRes.status()}`).toBeTruthy()
@@ -61,7 +58,7 @@ test.describe('Full-stack tyre storage check-out (AUT-2108)', () => {
     const checkedOut = (await checkOutRes.json()) as { status: string; plannedSwapOn: string | null }
     expect(checkedOut.status).toBe('ON_VEHICLE')
     expect(checkedOut.plannedSwapOn).not.toBeNull()
-    expect(checkedOut.plannedSwapOn!.slice(0, 10) >= viennaToday()).toBeTruthy()
+    expect(checkedOut.plannedSwapOn!.slice(0, 10) >= today).toBeTruthy()
 
     await gotoWithReadySession(page, `/workshop/tyre-storage/${created.id}`)
     const planned = page.getByText(/Geplanter Wechsel:/)
