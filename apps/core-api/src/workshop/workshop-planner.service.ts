@@ -56,8 +56,8 @@ import {
 import {
   findMultiDaySlots,
   longestWorkdayMinutes,
-  MULTI_DAY_SPILL_DAYS,
 } from './workshop-planner.multi-day-slots.js';
+import { MAX_SCHEDULE_DAYS } from './workshop-schedule-instant.js';
 import {
   findWorkshopSlots,
   type WorkshopSlotCandidate,
@@ -418,7 +418,7 @@ export class WorkshopPlannerService {
     const from = localMidnight(timeZone, search.fromDate);
     const range = {
       from: from > now ? from : now,
-      to: localMidnight(timeZone, addIsoDays(searchEnd, MULTI_DAY_SPILL_DAYS)),
+      to: localMidnight(timeZone, addIsoDays(searchEnd, MAX_SCHEDULE_DAYS)),
     };
     const data = await loadSiteSlotData(
       { prisma: this.prisma, settings: this.settingsService },

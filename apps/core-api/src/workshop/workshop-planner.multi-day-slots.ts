@@ -1,4 +1,5 @@
 import { breakMinutes, effectiveHours } from './workshop-planner.hours.js';
+import { MAX_SCHEDULE_DAYS } from './workshop-schedule-instant.js';
 import {
   bayOccupancies,
   baysByPreference,
@@ -16,8 +17,8 @@ import {
   type TimeWindow,
 } from './workshop-planner.window.js';
 
-/** Longest calendar span of one proposal; a site that needs more days gets none. */
-export const MULTI_DAY_SPILL_DAYS = 21;
+/** Longest window the booking API saves; a longer proposal could not be booked. */
+const MAX_WINDOW_MS = MAX_SCHEDULE_DAYS * 86_400_000;
 
 type Calendar = Pick<
   FindWorkshopSlotsInput,
@@ -125,6 +126,7 @@ function firstSlotOfDay(
     if (
       endAt &&
       endAt <= input.range.to &&
+      endAt.getTime() - startAt.getTime() <= MAX_WINDOW_MS &&
       !occupancies.some((busy) =>
         halfOpenOverlaps({ start: startAt, end: endAt }, busy),
       )
@@ -137,7 +139,7 @@ function firstSlotOfDay(
 
 /**
  * Proposals for work that is longer than a working day: per bay and open day the first free start that `wanted`
- * accepts. `range` must reach `MULTI_DAY_SPILL_DAYS` beyond `lastStartDate` so that late starts can finish.
+ * accepts. `range` must reach `MAX_SCHEDULE_DAYS` beyond `lastStartDate` so that late starts can finish.
  */
 export function findMultiDaySlots(
   input: FindWorkshopSlotsInput,
@@ -152,7 +154,7 @@ export function findMultiDaySlots(
   const slots: WorkshopSlotCandidate[] = [];
   days.forEach((day, index) => {
     if (!day || day.date > lastStartDate) return;
-    const following = days.slice(index + 1, index + 1 + MULTI_DAY_SPILL_DAYS);
+    const following = days.slice(index + 1, index + 1 + MAX_SCHEDULE_DAYS);
     for (const bay of bays) {
       const slot = firstSlotOfDay(
         day,

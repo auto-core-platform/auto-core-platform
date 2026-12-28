@@ -4,6 +4,7 @@ import {
   longestWorkdayMinutes,
 } from './workshop-planner.multi-day-slots.js';
 import type { FindWorkshopSlotsInput } from './workshop-planner.slots.js';
+import { MAX_SCHEDULE_DAYS } from './workshop-schedule-instant.js';
 
 // Pure engine with an injected clock: the literal dates are never compared with today.
 // 2026-12-07 is a Monday; Vienna is UTC+1 then.
@@ -122,6 +123,48 @@ describe('findMultiDaySlots', () => {
       '2026-12-15T07:00:00.000Z',
     ]);
   });
+
+  // Closed from 24.12. on: a 10 h job started on 23.12. would end more than 14 days later.
+  it.each(['2027-01-06', '2027-01-05'])(
+    'offers no window longer than the booking limit when closed until %s',
+    (lastClosedDay) => {
+      const closedDates: string[] = [];
+      for (
+        let day = new Date('2026-12-24T00:00:00.000Z');
+        day <= new Date(`${lastClosedDay}T00:00:00.000Z`);
+        day = new Date(day.getTime() + 86_400_000)
+      ) {
+        closedDates.push(day.toISOString().slice(0, 10));
+      }
+      const holidays = closedDates.map((date) => ({
+        observed_on: new Date(`${date}T00:00:00.000Z`),
+        repeats_annually: false,
+        is_closed: true,
+        open_time: null,
+        close_time: null,
+        name: 'Closed',
+      })) as unknown as FindWorkshopSlotsInput['holidays'];
+      const beforeClosure = input({
+        holidays,
+        range: {
+          from: new Date('2026-12-22T23:00:00.000Z'),
+          to: new Date('2027-01-24T23:00:00.000Z'),
+        },
+        now: new Date('2026-12-22T23:00:00.000Z'),
+      });
+
+      const slots = findMultiDaySlots(beforeClosure, '2027-01-10');
+
+      const reopened = new Date(`${lastClosedDay}T06:30:00.000Z`);
+      reopened.setUTCDate(reopened.getUTCDate() + 1);
+      expect(slots[0].startAt).toEqual(reopened);
+      for (const slot of slots) {
+        expect(
+          slot.endAt.getTime() - slot.startAt.getTime(),
+        ).toBeLessThanOrEqual(MAX_SCHEDULE_DAYS * 86_400_000);
+      }
+    },
+  );
 
   it('does not run over a booking and takes the next free start', () => {
     const orders = [
