@@ -57,19 +57,42 @@ describe('Discard and copy workshop estimates (AUT-3893, e2e)', () => {
     };
   }
 
+  const patchLines = (
+    orderId: string,
+    taskId: string,
+    expectedLineItemsVersion: number,
+    items: Record<string, unknown>[],
+  ) =>
+    api()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`)
+      .set(auth())
+      .send({ expectedLineItemsVersion, items })
+      .expect(200);
+
+  const copyTo = async (versionId: string) => {
+    const vehicleId = await newVehicle();
+    const res = await api()
+      .post(`/api/workshop/estimates/${versionId}/copy`)
+      .set(auth())
+      .send({ customerId, vehicleId })
+      .expect(201);
+    return { vehicleId, body: res.body as Record<string, string> };
+  };
+
+  const ordersOf = (vehicleId: string) =>
+    prisma.workshopOrder.count({
+      where: { tenant_id: tenantId, vehicle_id: vehicleId },
+    });
+
   async function addLine(orderId: string, item: Record<string, unknown>) {
     const task = await api()
       .post(`/api/workshop/orders/${orderId}/tasks`)
       .set(auth())
       .send({ title: 'Service' })
       .expect(201);
-    await api()
-      .patch(
-        `/api/workshop/orders/${orderId}/tasks/${task.body.id as string}/line-items`,
-      )
-      .set(auth())
-      .send({ expectedLineItemsVersion: 0, items: [item] })
-      .expect(200);
+    const taskId = task.body.id as string;
+    await patchLines(orderId, taskId, 0, [item]);
+    return taskId;
   }
 
   const labor = {
@@ -132,6 +155,7 @@ describe('Discard and copy workshop estimates (AUT-3893, e2e)', () => {
     await prisma.workshopOrder.deleteMany();
     await prisma.vehicle.deleteMany();
     await prisma.laborOperation.deleteMany();
+    await prisma.revenueGroup.deleteMany();
     await prisma.customer.deleteMany();
     await cleanupTestUsers(basePrisma, createdUserIds);
     await teardownTestApp(app, prisma);
@@ -238,7 +262,11 @@ describe('Discard and copy workshop estimates (AUT-3893, e2e)', () => {
       .expect(201);
 
     expect(res.body.priceChanges).toEqual([
-      { description: 'Service', previousUnitPrice: '80.00', unitPrice: '95.00' },
+      {
+        description: 'Service',
+        previousUnitPrice: '80.00',
+        unitPrice: '95.00',
+      },
     ]);
     const order = await prisma.workshopOrder.findFirstOrThrow({
       where: { id: res.body.orderId as string, tenant_id: tenantId },
@@ -260,14 +288,159 @@ describe('Discard and copy workshop estimates (AUT-3893, e2e)', () => {
     expect(Number(order.tasks[0].line_items[0].unit_price)).toBe(95);
   });
 
+  it('keeps an order with a tyre measurement', async () => {
+    const quote = await newQuote();
+    const wheel = {
+      treadInnerMm: 6,
+      treadMiddleMm: 6,
+      treadOuterMm: 6,
+      season: 'SUMMER',
+    };
+    await api()
+      .post(`/api/workshop-orders/${quote.orderId}/tyre-measurements`)
+      .set(auth())
+      .send({
+        weightClass: 'UP_TO_3500_KG',
+        wheels: ['FL', 'FR', 'RL', 'RR'].map((position) => ({
+          ...wheel,
+          position,
+        })),
+      })
+      .expect(201);
+
+    const preview = await api()
+      .get(`/api/workshop/estimates/${quote.versionId}/discard`)
+      .set(auth())
+      .expect(200);
+
+    expect(preview.body.orderCancellable).toBe(false);
+  });
+
+  it('copies a sent and approved version as a new draft without the approval', async () => {
+    const source = await newQuote();
+    await addLine(source.orderId, labor);
+    const sent = await api()
+      .post(`/api/workshop/estimates/${source.versionId}/send`)
+      .set(auth())
+      .expect(200);
+    await api()
+      .post(`/api/workshop/estimates/${source.versionId}/approve-advisor`)
+      .set(auth())
+      .send({
+        decision: 'APPROVED',
+        channel: 'PHONE',
+        amount_quoted_gross: sent.body.total_gross as string,
+        note: 'Telefonisch bestätigt',
+      })
+      .expect(201);
+    const readSource = async () =>
+      (
+        await api()
+          .get(`/api/workshop/estimates/${source.versionId}`)
+          .set(auth())
+          .expect(200)
+      ).body as Record<string, unknown>;
+    const before = await readSource();
+
+    const { body } = await copyTo(source.versionId);
+
+    const copy = await api()
+      .get(`/api/workshop/estimates/${body.versionId}`)
+      .set(auth())
+      .expect(200);
+    expect(copy.body).toMatchObject({ status: 'DRAFT', sent_at: null });
+    expect(copy.body.approval ?? null).toBeNull();
+    expect(await readSource()).toEqual(before);
+    expect(before).toMatchObject({ status: 'APPROVED' });
+  });
+
+  it('copies an open part request without a number into one order', async () => {
+    const source = await newQuote();
+    const taskId = await addLine(source.orderId, labor);
+    await prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: taskId,
+        type: 'PART',
+        part_execution_status: 'REQUESTED',
+        item_no: '',
+        description: 'Dichtung',
+        quantity: 1,
+        unit_price: 0,
+      },
+    });
+
+    const { vehicleId, body } = await copyTo(source.versionId);
+
+    expect(await ordersOf(vehicleId)).toBe(1);
+    const lines = await prisma.workshopTaskLineItem.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_task: { workshop_order_id: body.orderId },
+      },
+      select: { item_no: true },
+    });
+    expect(lines.map((line) => line.item_no).sort()).toEqual(['-', 'LAB-SVC']);
+  });
+
+  it('copies a sent estimate whose deduction was removed afterwards', async () => {
+    const group = await prisma.revenueGroup.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Deductions',
+        tax_rate: 20,
+        account_number: '4800',
+      },
+    });
+    const source = await newQuote();
+    const taskId = await addLine(source.orderId, labor);
+    const stored = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { tenant_id: tenantId, workshop_task_id: taskId },
+      select: { id: true },
+    });
+    const kept = { ...labor, id: stored.id };
+    await patchLines(source.orderId, taskId, 1, [
+      kept,
+      {
+        type: 'FEE',
+        itemNo: 'B-DED',
+        description: 'Bonus card',
+        qty: 1,
+        unitPrice: -20,
+        grossUnitPrice: -20,
+        deductionReason: 'Bonus card redeemed',
+        revenueGroupId: group.id,
+      },
+    ]);
+    await api()
+      .post(`/api/workshop/estimates/${source.versionId}/send`)
+      .set(auth())
+      .expect(200);
+    await patchLines(source.orderId, taskId, 2, [kept]);
+
+    const { vehicleId, body } = await copyTo(source.versionId);
+
+    expect(await ordersOf(vehicleId)).toBe(1);
+    expect(
+      await prisma.workshopTaskLineItem.count({
+        where: {
+          tenant_id: tenantId,
+          workshop_task: { workshop_order_id: body.orderId },
+        },
+      }),
+    ).toBe(1);
+  });
+
   it('refuses a copy without positions or onto a vehicle that already has an estimate', async () => {
     const empty = await newQuote();
+    const untouched = await newVehicle();
     const noLines = await api()
       .post(`/api/workshop/estimates/${empty.versionId}/copy`)
       .set(auth())
-      .send({ customerId, vehicleId: await newVehicle() })
+      .send({ customerId, vehicleId: untouched })
       .expect(409);
     expect(noLines.body.code).toBe('ESTIMATE_COPY_NO_LINES');
+    expect(await ordersOf(untouched)).toBe(0);
 
     await addLine(empty.orderId, labor);
     const taken = await newVehicle();

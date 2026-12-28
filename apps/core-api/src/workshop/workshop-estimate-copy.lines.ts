@@ -1,4 +1,10 @@
-import { PriceSource, Prisma, WorkshopLineItemType } from '@prisma/client';
+import {
+  CostBearer,
+  PriceSource,
+  Prisma,
+  WorkshopLineItemType,
+} from '@prisma/client';
+import { effectiveLineCostBearer } from '../invoices/invoice-split.helpers.js';
 import { appliedFixedPrice } from '../labor/labor-resolve.helpers.js';
 import type { ReplaceWorkshopTaskLineItemDto } from './dto/replace-workshop-task-line-items.dto.js';
 import {
@@ -81,6 +87,9 @@ export type CopyLine = {
 
 export type CopyTask = { title: string; lines: CopyLine[] };
 
+/** Open part requests are stored without a number; a new line needs one. */
+const numbered = (itemNo: string) => itemNo || '-';
+
 export function netAfterDiscount(
   unitPrice: Prisma.Decimal,
   discountPercent: Prisma.Decimal | null | undefined,
@@ -159,7 +168,7 @@ export function toItem(
   const keepGross = !serverPriced && current === null;
   return {
     type: line.type,
-    itemNo: line.item_no,
+    itemNo: numbered(line.item_no),
     description: line.description,
     qty: quantity.toNumber(),
     unitPrice: (current ?? line.unit_price).toNumber(),
@@ -202,7 +211,12 @@ export function buildCopyTasks(
       lines: task.line_items
         .filter((line) => shown.has(line.id) && isCopyable(line))
         .map((line) => {
-          const frozen = sent?.get(line.id);
+          // The snapshot holds only the customer's share of a goodwill line, at times as quantity 1 at the
+          // amount: quantity and compared price come from the line itself.
+          const frozen =
+            effectiveLineCostBearer(task, line) === CostBearer.GOODWILL
+              ? undefined
+              : sent?.get(line.id);
           return {
             item: toItem(
               line,
@@ -225,7 +239,10 @@ export function buildCopyTasks(
 
 const REMOVED_LINES_TASK_TITLE = 'Kostenvoranschlag';
 
-/** Positions of the sent version that left the order afterwards: copied as they were sent. */
+/**
+ * Positions of the sent version that left the order afterwards: copied as they were sent. A negative one is a
+ * deduction of the source customer.
+ */
 function removedSinceSending(
   tasks: CopySourceTask[],
   snapshotLines: SnapshotCopyLine[],
@@ -237,12 +254,13 @@ function removedSinceSending(
     .filter(
       (line) =>
         line.source_line_id !== ESTIMATE_SHOP_SUPPLIES_LINE_ID &&
+        Number(line.unit_price) >= 0 &&
         !onOrder.has(line.source_line_id),
     )
     .map((line) => ({
       item: {
         type: line.type,
-        itemNo: line.item_no,
+        itemNo: numbered(line.item_no),
         description: line.description,
         qty: Number(line.quantity),
         unitPrice: Number(line.unit_price),

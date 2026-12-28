@@ -188,4 +188,52 @@ describe('buildCopyTasks (AUT-3893)', () => {
     expect(item.laborOperationId).toBeUndefined();
     expect(item.standardFeeId).toBeUndefined();
   });
+
+  it('copies the original quantity of a goodwill line, not the split share of the sent version', () => {
+    const copies = buildCopyTasks(
+      [
+        task([
+          line({
+            quantity: dec(4),
+            unit_price: dec(19.99),
+            cost_bearer: 'GOODWILL',
+            customer_share_pct: dec(50),
+          }),
+        ]),
+      ],
+      [
+        {
+          source_line_id: 'line-1',
+          type: WorkshopLineItemType.LABOR,
+          item_no: 'LAB',
+          description: 'Service',
+          quantity: '1.000',
+          unit_price: '39.98',
+        },
+      ],
+      prices,
+    );
+
+    expect(copies[0].lines[0].item.qty).toBe(4);
+    expect(copies[0].lines[0].previous.toFixed(2)).toBe('19.99');
+  });
+
+  it('leaves out a removed deduction and numbers a part request without a number', () => {
+    const removed = {
+      source_line_id: 'gone',
+      type: WorkshopLineItemType.FEE,
+      item_no: 'B-DED',
+      description: 'Bonus card',
+      quantity: '1.000',
+      unit_price: '-20.00',
+    };
+    const copies = buildCopyTasks(
+      [task([line({ type: WorkshopLineItemType.PART, item_no: '' })])],
+      null,
+      prices,
+    );
+
+    expect(copies[0].lines[0].item.itemNo).toBe('-');
+    expect(buildCopyTasks([task([])], [removed], prices)).toEqual([]);
+  });
 });

@@ -37,7 +37,21 @@ const ORDER_USE_SELECT = {
   reported_issue: true,
   notes: true,
   workshop_note: true,
+  priority: true,
+  mechanic_id: true,
+  bay_id: true,
   scheduled_start_at: true,
+  scheduled_end_at: true,
+  bring_at: true,
+  pickup_promised_at: true,
+  approval_limit_cents: true,
+  payer_order_number: true,
+  payer_approval_number: true,
+  payer_approval_limit_cents: true,
+  payer_approval_date: true,
+  payer_approval_name: true,
+  payer_approval_recorded_at: true,
+  payer_approval_document_key: true,
   online_booking_request_id: true,
   createdAt: true,
   check_in: { select: { id: true } },
@@ -49,6 +63,24 @@ const ORDER_USE_SELECT = {
       loaner_bookings: true,
       inspections: true,
       down_payments: true,
+      tyre_measurements: true,
+      tyre_set_events: true,
+      tyre_set_preparations: true,
+      tyre_set_outbound_assignments: true,
+      warranty_claims: true,
+      warranty_approval_requests: true,
+      signatureRequests: true,
+      safety_defects: true,
+      arrival_checks: true,
+      inspectionMeasurements: true,
+      inspectionMeasurementImports: true,
+      inspectionMeasurementIdentities: true,
+      stock_transfers: true,
+      visits: true,
+      appliedRegistrationIntakes: true,
+      notification_outbox: true,
+      resolved_vehicle_notices: true,
+      vehicle_ledger_entries: true,
     },
   },
 } satisfies Prisma.WorkshopOrderSelect;
@@ -62,23 +94,16 @@ export function isEmptyEstimateOrder(
   order: OrderUse,
   estimateCreatedAt: Date,
 ): boolean {
-  const captured = [
-    order.odometer,
-    order.fuel_level,
-    order.reported_issue,
-    order.notes,
-    order.workshop_note,
-    order.scheduled_start_at,
-    order.online_booking_request_id,
-    order.check_in,
-  ].some((value) => value !== null);
-  const used = Object.values(order._count).some((count) => count > 0);
+  const { status, purpose, createdAt, _count, ...columns } = order;
+  // Every other selected column is something a person captured on the order.
+  const captured = Object.values(columns).some((value) => value !== null);
+  const used = Object.values(_count).some((count) => count > 0);
   return (
-    order.status === WorkshopOrderStatus.INTAKE &&
-    order.purpose === WorkshopOrderPurpose.CUSTOMER_REPAIR &&
+    status === WorkshopOrderStatus.INTAKE &&
+    purpose === WorkshopOrderPurpose.CUSTOMER_REPAIR &&
     !captured &&
     !used &&
-    estimateCreatedAt.getTime() - order.createdAt.getTime() <=
+    estimateCreatedAt.getTime() - createdAt.getTime() <=
       CREATED_FOR_ESTIMATE_WINDOW_MS
   );
 }
@@ -200,13 +225,14 @@ export class WorkshopEstimateDiscardService {
       throw notDiscardable();
     }
     const { estimate } = version;
+    const { order_number: orderNumber, ...order } = estimate.workshop_order;
     return {
       estimateId: estimate.id,
       estimateCreatedAt: estimate.createdAt,
       versionCount: estimate._count.versions,
       orderId: estimate.workshop_order_id,
-      orderNumber: estimate.workshop_order.order_number,
-      order: estimate.workshop_order,
+      orderNumber,
+      order,
     };
   }
 

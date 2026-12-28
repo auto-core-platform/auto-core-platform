@@ -2,6 +2,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, WorkshopEstimateStatus } from '@prisma/client';
@@ -10,6 +11,8 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { WorkshopEstimateQuoteService } from './workshop-estimate-quote.service.js';
 import { WorkshopTaskService } from './workshop-task.service.js';
+import { WorkshopIntakeService } from './workshop-intake.service.js';
+import { WorkshopEstimateDiscardService } from './workshop-estimate-discard.service.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import {
   resolveEstimateScope,
@@ -29,10 +32,13 @@ import type {
   CopyWorkshopEstimateResponseDto,
   WorkshopEstimatePriceChangeDto,
 } from './dto/workshop-estimate-discard-copy.dto.js';
+import type { WorkshopEstimateQuoteResponseDto } from './dto/create-workshop-estimate-quote.dto.js';
 
 /** AUT-3893: "Für anderes Fahrzeug kopieren" — the positions go into a new estimate at today's prices. */
 @Injectable()
 export class WorkshopEstimateCopyService {
+  private readonly logger = new Logger(WorkshopEstimateCopyService.name);
+
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(TenantContextService)
@@ -43,6 +49,10 @@ export class WorkshopEstimateCopyService {
     private readonly quotes: WorkshopEstimateQuoteService,
     @Inject(WorkshopTaskService)
     private readonly tasks: WorkshopTaskService,
+    @Inject(WorkshopEstimateDiscardService)
+    private readonly discards: WorkshopEstimateDiscardService,
+    @Inject(WorkshopIntakeService)
+    private readonly intake: WorkshopIntakeService,
   ) {}
 
   async copy(
@@ -58,10 +68,48 @@ export class WorkshopEstimateCopyService {
     await this.assertTargetFree(scope, dto);
     const quote = await this.quotes.create(dto);
     const priceChanges: WorkshopEstimatePriceChangeDto[] = [];
-    for (const task of copyTasks) {
-      priceChanges.push(...(await this.writeTask(scope, quote.orderId, task)));
+    const taskIds: string[] = [];
+    try {
+      for (const task of copyTasks) {
+        const created = await this.tasks.createTask(quote.orderId, {
+          title: task.title,
+        });
+        taskIds.push(created.id);
+        priceChanges.push(
+          ...(await this.writeLines(scope, quote.orderId, created.id, task)),
+        );
+      }
+    } catch (error) {
+      await this.undoCopy(quote, taskIds);
+      throw error;
     }
     return { ...quote, priceChanges };
+  }
+
+  /**
+   * A refused line write leaves no draft behind: a new order is cancelled (which also returns reserved parts),
+   * an order that was already open only loses the copied tasks.
+   */
+  private async undoCopy(
+    quote: WorkshopEstimateQuoteResponseDto,
+    taskIds: string[],
+  ): Promise<void> {
+    try {
+      if (quote.estimateCreated) await this.discards.discard(quote.versionId);
+      if (!quote.reused) {
+        await this.intake.cancelOrder(quote.orderId);
+        return;
+      }
+      for (const taskId of taskIds) {
+        await this.tasks.deleteTask(quote.orderId, taskId);
+      }
+    } catch (error) {
+      // The reason the copy failed is what the advisor needs to see.
+      this.logger.error(
+        `Failed to clean up the refused copy on order ${quote.orderId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   private async loadCopyTasks(
@@ -141,20 +189,20 @@ export class WorkshopEstimateCopyService {
     }
   }
 
-  private async writeTask(
+  private async writeLines(
     scope: EstimateScope,
     orderId: string,
+    taskId: string,
     task: CopyTask,
   ): Promise<WorkshopEstimatePriceChangeDto[]> {
-    const created = await this.tasks.createTask(orderId, { title: task.title });
-    await this.tasks.replaceTaskLineItems(orderId, created.id, {
+    await this.tasks.replaceTaskLineItems(orderId, taskId, {
       expectedLineItemsVersion: 0,
       items: task.lines.map((line) => line.item),
     });
     const written = await this.prisma.workshopTaskLineItem.findMany({
       where: {
         tenant_id: scope.tenantId,
-        workshop_task_id: created.id,
+        workshop_task_id: taskId,
         linked_line_id: null,
       },
       orderBy: WORKSHOP_LINE_ITEM_ORDER,
