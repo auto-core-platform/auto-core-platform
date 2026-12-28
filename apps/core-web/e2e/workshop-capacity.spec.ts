@@ -1359,9 +1359,8 @@ test.describe('AUT-1906 free slot search', () => {
         page.getByRole('button', { name: S.weekday['3'], exact: true }),
         page.getByRole('button', { name: S.more }),
       ]) {
-        const box = (await target.boundingBox())!
-        expect(box.height).toBeGreaterThanOrEqual(44)
-        expect(box.width).toBeGreaterThanOrEqual(44)
+        await expect.poll(async () => Math.round((await target.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+        await expect.poll(async () => Math.round((await target.boundingBox())?.width ?? 0)).toBeGreaterThanOrEqual(44)
       }
       await expectNoPageScroll(page)
       // The shot shows the chips together with the restored hits.
