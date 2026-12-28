@@ -25893,6 +25893,8 @@ export interface components {
             /** @description Searched length after rounding to the slot grid. */
             durationMinutes: number;
             slots: components["schemas"]["PlannerFreeSlotDto"][];
+            /** @description More proposals follow after the last one. */
+            hasMore: boolean;
         };
         WorkshopCapacityAbsentMechanicDto: {
             name: string;
@@ -27181,6 +27183,11 @@ export interface components {
              * @enum {string|null}
              */
             pick_stage?: "PLANNED" | "RETURN" | null;
+            /**
+             * @description Pick list rows and order detail (AUT-3875): the estimate is not approved yet, or was declined.
+             * @enum {string|null}
+             */
+            pick_approval?: "WAITING" | "DECLINED" | null;
             scheduled_start_at?: string | null;
             /** @description Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078). */
             reschedule_notice_from_start_at?: string | null;
@@ -28166,6 +28173,10 @@ export interface components {
             /** Format: date-time */
             asked_at: string;
         };
+        WorkshopEstimateSentChangeDto: {
+            /** @description Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed. */
+            current_total_gross: string;
+        };
         WorkshopEstimateVersionSummaryDto: {
             id: string;
             version: number;
@@ -28190,6 +28201,7 @@ export interface components {
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
             customer_questions: components["schemas"]["WorkshopEstimateCustomerQuestionDto"][];
+            changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
         };
         WorkshopEstimateOverrunWarningDto: {
             total_over_threshold: boolean;
@@ -28368,6 +28380,7 @@ export interface components {
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
             customer_questions: components["schemas"]["WorkshopEstimateCustomerQuestionDto"][];
+            changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
             estimate_id: string;
             estimate_number: string;
             workshop_order_id: string;
@@ -28418,6 +28431,7 @@ export interface components {
             current_total_gross: string | null;
             deviation_pct: string | null;
             deviates: boolean;
+            changed_since_send: boolean;
             draft_preview_total_gross: string | null;
             draft_line_count: number | null;
             customer_phone: string | null;
@@ -51576,12 +51590,20 @@ export interface operations {
     WorkshopPlannerController_listNextSlots: {
         parameters: {
             query: {
+                /** @description Only proposals that start after this one (next page). */
+                after?: string;
                 bayId?: string;
                 /** @description Wanted slot length. Rounded up to the site slot grid. */
                 durationMinutes: number;
                 /** @description First local day to search (site timezone). Defaults to today; slots in the past are never returned. */
                 fromDate?: string;
                 limit?: number;
+                /** @description Most proposals per day. Without it a day is not capped. */
+                maxPerDay?: number;
+                /** @description Start before (morning) or from (afternoon) 12:00 site time. */
+                timeOfDay?: "morning" | "afternoon";
+                /** @description Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone). */
+                weekdays?: string;
             };
             header?: never;
             path?: never;
@@ -51962,6 +51984,8 @@ export interface operations {
     WorkshopController_pickList: {
         parameters: {
             query?: {
+                /** @description Estimate filter: waiting keeps only orders whose estimate is not approved yet */
+                approval?: "waiting";
                 /** @description Page number */
                 page?: number;
                 /** @description Items per page (max 100) */

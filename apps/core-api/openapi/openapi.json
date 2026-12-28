@@ -18794,6 +18794,16 @@
         "operationId": "WorkshopPlannerController_listNextSlots",
         "parameters": [
           {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "description": "Only proposals that start after this one (next page).",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
             "name": "bayId",
             "required": false,
             "in": "query",
@@ -18832,6 +18842,40 @@
               "maximum": 10,
               "default": 5,
               "type": "number"
+            }
+          },
+          {
+            "name": "maxPerDay",
+            "required": false,
+            "in": "query",
+            "description": "Most proposals per day. Without it a day is not capped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "timeOfDay",
+            "required": false,
+            "in": "query",
+            "description": "Start before (morning) or from (afternoon) 12:00 site time.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "morning",
+                "afternoon"
+              ]
+            }
+          },
+          {
+            "name": "weekdays",
+            "required": false,
+            "in": "query",
+            "description": "Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone).",
+            "schema": {
+              "example": "3,5",
+              "type": "string"
             }
           }
         ],
@@ -19673,6 +19717,18 @@
       "get": {
         "operationId": "WorkshopController_pickList",
         "parameters": [
+          {
+            "name": "approval",
+            "required": false,
+            "in": "query",
+            "description": "Estimate filter: waiting keeps only orders whose estimate is not approved yet",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "waiting"
+              ]
+            }
+          },
           {
             "name": "page",
             "required": false,
@@ -80832,12 +80888,17 @@
             "items": {
               "$ref": "#/components/schemas/PlannerFreeSlotDto"
             }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "More proposals follow after the last one."
           }
         },
         "required": [
           "timezone",
           "durationMinutes",
-          "slots"
+          "slots",
+          "hasMore"
         ]
       },
       "WorkshopCapacityAbsentMechanicDto": {
@@ -84887,6 +84948,15 @@
             "nullable": true,
             "description": "Pick list rows only (AUT-4079): planned ahead, or staged parts that must go back to stock."
           },
+          "pick_approval": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "DECLINED"
+            ],
+            "nullable": true,
+            "description": "Pick list rows and order detail (AUT-3875): the estimate is not approved yet, or was declined."
+          },
           "scheduled_start_at": {
             "type": "string",
             "nullable": true
@@ -87964,6 +88034,18 @@
           "asked_at"
         ]
       },
+      "WorkshopEstimateSentChangeDto": {
+        "type": "object",
+        "properties": {
+          "current_total_gross": {
+            "type": "string",
+            "description": "Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed."
+          }
+        },
+        "required": [
+          "current_total_gross"
+        ]
+      },
       "WorkshopEstimateVersionSummaryDto": {
         "type": "object",
         "properties": {
@@ -88055,6 +88137,15 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopEstimateCustomerQuestionDto"
             }
+          },
+          "changed_since_send": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopEstimateSentChangeDto"
+              }
+            ]
           }
         },
         "required": [
@@ -88719,6 +88810,15 @@
               "$ref": "#/components/schemas/WorkshopEstimateCustomerQuestionDto"
             }
           },
+          "changed_since_send": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopEstimateSentChangeDto"
+              }
+            ]
+          },
           "estimate_id": {
             "type": "string"
           },
@@ -88925,6 +89025,9 @@
           "deviates": {
             "type": "boolean"
           },
+          "changed_since_send": {
+            "type": "boolean"
+          },
           "draft_preview_total_gross": {
             "type": "string",
             "nullable": true
@@ -88992,6 +89095,7 @@
           "current_total_gross",
           "deviation_pct",
           "deviates",
+          "changed_since_send",
           "draft_preview_total_gross",
           "draft_line_count",
           "customer_phone",

@@ -70,6 +70,8 @@ export function getRequiredPartLines(order: WorkshopOrder | null | undefined): W
 export function isWorkshopOrderPickEligible(order: WorkshopOrder | null | undefined): boolean {
   if (!order) return false
   if (!PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES.has(order.status)) return false
+  // AUT-3875: parts of a declined estimate are not picked.
+  if (order.pick_approval === 'DECLINED') return false
   return getRequiredPartLines(order).length > 0
 }
 

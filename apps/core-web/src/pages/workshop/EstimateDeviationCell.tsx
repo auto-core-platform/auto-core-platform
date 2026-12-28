@@ -14,9 +14,15 @@ export function formatEstimateDeviation(pct: string): string {
   return `${value > 0 ? '+' : ''}${formatPercent(value)}`
 }
 
-/** Current order total and its deviation from the approved total; only approved estimates carry both. */
-export function EstimateDeviationCell({ row }: { row: Pick<EstimateListRow, 'current_total_gross' | 'deviation_pct' | 'deviates'> }) {
+/**
+ * Current order total and its deviation from the approved total; only approved estimates carry both. A sent estimate
+ * whose order changed afterwards is only marked (AUT-3878).
+ */
+export function EstimateDeviationCell({ row }: { row: Pick<EstimateListRow, 'current_total_gross' | 'deviation_pct' | 'deviates' | 'changed_since_send'> }) {
   const { t } = useTranslation('workshop')
+  if (row.changed_since_send) {
+    return <StatusBadge status="OVERDUE" label={t('estimateList.changedSinceSend')} />
+  }
   if (row.current_total_gross == null) {
     return <span>{EMPTY_CELL}</span>
   }

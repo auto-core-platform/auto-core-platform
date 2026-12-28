@@ -166,6 +166,7 @@ export class WorkshopOrdersController {
       sortDirection: query.sortDirection,
       pickState: query.pickState,
       when: query.when,
+      approval: query.approval,
     });
   }
 

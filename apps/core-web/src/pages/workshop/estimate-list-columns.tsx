@@ -81,7 +81,8 @@ export function createEstimateListColumns(
     },
     {
       id: 'current_total_gross',
-      accessorFn: (row) => row.current_total_gross ?? '',
+      // The phone list drops a field whose value is '', so a changed sent row needs one (AUT-3878).
+      accessorFn: (row) => row.current_total_gross ?? (row.changed_since_send ? 'changed' : ''),
       enableSorting: false,
       meta: { mobile: 'additional', numeric: true, label: t('estimateList.columns.deviation') },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.deviation')} />,
