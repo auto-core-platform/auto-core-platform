@@ -126,6 +126,8 @@ export const useUpdateWorkshopOrder = () => {
       /** Undo of a move: the bring time from before, stored as it was. */
       restoreBringAt?: string | null
       restoreBringManual?: boolean
+      /** Undo of a move whose earlier start has passed meanwhile. */
+      allowPastStart?: boolean
     }) =>
       withBringQuestions(async (answer) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`, {
@@ -156,6 +158,8 @@ export const useUpdateWorkshopOrder = () => {
       }),
     onSuccess: (order) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      // The user may be back on the board before the save answers.
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.boardActive() })
       queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
       // The intake history lives under the detail key, and a corrected odometer is the new last known one.

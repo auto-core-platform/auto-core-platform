@@ -97,6 +97,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'WorkshopController.getReassignPreview': op(
+    'workshop.board.assign',
+    BACK_OFFICE,
+    'site',
+  ),
+  'WorkshopController.reassignBoard': op(
+    'workshop.board.assign',
+    BACK_OFFICE,
+    'site',
+  ),
   'WorkshopController.assignBoard': op(
     'workshop.board.assign',
     BACK_OFFICE,
@@ -877,6 +887,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'RegistrationIntakeController.create': op(
     'registration_intake.create',
+    BACK_OFFICE,
+    'site',
+  ),
+  'RegistrationIntakeController.availability': op(
+    'registration_intake.read',
     BACK_OFFICE,
     'site',
   ),

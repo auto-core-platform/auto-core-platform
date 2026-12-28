@@ -2,13 +2,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as publicApi from '@/api/public-estimate-approvals'
 import type { PublicEstimateView } from '@/api/public-estimate-approvals'
-import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
+import { changeUiLanguage, ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { PublicEstimateApprovalPage } from './PublicEstimateApprovalPage'
+import { preferredPageLanguage } from './public-estimate-language'
 import { readApprovalToken } from './PublicEstimateApprovalRoot'
 
 vi.mock('@/api/public-estimate-approvals', async () => {
   const actual = await vi.importActual<typeof import('@/api/public-estimate-approvals')>('@/api/public-estimate-approvals')
-  return { ...actual, fetchPublicEstimate: vi.fn(), submitPublicEstimateDecision: vi.fn() }
+  return { ...actual, fetchPublicEstimate: vi.fn(), submitPublicEstimateDecision: vi.fn(), fetchPublicEstimatePdf: vi.fn() }
 })
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>
@@ -292,6 +293,7 @@ describe('PublicEstimateApprovalPage', () => {
       typed_full_name: 'Erika Beispiel',
       legal_blocks_accepted: true,
       b2c_declaration_accepted: true,
+      legal_language: 'de',
     })
     expect(asMock(publicApi.fetchPublicEstimate)).toHaveBeenCalledTimes(1)
     expect(document.body.textContent).not.toMatch(/digital signiert/i)
@@ -313,6 +315,7 @@ describe('PublicEstimateApprovalPage', () => {
       decision: 'DECLINE',
       legal_blocks_accepted: false,
       b2c_declaration_accepted: false,
+      legal_language: 'de',
     })
   })
 
@@ -472,5 +475,149 @@ describe('fixed-price line on the public estimate (AUT-4352)', () => {
     })
     render(<PublicEstimateApprovalPage token='tok-1' />)
     expect(await screen.findByText(new RegExp(`\\(${label}\\)`))).toBeInTheDocument()
+  })
+})
+
+describe('PublicEstimateApprovalPage in the customer language (AUT-3884)', () => {
+  const ENGLISH_VIEW: PublicEstimateView = {
+    ...VIEW,
+    document: { ...VIEW.document, language: 'en' },
+    legal_en: { text_version: 'en-v1', text_sha256: 'def', paragraphs: ['This cost estimate is non-binding.'] },
+  }
+
+  afterEach(async () => {
+    cleanup()
+    await changeUiLanguage('de')
+  })
+
+  async function renderEnglish(view = ENGLISH_VIEW) {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue(view)
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByRole('heading', { name: /Estimate KV-2026-0001/ })
+  }
+
+  it('starts in English with the translation and keeps the German original one tap away', async () => {
+    await renderEnglish()
+
+    expect(document.documentElement.lang).toBe('en')
+    expect(screen.getByRole('button', { name: 'Accept estimate' })).toBeTruthy()
+    expect(screen.getByText('This cost estimate is non-binding.').closest('[lang]')?.getAttribute('lang')).toBe('en')
+    fireEvent.click(screen.getByText('German original (this version applies)'))
+    expect(screen.getByText('Dieser Kostenvoranschlag ist unverbindlich.').closest('[lang]')?.getAttribute('lang')).toBe('de')
+  })
+
+  it('switching DE and EN keeps both ticks and the typed name', async () => {
+    await renderEnglish()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I have read the notices above.' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /non-binding consumer declaration/ }))
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Erika Beispiel' } })
+
+    fireEvent.click(screen.getByRole('button', { name: 'DE' }))
+
+    const approve = await screen.findByRole('button', { name: APPROVE_LABEL })
+    expect((approve as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByLabelText('Vollständiger Name') as HTMLInputElement).value).toBe('Erika Beispiel')
+    expect(screen.queryByText('This cost estimate is non-binding.')).toBeNull()
+  })
+
+  it('sends the language version the customer saw and writes the month out', async () => {
+    asMock(publicApi.submitPublicEstimateDecision).mockResolvedValue({ decision: 'APPROVED', decided_at: '2027-01-03T17:00:00.000Z' })
+    await renderEnglish()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I have read the notices above.' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /non-binding consumer declaration/ }))
+    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Erika Beispiel' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Accept estimate' }))
+
+    expect(await screen.findByText('Electronically confirmed on 3 January 2027, 18:00')).toBeTruthy()
+    expect(asMock(publicApi.submitPublicEstimateDecision)).toHaveBeenCalledWith(
+      'tok-1',
+      expect.objectContaining({ legal_language: 'en' }),
+    )
+  })
+
+  it('an estimate sent without a translation stays readable in German and says so', async () => {
+    await renderEnglish({ ...ENGLISH_VIEW, legal_en: null })
+
+    expect(screen.getByText(/No approved English translation/)).toBeTruthy()
+    expect(screen.getByText('Dieser Kostenvoranschlag ist unverbindlich.')).toBeTruthy()
+    expect(screen.queryByText('German original (this version applies)')).toBeNull()
+  })
+
+  it('a dead link shows its error in the browser language and follows the switch', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockRejectedValue(
+      new publicApi.PublicEstimateApprovalError(410, 'ESTIMATE_APPROVAL_EXPIRED', ''),
+    )
+    render(<PublicEstimateApprovalPage token='tok-1' errorLanguage={preferredPageLanguage('en-GB')} />)
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe('This estimate has expired. Please contact the workshop.'),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'DE' }))
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.',
+      ),
+    )
+  })
+})
+
+describe('PublicEstimateApprovalPage next steps after approval (AUT-3882)', () => {
+  const APPROVED = { decision: 'APPROVED' as const, decided_at: '2026-10-11T09:00:00.000Z' }
+  const WITH_PHONE: PublicEstimateView = { ...VIEW, seller: { ...VIEW.seller, phone: '+43 1 234 5678' } }
+
+  async function approve(view: PublicEstimateView) {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue(view)
+    asMock(publicApi.submitPublicEstimateDecision).mockResolvedValue(APPROVED)
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByRole('button', { name: APPROVE_LABEL })
+    tickAndName()
+    fireEvent.click(screen.getByRole('button', { name: APPROVE_LABEL }))
+    await screen.findByTestId('approved-next-steps')
+  }
+
+  it('shows the next step, the amount, the phone number and the PDF button', async () => {
+    await approve(WITH_PHONE)
+    expect(screen.getByText('Wir melden uns wegen des Termins.')).toBeTruthy()
+    expect(screen.getByTestId('approved-next-steps').textContent).toMatch(/Betrag:.*120,00/)
+    expect(screen.getByRole('link', { name: 'Anrufen: +43 1 234 5678' }).getAttribute('href')).toBe('tel:+4312345678')
+    expect(screen.getByRole('button', { name: 'PDF speichern' })).toBeTruthy()
+  })
+
+  it('leaves out the phone link when the workshop has no number', async () => {
+    await approve(VIEW)
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('downloads the PDF with the estimate number as its name', async () => {
+    asMock(publicApi.fetchPublicEstimatePdf).mockResolvedValue(new Blob(['%PDF']))
+    URL.createObjectURL = vi.fn().mockReturnValue('blob:pdf')
+    URL.revokeObjectURL = vi.fn()
+    const names: string[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download)
+    })
+    await approve(VIEW)
+    fireEvent.click(screen.getByRole('button', { name: 'PDF speichern' }))
+    await waitFor(() => expect(names).toEqual(['KV-2026-0001-v2.pdf']))
+    expect(asMock(publicApi.fetchPublicEstimatePdf)).toHaveBeenCalledWith('tok-1')
+    click.mockRestore()
+  })
+
+  it('says so when the PDF is not available', async () => {
+    asMock(publicApi.fetchPublicEstimatePdf).mockRejectedValue(new Error('404'))
+    await approve(VIEW)
+    fireEvent.click(screen.getByRole('button', { name: 'PDF speichern' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('PDF derzeit nicht verfügbar')
+  })
+
+  it('shows the same block when the link is opened again after approval, and none after a decline', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByTestId('approved-next-steps')
+    cleanup()
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: { ...APPROVED, decision: 'DECLINED' } })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByTestId('recorded-decision')
+    expect(screen.queryByTestId('approved-next-steps')).toBeNull()
   })
 })

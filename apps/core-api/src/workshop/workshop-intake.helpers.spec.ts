@@ -241,6 +241,7 @@ describe('workshop-intake.helpers', () => {
       const where = buildVehicleSearchWhere('tenant-1', 'ABC');
       expect(where).toEqual({
         tenant_id: 'tenant-1',
+        decommissioned_at: null,
         OR: [
           { vin: { contains: 'ABC', mode: 'insensitive' } },
           { plate: { contains: 'ABC', mode: 'insensitive' } },
@@ -1832,6 +1833,25 @@ describe('workshop-intake.helpers', () => {
         expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
           expect.objectContaining({
             where: { tenant_id: 'tenant-1', vin: 'VWZZZ123456789012' },
+          }),
+        );
+      });
+
+      it('lets a short VIN pass for a vehicle built before 1981 (AUT-3647)', async () => {
+        const { prisma } = build(golf);
+        const error = await executeRegisterIntake(
+          prisma,
+          'tenant-1',
+          intake({ vin: '8113456', year: 1968 }),
+        ).catch((e: unknown) => e);
+
+        // Past the VIN check: the intake reaches the existing-vehicle lookup.
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: 'VEHICLE_ALREADY_EXISTS',
+        });
+        expect(prisma.vehicle.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { tenant_id: 'tenant-1', vin: '8113456' },
           }),
         );
       });

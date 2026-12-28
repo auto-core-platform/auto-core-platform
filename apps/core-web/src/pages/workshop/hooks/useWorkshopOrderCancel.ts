@@ -52,9 +52,9 @@ function useCancelCustomerNotice(email: string | undefined) {
 }
 
 /** Confirm-then-cancel state of the order page (AUT-2499, AUT-3124). A refusal of the server is shown as its message. */
-export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false) {
+export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false, initiallyOpen = false) {
   const { t } = useTranslation('workshop')
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(initiallyOpen)
   const { mutateAsync, isPending } = useCancelWorkshopOrder()
   // A double click arrives before the button re-renders as disabled.
   const submitting = useRef(false)

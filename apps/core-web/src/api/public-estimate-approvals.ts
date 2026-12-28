@@ -17,6 +17,8 @@ export interface PublicEstimateTaxBucket {
 
 export interface PublicEstimateView {
   document: {
+    /** AUT-3884: the customer's preferred language, frozen at send. */
+    language?: 'de' | 'en'
     estimate_number: string
     version: number
     issued_at: string
@@ -34,6 +36,7 @@ export interface PublicEstimateView {
     country_iso: string
     vat_id: string | null
     tax_number: string | null
+    phone?: string | null
   }
   customer: {
     type: string
@@ -83,6 +86,8 @@ export interface PublicEstimateView {
     text_sha256: string
     paragraphs: string[]
   }
+  /** English translation of `legal`; null or absent for estimates sent before AUT-3884. */
+  legal_en?: PublicEstimateView['legal'] | null
   tyre_report: PublicTyreReportView | null
   /** Null while the estimate can still be decided; otherwise the recorded answer of this link. */
   decision: PublicEstimateDecisionResult | null
@@ -153,10 +158,10 @@ export function publicTyrePhotoUrl(token: string, position: PublicTyreWheelView[
   )
 }
 
-async function request<T>(token: string, init: RequestInit): Promise<T> {
+async function send(url: RequestInfo | URL, init: RequestInit): Promise<Response> {
   let response: Response
   try {
-    response = await fetch(approvalUrl(token), { ...NO_SIDE_CHANNEL_INIT, ...init })
+    response = await fetch(url, { ...NO_SIDE_CHANNEL_INIT, ...init })
   } catch {
     throw new PublicEstimateApprovalError(0, null, 'Network error')
   }
@@ -168,7 +173,19 @@ async function request<T>(token: string, init: RequestInit): Promise<T> {
       '',
     )
   }
+  return response
+}
+
+async function request<T>(token: string, init: RequestInit): Promise<T> {
+  const response = await send(approvalUrl(token), init)
   return (await response.json()) as T
+}
+
+/** The archived PDF of a decided estimate. */
+export async function fetchPublicEstimatePdf(token: string): Promise<Blob> {
+  const url = resolveApiUrl(`/api/public/estimate-approvals/${encodeURIComponent(token)}/pdf`)
+  const response = await send(url, { method: 'GET' })
+  return response.blob()
 }
 
 export function fetchPublicEstimate(token: string, signal?: AbortSignal): Promise<PublicEstimateView> {

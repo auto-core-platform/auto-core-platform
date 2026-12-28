@@ -12,6 +12,7 @@ import {
   Headers,
   UseGuards,
   UseInterceptors,
+  HttpCode,
 } from '@nestjs/common';
 import { VendorBankMaskInterceptor } from './vendor-bank-mask.interceptor.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
@@ -32,8 +33,9 @@ import {
 } from '../common/utils/query-builder.js';
 import { CreateVendorDto } from './dto/create-vendor.dto.js';
 import { UpdateVendorDto } from './dto/update-vendor.dto.js';
+import { CheckVendorDuplicatesDto } from './dto/check-vendor-duplicates.dto.js';
 import {
-  VendorBankChangeResponseDto,
+  VendorHistoryEntryResponseDto,
   VendorCursorPageResponseDto,
   VendorDuplicateCandidateDto,
   VendorPaginatedResponseDto,
@@ -49,9 +51,11 @@ import {
 } from './dto/vendor-payables.dto.js';
 import {
   parseIncludeInactive,
+  inactiveVendorsOnly,
   parseVendorSortDirection,
   vendorOffsetBrandWhere,
 } from './vendor-list-cursor.js';
+import { VendorArticleQueryDto } from './dto/vendor-article.dto.js';
 import { VendorArticleResponseDto } from './dto/vendor-article-response.dto.js';
 import {
   ApiListCursorModeQuery,
@@ -165,6 +169,13 @@ export class VendorController {
       'Offset mode only. Comma-separated brand ids; suppliers carrying all of them.',
     schema: { type: 'string' },
   })
+  @ApiQuery({
+    name: 'onlyInactive',
+    required: false,
+    description:
+      'Offset mode only. Deactivated suppliers among the includeInactive=true matches.',
+    schema: { type: 'boolean' },
+  })
   @ApiListOffsetPaginationQueries()
   @ApiListCursorModeQuery()
   @ApiQuery({
@@ -200,6 +211,7 @@ export class VendorController {
     @Query('includeInactive') includeInactive?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
     @Query('requiredBrandIds') requiredBrandIds?: string,
+    @Query('onlyInactive') onlyInactive?: string,
   ) {
     const withInactive = parseIncludeInactive(includeInactive);
     if (pagination === 'cursor' || cursor) {
@@ -228,15 +240,19 @@ export class VendorController {
       }),
       vendorOffsetBrandWhere(brandIds, requiredBrandIds),
       withInactive,
+      parseIncludeInactive(onlyInactive),
     );
   }
 
   private async findAllOffset(
     queryParams: QueryParams,
     brandWhere: Prisma.VendorWhereInput | undefined,
-    includeInactive: boolean,
+    withInactive: boolean,
+    onlyInactive: boolean,
   ) {
-    if (Object.keys(queryParams).length === 0 && !brandWhere) {
+    // The inactive matches are searched like `includeInactive`, so the count equals what that switch adds.
+    const includeInactive = withInactive || onlyInactive;
+    if (Object.keys(queryParams).length === 0 && !brandWhere && !onlyInactive) {
       const result = await this.vendorService.findAll(
         undefined,
         includeInactive,
@@ -263,7 +279,7 @@ export class VendorController {
       includeInactive,
     });
     const result = await this.vendorService.findAll(
-      restricted.args,
+      onlyInactive ? inactiveVendorsOnly(restricted.args) : restricted.args,
       includeInactive,
     );
     return {
@@ -287,25 +303,16 @@ export class VendorController {
     return this.vendorPayables.byVendor();
   }
 
-  @Get('duplicates')
+  @Post('duplicates')
+  @HttpCode(200)
   @ApiOperation({
     operationId: 'VendorController_findDuplicates',
-    summary: 'Vendors of the tenant with the same name or email (AUT-1833)',
+    summary:
+      'Vendors of the tenant with a similar name or the same email, VAT ID or IBAN',
   })
-  @ApiQuery({ name: 'name', required: false, schema: { type: 'string' } })
-  @ApiQuery({ name: 'email', required: false, schema: { type: 'string' } })
-  @ApiQuery({ name: 'excludeId', required: false, schema: { type: 'string' } })
   @ApiOkResponse({ type: [VendorDuplicateCandidateDto] })
-  findDuplicates(
-    @Query('name') name?: string,
-    @Query('email') email?: string,
-    @Query('excludeId') excludeId?: string,
-  ) {
-    return this.vendorService.findDuplicateCandidates({
-      name,
-      email,
-      excludeId,
-    });
+  findDuplicates(@Body() probe: CheckVendorDuplicatesDto) {
+    return this.vendorService.findDuplicateCandidates(probe);
   }
 
   @Get(':id')
@@ -381,8 +388,11 @@ export class VendorController {
 
   @Get(':id/articles')
   @ApiOkResponse({ type: [VendorArticleResponseDto] })
-  async getArticles(@Param('id', ResourceIdPipe) id: string) {
-    return this.vendorService.getArticles(id);
+  async getArticles(
+    @Param('id', ResourceIdPipe) id: string,
+    @Query() query: VendorArticleQueryDto,
+  ) {
+    return this.vendorService.getArticles(id, query.catalogItemId);
   }
 
   @Get(':id/open-orders')
@@ -415,9 +425,13 @@ export class VendorController {
   }
 
   @Get(':id/bank-history')
-  @ApiOkResponse({ type: [VendorBankChangeResponseDto] })
+  @ApiOperation({
+    summary: 'Creation and master data changes of one supplier (AUT-3726)',
+    operationId: 'VendorController_getBankHistory',
+  })
+  @ApiOkResponse({ type: [VendorHistoryEntryResponseDto] })
   async getBankHistory(@Param('id', ResourceIdPipe) id: string) {
-    return this.vendorService.getBankHistory(id);
+    return this.vendorService.getHistory(id);
   }
 
   @Delete(':id')

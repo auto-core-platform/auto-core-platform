@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateVendor } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorCode, getErrorMessage, getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { diffVendorFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
 import { VendorConflictNotice } from './VendorConflictNotice'
+import { useVendorSaveEntry } from './vendor-save-bar-context'
+import { VendorDuplicateHint } from './vendor-duplicate'
 import { useVendorUnsaved } from './vendor-unsaved'
 import { VendorUnsavedBadge } from './VendorUnsavedGuard'
 import {
@@ -78,10 +79,6 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
     setFieldError(null)
     conflicts.clear()
     const changes = diffVendorFields(toAddressPayload(draft), toAddressPayload(base))
-    if (changes.isEmpty) {
-      toast.info(t('vendors.detail.conflict.noChanges'))
-      return true
-    }
     try {
       const saved = await updateVendor.mutateAsync({ id: vendor.id, data: { ...changes.data, expected: changes.expected } })
       reset(toAddressDraft(saved as Vendor))
@@ -99,8 +96,10 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
     }
   }
 
+  const title = t('vendors.detail.address.title')
   const dirty = canEdit && !diffVendorFields(toAddressPayload(draft), toAddressPayload(base)).isEmpty
-  const formRef = useVendorUnsaved({ title: t('vendors.detail.address.title'), dirty, save })
+  const submit = useVendorSaveEntry('address', { label: title, dirty, save })
+  const formRef = useVendorUnsaved({ title, dirty, save })
 
   const shared = { draft, onChange: setField, readOnly: !canEdit }
   return (
@@ -114,10 +113,7 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
       <CardContent>
         <form
           ref={formRef}
-          onSubmit={(event) => {
-            event.preventDefault()
-            void save()
-          }}
+          onSubmit={submit}
           className='grid gap-4' data-testid='vendor-address-form'>
           <AddressField {...shared} field='street' label={t('vendors.detail.address.street')} error={errorFor('street')} />
           <div className='grid grid-cols-3 gap-4'>
@@ -143,6 +139,7 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
             autoCapitalize='characters'
             inputClassName='uppercase'
           />
+          <VendorDuplicateHint enabled={canEdit} vatId={draft.vatId} excludeId={vendor.id} />
           {conflicts.conflict && (
             <VendorConflictNotice
               actor={conflicts.conflict.actor}
@@ -157,11 +154,8 @@ export function VendorAddressCard({ vendor, canEdit }: { vendor: Vendor; canEdit
               hint={t('vendors.detail.conflict.resaveHint')}
             />
           )}
-          {canEdit && (
-            <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
-              {t('vendors.detail.address.save')}
-            </Button>
-          )}
+          {/* Enter saves: the visible button is in the shared save bar. */}
+          {canEdit && <input type='submit' hidden />}
         </form>
       </CardContent>
     </Card>

@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
+import type { UiLanguage } from '@/lib/i18n/constants'
 import { ensureMeta } from './ensure-meta'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -19,7 +20,10 @@ import {
 } from '@/api/public-estimate-approvals'
 import type { PublicEstimateDecisionResult, PublicEstimateView, PublicTyreReportView } from '@/api/public-estimate-approvals'
 import { TyreReport, type TyreReportMeasurement } from '@/features/tyre-report/TyreReport'
-import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
+import { formatCurrency, formatDateTimeInLanguage, formatNumber } from '@/lib/format'
+import { LanguageSwitch, showPageLanguage } from './public-estimate-language'
+import { PublicEstimateLegalText } from './PublicEstimateLegalText'
+import { EstimateApprovedNextSteps } from './EstimateApprovedNextSteps'
 
 const MAX_NAME_LENGTH = 120
 const MIN_NAME_LENGTH = 2
@@ -203,8 +207,8 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
 
 /** The answer this link already recorded. The estimate below stays readable; no form follows. */
 function RecordedDecision({ decision }: { decision: PublicEstimateDecisionResult }) {
-  const { t } = useTranslation('workshop')
-  const date = formatDateTime(decision.decided_at)
+  const { t, i18n: instance } = useTranslation('workshop')
+  const date = formatDateTimeInLanguage(decision.decided_at, instance.language)
   return (
     <section className='rounded-md border bg-slate-50 p-3 text-sm' role='status' data-testid='recorded-decision'>
       <p className='font-medium'>
@@ -261,19 +265,25 @@ function MissingHint({ items }: { items: string[] }) {
 
 interface DecisionFormProps {
   token: string
-  paragraphs: string[]
+  view: PublicEstimateView
   onDecided: (result: PublicEstimateDecisionResult) => void
-  onTerminalError: (message: string) => void
+  onTerminalError: (error: unknown) => void
 }
 
-function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: DecisionFormProps) {
-  const { t } = useTranslation('workshop')
+/** Kept as the failed call, not as text, so the message follows a language switch. */
+function submitErrorMessage(error: unknown): string {
+  if (!(error instanceof PublicEstimateApprovalError)) return i18n.t('workshop:publicEstimateApproval.submitFailed')
+  return error.status === 422 ? i18n.t('workshop:publicEstimateApproval.validation422') : errorMessageForStatus(error.status)
+}
+
+function DecisionForm({ token, view, onDecided, onTerminalError }: DecisionFormProps) {
+  const { t, i18n: instance } = useTranslation('workshop')
   const [legalAccepted, setLegalAccepted] = useState(false)
   const [b2cAccepted, setB2cAccepted] = useState(false)
   const [name, setName] = useState('')
   const [confirmingDecline, setConfirmingDecline] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ cause: unknown } | null>(null)
 
   const trimmedName = name.trim()
   // Draft wording, pending lawyer sign-off (ADR-0025 §7): the confirmation labels and button text may change.
@@ -293,23 +303,23 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
               typed_full_name: trimmedName,
               legal_blocks_accepted: legalAccepted,
               b2c_declaration_accepted: b2cAccepted,
+              legal_language: instance.language === 'en' ? 'en' : 'de',
             }
-          : { decision, legal_blocks_accepted: false, b2c_declaration_accepted: false },
+          : {
+              decision,
+              legal_blocks_accepted: false,
+              b2c_declaration_accepted: false,
+              legal_language: instance.language === 'en' ? 'en' : 'de',
+            },
       )
       onDecided(result)
     } catch (submitError: unknown) {
       if (submitError instanceof PublicEstimateApprovalError && TERMINAL_STATUSES.has(submitError.status)) {
-        onTerminalError(describeError(submitError))
+        onTerminalError(submitError)
         return
       }
       setConfirmingDecline(false)
-      setError(
-        submitError instanceof PublicEstimateApprovalError && submitError.status === 422
-          ? t('publicEstimateApproval.validation422')
-          : submitError instanceof PublicEstimateApprovalError
-            ? errorMessageForStatus(submitError.status)
-            : t('publicEstimateApproval.submitFailed'),
-      )
+      setError({ cause: submitError })
     } finally {
       setSubmitting(false)
     }
@@ -317,13 +327,7 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
 
   return (
     <section className='space-y-4' aria-label={t('publicEstimateApproval.decisionSectionAria')}>
-      <div className='space-y-2 rounded-md border bg-white p-3 text-sm' data-testid='legal-paragraphs'>
-        {paragraphs.map((paragraph, index) => (
-          <p key={`${index}-${paragraph.slice(0, 16)}`} className='break-words'>
-            {paragraph}
-          </p>
-        ))}
-      </div>
+      <PublicEstimateLegalText view={view} />
 
       <div className='space-y-3'>
         <ConfirmRow
@@ -355,7 +359,7 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
 
       {error && (
         <Alert variant='destructive'>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{submitErrorMessage(error.cause)}</AlertDescription>
         </Alert>
       )}
 
@@ -395,24 +399,49 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
 
 type PageState =
   | { kind: 'loading' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; error: unknown }
   | { kind: 'view'; view: PublicEstimateView }
-  | { kind: 'decided'; result: PublicEstimateDecisionResult }
+  | { kind: 'decided'; result: PublicEstimateDecisionResult; view: PublicEstimateView }
 
 export interface PublicEstimateApprovalPageProps {
   token: string
+  /** Language of a link that shows no estimate; a loaded estimate brings the customer's own. */
+  errorLanguage?: UiLanguage
+}
+
+/** Loads the estimate of the link and switches to the matching language before anything is shown. */
+function useEstimatePageState(token: string, errorLanguage: UiLanguage | undefined, textsReady: boolean) {
+  const [state, setState] = useState<PageState>({ kind: 'loading' })
+
+  useEffect(() => {
+    if (!textsReady) return
+    const controller = new AbortController()
+    const show = async (language: UiLanguage | undefined, next: PageState) => {
+      if (controller.signal.aborted) return
+      await showPageLanguage(language)
+      if (!controller.signal.aborted) setState(next)
+    }
+    setState({ kind: 'loading' })
+    fetchPublicEstimate(token, controller.signal).then(
+      (view) => show(view.document.language, { kind: 'view', view }),
+      (error: unknown) => show(errorLanguage, { kind: 'error', error }),
+    )
+    return () => controller.abort()
+  }, [token, errorLanguage, textsReady])
+
+  return [state, setState] as const
 }
 
 /**
  * Public approval page for a sent Kostenvoranschlag. It renders outside AuthProvider and the app shell and
  * has no link into the app. The token is read once per mount, and the page never refetches after a decision.
  */
-export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPageProps) {
-  const { t } = useTranslation('workshop')
+export function PublicEstimateApprovalPage({ token, errorLanguage }: PublicEstimateApprovalPageProps) {
+  const { t, i18n: instance } = useTranslation('workshop')
   const [workshopLocaleReady, setWorkshopLocaleReady] = useState(() =>
     i18n.hasResourceBundle(i18n.language, 'workshop'),
   )
-  const [state, setState] = useState<PageState>({ kind: 'loading' })
+  const [state, setState] = useEstimatePageState(token, errorLanguage, workshopLocaleReady)
 
   useEffect(() => {
     if (workshopLocaleReady) return
@@ -432,21 +461,6 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
     }
   }, [t, workshopLocaleReady])
 
-  useEffect(() => {
-    if (!workshopLocaleReady) return
-    const controller = new AbortController()
-    setState({ kind: 'loading' })
-    fetchPublicEstimate(token, controller.signal).then(
-      (view) => {
-        if (!controller.signal.aborted) setState({ kind: 'view', view })
-      },
-      (error: unknown) => {
-        if (!controller.signal.aborted) setState({ kind: 'error', message: describeError(error) })
-      },
-    )
-    return () => controller.abort()
-  }, [token, workshopLocaleReady])
-
   if (!workshopLocaleReady) {
     return <PageLoader />
   }
@@ -454,6 +468,7 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
   return (
     <main className='min-h-dvh bg-slate-50 px-4 py-6'>
       <div className='mx-auto w-full max-w-2xl min-w-0'>
+        {state.kind !== 'loading' && <LanguageSwitch />}
         {state.kind === 'loading' && (
           <p className='flex items-center gap-2 text-sm text-slate-600' role='status'>
             <Loader2 className='h-4 w-4 animate-spin' />
@@ -463,7 +478,7 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
 
         {state.kind === 'error' && (
           <Alert variant='destructive'>
-            <AlertDescription>{state.message}</AlertDescription>
+            <AlertDescription>{describeError(state.error)}</AlertDescription>
           </Alert>
         )}
 
@@ -477,14 +492,17 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
             </CardHeader>
             <CardContent className='space-y-5'>
               {state.view.decision && <RecordedDecision decision={state.view.decision} />}
+              {state.view.decision?.decision === 'APPROVED' && (
+                <EstimateApprovedNextSteps token={token} view={state.view} />
+              )}
               <EstimateSummary token={token} view={state.view} />
               {!state.view.decision && (
                 <>
                   <DecisionForm
                     token={token}
-                    paragraphs={state.view.legal.paragraphs}
-                    onDecided={(result) => setState({ kind: 'decided', result })}
-                    onTerminalError={(message) => setState({ kind: 'error', message })}
+                    view={state.view}
+                    onDecided={(result) => setState({ kind: 'decided', result, view: state.view })}
+                    onTerminalError={(error) => setState({ kind: 'error', error })}
                   />
                 </>
               )}
@@ -501,9 +519,10 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
               <p className='font-medium'>{state.result.decision === 'APPROVED' ? t('publicEstimateApproval.approved') : t('publicEstimateApproval.declined')}</p>
               <p className='text-slate-600'>
                 {state.result.decision === 'APPROVED'
-                  ? t('publicEstimateApproval.approvedAt', { date: formatDateTime(state.result.decided_at) })
-                  : t('publicEstimateApproval.decidedAt', { date: formatDateTime(state.result.decided_at) })}
+                  ? t('publicEstimateApproval.approvedAt', { date: formatDateTimeInLanguage(state.result.decided_at, instance.language) })
+                  : t('publicEstimateApproval.decidedAt', { date: formatDateTimeInLanguage(state.result.decided_at, instance.language) })}
               </p>
+              {state.result.decision === 'APPROVED' && <EstimateApprovedNextSteps token={token} view={state.view} />}
             </CardContent>
           </Card>
         )}

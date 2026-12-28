@@ -651,6 +651,30 @@ describe('WorkshopPlannerService', () => {
       },
     );
 
+    it('asks only for unexpired, still open holds of this tenant and site (AUT-3812)', async () => {
+      mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([]);
+      mockSiteContext.getSiteId.mockResolvedValueOnce('site-1');
+      mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({
+        userId: 'u-1',
+        tenantId: TENANT_ID,
+        role: 'ADMIN',
+      });
+
+      await service.getPlanner(range);
+
+      // Accepted, rejected and expired requests leave HELD or pass hold_expires_at.
+      expect(mockPrisma.workshopBookingRequest.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: TENANT_ID,
+            site_id: 'site-1',
+            status: 'HELD',
+            hold_expires_at: { gt: expect.any(Date) },
+          }),
+        }),
+      );
+    });
+
     it('returns no online requests and skips the query without online_booking.request.read', async () => {
       mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([hold]);
       mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({
@@ -691,10 +715,39 @@ describe('WorkshopPlannerService', () => {
         endAt: '2026-12-08T09:30:00.000Z',
       });
       expect(result.slots[1].startAt).toBe('2026-12-08T09:30:00.000Z');
+      // Not capped: the reschedule dialog keeps every distinct time of a day.
+      expect(result.slots[2].startAt.slice(0, 10)).toBe('2026-12-08');
+      expect(result.hasMore).toBe(true);
+      for (const query of [
+        mockPrisma.bay.findMany,
+        mockPrisma.workshopOrder.findMany,
+      ]) {
+        for (const [args] of query.mock.calls) {
+          expect(args.where).toMatchObject({
+            tenant_id: TENANT_ID,
+            site_id: SITE_ID,
+          });
+        }
+      }
       expect(settingsService.getSettingsForSite).toHaveBeenCalledWith(
         TENANT_ID,
         SITE_ID,
       );
+    });
+
+    it('puts the third proposal on the next day with at most two per day', async () => {
+      const result = await service.findNextSlots({
+        durationMinutes: 180,
+        maxPerDay: 2,
+      });
+
+      expect(result.slots.map((slot) => slot.startAt.slice(0, 10))).toEqual([
+        '2026-12-08',
+        '2026-12-08',
+        '2026-12-09',
+        '2026-12-09',
+        '2026-12-10',
+      ]);
     });
 
     it('skips a booked bay window and never returns slots in the past', async () => {
@@ -743,8 +796,67 @@ describe('WorkshopPlannerService', () => {
       ).resolves.toEqual({
         timezone: 'Europe/Vienna',
         durationMinutes: 60,
+        workdayMinutes: expect.any(Number) as number,
         slots: [],
+        hasMore: false,
       });
+    });
+
+    it('reports the workday length and offers no single-day slot for longer work', async () => {
+      const result = await service.findNextSlots({ durationMinutes: 720 });
+
+      expect(result.durationMinutes).toBeGreaterThan(result.workdayMinutes);
+      expect(result.slots).toEqual([]);
+    });
+
+    it('proposes windows over several days for longer work when asked', async () => {
+      const result = await service.findNextSlots({
+        durationMinutes: 720,
+        multiDay: 'true',
+        limit: 1,
+      });
+
+      const [slot] = result.slots;
+      expect(slot.endAt.slice(0, 10) > slot.startAt.slice(0, 10)).toBe(true);
+      expect(slot.bayName).toBe('Bay 1');
+    });
+
+    it('rejects an unknown bay in the multi-day search', async () => {
+      mockPrisma.bay.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.findNextSlots({
+          durationMinutes: 720,
+          multiDay: 'true',
+          bayId: 'bay-9',
+        }),
+      ).rejects.toThrow('Bay bay-9 not found');
+    });
+
+    it('returns only the wanted weekday and time of day, after the given start', async () => {
+      const result = await service.findNextSlots({
+        durationMinutes: 120,
+        weekdays: '3',
+        timeOfDay: 'morning',
+        after: '2026-12-09T23:00:00.000Z',
+      });
+
+      // 09.12.2026 is a Wednesday, so the next one is 16.12.
+      expect(result.slots[0].startAt.slice(0, 10)).toBe('2026-12-16');
+    });
+
+    it('keeps the wished time of day and weekday for multi-day windows', async () => {
+      const result = await service.findNextSlots({
+        durationMinutes: 720,
+        multiDay: 'true',
+        weekdays: '3',
+        timeOfDay: 'afternoon',
+        limit: 1,
+      });
+
+      // 09.12.2026 is a Wednesday; 12:00 in Vienna is 11:00 UTC.
+      expect(result.slots[0].startAt).toBe('2026-12-09T11:00:00.000Z');
+      expect(result.hasMore).toBe(true);
     });
 
     it('rejects an impossible fromDate', async () => {

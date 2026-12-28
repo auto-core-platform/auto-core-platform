@@ -17,8 +17,14 @@ const mockNavigate = vi.fn()
 const partSupply = vi.hoisted(() => ({ lines: [] as unknown[] }))
 vi.mock('@/api/part-supply', () => ({ usePartSupply: () => ({ data: { lines: partSupply.lines }, isError: false, refetch: vi.fn() }) }))
 vi.mock('@/api/sales-orders')
-const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' }))
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
+const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING', mayInvoice: true }))
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => {
+    const access = accessForRole(auth.role)
+    if (auth.mayInvoice) return access
+    return { ...access, permissions: new Set([...access.permissions].filter((id) => id !== 'sales.order.invoice')) }
+  },
+}))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return {
@@ -69,9 +75,16 @@ const baseOrder = {
   invoice: null,
 }
 
+/** Opens "⋯" of the page header and returns one of its entries. */
+function menuItem(name: string) {
+  fireEvent.keyDown(screen.getByRole('button', { name: deSales.orders.detail.moreActions }), { key: 'Enter' })
+  return screen.queryByRole('menuitem', { name })
+}
+
 describe('SalesOrderDetail create invoice', () => {
   afterEach(() => {
     cleanup()
+    auth.mayInvoice = true
   })
 
   beforeEach(() => {
@@ -110,6 +123,54 @@ describe('SalesOrderDetail create invoice', () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
   })
 
+  it('makes the next status the filled button without the right to invoice', () => {
+    auth.mayInvoice = false
+    asMock(salesOrdersApi.useCreateInvoiceFromOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('button', { name: deSales.orders.detail.advance.confirm })).toHaveClass('bg-primary')
+    expect(screen.queryByRole('button', { name: deSales.orders.detail.createInvoice })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['open order', { status: 'CONFIRMED', invoice: null }],
+    ['locked order', { status: 'INVOICED', invoice: { id: 'inv-1', status: 'FINALIZED' } }],
+  ])('WHEN an %s has a loaner fee THEN the total is the invoice total (AUT-4724)', (_name, state) => {
+    const loanerLine = {
+      ...baseOrder.items[0],
+      description: 'Leihwagen',
+      quantity: '3',
+      unit_price: '29.17',
+      total: '87.51',
+      gross_unit_price: '35.00',
+    }
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: { ...baseOrder, ...state, items: [loanerLine] },
+      isLoading: false,
+    })
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByTestId('order-total-gross')).toHaveTextContent('105,00')
+  })
+
   it.each([
     ['a named customer', false],
     ['the walk-in customer', true],
@@ -128,7 +189,7 @@ describe('SalesOrderDetail create invoice', () => {
       </QueryClientProvider>,
     )
 
-    expect(Boolean(screen.queryByRole('button', { name: deSales.orders.detail.changeCustomer }))).toBe(!walkIn)
+    expect(Boolean(screen.queryByRole('button', { name: deSales.orders.detail.partiesChange }))).toBe(!walkIn)
     expect(Boolean(screen.queryByRole('button', { name: deSales.orders.walkIn.companyInvoice }))).toBe(walkIn)
   })
 
@@ -305,7 +366,7 @@ describe('SalesOrderDetail delete header', () => {
       </QueryClientProvider>,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: deSales.shared.delete }))
+    fireEvent.click(menuItem(deSales.shared.delete)!)
     const alert = await screen.findByRole('alertdialog')
     fireEvent.click(within(alert).getByRole('button', { name: deSales.shared.delete }))
 
@@ -461,7 +522,7 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
   it('resets the picking of the whole order after confirmation', async () => {
     renderWithConfirm()
 
-    fireEvent.click(screen.getByRole('button', { name: deSales.orders.detail.releasePicks }))
+    fireEvent.click(menuItem(deSales.orders.detail.releasePicks)!)
     const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByRole('button', { name: deSales.orders.detail.releasePicks }))
 
@@ -491,7 +552,7 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
     })
     renderWithConfirm()
 
-    expect(screen.queryByRole('button', { name: deSales.orders.detail.releasePicks })).not.toBeInTheDocument()
+    expect(menuItem(deSales.orders.detail.releasePicks)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deSales.orders.detail.releaseLinePicks })).not.toBeInTheDocument()
   })
 })
@@ -612,5 +673,38 @@ describe('SalesOrderDetail part supply (AUT-3297)', () => {
     renderDetail()
 
     expect(screen.getByTestId('line-supply')).toHaveTextContent('Bestellt bei Hella·PO-2026-0007·kein Termin')
+  })
+})
+
+describe('SalesOrderDetail live refresh (AUT-4719)', () => {
+  afterEach(cleanup)
+
+  it.each([
+    ['an invoice', { invoice: { id: 'inv-1', invoice_number: null, draft_number: 'RE-D-1', status: 'DRAFT' } }],
+    ['its first follow-up order', { follow_ups: [{ id: 'so-2', order_number: 'SO-2026-0002' }] }],
+  ])('WHEN the order gets %s while a note is typed THEN the text stays', (_name, change) => {
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(salesOrdersApi.useCreateInvoiceFromOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: { ...baseOrder, notes: 'Alt' }, isLoading: false })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(page())
+    fireEvent.click(screen.getByRole('button', { name: 'Alt' }))
+    const field = screen.getByRole('textbox', { name: deSales.orders.detail.notesAria })
+    fireEvent.change(field, { target: { value: 'Halb getippt' } })
+
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: { ...baseOrder, notes: 'Alt', ...change }, isLoading: false })
+    rerender(page())
+
+    expect(screen.getByRole('textbox', { name: deSales.orders.detail.notesAria })).toBe(field)
+    expect(field).toHaveValue('Halb getippt')
   })
 })

@@ -36,6 +36,26 @@ describe('RecordEstimateDecisionDialog counter confirmation (AUT-1931)', () => {
     expect(screen.getByRole('combobox', { name: 'Entscheidung' }).hasAttribute('data-dialog-autofocus')).toBe(true)
   })
 
+  it('prefills the amount with a comma, and names the sent total and the reason when it differs (AUT-3881)', async () => {
+    renderDialog()
+    const amount = screen.getByLabelText('Betrag brutto (EUR)')
+    expect(amount).toHaveProperty('value', '216,00')
+    expect(screen.getByTestId('disabled-reason').textContent).toBe('Kanal wählen')
+    await chooseChannel('Telefon')
+
+    fireEvent.change(amount, { target: { value: '600' } })
+    expect(amount.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText(/^Gesendet wurden .*216,00.*\.$/)).toBeTruthy()
+    expect(screen.getByTestId('disabled-reason').textContent).toBe('Betrag prüfen')
+    expect(saveButton().getAttribute('aria-describedby')).toBe('decision-blocked')
+
+    fireEvent.change(amount, { target: { value: '216' } })
+    expect(screen.queryByText(/^Gesendet wurden/)).toBeNull()
+    fireEvent.change(screen.getByLabelText('Notiz (Pflicht)'), { target: { value: 'Telefonisch bestätigt' } })
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+    expect(saveButton()).toHaveProperty('disabled', false)
+  })
+
   it('keeps the note required and shows no customer fields for a phone decision', async () => {
     renderDialog()
     await chooseChannel('Telefon')

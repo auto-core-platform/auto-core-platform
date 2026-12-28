@@ -170,6 +170,16 @@ export function canCreateVehicle(access: Access | null | undefined): boolean {
   return can(access, 'vehicle.create')
 }
 
+/** Mirrors the backend `vehicle.identity.resolve` permission (VIN lookup and fetching vehicle data). */
+export function canResolveVehicleIdentity(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.identity.resolve')
+}
+
+/** Mirrors the backend `registration_intake.create` permission (registration certificate upload). */
+export function canUploadRegistrationDocument(access: Access | null | undefined): boolean {
+  return can(access, 'registration_intake.create')
+}
+
 /** Mirrors the backend `vehicle.read` permission (list and detail; the server still decides per request). */
 export function canOpenVehicle(access: Access | null | undefined): boolean {
   return can(access, 'vehicle.read')
@@ -178,6 +188,15 @@ export function canOpenVehicle(access: Access | null | undefined): boolean {
 /** Mirrors the backend `vehicle.update` permission (the server still decides per request). */
 export function canEditVehicle(access: Access | null | undefined): boolean {
   return can(access, 'vehicle.update')
+}
+
+/** Retiring and reactivating a vehicle (AUT-3642). */
+export function canDecommissionVehicle(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.decommission')
+}
+
+export function canDeleteVehicle(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.delete')
 }
 
 /** Same roles as the estimate card on the work order (canManageWorkshopEstimates). */
@@ -497,6 +516,11 @@ export function canCreateVendor(access: Access | null | undefined): boolean {
 /** Mirrors backend `vendor.update`: inline edits, brands and price-list import on the vendor detail. */
 export function canUpdateVendor(access: Access | null | undefined): boolean {
   return can(access, 'vendor.update')
+}
+
+/** Mirrors the backend of the supplier article writes (AUT-3712): purchasing, not accounting. */
+export function canManageVendorArticles(access: Access): boolean {
+  return can(access, 'purchase.order.update')
 }
 
 /** Mirrors backend `vendor.bank.manage`: IBAN and BIC of a vendor, masked without it (AUT-3702). */

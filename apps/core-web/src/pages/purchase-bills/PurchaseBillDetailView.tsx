@@ -11,6 +11,7 @@ import { PurchaseBillCancelControls } from './PurchaseBillCancelSection'
 import { PurchaseBillLegalEntityAssign } from '@/features/purchase-bills/components/PurchaseBillLegalEntityField'
 import { PurchaseBillDocumentPanel } from '@/features/purchase-bills/components/PurchaseBillDocumentPanel'
 import { PurchaseBillPostDraftButton } from './PurchaseBillPostDraftButton'
+import { PurchaseBillPayee } from './PurchaseBillPayee'
 import { PurchaseBillPaymentDialog } from './PurchaseBillPaymentDialog'
 import { PurchaseBillPaymentsSection } from './PurchaseBillPaymentsSection'
 import { PurchaseBillSummaryCard } from './PurchaseBillSummaryCard'
@@ -69,6 +70,7 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
                 onOpenChange={setPaymentOpen}
                 invoiceId={invoice.id}
                 openAmount={parseFloat(invoice.open_amount)}
+                payee={<PurchaseBillPayee vendorId={invoice.vendor_id} reference={invoice.vendor_invoice_number} />}
                 terms={{
                     invoiceDate: invoice.invoice_date.slice(0, 10),
                     total: parseFloat(invoice.total_amount),

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useVehicleNotices, type OpenNoticeContact, type VehicleNotice } from '@/api/vehicle-notices'
 import { useAccess } from '@/access/use-access'
+import { CustomerContactHintBadges } from '@/components/customers/CustomerContactHintBadges'
 import { FollowUpDialog } from '@/components/follow-up/FollowUpDialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -128,6 +129,7 @@ function CaseDialog({ row, onClose }: { row: OpenCampaignRow; onClose: () => voi
         if (!next) onClose()
       }}
       alsoSubjectIds={selected}
+      summary={<CustomerContactHintBadges hint={row.customer_hint} />}
       extra={<AlsoForNotices notices={others} selected={selected} onToggle={toggle} />}
     />
   )

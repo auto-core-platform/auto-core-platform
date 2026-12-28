@@ -21,6 +21,9 @@ test.describe('Approval link after the decision (AUT-1924)', () => {
     await open375(page)
     let decided = false
     await page.route('**/api/public/estimate-approvals/**', async (route) => {
+      if (route.request().url().endsWith('/pdf')) {
+        return route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.4 stub' })
+      }
       if (route.request().method() === 'POST') {
         decided = true
         return route.fulfill({
@@ -41,6 +44,15 @@ test.describe('Approval link after the decision (AUT-1924)', () => {
     await page.getByLabel('Vollständiger Name').fill('Max Mustermann')
     await page.getByRole('button', { name: 'Kostenvoranschlag annehmen' }).click()
     await expect(page.getByText('Vielen Dank. Ihre Entscheidung wurde gespeichert.')).toBeVisible()
+    // AUT-3882: the next step and the PDF are there right after the approval.
+    await expect(page.getByText('Wir melden uns wegen des Termins.')).toBeVisible()
+    const download = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'PDF speichern' }).click()
+    expect((await download).suggestedFilename()).toMatch(/\.pdf$/)
+    await testInfo.attach('approval-next-steps-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
 
     await page.reload()
     const banner = page.getByTestId('recorded-decision')

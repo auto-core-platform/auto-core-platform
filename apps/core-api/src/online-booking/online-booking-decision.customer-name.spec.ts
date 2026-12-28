@@ -142,3 +142,91 @@ describe('OnlineBookingDecisionService.accept email case (AUT-2370)', () => {
     expect(tx.customer.create).not.toHaveBeenCalled();
   });
 });
+
+describe('OnlineBookingDecisionService.accept corrected values (AUT-3807)', () => {
+  it('creates customer and vehicle with the corrected values in the tenant', async () => {
+    const { service, tx } = setup('Erika Mustr');
+    tx.vehicle.create.mockRejectedValue(new Error('stop'));
+    await service
+      .accept(
+        'r-1',
+        {
+          createCustomer: true,
+          newCustomer: {
+            lastName: 'Muster',
+            phone: '0660 222222',
+            email: 'muster@example.com',
+          },
+          newVehicle: { plate: 'g 99 xy' },
+        },
+        NOW,
+      )
+      .catch(() => undefined);
+    expect(tx.customer.create.mock.calls[0][0].data).toMatchObject({
+      tenant_id: 't-1',
+      first_name: 'Erika',
+      last_name: 'Muster',
+      phone: '0660 222222',
+      email: 'muster@example.com',
+    });
+    expect(tx.vehicle.create.mock.calls[0][0].data).toMatchObject({
+      tenant_id: 't-1',
+      plate: 'G 99 XY',
+      plate_normalized: 'G99XY',
+    });
+    expect(tx.vehicle.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 't-1',
+          plate_normalized: 'G99XY',
+        }),
+      }),
+    );
+  });
+
+  it('refuses a corrected name that is blank with CUSTOMER_NAME_REQUIRED', async () => {
+    const { service, tx } = setup('Erika Muster');
+    await expect(
+      service.accept(
+        'r-1',
+        { createCustomer: true, newCustomer: { firstName: '', lastName: '' } },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ response: { code: 'CUSTOMER_NAME_REQUIRED' } });
+    expect(tx.customer.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('OnlineBookingDecisionService.accept new customer on a known e-mail (AUT-3779)', () => {
+  it('creates the new person with the shared e-mail instead of taking the match', async () => {
+    const { service, tx } = setup('Petra Mustermann', 'max@example.at');
+    Object.assign(tx, {
+      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+    });
+    tx.customer.findMany.mockResolvedValue([
+      { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann' },
+    ]);
+    await service
+      .accept('r-1', { createCustomer: true }, NOW)
+      .catch(() => undefined);
+    expect(tx.customer.create).toHaveBeenCalledTimes(1);
+    expect(tx.customer.create.mock.calls[0][0].data).toMatchObject({
+      tenant_id: 't-1',
+      first_name: 'Petra',
+      last_name: 'Mustermann',
+      email: 'max@example.at',
+    });
+  });
+
+  it('keeps the e-mail match when staff did not choose a new customer', async () => {
+    const { service, tx } = setup('Petra Mustermann', 'max@example.at');
+    Object.assign(tx, {
+      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+    });
+    tx.customer.findMany.mockResolvedValue([
+      { id: 'cust-max', first_name: 'Max', last_name: 'Mustermann' },
+    ]);
+    await service.accept('r-1', {}, NOW).catch(() => undefined);
+    expect(tx.customer.create).not.toHaveBeenCalled();
+  });
+});

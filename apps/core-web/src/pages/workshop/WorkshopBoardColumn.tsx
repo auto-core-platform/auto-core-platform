@@ -4,6 +4,8 @@ import { WorkshopOrderCard } from '@/components/workshop/WorkshopOrderCard'
 import type { BoardAssignmentTarget, BoardOrder } from '@/api/workshop'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Spinner } from '@/components/ui/spinner'
+import { cn } from '@/lib/utils'
+import type { WorkshopBoardColumnModel } from './workshop-board-model'
 import { WorkshopBoardLoadMeter } from '@/components/workshop/WorkshopBoardLoadMeter'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
@@ -34,15 +36,15 @@ function columnBorderClassName(isReassign: boolean, isOver: boolean) {
 }
 
 /** Lane classes: pinned unassigned lane, border by drag state, dimmed while the mechanic is on leave (AUT-1868). */
-function boardColumnClassName(state: { isUnassigned: boolean; isReassign: boolean; isOver: boolean; onLeave: boolean }) {
-  return [
+function boardColumnClassName(state: { isUnassigned: boolean; isReassign: boolean; isOver: boolean; onLeave: boolean; isBlocked: boolean }) {
+  // cn, not join: a later background has to replace the lane's own `bg-muted/50`.
+  return cn(
     workshopBoardColumnClassName,
     state.isUnassigned && workshopBoardUnassignedColumnClassName,
     columnBorderClassName(state.isReassign, state.isOver),
     state.onLeave && 'opacity-70',
-  ]
-    .filter(Boolean)
-    .join(' ')
+    state.isBlocked && 'border-dashed bg-foreground/10',
+  )
 }
 
 function shownOrderCount(orders: BoardOrder[], matchingIds: ReadonlySet<string> | null) {
@@ -142,6 +144,23 @@ function WorkshopBoardColumnHeader({
   )
 }
 
+/** Drop target of a column: "Neu zuweisen" never takes a card, a status lane only while its step is permitted. */
+function useColumnDrop(id: string, blockedText: string | undefined) {
+  const isBlocked = blockedText !== undefined
+  const droppable = useDroppable({ id, disabled: id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID || isBlocked })
+  return { ...droppable, isBlocked, ariaDisabled: isBlocked || undefined }
+}
+
+/** Why the dragged card cannot go to this column (status view). */
+function BlockedColumnReason({ text }: { text?: string }) {
+  if (!text) return null
+  return (
+    <p data-testid="board-column-blocked-reason" className="px-3 pt-2 text-xs font-medium text-foreground">
+      {text}
+    </p>
+  )
+}
+
 /** Body of a column without shown cards: a drop slot while a card is dragged over it, else the empty hint. */
 function EmptyColumnBody({ isDropTarget }: { isDropTarget: boolean }) {
   const { t } = useTranslation('workshop')
@@ -158,10 +177,7 @@ function EmptyColumnBody({ isDropTarget }: { isDropTarget: boolean }) {
 }
 
 export function WorkshopBoardColumn({
-  id,
-  label,
-  presence,
-  orders,
+  column,
   activeId,
   matchingIds,
   quickAssignTargets,
@@ -173,11 +189,10 @@ export function WorkshopBoardColumn({
   canAssign,
   targetHours,
   loadOrders,
+  blockedText,
+  headerAction,
 }: {
-  id: string
-  label: string
-  presence?: BoardPresence
-  orders: BoardOrder[]
+  column: WorkshopBoardColumnModel
   activeId: string | null
   /** Ids of cards that match the board search/filters; `null` = no filter, every card is shown. */
   matchingIds: ReadonlySet<string> | null
@@ -192,13 +207,13 @@ export function WorkshopBoardColumn({
   targetHours?: number | null
   /** The hours this mechanic owns, also on other mechanics' cards. */
   loadOrders: Pick<BoardOrder, 'plannedLaborHoursOnDay'>[]
+  /** Set while the dragged card may not be dropped here. */
+  blockedText?: string
+  headerAction?: React.ReactNode
 }) {
-  const { isOver, setNodeRef } = useDroppable({
-    id,
-    disabled: id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
-  })
+  const { id, label, presence, orders } = column
+  const { isOver, setNodeRef, isBlocked, ariaDisabled } = useColumnDrop(id, blockedText)
 
-  const isDragging = activeId !== null
   const isReassign = id === WORKSHOP_BOARD_REASSIGN_COLUMN_ID
   const isUnassigned = id === WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID
   const onLeave = presence?.presenceStatus === 'ON_LEAVE'
@@ -209,8 +224,9 @@ export function WorkshopBoardColumn({
     <div
       ref={setNodeRef}
       aria-busy={isMoveTarget || undefined}
+      aria-disabled={ariaDisabled}
       data-testid={`board-column-${boardColumnTestId(id)}`}
-      className={boardColumnClassName({ isUnassigned, isReassign, isOver, onLeave })}
+      className={boardColumnClassName({ isUnassigned, isReassign, isOver, onLeave, isBlocked })}
     >
       <WorkshopBoardColumnHeader
         label={label}
@@ -221,6 +237,8 @@ export function WorkshopBoardColumn({
         isWaiting={id === WORKSHOP_BOARD_WAITING_COLUMN_ID}
         isMoveTarget={isMoveTarget}
       />
+      {headerAction}
+      <BlockedColumnReason text={blockedText} />
       <WorkshopBoardLoadMeter columnId={boardColumnTestId(id)} orders={loadOrders} targetHours={targetHours} />
 
       <div className="flex flex-col gap-2 p-2 min-h-24">
@@ -237,7 +255,7 @@ export function WorkshopBoardColumn({
           onQuickAssign={onQuickAssign}
           onQuickUnassign={onQuickUnassign}
         />
-        {shownCount === 0 && <EmptyColumnBody isDropTarget={isDragging && isOver} />}
+        {shownCount === 0 && <EmptyColumnBody isDropTarget={isOver} />}
       </div>
     </div>
   )

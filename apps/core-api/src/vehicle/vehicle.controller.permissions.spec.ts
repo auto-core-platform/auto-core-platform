@@ -11,6 +11,7 @@ type Handler = (...args: never[]) => unknown;
 const HANDLERS = {
   cappedCount: { method: 'GET', path: '/api/vehicles/capped-count' },
   findAll: { method: 'GET', path: '/api/vehicles' },
+  identityLookup: { method: 'GET', path: '/api/vehicles/identity-lookup' },
   create: { method: 'POST', path: '/api/vehicles' },
   resolveIdentity: {
     method: 'POST',

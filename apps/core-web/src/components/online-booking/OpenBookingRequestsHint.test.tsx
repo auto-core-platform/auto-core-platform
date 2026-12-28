@@ -37,7 +37,7 @@ const request: BookingRequestItem = {
   holdExpiresAt: '2026-12-09T09:00:00.000Z',
   customerStatus: 'NEW',
   vehicleStatus: 'NEW',
-  openOrder: null,
+  openOrder: null, plateHolderName: null,
 }
 
 function renderHint(matcher: Parameters<typeof OpenBookingRequestsHint>[0]['matcher'], holder?: Parameters<typeof OpenBookingRequestsHint>[0]['holder']) {

@@ -26,6 +26,7 @@ const VALID_UNTIL = new Date('2026-10-27T09:00:00Z');
 // 13 October 2026 is summer time, so 08:30 UTC is 10:30 in Vienna on the same day.
 const SUMMER_VALID_UNTIL = new Date('2026-10-13T08:30:00Z');
 // 13 October 22:30 UTC is 00:30 on 14 October in Vienna: the date differs between UTC and Vienna.
+const APPROVED_FACTS = { version: 2, totalGross: '264.00' };
 const APPROVED_AT = new Date('2026-10-13T22:30:00Z');
 
 /** Informal second-person forms. The customer is addressed as Sie throughout. */
@@ -74,7 +75,9 @@ describe('customer email templates (AUT-356 phase 3)', () => {
     });
 
     expect(draft.subject).toBe('Updated estimate KV-2026-0005 (version 3)');
-    expect(draft.text).toContain('version 3, replaces version 2 of 14.10.2026');
+    expect(draft.text).toContain(
+      'version 3, replaces version 2 of 14 October 2026',
+    );
     expect(draft.text).toContain('New amount: €1,234.50 gross');
   });
 
@@ -119,6 +122,7 @@ describe('customer email templates (AUT-356 phase 3)', () => {
   it('renders the approval confirmation with the approval date in Vienna time', () => {
     const draft = renderEstimateApprovalConfirmedEmail({
       ...RECIPIENT,
+      ...APPROVED_FACTS,
       estimateNumber: 'KV-2026-0001',
       approvedAt: APPROVED_AT,
     });
@@ -128,8 +132,9 @@ describe('customer email templates (AUT-356 phase 3)', () => {
     );
     // In UTC this is still 13 October; in Vienna it is already 14 October.
     expect(draft.text).toContain(
-      'Freigabe des Kostenvoranschlags KV-2026-0001 am 14.10.2026.',
+      'Freigabe des Kostenvoranschlags KV-2026-0001 (Version 2) über',
     );
+    expect(draft.text).toContain('am 14.10.2026, 00:30 Uhr.');
     expect(draft.text).toMatch(/\bIhre\b/);
     expect(draft.text).not.toMatch(INFORMAL_FORM);
   });
@@ -211,6 +216,7 @@ describe('customer email templates (AUT-356 phase 3)', () => {
       }),
       renderEstimateApprovalConfirmedEmail({
         ...RECIPIENT,
+        ...APPROVED_FACTS,
         estimateNumber: 'KV-2026-0001',
         approvedAt: APPROVED_AT,
       }),
@@ -272,6 +278,7 @@ describe('customer email templates (AUT-356 phase 3)', () => {
     expect(() =>
       renderEstimateApprovalConfirmedEmail({
         ...RECIPIENT,
+        ...APPROVED_FACTS,
         estimateNumber: ' ',
         approvedAt: APPROVED_AT,
       }),
@@ -374,6 +381,7 @@ describe('customer email templates (AUT-356 phase 3)', () => {
     expect(() =>
       renderEstimateApprovalConfirmedEmail({
         ...RECIPIENT,
+        ...APPROVED_FACTS,
         estimateNumber: 'KV-2026-0001',
         approvedAt: undefined as unknown as Date,
       }),
@@ -381,6 +389,7 @@ describe('customer email templates (AUT-356 phase 3)', () => {
     expect(() =>
       renderEstimateApprovalConfirmedEmail({
         ...RECIPIENT,
+        ...APPROVED_FACTS,
         estimateNumber: 'KV-2026-0001',
         approvedAt: new Date('not a date'),
       }),
@@ -493,12 +502,13 @@ describe('customer email templates (AUT-356 phase 3)', () => {
 
     const confirmation = renderEstimateApprovalConfirmedEmail({
       ...RECIPIENT,
+      ...APPROVED_FACTS,
       estimateNumber: 'KV-2026-0001',
       approvedAt: APPROVED_AT,
     });
 
     expect(confirmation.text).toContain(
-      `am ${formatWorkshopEstimateDate(APPROVED_AT)}.`,
+      `am ${formatWorkshopEstimateValidUntil(APPROVED_AT)} Uhr.`,
     );
   });
 
@@ -515,11 +525,12 @@ describe('customer email templates (AUT-356 phase 3)', () => {
 
     const confirmation = renderEstimateApprovalConfirmedEmail({
       ...RECIPIENT,
+      ...APPROVED_FACTS,
       estimateNumber: 'KV-2026-0001',
       approvedAt: new Date('2026-11-10T23:30:00Z'),
     });
     // 10 November is winter time, so 23:30 UTC is 00:30 on 11 November in Vienna.
-    expect(confirmation.text).toContain('am 11.11.2026.');
+    expect(confirmation.text).toContain('am 11.11.2026, 00:30 Uhr.');
   });
 
   it('produces drafts the outbox writer accepts', () => {
@@ -533,6 +544,7 @@ describe('customer email templates (AUT-356 phase 3)', () => {
       }),
       renderEstimateApprovalConfirmedEmail({
         ...RECIPIENT,
+        ...APPROVED_FACTS,
         estimateNumber: 'KV-2026-0001',
         approvedAt: APPROVED_AT,
       }),

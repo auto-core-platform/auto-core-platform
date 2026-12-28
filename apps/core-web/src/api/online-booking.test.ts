@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { bookingRequestKeys, useAcceptBookingRequest } from './online-booking'
+import { bookingRequestKeys, useAcceptBookingRequest, useRejectBookingRequest } from './online-booking'
 import { fetchWithAuth } from './client'
 import { workshopKeys } from './workshop'
 
@@ -42,5 +42,26 @@ describe('useAcceptBookingRequest', () => {
     const { result, invalidate } = setup()
     await expect(result.current.mutateAsync({ id: 'req-1' })).rejects.toBeDefined()
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: workshopKeys.all }))
+  })
+})
+
+describe('useRejectBookingRequest', () => {
+  afterEach(() => vi.resetAllMocks())
+
+  it('refreshes the planner so the freed time disappears from the grid (AUT-3812)', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ requestId: 'req-1', status: 'REJECTED' }),
+    } as Response)
+    const client = new QueryClient()
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children)
+    const { result } = renderHook(() => useRejectBookingRequest(), { wrapper })
+
+    await result.current.mutateAsync({ id: 'req-1', reason: 'OTHER' })
+
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: workshopKeys.planner() }))
   })
 })

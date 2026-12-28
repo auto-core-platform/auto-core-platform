@@ -294,4 +294,18 @@ describe('buildWorkshopEstimateDocument', () => {
       expect(text).toContain(pdfLocaleString(en, key));
     }
   });
+
+  it('prints the English translation, then the German original, with written-out dates (AUT-3884)', () => {
+    const snapshot = buildEstimateSnapshot({ documentLocale: 'en' });
+    const text = textOf({ ...snapshot, document_locale: 'en' });
+    const translation = snapshot.legal_en!;
+
+    const englishAt = text.indexOf(translation.paragraphs[0]);
+    const germanAt = text.indexOf(snapshot.legal.paragraphs[0]);
+    expect(englishAt).toBeGreaterThan(-1);
+    expect(germanAt).toBeGreaterThan(englishAt);
+    expect(text).toContain('German version (authoritative)');
+    expect(text).toContain('(Vienna time)');
+    expect(text).not.toContain('(local time)');
+  });
 });

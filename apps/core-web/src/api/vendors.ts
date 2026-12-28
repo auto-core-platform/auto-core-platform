@@ -9,7 +9,7 @@ import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { buildDataTableUrl } from './data-table-query'
-import type { Vendor, VendorArticle, VendorBankChange, VendorOpenOrders } from './types'
+import type { Vendor, VendorArticle, VendorHistoryEntry, VendorOpenOrders } from './types'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { vendorKeys } from './vendor-keys'
@@ -96,6 +96,8 @@ export function useCreateVendor() {
             email?: string | null;
             account_number?: string | null;
             brandIds: number[];
+            /** AUT-3710: the optional entries of the create dialog, already in request casing. */
+            details?: object;
         }) => {
             const res = await fetchWithAuth(VENDORS_API, {
                 method: 'POST',
@@ -104,7 +106,8 @@ export function useCreateVendor() {
                     name: data.name,
                     email: data.email ?? null,
                     accountNumber: data.account_number ?? null,
-                    brandIds: data.brandIds
+                    brandIds: data.brandIds,
+                    ...data.details,
                 }),
             })
             if (!res.ok) await throwApiResponseError(res, 'Failed to create vendor')
@@ -139,6 +142,11 @@ type UpdateVendorVariables = { id: string; data: Partial<Vendor> & {
         addressCity?: string
         addressCountry?: string
         vatId?: string
+        /** AUT-3723: ordering and delivery data; null or an empty string clears. */
+        deliveryLeadDays?: number | null
+        orderCutoffTime?: string
+        orderPortalUrl?: string
+        extraAddresses?: NonNullable<Vendor['extra_addresses']>
         /** AUT-3701: the values the sent fields were based on; the server answers 409 if they changed. */
         expected?: object
     }
@@ -190,6 +198,10 @@ export function useUpdateVendor() {
                     addressCity: data.addressCity,
                     addressCountry: data.addressCountry,
                     vatId: data.vatId,
+                    deliveryLeadDays: data.deliveryLeadDays,
+                    orderCutoffTime: data.orderCutoffTime,
+                    orderPortalUrl: data.orderPortalUrl,
+                    extraAddresses: data.extraAddresses,
                     expected: data.expected,
                 }),
             })
@@ -198,6 +210,7 @@ export function useUpdateVendor() {
         },
         // An optimistic edit is reconciled by the helper on settle. Brands stay server-confirmed and refetch here.
         onSuccess: (_data, variables) => {
+            void queryClient.invalidateQueries({ queryKey: vendorKeys.history(variables.id) })
             if (!isVendorUpdateOptimisticEligible(variables)) {
                 // The migrated cursor lists are not refetched on invalidation ("Liste aktualisieren"), so the status shows at once.
                 if (variables.data.isActive !== undefined) {
@@ -232,12 +245,14 @@ export function useDeleteVendor() {
     })
 }
 
-export function useVendorArticles(vendorId: string | null | undefined) {
+/** All article links of the supplier, or with `catalogItemId` only those of one part (order line hint). */
+export function useVendorArticles(vendorId: string | null | undefined, catalogItemId?: string) {
+    const filter = catalogItemId ? `?catalogItemId=${catalogItemId}` : ''
     return useQuery({
-        queryKey: vendorKeys.articles(vendorId ?? ''),
+        queryKey: catalogItemId ? [...vendorKeys.articles(vendorId ?? ''), catalogItemId] : vendorKeys.articles(vendorId ?? ''),
         enabled: Boolean(vendorId),
         queryFn: async () => {
-            const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/articles`)
+            const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/articles${filter}`)
             if (!res.ok) {
                 await throwHttpError(res, i18n.t('common:apiErrors.vendors.articlesLoadFailed'))
             }
@@ -250,39 +265,54 @@ export type VendorDuplicateCandidate = {
     id: string
     name: string
     accountNumber: string | null
-    matchedOn: Array<'name' | 'email'>
+    matchedOn: Array<'name' | 'similarName' | 'email' | 'vatId' | 'iban'>
 }
 
-/** Vendors of the tenant with the same name or email: a hint before saving, never a block (AUT-1833). */
-export function useVendorDuplicates(name: string, email: string) {
-    const trimmedName = name.trim()
-    const trimmedEmail = email.trim()
+export type VendorDuplicateProbe = {
+    name?: string
+    email?: string
+    vatId?: string
+    iban?: string
+    excludeId?: string
+}
+
+/** Vendors of the tenant that look like the probed one: a hint before saving, never a block (AUT-1833, AUT-3707). */
+export function useVendorDuplicates({ name, email, vatId, iban, excludeId }: VendorDuplicateProbe) {
+    const probe = {
+        name: name?.trim() || undefined,
+        email: email?.trim() || undefined,
+        vatId: vatId?.trim() || undefined,
+        iban: iban?.trim() || undefined,
+        excludeId,
+    }
     return useQuery<VendorDuplicateCandidate[]>({
-        queryKey: vendorKeys.duplicates(trimmedName, trimmedEmail),
-        enabled: trimmedName.length > 0 || trimmedEmail.length > 0,
+        queryKey: vendorKeys.duplicates(probe),
+        enabled: Boolean(probe.name || probe.email || probe.vatId || probe.iban),
         staleTime: 0,
         queryFn: async () => {
-            const params = new URLSearchParams()
-            if (trimmedName) params.set('name', trimmedName)
-            if (trimmedEmail) params.set('email', trimmedEmail)
-            const res = await fetchWithAuth(`${VENDORS_API}/duplicates?${params.toString()}`)
+            const res = await fetchWithAuth(`${VENDORS_API}/duplicates`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(probe),
+            })
             if (!res.ok) throw new Error('Failed to check vendor duplicates')
             return res.json()
         },
     })
 }
 
-/** Who changed the IBAN or BIC and when (AUT-1828). Values come masked from the API. */
-export function useVendorBankHistory(vendorId: string | null | undefined) {
+/** Who created the vendor and changed its master data (AUT-3726). IBAN and BIC come masked from the API. */
+export function useVendorHistory(vendorId: string | null | undefined, options?: { fresh?: boolean }) {
     return useQuery({
-        queryKey: vendorKeys.bankHistory(vendorId ?? ''),
+        queryKey: vendorKeys.history(vendorId ?? ''),
         enabled: Boolean(vendorId),
+        ...(options?.fresh ? { staleTime: 0, refetchOnMount: 'always' as const } : {}),
         queryFn: async () => {
             const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/bank-history`)
             if (!res.ok) {
                 await throwHttpError(res, i18n.t('common:apiErrors.vendors.bankHistoryLoadFailed'))
             }
-            return res.json() as Promise<VendorBankChange[]>
+            return res.json() as Promise<VendorHistoryEntry[]>
         },
     })
 }

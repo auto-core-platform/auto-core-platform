@@ -5,6 +5,8 @@ import {
   LaborPauseReason,
   LeaveDayPart,
   WorkshopLineItemType,
+  WorkshopOrderPriority,
+  WorkshopOrderPurpose,
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
@@ -15,6 +17,11 @@ import {
 } from '../workshop-order-estimate-state.js';
 
 import { BoardPresenceStatus } from '../workshop-board-presence.helpers.js';
+import {
+  BOARD_NEXT_STEP_BLOCKS,
+  BOARD_NEXT_STEP_KINDS,
+  type BoardNextStep,
+} from '../workshop-board-next-step.helpers.js';
 
 // ─── Resources Endpoint DTOs ─────────────────────────────────────────────────
 
@@ -232,6 +239,24 @@ export class BoardMechanicHoursDto {
   hours!: number;
 }
 
+export class BoardNextStepDto {
+  @ApiProperty({ enum: BOARD_NEXT_STEP_KINDS })
+  kind!: BoardNextStep['kind'];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The last open task; checking it off finishes the order.',
+  })
+  taskId!: string | null;
+
+  @ApiProperty({ enum: BOARD_NEXT_STEP_BLOCKS, nullable: true })
+  blockedReason!: BoardNextStep['blockedReason'];
+
+  @ApiProperty()
+  openTaskCount!: number;
+}
+
 export class BoardOrderDto {
   @ApiProperty()
   id!: string;
@@ -241,6 +266,27 @@ export class BoardOrderDto {
 
   @ApiProperty({ enum: WorkshopOrderStatus })
   status!: WorkshopOrderStatus;
+
+  @ApiProperty({
+    enum: WorkshopOrderPurpose,
+    required: false,
+    description: 'STOCK_PREP: internal preparation of an own car (AUT-3741).',
+  })
+  purpose?: WorkshopOrderPurpose;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    description: 'Concern reported at intake (AUT-3741).',
+  })
+  reportedIssue?: string | null;
+
+  @ApiProperty({
+    required: false,
+    description: 'A task or line is paid by the warranty (AUT-3741).',
+  })
+  isWarranty?: boolean;
 
   @ApiProperty({
     type: () => BoardCustomerDto,
@@ -254,6 +300,13 @@ export class BoardOrderDto {
 
   @ApiProperty({ type: String, nullable: true, required: false })
   mechanicId?: string | null;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'The mechanic has another appointment at the same time (AUT-3754).',
+  })
+  mechanicOverlap?: boolean;
 
   @ApiProperty({ type: String, nullable: true, required: false })
   bayId?: string | null;
@@ -283,6 +336,14 @@ export class BoardOrderDto {
       'Sum of the LABOR hours of all tasks, counted like the capacity grid.',
   })
   plannedLaborHours?: number;
+
+  @ApiProperty({
+    type: () => BoardNextStepDto,
+    nullable: true,
+    required: false,
+    description: 'The status step the board offers (AUT-3757).',
+  })
+  nextStep?: BoardNextStepDto | null;
 
   @ApiProperty({
     required: false,
@@ -322,6 +383,15 @@ export class BoardOrderDto {
     description: 'Pickup time promised to the customer (AUT-3739).',
   })
   pickupPromisedAt?: Date | null;
+
+  @ApiProperty({
+    enum: WorkshopOrderPriority,
+    required: false,
+    nullable: true,
+    description:
+      'Order priority set by the office (AUT-3740); null when unset.',
+  })
+  priority?: WorkshopOrderPriority | null;
 
   @ApiProperty()
   createdAt!: Date;

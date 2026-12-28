@@ -7,6 +7,7 @@ import type {
   TyreWheelPosition,
   TyreWinterMarking,
 } from '@prisma/client';
+import type { DisplayLanguage } from '../../common/i18n/display-language.js';
 import type { TyreEvaluation } from '../../tyre-measurement/tyre-evaluation.js';
 import type {
   WorkshopEstimateSnapshot,
@@ -47,6 +48,8 @@ export type PublicTyreReportView = {
  */
 export type PublicEstimateView = {
   document: {
+    /** AUT-3884: the customer's preferred language, frozen at send. The page starts in it. */
+    language: DisplayLanguage;
     estimate_number: string;
     version: number;
     issued_at: string;
@@ -64,6 +67,8 @@ export type PublicEstimateView = {
     country_iso: string;
     vat_id: string | null;
     tax_number: string | null;
+    /** AUT-3882: shown after the approval, to call the workshop. */
+    phone: string | null;
   };
   customer: {
     type: string;
@@ -104,6 +109,8 @@ export type PublicEstimateView = {
   }>;
   totals: WorkshopEstimateSnapshot['totals'];
   legal: WorkshopEstimateSnapshot['legal'];
+  /** English translation of `legal`; null for versions sent before it existed. */
+  legal_en: WorkshopEstimateSnapshot['legal'] | null;
   tyre_report: PublicTyreReportView | null;
 };
 
@@ -167,6 +174,7 @@ export function projectPublicEstimate(
   } = snapshot;
   return {
     document: {
+      language: snapshot.document_locale === 'en' ? 'en' : 'de',
       estimate_number: document.estimate_number,
       version: document.version,
       issued_at: document.issued_at,
@@ -184,6 +192,7 @@ export function projectPublicEstimate(
       country_iso: seller.country_iso,
       vat_id: seller.vat_id ?? null,
       tax_number: seller.tax_number ?? null,
+      phone: seller.phone ?? null,
     },
     customer: {
       type: customer.type,
@@ -221,6 +230,7 @@ export function projectPublicEstimate(
     })),
     totals,
     legal,
+    legal_en: snapshot.legal_en ?? null,
     tyre_report: projectTyreReport(tyre_report),
   };
 }

@@ -273,7 +273,8 @@ export function PrefixHelp() {
 /** Similarity hits move out of their type group into one "Did you mean" list, best match first. */
 function splitSimilarResults(groups: SearchGroup[]): { exactGroups: SearchGroup[]; similar: SearchResult[] } {
   const similar = groups.flatMap((group) => group.results.filter((result) => result.fuzzy))
-  similar.sort((a, b) => b.score - a.score)
+  // Deactivated records stay behind the active ones, whatever their score (AUT-3716).
+  similar.sort((a, b) => Number(a.inactive ?? false) - Number(b.inactive ?? false) || b.score - a.score)
   return {
     exactGroups: groups.map((group) => ({ ...group, results: group.results.filter((result) => !result.fuzzy) })),
     similar,

@@ -429,7 +429,7 @@ export async function executeRegisterIntake(
   tenantId: string,
   dto: RegisterIntakeDto,
 ) {
-  assertVehicleVin(dto.vin);
+  assertVehicleVin(dto.vin, dto.year);
   // Check and writes share one locked transaction (AUT-4016); a refused vehicle leaves no orphan customer.
   return prisma.$transaction(async (tx) => {
     await lockRegisterIntake(tx, tenantId, dto);

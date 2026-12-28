@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { isValidVinFormat, normalizeVin } from '../import/vin.validation.js';
+import {
+  isAcceptedVehicleVin,
+  normalizeVin,
+} from '../import/vin.validation.js';
 
 export const VEHICLE_VIN_INVALID_CODE = 'VEHICLE_VIN_INVALID';
 
@@ -12,13 +15,20 @@ export function normalizeVehicleVin(
   return normalizeVin(value);
 }
 
-/** Rejects a non-empty VIN that is not 17 characters of the VIN charset (no I, O, Q). */
-export function assertVehicleVin(value: string | null | undefined): void {
+/**
+ * Rejects a non-empty VIN that is not 17 characters of the VIN charset (no I, O, Q); vehicles built before
+ * 1981 may have 5 to 17.
+ */
+export function assertVehicleVin(
+  value: string | null | undefined,
+  year?: number | null,
+): void {
   const vin = normalizeVin(value);
-  if (vin !== null && !isValidVinFormat(vin)) {
+  if (vin !== null && !isAcceptedVehicleVin(vin, year)) {
     throw new BadRequestException({
       code: VEHICLE_VIN_INVALID_CODE,
-      message: 'vin must be 17 characters of A-Z (without I, O, Q) and 0-9',
+      message:
+        'vin must be 17 characters of A-Z (without I, O, Q) and 0-9 (5 to 17 before build year 1981)',
       field: 'vin',
     });
   }

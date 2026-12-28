@@ -73,6 +73,7 @@ async function openOrder(page: Page, items: Line[], status: "DRAFT" | "SENT") {
   });
   await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(() => createMockListResponse([vendor])));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json(() => []));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), json(() => []));
   // The second search (other brands) finds nothing.
   await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), (route) => {
     const parts = route.request().url().includes("notVendorId") ? [] : [{ ...part, unit: currentUnit }];

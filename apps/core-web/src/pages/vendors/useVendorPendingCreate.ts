@@ -8,6 +8,7 @@ import type { Vendor } from '@/api/types'
 import { toastSuccessWithOpen, toastSuccessWithOpenAnd } from '@/lib/toast-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { parseAccountNumberTaken } from './vendor-duplicate'
+import type { VendorCreateDetails } from './vendor-create-details'
 import { describePendingCreateError, useListPendingCreate, useReopenedCreate } from '@/features/interaction/use-list-pending-create'
 
 export type VendorCreateRequest = {
@@ -15,6 +16,7 @@ export type VendorCreateRequest = {
   email: string | null
   account_number: string | null
   brandIds: number[]
+  details?: VendorCreateDetails
 }
 
 /** Long enough to reach the next step after creating (AUT-1851). */

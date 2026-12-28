@@ -8,6 +8,7 @@ import type { Vendor } from '@/api/types'
 import deFinance from '../../../../../locales/de/finance.json'
 import { VendorAddressCard } from './VendorAddressCard'
 import { VendorBankCard } from './VendorBankCard'
+import { VendorSaveBar } from './VendorSaveBar'
 import { VendorContactDetails } from './vendor-contact-details'
 import { diffVendorFields } from './vendor-concurrent-edit'
 import type { VendorContactsSave } from './vendor-contacts-draft'
@@ -17,6 +18,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 
 const bank = deFinance.vendors.detail.bank
 const address = deFinance.vendors.detail.address
+const saveBar = deFinance.vendors.detail.saveBar
 const contacts = deFinance.vendors.detail.contacts
 const conflict = deFinance.vendors.detail.conflict
 const OLD_IBAN = 'AT611904300234573201'
@@ -41,13 +43,20 @@ function serveConflict(fields: string, theirs: Partial<Vendor>) {
       puts.push(JSON.parse(String(init.body)))
       return Promise.resolve(puts.length === 1 ? json(409, conflictBody(fields)) : json(200, stored))
     }
-    return Promise.resolve(json(200, String(input).endsWith('bank-history') ? [] : stored))
+    return Promise.resolve(json(200, /bank-history$|duplicates$/.test(String(input)) ? [] : stored))
   })
 }
 
 function renderWithClient(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return { client, ...render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>) }
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <VendorSaveBar>{ui}</VendorSaveBar>
+      </QueryClientProvider>,
+    ),
+  }
 }
 
 const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
@@ -79,7 +88,7 @@ describe('changed fields only (AUT-3701)', () => {
     })
     renderWithClient(<VendorBankCard vendor={vendor} canEdit />)
     fill(bank.bic, 'BKAUATWW')
-    press(bank.save)
+    press(saveBar.save)
 
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0]).toEqual({ bic: 'BKAUATWW', expected: { bic: '' } })
@@ -87,7 +96,8 @@ describe('changed fields only (AUT-3701)', () => {
 
   it('WHEN nothing is changed THEN nothing is sent', () => {
     renderWithClient(<VendorBankCard vendor={vendor} canEdit />)
-    press(bank.save)
+    expect(screen.queryByRole('button', { name: saveBar.save })).not.toBeInTheDocument()
+    fireEvent.submit(screen.getByTestId('vendor-bank-form'))
 
     expect(toast.info).toHaveBeenCalledWith(conflict.noChanges)
     expect(vi.mocked(fetchWithAuth).mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(0)
@@ -97,7 +107,7 @@ describe('changed fields only (AUT-3701)', () => {
     serveConflict('iban', { iban: NEW_IBAN })
     renderWithClient(<VendorBankCard vendor={vendor} canEdit />)
     fillIban('GB82 WEST 1234 5698 7654 32')
-    press(bank.save)
+    press(saveBar.save)
 
     const notice = await screen.findByTestId('vendor-conflict')
     expect(notice).toHaveTextContent('buchhaltung@example.test')
@@ -105,7 +115,7 @@ describe('changed fields only (AUT-3701)', () => {
     expect(screen.getByLabelText(bank.iban)).toHaveValue('GB82 WEST 1234 5698 7654 32')
     expect(toast.error).not.toHaveBeenCalled()
 
-    press(bank.save)
+    press(saveBar.save)
     await waitFor(() => expect(puts).toHaveLength(2))
     expect(puts[1]).toMatchObject({ expected: { iban: NEW_IBAN } })
   })
@@ -114,7 +124,7 @@ describe('changed fields only (AUT-3701)', () => {
     serveConflict('addressCity', { address_city: 'Graz' })
     renderWithClient(<VendorAddressCard vendor={vendor} canEdit />)
     fill(address.city, 'Linz')
-    press(address.save)
+    press(saveBar.save)
 
     expect(await screen.findByTestId('vendor-conflict')).toHaveTextContent('Graz')
     expect(screen.getByLabelText(address.city)).toHaveValue('Linz')
@@ -147,10 +157,10 @@ describe('changed fields only (AUT-3701)', () => {
     serveConflict('iban', { iban: NEW_IBAN })
     const view = renderWithClient(<VendorBankCard vendor={vendor} canEdit />)
     fillIban('GB82 WEST 1234 5698 7654 32')
-    press(bank.save)
+    press(saveBar.save)
     await screen.findByTestId('vendor-conflict')
 
-    press(bank.save)
+    press(saveBar.save)
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith(bank.saved))
     expect(screen.queryByTestId('vendor-conflict')).toBeNull()
     expect(() => view.unmount()).not.toThrow()
@@ -164,7 +174,7 @@ describe('changed fields only (AUT-3701)', () => {
     })
     renderWithClient(<VendorBankCard vendor={vendor} canEdit />)
     fillIban('GB82 WEST 1234 5698 7654 32')
-    press(bank.save)
+    press(saveBar.save)
 
     const notice = await screen.findByTestId('vendor-conflict')
     expect(notice).toHaveTextContent(conflict.loadFailed)
@@ -192,7 +202,9 @@ describe('changed fields only (AUT-3701)', () => {
     fill(bank.bic, 'BKAUATWW')
     view.rerender(
       <QueryClientProvider client={view.client}>
-        <VendorBankCard vendor={{ ...vendor, iban: NEW_IBAN }} canEdit />
+        <VendorSaveBar>
+          <VendorBankCard vendor={{ ...vendor, iban: NEW_IBAN }} canEdit />
+        </VendorSaveBar>
       </QueryClientProvider>,
     )
 

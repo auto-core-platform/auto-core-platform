@@ -14,10 +14,12 @@ import { addLocalDays, formatDateLabel, formatLocalDate, localDateRangeToUtc } f
 import { bayKindLabel, plannerBayLabel, useBayKindLabels, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 import { PlannerHighlightContext } from './planner-pending-moves'
+import { PlannerOnlineRequestBlock } from './PlannerOnlineRequestBlock'
 import { usePlannerCompact } from './use-planner-compact'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
+type PlannerOnlineRequest = components['schemas']['PlannerOnlineRequestDto']
 
 type PlannerWeekGridProps = {
   bays: PlannerBayLike[]
@@ -28,6 +30,7 @@ type PlannerWeekGridProps = {
   bookings: PlannerBooking[]
   onDayClick: (bayId: string, date: string, startIso: string) => void
   onShowDay: (date: string) => void
+  onlineRequests?: PlannerOnlineRequest[]
   /** Injectable clock for tests; defaults to the current time. */
   now?: Date
 }
@@ -102,6 +105,7 @@ function WeekDayCell({
   startIso,
   hours,
   bookings,
+  onlineRequests,
   isPast,
   isInactiveBay,
   now,
@@ -114,6 +118,7 @@ function WeekDayCell({
   startIso: string
   hours: EffectiveHours
   bookings: PlannerBooking[]
+  onlineRequests: PlannerOnlineRequest[]
   isPast: boolean
   /** Deactivated bay: no new bookings and no drops. */
   isInactiveBay: boolean
@@ -142,6 +147,9 @@ function WeekDayCell({
         onClick={() => onDayClick(bayId, date, startIso)}
         aria-label={t('planner.grid.bookSlotAria')}
       />
+      {onlineRequests.map((request) => (
+        <PlannerOnlineRequestBlock key={request.requestId} request={request} timezone={timezone} className="relative z-10 w-full" />
+      ))}
       {visible.map((booking) => (
         <PlannerBookingBlock
           key={booking.orderId}
@@ -165,6 +173,7 @@ export function PlannerWeekGrid({
   bookings,
   onDayClick,
   onShowDay,
+  onlineRequests = [],
   now = new Date(),
 }: PlannerWeekGridProps) {
   const { t } = useTranslation('workshop')
@@ -192,6 +201,9 @@ export function PlannerWeekGrid({
         Date.parse(booking.scheduledStartAt) < to &&
         Date.parse(booking.scheduledEndAt) > from,
     )
+    const dayRequests = onlineRequests.filter(
+      (request) => request.bayId === bay.id && Date.parse(request.start) < to && Date.parse(request.end) > from,
+    )
     return (
       <WeekDayCell
         key={`${bay.id}-${date}`}
@@ -204,6 +216,7 @@ export function PlannerWeekGrid({
         isInactiveBay={bay.isActive === false}
         now={now}
         bookings={dayBookings}
+        onlineRequests={dayRequests}
         onDayClick={onDayClick}
         onShowDay={onShowDay}
       />

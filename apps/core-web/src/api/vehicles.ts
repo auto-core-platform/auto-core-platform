@@ -50,8 +50,8 @@ type VehicleListResponse = {
   }
 }
 
-/** Kind filter of the vehicle list (AUT-1758): customer vehicles, dealer stock or both. */
-export type VehicleKind = 'customer' | 'stock' | 'all'
+/** Kind filter of the vehicle list (AUT-1758): customer vehicles, dealer stock, both, or the retired ones (AUT-3642). */
+export type VehicleKind = 'customer' | 'stock' | 'all' | 'decommissioned'
 
 export const vehicleKeys = {
   all: ['vehicles'] as const,
@@ -64,6 +64,7 @@ export const vehicleKeys = {
   cappedCount: (filters: CursorListQueryParams) =>
     [...vehicleKeys.all, 'capped-count', filters] as const,
   detail: (id: string) => [...vehicleKeys.all, 'detail', id] as const,
+  identityLookup: (vin: string) => [...vehicleKeys.all, 'identity-lookup', vin] as const,
   pickerlDue: (filters: string) => [...vehicleKeys.all, 'pickerlDue', { filters }] as const,
   pickerlDueAll: () => [...vehicleKeys.all, 'pickerlDue'] as const,
   pickerlContacts: (vehicleId: string) => [...vehicleKeys.all, 'pickerlContacts', vehicleId] as const,
@@ -71,6 +72,7 @@ export const vehicleKeys = {
   /** Under the detail key, so a detail refresh also refreshes the mileage. */
   mileage: (vehicleId: string) => [...vehicleKeys.all, 'detail', vehicleId, 'mileage'] as const,
   parties: (vehicleId: string) => [...vehicleKeys.all, vehicleId, 'parties'] as const,
+  deletionCheck: (vehicleId: string) => [...vehicleKeys.all, vehicleId, 'deletionCheck'] as const,
 }
 
 /** Party writes and vehicle customer changes move the main contact and the customer's vehicle list. */
@@ -218,6 +220,21 @@ export function useVehicle<TVehicle = Vehicle>(id: string, options?: { enabled?:
   return useQuery<TVehicle>({
     ...vehicleDetailQueryOptions<TVehicle>(id),
     enabled: !!id && (options?.enabled ?? true),
+  })
+}
+
+/** Whether a vehicle data provider answers, and what it knows about a VIN that has no vehicle yet (AUT-3644). */
+export function useVehicleIdentityLookup(vin: string, enabled: boolean) {
+  return useQuery({
+    queryKey: vehicleKeys.identityLookup(vin),
+    queryFn: async () => {
+      const query = vin ? `?vin=${encodeURIComponent(vin)}` : ''
+      const response = await fetchWithAuth(`/api/vehicles/identity-lookup${query}`)
+      if (!response.ok) await throwHttpError(response)
+      return response.json() as Promise<components['schemas']['VehicleIdentityLookupResponseDto']>
+    },
+    enabled,
+    staleTime: VEHICLE_DETAIL_STALE_MS,
   })
 }
 

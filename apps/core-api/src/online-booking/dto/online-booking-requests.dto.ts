@@ -17,7 +17,12 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import {
+  AcceptNewCustomerDto,
+  AcceptNewVehicleDto,
+} from './online-booking-accept-records.dto.js';
 
 /** The reasons staff may pick (ADR-0041 §8). `EXPIRED` and `ONLINE_BOOKING_DISABLED` are system reasons. */
 export const STAFF_REJECT_REASONS = [
@@ -42,6 +47,19 @@ export class BookingRequestOpenOrderDto {
       'True when the requested days are free of the live orders of this plate, so a separate appointment can be booked.',
   })
   separateAllowed!: boolean;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Customer of the order.',
+  })
+  customerName!: string | null;
+
+  @ApiProperty({
+    description:
+      "AUT-3816: false when neither e-mail nor name of the requester match the order's customer; attaching then needs confirmOtherRequester.",
+  })
+  requesterMatches!: boolean;
 }
 
 export class BookingRequestListItemDto {
@@ -92,6 +110,14 @@ export class BookingRequestListItemDto {
 
   @ApiProperty({ enum: ['KNOWN', 'OTHER_OWNER', 'NEW'] })
   vehicleStatus!: 'KNOWN' | 'OTHER_OWNER' | 'NEW';
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Holder of the requested plate when it is not the matched customer.',
+  })
+  plateHolderName!: string | null;
 
   @ApiProperty({
     nullable: true,
@@ -265,7 +291,15 @@ export class AcceptBookingRequestDto {
 
   @ApiPropertyOptional({
     description:
-      'Explicit choice to create a new customer although candidates exist; ignored when customerId is set.',
+      "AUT-3816: required with attachToOrderId when the requester is not the order's customer.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherRequester?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Explicit choice to create a new customer although an e-mail match or candidates exist; ignored when customerId is set.',
   })
   @IsOptional()
   @IsBoolean()
@@ -278,6 +312,26 @@ export class AcceptBookingRequestDto {
   @IsOptional()
   @IsBoolean()
   newCustomerCompany?: boolean;
+
+  @ApiPropertyOptional({
+    type: AcceptNewCustomerDto,
+    description:
+      'AUT-3807: corrected values of a new customer; ignored when customerId is set or an existing customer matches.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AcceptNewCustomerDto)
+  newCustomer?: AcceptNewCustomerDto;
+
+  @ApiPropertyOptional({
+    type: AcceptNewVehicleDto,
+    description:
+      'AUT-3807: corrected values of a new vehicle; ignored when vehicleId is set.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AcceptNewVehicleDto)
+  newVehicle?: AcceptNewVehicleDto;
 
   @ApiPropertyOptional({
     description:
@@ -393,6 +447,9 @@ export class BookingMatchVehicleDto {
 
   @ApiProperty({ nullable: true, type: String })
   customerId!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  ownerName!: string | null;
 }
 
 export class BookingRequestMatchResponseDto {

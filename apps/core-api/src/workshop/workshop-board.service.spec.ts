@@ -90,6 +90,62 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
   });
 
+  it('offers the next status step from the order and task states (AUT-3757)', async () => {
+    const { service } = build(
+      jest
+        .fn()
+        .mockResolvedValueOnce([
+          {
+            ...baseOrder,
+            tasks: [{ id: 't1', status: 'NOT_STARTED', line_items: [] }],
+          },
+        ])
+        .mockResolvedValue([]),
+    );
+
+    const result = await service.getBoardActive();
+
+    expect(result.data[0].nextStep).toEqual({
+      kind: 'FINISH',
+      taskId: 't1',
+      blockedReason: null,
+      openTaskCount: 1,
+    });
+  });
+
+  it('returns concern, purpose and warranty mark within the tenant/site scope (AUT-3741)', async () => {
+    const { service, findMany } = build(
+      jest.fn().mockResolvedValue([
+        {
+          ...baseOrder,
+          purpose: 'STOCK_PREP',
+          reported_issue: 'Geräusch vorne links',
+          tasks: [
+            {
+              id: 't1',
+              title: 'Ölservice',
+              status: 'NOT_STARTED',
+              cost_bearer: 'WARRANTY',
+              line_items: [],
+            },
+          ],
+        },
+      ]),
+    );
+
+    const result = await service.getBoardActive();
+
+    expect(result.data[0]).toMatchObject({
+      purpose: 'STOCK_PREP',
+      reportedIssue: 'Geräusch vorne links',
+      isWarranty: true,
+    });
+    expect(findMany.mock.calls[0][0]).toMatchObject({
+      where: { tenant_id: 'tenant-1', site_id: 'site-1' },
+      include: { tasks: { orderBy: { createdAt: 'asc' } } },
+    });
+  });
+
   it('adds the KVA state of the newest estimate version in the same query', async () => {
     const { service, findMany } = build(
       jest
@@ -213,6 +269,22 @@ describe('WorkshopBoardService.getBoardActive', () => {
       promised,
       null,
     ]);
+  });
+
+  it('returns the order priority within the tenant and site scope (AUT-3740)', async () => {
+    const findMany = jest.fn().mockResolvedValue([
+      { ...baseOrder, priority: 'URGENT' },
+      { ...baseOrder, id: 'o2', priority: null },
+    ]);
+    const { service } = build(findMany);
+
+    const result = await service.getBoardActive();
+
+    expect(result.data.map((o) => o.priority)).toEqual(['URGENT', null]);
+    expect(findMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+    });
   });
 
   it('returns an empty completed list when nothing is waiting for pickup', async () => {

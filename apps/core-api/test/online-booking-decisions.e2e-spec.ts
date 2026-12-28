@@ -108,6 +108,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       status?: 'HELD' | 'ACCEPTED';
       phone?: string;
       plateNormalized?: string;
+      customerName?: string;
     } = {},
   ): Promise<{ id: string; window: { start: Date; end: Date } }> {
     const window = options.window ?? nextWindow();
@@ -119,7 +120,9 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         site_id: siteId,
         status: options.status ?? 'HELD',
         appointment_type_id: typeId,
-        customer_name: 'Erika Beispiel',
+        // Unique like the phone: a same name is a candidate too (AUT-3780).
+        customer_name:
+          options.customerName ?? `Erika Beispiel${id.slice(0, 8)}`,
         email: `hold-${id}@example.com`,
         email_normalized: `hold-${id}@example.com`,
         plate: 'W 123 AB',
@@ -893,15 +896,18 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   });
 
   it('AUT-1880: WHEN name and plate match a customer without a phone match THEN accept answers 409 with that candidate and creates no customer', async () => {
-    const { id } = await heldRequest({ phone: '+43 664 0000000' });
+    const { id } = await heldRequest({
+      phone: '+43 664 0000000',
+      customerName: 'Nora Namensgleich',
+    });
     const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
       where: { id, tenant_id: tenantId },
     });
     const existing = await prisma.customer.create({
       data: {
         tenant_id: tenantId,
-        first_name: 'erika',
-        last_name: 'BEISPIEL',
+        first_name: 'nora',
+        last_name: 'NAMENSGLEICH',
         email: `plate-${id}@example.com`,
       },
     });
@@ -1145,6 +1151,40 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(order.customer_id).not.toBe(existing.id);
   });
 
+  it('AUT-3779: WHEN another person books with a known e-mail THEN createCustomer creates a new customer with that e-mail instead of taking the match', async () => {
+    const { id } = await heldRequest({ customerName: 'Erika Beispiel' });
+    const email = `hold-${id}@example.com`;
+    const existing = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Max',
+        last_name: 'Beispiel',
+        email,
+      },
+    });
+    expect(
+      (await getMatch(salesToken, id).expect(200)).body.customerStatus,
+    ).toBe('MATCHED');
+
+    const accepted = await post(salesToken, `${id}/accept`, {
+      createCustomer: true,
+    }).expect(200);
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: {
+        id: (accepted.body as { orderId: string }).orderId,
+        tenant_id: tenantId,
+      },
+      include: { customer: true },
+    });
+    expect(order.customer_id).not.toBe(existing.id);
+    expect(order.customer).toMatchObject({
+      tenant_id: tenantId,
+      first_name: 'Erika',
+      last_name: 'Beispiel',
+      email,
+    });
+  });
+
   it('AUT-3687: WHEN a company with a contact person matches THEN match names the company', async () => {
     const phone = `+43 676 ${Math.floor(1000000 + Math.random() * 8999999)}`;
     const { id } = await heldRequest({ phone });
@@ -1202,7 +1242,11 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const vehicle = await makeVehicle(owner.id);
 
     const res = await getMatch(salesToken, id).expect(200);
-    expect(res.body.customerStatus).toBe('NEW');
+    expect(res.body.customerStatus).toBe('CANDIDATES');
+    expect(res.body.customer).toBeNull();
+    expect(res.body.candidates).toEqual([
+      expect.objectContaining({ id: owner.id }),
+    ]);
     expect(res.body.vehicleStatus).toBe('OTHER_OWNER');
     expect(res.body.vehicle).toEqual(
       expect.objectContaining({ id: vehicle.id, customerId: owner.id }),
@@ -1220,7 +1264,8 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     ).find((entry) => entry.id === id);
     expect(item).toEqual(
       expect.objectContaining({
-        customerStatus: 'NEW',
+        customerStatus: 'CANDIDATES',
+        plateHolderName: expect.stringContaining('Mustermann'),
         vehicleStatus: 'OTHER_OWNER',
       }),
     );
@@ -1290,7 +1335,10 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const ownerVehicle = await makeVehicle(owner.id);
     const before = await orderCount();
 
-    const res = await post(salesToken, `${id}/accept`).expect(409);
+    // AUT-3780: the holder is a candidate, so the customer is decided first.
+    const res = await post(salesToken, `${id}/accept`)
+      .send({ createCustomer: true })
+      .expect(409);
     expect(res.body.code).toBe('ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH');
     // AUT-2330: the conflict names the vehicle and its owner for the dialog.
     expect(res.body.vehicle).toEqual({
@@ -1307,6 +1355,43 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     expect(stored.status).toBe('HELD');
   });
 
+  it('AUT-3780: WHEN only the plate is known THEN accept answers 409 with its holder and assigns nobody', async () => {
+    const { id, makeVehicle, makeCustomer } = await plateScenario();
+    const owner = await makeCustomer(null, 'Mustermann');
+    await makeVehicle(owner.id);
+    const before = await orderCount();
+
+    const res = await post(salesToken, `${id}/accept`).expect(409);
+    expect(res.body.code).toBe('ONLINE_BOOKING_CUSTOMER_CANDIDATES');
+    expect(res.body.candidates).toEqual([
+      expect.objectContaining({ id: owner.id }),
+    ]);
+    expect(await orderCount()).toBe(before);
+    await expectStatus(id, 'HELD');
+  });
+
+  it('AUT-3780: WHEN a company books under its name with a new e-mail THEN match offers it by name, only inside the tenant', async () => {
+    const { id } = await heldRequest({ customerName: 'Elektro Namens GmbH' });
+    const data = {
+      first_name: '',
+      last_name: '',
+      type: 'COMPANY' as const,
+      company_name: 'Elektro Namens GmbH',
+    };
+    const company = await prisma.customer.create({
+      data: { ...data, tenant_id: tenantId },
+    });
+    await createTenantAwarePrisma(basePrisma, foreignTenantId!).customer.create(
+      { data: { ...data, tenant_id: foreignTenantId! } },
+    );
+
+    const res = await getMatch(salesToken, id).expect(200);
+    expect(res.body.customerStatus).toBe('CANDIDATES');
+    expect(res.body.candidates).toEqual([
+      expect.objectContaining({ id: company.id }),
+    ]);
+  });
+
   it('AUT-2330: WHEN the plate belongs to a company THEN the 409 names the company', async () => {
     const { id, makeVehicle } = await plateScenario();
     const company = await prisma.customer.create({
@@ -1320,7 +1405,10 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     });
     await makeVehicle(company.id);
 
-    const res = await post(salesToken, `${id}/accept`).expect(409);
+    // AUT-3780: the holder is a candidate, so the customer is decided first.
+    const res = await post(salesToken, `${id}/accept`)
+      .send({ createCustomer: true })
+      .expect(409);
     expect(res.body.vehicle).toEqual(
       expect.objectContaining({ ownerName: 'Flotte Beispiel GmbH' }),
     );
@@ -1332,7 +1420,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const vehicle = await makeVehicle(owner.id);
 
     const accepted = await post(salesToken, `${id}/accept`)
-      .send({ vehicleId: vehicle.id })
+      .send({ createCustomer: true, vehicleId: vehicle.id })
       .expect(200);
     const order = await prisma.workshopOrder.findFirstOrThrow({
       where: {
@@ -1678,6 +1766,8 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       orderNumber: order.order_number,
       scheduledStartAt: order.scheduled_start_at?.toISOString(),
       separateAllowed: false,
+      customerName: 'Max Mustermann',
+      requesterMatches: false,
     });
     expect(openOrders.get(free.id)).toBeNull();
 
@@ -1703,6 +1793,8 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       orderNumber: order.order_number,
       scheduledStartAt: null,
       separateAllowed: true,
+      customerName: 'Max Mustermann',
+      requesterMatches: false,
     });
 
     const res = await post(salesToken, `${id}/accept`, {
@@ -1728,7 +1820,10 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   it('AUT-1890: WHEN an advisor attaches the request to the live order THEN it is ACCEPTED, no second order exists, the wish is in the notes, the hold is released and the mail names the order appointment', async () => {
     const plate = `B${randomUUID().slice(0, 6).toUpperCase()}`;
     const order = await liveOrderFor(plate);
-    const { id, window } = await heldRequest({ plateNormalized: plate });
+    const { id, window } = await heldRequest({
+      plateNormalized: plate,
+      customerName: 'Erika Beispiel',
+    });
     // Other tests add bays to this tenant, so the hold is checked on its own bay, not on the whole grid.
     expect(await holdsOnBay(window)).toBe(1);
     const before = await orderCount();
@@ -1736,6 +1831,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
 
     const res = await post(salesToken, `${id}/accept`, {
       attachToOrderId: order.id,
+      confirmOtherRequester: true,
     }).expect(200);
     expect(res.body).toMatchObject({
       requestId: id,
@@ -1807,6 +1903,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
 
     await post(salesToken, `${id}/accept`, {
       attachToOrderId: order.id,
+      confirmOtherRequester: true,
       scheduledStartAt: other.start.toISOString(),
       scheduledEndAt: other.end.toISOString(),
     }).expect(200);
@@ -1843,6 +1940,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
 
     await post(salesToken, `${id}/accept`, {
       attachToOrderId: order.id,
+      confirmOtherRequester: true,
     }).expect(200);
     await expectStatus(id, 'ACCEPTED');
     const outbox = await prisma.notificationOutbox.findFirstOrThrow({
@@ -1856,6 +1954,49 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     }).format(window.start);
     expect(outbox.body).toContain(`Ihr Wunschtermin am ${wish} entfällt.`);
     expect(outbox.subject).not.toMatch(/\d{2}:\d{2}/);
+  });
+
+  it('AUT-3816: WHEN the requester is not the order customer THEN attach without confirmation answers 409 with a code and nothing changes', async () => {
+    const plate = `H${randomUUID().slice(0, 6).toUpperCase()}`;
+    const order = await liveOrderFor(plate);
+    const { id } = await heldRequest({ plateNormalized: plate });
+    const mailsBefore = notifier.accepted.length;
+
+    const res = await post(salesToken, `${id}/accept`, {
+      attachToOrderId: order.id,
+    }).expect(409);
+    expect(res.body).toMatchObject({
+      code: 'ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH',
+    });
+    await expectStatus(id, 'HELD');
+    const untouched = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: order.id, tenant_id: tenantId },
+    });
+    expect(untouched.notes).toBe('Existing note');
+    expect(notifier.accepted.length).toBe(mailsBefore);
+  });
+
+  it('AUT-3816: WHEN the requester is the order customer THEN the list says so and attach needs no confirmation', async () => {
+    const plate = `I${randomUUID().slice(0, 6).toUpperCase()}`;
+    const order = await liveOrderFor(plate);
+    // Unique: a same name would make other requests of this suite candidates (AUT-3780).
+    const lastName = `Beispiel${randomUUID().slice(0, 8)}`;
+    await prisma.customer.updateMany({
+      where: { id: order.customer_id ?? '', tenant_id: tenantId },
+      data: { first_name: 'Nora', last_name: lastName },
+    });
+    const { id } = await heldRequest({
+      plateNormalized: plate,
+      customerName: `Nora ${lastName}`,
+    });
+
+    expect((await listedOpenOrders()).get(id)).toMatchObject({
+      customerName: `Nora ${lastName}`,
+      requesterMatches: true,
+    });
+    await post(salesToken, `${id}/accept`, {
+      attachToOrderId: order.id,
+    }).expect(200);
   });
 
   it('AUT-1890: WHEN the target order belongs to another plate, is not live or does not exist THEN attach answers 404 and the request stays HELD', async () => {
@@ -1888,7 +2029,10 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
 
   /** AUT-3778: a returning customer with an old number who books with a new one. */
   async function returningCustomer(firstName = 'Erika') {
-    const { id } = await heldRequest({ phone: '+43 699 11122233' });
+    const { id } = await heldRequest({
+      phone: '+43 699 11122233',
+      customerName: 'Erika Beispiel',
+    });
     const customer = await prisma.customer.create({
       data: withPhoneDigits({
         tenant_id: tenantId,
@@ -1977,6 +2121,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
 
     await post(salesToken, `${id}/accept`, {
       attachToOrderId: order.id,
+      confirmOtherRequester: true,
     }).expect(200);
 
     const stored = await prisma.workshopOrder.findFirstOrThrow({

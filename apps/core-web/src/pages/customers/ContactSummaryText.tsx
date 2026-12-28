@@ -14,7 +14,7 @@ type ContactSummary = {
 
 /**
  * Channel, result, person, note and follow-up day of a Pickerl contact or warranty follow-up (AUT-3671).
- * Only a Pickerl contact has a channel; each keeps the result wording of its own list.
+ * Only a Pickerl contact has a channel; both use the same result words (AUT-3699).
  */
 export function ContactSummaryText({ summary }: { summary: Record<string, unknown> }) {
   const { t } = useTranslation('vehicles')
@@ -22,8 +22,7 @@ export function ContactSummaryText({ summary }: { summary: Record<string, unknow
   const { channel, outcome, actor_name, note, follow_up_on } = summary as ContactSummary
   const parts = [
     channel ? t(`pickerlDue.contactDialog.channels.${channel}`) : null,
-    outcome && channel ? t(`pickerlDue.contactDialog.outcomes.${outcome}`) : null,
-    outcome && !channel ? labels.outcome(outcome) : null,
+    outcome ? labels.outcome(outcome) : null,
     actor_name,
     follow_up_on ? t('followUp.resubmission', { date: formatDate(follow_up_on) }) : null,
   ].filter(Boolean)

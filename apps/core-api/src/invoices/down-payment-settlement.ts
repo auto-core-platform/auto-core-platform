@@ -291,6 +291,8 @@ export async function applyDownPayments(
           unit_price: line.net.negated(),
           gross_unit_price: line.gross.negated(),
           line_total: line.net.negated(),
+          line_kind: source.line_kind,
+          core_value_net: source.core_value_net?.negated(),
           tax_rate: source.tax_rate,
           tax_reason: source.tax_reason,
           revenue_group_name: source.revenue_group_name,

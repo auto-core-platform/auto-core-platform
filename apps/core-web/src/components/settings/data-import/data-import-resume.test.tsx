@@ -17,7 +17,7 @@ import {
   uploadCsvFile,
 } from './data-import-settings-tab.spec.support'
 
-vi.mock('@/api/vendors', () => ({ useVendors: vi.fn() }))
+vi.mock('@/api/vendors', () => ({ useVendors: vi.fn(), useVendor: vi.fn(() => ({ data: undefined })) }))
 vi.mock('@/api/margin-rules', () => ({ usePriceJumpThreshold: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))

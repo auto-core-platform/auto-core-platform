@@ -306,3 +306,21 @@ describe('describeCommunication for AUT-355 entries', () => {
     ).toBe('Terminverschiebung: keine Benachrichtigung nötig')
   })
 })
+
+describe('WorkshopCommunicationTimeline approval confirmation (AUT-3882)', () => {
+  it('describes the confirmation mail by its delivery state', () => {
+    expect(describeCommunication(entry({ kind: 'ESTIMATE_CONFIRMATION_EMAIL', status: 'SENT' }))).toBe(
+      'Die Bestätigung zu dem Kostenvoranschlag (Version 1) wurde per E-Mail gesendet',
+    )
+    expect(describeCommunication(entry({ kind: 'ESTIMATE_CONFIRMATION_EMAIL', status: 'QUEUED' }))).toContain('wird per E-Mail versendet')
+  })
+
+  it('tells the advisor that no confirmation was written for a missing confirmed address', () => {
+    useCommunications.mockReturnValue(
+      queryState({ data: [entry({ kind: 'ESTIMATE_CONFIRMATION_SKIPPED', channel: null, status: null })] }),
+    )
+    render(<WorkshopCommunicationTimeline orderId="order-1" />)
+    expect(screen.getByText(/Keine Bestätigungs-Mail zu .*: keine bestätigte E-Mail-Adresse/)).toBeInTheDocument()
+    cleanup()
+  })
+})

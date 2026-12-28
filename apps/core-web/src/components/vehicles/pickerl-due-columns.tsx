@@ -1,4 +1,5 @@
 import type { components } from '@/api/generated/openapi'
+import type { PhoneContact } from '@/components/customers/phone-contact-badge'
 import type { PickerlHideReason } from '@/api/vehicles'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -7,6 +8,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { InfoHint } from '@/components/ui/info-hint'
+import { CustomerContactHintBadges, type CustomerContactHint } from '@/components/customers/CustomerContactHintBadges'
 import { PickerlStatusBadge } from './PickerlStatusBadge'
 import { formatIsoDateOnly, formatIsoDateOnlyLocalized, formatIsoMonth } from '@/lib/format/display'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -17,7 +19,7 @@ import {
   type PickerlContactChannel,
   type PickerlContactOutcome,
 } from './PickerlContactCell'
-import { formatCustomerName } from '@/lib/format-customer-name'
+import { companyContactPerson, formatCustomerName } from '@/lib/format-customer-name'
 import { DEFAULT_OLDER_THAN_DAYS, WINDOW_ALL, type ContactedFilter } from './PickerlDueFilters'
 
 export type PickerlDueRow = {
@@ -25,6 +27,8 @@ export type PickerlDueRow = {
   plate: string
   vehicle: string
   customer: string
+  customerHint?: CustomerContactHint | null
+  contactPerson: string | null
   dueMonth: string
   status: string
   /** Why the status is UNKNOWN (from `pickerl_due.warnings`); null for every other status. */
@@ -39,6 +43,7 @@ export type PickerlDueRow = {
   followUpOn: string | null
   lastContactOutcome: PickerlContactOutcome | null
   phoneConsentAllowed: boolean
+  phoneContact: PhoneContact
   phone: string
   email: string
   openPickerlOrder: {
@@ -201,6 +206,8 @@ export function mapPickerlDueRow(
     plate: vehicle.plate || '',
     vehicle: `${vehicle.make} ${vehicle.model}`,
     customer: formatCustomerName(vehicle.customer),
+    customerHint: vehicle.customer_hint,
+    contactPerson: companyContactPerson(vehicle.customer),
     dueMonth: dueMonthRaw ? formatIsoMonth(String(dueMonthRaw)) : emDash,
     status,
     unknownReason: mapUnknownReason(status, pickerlDue.warnings),
@@ -209,6 +216,7 @@ export function mapPickerlDueRow(
     lastInspection: lastInspectedOn ? formatIsoDateOnlyLocalized(lastInspectedOn, language) : null,
     ...mapLastContact(vehicle),
     phoneConsentAllowed: Boolean(vehicle.phone_consent_allowed),
+    phoneContact: vehicle.phone_contact ?? (vehicle.phone_consent_allowed ? 'GRANTED' : 'UNKNOWN'),
     phone: vehicle.customer?.phone || '',
     email: vehicle.customer?.email || '',
     openPickerlOrder: vehicle.open_pickerl_order ?? null,
@@ -297,7 +305,12 @@ export function buildPickerlDueColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pickerlDue.columns.customer')} />
       ),
-      cell: ({ row }) => <span>{row.original.customer}</span>,
+      cell: ({ row }) => (
+        <div className="space-y-1">
+          <span>{row.original.customer}</span>
+          <CustomerContactHintBadges hint={row.original.customerHint} />
+        </div>
+      ),
     },
     {
       accessorKey: 'dueMonth',
@@ -380,7 +393,8 @@ export function buildPickerlDueColumns({
       cell: ({ row }) => (
         <PickerlPhoneCell
           phone={row.original.phone}
-          phoneConsentAllowed={row.original.phoneConsentAllowed}
+          phoneContact={row.original.phoneContact}
+          doNotContact={row.original.customerHint?.do_not_contact}
           emDash={emDash}
         />
       ),

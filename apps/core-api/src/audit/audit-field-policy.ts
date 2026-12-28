@@ -112,6 +112,11 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'skonto_days',
     'skonto_percent',
     'default_cost_type',
+    'delivery_lead_days',
+    'order_cutoff_time',
+    // AUT-3726: business numbers, so the vendor history can show what changed.
+    'account_number',
+    'own_customer_number',
     ...TIMESTAMPS,
   ],
   Employee: [

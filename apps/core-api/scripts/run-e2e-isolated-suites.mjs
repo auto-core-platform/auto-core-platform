@@ -1,5 +1,7 @@
 /** Suites that must run alone in their own Jest worker batch. */
 export const isolatedE2eSuiteSuffixes = [
+  // Ran out of the 3 GB heap as the second suite of a process, after aut644-core-charge (AUT-3844 CI).
+  'german-register.e2e-spec.ts',
   'mcp-compliance-reads.aut605.e2e-spec.ts',
   'stock-transfer.e2e-spec.ts',
 ];

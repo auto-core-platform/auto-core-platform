@@ -19,6 +19,7 @@ const copy = (deWorkshop as unknown as {
   }
 })
   .bookingRequests
+const recordCopy = (deWorkshop as unknown as { bookingRequests: { newRecord: Record<string, string> } }).bookingRequests.newRecord
 
 const accessRole = vi.hoisted(() => ({ current: 'OWNER' as 'OWNER' | 'TECH' }))
 
@@ -57,17 +58,17 @@ const request: BookingRequestItem = {
   holdExpiresAt: '2026-12-09T09:00:00.000Z',
   customerStatus: 'MATCHED',
   vehicleStatus: 'KNOWN',
-  openOrder: null,
+  openOrder: null, plateHolderName: null,
 }
 
-const openOrder = { id: 'order-9', orderNumber: 'WO-2026-0010', scheduledStartAt: '2026-12-07T09:00:00.000Z', separateAllowed: false }
+const openOrder = { id: 'order-9', orderNumber: 'WO-2026-0010', scheduledStartAt: '2026-12-07T09:00:00.000Z', separateAllowed: false, customerName: 'Erika Muster', requesterMatches: true }
 
 const exactMatch: BookingRequestMatch = {
   customerStatus: 'MATCHED',
   customer: { id: 'c-1', firstName: 'Erika', lastName: 'Muster', companyName: null, email: 'erika@example.com', phone: null, blockLevel: 'NONE' },
   candidates: [],
   vehicleStatus: 'KNOWN',
-  vehicle: { id: 'v-1', plate: 'W 123 AB', label: 'VW Golf', customerId: 'c-1' },
+  vehicle: { id: 'v-1', plate: 'W 123 AB', label: 'VW Golf', customerId: 'c-1', ownerName: null },
 }
 const newMatch: BookingRequestMatch = {
   customerStatus: 'NEW',
@@ -83,7 +84,7 @@ const candidateMatch: BookingRequestMatch = {
     { id: 'c-2', firstName: 'Susi', lastName: 'Sorglos', companyName: null, email: 'susi@sorglos.at', phone: '+43 676 9876543', blockLevel: 'NONE' },
   ],
   vehicleStatus: 'OTHER_OWNER',
-  vehicle: { id: 'v-2', plate: 'W 123 AB', label: 'VW Golf', customerId: 'c-9' },
+  vehicle: { id: 'v-2', plate: 'W 123 AB', label: 'VW Golf', customerId: 'c-9', ownerName: null },
 }
 
 function mockMatch(match: BookingRequestMatch | 'loading' | 'error' = exactMatch) {
@@ -126,13 +127,16 @@ function acceptedText(number: string) {
 }
 
 function renderPage(initialEntry = '/workshop/booking-requests') {
-  return render(
-    <QueryClientProvider client={new QueryClient()}>
+  const client = new QueryClient()
+  const ui = () => (
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[initialEntry]}>
         <BookingRequestsPage />
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const view = render(ui())
+  return { ...view, refresh: () => view.rerender(ui()) }
 }
 
 const NOW = '2026-12-08T09:00:00.000Z'
@@ -165,6 +169,14 @@ describe('BookingRequestsPage', () => {
     expect(card.textContent).toContain('W 123 AB · VW Golf')
     expect(card.textContent).toContain('Bremsen quietschen')
     expect(within(card).getAllByRole('button').map((button) => button.textContent)).toEqual([copy.accept, copy.reschedule, copy.reject])
+  })
+
+  it('AUT-3805: WHEN a hold was moved past a weekend THEN the card shows that end', () => {
+    const holdExpiresAt = '2026-12-14T08:30:00.000Z'
+    mockList({ data: [{ ...request, slotStartAt: '2026-12-16T09:00:00.000Z', holdExpiresAt }] })
+    mockMutations()
+    renderPage()
+    expect(screen.getByTestId('booking-request-card').textContent).toContain(formatDateTime(holdExpiresAt))
   })
 
   it('links phone and email and shows the bay; omits absent contact data', () => {
@@ -267,6 +279,21 @@ describe('BookingRequestsPage', () => {
     expect(badges.textContent).toContain(copy.match.vehicle.NEW)
   })
 
+  it('AUT-3780: names the holder of the plate on the card and in the dialog, with nothing preselected', () => {
+    const holder = copy.plateHolder.replace('{{plate}}', 'W 123 AB').replace('{{owner}}', 'Max Mustermann')
+    mockMatch({ ...candidateMatch, vehicle: { ...candidateMatch.vehicle!, ownerName: 'Max Mustermann' } })
+    mockList({ data: [{ ...request, customerStatus: 'CANDIDATES', vehicleStatus: 'OTHER_OWNER', plateHolderName: 'Max Mustermann' }] })
+    mockMutations()
+    renderPage()
+    const badges = screen.getByTestId('booking-request-match-badges')
+    expect(badges.textContent).toContain(copy.match.customer.CANDIDATES)
+    expect(badges.textContent).toContain(holder)
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByTestId('booking-request-vehicle').textContent).toContain(holder)
+    expect(within(dialog).getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)).toEqual([])
+  })
+
   it('accepts the preselected customer and vehicle after the confirm dialog and reports success', async () => {
     mockList({ data: [request] })
     const { accept } = mockMutations()
@@ -307,7 +334,113 @@ describe('BookingRequestsPage', () => {
     const choice = within(within(dialog).getByTestId('booking-request-candidates')).getByRole('radio', { name: copy.createNew })
     expect((choice as HTMLInputElement).checked).toBe(true)
     fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
-    await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: { createCustomer: true } }))
+    // No createCustomer: the server matches again, in case the customer exists by now (AUT-3779).
+    await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: {} }))
+  })
+
+  it('AUT-3779: drops the preselected new customer when a refreshed preview finds one', () => {
+    mockMatch(newMatch)
+    mockList({ data: [request] })
+    mockMutations()
+    const { refresh } = renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    mockMatch({ ...exactMatch, vehicleStatus: 'NEW', vehicle: null })
+    refresh()
+    const dialog = screen.getByRole('dialog')
+    expect((within(dialog).getByRole('radio', { name: /Erika Muster/ }) as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('AUT-3779: names the other name on an e-mail match, preselects nothing and creates the new customer', async () => {
+    mockMatch(exactMatch)
+    mockList({ data: [{ ...request, customerName: 'Petra Muster', email: 'erika@example.com' }] })
+    const { accept } = mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    const picker = within(dialog).getByTestId('booking-request-candidates')
+    expect(picker.textContent).toContain(copy.nameDiffers.replace('{{name}}', 'Petra Muster'))
+    expect(within(dialog).getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)).toEqual([])
+    const confirm = within(dialog).getByRole('button', { name: copy.acceptConfirm })
+    expect((confirm as HTMLButtonElement).disabled).toBe(true)
+    expect(within(dialog).getByTestId('disabled-reason').textContent).toBe(copy.selectionMissing)
+    fireEvent.click(within(picker).getByRole('radio', { name: copy.createNew }))
+    fireEvent.click(within(within(dialog).getByTestId('booking-request-vehicle')).getByRole('radio', { name: /W 123 AB/ }))
+    expect(within(dialog).queryByTestId('disabled-reason')).toBeNull()
+    fireEvent.click(confirm)
+    await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: { createCustomer: true, vehicleId: 'v-1' } }))
+  })
+
+  it('AUT-3807: shows every stored value of the new records and sends the corrected ones', async () => {
+    mockMatch(newMatch)
+    mockList({ data: [{ ...request, customerName: 'Erika Mustr', phone: '0660 111111' }] })
+    const { accept } = mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    const value = (label: string) => (within(dialog).getByLabelText(label) as HTMLInputElement).value
+    expect(value(recordCopy.firstName)).toBe('Erika')
+    expect(value(recordCopy.lastName)).toBe('Mustr')
+    expect(value(recordCopy.phone)).toBe('0660 111111')
+    expect(value(recordCopy.email)).toBe('erika@example.com')
+    expect(value(recordCopy.plate)).toBe('W 123 AB')
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.lastName), { target: { value: 'Muster' } })
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.plate), { target: { value: 'W 124 AB' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    await waitFor(() =>
+      expect(accept).toHaveBeenCalledWith({
+        id: 'req-1',
+        data: { newCustomer: { lastName: 'Muster' }, newVehicle: { plate: 'W 124 AB' } },
+      }),
+    )
+  })
+
+  it('AUT-3807: an invalid value disables accept and names the reason under the button', () => {
+    mockMatch(newMatch)
+    mockList({ data: [request] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    const confirm = within(dialog).getByRole('button', { name: copy.acceptConfirm }) as HTMLButtonElement
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.firstName), { target: { value: '' } })
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.lastName), { target: { value: '' } })
+    expect(confirm.disabled).toBe(true)
+    expect(within(dialog).getByTestId('disabled-reason').textContent).toBe(recordCopy.nameMissing)
+    expect(confirm.getAttribute('aria-describedby')).toBe(within(dialog).getByTestId('disabled-reason').id)
+  })
+
+  it('AUT-3807: offers no value fields for existing records and focuses accept', () => {
+    mockList({ data: [request] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByLabelText(recordCopy.lastName)).toBeNull()
+    expect(within(dialog).queryByLabelText(recordCopy.plate)).toBeNull()
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+  })
+
+  it('AUT-3807: focuses the first open choice', () => {
+    mockMatch(candidateMatch)
+    mockList({ data: [request] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const picker = within(screen.getByRole('dialog')).getByTestId('booking-request-candidates')
+    expect(document.activeElement).toBe(within(picker).getAllByRole('radio')[0])
+  })
+
+  it('AUT-3807: a refused value keeps the dialog and the corrections', async () => {
+    mockMatch(newMatch)
+    mockList({ data: [request] })
+    mockMutations(vi.fn().mockRejectedValue({ response: { status: 400, data: { code: 'CUSTOMER_VALIDATION_FAILED' } } }))
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.lastName), { target: { value: 'Muster-Berger' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect((within(screen.getByRole('dialog')).getByLabelText(recordCopy.lastName) as HTMLInputElement).value).toBe('Muster-Berger')
   })
 
   it('requires a choice among candidates and a vehicle of another owner before accepting', async () => {
@@ -351,6 +484,56 @@ describe('BookingRequestsPage', () => {
     fireEvent.click(within(notice).getByRole('button', { name: copy.useVehicle }))
     await waitFor(() => expect(accept).toHaveBeenLastCalledWith({ id: 'req-1', data: expect.objectContaining({ vehicleId: 'v-9' }) }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('AUT-2330/AUT-3807: an edit after the owner conflict drops the stored retry, so the corrected values are sent', async () => {
+    const mismatch = {
+      response: {
+        status: 409,
+        data: {
+          code: 'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH',
+          vehicle: { id: 'v-9', plate: 'G 1 XY', label: 'VW Golf', ownerName: 'Max Mustermann' },
+        },
+      },
+    }
+    mockMatch(newMatch)
+    mockList({ data: [{ ...request, customerName: 'Erika Mustr' }] })
+    const { accept } = mockMutations(
+      vi.fn().mockRejectedValueOnce(mismatch).mockRejectedValueOnce(mismatch).mockResolvedValue({ orderId: 'order-1', orderNumber: 'WO-2026-0010' }),
+    )
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.plate), { target: { value: 'G 1 XY' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    await screen.findByTestId('booking-request-owner-conflict')
+
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.lastName), { target: { value: 'Muster' } })
+    expect(screen.queryByTestId('booking-request-owner-conflict')).toBeNull()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    const notice = await screen.findByTestId('booking-request-owner-conflict')
+    fireEvent.click(within(notice).getByRole('button', { name: copy.useVehicle }))
+    await waitFor(() =>
+      expect(accept).toHaveBeenLastCalledWith({
+        id: 'req-1',
+        data: { newCustomer: { lastName: 'Muster' }, newVehicle: { plate: 'G 1 XY' }, vehicleId: 'v-9' },
+      }),
+    )
+  })
+
+  it('AUT-3807: a new choice after the owner conflict also drops the stored retry', async () => {
+    const mismatch = { response: { status: 409, data: { code: 'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH', vehicle: { id: 'v-9', plate: 'W 123 AB' } } } }
+    mockMatch(newMatch)
+    mockList({ data: [request] })
+    mockMutations(vi.fn().mockRejectedValue(mismatch))
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    await screen.findByTestId('booking-request-owner-conflict')
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: copy.newCustomerCompany }))
+    expect(screen.queryByTestId('booking-request-owner-conflict')).toBeNull()
   })
 
   it('shows a retry when the match preview fails and blocks accepting', () => {
@@ -468,6 +651,54 @@ describe('BookingRequestsPage', () => {
         action: { label: copy.openOrderAction, onClick: expect.any(Function) },
       }),
     )
+  })
+
+  it('AUT-3816: a matching customer sees no extra warning, checkbox or reason line', () => {
+    mockList({ data: [{ ...request, openOrder }] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.attach }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByTestId('booking-request-other-requester')).toBeNull()
+    expect(within(dialog).queryByTestId('disabled-reason')).toBeNull()
+    expect(within(dialog).getByRole('button', { name: copy.attachConfirm })).toHaveProperty('disabled', false)
+  })
+
+  it('AUT-3816: for another person names both, stays locked until ticked, then sends the confirmation', async () => {
+    mockList({ data: [{ ...request, openOrder: { ...openOrder, customerName: 'Elisabeth Wagner', requesterMatches: false } }] })
+    const { accept } = mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.attach }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByTestId('booking-request-other-requester').textContent).toContain(
+      copy.attachOtherPerson.replace('{{customer}}', 'Elisabeth Wagner').replace('{{requester}}', 'Erika Muster'),
+    )
+    const confirm = within(dialog).getByRole('button', { name: copy.attachConfirm })
+    expect(confirm).toHaveProperty('disabled', true)
+    expect(within(dialog).getByTestId('disabled-reason').textContent).toBe(copy.attachOtherReason)
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: copy.attachOtherConfirm }))
+    expect(within(dialog).queryByTestId('disabled-reason')).toBeNull()
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: { attachToOrderId: 'order-9', confirmOtherRequester: true } }),
+    )
+  })
+
+  it('AUT-3816: names an order without a customer', () => {
+    mockList({ data: [{ ...request, openOrder: { ...openOrder, customerName: null, requesterMatches: false } }] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.attach }))
+    expect(screen.getByRole('dialog').textContent).toContain(copy.attachNoCustomer.replace('{{requester}}', 'Erika Muster'))
+  })
+
+  it('AUT-3816: adding is the primary card action only for the order customer', () => {
+    mockList({ data: [{ ...request, openOrder }, { ...request, id: 'req-2', openOrder: { ...openOrder, requesterMatches: false } }] })
+    mockMutations()
+    renderPage()
+    const [own, other] = screen.getAllByRole('button', { name: copy.attach })
+    expect(own.className).toContain('bg-primary')
+    expect(other.className).not.toContain('bg-primary')
   })
 
   it('Cmd+K reschedule on a request with an open order sends the chosen slot, never attachToOrderId', async () => {

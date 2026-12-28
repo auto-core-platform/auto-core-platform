@@ -3,7 +3,6 @@ import {
   loadEmailLocaleJson,
 } from '../../common/i18n/email-locale-test-helpers.js';
 import {
-  formatWorkshopEstimateDate,
   formatWorkshopEstimateValidUntil,
 } from '../../workshop/workshop-estimate-snapshot.js';
 import { renderLandingDemoMagicLinkEmail } from '../../landing-demo-access/landing-demo-access.email.js';
@@ -116,21 +115,25 @@ describe('customer email templates golden text (AUT-588)', () => {
     const deDraft = renderEstimateApprovalConfirmedEmail({
       ...RECIPIENT,
       estimateNumber: 'KV-2026-0001',
+      version: 2,
+      totalGross: '264.00',
       approvedAt: APPROVED_AT,
       documentLocale: 'de',
     });
     const enDraft = renderEstimateApprovalConfirmedEmail({
       ...RECIPIENT,
       estimateNumber: 'KV-2026-0001',
+      version: 2,
+      totalGross: '264.00',
       approvedAt: APPROVED_AT,
       documentLocale: 'en',
     });
 
     expect(deDraft.text).toContain(
-      `am ${formatWorkshopEstimateDate(APPROVED_AT)}.`,
+      `am ${formatWorkshopEstimateValidUntil(APPROVED_AT)} Uhr.`,
     );
     expect(enDraft.text).toContain(
-      `on ${formatWorkshopEstimateDate(APPROVED_AT)}.`,
+      `on ${formatWorkshopEstimateValidUntil(APPROVED_AT, 'en')}.`,
     );
     expect(deDraft).toMatchSnapshot();
     expect(enDraft).toMatchSnapshot();

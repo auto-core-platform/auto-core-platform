@@ -1446,7 +1446,23 @@
         "without": "Ohne Skonto zahlen",
         "with": "Mit Skonto zahlen"
       },
-      "cancelDate": "Stornodatum"
+      "cancelDate": "Stornodatum",
+      "payee": {
+        "title": "Überweisungsdaten",
+        "recipient": "Empfänger",
+        "iban": "IBAN",
+        "reference": "Verwendungszweck",
+        "copy": "{{field}} kopieren",
+        "copied": "{{field}} kopiert",
+        "copyFailed": "Kopieren nicht möglich",
+        "loading": "Bankdaten werden geladen …",
+        "loadFailed": "Bankdaten nicht geladen",
+        "historyFailed": "IBAN-Änderungen nicht prüfbar",
+        "noIban": "Keine IBAN hinterlegt",
+        "openVendor": "Zur Lieferantenakte",
+        "ibanChanged": "IBAN geändert am {{date}} von {{actor}} – telefonisch bestätigt?",
+        "ibanAdded": "IBAN hinterlegt am {{date}} von {{actor}} – telefonisch bestätigt?"
+      }
     },
     "taxCode": {
       "DOMESTIC": "Inland",
@@ -1611,6 +1627,8 @@
       "deleted": "Lieferant gelöscht",
       "deleteFailed": "Lieferant konnte nicht gelöscht werden",
       "showInactive": "Inaktive anzeigen",
+      "inactiveMatches_one": "{{count}} inaktiver Lieferant passt – anzeigen",
+      "inactiveMatches_other": "{{count}} inaktive Lieferanten passen – anzeigen",
       "match": {
         "contact": "Ansprechpartner",
         "phone": "Telefon",
@@ -1710,12 +1728,11 @@
         "netDaysHint": "Leer = 30 Tage",
         "skontoDays": "Skontotage",
         "skontoPercent": "Skonto %",
-        "save": "Speichern",
         "saved": "Zahlungsbedingungen gespeichert",
         "saveFailed": "Zahlungsbedingungen nicht gespeichert",
         "errors": {
-          "number": "Ganze Zahl ab 0 eingeben",
-          "percent": "Prozent von 0 bis 100 eingeben",
+          "number": "Ganze Zahl von 0 bis 365 eingeben",
+          "percent": "0 bis 100 %, höchstens 2 Nachkommastellen",
           "skontoPair": "Skontotage und Skonto % zusammen",
           "skontoWindow": "Skontotage kürzer als Zahlungsziel"
         }
@@ -1752,6 +1769,7 @@
         "name": "Name",
         "role": "Funktion",
         "rolePlaceholder": "Funktion, z. B. Außendienst",
+        "nameOrRoleRequired": "Name oder Funktion eingeben",
         "add": "Ansprechpartner hinzufügen",
         "remove": "Entfernen",
         "saved": "Kontaktdaten gespeichert",
@@ -1772,7 +1790,6 @@
         "city": "Ort",
         "country": "Land (ISO)",
         "vatId": "UID-Nummer",
-        "save": "Speichern",
         "saved": "Anschrift gespeichert",
         "saveFailed": "Anschrift nicht gespeichert"
       },
@@ -1782,26 +1799,14 @@
         "bic": "BIC",
         "bicHint": "Optional",
         "ibanPlaceholder": "AT61 1904 3002 3457 3201",
-        "save": "Speichern",
         "saved": "Bankverbindung gespeichert",
         "saveFailed": "Bankverbindung nicht gespeichert",
         "auditInfo": "Bankdaten sind betrugsrelevant. Jede Änderung wird mit Benutzer und Zeitpunkt protokolliert.",
-        "historyTitle": "Änderungen",
-        "historyEmpty": "Noch keine Änderungen",
-        "historyLoadFailed": "Verlauf nicht ladbar",
-        "empty": "leer",
-        "fields": {
-          "iban": "IBAN",
-          "bic": "BIC"
-        },
-        "change": "{{field}} geändert am {{date}} von {{actor}}: {{from}} → {{to}}",
-        "unknownActor": "unbekannt",
         "readOnlyHint": "Ändern nur durch Buchhaltung oder Admin",
         "confirmTitle": "Telefonisch beim Lieferanten bestätigt?",
         "confirmName": "Gesprochen mit",
         "confirmDate": "Datum",
-        "confirmMissing": "Name und Datum der Bestätigung fehlen",
-        "confirmedBy": "Telefonisch bestätigt: {{name}}, {{date}}"
+        "confirmMissing": "Name und Datum der Bestätigung fehlen"
       },
       "conflict": {
         "title": "Inzwischen geändert von {{actor}}",
@@ -1815,9 +1820,79 @@
       },
       "costType": {
         "title": "Standard-Kostenart",
-        "save": "Speichern",
         "saved": "Kostenart gespeichert",
         "saveFailed": "Kostenart nicht gespeichert"
+      },
+      "saveBar": {
+        "save": "Speichern",
+        "unsaved": "Nicht gespeichert: {{sections}}"
+      },
+      "ordering": {
+        "title": "Bestellen und Liefern",
+        "hintLabel": "Info zum Liefertermin",
+        "suggestionRule": "Neue Bestellungen schlagen den Liefertermin vor: vor Bestellschluss ab heute, sonst ab dem nächsten Werktag. Wochenenden und hinterlegte Feiertage zählen nicht.",
+        "leadDays": "Lieferzeit (Werktage)",
+        "cutoff": "Bestellschluss",
+        "portalUrl": "Portal-Link",
+        "openPortal": "Portal öffnen",
+        "addresses": "Weitere Adressen",
+        "noAddresses": "Keine weiteren Adressen",
+        "kinds": {
+          "RETURN": "Retoure",
+          "PICKUP": "Abholung"
+        },
+        "add": {
+          "RETURN": "Retourenadresse",
+          "PICKUP": "Abholadresse"
+        },
+        "parts": {
+          "label": "Bezeichnung",
+          "street": "Straße",
+          "zip": "PLZ",
+          "city": "Ort",
+          "country": "Land (ISO)"
+        },
+        "remove": "Entfernen",
+        "removeAria": "{{title}} entfernen",
+        "saved": "Lieferdaten gespeichert",
+        "saveFailed": "Lieferdaten nicht gespeichert",
+        "errors": {
+          "leadDays": "Ganze Zahl von 0 bis 30 eingeben",
+          "portalUrl": "Link mit http:// oder https:// eingeben",
+          "cutoff": "Uhrzeit als HH:MM eingeben"
+        }
+      },
+      "history": {
+        "title": "Änderungen",
+        "empty": "Noch keine Änderungen",
+        "loadFailed": "Verlauf nicht ladbar",
+        "created": "Angelegt von {{actor}} am {{date}}",
+        "createdIban": "Angelegt von {{actor}} am {{date}}, IBAN {{iban}}",
+        "changed": "Geändert von {{actor}} am {{date}}",
+        "valueChange": "{{field}}: {{from}} → {{to}}",
+        "fieldOnly": "{{field}} geändert",
+        "noValue": "leer",
+        "unknownActor": "unbekannt",
+        "active": "aktiv",
+        "inactive": "inaktiv",
+        "confirmedBy": "Telefonisch bestätigt: {{name}}, {{date}}",
+        "fields": {
+          "iban": "IBAN",
+          "bic": "BIC",
+          "accountNumber": "Kreditorennummer",
+          "ownCustomerNumber": "Unsere Kundennr.",
+          "paymentTermDays": "Zahlungsziel (Tage)",
+          "skontoDays": "Skontofrist (Tage)",
+          "skontoPercent": "Skonto (%)",
+          "defaultCostType": "Kostenart",
+          "isActive": "Status",
+          "address": "Anschrift",
+          "vatId": "UID-Nummer",
+          "name": "Name",
+          "email": "E-Mail",
+          "phone": "Telefon",
+          "contacts": "Ansprechpersonen"
+        }
       }
     },
     "dialog": {
@@ -1835,13 +1910,19 @@
         "nameRequired": "Name darf nicht leer sein",
         "accountNumberRequired": "Kontonummer darf nicht leer sein",
         "nameTooLong": "Name darf höchstens {{max}} Zeichen haben",
-        "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben"
+        "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben",
+        "phoneInvalid": "Keine gültige Telefonnummer"
       },
-      "duplicateHint": "Lieferant „{{name}}“ existiert schon (Kreditorennummer {{accountNumber}}):",
-      "duplicateHintNoAccount": "Lieferant „{{name}}“ existiert schon:",
+      "duplicateHint": "Ähnlich: {{name}} (Kreditorennummer {{accountNumber}}),",
+      "duplicateHintNoAccount": "Ähnlich: {{name}},",
       "duplicateMatchName": "gleicher Name",
+      "duplicateMatchSimilarName": "ähnlicher Name",
+      "duplicateMatchVatId": "gleiche UID",
+      "duplicateMatchIban": "gleiche IBAN",
       "duplicateMatchEmail": "gleiche E-Mail",
-      "openExisting": "Öffnen"
+      "openExisting": "Öffnen",
+      "moreDetails": "Weitere Angaben",
+      "ownCustomerNumber": "Unsere Kundennummer"
     }
   },
   "purchaseInvoices": {
@@ -3827,5 +3908,26 @@
       "removeWrong": "Falsches Teil {{number}} entfernen",
       "addWrong": "Falsches Teil erfassen"
     }
+  },
+  "vendorArticles": {
+    "actions": "Aktionen",
+    "assign": "Artikel zuordnen",
+    "edit": "Artikel ändern",
+    "editNamed": "{{name}} ändern",
+    "remove": "Zuordnung entfernen",
+    "removeNamed": "{{name}} entfernen",
+    "removeConfirm": "Entfernen",
+    "save": "Speichern",
+    "part": "Teil",
+    "partSearch": "Teil suchen",
+    "changePart": "Anderes Teil",
+    "noPart": "Kein Teil gefunden",
+    "cost": "EK netto",
+    "choosePart": "Teil auswählen",
+    "invalidCost": "EK ungültig, z. B. 12,50",
+    "empty": "Noch leer. Wareneingang buchen oder Artikel zuordnen.",
+    "requestFailed": "Speichern fehlgeschlagen",
+    "hintNumber": "Lieferanten-Nr. {{number}}",
+    "hintCost": "Letzter EK {{price}}"
   }
 }

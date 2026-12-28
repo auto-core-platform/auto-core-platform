@@ -1,3 +1,4 @@
+import { ACTIVE_AGAIN } from '../vehicle/lifecycle/vehicle-active-again.js';
 import { withPlateNormalized } from '../vehicle/vehicle-plate.util.js';
 import { splitTradeInValue } from './trade-in-actual-value.js';
 import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
@@ -342,6 +343,7 @@ export function buildLotStockPayload(
     location_id: purchase.location_id,
     inventory_role: purchase.inventory_role,
     stock_status: VehicleStockStatus.IN_STOCK,
+    ...ACTIVE_AGAIN,
     stock_received_at: purchase.received_at,
     stock_cost_basis: purchase.purchase_price,
     // The receipt stores the answer first, so it is never null here.

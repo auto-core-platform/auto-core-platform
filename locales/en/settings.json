@@ -2882,12 +2882,14 @@
       "sourceSystemLabel": "Source system",
       "sourceSystemPlaceholder": "Select source system…",
       "vendorLabel": "Vendor *",
-      "vendorPlaceholder": "Select vendor…",
-      "vendorAria": "Select vendor",
       "downloadTemplate": "Download CSV template",
       "continue": "Continue",
       "templateFields": "Template fields: {{fields}}",
-      "noSources": "Create a source under \"Source systems\" first.",
+      "noSources": "No source system yet.",
+      "newSource": "New source system",
+      "newSourceName": "Source system name *",
+      "newSourceCreate": "Create",
+      "newSourceNameRequired": "Enter a name with letters or digits",
       "manageSources": "Manage source systems",
       "templateRequired": "Required fields: {{fields}}",
       "templateAllowedValues": "Allowed values:",
@@ -3879,6 +3881,14 @@
       "confirmBody": "Deleted data cannot be restored.",
       "loadFailed": "Retention not loaded",
       "approveFailed": "Approval not saved"
+    },
+    "privacy": {
+      "label": "Privacy policy (link)",
+      "info": "The booking page links this address in its privacy notice. The workshop is responsible for the content. Empty: no link.",
+      "save": "Save link",
+      "saved": "Privacy link saved",
+      "unchanged": "Nothing changed",
+      "invalid": "Enter an address with https://"
     }
   },
   "tyreStorage": {

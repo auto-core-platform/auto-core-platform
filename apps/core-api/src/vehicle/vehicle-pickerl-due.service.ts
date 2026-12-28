@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
 import { projectVehicleListOperationalFields } from '../common/projections/vehicle-entity.projection.js';
 import { CustomerConsentService } from '../customer-consent/customer-consent.service.js';
+import { CustomerContactHintService } from '../customer-consent/customer-contact-hint.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   PickerlContactHistoryResponseDto,
@@ -73,6 +74,7 @@ export class VehiclePickerlDueService {
     private readonly prisma: PrismaService,
     private readonly customerConsent: CustomerConsentService,
     private readonly auditService: AuditService,
+    private readonly contactHints: CustomerContactHintService,
   ) {}
 
   /**
@@ -223,18 +225,20 @@ export class VehiclePickerlDueService {
         withDue.map((vehicle) => vehicle.id),
       ),
     );
-    const [contactLogs, phoneAllowed] = await Promise.all([
+    const contactRows = withDue.map((vehicle) => ({
+      customerId: vehicle.customer_id,
+      siteId: byId.get(vehicle.id)?.site_id ?? scope.activeSiteId,
+    }));
+    const [contactLogs, phoneStates, hints] = await Promise.all([
       this.persistence.findPickerlContactLogs(
         scope.tenantId,
         withDue.map((vehicle) => vehicle.id),
       ),
-      this.customerConsent.loadPhoneConsentBySite(
+      this.customerConsent.loadPhoneContactStateBySite(
         scope.tenantId,
-        withDue.map((vehicle) => ({
-          customerId: vehicle.customer_id,
-          siteId: byId.get(vehicle.id)?.site_id ?? scope.activeSiteId,
-        })),
+        contactRows,
       ),
+      this.contactHints.loadHints(scope.tenantId, contactRows),
     ]);
 
     return withDue.map((vehicle, index) => {
@@ -247,7 +251,8 @@ export class VehiclePickerlDueService {
       );
       const hidden = hiddenByVehicle.get(vehicle.id);
       return {
-        ...vehicle,
+        ...withAuthorizedBlockReason(vehicle, hints[index]),
+        customer_hint: hints[index],
         pickerl_hidden: hidden
           ? toPickerlHiddenDto(
               hidden,
@@ -255,7 +260,8 @@ export class VehiclePickerlDueService {
             )
           : null,
         ...mapLatestContact(latestContact),
-        phone_consent_allowed: phoneAllowed[index],
+        phone_consent_allowed: phoneStates[index] === 'GRANTED',
+        phone_contact: phoneStates[index],
       };
     });
   }
@@ -313,6 +319,12 @@ export class VehiclePickerlDueService {
     const dueMonth =
       dto.due_month !== undefined ? dto.due_month : currentDueMonth;
 
+    const siteId = vehicle.site_id ?? scope.activeSiteId ?? null;
+    await this.assertContactNotBanned(
+      scope.tenantId,
+      vehicle.customer_id,
+      siteId,
+    );
     const followUpOn = await this.resolveFollowUpDay(
       dto.follow_up_on,
       { tenantId: scope.tenantId, vehicle, dueMonth },
@@ -321,11 +333,7 @@ export class VehiclePickerlDueService {
 
     const [actorMember, hasPhoneConsent] = await Promise.all([
       this.resolveActorMember(scope.tenantId, scope.userId),
-      this.resolveHasPhoneConsent(
-        scope.tenantId,
-        vehicle.customer_id,
-        vehicle.site_id ?? scope.activeSiteId ?? null,
-      ),
+      this.resolveHasPhoneConsent(scope.tenantId, vehicle.customer_id, siteId),
     ]);
 
     assertContactAllowed({
@@ -638,6 +646,24 @@ export class VehiclePickerlDueService {
     });
   }
 
+  /** Advertising contacts (every channel) are refused for restricted or objecting customers. */
+  private async assertContactNotBanned(
+    tenantId: string,
+    customerId: string | null,
+    siteId: string | null,
+  ): Promise<void> {
+    const [hint] = await this.contactHints.loadHints(tenantId, [
+      { customerId, siteId },
+    ]);
+    if (hint?.do_not_contact) {
+      throw new BadRequestException({
+        code: 'PICKERL_CONTACT_BLOCKED',
+        message:
+          'No contact allowed: processing is restricted or the customer objected.',
+      });
+    }
+  }
+
   private async resolveHasPhoneConsent(
     tenantId: string,
     customerId: string | null,
@@ -649,6 +675,23 @@ export class VehiclePickerlDueService {
     );
     return allowed;
   }
+}
+
+/** The embedded customer must not carry the block reason past the hint's permission check. */
+function withAuthorizedBlockReason<T extends { customer?: unknown }>(
+  vehicle: T,
+  hint: { block_reason: string | null } | null,
+): T {
+  if (!vehicle.customer) {
+    return vehicle;
+  }
+  return {
+    ...vehicle,
+    customer: {
+      ...vehicle.customer,
+      block_reason: hint?.block_reason ?? null,
+    },
+  };
 }
 
 function assertContactAllowed(params: {

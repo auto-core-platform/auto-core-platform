@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { CustomerContactHintDto } from '../../customer-consent/dto/customer-contact-hint.dto.js';
 import { Type } from 'class-transformer';
 import { FollowUpEntryResponseDto } from '../../follow-up/follow-up.dto.js';
 import {
@@ -14,6 +15,10 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import {
+  PHONE_CONTACT_STATES,
+  type PhoneContactState,
+} from '../../customer-consent/phone-call-permission.js';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 
@@ -45,7 +50,7 @@ export class GewaehrleistungDueListQueryDto {
   @ApiPropertyOptional({
     enum: FOLLOW_UP_STAND_FILTERS,
     description:
-      'Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default).',
+      'Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done, or the resubmission day is reached), FOLLOW_UP_DUE (resubmission day today or earlier, whatever the result; the period parameter is still required but not applied) or ALL (default).',
   })
   @IsOptional()
   @IsIn(FOLLOW_UP_STAND_FILTERS)
@@ -225,7 +230,7 @@ export class GewaehrleistungDueListItemDto {
   @ApiProperty({
     enum: ['OPEN', 'IN_PROGRESS', 'DONE'],
     description:
-      'Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry, else IN_PROGRESS.',
+      'Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline without a resubmission day, else OPEN without an entry, else IN_PROGRESS.',
   })
   stand!: 'OPEN' | 'IN_PROGRESS' | 'DONE';
 
@@ -237,6 +242,16 @@ export class GewaehrleistungDueListItemDto {
       'False when the customer has no active phone consent or is contact-blocked: do not call.',
   })
   phone_consent_allowed!: boolean;
+
+  @ApiProperty({
+    enum: PHONE_CONTACT_STATES,
+    description:
+      'UNKNOWN: never asked for phone consent. BLOCKED: objected, withdrawn or restricted.',
+  })
+  phone_contact!: PhoneContactState;
+
+  @ApiProperty({ type: () => CustomerContactHintDto, nullable: true })
+  customer_hint!: CustomerContactHintDto | null;
 }
 
 export class GewaehrleistungDueListResponseDto {

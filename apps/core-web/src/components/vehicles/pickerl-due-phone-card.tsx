@@ -1,7 +1,9 @@
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { PhoneContactBadge } from '@/components/customers/phone-contact-badge'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { CustomerContactHintBadges } from '@/components/customers/CustomerContactHintBadges'
 import { PickerlContactCell, PickerlPhoneCell } from './PickerlContactCell'
 import type { PickerlDueRow } from './pickerl-due-columns'
 
@@ -13,15 +15,19 @@ type PickerlPhoneCardProps = {
   onUnhide: (vehicleId: string) => void
 }
 
-/** Number as `tel:` link with phone consent; without it the hint stands in the same place (and is no button). */
+/** Number as `tel:` link with phone consent; without it the consent state stands in the same place. */
 function PickerlCardPhone({ row, emDash }: { row: PickerlDueRow; emDash: string }) {
-  const { t } = useTranslation('vehicles')
   return (
     <div className="flex min-h-11 items-center" data-testid="pickerl-card-phone">
-      {row.phoneConsentAllowed ? (
-        <PickerlPhoneCell phone={row.phone} phoneConsentAllowed emDash={emDash} />
+      {row.customerHint?.do_not_contact || row.phoneContact === 'GRANTED' ? (
+        <PickerlPhoneCell
+          phone={row.phone}
+          phoneContact={row.phoneContact}
+          doNotContact={row.customerHint?.do_not_contact}
+          emDash={emDash}
+        />
       ) : (
-        <span className="text-muted-foreground">{t('pickerlDue.noConsentBadge')}</span>
+        <PhoneContactBadge state={row.phoneContact} noConsentTestId="pickerl-no-consent-badge" tooltip={false} />
       )}
     </div>
   )
@@ -67,6 +73,7 @@ function PickerlPhoneCard({ emDash, ...props }: PickerlPhoneCardProps) {
   return (
     <div className="space-y-1 text-sm wrap-normal break-words" data-testid="pickerl-phone-card" data-pickerl-row={row.id}>
       <p className="font-medium">{row.customer}</p>
+      <CustomerContactHintBadges hint={row.customerHint} />
       <p>{row.vehicle}</p>
       <PickerlCardPhone row={row} emDash={emDash} />
       {row.lastContactedAt ? (

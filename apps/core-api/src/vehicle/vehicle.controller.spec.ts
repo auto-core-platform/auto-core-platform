@@ -105,6 +105,7 @@ describe('vehicle routes', () => {
     ['GET /vehicles/capped-count', undefined, false, 'VehicleController_cappedCount'],
     ['GET /vehicles', undefined, false, 'VehicleController_findAll'],
     ['POST /vehicles', undefined, true, 'VehicleController_create'],
+    ['GET /vehicles/identity-lookup', undefined, false, 'VehicleController_identityLookup'],
     ['POST /vehicles/:id/resolve-identity', 200, false, 'VehicleController_resolveIdentity'],
     ['GET /vehicles/:id/valuations', undefined, false, 'VehicleController_listValuations'],
     ['POST /vehicles/:id/valuations', undefined, false, 'VehicleController_createValuation'],
@@ -120,13 +121,14 @@ describe('vehicle routes', () => {
   );
 
   it('serves no other route under vehicles', () => {
-    expect(routes).toHaveLength(16);
+    expect(routes).toHaveLength(17);
   });
 
   it.each([
     ['GET /vehicles/pickerl-due', 'GET /vehicles/:id'],
     ['GET /vehicles/pickerl-due/export', 'GET /vehicles/:id'],
     ['GET /vehicles/capped-count', 'GET /vehicles/:id'],
+    ['GET /vehicles/identity-lookup', 'GET /vehicles/:id'],
   ])('registers %s before the catch-all %s', (literal, catchAll) => {
     const order = routes.map((candidate) => candidate.route);
     expect(order.indexOf(literal)).toBeGreaterThanOrEqual(0);

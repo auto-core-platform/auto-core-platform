@@ -57,6 +57,14 @@ describe('supplier search (AUT-3706)', () => {
     expect(match(text)).toEqual({ field, value });
   });
 
+  it('WHEN the phone of a contact without a name matches THEN the reason has no stray comma (AUT-3713)', () => {
+    const row = { ...ROW, contacts: [{ name: '', phone: '0664 / 11 22 33' }] };
+    expect(vendorSearchMatch(row, '0664112233', { iban: false })).toEqual({
+      field: 'contact',
+      value: '0664 / 11 22 33',
+    });
+  });
+
   it('WHEN the IBAN matches THEN the reason is masked and needs the permission', () => {
     expect(match('AT611904300234573201')).toBeNull();
     const hit = match('AT611904300234573201', true);

@@ -59,7 +59,11 @@ function setup(user: object | undefined) {
   );
   const run = (decision: Decision) =>
     decision === 'accept'
-      ? service.accept('r-1', { attachToOrderId: 'o-1' }, NOW)
+      ? service.accept(
+          'r-1',
+          { attachToOrderId: 'o-1', confirmOtherRequester: true },
+          NOW,
+        )
       : service.reject('r-1', { reason: 'NO_CAPACITY' } as never, NOW);
   return { tx, audit, run };
 }

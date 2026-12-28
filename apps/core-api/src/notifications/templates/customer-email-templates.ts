@@ -79,6 +79,9 @@ export interface EstimateSignatureLinkInput extends CustomerMessageContext {
 
 export interface EstimateApprovalConfirmedInput extends CustomerMessageContext {
   estimateNumber: string;
+  version: number;
+  /** The approved gross total as a decimal string. */
+  totalGross: string;
   /** The instant the customer's approval was recorded. */
   approvedAt: Date;
 }
@@ -155,7 +158,10 @@ export function renderEstimateSentEmail(input: EstimateSentInput): EmailDraft {
   const approvalUrl = requiredHttpsUrl('approvalUrl', input.approvalUrl);
   const validUntil = requiredInstant('validUntil', input.validUntil);
   const contactSentence = t('shared.contactSentence');
-  const validUntilLabel = formatWorkshopEstimateValidUntil(validUntil);
+  const validUntilLabel = formatWorkshopEstimateValidUntil(
+    validUntil,
+    documentLocale,
+  );
   const revision = input.revision ?? null;
   const revisionParams =
     revision === null
@@ -165,6 +171,7 @@ export function renderEstimateSentEmail(input: EstimateSentInput): EmailDraft {
           replacesVersion: String(revision.replacesVersion),
           replacesSentAt: formatWorkshopEstimateDate(
             requiredInstant('replacesSentAt', revision.replacesSentAt),
+            documentLocale,
           ),
           totalGross: formatEuroAmount(revision.totalGross, documentLocale),
         };
@@ -228,7 +235,10 @@ export function renderEstimateSignatureLinkEmail(
         ),
         t('customer.estimateSignatureLink.link', { signingUrl }),
         t('customer.estimateSignatureLink.validity', {
-          validUntil: formatWorkshopEstimateValidUntil(validUntil),
+          validUntil: formatWorkshopEstimateValidUntil(
+            validUntil,
+            documentLocale,
+          ),
           contactSentence: t('shared.contactSentence'),
         }),
       ],
@@ -244,7 +254,12 @@ export function renderEstimateApprovalConfirmedEmail(
   const estimateNumber = requiredText('estimateNumber', input.estimateNumber);
   const approvedAt = requiredInstant('approvedAt', input.approvedAt);
   const contactSentence = t('shared.contactSentence');
-  const approvedAtLabel = formatWorkshopEstimateDate(approvedAt);
+  const approvedAtLabel = formatWorkshopEstimateValidUntil(
+    approvedAt,
+    documentLocale,
+  );
+  const version = String(input.version);
+  const totalGross = formatEuroAmount(input.totalGross, documentLocale);
   return draft(
     input,
     CUSTOMER_TEMPLATE_IDS.estimateApprovalConfirmed,
@@ -256,6 +271,8 @@ export function renderEstimateApprovalConfirmedEmail(
       paragraphs: [
         t('customer.estimateApprovalConfirmed.thanks', {
           estimateNumber,
+          version,
+          totalGross,
           approvedAt: approvedAtLabel,
         }),
         t('customer.estimateApprovalConfirmed.confirm', { contactSentence }),

@@ -1,16 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import type { WorkshopCapacityMechanicCell } from '@/api/workshop'
 import { cn } from '@/lib/utils'
+import { isFullDayAbsence, isMechanicOff } from '@/features/workshop/capacity/capacity-conflicts'
 import { describeCellHours, formatHours } from '@/features/workshop/capacity/capacity-format'
 import { CapacityOrderList } from './CapacityOrderList'
 
 type CapacityMechanicCellProps = {
   cell: WorkshopCapacityMechanicCell
   timezone: string
-}
-
-function isFullDayAbsence(cell: WorkshopCapacityMechanicCell): boolean {
-  return cell.absence !== null && (cell.absenceDayPart == null || cell.absenceDayPart === 'FULL')
 }
 
 function MechanicCellStatus({ cell, isAlert }: { cell: WorkshopCapacityMechanicCell; isAlert: boolean }) {
@@ -51,7 +48,7 @@ function MechanicCellStatus({ cell, isAlert }: { cell: WorkshopCapacityMechanicC
 
 /** One mechanic on one day: booked / available hours, or the absence reason in a grey cell. */
 export function CapacityMechanicCell({ cell, timezone }: CapacityMechanicCellProps) {
-  const isOff = isFullDayAbsence(cell) || cell.capacityHours === 0
+  const isOff = isMechanicOff(cell)
   const isAlert = cell.isOverbooked || (isOff && cell.orders.length > 0)
 
   return (

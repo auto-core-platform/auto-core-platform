@@ -102,6 +102,12 @@ describe('order parties (AUT-638)', () => {
     })
   })
 
+  /** "Wie Auftraggeber" is the first entry of the list. */
+  const pickOrderingCustomer = async () => {
+    fireEvent.click(screen.getByRole('combobox'))
+    fireEvent.click(await screen.findByRole('option', { name: deWorkshop.orderParties.none }))
+  }
+
   describe('bill-to field', () => {
     it('shows the payer and offers a change while the order is not invoiced', () => {
       render(<OrderBillToField order={order(withBillTo)} />)
@@ -160,7 +166,7 @@ describe('order parties (AUT-638)', () => {
       render(<OrderBillToField order={order(withBillTo)} />)
 
       fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.change }))
-      fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.clear }))
+      await pickOrderingCustomer()
 
       await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'wo-1', billToCustomerId: null }))
       expect(mutateAsync).toHaveBeenCalledTimes(1)
@@ -171,7 +177,7 @@ describe('order parties (AUT-638)', () => {
       render(<OrderBillToField order={order(withBillTo)} />)
 
       fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.change }))
-      fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.clear }))
+      await pickOrderingCustomer()
 
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deWorkshop.orderParties.saveFailed))
     })
@@ -228,11 +234,24 @@ describe('order parties (AUT-638)', () => {
       rerender(<OrderBillToField order={order(withBillTo)} />)
       mutateAsync.mockClear()
 
-      fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.clear }))
+      await pickOrderingCustomer()
 
       await waitFor(() => expect(toast.success).toHaveBeenCalled())
       expect(mutateAsync).toHaveBeenCalledTimes(1)
       expect(mutateAsync).toHaveBeenCalledWith({ id: 'wo-1', billToCustomerId: null })
+    })
+
+    it('takes back a refused pick with "Wie Auftraggeber" without saving', async () => {
+      authState.role = 'OWNER'
+      mutateAsync.mockRejectedValueOnce(refusal)
+      render(<OrderBillToField order={order()} />)
+      await pickLeasing()
+      mutateAsync.mockClear()
+
+      await pickOrderingCustomer()
+
+      await waitFor(() => expect(screen.queryByTestId('payer-block')).not.toBeInTheDocument())
+      expect(mutateAsync).not.toHaveBeenCalled()
     })
 
     it('offers no exception to a role that may not override', async () => {

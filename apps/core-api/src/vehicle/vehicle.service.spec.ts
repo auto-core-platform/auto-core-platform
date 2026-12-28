@@ -10,6 +10,7 @@ import { VehiclePickerlDueService } from './vehicle-pickerl-due.service.js';
 import { VehiclePickerlBarrierService } from './vehicle-pickerl-barrier.service.js';
 import { VehicleWriteService } from './vehicle-write.service.js';
 import { CustomerConsentService } from '../customer-consent/customer-consent.service.js';
+import { CustomerContactHintService } from '../customer-consent/customer-contact-hint.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { VehicleService } from './vehicle.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -109,7 +110,14 @@ describe('VehicleService', () => {
           provide: CustomerConsentService,
           useValue: {
             loadPhoneConsentBySite: jest.fn().mockResolvedValue([]),
+            loadPhoneContactStateBySite: jest.fn().mockResolvedValue([]),
             revokePhonePickerlConsents: jest.fn(),
+          },
+        },
+        {
+          provide: CustomerContactHintService,
+          useValue: {
+            loadHints: jest.fn().mockResolvedValue([]),
           },
         },
         {
@@ -250,6 +258,7 @@ describe('VehicleService', () => {
         id: true,
         vin: true,
         plate: true,
+        year: true,
         identity_resolution_generation: true,
         identity_resolution_token: true,
       },

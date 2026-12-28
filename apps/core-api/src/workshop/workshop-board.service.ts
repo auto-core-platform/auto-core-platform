@@ -35,14 +35,18 @@ import {
   plannedLaborHoursOf,
   plannedLaborHoursOnDay,
 } from './workshop-capacity.helpers.js';
-import { effectiveHours } from './workshop-planner.hours.js';
 import {
   addIsoDays,
   formatLocalDate,
   isValidIsoDate,
-  parseLocalDate,
-  zonedWallClockToUtc,
 } from './workshop-planner.time.js';
+import {
+  ACTIVE_ORDER_STATUSES,
+  BOARD_TIME_ZONE,
+  boardActiveScope,
+  endOfBoardDayUtc,
+} from './workshop-board-scope.js';
+import { loadBoardWeek } from './workshop-board-week.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import {
@@ -57,6 +61,7 @@ import {
   NO_RUNNING_BOARD_WORK,
   WORKSHOP_BOARD_ERROR_CODES,
 } from './workshop-board-handover.helpers.js';
+import { isWarrantyOrder } from './workshop-board-warranty.js';
 import {
   boardInvoiceState,
   boardPickupWhere,
@@ -66,12 +71,11 @@ import {
   expectedBoardStateWhere,
 } from './workshop-board-expected-state.helpers.js';
 import { linePriceResponseFields } from './workshop-line-pricing.js';
-
-const ACTIVE_ORDER_STATUSES: WorkshopOrderStatus[] = [
-  WorkshopOrderStatus.SCHEDULED,
-  WorkshopOrderStatus.INTAKE,
-  WorkshopOrderStatus.IN_PROGRESS,
-];
+import { boardNextStepOf } from './workshop-board-next-step.helpers.js';
+import {
+  findDoubleBookedOrderIds,
+  findMechanicOverlaps,
+} from './workshop-board-overlap.helpers.js';
 
 /** Cap for the "ready for pickup" list so a backlog of uncollected orders cannot bloat the board payload. */
 const COMPLETED_BOARD_LIMIT = 50;
@@ -82,14 +86,6 @@ const STARTED_TASK_STATUSES: WorkshopTaskStatus[] = [
   WorkshopTaskStatus.WAITING_PARTS,
   WorkshopTaskStatus.WAITING_CUSTOMER,
 ];
-
-const BOARD_TIME_ZONE = 'Europe/Vienna';
-
-/** UTC instant at which the day after `isoDate` starts in the board time zone. */
-function endOfBoardDayUtc(isoDate: string): Date {
-  const { year, month, day } = parseLocalDate(addIsoDays(isoDate, 1));
-  return zonedWallClockToUtc(BOARD_TIME_ZONE, year, month, day, 0, 0);
-}
 
 type BoardPartLine = {
   id: string;
@@ -269,23 +265,7 @@ export class WorkshopBoardService {
       this.siteContext.getSiteId(),
     ]);
 
-    const activeScope = {
-      status: { in: ACTIVE_ORDER_STATUSES },
-      OR: [
-        { status: { not: WorkshopOrderStatus.SCHEDULED } },
-        { scheduled_start_at: null },
-        { scheduled_start_at: { lt: dayEnd } },
-      ],
-      // AUT-4621: a car with the customer is not on the yard; it shows again on the day of its next visit.
-      AND: [
-        {
-          OR: [
-            { car_with_customer_since: null },
-            { scheduled_start_at: { lt: dayEnd } },
-          ],
-        },
-      ],
-    };
+    const activeScope = boardActiveScope(dayEnd);
     const scope = includeDone
       ? {
           OR: [
@@ -323,6 +303,7 @@ export class WorkshopBoardService {
         customer: true,
         vehicle: true,
         tasks: {
+          orderBy: { createdAt: 'asc' },
           include: {
             line_items: {
               include: {
@@ -383,19 +364,12 @@ export class WorkshopBoardService {
 
     const catalogIdBySku = new Map(catalogItems.map((c) => [c.sku, c.id]));
 
-    // Same day rule and opening hours as the capacity grid (tenant- and site-scoped).
-    const [settings, holidays] = await Promise.all([
-      this.settingsService.getSettingsForSite(tenantId, siteId),
-      this.prisma.workshopHoliday.findMany({
-        where: { tenant_id: tenantId, site_id: siteId },
-      }),
-    ]);
-    const week = {
-      timezone: settings.timezone,
-      today: formatLocalDate(new Date(), settings.timezone),
-      hoursFor: (date: string) =>
-        effectiveHours(date, holidays, settings.openingHours),
-    };
+    const week = await loadBoardWeek(
+      this.prisma,
+      this.settingsService,
+      tenantId,
+      siteId,
+    );
 
     // Query 4: labor entries for the shown tasks (open = running, latest closed = pause reason)
     const taskIds = orders.flatMap((o) => o.tasks.map((t) => t.id));
@@ -442,6 +416,16 @@ export class WorkshopBoardService {
       }
     }
 
+    const doubleBooked = await findDoubleBookedOrderIds(
+      {
+        db: this.prisma,
+        tenantId,
+        siteId,
+        statuses: ACTIVE_ORDER_STATUSES,
+      },
+      orders,
+    );
+
     // Compute partsStatus in-memory
     const data = orders.map((order) => {
       const { partsStatus, partsAffectedLineItemIds } = computeBoardPartsStatus(
@@ -457,6 +441,10 @@ export class WorkshopBoardService {
         id: order.id,
         orderNumber: order.order_number,
         status: order.status,
+        priority: order.priority,
+        purpose: order.purpose,
+        reportedIssue: order.reported_issue,
+        isWarranty: isWarrantyOrder(order.tasks),
         customer: order.customer
           ? {
               id: order.customer.id,
@@ -474,11 +462,13 @@ export class WorkshopBoardService {
           plate: order.vehicle.plate,
         },
         mechanicId: order.mechanic_id,
+        mechanicOverlap: doubleBooked.has(order.id),
         bayId: order.bay_id,
         stagingLocationId: order.staging_location_id,
         partsStatus,
         partsAffectedLineItemIds,
         estimateState: orderEstimateState(order),
+        nextStep: boardNextStepOf(order),
         plannedLaborHours: plannedLaborHoursOf(order.tasks),
         plannedLaborHoursOnDay: openOnDay.hours,
         mechanicHoursOnDay: openOnDay.byMechanic,
@@ -719,6 +709,23 @@ export class WorkshopBoardService {
       },
     });
 
+    const mechanicOverlaps = mechanicChanges
+      ? await findMechanicOverlaps(
+          {
+            db: this.prisma,
+            tenantId,
+            siteId,
+            statuses: ACTIVE_ORDER_STATUSES,
+          },
+          {
+            id: order.id,
+            mechanic_id: updated.mechanic_id,
+            scheduled_start_at: order.scheduled_start_at,
+            scheduled_end_at: order.scheduled_end_at,
+          },
+        )
+      : [];
+
     return {
       id: updated.id,
       orderNumber: updated.order_number,
@@ -729,6 +736,8 @@ export class WorkshopBoardService {
       updatedAt: updated.updatedAt,
       /** Set when an order without its own appointment got a bay that is booked later today (AUT-3749). */
       bayNextBookedAt,
+      /** The new mechanic's other appointments at the same time (AUT-3754). */
+      mechanicOverlaps,
     };
   }
 }

@@ -597,6 +597,45 @@ describe('Workshop capacity week (e2e)', () => {
     });
   });
 
+  it('AUT-3844: marks only the order whose moved appointment the customer has not been told about', async () => {
+    // A week of its own, so the totals of the other tests stay as they are.
+    const pending = await createOrder({
+      orderNumber: 'WO-CAP-NOTICE',
+      bayId: bayOneId,
+      status: WorkshopOrderStatus.SCHEDULED,
+      scheduledStartAt: '2026-11-03T07:00:00.000Z',
+      laborHours: ['1'],
+    });
+    const informed = await createOrder({
+      orderNumber: 'WO-CAP-INFORMED',
+      bayId: bayTwoId,
+      status: WorkshopOrderStatus.SCHEDULED,
+      scheduledStartAt: '2026-11-03T07:00:00.000Z',
+      laborHours: ['1'],
+    });
+    await prisma.workshopOrder.update({
+      where: { id: pending.id },
+      data: {
+        reschedule_notice_from_start_at: new Date('2026-11-02T07:00:00.000Z'),
+      },
+    });
+    try {
+      const week = await getWeek('?weekStart=2026-11-02');
+
+      expect(cell(week, 'Bay 1', '2026-11-03').orders[0]).toMatchObject({
+        orderNumber: 'WO-CAP-NOTICE',
+        customerNotInformed: true,
+      });
+      expect(cell(week, 'Bay 2', '2026-11-03').orders[0]).not.toHaveProperty(
+        'customerNotInformed',
+      );
+    } finally {
+      await prisma.workshopOrder.deleteMany({
+        where: { tenant_id: tenantId, id: { in: [pending.id, informed.id] } },
+      });
+    }
+  });
+
   it('flags a cell as overbooked when planned hours exceed the open window', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
 
@@ -797,6 +836,65 @@ describe('Workshop capacity week (e2e)', () => {
         .expect(200);
       return res.body as CapacityWeek;
     }
+
+    it('AUT-3845: the reported block window is what a move is checked against', async () => {
+      const day = futureHoldDay();
+      // Retry-safe, and free of what other tests of this block put on that day.
+      await prisma.workshopBookingRequest.deleteMany({
+        where: { bay_id: bayTwoId },
+      });
+      // 08:00 to 16:00 with only 2 labor hours.
+      const standing = await createOrder({
+        orderNumber: `AUT3845-A-${Date.now()}`,
+        bayId: bayTwoId,
+        status: 'SCHEDULED',
+        scheduledStartAt: day.at(8),
+        laborHours: ['2'],
+        appointmentHours: 8,
+      });
+      const mover = await createOrder({
+        orderNumber: `AUT3845-B-${Date.now()}`,
+        bayId: null,
+        status: 'SCHEDULED',
+        scheduledStartAt: day.at(14),
+        laborHours: ['2'],
+      });
+      const bearer = `Bearer ${authToken}`;
+
+      const week = await getWeekAs(bearer, day.iso);
+      const [reported] = week.bays
+        .find((bay) => bay.name === 'Bay 2')!
+        .days.find((item) => item.date === day.iso)!.orders;
+      expect(reported).toMatchObject({
+        orderId: standing.id,
+        scheduledEndAt: day.at(16),
+        blocksFrom: day.at(8),
+        blocksUntil: day.at(16),
+      });
+
+      const move = (startHour: number) =>
+        request(app.getHttpServer())
+          .patch(`/api/workshop/orders/${mover.id}`)
+          .set('Authorization', bearer)
+          .send({
+            bayId: bayTwoId,
+            scheduledStartAt: day.at(startHour),
+            scheduledEndAt: day.at(startHour + 2),
+          });
+      const refused = await move(14).expect(409);
+      expect(refused.body).toMatchObject({
+        code: 'WORKSHOP_BAY_OCCUPIED',
+        orderNumber: standing.order_number,
+        startAt: day.at(8),
+        endAt: day.at(16),
+      });
+      await move(16).expect(200);
+
+      await prisma.workshopOrder.updateMany({
+        where: { id: { in: [standing.id, mover.id] } },
+        data: { status: 'CANCELLED' },
+      });
+    });
 
     it('keeps capacity, planner and slot search in line and never frees a bay whose create fails with the hold code', async () => {
       const day = futureHoldDay();

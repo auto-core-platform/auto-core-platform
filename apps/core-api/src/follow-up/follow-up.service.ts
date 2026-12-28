@@ -28,8 +28,10 @@ import type {
   FollowUpEntryResponseDto,
   FollowUpHistoryQueryDto,
   RecordFollowUpDto,
+  RecordGewaehrleistungFollowUpDto,
   RecordVehicleNoticeFollowUpDto,
 } from './follow-up.dto.js';
+import { FollowUpConsentService } from './follow-up-consent.service.js';
 import {
   followUpEntrySelect,
   toFollowUpEntryResponse,
@@ -58,6 +60,17 @@ type FollowUpInput = Pick<
   RecordFollowUpDto,
   'outcome' | 'note' | 'follow_up_on'
 >;
+
+/** What every entry of one call shares. */
+type EntryWrite = {
+  tenantId: string;
+  siteIds: string[];
+  input: FollowUpInput;
+  note: string | null;
+  now: Date;
+  userId: string | null;
+  memberId: string | null;
+};
 
 type FollowUpSubject = {
   type: FollowUpSubjectType;
@@ -188,6 +201,7 @@ export class FollowUpService {
     private readonly audit: AuditService,
     private readonly estimateRealtime: EstimateRealtimeService,
     private readonly siteAccess: SiteAccessService,
+    private readonly consentChange: FollowUpConsentService,
   ) {}
 
   /**
@@ -204,8 +218,11 @@ export class FollowUpService {
   }
 
   /** Generic route (vehicle permissions): only the Gewährleistung subject; estimate versions have their own route. */
-  async record(dto: RecordFollowUpDto): Promise<FollowUpEntryResponseDto> {
-    return this.recordFor(subjectOf(dto.subject_type, dto.subject_id), dto);
+  async record(
+    dto: RecordGewaehrleistungFollowUpDto,
+  ): Promise<FollowUpEntryResponseDto> {
+    const subject = subjectOf(dto.subject_type, dto.subject_id);
+    return this.recordFor(subject, dto, dto);
   }
 
   async history(
@@ -252,8 +269,9 @@ export class FollowUpService {
   private async recordFor(
     subject: FollowUpSubject,
     input: FollowUpInput,
+    consent?: RecordGewaehrleistungFollowUpDto,
   ): Promise<FollowUpEntryResponseDto> {
-    const [entry] = await this.recordAll([subject], input);
+    const [entry] = await this.recordAll([subject], input, undefined, consent);
     return entry;
   }
 
@@ -265,6 +283,8 @@ export class FollowUpService {
       tx: Prisma.TransactionClient,
       tenantId: string,
     ) => Promise<void>,
+    /** Phone consent of the one sale subject, written with its entry (AUT-3688). */
+    consent?: RecordGewaehrleistungFollowUpDto,
   ): Promise<FollowUpEntryResponseDto[]> {
     const [tenantId, siteIds] = await Promise.all([
       this.tenantContext.getTenantId(),
@@ -280,65 +300,33 @@ export class FollowUpService {
         })
       : null;
     const note = input.note?.trim() || null;
+    if (consent) await this.consentChange.assertAllowed(consent, tenantId);
+
+    const write: EntryWrite = {
+      tenantId,
+      siteIds,
+      input,
+      note,
+      now,
+      userId,
+      memberId: member?.id ?? null,
+    };
 
     return this.prisma
       .$transaction(async (tx) => {
         await precheck?.(tx, tenantId);
         const entries: FollowUpEntryResponseDto[] = [];
         for (const subject of subjects) {
-          if (!(await subjectExists(tx, subject, tenantId, siteIds, true))) {
-            throw new NotFoundException('Follow-up subject not found.');
-          }
-          const status =
-            subject.column === 'vehicle_sale_id'
-              ? await gewaehrleistungEntryStatus(
-                  tx,
-                  { tenantId, siteIds, saleId: subject.id },
-                  input.outcome,
-                  now,
-                )
-              : followUpStatusForOutcome(input.outcome);
-          await tx.followUpEntry.updateMany({
-            where: {
-              tenant_id: tenantId,
-              [subject.column]: subject.id,
-              is_current: true,
-            },
-            data: { is_current: false },
+          entries.push(await this.writeEntry(tx, subject, write));
+        }
+        if (consent) {
+          await this.consentChange.apply(tx, consent, {
+            tenantId,
+            siteIds,
+            saleId: subjects[0].id,
+            actorMemberId: write.memberId,
+            actorUserId: userId,
           });
-          const row = await tx.followUpEntry.create({
-            data: {
-              id: randomUUID(),
-              tenant_id: tenantId,
-              subject_type: subject.type,
-              [subject.column]: subject.id,
-              outcome: input.outcome,
-              status,
-              note,
-              follow_up_on: input.follow_up_on
-                ? new Date(`${input.follow_up_on}T00:00:00.000Z`)
-                : null,
-              actor_member_id: member?.id ?? null,
-            },
-            select: followUpEntrySelect,
-          });
-          await this.audit.recordTenantMutation(
-            {
-              entityType: 'FollowUpEntry',
-              entityId: row.id,
-              action: AuditLogAction.CREATE,
-              actorUserId: userId,
-              after: {
-                subject_type: subject.type,
-                subject_id: subject.id,
-                outcome: input.outcome,
-                status: row.status,
-                follow_up_on: input.follow_up_on ?? null,
-              },
-            },
-            tx,
-          );
-          entries.push(toFollowUpEntryResponse(row));
         }
         return entries;
       })
@@ -353,6 +341,68 @@ export class FollowUpService {
         }
         throw error;
       });
+  }
+
+  /** One subject: check it, retire its current entry and append the new one with its audit record. */
+  private async writeEntry(
+    tx: Prisma.TransactionClient,
+    subject: FollowUpSubject,
+    { tenantId, siteIds, input, note, now, userId, memberId }: EntryWrite,
+  ): Promise<FollowUpEntryResponseDto> {
+    if (!(await subjectExists(tx, subject, tenantId, siteIds, true))) {
+      throw new NotFoundException('Follow-up subject not found.');
+    }
+    const status =
+      subject.column === 'vehicle_sale_id'
+        ? await gewaehrleistungEntryStatus(
+            tx,
+            { tenantId, siteIds, saleId: subject.id },
+            input.outcome,
+            now,
+            Boolean(input.follow_up_on),
+          )
+        : followUpStatusForOutcome(input.outcome);
+    await tx.followUpEntry.updateMany({
+      where: {
+        tenant_id: tenantId,
+        [subject.column]: subject.id,
+        is_current: true,
+      },
+      data: { is_current: false },
+    });
+    const row = await tx.followUpEntry.create({
+      data: {
+        id: randomUUID(),
+        tenant_id: tenantId,
+        subject_type: subject.type,
+        [subject.column]: subject.id,
+        outcome: input.outcome,
+        status,
+        note,
+        follow_up_on: input.follow_up_on
+          ? new Date(`${input.follow_up_on}T00:00:00.000Z`)
+          : null,
+        actor_member_id: memberId,
+      },
+      select: followUpEntrySelect,
+    });
+    await this.audit.recordTenantMutation(
+      {
+        entityType: 'FollowUpEntry',
+        entityId: row.id,
+        action: AuditLogAction.CREATE,
+        actorUserId: userId,
+        after: {
+          subject_type: subject.type,
+          subject_id: subject.id,
+          outcome: input.outcome,
+          status: row.status,
+          follow_up_on: input.follow_up_on ?? null,
+        },
+      },
+      tx,
+    );
+    return toFollowUpEntryResponse(row);
   }
 
   private async historyFor(

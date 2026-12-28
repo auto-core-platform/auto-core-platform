@@ -3,7 +3,7 @@ import { useEndVehicleParty, type VehiclePartyResponse } from '@/api/vehicles'
 import { getErrorMessage } from '@/lib/error-utils'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ArrowLeft, Copy, Download, FileText, Merge, Package, Plus, Receipt, ShieldCheck, Wrench } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, Copy, Download, FileText, Merge, Package, Plus, Receipt, ShieldCheck, RefreshCw, Trash2, Wrench } from 'lucide-react'
 import type { Vehicle } from '@/api/types'
 import type { TFunction } from 'i18next'
 import type { NavigateFunction, SetURLSearchParams } from 'react-router-dom'
@@ -12,7 +12,7 @@ import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-picker
 import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canCreateVehicle, canCreateVehicleCampaign, canEditVehicle, canCreateCustomer, canCreateInvoiceDraft, canCreateSalesOrder, canCreateWorkshopEntry, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent, canMergeCustomers, canLiftCustomerPrivacyObjection } from './action-role-predicates'
+import { canCreateVehicle, canCreateVehicleCampaign, canEditVehicle, canCreateCustomer, canCreateInvoiceDraft, canCreateSalesOrder, canCreateWorkshopEntry, canDecommissionVehicle, canDeleteVehicle, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent, canMergeCustomers, canLiftCustomerPrivacyObjection, canResolveVehicleIdentity } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, buildActionDialogHref } from './use-action-dialog-param'
 
@@ -204,7 +204,33 @@ export function useLiftCustomerLegacyRestrictionAction(): EntityActionDefinition
   }
 }
 
+type VehicleVinTarget = RecordTarget & { vin?: string | null }
+
 type VehicleEstimateTarget = RecordTarget & { customer?: { id: string } | null }
+
+/** Records that carry neither field (Cmd+K lists) are not judged; dealer stock has its own lifecycle. */
+type VehicleLifecycleTarget = RecordTarget & { decommissioned_at?: string | null; inventory_role?: string | null }
+
+function isOwnCustomerVehicle({ inventory_role }: VehicleLifecycleTarget): boolean {
+  return inventory_role === undefined || inventory_role === 'CUSTOMER'
+}
+
+function vehicleLifecycleActions(t: TFunction<'vehicles'>) {
+  return {
+    decommission: {
+      ...dialogAction(ids.vehicleDecommission, t('lifecycle.decommission.action'), vehiclePath, canDecommissionVehicle, Archive),
+      isEnabled: (record: VehicleLifecycleTarget) => isOwnCustomerVehicle(record) && !record.decommissioned_at,
+    } as EntityActionDefinition<VehicleLifecycleTarget, RecordActionNavigation>,
+    reactivate: {
+      ...dialogAction(ids.vehicleReactivate, t('lifecycle.reactivate.action'), vehiclePath, canDecommissionVehicle, ArchiveRestore),
+      isEnabled: (record: VehicleLifecycleTarget) => isOwnCustomerVehicle(record) && Boolean(record.decommissioned_at),
+    } as EntityActionDefinition<VehicleLifecycleTarget, RecordActionNavigation>,
+    delete: {
+      ...dialogAction(ids.vehicleDelete, t('lifecycle.delete.action'), vehiclePath, canDeleteVehicle, Trash2),
+      isEnabled: isOwnCustomerVehicle,
+    } as EntityActionDefinition<VehicleLifecycleTarget, RecordActionNavigation>,
+  }
+}
 
 export function createVehiclePageActions(t: TFunction<'vehicles'>) {
   const back: RecordAction = {
@@ -245,6 +271,7 @@ export function createVehiclePageActions(t: TFunction<'vehicles'>) {
   }
 
   return {
+    ...vehicleLifecycleActions(t),
     newEstimate,
     create: dialogAction(ids.vehicleCreate, t('list.addVehicle'), () => APP_ROUTE_PATHS.vehicles, canCreateVehicle, Plus),
     edit: dialogAction(ids.vehicleEdit, t('detail.editVehicle'), vehiclePath, canEditVehicle),
@@ -254,6 +281,10 @@ export function createVehiclePageActions(t: TFunction<'vehicles'>) {
     },
     startService: dialogAction(ids.vehicleStartService, t('detail.serviceOrder'), vehiclePath, canOpenVehicle, Wrench),
     changeCustomer: dialogAction(ids.vehicleChangeCustomer, t('detail.changeCustomer'), vehiclePath, canEditVehicle),
+    fetchData: {
+      ...dialogAction(ids.vehicleFetchData, t('detail.fetchData'), vehiclePath, canResolveVehicleIdentity, RefreshCw),
+      isEnabled: (record: VehicleVinTarget) => Boolean(record.vin),
+    } as EntityActionDefinition<VehicleVinTarget, RecordActionNavigation>,
     addParty: dialogAction(ids.vehicleAddParty, t('parties.add'), vehiclePath, canManageVehicleParties, Plus),
     addCampaign: dialogAction(ids.vehicleCampaignAdd, t('campaign.add'), vehiclePath, canCreateVehicleCampaign, Plus),
     addNotice: dialogAction(ids.vehicleNoticeAdd, t('notices.add'), vehiclePath, canManageVehicleParties, Plus),

@@ -28,6 +28,26 @@ async function mockBill(page: Page, total = 763.2, extra: Record<string, unknown
   const payments: Payment[] = []
   const requests: unknown[] = []
   const vendor = createMockVendor({ name: 'Teile GmbH' })
+  // Payee block of the dialog (AUT-3703): the vendor file holds the IBAN, a change lands in its history.
+  const bank = { iban: 'AT611904300234573201', history: [] as unknown[] }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/bank-history`), async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bank.history) })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}`), async (route) => {
+    if (route.request().method() !== 'GET') {
+      const body = JSON.parse(route.request().postData() || '{}')
+      bank.iban = body.iban
+      bank.history.unshift({
+        action: 'UPDATE',
+        actorName: null,
+        actorEmail: USER.email,
+        occurredAt: new Date().toISOString(),
+        changes: [{ field: 'iban', hasValues: true, oldValue: 'AT61************3201', newValue: 'AT48************0000' }],
+        confirmation: null,
+      })
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...vendor, iban: bank.iban }) })
+  })
   const view = () => {
     const active = payments.filter((p) => !p.cancelled_at)
     const settled = active.reduce((s, p) => s + Number(p.amount) + Number(p.discount_amount), 0)
@@ -113,6 +133,34 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
   })
   test.afterEach(() => {
     expect(problems, 'console, page and purchase-invoice network errors').toEqual([])
+  })
+
+  test('WHEN IBAN in der Akte geändert THEN Zahlungsdialog zeigt Empfänger, neue IBAN und Warnung (AUT-3703)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockBill(page)
+    await new AutoCorePage(page, 'Lieferant').navigate('/vendors/vendor-123')
+    const form = page.getByTestId('vendor-bank-form')
+    await form.getByLabel('IBAN').fill('AT48 3200 0000 1234 5864')
+    await form.getByLabel(DE_FINANCE.vendors.detail.bank.confirmName).fill('Huber')
+    const today = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
+    await form
+      .getByRole('textbox', { name: DE_FINANCE.vendors.detail.bank.confirmDate })
+      .fill(`${pad(today.getDate())}.${pad(today.getMonth() + 1)}.${today.getFullYear()}`)
+    await page.getByTestId('vendor-save-bar').getByRole('button', { name: DE_FINANCE.vendors.detail.saveBar.save }).click()
+    await expect(page.getByText(DE_FINANCE.vendors.detail.bank.saved)).toBeVisible()
+
+    await openBill(page)
+    await page.getByRole('button', { name: DE_FINANCE.actions.markAsPaid }).click()
+    const dialog = page.getByRole('dialog', { name: PAYMENT.title })
+    await expect(dialog.getByTestId('payee-recipient')).toHaveText('Teile GmbH')
+    await expect(dialog.getByTestId('payee-iban')).toHaveText('AT48 3200 0000 1234 5864')
+    await expect(dialog.getByTestId('payee-reference')).toHaveText('UIA-ER-02')
+    await expect(dialog.getByRole('alert')).toContainText(USER.email)
+    expect(await controlsShorterThan44(dialog), 'controls under 44px').toEqual([])
+    expect(await contentClippedByAncestor(dialog), 'clipped content').toEqual([])
+    expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
+    await testInfo.attach('purchase-payment-payee-iban-changed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN Teilzahlung THEN Rest bleibt offen, Verlauf zeigt Datum, Betrag und Benutzer', async ({ page }, testInfo) => {

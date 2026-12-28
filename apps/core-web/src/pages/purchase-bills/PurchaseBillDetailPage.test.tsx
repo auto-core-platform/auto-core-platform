@@ -14,6 +14,8 @@ vi.mock('@/features/purchase-bills/components/PurchaseBillLegalEntityField', () 
   PurchaseBillLegalEntityAssign: () => null,
 }))
 vi.mock('@/api/usePurchaseInvoices')
+// The payee block has its own tests (PurchaseBillPayee.test.tsx); here it would call the vendor API.
+vi.mock('./PurchaseBillPayee', () => ({ PurchaseBillPayee: () => null }))
 let role: FixtureRole = 'ADMIN'
 /** Overrides the role: no legacy role posts without editing since AUT-3257, the permission alone still decides. */
 let custom: Access | null = null

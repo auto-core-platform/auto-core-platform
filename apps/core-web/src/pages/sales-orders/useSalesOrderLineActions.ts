@@ -48,11 +48,11 @@ export function useSalesOrderLineRemoval(
   return { definitions, record, context, access }
 }
 
-/** "Done" of the new customer order as a registry action (page button and Cmd+K). */
-export function useSalesOrderFinishAction(done: () => void, enabled = true) {
+/** "Create order" (or quote) of the new customer order as a registry action (page button and Cmd+K). */
+export function useSalesOrderFinishAction(done: () => void, enabled = true, isQuote = false) {
   const { t } = useTranslation('sales')
   const access = useActionAccess()
-  const action = useMemo(() => createSalesOrderFinishAction(t), [t])
+  const action = useMemo(() => createSalesOrderFinishAction(t, isQuote), [t, isQuote])
   const definitions = useMemo(() => [action], [action])
   const record = useMemo(() => ({ id: 'new', enabled }), [enabled])
   const run = useStableRun(done)

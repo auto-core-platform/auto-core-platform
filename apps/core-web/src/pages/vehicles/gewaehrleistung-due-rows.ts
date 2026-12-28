@@ -3,7 +3,11 @@ import type { PaginationState } from '@tanstack/react-table'
 import type { useGewaehrleistungDueListState } from '@/api/gewaehrleistung-due-list'
 import type { VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
 import { useTranslation } from 'react-i18next'
+import type { PhoneContact } from '@/components/customers/phone-contact-badge'
+import type { CustomerContactHint } from '@/components/customers/CustomerContactHintBadges'
 import { formatDateUtcMedium, localeCompareDisplay } from '@/lib/format'
+import { companyContactPerson } from '@/lib/format-customer-name'
+import { viennaToday } from '@/lib/remaining-days'
 import { matchesDueSearch, type DueSearchFields } from './gewaehrleistung-due-search'
 
 function formatDueDate(value: string) {
@@ -35,9 +39,12 @@ export type DueRow = {
   vehicleDetail: string
   searchFields: DueSearchFields
   customer: string
+  contactPerson: string | null
   customerId: string | null
+  customerHint?: CustomerContactHint | null
   phone: string
   phoneConsentAllowed: boolean
+  phoneContact: PhoneContact
   email: string
   saleNumber: string
   siteName: string
@@ -104,9 +111,12 @@ export function mapDueRow(row: VehicleGewaehrleistungDueRow, emDash: string, not
     vehicleDetail: `${row.vehicle.make} ${row.vehicle.model} · ${row.vehicle.year}`,
     searchFields: dueSearchFields(row),
     customer: customerName(row) || emDash,
+    contactPerson: companyContactPerson(row.customer),
     customerId: row.customer_id || null,
     phone: row.customer.phone ?? '',
+    customerHint: row.customer_hint,
     phoneConsentAllowed: row.phone_consent_allowed,
+    phoneContact: row.phone_contact ?? (row.phone_consent_allowed ? 'GRANTED' : 'UNKNOWN'),
     email: row.customer.email ?? '',
     saleNumber: row.sale_number ?? '',
     siteName: siteNameOf(row),
@@ -132,12 +142,27 @@ export function filterAndSortRows(
 ): DueRow[] {
   const term = search?.trim() ?? ''
   const matchingRows = term ? rows.filter((row) => matchesDueSearch(row.searchFields, term)) : rows
-  if (!sortField || !sortDirection) return matchingRows
-  return [...matchingRows].sort((left, right) => {
-    const a = String(left[sortField as keyof DueRow] ?? '')
-    const b = String(right[sortField as keyof DueRow] ?? '')
-    return localeCompareDisplay(a, b) * (sortDirection === 'desc' ? -1 : 1)
-  })
+  const sorted =
+    !sortField || !sortDirection
+      ? matchingRows
+      : [...matchingRows].sort((left, right) => {
+          const a = String(left[sortField as keyof DueRow] ?? '')
+          const b = String(right[sortField as keyof DueRow] ?? '')
+          return localeCompareDisplay(a, b) * (sortDirection === 'desc' ? -1 : 1)
+        })
+  return isDefaultDueOrder(sortField, sortDirection) ? sinkLaterResubmissions(sorted) : sorted
+}
+
+/** The default order is soonest end first; any other sort is the user's explicit order. */
+function isDefaultDueOrder(sortField: string | undefined, sortDirection: 'asc' | 'desc' | undefined) {
+  return !sortField || (sortField === 'warrantyEnds' && sortDirection !== 'desc')
+}
+
+/** Cases whose resubmission day is still ahead wait at the end until that day (AUT-3672). */
+function sinkLaterResubmissions(rows: DueRow[]): DueRow[] {
+  const today = viennaToday()
+  const waits = (row: DueRow) => (row.followUp?.follow_up_on ?? '') > today
+  return [...rows.filter((row) => !waits(row)), ...rows.filter(waits)]
 }
 
 /** A changed filter starts on page 1, so a hit on the old page index is not cut off. */
