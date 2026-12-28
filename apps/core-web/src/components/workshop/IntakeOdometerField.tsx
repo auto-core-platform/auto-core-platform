@@ -48,6 +48,17 @@ function PlausibilityAlert({ warning, confirmed }: { warning: OdometerWarning | 
   )
 }
 
+/** Why the typed text is not a reading; `id` is set only while it is not one. */
+function OdometerProblem({ id, problem }: { id: string | undefined; problem: keyof typeof PROBLEM_KEYS | undefined }) {
+  const { t } = useTranslation('workshop')
+  if (!id) return null
+  return (
+    <span id={id} className="text-destructive text-xs">
+      {t(PROBLEM_KEYS[problem ?? 'format'])}
+    </span>
+  )
+}
+
 export function IntakeOdometerField({ value, onChange, last, warning, confirmed, id = 'order-intake-odometer', disabled, className, required = true, unreadable = false, onUnreadableChange }: {
   value: string
   onChange: (value: string) => void
@@ -66,19 +77,23 @@ export function IntakeOdometerField({ value, onChange, last, warning, confirmed,
   const { t } = useTranslation('workshop')
   const parsed = parseOdometer(value)
   const invalid = !parsed.valid
+  // Ticked "not readable": nothing is asked for and nothing can be typed.
+  const errorId = invalid ? `${id}-error` : undefined
+  const needed = required && !unreadable
+  const locked = disabled || unreadable
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id} className={required && !unreadable ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.odometerPlaceholder')}</Label>
+      <Label htmlFor={id} className={needed ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.odometerPlaceholder')}</Label>
       <Input
         id={id}
-        disabled={disabled || unreadable}
+        disabled={locked}
         className={className}
-        aria-required={required && !unreadable}
+        aria-required={needed}
         type="text"
         inputMode="numeric"
         autoComplete="off"
         aria-invalid={invalid}
-        aria-describedby={invalid ? `${id}-error` : undefined}
+        aria-describedby={errorId}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
@@ -86,11 +101,7 @@ export function IntakeOdometerField({ value, onChange, last, warning, confirmed,
         <UnreadableCheckbox name="odometer" checked={unreadable} onChange={onUnreadableChange} disabled={disabled} />
       ) : null}
       {last ? <LastKnownLine last={last} /> : null}
-      {invalid ? (
-        <span id={`${id}-error`} className="text-destructive text-xs">
-          {t(PROBLEM_KEYS[parsed.problem ?? 'format'])}
-        </span>
-      ) : null}
+      <OdometerProblem id={errorId} problem={parsed.problem} />
       <PlausibilityAlert warning={warning} confirmed={confirmed} />
     </div>
   )

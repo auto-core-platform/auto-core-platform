@@ -85,18 +85,24 @@ function ZeroTotalConfirm({ confirmed, onChange }: { confirmed: boolean; onChang
   )
 }
 
-function MissingReadingsNote({ readings }: { readings: IssueInvoiceConfirmDialogProps['readings'] }) {
+/** What to check before issuing: a loaner still out, and km or fuel still missing (AUT-3912). */
+function PreIssueReminders({ loanerStatus, readings }: Pick<IssueInvoiceConfirmDialogProps, 'loanerStatus' | 'readings'>) {
   const { t } = useTranslation('workshop')
-  if (!readings) return null
-  const texts = [
-    missingReading(readings, 'odometer') && t('orderHeader.intakeValues.missingOdometer'),
-    missingReading(readings, 'fuelLevel') && t('orderHeader.intakeValues.missingFuel'),
+  const missing = [
+    readings && missingReading(readings, 'odometer') && t('orderHeader.intakeValues.missingOdometer'),
+    readings && missingReading(readings, 'fuelLevel') && t('orderHeader.intakeValues.missingFuel'),
   ].filter(Boolean)
-  if (texts.length === 0) return null
   return (
-    <Alert data-testid='issue-confirm-missing-readings'>
-      {t('issueConfirm.readingsMissing', { values: texts.join(', ') })}
-    </Alert>
+    <>
+      {loanerStatus === 'HANDED_OVER' && (
+        <Alert data-testid='issue-confirm-loaner-out'>{t('issueConfirm.loanerOut')}</Alert>
+      )}
+      {missing.length > 0 && (
+        <Alert data-testid='issue-confirm-missing-readings'>
+          {t('issueConfirm.readingsMissing', { values: missing.join(', ') })}
+        </Alert>
+      )}
+    </>
   )
 }
 
@@ -177,10 +183,7 @@ export function IssueInvoiceConfirmDialog({
         </dl>
         <UnpricedLinesNote lines={unpricedInvoiceLines(invoice, orderTasks)} testId='issue-confirm-unpriced-lines' />
         {zero.isZero && <ZeroTotalConfirm confirmed={zero.confirmed} onChange={zero.setConfirmed} />}
-        {loanerStatus === 'HANDED_OVER' && (
-          <Alert data-testid='issue-confirm-loaner-out'>{t('workshop:issueConfirm.loanerOut')}</Alert>
-        )}
-        <MissingReadingsNote readings={readings} />
+        <PreIssueReminders loanerStatus={loanerStatus} readings={readings} />
         <IssueFailureNotes missingFields={missingFields} customerId={invoice?.customer?.id} numberTaken={numberTaken} />
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isIssuing} className='max-sm:min-h-11'>
