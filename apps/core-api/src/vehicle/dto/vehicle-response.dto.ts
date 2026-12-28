@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
+import { CustomerContactHintDto } from '../../customer-consent/dto/customer-contact-hint.dto.js';
 import { CustomerResponseDto } from '../../customer/dto/customer-response.dto.js';
 import { DryRunMetaDto } from '../../dry-run/dto/dry-run-response.dto.js';
 import { PickerlDueDto } from './pickerl-due.dto.js';
@@ -189,6 +190,22 @@ export class VehicleResponseDto extends DryRunMetaDto {
   })
   pickerl_annual?: boolean;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    required: false,
+    description: 'Set while the vehicle is decommissioned.',
+  })
+  decommissioned_at?: Date | null;
+
+  @ApiProperty({
+    enum: ['SCRAPPED', 'EXPORTED', 'SOLD'],
+    nullable: true,
+    required: false,
+  })
+  decommission_reason?: 'SCRAPPED' | 'EXPORTED' | 'SOLD' | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   emission_class?: string | null;
 
@@ -287,6 +304,13 @@ export class VehicleResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: Boolean, required: false })
   phone_consent_allowed?: boolean;
+
+  @ApiProperty({
+    type: () => CustomerContactHintDto,
+    nullable: true,
+    required: false,
+  })
+  customer_hint?: CustomerContactHintDto | null;
 
   @ApiProperty({
     type: () => PickerlHiddenDto,

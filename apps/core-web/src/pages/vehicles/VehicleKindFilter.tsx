@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { VehicleKind } from '@/api/vehicles'
 
-const KINDS: VehicleKind[] = ['customer', 'stock', 'all']
+const KINDS: VehicleKind[] = ['customer', 'stock', 'all', 'decommissioned']
 
 interface VehicleKindFilterProps {
   value: VehicleKind
@@ -15,6 +15,7 @@ export function VehicleKindFilter({ value, onChange }: VehicleKindFilterProps) {
     customer: t('list.kind.customer'),
     stock: t('list.kind.stock'),
     all: t('list.kind.all'),
+    decommissioned: t('list.kind.decommissioned'),
   }
   return (
     <ToggleGroup
@@ -24,7 +25,7 @@ export function VehicleKindFilter({ value, onChange }: VehicleKindFilterProps) {
       onValueChange={(next) => {
         if (KINDS.includes(next as VehicleKind)) onChange(next as VehicleKind)
       }}
-      className="rounded-md border border-border bg-card p-0.5"
+      className="max-w-full flex-wrap rounded-md border border-border bg-card p-0.5"
     >
       {KINDS.map((kind) => (
         <ToggleGroupItem

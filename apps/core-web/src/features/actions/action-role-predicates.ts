@@ -190,6 +190,15 @@ export function canEditVehicle(access: Access | null | undefined): boolean {
   return can(access, 'vehicle.update')
 }
 
+/** Retiring and reactivating a vehicle (AUT-3642). */
+export function canDecommissionVehicle(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.decommission')
+}
+
+export function canDeleteVehicle(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.delete')
+}
+
 /** Same roles as the estimate card on the work order (canManageWorkshopEstimates). */
 export function canOpenEstimate(access: Access | null | undefined): boolean {
   return can(access, 'workshop.estimate.read')
@@ -507,6 +516,11 @@ export function canCreateVendor(access: Access | null | undefined): boolean {
 /** Mirrors backend `vendor.update`: inline edits, brands and price-list import on the vendor detail. */
 export function canUpdateVendor(access: Access | null | undefined): boolean {
   return can(access, 'vendor.update')
+}
+
+/** Mirrors the backend of the supplier article writes (AUT-3712): purchasing, not accounting. */
+export function canManageVendorArticles(access: Access): boolean {
+  return can(access, 'purchase.order.update')
 }
 
 /** Mirrors backend `vendor.bank.manage`: IBAN and BIC of a vendor, masked without it (AUT-3702). */

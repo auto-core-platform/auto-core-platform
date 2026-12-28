@@ -52,6 +52,7 @@ import {
   type VendorDetailActionContext,
   type VendorStatusActionContext,
 } from '@/features/actions/purchasing-vendor-actions'
+import { createVendorArticleAssignAction, vendorArticlePaletteActions } from '@/features/actions/vendor-article-actions'
 import {
   createVendorOrderSetupActions,
   orderFilePaletteActions,
@@ -568,7 +569,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
   if (!vehicle) return []
   const t = input.translations.vehicles
   const context = input.runContexts.vehicle
-  const { edit, recordMileage, startService, changeCustomer, addParty, addCampaign, addNotice, back, copyVin, fetchData } = createVehiclePageActions(t)
+  const { edit, recordMileage, startService, changeCustomer, addParty, addCampaign, addNotice, back, copyVin, decommission, reactivate, delete: remove, fetchData } = createVehiclePageActions(t)
   const onEnd = context.onEndParty
   const activeParties = input.records.vehicleParties?.filter((party) => party.is_active) ?? []
   const endAction = createVehiclePartyEndAction(t)
@@ -591,7 +592,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
     ...buildVehiclePaletteContextActions(
       [
         ...createVehicleRowActions(t),
-        edit, recordMileage, startService, changeCustomer, addParty, addCampaign, addNotice,
+        edit, recordMileage, startService, changeCustomer, addParty, addCampaign, addNotice, decommission, reactivate, remove,
         ...(context.pathname === APP_ROUTE_PATHS.vehicleDetail.replace(':id', vehicle.id) ? [back] : []),
       ],
       input.access,
@@ -720,7 +721,7 @@ function vendorItems(input: PaletteSectionInput): PaletteContextAction[] {
   const detail = createVendorDetailActions(input.translations.finance, vendor.is_active)
   const list = createVendorListActions(input.translations.finance)
   return mapRegistryActionsToPalette(
-    [detail.orderSetup, ...Object.values(createVendorOrderSetupActions(input.translations.finance)), ...orderSetupPaletteActions(vendor.id), detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, detail.toggleActive, list.remove],
+    [detail.orderSetup, ...Object.values(createVendorOrderSetupActions(input.translations.finance)), ...orderSetupPaletteActions(vendor.id), createVendorArticleAssignAction(input.translations.finance), ...vendorArticlePaletteActions(vendor.id), detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, detail.toggleActive, list.remove],
     input.access,
     vendor,
     runContext,

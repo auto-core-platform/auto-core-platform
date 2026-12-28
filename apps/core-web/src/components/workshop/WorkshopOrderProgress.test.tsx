@@ -14,7 +14,12 @@ afterEach(cleanup)
 describe('WorkshopOrderProgress', () => {
   it('shows done/total tasks', () => {
     render(<WorkshopOrderProgress order={order([task({ id: 'a', status: 'DONE' }), task({ id: 'b' })])} />)
-    expect(screen.getByTestId('order-card-progress-count-o1').textContent).toBe('1/2 Aufgaben')
+    expect(screen.getByTestId('order-card-progress-count-o1').textContent).toBe('Ölservice+1 · 1/2')
+  })
+
+  it('names a single work with its progress, without "+N" (AUT-3741)', () => {
+    render(<WorkshopOrderProgress order={order([task({})])} />)
+    expect(screen.getByTestId('order-card-progress-count-o1').textContent).toBe('Ölservice· 0/1')
   })
 
   it('shows who is clocked in and since when', () => {
@@ -51,9 +56,9 @@ describe('WorkshopOrderProgress', () => {
 
   it('expands the task list', () => {
     render(<WorkshopOrderProgress order={order([task({})])} />)
-    expect(screen.queryByText('Ölservice')).toBeNull()
+    expect(screen.queryByRole('list')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderCard.tasksToggle }))
-    expect(screen.getByText('Ölservice')).toBeTruthy()
+    expect(screen.getByRole('listitem').textContent).toContain('Ölservice')
   })
 
   it('renders nothing for orders without tasks', () => {

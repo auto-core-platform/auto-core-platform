@@ -30,7 +30,8 @@ export interface InventoryResponse {
 export type Vendor = OpenApiSchemas['VendorResponseDto']
 export type VendorOpenOrders = OpenApiSchemas['VendorOpenOrdersResponseDto']
 export type VendorOpenOrder = OpenApiSchemas['VendorOpenOrderResponseDto']
-export type VendorBankChange = OpenApiSchemas['VendorBankChangeResponseDto']
+export type VendorHistoryEntry = OpenApiSchemas['VendorHistoryEntryResponseDto']
+export type VendorHistoryChange = VendorHistoryEntry['changes'][number]
 export type Brand = OpenApiSchemas['BrandResponseDto']
 export type Customer = OpenApiSchemas['CustomerResponseDto']
 export type CustomerPaymentMode = OpenApiSchemas['CustomerPaymentMode']
@@ -189,6 +190,7 @@ export interface VendorArticle {
   catalog_item_id: string
   vendor_article_no: string
   last_cost?: number | string | null
+  last_cost_at?: string | null
   last_rrp?: number | string | null
   catalog_item?: {
     id: string

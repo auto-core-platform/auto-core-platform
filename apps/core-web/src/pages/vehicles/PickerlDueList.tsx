@@ -18,6 +18,7 @@ import { fetchWithAuth } from '@/api/client'
 import { RecordPickerlDialog } from '@/components/vehicles/RecordPickerlDialog'
 import { pickerlRowContextActions } from '@/components/vehicles/pickerl-row-context-actions'
 import { HidePickerlDialog, useUnhidePickerlAction } from '@/components/vehicles/HidePickerlDialog'
+import { PickerlCaseSummary } from '@/components/vehicles/PickerlCaseSummary'
 import { RecordPickerlContactDialog } from '@/components/vehicles/RecordPickerlContactDialog'
 import { useFocusReturnedRow, usePickerlPlanning } from '@/components/vehicles/usePickerlPlanning'
 import { PickerlDueUnknownHint } from '@/components/vehicles/PickerlDueUnknownHint'
@@ -146,6 +147,8 @@ function PickerlDueDialogs({
           vehicleId={contactVehicle.id}
           plate={contactVehicle.plate}
           phoneConsentAllowed={contactVehicle.phoneConsentAllowed}
+          customerHint={contactVehicle.customerHint}
+          summary={<PickerlCaseSummary row={contactVehicle} />}
           open={!!contactVehicle}
           onOpenChange={(open, savedOutcome) => {
             if (!open) setContactVehicle(null)

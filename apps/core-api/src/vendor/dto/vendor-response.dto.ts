@@ -1,8 +1,16 @@
+import {
+  VENDOR_HISTORY_FIELDS,
+  type VendorHistoryField,
+} from '../vendor-history.js';
 import { ApiProperty } from '@nestjs/swagger';
 import { PurchaseCostType } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { BrandResponseDto } from '../../brand/dto/brand-response.dto.js';
+import {
+  VENDOR_ADDRESS_KINDS,
+  type VendorAddressKind,
+} from '../vendor-delivery.js';
 import type { VendorMatchReason } from '../vendor-duplicate.js';
 
 export class VendorContactResponseDto {
@@ -28,6 +36,29 @@ export class VendorSearchMatchDto {
 
   @ApiProperty()
   value!: string;
+}
+
+export class VendorExtraAddressResponseDto {
+  @ApiProperty({
+    enum: VENDOR_ADDRESS_KINDS,
+    enumName: 'VendorAddressKind',
+  })
+  kind!: VendorAddressKind;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  label?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  street?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  zip?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  city?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  country?: string | null;
 }
 
 export class VendorResponseDto {
@@ -113,6 +144,28 @@ export class VendorResponseDto {
 
   @ApiProperty({
     type: Number,
+    nullable: true,
+    required: false,
+    description: 'Usual delivery time in working days (AUT-3723)',
+  })
+  delivery_lead_days?: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    required: false,
+    description: 'Order cut-off HH:MM, time of the ordering site',
+  })
+  order_cutoff_time?: string | null;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  order_portal_url?: string | null;
+
+  @ApiProperty({ type: [VendorExtraAddressResponseDto], required: false })
+  extra_addresses?: VendorExtraAddressResponseDto[];
+
+  @ApiProperty({
+    type: Number,
     required: false,
     description:
       'Orders, bills, vehicle purchases and article mappings that block deleting the vendor',
@@ -179,21 +232,43 @@ export class VendorBankConfirmationResponseDto {
   confirmedOn!: string;
 }
 
-export class VendorBankChangeResponseDto {
-  @ApiProperty({ enum: ['iban', 'bic'] })
-  field!: 'iban' | 'bic';
+export class VendorHistoryChangeResponseDto {
+  @ApiProperty({ enum: VENDOR_HISTORY_FIELDS })
+  field!: VendorHistoryField;
 
-  @ApiProperty({ type: String, nullable: true, description: 'Masked value' })
+  @ApiProperty({ description: 'False: only the changed field is logged' })
+  hasValues!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'IBAN and BIC masked',
+  })
   oldValue!: string | null;
 
-  @ApiProperty({ type: String, nullable: true, description: 'Masked value' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'IBAN and BIC masked',
+  })
   newValue!: string | null;
+}
+
+export class VendorHistoryEntryResponseDto {
+  @ApiProperty({ enum: ['CREATE', 'UPDATE'] })
+  action!: 'CREATE' | 'UPDATE';
+
+  @ApiProperty({ type: String, nullable: true })
+  actorName!: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   actorEmail!: string | null;
 
   @ApiProperty()
   occurredAt!: Date;
+
+  @ApiProperty({ type: [VendorHistoryChangeResponseDto] })
+  changes!: VendorHistoryChangeResponseDto[];
 
   @ApiProperty({ type: VendorBankConfirmationResponseDto, nullable: true })
   confirmation!: VendorBankConfirmationResponseDto | null;

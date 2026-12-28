@@ -12,6 +12,7 @@ test.describe('AUT-1868: Workshop board presence', () => {
   const absent = { presenceStatus: 'NOT_PRESENT', presentSince: null, leaveUntil: null }
   const mechanic = (id: string, name: string, presence: Record<string, unknown>, sortOrder: number) => ({
     ...createMockEmployee({ id, name, role: 'MECHANIC', isActive: true, sortOrder }),
+    targetHoursOnDay: 8,
     ...presence,
   })
   // Fixed winter fixtures: 06:02 UTC is 07:02 in Vienna (CET). The page clock is pinned to the same winter, so the
@@ -122,5 +123,44 @@ test.describe('AUT-1868: Workshop board presence', () => {
     await expect(leave.getByTestId('board-column-presence')).toHaveText('Abwesend bis 12.12.')
     await expect(leave).toBeInViewport()
     await testInfo.attach('aut-3751-absent-column-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a card is dragged to a mechanic on leave and Rückgängig is clicked THEN it is unassigned again', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1600, height: 900 })
+    const errors = trackErrors(page)
+    await setup(page)
+    const card = page.getByTestId('workshop-order-card-o1')
+    await expect(card).toBeVisible()
+    const cardBox = await card.boundingBox()
+    const columnBox = await page.getByTestId('board-column-m-leave').boundingBox()
+    if (!cardBox || !columnBox) throw new Error('Expected card and column to be visible')
+    await page.mouse.move(cardBox.x + cardBox.width / 2, cardBox.y + cardBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(columnBox.x + columnBox.width / 2, columnBox.y + 80, { steps: 12 })
+    await page.mouse.up()
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Dora Huber: Abwesend bis 12.12. – zugewiesen' })
+    await toast.getByRole('button', { name: 'Rückgängig' }).click()
+    await expect(page.getByTestId('board-column-unassigned').getByTestId('workshop-order-card-o1')).toBeVisible()
+    expect(assignedMechanicId).toBeNull()
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-3752-undo-absent-assign-de-1600', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the assign menu is opened at 375px THEN present mechanics come first with absence and free hours', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackErrors(page)
+    await setup(page)
+    await page.getByTestId('workshop-order-card-o1').getByRole('button', { name: workshopOrderAssignAria('WO-1') }).click()
+    const entries = page.getByTestId('assign-group-mechanic').getByRole('menuitemcheckbox')
+    await expect(entries).toHaveText([
+      'Anna In8 h frei',
+      'Ben Pause8 h frei',
+      'Cem Spaetnoch nicht da · 8 h frei',
+      'Dora HuberAbwesend bis 12.12.',
+    ])
+    await expect(entries.last()).toBeInViewport({ ratio: 1 })
+    await expectNoPageScroll(page)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-3752-assign-menu-absence-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

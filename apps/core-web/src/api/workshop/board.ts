@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { can, isMechanicProfile } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import { useRealtimeConnected } from '@/features/realtime/realtime-connection'
 import { fetchWithAuth } from '../client'
 import type { components } from '../generated/openapi'
 import type { WorkshopOrder } from '../types'
@@ -20,6 +21,8 @@ export type AssignBoardPayload = components['schemas']['AssignBoardDto']
 export type PartsStatus = BoardOrder['partsStatus']
 
 export type BoardAssignmentTarget = {
+  /** Second line in the assign menu: absence and free hours of a mechanic. */
+  detail?: string
   kind: 'mechanic' | 'bay'
   id: string
   label: string
@@ -50,11 +53,15 @@ export function useWorkshopResources(date?: string) {
   })
 }
 
+/** Without a live connection nothing announces changes, so the board asks again this often. */
+export const BOARD_OFFLINE_POLL_MS = 60_000
+
 /**
  * `date` (YYYY-MM-DD, Europe/Vienna) picks the board day; the server defaults to today. `includeDone` adds orders
  * finished that day (status view) and has its own cache entry under the same prefix.
  */
 export function useBoardActive(date?: string, includeDone = false) {
+  const connected = useRealtimeConnected()
   return useQuery<BoardActiveResponse>({
     queryKey: includeDone ? [...boardKeys.active(date), 'with-done'] : boardKeys.active(date),
     queryFn: async () => {
@@ -67,6 +74,9 @@ export function useBoardActive(date?: string, includeDone = false) {
       return response.json()
     },
     placeholderData: keepPreviousData,
+    // Coming back from an order must show the user's own change, also without a live connection.
+    refetchOnMount: 'always',
+    refetchInterval: connected ? false : BOARD_OFFLINE_POLL_MS,
   })
 }
 

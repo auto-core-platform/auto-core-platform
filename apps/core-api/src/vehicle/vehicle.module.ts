@@ -34,6 +34,8 @@ import { CustomerConsentModule } from '../customer-consent/customer-consent.modu
 import { AuditModule } from '../audit/audit.module.js';
 import { CustomFieldsModule } from '../custom-fields/custom-fields.module.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
+import { VehicleLifecycleController } from './lifecycle/vehicle-lifecycle.controller.js';
+import { VehicleLifecycleService } from './lifecycle/vehicle-lifecycle.service.js';
 import { VehicleListService } from './vehicle-list.service.js';
 import { VehicleMileageController } from './vehicle-mileage.controller.js';
 import { VehicleMileageService } from './vehicle-mileage.service.js';
@@ -55,6 +57,7 @@ import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js'
     VehicleNovaController,
     VehiclePickerlDueController,
     VehicleController,
+    VehicleLifecycleController,
     VehicleMileageController,
     VehicleInspectionRecordController,
     VehiclePartyController,
@@ -64,6 +67,7 @@ import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js'
   providers: [
     VehicleService,
     VehicleListService,
+    VehicleLifecycleService,
     VehicleMileageService,
     VehiclePersistenceService,
     VehicleWriteService,

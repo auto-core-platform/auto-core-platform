@@ -3,6 +3,8 @@ import { VehicleNoticeType } from '@prisma/client';
 import { formatCustomerName } from '../agent-proposal/agent-proposal-order-summary.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { CustomerConsentService } from '../customer-consent/customer-consent.service.js';
+import { CustomerContactHintService } from '../customer-consent/customer-contact-hint.service.js';
+import type { CustomerContactHintDto } from '../customer-consent/dto/customer-contact-hint.dto.js';
 import {
   isPhoneCallAllowed,
   type PhoneContactState,
@@ -28,6 +30,16 @@ function isNoticeCallAllowed(
   );
 }
 
+/** A safety recall may always be made, so it never carries the contact ban. */
+function noticeHint(
+  type: VehicleNoticeType,
+  hint: CustomerContactHintDto | null,
+): CustomerContactHintDto | null {
+  return hint && type === VehicleNoticeType.RECALL
+    ? { ...hint, do_not_contact: false }
+    : hint;
+}
+
 /** Adds the customer (name, phone, e-mail, call permission) to the rows of the open actions list. */
 @Injectable()
 export class VehicleNoticeContactService {
@@ -37,12 +49,21 @@ export class VehicleNoticeContactService {
     private readonly tenantContext: TenantContextService,
     @Inject(CustomerConsentService)
     private readonly consent: CustomerConsentService,
+    @Inject(CustomerContactHintService)
+    private readonly contactHints: CustomerContactHintService,
   ) {}
 
   async withContact<TRow extends ContactRow>(
     rows: TRow[],
     siteId: string | null,
-  ): Promise<Array<TRow & { customer: OpenVehicleNoticeCustomerDto | null }>> {
+  ): Promise<
+    Array<
+      TRow & {
+        customer: OpenVehicleNoticeCustomerDto | null;
+        customer_hint: CustomerContactHintDto | null;
+      }
+    >
+  > {
     const ids = [
       ...new Set(
         rows.flatMap((row) =>
@@ -51,10 +72,14 @@ export class VehicleNoticeContactService {
       ),
     ];
     if (ids.length === 0) {
-      return rows.map((row) => ({ ...row, customer: null }));
+      return rows.map((row) => ({
+        ...row,
+        customer: null,
+        customer_hint: null,
+      }));
     }
     const tenantId = await this.tenantContext.getTenantId();
-    const [customers, states] = await Promise.all([
+    const [customers, states, hints] = await Promise.all([
       this.prisma.customer.findMany({
         where: { tenant_id: tenantId, id: { in: ids } },
         select: {
@@ -68,13 +93,18 @@ export class VehicleNoticeContactService {
         },
       }),
       this.consent.loadPhoneContactStateByCustomerIds(tenantId, ids, siteId),
+      this.contactHints.loadHints(
+        tenantId,
+        rows.map((row) => ({ customerId: row.vehicle.customer_id, siteId })),
+      ),
     ]);
     const byId = new Map(customers.map((customer) => [customer.id, customer]));
-    return rows.map((row) => {
+    return rows.map((row, index) => {
       const customer = byId.get(row.vehicle.customer_id ?? '');
-      if (!customer) return { ...row, customer: null };
+      if (!customer) return { ...row, customer: null, customer_hint: null };
       return {
         ...row,
+        customer_hint: noticeHint(row.type, hints[index]),
         customer: {
           id: customer.id,
           name: formatCustomerName(customer) ?? '',

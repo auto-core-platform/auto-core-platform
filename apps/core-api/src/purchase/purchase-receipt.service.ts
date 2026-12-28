@@ -47,6 +47,7 @@ import {
   recordDeliveryPrices,
   stagedToteCost,
 } from './purchase-receipt-cost.helpers.js';
+import { rememberVendorCosts } from './vendor-article-cost.js';
 import { claimReceiptKey } from './purchase-receipt-idempotency.helpers.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
@@ -664,6 +665,13 @@ export class PurchaseReceiptService {
       tx,
     );
     await recordDeliveryPrices(tx, validatedItems);
+    await rememberVendorCosts(
+      tx,
+      { tenantId, vendorId: po.vendor_id },
+      validatedItems,
+      poItemById,
+      toReceivedOnDate(document?.receivedOn),
+    );
     await revalueStockForReceipt(
       tx,
       tenantId,

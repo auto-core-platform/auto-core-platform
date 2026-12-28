@@ -10,6 +10,8 @@ export function useWorkshopBoardData(date?: string, includeDone = false) {
   return {
     resourcesData,
     boardData,
+    boardLoadedAt: boardQuery.dataUpdatedAt,
+    reloadBoard: boardQuery.refetch,
     isLoading: resourcesQuery.isLoading || boardQuery.isLoading,
     hasLoadError: (resourcesQuery.isError && !resourcesData) || (boardQuery.isError && !boardData),
     retryLoad: () => {

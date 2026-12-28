@@ -7,19 +7,15 @@ import { VendorContactDetails } from './vendor-contact-details'
 import type { VendorContactsSave } from './vendor-contacts-draft'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatCurrency } from '@/lib/utils'
+import { TableCell, TableRow } from '@/components/ui/table'
 import { parseLocalDate } from '@/lib/date-utils'
 import { formatDate } from '@/lib/format'
 import type { Vendor } from '@/api/types'
-import type { useVendorArticles } from '@/api/vendors'
 import { VendorOwnCustomerNumber } from './vendor-own-customer-number'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH, vendorTextSchema } from './vendor-fields'
 
 /** Bills are no longer embedded: the Rechnungen tab pages them from /vendors/:id/invoices (AUT-1841). */
 export type VendorDetailResponse = Vendor
-
-type VendorArticle = NonNullable<ReturnType<typeof useVendorArticles>['data']>[number]
 
 export function toNumber(value: string | number | null | undefined) {
   const parsed = Number(value ?? 0)
@@ -175,66 +171,6 @@ export function VendorBrandsTab({
           disabled={!canEdit}
           ariaLabel={t('vendors.detail.brandsAria', { ns: 'finance', name: vendor.name })}
         />
-      </CardContent>
-    </Card>
-  )
-}
-
-function Amount({ value }: { value: string | number | null | undefined }) {
-  return value != null ? <>{formatCurrency(toNumber(value))}</> : <MissingValue />
-}
-
-function ArticleRow({ article }: { article: VendorArticle }) {
-  return (
-    <TableRow>
-      <TableCell className='font-mono font-medium text-xs'>{article.vendor_article_no}</TableCell>
-      <TableCell>
-        {article.catalog_item ? (
-          <div className='flex items-center gap-2'>
-            <span className='font-medium'>{article.catalog_item.name}</span>
-            <span className='text-xs text-muted-foreground font-mono'>({article.catalog_item.sku})</span>
-          </div>
-        ) : (
-          <MissingValue />
-        )}
-      </TableCell>
-      <TableCell className='text-right'>
-        <Amount value={article.last_cost} />
-      </TableCell>
-      <TableCell className='text-right'>
-        <Amount value={article.last_rrp} />
-      </TableCell>
-    </TableRow>
-  )
-}
-
-function ArticleRows({ articles, isLoading }: { articles: VendorArticle[]; isLoading: boolean }) {
-  const { t } = useTranslation(['finance', 'common'])
-
-  if (isLoading) return <EmptyRow colSpan={4}>{t('vendors.detail.loadingArticles', { ns: 'finance' })}</EmptyRow>
-  if (articles.length === 0) return <EmptyRow colSpan={4}>{t('vendors.detail.noVendorArticles', { ns: 'finance' })}</EmptyRow>
-  return articles.map((article) => <ArticleRow key={article.id} article={article} />)
-}
-
-export function VendorArticlesTab({ articles, isLoading }: { articles: VendorArticle[]; isLoading: boolean }) {
-  const { t } = useTranslation(['finance', 'common'])
-
-  return (
-    <Card>
-      <CardContent className='p-0'>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('columns.vendorArticleNo', { ns: 'finance' })}</TableHead>
-              <TableHead>{t('columns.catalogItem', { ns: 'finance' })}</TableHead>
-              <TableHead className='text-right'>{t('columns.lastCost', { ns: 'finance' })}</TableHead>
-              <TableHead className='text-right'>{t('columns.lastRrp', { ns: 'finance' })}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <ArticleRows articles={articles} isLoading={isLoading} />
-          </TableBody>
-        </Table>
       </CardContent>
     </Card>
   )

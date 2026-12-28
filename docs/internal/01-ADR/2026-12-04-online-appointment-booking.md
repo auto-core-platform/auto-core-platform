@@ -192,13 +192,14 @@ Transactional templates through `NotificationOutbox` with `message_class = TRANS
 | Event | When | Content |
 |---|---|---|
 | `ONLINE_BOOKING_OTP` | submit, resend | code, validity, workshop name; nothing else |
+| `ONLINE_BOOKING_RECEIVED` | successful verify (AUT-3803) | not yet confirmed, requested date and time, appointment type, license plate, workshop address and phone, answer-by time (hold expiry) |
 | `ONLINE_BOOKING_ACCEPTED` | accept | date, time, appointment type, workshop address and phone, how to cancel (call or reply), privacy-notice link |
 | `ONLINE_BOOKING_REJECTED` | reject, hold expiry, flag off, site unpublished or deactivated | neutral text per reason, workshop phone, privacy-notice link |
 | `WORKSHOP_APPOINTMENT_CANCELLED` | staff cancel the order before its appointment and keep "email the customer" ticked (AUT-3784); also with the flag off | date, time, appointment type, optional staff message, workshop phone |
 
 Reason enum `WorkshopBookingRequestReason`, one de/en text each: `NO_CAPACITY`, `SERVICE_NOT_OFFERED`, `CONTACT_US`, `OTHER` (staff choose these), `EXPIRED` (hold TTL), `ONLINE_BOOKING_DISABLED` (flag off, site unpublished or deactivated).
 
-No "request received" email: the page confirms receipt after OTP. No advertising, upsell, review requests or tracking pixels in any of them. No calendar attachment in v1.
+Product decision 2026-12-20 (AUT-3803): the "request received" email is sent once per verified request, because the answer can take up to the hold TTL; this replaces the earlier v1 exclusion. No advertising, upsell, review requests or tracking pixels in any of them. No calendar attachment in v1.
 
 New API error codes (`ONLINE_BOOKING_SLOT_TAKEN`, `ONLINE_BOOKING_CONTACT_WORKSHOP`, `ONLINE_BOOKING_DAY_FULL`, `ONLINE_BOOKING_REQUEST_GONE`, `ONLINE_BOOKING_OTP_INVALID`, `ONLINE_BOOKING_OTP_EXPIRED`, `ONLINE_BOOKING_CAPTCHA_INVALID`, `ONLINE_BOOKING_PRIVACY_NOTICE_REQUIRED`) go into `apps/core-api/src/common/errors/catalog/<module>.json` with `public: true`, followed by `npm run error-codes:generate`, in the ticket that introduces them.
 

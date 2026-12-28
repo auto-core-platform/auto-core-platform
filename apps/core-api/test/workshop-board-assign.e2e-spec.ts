@@ -317,6 +317,99 @@ describe('Workshop Board Assign (e2e)', () => {
     }
   });
 
+  describe('mechanic double booking (AUT-3754)', () => {
+    let early: string;
+    let late: string;
+    let after: string;
+    let elsewhere: string;
+
+    const at = (hour: number) => new Date(Date.UTC(2031, 2, 3, hour));
+
+    const appointment = async (suffix: string, from: number, to: number, siteId: string) => {
+      const order = await prisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          order_number: `WO-${suffix}-${Date.now()}`,
+          customer_id: customerId,
+          vehicle_id: vehicleId,
+          odometer: 1,
+          fuel_level: 1,
+          status: 'SCHEDULED',
+          scheduled_start_at: at(from),
+          scheduled_end_at: at(to),
+        },
+      });
+      return order.id;
+    };
+
+    const overlapFlags = async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api/workshop/board/active?date=2031-03-03')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const rows = res.body.data as Array<{ id: string; mechanicOverlap: boolean }>;
+      return new Map(rows.map((row) => [row.id, row.mechanicOverlap]));
+    };
+
+    beforeAll(async () => {
+      const basePrisma = app.get<PrismaService>(PrismaService);
+      const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+      const otherSite = await prisma.site.findFirstOrThrow({
+        where: { tenant_id: tenantId, code: 'GRZ' },
+      });
+      early = await appointment('EARLY', 8, 14, siteId);
+      late = await appointment('LATE', 8, 13, siteId);
+      after = await appointment('AFTER', 14, 16, siteId);
+      elsewhere = await appointment('GRZ', 8, 16, otherSite.id);
+      await prisma.workshopOrder.updateMany({
+        where: { id: elsewhere, tenant_id: tenantId },
+        data: { mechanic_id: mechanicId },
+      });
+    });
+
+    afterAll(async () => {
+      await prisma.workshopOrder.deleteMany({
+        where: { id: { in: [early, late, after, elsewhere] }, tenant_id: tenantId },
+      });
+    });
+
+    it('assigns both overlapping appointments and names the other one, ignoring other sites', async () => {
+      const first = await assign({ orderId: early, mechanicId }).expect(200);
+      expect(first.body.mechanicOverlaps).toEqual([]);
+
+      const second = await assign({ orderId: late, mechanicId }).expect(200);
+      expect(second.body.mechanicId).toBe(mechanicId);
+      expect(second.body.mechanicOverlaps).toEqual([
+        {
+          orderNumber: expect.stringMatching(/^WO-EARLY-/),
+          startAt: at(8).toISOString(),
+          endAt: at(14).toISOString(),
+        },
+      ]);
+
+      const flags = await overlapFlags();
+      expect(flags.get(early)).toBe(true);
+      expect(flags.get(late)).toBe(true);
+    });
+
+    it('reports no overlap for a back-to-back appointment', async () => {
+      const res = await assign({ orderId: after, mechanicId }).expect(200);
+
+      expect(res.body.mechanicOverlaps).toEqual([]);
+      expect((await overlapFlags()).get(after)).toBe(false);
+    });
+
+    it('clears both marks once one order loses the mechanic', async () => {
+      const res = await assign({ orderId: late, mechanicId: null }).expect(200);
+
+      expect(res.body.mechanicOverlaps).toEqual([]);
+      const flags = await overlapFlags();
+      expect(flags.get(early)).toBe(false);
+      expect(flags.get(late)).toBe(false);
+    });
+  });
+
   it('rejects an unknown order with 404 and a code (AUT-1871)', async () => {
     const res = await request(app.getHttpServer())
       .patch('/api/workshop/board/assign')

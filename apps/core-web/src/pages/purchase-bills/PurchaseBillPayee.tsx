@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
-import { useVendorBankHistory, vendorDetailQuery } from '@/api/vendors'
+import { useVendorHistory, vendorDetailQuery } from '@/api/vendors'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { buttonVariants } from '@/components/ui/button'
 import { canManageVendorBank } from '@/features/actions/action-role-predicates'
@@ -54,7 +54,7 @@ function PayeeRow({ field, label, value, copy }: { field: Field; label: string; 
 /** Yellow hint when the IBAN was entered or changed in the last 30 days; says so when the history is unavailable. */
 function IbanChangeWarning({ vendorId }: { vendorId: string }) {
     const { t } = useTranslation('finance')
-    const history = useVendorBankHistory(vendorId, { fresh: true })
+    const history = useVendorHistory(vendorId, { fresh: true })
     if (history.isError) {
         return (
             <p role="alert" className="text-sm text-destructive">
@@ -64,12 +64,12 @@ function IbanChangeWarning({ vendorId }: { vendorId: string }) {
     }
     const change = recentIbanChange(history.data ?? [])
     if (!change) return null
-    const who = { date: formatDate(change.occurredAt), actor: change.actorEmail ?? t('vendors.detail.bank.unknownActor') }
+    const who = { date: formatDate(change.occurredAt), actor: change.actor ?? t('vendors.detail.history.unknownActor') }
     return (
         <Alert className="border-warning text-warning [&>svg]:text-warning">
             <TriangleAlert className="h-4 w-4" aria-hidden="true" />
             <AlertDescription>
-                {change.oldValue === null
+                {change.added
                     ? t('purchaseBills.payment.payee.ibanAdded', who)
                     : t('purchaseBills.payment.payee.ibanChanged', who)}
             </AlertDescription>

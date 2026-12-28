@@ -520,6 +520,13 @@
       "serverConfirmedReason": "Deletion is guarded by the purchase-order state. The server decides."
     },
     {
+      "operationId": "vendor.article.manage",
+      "owningHook": "useVendorArticleMutations",
+      "sourceFile": "api/vendor-articles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server rejects a supplier number the part already has, adopts a link remembered from a receipt and stamps the price date."
+    },
+    {
       "operationId": "vendor.create",
       "owningHook": "useCreateVendor",
       "sourceFile": "api/vendors.ts",
@@ -682,6 +689,27 @@
       "owningHook": "useEndVehicleParty",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Ending a party changes the main contact and period records; the server validates and computes the result."
+    },
+    {
+      "operationId": "vehicle.decommission",
+      "owningHook": "useDecommissionVehicle",
+      "sourceFile": "api/vehicle-lifecycle.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Retiring takes the vehicle out of lists and due dates; the server checks role, dealer stock and that it is still active."
+    },
+    {
+      "operationId": "vehicle.reactivate",
+      "owningHook": "useReactivateVehicle",
+      "sourceFile": "api/vehicle-lifecycle.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reactivating puts the vehicle back into lists and due dates; the server checks that it is retired."
+    },
+    {
+      "operationId": "vehicle.delete",
+      "owningHook": "useDeleteVehicle",
+      "sourceFile": "api/vehicle-lifecycle.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deleting is irreversible; only the server knows whether documents, orders or tyres hang on the vehicle."
     },
     {
       "operationId": "vehicle.notice.write",

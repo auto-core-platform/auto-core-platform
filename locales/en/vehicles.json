@@ -31,7 +31,8 @@
       "label": "Vehicle type",
       "customer": "Customer vehicles",
       "stock": "Stock",
-      "all": "All"
+      "all": "All",
+      "decommissioned": "Retired"
     },
     "noPlate": "No plate",
     "stockBadge": "Stock",
@@ -267,6 +268,7 @@
       "hidden": "Hidden"
     },
     "contactDialog": {
+      "contactBanned": "Advertising contacts are blocked for this customer.",
       "title": "Log contact",
       "channel": "Channel",
       "noConsentReason": "Reason (without phone consent)",
@@ -760,6 +762,14 @@
     "createAnyway": "Create anyway",
     "saveAnyway": "Save anyway"
   },
+  "dueCase": {
+    "customer": "Customer",
+    "contactPerson": "Contact person",
+    "noContactPerson": "No contact person",
+    "phone": "Phone",
+    "noPhone": "No phone number",
+    "vehicle": "Vehicle"
+  },
   "followUp": {
     "title": "Follow up",
     "action": "Follow up",
@@ -808,7 +818,8 @@
     "outcomeRequired": "Select a result."
   },
   "customerContact": {
-    "noCall": "Do not call"
+    "noCall": "Do not call",
+    "doNotContact": "Do not contact"
   },
   "dueRowActions": {
     "plan": "Schedule appointment",
@@ -844,6 +855,38 @@
     "confirmTitle": "End payers?",
     "confirm": "They end on the day the present owner started. Open orders keep their payer."
   },
+  "lifecycle": {
+    "reason": "Reason",
+    "banner": "Decommissioned: {{reason}} · {{date}}",
+    "reasons": {
+      "SCRAPPED": "Scrapped",
+      "EXPORTED": "Exported",
+      "SOLD": "Sold"
+    },
+    "decommission": {
+      "action": "Decommission",
+      "title": "Decommission vehicle",
+      "info": "Hidden from lists, search and due dates. Can be reactivated at any time.",
+      "reasonPlaceholder": "Choose a reason",
+      "reasonMissing": "Choose a reason.",
+      "done": "Vehicle decommissioned",
+      "failed": "Could not decommission",
+      "infoAria": "What decommissioning does"
+    },
+    "reactivate": {
+      "action": "Reactivate",
+      "done": "Vehicle reactivated",
+      "failed": "Could not reactivate"
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete vehicle permanently",
+      "checking": "Checking documents…",
+      "checkFailed": "Check failed. Please reopen.",
+      "done": "Vehicle deleted",
+      "failed": "Could not delete"
+    }
+    },
   "scan": {
     "upload": "Photograph or upload registration",
     "reading": "Reading…",

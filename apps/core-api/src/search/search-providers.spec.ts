@@ -1021,7 +1021,8 @@ describe.each([
       .fn()
       .mockImplementation((args) =>
         Promise.resolve(
-          args.where.AND?.some((c: object) => 'phonetic_codes' in c)
+          args.where.is_active !== false &&
+            args.where.AND?.some((c: object) => 'phonetic_codes' in c)
             ? [hit]
             : [],
         ),
@@ -1170,16 +1171,51 @@ describe('customer provider and the TECH restriction', () => {
     );
   });
 
-  it('never finds a deactivated vendor in the global search (AUT-1835)', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
-    await provider(
+  const vendorRows = (rows: { id: string; is_active: boolean }[]) =>
+    jest
+      .fn()
+      .mockImplementation((args) =>
+        Promise.resolve(
+          rows
+            .filter((row) => row.is_active === args.where.is_active)
+            .map((row) => ({ ...row, name: `Bosch ${row.id}`, email: null })),
+        ),
+      );
+
+  const searchVendors = (findMany: jest.Mock, lang: 'de' | 'en' = 'de') =>
+    provider(
       createSearchProviders({ vendor: { findMany } } as never),
       'vendor',
-    ).search(ctx('Bosch'));
-    expect(findMany.mock.calls.length).toBeGreaterThan(0);
-    for (const [{ where }] of findMany.mock.calls) {
-      expect(where.is_active).toBe(true);
-    }
+    ).search(ctx('Bosch', { lang, limit: 3 }));
+
+  it('lists a deactivated vendor after the active hits and marks it (AUT-3716)', async () => {
+    const rows = [
+      { id: 'old', is_active: false },
+      { id: 'new', is_active: true },
+    ];
+    const [active, inactive] = await searchVendors(vendorRows(rows));
+    expect(active).toMatchObject({ id: 'new', subtitle: null });
+    expect(active).not.toHaveProperty('inactive');
+    expect(inactive).toMatchObject({
+      id: 'old',
+      inactive: true,
+      subtitle: 'Inaktiv',
+    });
+    const [, english] = await searchVendors(vendorRows(rows), 'en');
+    expect(english.subtitle).toBe('Inactive');
+  });
+
+  it('keeps one slot for a deactivated vendor when active hits fill the limit (AUT-3716)', async () => {
+    const results = await searchVendors(
+      vendorRows([
+        { id: 'a', is_active: true },
+        { id: 'b', is_active: true },
+        { id: 'c', is_active: true },
+        { id: 'x', is_active: false },
+        { id: 'y', is_active: false },
+      ]),
+    );
+    expect(results.map((hit) => hit.id)).toEqual(['a', 'b', 'x']);
   });
 
   it('also searches names for plate-shaped input such as A1', async () => {
@@ -2726,7 +2762,11 @@ describe('fuzzy matching (AUT-1248)', () => {
       row: { id: 'e1', name: 'Hannes Gruber', user: null },
     },
   ])('wires the $type name', async ({ type, model, q, row }) => {
-    const findMany = candidateOnlyMock('name', [row]);
+    const candidates = candidateOnlyMock('name', [row]);
+    // The mock row is an active record: the vendor query for deactivated ones finds nothing.
+    const findMany = jest.fn((args: { where: { is_active?: boolean } }) =>
+      args.where.is_active === false ? Promise.resolve([]) : candidates(args),
+    );
     const found = await provider(
       createSearchProviders({ [model]: { findMany } } as never),
       type,

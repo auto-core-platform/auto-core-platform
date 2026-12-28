@@ -4906,6 +4906,10 @@
       "public": true,
       "params": []
     },
+    "PICKERL_CONTACT_BLOCKED": {
+      "public": true,
+      "params": []
+    },
     "PICKERL_CONTACT_IN_FUTURE": {
       "public": true,
       "params": []
@@ -7157,6 +7161,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_ALREADY_DECOMMISSIONED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_ALREADY_EXISTS": {
       "public": true,
       "params": [
@@ -7242,6 +7250,22 @@
     },
     "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": {
       "public": false,
+      "params": []
+    },
+    "VEHICLE_DELETE_HAS_DOCUMENTS": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DELETE_HAS_HISTORY": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DELETE_HAS_ORDERS": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DELETE_HAS_TYRES": {
+      "public": true,
       "params": []
     },
     "VEHICLE_DEPOSIT_CHANGED": {
@@ -7457,6 +7481,10 @@
       "params": []
     },
     "VEHICLE_NOT_DEALER_STOCK": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOT_DECOMMISSIONED": {
       "public": true,
       "params": []
     },
@@ -8194,6 +8222,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_STOCK_LIFECYCLE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_STOCK_LOCATION_NOT_FOUND": {
       "public": true,
       "params": []
@@ -8334,6 +8366,18 @@
         "existingVendorId",
         "existingVendorName"
       ]
+    },
+    "VENDOR_ARTICLE_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_ARTICLE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_ARTICLE_PART_NOT_FOUND": {
+      "public": true,
+      "params": []
     },
     "VENDOR_BANK_CONFIRMATION_REQUIRED": {
       "public": true,

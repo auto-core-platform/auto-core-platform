@@ -199,6 +199,7 @@
       "today": "Heute",
       "next": "Nächster Tag"
     },
+    "connectionLost": "Stand {{time}}, Verbindung unterbrochen",
     "columnsAriaLabel": "Werkstattboard-Spalten",
     "viewMode": {
       "byMechanic": "Nach Mechaniker",
@@ -244,6 +245,9 @@
     "assignError": "Zuweisung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "bayAssigned": "Arbeitsplatz zugewiesen",
     "bayBookedFrom": "{{bay}} ist ab {{time}} vergeben",
+    "overlapOrder": "{{orderNumber}} ({{window}} Uhr)",
+    "overlapHint": "Überschneidet sich mit {{orders}}",
+    "overlapBadge": "Zeit doppelt",
     "bayUnassigned": "Arbeitsplatzzuweisung entfernt",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Rückgängig",
@@ -277,6 +281,7 @@
       "all": "Alles übergeben"
     },
     "load": {
+      "free": "{{hours}} h frei",
       "ratio": "{{planned}} / {{target}} h",
       "plannedOnly": "{{planned}} h",
       "over": "Überlast +{{hours}} h",
@@ -302,8 +307,12 @@
     "search": {
       "label": "Board durchsuchen",
       "placeholder": "Kennzeichen, Kunde, Auftrag",
-      "partsWaiting": "Teile wartend",
-      "overdue": "Überfällig",
+      "dueToday": "Heute fällig",
+      "customerWaiting": "Kunde",
+      "mechanic": "Mechaniker",
+      "allMechanics": "Alle Mechaniker",
+      "partsWaiting": "Teile",
+      "overdue": "Verspätet",
       "clear": "Suche zurücksetzen",
       "noMatches": "Keine Treffer für Suche oder Filter",
       "matches_one": "{{count}} Treffer",
@@ -745,7 +754,8 @@
     "scheduleStartMissed": "Start verpasst",
     "scheduleWindowAria": "Termin {{window}}",
     "laborHours": "{{hours}} h Vorgabe",
-    "progress": "{{done}}/{{total}} Aufgaben",
+    "warrantyMark": "Garantie",
+    "stockPrepMark": "Aufbereitung",
     "progressAria": "{{done}} von {{total}} Aufgaben erledigt",
     "tasksToggle": "Aufgaben ein-/ausklappen",
     "runningSince": "Läuft seit {{time}} ({{name}})",
@@ -4111,11 +4121,12 @@
       "default": "Das hat nicht geklappt. Bitte erneut versuchen."
     },
     "done": {
-      "title": "Termin reserviert",
+      "title": "Anfrage erhalten – noch nicht bestätigt",
       "slot": "{{slot}} · {{type}}",
+      "plate": "Kennzeichen: {{plate}}",
       "pending": "Die Werkstatt bestätigt per E-Mail.",
-      "holdUntil": "Reserviert bis {{date}}.",
-      "thanks": "Danke für Ihre Buchung bei {{name}}."
+      "hearBy": "Sie hören bis {{date}} von uns.",
+      "thanks": "Danke für Ihre Anfrage bei {{name}}."
     }
   },
   "taskPackage": {
@@ -4211,6 +4222,8 @@
     "customerSection": "Kunde",
     "vehicleSection": "Fahrzeug",
     "createNew": "Neu anlegen",
+    "nameDiffers": "Name weicht ab: {{name}}",
+    "selectionMissing": "Kunde und Fahrzeug wählen",
     "open": "Öffnen",
     "customerSearch": "Anderen Kunden suchen",
     "customerSearchPlaceholder": "Name, E-Mail, Telefon",
