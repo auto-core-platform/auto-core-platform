@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { ClientValidationError } from '@/api/api-error'
 import type { RegisterPayment } from '@/api/register-payments'
 import { registerPaymentKeys } from '@/api/register-payments'
 import { refreshReceivables } from '@/api/receivables-refresh'
@@ -95,7 +96,7 @@ export function useCheckout({ siteId, summary, issuedInvoice, issueInvoice }: Pa
   const record = async (invoiceId: string, input: RecordSettlementInput) => {
     const result = await manual.pay(invoiceId, input)
     if (!SETTLED.includes(result.payment?.status ?? '')) {
-      if (result.payment?.status === 'REJECTED') throw new Error(t('checkout.rejected'))
+      if (result.payment?.status === 'REJECTED') throw new ClientValidationError(t('checkout.rejected'))
       setOutcome({ kind: 'open' })
       return
     }

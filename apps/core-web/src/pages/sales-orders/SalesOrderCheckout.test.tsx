@@ -6,6 +6,7 @@ import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import type { SalesOrder } from '@/api/types'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { deSales } from '@/test/de-sales'
 import { SalesOrderHeaderActions } from './SalesOrderHeaderActions'
@@ -55,6 +56,8 @@ type Server = {
   invoice: { status: string; invoice_number: string | null; outstanding_amount: string } | null
   /** Settlement or pay calls that fail before one succeeds. */
   failures: number
+  /** The answer of the one step the API refuses. */
+  refusal?: { step: 'create-invoice' | 'finalize' | 'settlement'; status: number; body: object }
 }
 let server: Server
 let calls: { method: string; url: string; body: Record<string, unknown> | undefined }[]
@@ -67,6 +70,8 @@ function issue() {
 }
 
 function answer(url: string, method: string): Response {
+  const { refusal } = server
+  if (refusal && url.endsWith(`/${refusal.step}`)) return json(refusal.body, refusal.status)
   if (url.endsWith('/checkout')) return json(server.summary)
   if (url.includes('stock-at-site')) return json([{ catalog_item_id: 'filter', quantity_available: server.stock }])
   if (url.endsWith('/create-invoice')) {
@@ -203,6 +208,37 @@ describe('Kassieren on the sales order (AUT-4731)', () => {
     expect(callsTo('/finalize', 'PUT')).toHaveLength(1)
     const [first, second] = callsTo('/settlement')
     expect(second!.body!.idempotencyKey).toBe(first!.body!.idempotencyKey)
+  })
+
+  it.each([
+    {
+      step: 'create-invoice' as const,
+      status: 409,
+      body: { code: 'WALK_IN_LIMIT_EXCEEDED', params: { limit: '400' } },
+      shown: deErrors.codes.WALK_IN_LIMIT_EXCEEDED.replace('{{limit}}', '400'),
+      draftLeft: false,
+    },
+    {
+      step: 'finalize' as const,
+      status: 409,
+      body: { code: 'SALES_STOCK_INSUFFICIENT', params: { itemNo: 'OF-1', requested: '2', available: '1' } },
+      shown: deErrors.codes.SALES_STOCK_INSUFFICIENT.replace('{{itemNo}}', 'OF-1')
+        .replace('{{requested}}', '2')
+        .replace('{{available}}', '1'),
+      draftLeft: true,
+    },
+    { step: 'settlement' as const, status: 201, body: { payment: { status: 'REJECTED' } }, shown: text.rejected, draftLeft: false },
+  ])('names why the $step step was refused', async ({ step, status, body, shown, draftLeft }) => {
+    server.refusal = { step, status, body }
+    renderHeader()
+    const dialog = await openDialog()
+    fillReceipt(dialog)
+    confirm(dialog)
+
+    expect((await within(dialog).findByRole('alert')).textContent).toContain(shown)
+    expect(within(dialog).queryByText(text.draftOnly) !== null).toBe(draftLeft)
+    const draftLink = within(dialog).queryByRole('link', { name: text.openDraft })
+    expect(draftLink?.getAttribute('href') ?? null).toBe(draftLeft ? '/sales/invoices/inv-1/edit' : null)
   })
 
   it('books nothing twice on a double click', async () => {
