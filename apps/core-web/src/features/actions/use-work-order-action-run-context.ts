@@ -43,17 +43,22 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
         .map((mechanic) => ({
           id: mechanic.id,
           name: mechanic.name,
-          absentHint: boardAbsentAssignedMessage(t, mechanic.name, mechanic),
+          presence: mechanic,
         })) ?? [],
-    [workshopResourcesQuery?.data, t],
+    [workshopResourcesQuery?.data],
   )
 
   const assignMechanic = useCallback(
-    async (orderId: string, mechanicId: string | null, currentMechanicId: string | null) => {
+    async (
+      orderId: string,
+      mechanicId: string | null,
+      currentMechanicId: string | null,
+      order?: { scheduledStartAt?: string | null },
+    ) => {
       const target = mechanics.find((mechanic) => mechanic.id === mechanicId)
       await runAssignWorkshopOrderMechanic(orderId, mechanicId, currentMechanicId, assignBoard.mutateAsync, t, {
         to: target?.name ?? null,
-        absentHint: target?.absentHint ?? null,
+        absentHint: target ? boardAbsentAssignedMessage(t, target.name, target.presence, order) : null,
       })
     },
     [assignBoard, mechanics, t],

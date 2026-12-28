@@ -4,5 +4,5 @@ import type { VehicleKind } from '@/api/vehicles'
 export const DEFAULT_VEHICLE_KIND: VehicleKind = 'customer'
 
 export function parseVehicleKind(value: string | null): VehicleKind {
-  return value === 'stock' || value === 'all' || value === 'customer' ? value : DEFAULT_VEHICLE_KIND
+  return value === 'stock' || value === 'all' || value === 'customer' || value === 'decommissioned' ? value : DEFAULT_VEHICLE_KIND
 }

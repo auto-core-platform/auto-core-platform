@@ -207,6 +207,23 @@ describe('vehicle-purchase.helpers', () => {
       tax_basis: VehiclePurchaseTaxBasis.DEALER_MARGIN,
     };
 
+    it('AUT-3642: a retired car received by VIN is active again', () => {
+      const retired = {
+        plate: 'AA-123-BB',
+        decommissioned_at: new Date('2026-05-01T00:00:00Z'),
+        decommission_reason: 'SOLD',
+      };
+
+      expect({
+        ...retired,
+        ...buildLotStockPayload(basePurchase, retired),
+      }).toMatchObject({
+        stock_status: VehicleStockStatus.IN_STOCK,
+        decommissioned_at: null,
+        decommission_reason: null,
+      });
+    });
+
     it('constructs stock data for new vehicle', () => {
       const stockData = buildLotStockPayload(basePurchase, null);
 

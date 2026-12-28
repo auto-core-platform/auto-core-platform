@@ -38,11 +38,11 @@ async function mockBill(page: Page, total = 763.2, extra: Record<string, unknown
       const body = JSON.parse(route.request().postData() || '{}')
       bank.iban = body.iban
       bank.history.unshift({
-        field: 'iban',
-        oldValue: 'AT61************3201',
-        newValue: 'AT48************0000',
+        action: 'UPDATE',
+        actorName: null,
         actorEmail: USER.email,
         occurredAt: new Date().toISOString(),
+        changes: [{ field: 'iban', hasValues: true, oldValue: 'AT61************3201', newValue: 'AT48************0000' }],
         confirmation: null,
       })
     }

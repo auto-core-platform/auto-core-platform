@@ -93,7 +93,6 @@ describe('audit field policy (AUT-2667)', () => {
           'address_street',
           'address_zip',
           'address_city',
-          'account_number',
         ],
         Employee: ['name', 'phonetic_codes', 'mother_language_code'],
         VehicleParty: ['notes'],

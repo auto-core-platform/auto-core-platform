@@ -18,14 +18,17 @@ vi.mock('@/access/use-access', async () => {
 
 const IBAN = 'AT611904300234573201'
 const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
-const change = (days: number, extra: Record<string, unknown> = {}) => ({
-  field: 'iban',
-  oldValue: 'AT48****************0000',
-  newValue: 'AT61************3201',
+const change = (
+  days: number,
+  { field = 'iban', oldValue = 'AT48****************0000' as string | null, ...entry }: Record<string, unknown> = {},
+) => ({
+  action: oldValue === null ? 'CREATE' : 'UPDATE',
+  actorName: null,
   actorEmail: 'anna@example.com',
   occurredAt: daysAgo(days),
+  changes: [{ field, hasValues: true, oldValue, newValue: 'AT61************3201' }],
   confirmation: null,
-  ...extra,
+  ...entry,
 })
 
 const writeText = vi.fn()
@@ -93,6 +96,13 @@ describe('PurchaseBillPayee (AUT-3703)', () => {
     expect(await screen.findByText(/telefonisch bestätigt\?/)).toHaveTextContent(
       /^IBAN geändert am \d{2}\.\d{2}\.\d{4} von anna@example\.com – telefonisch bestätigt\?$/,
     )
+  })
+
+  it('WHEN the history knows the name THEN the warning names the person, not the email', async () => {
+    mockApi({ history: [change(2, { actorName: 'Anna Berger' })] })
+    renderPayee()
+
+    expect(await screen.findByText(/telefonisch bestätigt\?/)).toHaveTextContent(/von Anna Berger –/)
   })
 
   it('WHEN the IBAN was first entered recently THEN the warning says it was added', async () => {

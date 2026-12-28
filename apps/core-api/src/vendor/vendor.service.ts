@@ -61,14 +61,14 @@ function toAddressColumns(data: VendorAddressInput) {
     vat_id: pick(data.vatId, normalizeVendorVatId),
   };
 }
+import { normalizeVendorBank, type VendorBankData } from './vendor-bank.js';
 import {
   bankConfirmationIds,
-  normalizeVendorBank,
-  toVendorBankChanges,
-  type VendorBankChange,
+  toVendorHistory,
   type VendorBankConfirmationView,
-  type VendorBankData,
-} from './vendor-bank.js';
+  type VendorHistoryEntry,
+  type VendorHistoryRow,
+} from './vendor-history.js';
 import {
   ibanChangeColumns,
   type IbanChange,
@@ -78,6 +78,9 @@ import { VENDOR_BANK_PERMISSION } from './vendor-bank-mask.interceptor.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { callerHoldsPermission } from '../permissions/customer-read-access.js';
 import { forbiddenPermission } from '../permissions/forbidden-permission.js';
+import { AuditService } from '../audit/audit.service.js';
+import { resolveAuditActors } from '../audit/audit-actor.resolver.js';
+import { normalizeAuditValue } from '../audit/audit-diff.util.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 import {
   paymentTermsProblem,
@@ -85,6 +88,7 @@ import {
 } from './vendor-payment-terms.js';
 
 const HOLDER_LOOKUP_PAGE_SIZE = 100;
+const HISTORY_UPDATE_LIMIT = 200;
 /** Guarded writes that lose the race are re-checked against the new row. */
 const STALE_WRITE_ATTEMPTS = 3;
 
@@ -175,7 +179,7 @@ export function sumLinkedRecords(count: {
 }
 
 export type VendorContactInput = {
-  name: string;
+  name?: string | null;
   role?: string | null;
   phone?: string | null;
   email?: string | null;
@@ -191,7 +195,7 @@ function normalizeContacts(
   contacts: VendorContactInput[] | undefined,
 ): Prisma.InputJsonValue {
   return (contacts ?? []).map((contact) => ({
-    name: contact.name.trim(),
+    name: normalizeText(contact.name) ?? '',
     role: normalizeText(contact.role),
     phone: normalizeText(contact.phone),
     email: normalizeText(contact.email),
@@ -224,6 +228,7 @@ export class VendorService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly permissions: PermissionResolver,
+    private readonly audit: AuditService,
   ) {}
 
   /** Setting or clearing bank details needs `vendor.bank.manage`; other vendor edits do not (AUT-3702). */
@@ -275,35 +280,51 @@ export class VendorService {
       await this.assertAccountNumberFree(tenantId, accountNumber);
     }
 
-    const vendor = await this.prisma.vendor
-      .create({
-        data: {
-          tenant_id: tenantId,
-          name: data.name,
-          email: data.email,
-          account_number: accountNumber,
-          ...contactPatch(data),
-          ...bank,
-          payment_term_days: data.paymentTermDays,
-          skonto_days: data.skontoDays,
-          skonto_percent: data.skontoPercent,
-          is_active: data.isActive,
-          ...address,
-          supportedBrands: data.brandIds?.length
-            ? {
-                connect: data.brandIds.map((id) => ({ id })),
-              }
-            : undefined,
-        },
-        include: {
-          supportedBrands: true,
-        },
-      })
-      .catch((error: unknown) =>
-        this.rethrowAccountNumberTaken(error, tenantId, accountNumber),
-      );
+    return this.createAudited({
+      data: {
+        tenant_id: tenantId,
+        name: data.name,
+        email: data.email,
+        account_number: accountNumber,
+        ...contactPatch(data),
+        ...bank,
+        payment_term_days: data.paymentTermDays,
+        skonto_days: data.skontoDays,
+        skonto_percent: data.skontoPercent,
+        is_active: data.isActive,
+        ...address,
+        supportedBrands: data.brandIds?.length
+          ? {
+              connect: data.brandIds.map((id) => ({ id })),
+            }
+          : undefined,
+      },
+      include: {
+        supportedBrands: true,
+      },
+    }).catch((error: unknown) =>
+      this.rethrowAccountNumberTaken(error, tenantId, accountNumber),
+    );
+  }
 
-    return vendor;
+  /** The vendor and its creation entry in the audit log are written together (AUT-3726). */
+  private createAudited(args: {
+    data: Prisma.VendorUncheckedCreateInput;
+    include: { supportedBrands: true };
+  }) {
+    return this.prisma.$transaction(async (tx) => {
+      const vendor = await tx.vendor.create(args);
+      await this.audit.recordTenantMutation(
+        {
+          entityType: 'Vendor',
+          entityId: vendor.id,
+          action: 'CREATE',
+          after: normalizeAuditValue(vendor),
+        },
+        tx,
+      );
+      return vendor;
+    });
   }
 
   /** Throws 409 VENDOR_ACCOUNT_NUMBER_TAKEN when another vendor of the tenant has the number (case-insensitive). */
@@ -728,8 +749,8 @@ export class VendorService {
     });
   }
 
-  /** Who changed the IBAN or BIC and when, newest first. Values are masked. */
-  async getBankHistory(vendorId: string): Promise<VendorBankChange[]> {
+  /** Who created the vendor and changed its master data, newest first. IBAN and BIC are masked (AUT-3726). */
+  async getHistory(vendorId: string): Promise<VendorHistoryEntry[]> {
     const tenantId = await this.tenantContext.getTenantId();
     const vendor = await this.prisma.vendor.findFirst({
       where: { id: vendorId, tenant_id: tenantId },
@@ -738,44 +759,52 @@ export class VendorService {
     if (!vendor) {
       throw new NotFoundException(`Vendor ${vendorId} not found`);
     }
-    const rows = await this.prisma.auditLog.findMany({
-      where: {
-        tenant_id: tenantId,
-        entity_type: 'Vendor',
-        entity_id: vendorId,
-        OR: [
-          { action: 'CREATE' },
-          {
-            action: 'UPDATE',
-            OR: [
-              { changed_fields: { array_contains: 'iban' } },
-              { changed_fields: { array_contains: 'bic' } },
-            ],
-          },
-        ],
-      },
-      orderBy: { occurred_at: 'desc' },
-      take: 50,
-      select: {
-        before: true,
-        after: true,
-        actor_user_id: true,
-        occurred_at: true,
-      },
-    });
-    const emailByUid = await this.resolveActorEmails(
+    const rows = await this.findHistoryRows(tenantId, vendorId);
+    const actors = await resolveAuditActors(
+      this.prisma,
       tenantId,
       rows.map((row) => row.actor_user_id),
     );
-    return toVendorBankChanges(
+    return toVendorHistory(
       rows,
-      emailByUid,
+      actors,
       await this.findBankConfirmations(
         tenantId,
         vendorId,
         bankConfirmationIds(rows),
       ),
     );
+  }
+
+  /** The newest updates, then the creation: it is read on its own so that many updates never push it out. */
+  private async findHistoryRows(
+    tenantId: string,
+    vendorId: string,
+  ): Promise<VendorHistoryRow[]> {
+    const read = (action: 'CREATE' | 'UPDATE', take: number) =>
+      this.prisma.auditLog.findMany({
+        where: {
+          tenant_id: tenantId,
+          entity_type: 'Vendor',
+          entity_id: vendorId,
+          action,
+        },
+        orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
+        take,
+        select: {
+          action: true,
+          before: true,
+          after: true,
+          changed_fields: true,
+          actor_user_id: true,
+          occurred_at: true,
+        },
+      });
+    const [updates, creation] = await Promise.all([
+      read('UPDATE', HISTORY_UPDATE_LIMIT),
+      read('CREATE', 1),
+    ]);
+    return [...updates, ...creation];
   }
 
   private async findBankConfirmations(

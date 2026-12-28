@@ -295,6 +295,7 @@
       "all": "Alles übergeben"
     },
     "load": {
+      "free": "{{hours}} h frei",
       "ratio": "{{planned}} / {{target}} h",
       "plannedOnly": "{{planned}} h",
       "over": "Überlast +{{hours}} h",
@@ -763,7 +764,8 @@
     "scheduleStartMissed": "Start verpasst",
     "scheduleWindowAria": "Termin {{window}}",
     "laborHours": "{{hours}} h Vorgabe",
-    "progress": "{{done}}/{{total}} Aufgaben",
+    "warrantyMark": "Garantie",
+    "stockPrepMark": "Aufbereitung",
     "progressAria": "{{done}} von {{total}} Aufgaben erledigt",
     "tasksToggle": "Aufgaben ein-/ausklappen",
     "runningSince": "Läuft seit {{time}} ({{name}})",

@@ -21,6 +21,7 @@ import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
 import { workshopBoardAutoScroll, workshopBoardCollisionDetection } from './workshop-board-collision'
 import { buildQuickAssignTargets } from './workshop-board-model'
+import { withMechanicAvailability } from './workshop-board-assign-targets'
 import { workshopBoardScrollerClassName } from './workshop-board-column-styles'
 import { useWorkshopBoardLanes } from './useWorkshopBoardLanes'
 import { WORKSHOP_BOARD_VIEW_MODE_KEY } from './workshop-board-view-mode'
@@ -81,12 +82,11 @@ export default function WorkshopBoard() {
   )
   const canAssign = can(useAccess(), 'workshop.board.assign')
 
-  const quickAssignTargets = React.useMemo(
-    () => buildQuickAssignTargets(resourcesData),
-    [resourcesData],
-  )
-
   const orders = React.useMemo(() => boardData?.data ?? [], [boardData])
+  const quickAssignTargets = React.useMemo(
+    () => withMechanicAvailability(t, buildQuickAssignTargets(resourcesData), resourcesData?.mechanics ?? [], orders),
+    [t, resourcesData, orders],
+  )
   const completedOrders = React.useMemo(() => boardData?.completed ?? [], [boardData])
 
   const mechanicNameById = React.useMemo(
