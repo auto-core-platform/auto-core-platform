@@ -1812,6 +1812,7 @@
       "goToField": "Zum Feld"
     },
     "genericError": "Kostenvoranschlag konnte nicht gesendet werden.",
+    "noConnection": "Keine Verbindung. Vielleicht schon gesendet. Bitte neu laden.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Die E-Mail-Adresse des Kunden ist noch nicht für die Auftragskommunikation bestätigt.",
       "ESTIMATE_CUSTOMER_EMAIL_MISSING": "Für den E-Mail-Versand fehlt die E-Mail-Adresse des Kunden.",
@@ -3345,6 +3346,7 @@
       "decisionRecorded": "Bestätigung zu Version {{version}} erfasst",
       "noticeRecorded": "Mitteilung an den Kunden erfasst",
       "sentWithEmail": "Version {{version}} gesendet, die E-Mail an den Kunden wird versendet",
+      "alreadySent": "Version {{version}} ist bereits gesendet",
       "sent": "Version {{version}} festgeschrieben",
       "pdfDownloaded": "Kostenvoranschlag-PDF heruntergeladen",
       "pdfFailed": "PDF-Erstellung fehlgeschlagen",
@@ -4027,6 +4029,8 @@
     "back": "Zurück",
     "validation422": "Bitte bestätigen Sie die Hinweise und geben Sie Ihren vollständigen Namen an.",
     "submitFailed": "Ihre Entscheidung konnte nicht gespeichert werden. Bitte versuchen Sie es später erneut.",
+    "noConnection": "Keine Verbindung. Ihre Antwort ist vielleicht schon angekommen. Bitte neu laden.",
+    "keptEarlier": "Ihre erste Antwort gilt und wurde nicht geändert.",
     "loading": "Kostenvoranschlag wird geladen…",
     "estimateTitle": "Kostenvoranschlag {{number}}",
     "version": "Version {{version}}",

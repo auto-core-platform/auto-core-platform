@@ -32,6 +32,7 @@ vi.mock('@/api/workshop-estimates', async () => {
     useReviseWorkshopEstimate: vi.fn(),
     useSendWorkshopEstimateVersion: vi.fn(),
     fetchWorkshopEstimatePdfError: vi.fn(),
+    fetchWorkshopOrderEstimate: vi.fn(),
   }
 })
 const authRole = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
@@ -45,7 +46,7 @@ vi.mock('@/api/auth-session', () => ({
 vi.mock('@/api/customers', () => ({ useCustomer: vi.fn(), useUpdateCustomer: vi.fn() }))
 vi.mock('@/hooks/usePdfDownload', () => ({ usePdfDownload: vi.fn() }))
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn().mockReturnValue('toast-id'), dismiss: vi.fn() },
+  toast: { success: vi.fn(), info: vi.fn(), error: vi.fn(), loading: vi.fn().mockReturnValue('toast-id'), dismiss: vi.fn() },
 }))
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>
@@ -268,6 +269,7 @@ beforeEach(() => {
     isPending: false,
   })
   asMock(usePdfDownload).mockReturnValue({ download: downloadMock, isLoading: false, isDownloading: false })
+  asMock(estimateApi.fetchWorkshopOrderEstimate).mockImplementation(async () => estimate(store.versions ?? []))
 })
 
 afterEach(() => {
@@ -1284,5 +1286,58 @@ describe('WorkshopEstimateCard change after send (AUT-3878)', () => {
     expect(screen.getByTestId('estimate-overrun-pending')).toBeTruthy()
     expect(notice()).toBeTruthy()
     expect(screen.getAllByRole('button', { name: /Neue Version senden|Überarbeiteten Kostenvoranschlag senden/ })).toHaveLength(1)
+  })
+})
+
+describe('failed send (AUT-3899)', () => {
+  const lost = () => new TypeError('Failed to fetch')
+  const notDraft = () => Object.assign(new Error('x'), { status: 409, data: { code: 'ESTIMATE_NOT_DRAFT' } })
+  const reread = (version: WorkshopEstimateVersionSummary) =>
+    asMock(estimateApi.fetchWorkshopOrderEstimate).mockResolvedValue(estimate([version]))
+
+  async function handOver() {
+    store.versions = [DRAFT_V1]
+    store.sendEnabled = true
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'An Kunden senden' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
+    return dialog
+  }
+
+  it.each([
+    ['the response is lost', lost],
+    ['the version is no draft any more', notDraft],
+  ])('closes the dialog and says the version is already sent when %s', async (_case, failure) => {
+    sendMutateAsync.mockRejectedValueOnce(failure())
+    reread(sentVersion('v1', 1))
+
+    await handOver()
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(toast.info).toHaveBeenCalledWith('Version 1 ist bereits gesendet')
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(sendMutateAsync).toHaveBeenCalledTimes(1)
+    expect(downloadMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the dialog and says it may be sent when the order cannot be read', async () => {
+    sendMutateAsync.mockRejectedValueOnce(lost())
+    asMock(estimateApi.fetchWorkshopOrderEstimate).mockRejectedValue(lost())
+
+    const dialog = await handOver()
+
+    expect(await within(dialog).findByText('Keine Verbindung. Vielleicht schon gesendet. Bitte neu laden.')).toBeTruthy()
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('keeps the dialog with the failure when the version is still a draft', async () => {
+    sendMutateAsync.mockRejectedValueOnce(lost())
+    reread(DRAFT_V1)
+
+    const dialog = await handOver()
+
+    expect(await within(dialog).findByText('Kostenvoranschlag konnte nicht gesendet werden.')).toBeTruthy()
+    expect(toast.info).not.toHaveBeenCalled()
   })
 })
