@@ -8938,6 +8938,18 @@
         "candidateEmailMatch"
       ]
     },
+    "WORKSHOP_INTAKE_UNDO_SIGNED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_INTAKE_UNDO_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_INTAKE_UNDO_WORK_STARTED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_INVALID_CATALOG_ITEM": {
       "public": true,
       "params": []

@@ -9,6 +9,8 @@ import type { WorkshopOrder } from '@/api/types'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { focusCheckout } from '@/components/workshop/EstimateNextSteps'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useIntakeUndoStatus } from '@/api/workshop-intake-undo'
+import { isIntakeUndoOffered } from '@/features/workshop/intake-undo'
 import {
   canCheckInWorkshopOrder,
   canManageWorkshopTasks,
@@ -26,7 +28,7 @@ import {
 
 const ITEM_CLASS = 'min-h-11 flex-col items-start gap-0.5'
 
-function ReasonItem({ actionId, label, block, onSelect }: { actionId: string; label: string; block: OrderMenuBlock | null; onSelect: () => void }) {
+function ReasonItem({ actionId, label, block, onSelect }: { actionId: string; label: string; block: OrderMenuBlock | 'SIGNED' | null; onSelect: () => void }) {
   const { t } = useTranslation('workshop')
   return (
     <DropdownMenuItem
@@ -46,7 +48,15 @@ function ReasonItem({ actionId, label, block, onSelect }: { actionId: string; la
   )
 }
 
-type MenuContext = { order: WorkshopOrder; access: Access; checkInHref: string | null; onRequestCancel: () => void; onRequestAbort: () => void }
+type MenuContext = {
+  order: WorkshopOrder
+  access: Access
+  checkInHref: string | null
+  onRequestCancel: () => void
+  onRequestAbort: () => void
+  onRequestIntakeUndo: () => void
+  intakeUndoBlock: 'WORK_STARTED' | 'SIGNED' | null
+}
 
 function LinkItem({ to, label, testId }: { to: string; label: string; testId: string }) {
   return (
@@ -73,9 +83,14 @@ function isBillingOffered(order: WorkshopOrder, access: Access, t: TFunction<'wo
   return Boolean(action?.isAllowed(access) && action.isEnabled(record))
 }
 
-function actionItems({ order, access, onRequestCancel, onRequestAbort }: MenuContext, t: TFunction<'workshop'>): ReactNode[] {
+function actionItems({ order, access, onRequestCancel, onRequestAbort, onRequestIntakeUndo, intakeUndoBlock }: MenuContext, t: TFunction<'workshop'>): ReactNode[] {
   const input = { status: order.status, purpose: order.purpose, tasks: order.tasks }
   const items: ReactNode[] = []
+  if (canManageWorkshopTasks(access) && isIntakeUndoOffered(order)) {
+    items.push(
+      <ReasonItem key="intake-undo" actionId={ENTITY_ACTION_IDS.workOrderIntakeUndo} label={t('intakeUndo.action')} block={intakeUndoBlock} onSelect={onRequestIntakeUndo} />,
+    )
+  }
   // Billing follows the registry action of the same id, so footer, Cmd+K and badge always agree.
   if (isBillingOffered(order, access, t)) {
     items.push(
@@ -95,14 +110,21 @@ function actionItems({ order, access, onRequestCancel, onRequestAbort }: MenuCon
   return items
 }
 
-type MenuRequests = Pick<MenuContext, 'onRequestCancel' | 'onRequestAbort'>
+type MenuRequests = Pick<MenuContext, 'onRequestCancel' | 'onRequestAbort' | 'onRequestIntakeUndo'>
+
+/** Why the way back is locked; started work is known from the order, a signature only from the server. */
+function useIntakeUndoBlock(order: WorkshopOrder, access: Access): MenuContext['intakeUndoBlock'] {
+  const status = useIntakeUndoStatus(order.id, isIntakeUndoOffered(order) && canUpdateWorkshopOrder(access))
+  return order.status === 'IN_PROGRESS' ? 'WORK_STARTED' : (status.data?.block ?? null)
+}
 
 function useMenuItems(order: WorkshopOrder, checkInHref: string | null, requests: MenuRequests): ReactNode[] {
   const { t } = useTranslation('workshop')
   const access = useAccess()
+  const intakeUndoBlock = useIntakeUndoBlock(order, access)
   // Read-only roles (no order update) get a plain badge, whatever else they may open.
   if (!canUpdateWorkshopOrder(access)) return []
-  const context = { order, access, checkInHref, ...requests }
+  const context = { order, access, checkInHref, intakeUndoBlock, ...requests }
   return [...linkItems(context, t), ...actionItems(context, t)]
 }
 

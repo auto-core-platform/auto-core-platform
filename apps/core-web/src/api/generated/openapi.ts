@@ -6311,6 +6311,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/intake-undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the intake of an appointment can be taken back (AUT-3915) */
+        get: operations["WorkshopController_getIntakeUndoStatus"];
+        put?: never;
+        /** Take back the intake of an appointment (AUT-3915) */
+        post: operations["WorkshopController_undoIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/cancel-preview": {
         parameters: {
             query?: never;
@@ -27471,6 +27489,27 @@ export interface components {
         WorkshopBillingPreviewDto: {
             /** @description Shop supplies line the invoice of this order would carry (cap applied); null when there is none. */
             shop_supplies: components["schemas"]["WorkshopShopSuppliesPreviewDto"] | null;
+        };
+        WorkshopIntakeUndoStatusDto: {
+            /** @description The order is an accepted appointment that could be restored. */
+            available: boolean;
+            /**
+             * @description Why taking it back is locked.
+             * @enum {string|null}
+             */
+            block: "WORK_STARTED" | "SIGNED" | null;
+        };
+        UndoIntakeSlotDto: {
+            /** Format: uuid */
+            bayId: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string;
+        };
+        UndoWorkshopIntakeDto: {
+            /** @description New time, when the old one has been booked meanwhile. */
+            slot?: components["schemas"]["UndoIntakeSlotDto"];
         };
         CancelWorkshopOrderPreviewLocationDto: {
             id: string;
@@ -52264,6 +52303,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopBillingPreviewDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_getIntakeUndoStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopIntakeUndoStatusDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_undoIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoWorkshopIntakeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
                 };
             };
         };

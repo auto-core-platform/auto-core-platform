@@ -829,6 +829,8 @@ describe('workshop-intake.helpers', () => {
     it('promotes scheduled order if not scheduled and scheduled order exists', async () => {
       const scheduledDate = new Date();
       const tx = {
+        vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: 100 }) },
+        workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
         $queryRaw: jest
           .fn()
           .mockResolvedValue([{ id: 'site-1', is_active: true }]),

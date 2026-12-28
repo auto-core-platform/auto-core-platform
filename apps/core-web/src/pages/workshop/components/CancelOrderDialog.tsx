@@ -31,6 +31,8 @@ interface CancelOrderDialogProps {
   previewError?: boolean
   customerNotice?: CancelCustomerNotice | null
   onOrder?: ComponentProps<typeof OnOrderParts>
+  /** AUT-3915: set for an accepted appointment that could simply go back to the planner. */
+  keepAppointment?: { checked: boolean; onChange: (checked: boolean) => void } | null
   onClose: () => void
   onConfirm: () => void
 }
@@ -45,6 +47,24 @@ function resolveDisabledReasonKey(isLoadingPreview: boolean, previewError: boole
 
 const NOTHING_ON_ORDER: ComponentProps<typeof OnOrderParts> = { parts: [], wish: 'CANCEL', onWishChange: () => {} }
 
+function KeepAppointmentChoice({ choice, disabled }: { choice: NonNullable<CancelOrderDialogProps['keepAppointment']>; disabled: boolean }) {
+  const { t } = useTranslation('workshop')
+  const name = useId()
+  const option = (value: boolean, label: string) => (
+    <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+      <input type="radio" name={name} className="size-4" checked={choice.checked === value} disabled={disabled} onChange={() => choice.onChange(value)} />
+      {label}
+    </label>
+  )
+  return (
+    <fieldset data-testid="cancel-keep-appointment">
+      <legend className="text-sm font-medium">{t('intakeUndo.keepQuestion')}</legend>
+      {option(true, t('intakeUndo.keepYes'))}
+      {option(false, t('intakeUndo.keepNo'))}
+    </fieldset>
+  )
+}
+
 /** Confirmation before an order is cancelled (AUT-2499, AUT-3124); the server re-checks every rule. */
 export function CancelOrderDialog({
   open,
@@ -58,6 +78,7 @@ export function CancelOrderDialog({
   previewError = false,
   customerNotice = null,
   onOrder = NOTHING_ON_ORDER,
+  keepAppointment = null,
   onClose,
   onConfirm,
 }: CancelOrderDialogProps) {
@@ -66,12 +87,13 @@ export function CancelOrderDialog({
 
   const previewReady = hasStagedParts && !isLoadingPreview && !previewError
   const missingBin = hasUnchosenBin(previewReady, stagedParts, selectedLocations)
-  const disabledReasonKey = resolveDisabledReasonKey(isLoadingPreview, previewError, missingBin)
+  const keeping = keepAppointment?.checked === true
+  // Keeping the appointment cancels nothing, so parts and the customer notice do not apply.
+  const disabledReasonKey = keeping ? null : resolveDisabledReasonKey(isLoadingPreview, previewError, missingBin)
   const disabledReason = disabledReasonKey ? t(disabledReasonKey) : null
   const confirmDisabled = isCancelling || Boolean(disabledReason)
-  const confirmLabel = isCancelling
-    ? t('statusMenu.dialog.cancelling')
-    : t('statusMenu.dialog.confirm')
+  const idleLabel = keeping ? t('intakeUndo.action') : t('statusMenu.dialog.confirm')
+  const confirmLabel = isCancelling ? t('statusMenu.dialog.cancelling') : idleLabel
 
   const handleOpenChange = (next: boolean) => {
     if (!next) onClose()
@@ -82,8 +104,13 @@ export function CancelOrderDialog({
       <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-lg">
         <AlertDialogHeader>
           <AlertDialogTitle>{t('statusMenu.dialog.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('statusMenu.dialog.body')}</AlertDialogDescription>
+          <AlertDialogDescription>{t(keeping ? 'intakeUndo.keepBody' : 'statusMenu.dialog.body')}</AlertDialogDescription>
         </AlertDialogHeader>
+
+        {keepAppointment ? <KeepAppointmentChoice choice={keepAppointment} disabled={isCancelling} /> : null}
+
+        {keeping ? null : (
+          <>
 
         <StagedPartsReturnSection
           hasStagedParts={hasStagedParts}
@@ -99,6 +126,8 @@ export function CancelOrderDialog({
         <OnOrderParts {...onOrder} />
 
         <CancelOrderCustomerNotice notice={customerNotice} disabled={isCancelling} />
+          </>
+        )}
 
         <AlertDialogFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-start sm:justify-end">
           <AlertDialogCancel className="min-h-11" disabled={isCancelling}>

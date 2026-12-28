@@ -1,0 +1,181 @@
+import { WorkshopOrderStatus } from '@prisma/client';
+import {
+  executeGetIntakeUndoStatus,
+  executeUndoIntake,
+} from './workshop-order-intake-undo.helpers.js';
+import type { WorkshopIntakeServices } from './workshop-intake-update.helpers.js';
+
+const START = '2026-12-23T08:00:00.000Z';
+const END = '2026-12-23T10:00:00.000Z';
+
+const SNAPSHOT = {
+  takenAt: '2026-12-20T07:00:00.000Z',
+  order: {
+    reported_issue: 'Brakes',
+    notes: 'Call first',
+    bay_id: 'bay-1',
+    mechanic_id: 'mech-1',
+    scheduled_start_at: START,
+    scheduled_end_at: END,
+    reschedule_notice_from_start_at: null,
+  },
+  vehicleMileage: 1000,
+  deferredLineIds: ['line-1'],
+};
+
+const found = (row: unknown) => jest.fn().mockResolvedValue(row);
+
+function build(overrides: Record<string, unknown> = {}) {
+  const order = {
+    id: 'wo-1',
+    status: WorkshopOrderStatus.INTAKE,
+    site_id: 's-1',
+    purpose: 'CUSTOMER_REPAIR',
+    staging_location_id: null,
+    vehicle_id: 'v-1',
+    odometer: 5000,
+    bay_id: 'bay-2',
+    scheduled_start_at: new Date(START),
+    scheduled_end_at: new Date(END),
+    intake_snapshot: SNAPSHOT,
+    ...overrides,
+  };
+  const db = {
+    workshopOrder: {
+      findFirst: found(order),
+      updateMany: found({ count: 1 }),
+      findFirstOrThrow: found({
+        ...order,
+        status: WorkshopOrderStatus.SCHEDULED,
+        bay_id: 'bay-1',
+      }),
+    },
+    workshopTask: { findFirst: found(null) },
+    laborEntry: { findFirst: found(null) },
+    workshopCheckIn: { findFirst: found(null) },
+    signatureRequest: { findFirst: found(null) },
+    invoice: { findFirst: found(null) },
+    partsReservation: {
+      findMany: found([{ id: 'r-1', workshop_task_line_item_id: 'line-1' }]),
+    },
+    workshopTaskLineItem: { updateMany: found({ count: 1 }) },
+    vehicle: { updateMany: found({ count: 1 }) },
+  };
+  const services = {
+    tenantContext: {
+      getTenantId: found('t-1'),
+      getAuthenticatedUser: jest.fn(() => ({ role: 'OWNER' })),
+    },
+    siteContext: {
+      getSiteId: found('s-1'),
+      listAuthorizedSiteIds: found(['s-1']),
+    },
+    prisma: {
+      ...db,
+      $transaction: jest.fn((work: (tx: unknown) => unknown) => work(db)),
+    },
+    scheduleService: { assertBayFreeForOrder: found({}) },
+    partsRequisitionService: { releaseReservation: found(undefined) },
+    domainEventStore: { appendInTx: found(undefined) },
+  };
+  return { db, services: services as unknown as WorkshopIntakeServices };
+}
+
+describe('taking back an accepted appointment (AUT-3915)', () => {
+  it('restores time, bay, mechanic and texts and releases intake reservations', async () => {
+    const { db, services } = build();
+
+    await executeUndoIntake(services, 'wo-1', {});
+
+    expect(db.workshopOrder.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: 'wo-1',
+        tenant_id: 't-1',
+        site_id: 's-1',
+        status: WorkshopOrderStatus.INTAKE,
+      },
+      data: expect.objectContaining({
+        ...SNAPSHOT.order,
+        status: WorkshopOrderStatus.SCHEDULED,
+      }),
+    });
+    expect(services.scheduleService.assertBayFreeForOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ orderId: 'wo-1', bayId: 'bay-1' }),
+    );
+    expect(
+      services.partsRequisitionService.releaseReservation,
+    ).toHaveBeenCalledWith('r-1', {}, db);
+    expect(db.vehicle.updateMany).toHaveBeenCalledWith({
+      where: { id: 'v-1', tenant_id: 't-1', mileage: 5000 },
+      data: { mileage: 1000 },
+    });
+  });
+
+  it('takes a new time and keeps the old one for the customer notice', async () => {
+    const { db, services } = build();
+
+    await executeUndoIntake(services, 'wo-1', {
+      slot: {
+        bayId: 'bay-3',
+        startAt: '2026-12-24T08:00:00Z',
+        endAt: '2026-12-24T10:00:00Z',
+      },
+    });
+
+    expect(db.workshopOrder.updateMany.mock.calls[0][0].data).toMatchObject({
+      bay_id: 'bay-3',
+      scheduled_start_at: new Date('2026-12-24T08:00:00Z'),
+      reschedule_notice_from_start_at: START,
+    });
+  });
+
+  it('passes on a taken bay so nothing is restored', async () => {
+    const { services } = build();
+    jest
+      .mocked(services.scheduleService.assertBayFreeForOrder)
+      .mockRejectedValue(new Error('WORKSHOP_BAY_OCCUPIED'));
+
+    await expect(executeUndoIntake(services, 'wo-1', {})).rejects.toThrow(
+      'WORKSHOP_BAY_OCCUPIED',
+    );
+    expect(
+      services.partsRequisitionService.releaseReservation,
+    ).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a started task', 'workshopTask', 'WORKSHOP_INTAKE_UNDO_WORK_STARTED'],
+    ['a signed check-in', 'workshopCheckIn', 'WORKSHOP_INTAKE_UNDO_SIGNED'],
+    ['a signature', 'signatureRequest', 'WORKSHOP_INTAKE_UNDO_SIGNED'],
+    ['an invoice', 'invoice', 'WORKSHOP_INTAKE_UNDO_SIGNED'],
+  ] as const)('is locked by %s', async (_name, model, code) => {
+    const { db, services } = build();
+    db[model].findFirst.mockResolvedValue({ id: 'x' });
+
+    await expect(executeUndoIntake(services, 'wo-1', {})).rejects.toMatchObject(
+      { response: { code } },
+    );
+  });
+
+  it('refuses an order that was not accepted from an appointment', async () => {
+    const { services } = build({ intake_snapshot: null });
+
+    await expect(executeUndoIntake(services, 'wo-1', {})).rejects.toMatchObject(
+      { response: { code: 'WORKSHOP_INTAKE_UNDO_UNAVAILABLE' } },
+    );
+    await expect(executeGetIntakeUndoStatus(services, 'wo-1')).resolves.toEqual(
+      { available: false, block: null },
+    );
+  });
+
+  it('reports why the way back is locked once work runs', async () => {
+    const { services } = build({ status: WorkshopOrderStatus.IN_PROGRESS });
+
+    await expect(executeGetIntakeUndoStatus(services, 'wo-1')).resolves.toEqual(
+      { available: true, block: 'WORK_STARTED' },
+    );
+    await expect(executeUndoIntake(services, 'wo-1', {})).rejects.toMatchObject(
+      { response: { code: 'WORKSHOP_INTAKE_UNDO_WORK_STARTED' } },
+    );
+  });
+});
