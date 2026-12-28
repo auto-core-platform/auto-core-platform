@@ -1812,6 +1812,7 @@
       "goToField": "Go to field"
     },
     "genericError": "Could not send estimate.",
+    "noConnection": "No connection. It may already be sent. Please reload.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Customer email is not confirmed for job communication.",
       "ESTIMATE_CUSTOMER_EMAIL_MISSING": "Customer email is missing for email send.",
@@ -2400,17 +2401,28 @@
       "SUPERSEDED": "Superseded"
     },
     "approval": {
-      "linkApproved": "Electronically confirmed via customer link",
-      "linkDeclined": "Declined via customer link",
-      "channelPhrase": {
-        "PHONE": "by phone",
-        "IN_PERSON": "in person",
-        "EMAIL": "by email"
+      "headline": {
+        "LINK": {
+          "approved": "Approved online on {{at}}",
+          "declined": "Declined online on {{at}}"
+        },
+        "PHONE": {
+          "approved": "Approved by phone on {{at}}",
+          "declined": "Declined by phone on {{at}}"
+        },
+        "IN_PERSON": {
+          "approved": "Approved in person on {{at}}",
+          "declined": "Declined in person on {{at}}"
+        },
+        "EMAIL": {
+          "approved": "Approved by email on {{at}}",
+          "declined": "Declined by email on {{at}}"
+        }
       },
-      "advisorRecorded": {
-        "approved": "Recorded by advisor: approval{{via}}",
-        "declined": "Recorded by advisor: decline{{via}}"
-      },
+      "byCustomer": "{{headline}} by {{name}}",
+      "recordedBy": "recorded by {{name}}",
+      "recordedLater": "recorded on {{at}}",
+      "recordedLaterBy": "recorded on {{at}} by {{name}}",
       "autosign": "Approved – signed electronically (autosign), {{at}}"
     },
     "errors": {
@@ -2536,7 +2548,48 @@
     "reResolve": "Re-resolve identity",
     "reResolveShort": "Re-resolve"
   },
+  "customerContact": {
+    "action": "Inform customer",
+    "notInformed": "Not informed",
+    "informedAt": "Informed {{time}}",
+    "call": "Call: {{phone}}",
+    "noPhone": "No phone number",
+    "email": "Send email",
+    "emailDelay": "Email new pickup time",
+    "noEmail": "No email: address, consent or company details missing",
+    "afterCall": "After the call",
+    "reached": "Reached",
+    "notReached": "Not reached",
+    "loading": "Loading contact details …",
+    "loadError": "Contact details could not be loaded.",
+    "retry": "Try again",
+    "recorded": "Call recorded",
+    "sent": "Email is being sent",
+    "failed": "The contact could not be saved",
+    "reportDelay": "Report delay",
+    "newPickup": "New pickup time",
+    "savePickup": "Save pickup time",
+    "pickupReason": "Choose a time in the future",
+    "pickupSaved": "New pickup time saved",
+    "pickupFailed": "The pickup time could not be saved",
+    "cardMenu": "More actions for {{orderNumber}}"
+  },
   "communicationTimeline": {
+    "customerReached": {
+      "by": "Customer reached by phone (by {{actor}})",
+      "plain": "Customer reached by phone"
+    },
+    "customerNotReached": {
+      "by": "Customer not reached by phone (by {{actor}})",
+      "plain": "Customer not reached by phone"
+    },
+    "pickupDelayEmail": {
+      "QUEUED": "The new pickup time is being sent by email",
+      "SENT": "The new pickup time was sent by email",
+      "FAILED": "The new pickup time could not be sent by email",
+      "SUPPRESSED": "The new pickup time was not sent by email",
+      "default": "New pickup time by email"
+    },
     "confirmationEmail": {
       "QUEUED": "The confirmation for {{dative}} is being emailed",
       "SENT": "The confirmation for {{dative}} was emailed",
@@ -3307,6 +3360,7 @@
       "decisionRecorded": "Confirmation recorded for version {{version}}",
       "noticeRecorded": "Customer notice recorded",
       "sentWithEmail": "Version {{version}} sent; customer email is being sent",
+      "alreadySent": "Version {{version}} is already sent",
       "sent": "Version {{version}} finalized",
       "pdfDownloaded": "Estimate PDF downloaded",
       "pdfFailed": "PDF generation failed",
@@ -3996,6 +4050,8 @@
     "back": "Back",
     "validation422": "Please confirm the notices and enter your full name.",
     "submitFailed": "Your decision could not be saved. Please try again later.",
+    "noConnection": "No connection. Your answer may already have arrived. Please reload.",
+    "keptEarlier": "Your first answer stands and was not changed.",
     "loading": "Loading estimate…",
     "estimateTitle": "Estimate {{number}}",
     "version": "Version {{version}}",

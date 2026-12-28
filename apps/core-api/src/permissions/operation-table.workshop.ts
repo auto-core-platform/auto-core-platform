@@ -605,6 +605,24 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderCustomerContactController.load': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderCustomerContactController.record': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderCustomerContactController.sendEmail': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   // AUT-2650: same roles as the pickup notification (back office); TECH is refused.
   'WorkshopOrderHandoverController.handOver': op(
     'workshop.ready_email.resend',

@@ -331,6 +331,109 @@ describe('PublicEstimateApprovalPage', () => {
     expect(await screen.findByText('Dieser Link ist abgelaufen oder wurde bereits verwendet.')).toBeTruthy()
   })
 
+  describe('failed answer (AUT-3899)', () => {
+    const APPROVED = { decision: 'APPROVED' as const, decided_at: '2026-10-14T08:00:00.000Z' }
+    const NO_CONNECTION = 'Keine Verbindung. Ihre Antwort ist vielleicht schon angekommen. Bitte neu laden.'
+    const KEPT = 'Ihre erste Antwort gilt und wurde nicht geändert.'
+    const failure = (status: number, code: string | null = null) => new publicApi.PublicEstimateApprovalError(status, code, 'x')
+    const approve = () => fireEvent.click(screen.getByRole('button', { name: APPROVE_LABEL }))
+
+    it.each([
+      ['the response is lost', failure(0)],
+      ['the server answers 500', failure(500)],
+      ['the response body breaks off', new TypeError('terminated')],
+    ])('reads the link again and shows the stored decision when %s', async (_case, error) => {
+      await renderLoaded()
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(error)
+      asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+
+      tickAndName()
+      approve()
+
+      expect((await screen.findByTestId('recorded-decision')).textContent).toContain('angenommen')
+      expect(screen.queryByText(KEPT)).toBeNull()
+      expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
+    })
+
+    it('scrolls to and focuses the recovered decision, but not on a normal page load', async () => {
+      const scrollIntoView = vi.fn()
+      Element.prototype.scrollIntoView = scrollIntoView
+      asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+      render(<PublicEstimateApprovalPage token='tok-1' />)
+      await screen.findByTestId('recorded-decision')
+      expect(scrollIntoView).not.toHaveBeenCalled()
+      cleanup()
+
+      await renderLoaded()
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(0))
+      asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+      tickAndName()
+      approve()
+
+      const banner = await screen.findByTestId('recorded-decision')
+      await waitFor(() => expect(document.activeElement).toBe(banner))
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+
+    it('says the answer may have arrived when the server cannot be reached, then shows it on the next tap', async () => {
+      await renderLoaded()
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(0))
+      asMock(publicApi.fetchPublicEstimate).mockRejectedValue(failure(0))
+
+      tickAndName()
+      approve()
+      expect(await screen.findByText(NO_CONNECTION)).toBeTruthy()
+
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(410, 'ESTIMATE_APPROVAL_UNAVAILABLE'))
+      asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+      approve()
+
+      expect((await screen.findByTestId('recorded-decision')).textContent).toContain('angenommen')
+      expect(screen.queryByText(/bereits verwendet/)).toBeNull()
+    })
+
+    it('keeps the first decision and explains it when the second tap answers differently', async () => {
+      await renderLoaded()
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(410, 'ESTIMATE_APPROVAL_UNAVAILABLE'))
+      asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Ablehnen' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Ja, ablehnen' }))
+
+      expect((await screen.findByTestId('recorded-decision')).textContent).toContain('angenommen')
+      expect(screen.getByText(KEPT)).toBeTruthy()
+    })
+
+    it('keeps the form and says nothing was saved when the link holds no answer', async () => {
+      await renderLoaded()
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(0))
+
+      tickAndName()
+      approve()
+
+      expect(
+        await screen.findByText('Ihre Entscheidung konnte nicht gespeichert werden. Bitte versuchen Sie es später erneut.'),
+      ).toBeTruthy()
+      expect(screen.queryByTestId('recorded-decision')).toBeNull()
+      expect(asMock(publicApi.fetchPublicEstimate)).toHaveBeenCalledTimes(2)
+    })
+
+    it('shows the link message when the link turns out to be ended on the second read', async () => {
+      await renderLoaded()
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(0))
+      asMock(publicApi.fetchPublicEstimate).mockRejectedValue(failure(410, 'ESTIMATE_APPROVAL_EXPIRED'))
+
+      tickAndName()
+      approve()
+
+      expect(
+        await screen.findByText('Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.'),
+      ).toBeTruthy()
+      expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
+    })
+  })
+
   it('shows the recorded approval read-only, with positions and total, and no form', async () => {
     asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
       ...VIEW,
@@ -553,6 +656,29 @@ describe('PublicEstimateApprovalPage task selection (AUT-3886)', () => {
     expect(taskBox(/Bremsen/).getAttribute('aria-checked')).toBe('true')
     expect(taskBox(/Ölwechsel/).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByText(/360,00/)).toBeTruthy()
+  })
+
+  it('shows the recorded choice and its amounts after a lost response, not the local ticks', async () => {
+    asMock(publicApi.quotePublicEstimateSelection).mockResolvedValue({
+      lines: SPLIT_VIEW.lines,
+      totals: { total_net: '200.00', total_tax: '40.00', total_gross: '240.00', tax_breakdown: [] },
+    })
+    asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(new publicApi.PublicEstimateApprovalError(0, null, ''))
+    await renderSplit()
+    fireEvent.click(taskBox(/Ölwechsel/))
+    await screen.findByText(/240,00/)
+    // Someone else answered with the whole estimate.
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...SPLIT_VIEW,
+      decision: { decision: 'APPROVED', decided_at: '2026-10-11T08:00:00.000Z' },
+      declined_task_keys: [],
+    })
+    tickAndName()
+    fireEvent.click(screen.getByRole('button', { name: APPROVE_LABEL }))
+
+    await screen.findByTestId('recorded-decision')
+    expect(screen.getAllByText(/360,00/).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/240,00/)).toBeNull()
   })
 
   it('keeps the form when work on a declined task has started', async () => {

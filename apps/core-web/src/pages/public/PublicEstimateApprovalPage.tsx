@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -32,6 +32,7 @@ import {
   useEstimateSelection,
   type EstimateSelectionState,
 } from './PublicEstimateSelection'
+import { DecisionOutcomeUnknownError, mayHaveArrived, recoverFailedDecision } from './public-estimate-recovery'
 
 const MAX_NAME_LENGTH = 120
 const MIN_NAME_LENGTH = 2
@@ -51,24 +52,15 @@ function errorMessageForStatus(status: number): string {
     defaultValue: loadErrorFallback(),
   })
 }
-/** After these statuses the link can no longer be used, so the page shows only the message. */
-const TERMINAL_STATUSES = new Set([404, 409, 410])
 
-/** Work on a declined task has started: the customer can tick it again, so the form stays. */
-function isTerminalError(error: unknown): error is PublicEstimateApprovalError {
-  return (
-    error instanceof PublicEstimateApprovalError &&
-    error.code !== 'ESTIMATE_TASK_ALREADY_STARTED' &&
-    TERMINAL_STATUSES.has(error.status)
-  )
-}
-
-/** Kept as the failed call, not as text, so the message follows a language switch. A refusal of the chosen tasks says so; anything else keeps the text for its status. */
+/** Kept as the failed call, not as text, so the message follows a language switch. A refusal of the chosen tasks says so. */
 function submitErrorMessage(error: unknown): string {
-  if (!(error instanceof PublicEstimateApprovalError)) return i18n.t('workshop:publicEstimateApproval.submitFailed')
+  if (error instanceof DecisionOutcomeUnknownError) return i18n.t('workshop:publicEstimateApproval.noConnection')
+  if (!(error instanceof PublicEstimateApprovalError) || mayHaveArrived(error)) {
+    return i18n.t('workshop:publicEstimateApproval.submitFailed')
+  }
   if (/^ESTIMATE_(TASK|SELECTION)_/.test(error.code ?? '')) return errorMessageForError(error)
-  if (error.status === 422) return i18n.t('workshop:publicEstimateApproval.validation422')
-  return errorMessageForStatus(error.status)
+  return error.status === 422 ? i18n.t('workshop:publicEstimateApproval.validation422') : errorMessageForStatus(error.status)
 }
 
 const formatMoney = (value: string) => formatCurrency(Number(value))
@@ -206,17 +198,39 @@ function EstimateSummary({ token, view, selection }: { token: string; view: Publ
   )
 }
 
-/** The answer this link already recorded. The estimate below stays readable; no form follows. */
-function RecordedDecision({ decision }: { decision: PublicEstimateDecisionResult }) {
+/** Brings a result that replaced the form into view; the customer tapped at the bottom of the page. */
+function useRevealWhen(reveal: boolean) {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!reveal) return
+    ref.current?.scrollIntoView?.({ block: 'start' })
+    ref.current?.focus({ preventScroll: true })
+  }, [reveal])
+  return ref
+}
+
+/**
+ * The answer this link already recorded. The estimate below stays readable; no form follows.
+ * `keptEarlier` is only set when the answer was found after a failed decision.
+ */
+function RecordedDecision({ decision, keptEarlier }: { decision: PublicEstimateDecisionResult; keptEarlier?: boolean }) {
   const { t, i18n: instance } = useTranslation('workshop')
   const date = formatDateTimeInLanguage(decision.decided_at, instance.language)
+  const ref = useRevealWhen(keptEarlier !== undefined)
   return (
-    <section className='rounded-md border bg-slate-50 p-3 text-sm' role='status' data-testid='recorded-decision'>
+    <section
+      ref={ref}
+      tabIndex={-1}
+      className='scroll-mt-4 rounded-md border bg-slate-50 p-3 text-sm'
+      role='status'
+      data-testid='recorded-decision'
+    >
       <p className='font-medium'>
         {decision.decision === 'APPROVED'
           ? t('publicEstimateApproval.decidedApproved', { date })
           : t('publicEstimateApproval.decidedDeclined', { date })}
       </p>
+      {keptEarlier && <p>{t('publicEstimateApproval.keptEarlier')}</p>}
     </section>
   )
 }
@@ -270,9 +284,11 @@ interface DecisionFormProps {
   selection: EstimateSelectionState
   onDecided: (result: PublicEstimateDecisionResult) => void
   onTerminalError: (error: unknown) => void
+  /** A failed call turned out to have an answer on record; `attempted` is what was just tapped. */
+  onRecorded: (view: PublicEstimateView, attempted: 'APPROVE' | 'DECLINE') => void
 }
 
-function DecisionForm({ token, view, selection, onDecided, onTerminalError }: DecisionFormProps) {
+function DecisionForm({ token, view, selection, onDecided, onTerminalError, onRecorded }: DecisionFormProps) {
   const { t, i18n: instance } = useTranslation('workshop')
   const [legalAccepted, setLegalAccepted] = useState(false)
   const [b2cAccepted, setB2cAccepted] = useState(false)
@@ -311,12 +327,11 @@ function DecisionForm({ token, view, selection, onDecided, onTerminalError }: De
       )
       onDecided(result)
     } catch (submitError: unknown) {
-      if (isTerminalError(submitError)) {
-        onTerminalError(submitError)
-        return
-      }
+      const outcome = await recoverFailedDecision(token, submitError)
+      if (outcome.kind === 'recorded') return onRecorded(outcome.view, decision)
+      if (outcome.kind === 'terminal') return onTerminalError(outcome.error)
       setConfirmingDecline(false)
-      setError({ cause: submitError })
+      setError({ cause: outcome.error })
     } finally {
       setSubmitting(false)
     }
@@ -398,18 +413,22 @@ function DecisionForm({ token, view, selection, onDecided, onTerminalError }: De
 function EstimateBody({
   token,
   view,
+  keptEarlier,
   onDecided,
   onTerminalError,
+  onRecorded,
 }: {
   token: string
   view: PublicEstimateView
+  keptEarlier?: boolean
+  onRecorded: DecisionFormProps['onRecorded']
   onDecided: (result: PublicEstimateDecisionResult, decidedView: PublicEstimateView, declined: string[]) => void
   onTerminalError: (error: unknown) => void
 }) {
   const selection = useEstimateSelection(token, view, describeError)
   return (
     <>
-      {view.decision && <RecordedDecision decision={view.decision} />}
+      {view.decision && <RecordedDecision decision={view.decision} keptEarlier={keptEarlier} />}
       {view.decision?.decision === 'APPROVED' && <EstimateApprovedNextSteps token={token} view={view} />}
       <EstimateSummary token={token} view={view} selection={selection} />
       {!view.decision && (
@@ -426,6 +445,7 @@ function EstimateBody({
             )
           }
           onTerminalError={onTerminalError}
+          onRecorded={onRecorded}
         />
       )}
     </>
@@ -435,7 +455,7 @@ function EstimateBody({
 type PageState =
   | { kind: 'loading' }
   | { kind: 'error'; error: unknown }
-  | { kind: 'view'; view: PublicEstimateView }
+  | { kind: 'view'; view: PublicEstimateView; keptEarlier?: boolean }
   | { kind: 'decided'; result: PublicEstimateDecisionResult; view: PublicEstimateView; declined: string[] }
 
 export interface PublicEstimateApprovalPageProps {
@@ -467,9 +487,15 @@ function useEstimatePageState(token: string, errorLanguage: UiLanguage | undefin
   return [state, setState] as const
 }
 
+/** The recorded answer wins; says so when it differs from what was just tapped. */
+function recordedState(view: PublicEstimateView, attempted: 'APPROVE' | 'DECLINE'): PageState {
+  const tapped = attempted === 'APPROVE' ? 'APPROVED' : 'DECLINED'
+  return { kind: 'view', view, keptEarlier: view.decision?.decision !== tapped }
+}
+
 /**
  * Public approval page for a sent Kostenvoranschlag. It renders outside AuthProvider and the app shell and
- * has no link into the app. The token is read once per mount, and the page never refetches after a decision.
+ * has no link into the app. The token is read once per mount, and the page refetches only after a failed decision.
  */
 export function PublicEstimateApprovalPage({ token, errorLanguage }: PublicEstimateApprovalPageProps) {
   const { t, i18n: instance } = useTranslation('workshop')
@@ -526,11 +552,15 @@ export function PublicEstimateApprovalPage({ token, errorLanguage }: PublicEstim
               <p className='text-sm text-slate-500'>{t('publicEstimateApproval.version', { version: state.view.document.version })}</p>
             </CardHeader>
             <CardContent className='space-y-5'>
+              {/* Remounted once an answer is on record, so the ticks and amounts come from the server again. */}
               <EstimateBody
+                key={state.view.decision ? 'recorded' : 'open'}
                 token={token}
                 view={state.view}
+                keptEarlier={state.keptEarlier}
                 onDecided={(result, view, declined) => setState({ kind: 'decided', result, view, declined })}
                 onTerminalError={(error) => setState({ kind: 'error', error })}
+                onRecorded={(view, attempted) => setState(recordedState(view, attempted))}
               />
             </CardContent>
           </Card>
