@@ -7959,6 +7959,9 @@ model WorkshopOrder {
   /// AUT-3636: when `odometer` was last read; set by a DB trigger on every write path, never by the app.
   odometer_recorded_at            DateTime?
   fuel_level                      Int? // 0-100
+  /// AUT-3912: ticked "not readable" at intake (dead battery); only meaningful while the value is null.
+  odometer_unreadable             Boolean              @default(false)
+  fuel_level_unreadable           Boolean              @default(false)
   reported_issue                  String?
   /// AUT-1938: null = nobody set a priority (no badge).
   priority                        WorkshopOrderPriority?
@@ -8149,6 +8152,7 @@ model WorkshopEstimateVersion {
   signature_requests     SignatureRequest[]
   overruns               WorkshopEstimateOverrun[]
   follow_up_entries      FollowUpEntry[]
+  customer_questions     StaffTask[]
   createdAt              DateTime                             @default(now())
   updatedAt              DateTime                             @updatedAt
 
@@ -8247,6 +8251,13 @@ enum EstimateApprovalDecision {
   DECLINED
 }
 
+/// AUT-3887: the optional reason a customer gives when declining on the approval link.
+enum EstimateDeclineReason {
+  TOO_EXPENSIVE
+  LATER
+  ELSEWHERE
+}
+
 // Evidence for one decision on a sent estimate version (ADR-0025 §7). The API never deletes a row and only ever
 // sets the revoked_* columns once (AUT-3892), so a changed decision stays visible. One decision that is not revoked
 // per version, enforced by the partial index wea_tenant_version_active_uq (migration only).
@@ -8282,6 +8293,9 @@ model WorkshopEstimateApproval {
   amount_quoted_gross              Decimal?                       @db.Decimal(10, 2)
   customer_reaction                EstimateCustomerReaction?
   note                             String?                        @db.VarChar(500)
+  /// AUT-3887: why the customer declined on the link; both optional, the comment is customer free text.
+  decline_reason                   EstimateDeclineReason?
+  decline_comment                  String?                        @db.VarChar(500)
   signature_request_id             String?
   signature_request                SignatureRequest?              @relation(fields: [tenant_id, signature_request_id], references: [tenant_id, id], onDelete: Restrict, map: "wea_signature_request_fkey")
   recorded_by_user_id              String?
@@ -9650,6 +9664,9 @@ model WorkshopCheckIn {
   /// AUT-1815: null until the Annahme records it; completing requires both.
   odometer                Int?
   fuel_level              Int?
+  /// AUT-3912: the value was not readable, so the Annahme completes without it.
+  odometer_unreadable     Boolean               @default(false)
+  fuel_level_unreadable   Boolean               @default(false)
   snapshot_json           Json?
   content_sha256          String?               @db.Char(64)
   completed_at            DateTime?
@@ -12377,6 +12394,9 @@ model StaffTask {
   invoice_id             String?
   sales_order_id         String?
   vehicle_sale_id        String?
+  /// AUT-3887: set when the task is a question a customer asked on the approval link of this estimate version.
+  workshop_estimate_version_id String?
+  workshop_estimate_version    WorkshopEstimateVersion? @relation(fields: [tenant_id, workshop_estimate_version_id], references: [tenant_id, id], onDelete: Cascade, map: "staff_tasks_estimate_version_fkey")
   result                 StaffTaskResult?
   call_attempts          Int               @default(0)
   last_attempt_at        DateTime?
@@ -12390,6 +12410,7 @@ model StaffTask {
   @@index([tenant_id, status, assignee_member_id])
   @@index([tenant_id, status, assignee_role, site_id])
   @@index([tenant_id, customer_id, status])
+  @@index([tenant_id, workshop_estimate_version_id], map: "staff_tasks_estimate_version_idx")
   @@map("staff_tasks")
 }
 

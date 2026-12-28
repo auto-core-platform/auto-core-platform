@@ -1665,7 +1665,10 @@
         "loadFailed": "Verlauf nicht geladen",
         "retry": "Erneut laden",
         "unknown": "Unbekannt"
-      }
+      },
+      "missingOdometer": "Kilometer fehlen",
+      "missingFuel": "Tankfüllung fehlt",
+      "addLater": "Nachtragen"
     },
     "times": {
       "edit": "Zeit ändern",
@@ -3368,6 +3371,7 @@
       "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",
       "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
     },
+    "declineReason": "Ablehnungsgrund: {{reason}}",
     "changeDecision": "Entscheidung ändern"
   },
   "invoiceOverrun": {
@@ -3412,6 +3416,13 @@
     "estimateAction": "KVA öffnen",
     "partsMissing_one": "Wartet auf {{count}} Teil",
     "partsMissing_other": "Wartet auf {{count}} Teile",
+    "openFinding_one": "{{count}} Befund offen",
+    "openFinding_other": "{{count}} Befunde offen",
+    "waitingForCustomer": "Wartet auf Kunde",
+    "partsToPick_one": "{{count}} Teil kommissionieren",
+    "partsToPick_other": "{{count}} Teile kommissionieren",
+    "partsOpen_one": "{{count}} Teil offen",
+    "partsOpen_other": "{{count}} Teile offen",
     "readyForBilling": "Alle Aufgaben erledigt",
     "readyForBillingAction": "Zum Abrechnen",
     "workRunning": "In Arbeit: {{done}} von {{total}} Aufgaben erledigt",
@@ -3600,7 +3611,11 @@
     "retryCreate": "Erneut versuchen",
     "errors": {
       "fuelLevel": "Tankfüllung: ganze Zahl 0–100 %"
-    }
+    },
+    "unreadable": "Nicht ablesbar",
+    "unreadableOdometer": "Kilometerstand nicht ablesbar",
+    "unreadableFuel": "Tankfüllung nicht ablesbar",
+    "odometerZero": "0 km – stimmt das?"
   },
   "registrationIntake": {
     "frontLabel": "Vorderseite (Pflicht)",
@@ -3778,7 +3793,8 @@
       "damageType": "Schadenart",
       "damageNote": "Notiz zum Schaden",
       "exteriorNotes": "Außen",
-      "interiorNotes": "Innen"
+      "interiorNotes": "Innen",
+      "unreadable": "nicht ablesbar"
     },
     "tyreSeason": {
       "SUMMER": "Sommer",
@@ -4002,7 +4018,9 @@
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.",
         "ESTIMATE_ORDER_CLOSED": "Dieser Kostenvoranschlag ist nicht mehr gültig. Bitte wenden Sie sich an die Werkstatt.",
-        "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail."
+        "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail.",
+        "ESTIMATE_QUESTION_EMPTY": "Bitte schreiben Sie Ihre Frage.",
+        "ESTIMATE_QUESTION_LIMIT_REACHED": "Schon viele Fragen gestellt. Bitte rufen Sie die Werkstatt an."
       }
     },
     "workshop": "Werkstatt",
@@ -4046,6 +4064,21 @@
     "uid": "UID {{vatId}}",
     "decidedApproved": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr angenommen.",
     "decidedDeclined": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr abgelehnt.",
+    "callWorkshop": "Werkstatt anrufen: {{phone}}",
+    "question": {
+      "open": "Frage stellen",
+      "label": "Ihre Frage *",
+      "send": "Frage senden",
+      "missing": "Bitte schreiben Sie Ihre Frage.",
+      "sent": "Frage gesendet. Die Werkstatt meldet sich."
+    },
+    "declineReason": {
+      "label": "Grund (freiwillig)",
+      "comment": "Anmerkung (freiwillig)",
+      "TOO_EXPENSIVE": "Zu teuer",
+      "LATER": "Später",
+      "ELSEWHERE": "Anderswo"
+    },
     "lineDiscountPercent": "Rabatt {{percent}} % −{{amount}}",
     "lineDiscountAmount": "Rabatt −{{amount}}"
   },
@@ -4542,7 +4575,8 @@
     "openCustomer": "Kunde öffnen",
     "zeroTotal": "Rechnung über € 0,00 ausstellen",
     "zeroTotalMissing": "Erst € 0,00 bestätigen",
-    "loanerOut": "Ersatzwagen noch draußen. Jetzt trotzdem verrechnen?"
+    "loanerOut": "Ersatzwagen noch draußen. Jetzt trotzdem verrechnen?",
+    "readingsMissing": "{{values}}. Vorher nachtragen?"
   },
   "dashboard": {
     "addWidget": "Widget hinzufügen",

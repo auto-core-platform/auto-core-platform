@@ -4,6 +4,7 @@ import {
   EstimateApprovalChannel,
   EstimateApprovalDecision,
   EstimateCustomerReaction,
+  EstimateDeclineReason,
   EstimateNotificationChannel,
   WorkshopEstimateStatus,
   WorkshopLineItemType,
@@ -128,6 +129,29 @@ export class WorkshopEstimateApprovalDto {
       'Name the customer entered on the link, the signature or at the counter.',
   })
   customer_name!: string | null;
+
+  @ApiProperty({
+    enum: EstimateDeclineReason,
+    enumName: 'EstimateDeclineReason',
+    nullable: true,
+    description: 'Why the customer declined on the link, if they said so.',
+  })
+  decline_reason!: EstimateDeclineReason | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  decline_comment!: string | null;
+}
+
+/** A question the customer asked on the approval link; its text is also the advisor's task (AUT-3887). */
+export class WorkshopEstimateCustomerQuestionDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  text!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  asked_at!: string;
 }
 
 /** A decision that staff withdrew (AUT-3892). It stays in the history of the version. */
@@ -223,6 +247,9 @@ export class WorkshopEstimateVersionSummaryDto {
 
   @ApiProperty({ type: WorkshopEstimateApprovalDto, nullable: true })
   approval!: WorkshopEstimateApprovalDto | null;
+
+  @ApiProperty({ type: [WorkshopEstimateCustomerQuestionDto] })
+  customer_questions!: WorkshopEstimateCustomerQuestionDto[];
 
   @ApiProperty({
     type: [WorkshopEstimateRevokedApprovalDto],

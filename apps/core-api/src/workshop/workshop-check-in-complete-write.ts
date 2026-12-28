@@ -13,12 +13,18 @@ import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
 
 export type FrozenCheckInRow = Prisma.WorkshopCheckInGetPayload<object>;
 
-/** The Annahme records km and fuel; a draft without them cannot be frozen into signed evidence. */
+/**
+ * The Annahme records km and fuel, or that they are not readable (AUT-3912); a draft with neither cannot be frozen
+ * into signed evidence.
+ */
 export function requireCheckInVehicleValues(row: FrozenCheckInRow): {
-  odometer: number;
-  fuel_level: number;
+  odometer: number | null;
+  fuel_level: number | null;
 } {
-  if (row.odometer === null || row.fuel_level === null) {
+  if (
+    (row.odometer === null && !row.odometer_unreadable) ||
+    (row.fuel_level === null && !row.fuel_level_unreadable)
+  ) {
     throw new UnprocessableEntityException({
       code: CHECK_IN_ERROR_CODES.CHECK_IN_VEHICLE_VALUES_REQUIRED,
       message: 'Odometer and fuel level are required to complete check-in.',
@@ -210,8 +216,14 @@ export async function applySignedVehicleValues(
   const { odometer, fuel_level } = requireCheckInVehicleValues(params.signed);
   await tx.workshopOrder.updateMany({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-    data: { odometer, fuel_level },
+    data: {
+      odometer,
+      fuel_level,
+      odometer_unreadable: odometer === null,
+      fuel_level_unreadable: fuel_level === null,
+    },
   });
+  if (odometer === null) return;
   await tx.vehicle.updateMany({
     where: {
       id: vehicleId,

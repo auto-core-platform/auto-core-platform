@@ -96,4 +96,74 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
     await expect(page.getByTestId('order-check-in-open')).toHaveCount(0)
     await testInfo.attach('aut-1952-order-check-in-done-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  test('WHEN km and fuel are not readable THEN intake and signature pass without a number (phone)', async ({ page }, testInfo) => {
+    test.setTimeout(60_000)
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 800 })
+    await mockWorkshop(page)
+    // Completing the Annahme needs the check-in rights on top of the intake rights.
+    await page.addInitScript((permissions) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(permissions)), [...PERMISSIONS, 'workshop.check_in.edit', 'workshop.check_in.complete'])
+    const created: Record<string, unknown>[] = []
+    let completed = false
+    const checkIn = {
+      id: '52000000-0000-4000-8000-000000003912', workshop_order_id: ORDER_ID, status: 'DRAFT', revision: 1,
+      condition_json: { schema_version: 1, tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
+      damage_markers_json: [], items_left: '', key_count: 1, warning_lights: [],
+      odometer: null, fuel_level: null, odometer_unreadable: true, fuel_level_unreadable: true,
+      inspection_id: null, content_sha256: null, completed_at: null, pdf_sha256: null,
+      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    }
+    const order = (path: string) => AutoCorePage.apiRouteMatcher(`/api/workshop/orders${path}`)
+    await page.route(order(''), (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      created.push(route.request().postDataJSON() as Record<string, unknown>)
+      return route.fallback()
+    })
+    await page.route(order(`/${ORDER_ID}/check-in`), (route) => route.fulfill(json(checkIn, route.request().method() === 'POST' ? 201 : 200)))
+    await page.route(order(`/${ORDER_ID}/check-in/media`), (route) =>
+      route.fulfill(json(route.request().method() === 'POST' ? { id: 'media-signature', purpose: 'CHECK_IN_SIGNATURE', preview_url: null } : { data: [] })),
+    )
+    await page.route(order(`/${ORDER_ID}/check-in/complete`), (route) => {
+      completed = true
+      return route.fulfill(json({ ...checkIn, status: 'COMPLETED' }))
+    })
+
+    await page.goto('/workshop/intake')
+    await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('Golf')
+    await page.getByRole('button', { name: 'Annehmen', exact: true }).first().click()
+    const submit = page.getByRole('dialog').getByRole('button', { name: DE_WORKSHOP.orderIntake.createOrder, exact: true })
+    await expect(submit).toBeDisabled()
+    await page.getByRole('checkbox', { name: DE_WORKSHOP.orderIntake.unreadableOdometer }).check()
+    await page.getByRole('checkbox', { name: DE_WORKSHOP.orderIntake.unreadableFuel }).check()
+    await submit.click()
+
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
+    expect(created).toHaveLength(1)
+    expect(created[0]).toMatchObject({ odometerUnreadable: true, fuelLevelUnreadable: true })
+    expect(created[0]).not.toHaveProperty('odometer')
+    // The "order created" toast sits over the footer; it stays while the pointer rests on it.
+    await page.mouse.move(0, 0)
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+    await expect(page.getByRole('checkbox', { name: DE_WORKSHOP.orderIntake.unreadableOdometer })).toBeChecked()
+    await page.getByTestId('check-in-next').click()
+    await page.getByTestId('check-in-next').click()
+    await expect(page.getByTestId('check-in-step-review').getByText(DE_WORKSHOP.checkIn.fields.unreadable, { exact: true })).toHaveCount(2)
+
+    await page.getByTestId('check-in-signed-by-name').fill('Max Muster')
+    await page.getByRole('checkbox', { name: DE_WORKSHOP.checkIn.review.signatureAcknowledgementAria }).check()
+    const canvas = page.getByTestId('check-in-signature-canvas')
+    await canvas.scrollIntoViewIfNeeded()
+    const box = (await canvas.boundingBox())!
+    await page.mouse.move(box.x + 20, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width - 20, box.y + box.height / 3, { steps: 12 })
+    await page.mouse.up()
+    await page.getByTestId('check-in-step-review').scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-3912-check-in-not-readable-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    await page.getByTestId('check-in-complete').click()
+
+    await expect.poll(() => completed).toBe(true)
+    expect(errors).toEqual([])
+  })
 })

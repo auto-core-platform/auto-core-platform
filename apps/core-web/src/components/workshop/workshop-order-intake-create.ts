@@ -25,6 +25,9 @@ export type CreateOrderPayload = {
   vehicleId: string
   odometer?: number
   fuelLevel?: number
+  /** AUT-3912 */
+  odometerUnreadable?: boolean
+  fuelLevelUnreadable?: boolean
   /** Only set for a planned order (future appointment, AUT-2836). */
   status?: 'SCHEDULED'
   reportedIssue?: string

@@ -9,15 +9,18 @@ export function PartSupplyProvider({
   kind,
   orderId,
   promisedAt = null,
+  revision,
   children,
 }: {
   kind: PartSupplyKind
   orderId: string
   /** When the car is promised to the customer; sales orders have no such date. */
   promisedAt?: string | null
+  /** Changes with the open part lines of the order, so that what is missing is read again. */
+  revision?: string
   children: ReactNode
 }) {
-  const { data, isError, refetch } = usePartSupply(kind, orderId)
+  const { data, isError, isPlaceholderData, refetch } = usePartSupply(kind, orderId, revision)
   // The texts are workshop texts; the sales order page does not load that namespace itself.
   useEffect(() => {
     void ensureNamespaceLoaded('workshop')
@@ -25,10 +28,11 @@ export function PartSupplyProvider({
   const value = useMemo(
     () => ({
       lines: new Map((data?.lines ?? []).map((line) => [line.lineId, markAfterPromised(line, promisedAt)])),
+      missingLineIds: data && !isError && !isPlaceholderData ? new Set(data.missingLineIds) : null,
       isError,
       retry: () => void refetch(),
     }),
-    [data, promisedAt, isError, refetch],
+    [data, promisedAt, isError, isPlaceholderData, refetch],
   )
   return <PartSupplyContext.Provider value={value}>{children}</PartSupplyContext.Provider>
 }

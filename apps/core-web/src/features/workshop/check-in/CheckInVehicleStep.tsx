@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { UnreadableCheckbox } from '@/components/workshop/UnreadableCheckbox'
 import { CheckInOdometerField } from './CheckInOdometerField'
 import { WorkshopCheckInInspectionChecklist } from './WorkshopCheckInInspectionChecklist'
 import type { CheckInDraftSnapshot } from './check-in-draft'
@@ -68,6 +69,12 @@ export function CheckInVehicleStep({
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <CheckInOdometerField
+            // A fresh field drops half-typed text when "not readable" changes.
+            key={String(draft.odometer_unreadable)}
+            unreadable={draft.odometer_unreadable === true}
+            onUnreadableChange={(checked) =>
+              onPatch({ odometer_unreadable: checked, ...(checked ? { odometer: null } : {}) })
+            }
             orderId={orderId}
             vehicleId={vehicleId}
             value={draft.odometer}
@@ -84,12 +91,20 @@ export function CheckInVehicleStep({
               min={0}
               max={100}
               className="min-h-11"
-              disabled={readOnly}
+              disabled={readOnly || draft.fuel_level_unreadable}
               value={draft.fuel_level ?? ''}
               onChange={(event) => {
                 const value = parseOptionalInt(event.target.value)
                 onPatch({ fuel_level: value === null ? null : Math.min(100, Math.max(0, value)) })
               }}
+            />
+            <UnreadableCheckbox
+              name="fuel"
+              disabled={readOnly}
+              checked={draft.fuel_level_unreadable === true}
+              onChange={(checked) =>
+                onPatch({ fuel_level_unreadable: checked, ...(checked ? { fuel_level: null } : {}) })
+              }
             />
           </div>
         </div>

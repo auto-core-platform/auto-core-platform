@@ -31,6 +31,7 @@ function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListR
     requested_by_customer: true,
     follow_up_call_block_reason: null,
     follow_up: null,
+    customer_questions: [],
     ...overrides,
   }
 }

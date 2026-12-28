@@ -267,6 +267,35 @@ describe('WorkshopOrderIntakeDialog', () => {
     await waitFor(() => expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ odometer: 12000 })))
   })
 
+  it('creates an order without km and fuel when both are ticked "nicht ablesbar" (AUT-3912)', async () => {
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fireEvent.click(screen.getByRole('checkbox', { name: oi.unreadableOdometer }))
+    fireEvent.click(screen.getByRole('checkbox', { name: oi.unreadableFuel }))
+    expect(document.getElementById('order-intake-odometer')).toBeDisabled()
+    expect(document.getElementById('order-intake-fuel')).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    await waitFor(() => expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ odometerUnreadable: true, fuelLevelUnreadable: true })))
+    expect(createOrder.mock.calls[0][0]).not.toHaveProperty('odometer')
+    expect(createOrder.mock.calls[0][0]).not.toHaveProperty('fuelLevel')
+  })
+
+  it('asks for a confirmation before sending 0 km (AUT-3912)', async () => {
+    const createOrder = vi.fn().mockResolvedValue({ id: 'o-1' })
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    fireEvent.change(screen.getByLabelText(oi.odometerPlaceholder), { target: { value: '0' } })
+    expect(screen.getByText(oi.odometerZero)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: oi.confirmSubmit }))
+    expect(createOrder).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    await waitFor(() => expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ odometer: 0 })))
+  })
+
   it('rejects invalid text and shows no history or warning without a previous reading (AUT-1960)', () => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))

@@ -21,6 +21,7 @@ type ListContactClient = {
     Prisma.TransactionClient['workshopEstimateVersion'],
     'findMany'
   >;
+  staffTask: Pick<Prisma.TransactionClient['staffTask'], 'findMany'>;
 };
 
 /**
@@ -42,38 +43,49 @@ export async function attachEstimateListContact(
       rows.flatMap((row) => (row.customer_id ? [row.customer_id] : [])),
     ),
   ];
-  const [customers, entries, stateByCustomer, requested] = await Promise.all([
-    customerIds.length === 0
-      ? Promise.resolve([])
-      : db.customer.findMany({
-          where: { tenant_id: tenantId, id: { in: customerIds } },
-          select: { id: true, phone: true },
-        }),
-    db.followUpEntry.findMany({
-      where: {
-        tenant_id: tenantId,
-        is_current: true,
-        workshop_estimate_version_id: {
-          in: rows.map((row) => row.version_id),
+  const [customers, entries, stateByCustomer, requested, questions] =
+    await Promise.all([
+      customerIds.length === 0
+        ? Promise.resolve([])
+        : db.customer.findMany({
+            where: { tenant_id: tenantId, id: { in: customerIds } },
+            select: { id: true, phone: true },
+          }),
+      db.followUpEntry.findMany({
+        where: {
+          tenant_id: tenantId,
+          is_current: true,
+          workshop_estimate_version_id: {
+            in: rows.map((row) => row.version_id),
+          },
         },
-      },
-      select: {
-        ...followUpEntrySelect,
-        workshop_estimate_version_id: true,
-      },
-    }),
-    consent.loadPhoneContactStateByCustomerIds(tenantId, customerIds, siteId),
-    db.workshopEstimateVersion.findMany({
-      where: {
-        tenant_id: tenantId,
-        id: { in: rows.map((row) => row.version_id) },
-      },
-      select: {
-        id: true,
-        estimate: { select: { requested_by_customer: true } },
-      },
-    }),
-  ]);
+        select: {
+          ...followUpEntrySelect,
+          workshop_estimate_version_id: true,
+        },
+      }),
+      consent.loadPhoneContactStateByCustomerIds(tenantId, customerIds, siteId),
+      db.workshopEstimateVersion.findMany({
+        where: {
+          tenant_id: tenantId,
+          id: { in: rows.map((row) => row.version_id) },
+        },
+        select: {
+          id: true,
+          estimate: { select: { requested_by_customer: true } },
+        },
+      }),
+      db.staffTask.findMany({
+        where: {
+          tenant_id: tenantId,
+          workshop_estimate_version_id: {
+            in: rows.map((row) => row.version_id),
+          },
+        },
+        orderBy: { created_at: 'asc' },
+        select: { workshop_estimate_version_id: true, text: true },
+      }),
+    ]);
   const phoneByCustomer = new Map(customers.map((c) => [c.id, c.phone]));
   const requestedByVersion = new Map(
     requested.map((v) => [v.id, v.estimate.requested_by_customer]),
@@ -97,6 +109,9 @@ export async function attachEstimateListContact(
       customer_phone: phone || null,
       ...call,
       follow_up: entry ? toFollowUpEntryResponse(entry) : null,
+      customer_questions: questions
+        .filter((q) => q.workshop_estimate_version_id === row.version_id)
+        .map((q) => q.text),
     };
   });
 }

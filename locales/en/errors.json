@@ -444,6 +444,8 @@
     "ESTIMATE_PDF_NOT_SENT": "Only a sent estimate version has a PDF.",
     "ESTIMATE_PDF_NOT_STORED": "The estimate PDF could not be stored. Please try again.",
     "ESTIMATE_PREVIEW_NOT_DRAFT": "Only a draft has a preview. The sent version has a PDF.",
+    "ESTIMATE_QUESTION_EMPTY": "Please write your question.",
+    "ESTIMATE_QUESTION_LIMIT_REACHED": "Many questions were already asked about this estimate. Please call the workshop.",
     "ESTIMATE_REACTION_MISMATCH": "The customer reaction does not match the selected decision.",
     "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
     "ESTIMATE_SEND_CHANNEL_CONFLICT": "A signature send cannot also email the approval link. Choose one.",

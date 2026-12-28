@@ -18349,6 +18349,87 @@
         ]
       }
     },
+    "/api/public/estimate-approvals/{token}/contact": {
+      "get": {
+        "description": "Also answers for expired, used and replaced links, so that the customer can still call.",
+        "operationId": "PublicEstimateApprovalController_contact",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The phone number, or null."
+          },
+          "404": {
+            "description": "The link is not valid."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Read the phone number of the workshop behind an approval link",
+        "tags": [
+          "public-estimate-approvals"
+        ]
+      }
+    },
+    "/api/public/estimate-approvals/{token}/questions": {
+      "post": {
+        "description": "The estimate keeps its status and the link stays usable. The advisor gets a task with the question.",
+        "operationId": "PublicEstimateApprovalController_ask",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicEstimateQuestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The question was received."
+          },
+          "404": {
+            "description": "The link is not valid."
+          },
+          "409": {
+            "description": "The estimate can no longer be decided."
+          },
+          "410": {
+            "description": "The link has expired or was used."
+          },
+          "422": {
+            "description": "The question is empty."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Ask the workshop a question about a sent estimate",
+        "tags": [
+          "public-estimate-approvals"
+        ]
+      }
+    },
     "/api/public/estimate-approvals/{token}/tyre-photos/{position}": {
       "get": {
         "description": "Validates the approval token and redirects to a short-lived signed read URL for the frozen wheel photo.",
@@ -79926,10 +80007,30 @@
             "items": {
               "$ref": "#/components/schemas/PartSupplyLineDto"
             }
+          },
+          "missingLineIds": {
+            "description": "Open part lines that free stock of the site cannot cover (requested or on order); empty for sales orders.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
-          "lines"
+          "lines",
+          "missingLineIds"
+        ]
+      },
+      "PublicEstimateQuestionDto": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 400
+          }
+        },
+        "required": [
+          "question"
         ]
       },
       "PublicEstimateDecision": {
@@ -79938,6 +80039,15 @@
           "APPROVE",
           "DECLINE"
         ]
+      },
+      "EstimateDeclineReason": {
+        "type": "string",
+        "enum": [
+          "TOO_EXPENSIVE",
+          "LATER",
+          "ELSEWHERE"
+        ],
+        "description": "Optional reason, only kept with DECLINE."
       },
       "PublicEstimateDecisionDto": {
         "type": "object",
@@ -79960,6 +80070,19 @@
           "b2c_declaration_accepted": {
             "type": "boolean",
             "description": "The customer has accepted the B2C non-binding declaration (KSchG § 5 Abs 2). Must be true to approve."
+          },
+          "decline_reason": {
+            "description": "Optional reason, only kept with DECLINE.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EstimateDeclineReason"
+              }
+            ]
+          },
+          "decline_comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional free text, only kept with DECLINE."
           },
           "legal_language": {
             "type": "string",
@@ -84079,6 +84202,14 @@
           "fuelLevel": {
             "type": "number"
           },
+          "odometerUnreadable": {
+            "type": "boolean",
+            "description": "The odometer cannot be read; no number is then required."
+          },
+          "fuelLevelUnreadable": {
+            "type": "boolean",
+            "description": "The fuel level cannot be read; no number is then required."
+          },
           "appointmentTypeId": {
             "type": "string",
             "format": "uuid",
@@ -84143,6 +84274,7 @@
               "WAITING_PARTS",
               "WAITING_CUSTOMER",
               "PARTS_MISSING",
+              "PARTS_TO_PICK",
               "READY_FOR_BILLING",
               "PICKUP_OVERDUE",
               "NO_MECHANIC",
@@ -84702,6 +84834,11 @@
               "DONE"
             ]
           },
+          "status_changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the task got its current status."
+          },
           "mechanic_notes": {
             "type": "string",
             "nullable": true
@@ -85216,6 +85353,12 @@
           "fuel_level": {
             "type": "number",
             "nullable": true
+          },
+          "odometer_unreadable": {
+            "type": "boolean"
+          },
+          "fuel_level_unreadable": {
+            "type": "boolean"
           },
           "reported_issue": {
             "type": "string",
@@ -88535,6 +88678,19 @@
             "type": "string",
             "nullable": true,
             "description": "Name the customer entered on the link, the signature or at the counter."
+          },
+          "decline_reason": {
+            "nullable": true,
+            "description": "Why the customer declined on the link, if they said so.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EstimateDeclineReason"
+              }
+            ]
+          },
+          "decline_comment": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -88548,7 +88704,29 @@
           "recorded_by_user_id",
           "recorded_by_name",
           "recorded_at",
-          "customer_name"
+          "customer_name",
+          "decline_reason",
+          "decline_comment"
+        ]
+      },
+      "WorkshopEstimateCustomerQuestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "asked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "asked_at"
         ]
       },
       "WorkshopEstimateRevokedApprovalDto": {
@@ -88703,6 +88881,12 @@
               }
             ]
           },
+          "customer_questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopEstimateCustomerQuestionDto"
+            }
+          },
           "revoked_approvals": {
             "description": "Withdrawn decisions, newest first.",
             "type": "array",
@@ -88738,6 +88922,7 @@
           "pdf_generated_at",
           "pdf_generation_error",
           "approval",
+          "customer_questions",
           "revoked_approvals"
         ]
       },
@@ -89380,6 +89565,12 @@
               }
             ]
           },
+          "customer_questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopEstimateCustomerQuestionDto"
+            }
+          },
           "revoked_approvals": {
             "description": "Withdrawn decisions, newest first.",
             "type": "array",
@@ -89442,6 +89633,7 @@
           "pdf_generated_at",
           "pdf_generation_error",
           "approval",
+          "customer_questions",
           "revoked_approvals",
           "estimate_id",
           "estimate_number",
@@ -89646,6 +89838,12 @@
                 "$ref": "#/components/schemas/FollowUpEntryResponseDto"
               }
             ]
+          },
+          "customer_questions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -89674,7 +89872,8 @@
           "phone_contact",
           "requested_by_customer",
           "follow_up_call_block_reason",
-          "follow_up"
+          "follow_up",
+          "customer_questions"
         ]
       },
       "WorkshopEstimateListPageMetaDto": {
@@ -90608,6 +90807,12 @@
             "type": "number",
             "nullable": true
           },
+          "odometer_unreadable": {
+            "type": "boolean"
+          },
+          "fuel_level_unreadable": {
+            "type": "boolean"
+          },
           "inspection_id": {
             "type": "string",
             "nullable": true,
@@ -90659,6 +90864,8 @@
           "warning_lights",
           "odometer",
           "fuel_level",
+          "odometer_unreadable",
+          "fuel_level_unreadable",
           "created_at",
           "updated_at"
         ]
@@ -90802,6 +91009,14 @@
             "minimum": 0,
             "maximum": 100,
             "nullable": false
+          },
+          "odometer_unreadable": {
+            "type": "boolean",
+            "description": "The odometer cannot be read; clears the number."
+          },
+          "fuel_level_unreadable": {
+            "type": "boolean",
+            "description": "The fuel level cannot be read; clears the number."
           }
         },
         "required": [
@@ -98195,6 +98410,14 @@
           },
           "fuelLevel": {
             "type": "number"
+          },
+          "odometerUnreadable": {
+            "type": "boolean",
+            "description": "The odometer cannot be read; no number is then required."
+          },
+          "fuelLevelUnreadable": {
+            "type": "boolean",
+            "description": "The fuel level cannot be read; no number is then required."
           },
           "reportedIssue": {
             "type": "string"

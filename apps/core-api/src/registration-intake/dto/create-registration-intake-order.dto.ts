@@ -10,6 +10,8 @@ export class CreateRegistrationIntakeOrderDto extends PickType(
   [
     'odometer',
     'fuelLevel',
+    'odometerUnreadable',
+    'fuelLevelUnreadable',
     'reportedIssue',
     'notes',
     'expectedReportedIssue',

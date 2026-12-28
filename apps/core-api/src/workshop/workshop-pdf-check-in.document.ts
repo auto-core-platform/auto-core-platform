@@ -55,8 +55,20 @@ function conditionBlocks(
       label: copy.tyreSeasonLabel,
       value: copy.tyreSeasonLabelValue(condition.tyre_season),
     },
-    { label: copy.odometerLabel, value: `${snapshot.odometer} km` },
-    { label: copy.fuelLevelLabel, value: `${snapshot.fuel_level}%` },
+    {
+      label: copy.odometerLabel,
+      value:
+        snapshot.odometer === null
+          ? copy.notReadable
+          : `${snapshot.odometer} km`,
+    },
+    {
+      label: copy.fuelLevelLabel,
+      value:
+        snapshot.fuel_level === null
+          ? copy.notReadable
+          : `${snapshot.fuel_level}%`,
+    },
     ...(condition.exterior_notes
       ? [{ label: copy.exteriorNotesLabel, value: condition.exterior_notes }]
       : []),

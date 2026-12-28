@@ -32,6 +32,8 @@ const approval = (overrides: Partial<Parameters<typeof describeApproval>[0]>) =>
   customer_reaction: null,
   note: null,
   recorded_by_user_id: 'user-1',
+  decline_reason: null,
+  decline_comment: null,
   recorded_by_name: 'Anna Berger',
   recorded_at: '2026-10-12T08:00:00.400Z',
   customer_name: null,

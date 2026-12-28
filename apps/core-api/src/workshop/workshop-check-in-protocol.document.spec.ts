@@ -96,6 +96,17 @@ describe('check-in protocol document (AUT-3907)', () => {
     expect(blocks).not.toContain('Prüfpunkt');
   });
 
+  it('AUT-3912: WHEN km and fuel were not readable THEN the record says so instead of a number', async () => {
+    const input = protocolInput();
+    input.snapshot = { ...input.snapshot, odometer: null, fuel_level: null };
+
+    const blocks = await blocksOf(input);
+
+    expect(blocks.match(/nicht ablesbar/g)).toHaveLength(2);
+    expect(blocks).not.toContain(' km');
+    expect(blocks).not.toContain('null');
+  });
+
   it('WHEN the check-in predates the frozen commitments THEN neither section is printed', async () => {
     const blocks = await blocksOf(
       protocolInput({ commitmentsRecorded: false }),
