@@ -257,6 +257,39 @@ describe('Workshop estimate approval capture (e2e, AUT-355)', () => {
     );
   });
 
+  it('names the recorder with the tenant employee name, also after they left the tenant (AUT-3895)', async () => {
+    const { orderId } = await createOrderWithLabor(2, 80);
+    const versionId = await sentVersion(orderId);
+    await decide(versionId, validDecision).expect(201);
+    const uid = `e2e-recorder-${randomUUID()}`;
+    const recorder = await basePrisma.user.create({
+      data: { firebaseUid: uid, email: `${uid}@example.com` },
+    });
+    createdUserIds.push(recorder.id);
+    await seedTestEmployee(prisma, {
+      tenantId,
+      name: 'Push Anna Berger',
+      role: 'MECHANIC',
+      userId: recorder.id,
+    });
+    // No membership: the recorder is no longer a member of the tenant.
+    await prisma.workshopEstimateApproval.updateMany({
+      where: { workshop_estimate_version_id: versionId },
+      data: { recorded_by_user_id: recorder.id },
+    });
+
+    const res = await api()
+      .get(`/api/workshop/estimates/${versionId}`)
+      .set(adminAuth())
+      .expect(200);
+
+    expect(res.body.approval).toMatchObject({
+      recorded_by_name: 'Push Anna Berger',
+      recorded_at: expect.any(String),
+      customer_name: null,
+    });
+  });
+
   it('takes the intake approval limit as approval of a never sent estimate, until the order costs more (AUT-3894)', async () => {
     const { orderId, taskId } = await createOrderWithLabor(2, 80);
     await api()

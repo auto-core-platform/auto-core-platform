@@ -18,6 +18,7 @@ import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { LineNumberInput } from './LineNumberInput'
 import { workshopKeys } from '@/api/workshop'
 import { ApprovalLimitContext, type ApprovalLimitCheck } from '@/features/workshop/approval-limit'
+import { formatDateTime } from '@/lib/format'
 import { estimateCardCustomerOf, type PayerOrder } from '@/features/workshop/payer-references'
 import { WorkshopEstimateCard, describeEstimateOverrun } from './WorkshopEstimateCard'
 
@@ -275,6 +276,35 @@ afterEach(() => {
 })
 
 describe('WorkshopEstimateCard', () => {
+  it.each([
+    ['APPROVED', 'Telefonisch freigegeben am'],
+    ['DECLINED', 'Telefonisch abgelehnt am'],
+  ] as const)('names time and recorder of a %s decision on the version row (AUT-3895)', (decision, headline) => {
+    store.versions = [
+      sentVersion('v1', 1, {
+        status: decision,
+        approval: {
+          id: 'a1',
+          channel: 'PHONE',
+          decision,
+          decided_at: SENT_AT,
+          amount_quoted_gross: '192.00',
+          customer_reaction: null,
+          note: 'Anruf 10:12',
+          recorded_by_user_id: 'user-1',
+          recorded_by_name: 'Anna Berger',
+          recorded_at: SENT_AT,
+          customer_name: null,
+        },
+      }),
+    ]
+    renderCard()
+
+    const line = screen.getByTestId('estimate-approval-1').textContent
+    expect(line).toContain(`${headline} ${formatDateTime(SENT_AT)} · aufgenommen von Anna Berger`)
+    expect(line).toContain('Anruf 10:12')
+  })
+
   it('shows the exceeded intake approval limit of the order, also before an estimate exists (AUT-3894)', () => {
     approvalLimit = { limit_cents: 5000, current_gross: '113.05', exceeded: true, covers_approval: false, source: 'INTAKE', missing_gross: '0.00' }
     renderCard()
@@ -592,6 +622,9 @@ describe('WorkshopEstimateCard', () => {
           customer_reaction: null,
           note: 'Abgesagt',
           recorded_by_user_id: 'u1',
+          recorded_by_name: 'Sam Berater',
+          recorded_at: SENT_AT,
+          customer_name: null,
         },
         revoked_approvals: [
           {
@@ -610,6 +643,9 @@ describe('WorkshopEstimateCard', () => {
     renderCard()
 
     expect(screen.getByTestId('estimate-revoked-decisions').textContent).toContain('Sam Berater: Falsch erfasst')
+    expect(screen.getByTestId('estimate-revoked-decisions').textContent).toContain(
+      `Telefonisch freigegeben am ${formatDateTime(SENT_AT)}`,
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Entscheidung ändern' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'Entscheidung ändern · Version 1' })).toBeTruthy()

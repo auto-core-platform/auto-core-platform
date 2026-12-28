@@ -88384,6 +88384,21 @@
             "type": "string",
             "nullable": true,
             "description": "The user who recorded an advisor decision. Null for a customer link decision."
+          },
+          "recorded_by_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the user who recorded an advisor decision (AUT-3895)."
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the decision was stored. Differs from decided_at when it was entered later."
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name the customer entered on the link, the signature or at the counter."
           }
         },
         "required": [
@@ -88394,7 +88409,10 @@
           "amount_quoted_gross",
           "customer_reaction",
           "note",
-          "recorded_by_user_id"
+          "recorded_by_user_id",
+          "recorded_by_name",
+          "recorded_at",
+          "customer_name"
         ]
       },
       "WorkshopEstimateRevokedApprovalDto": {

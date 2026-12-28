@@ -2400,17 +2400,28 @@
       "SUPERSEDED": "Superseded"
     },
     "approval": {
-      "linkApproved": "Electronically confirmed via customer link",
-      "linkDeclined": "Declined via customer link",
-      "channelPhrase": {
-        "PHONE": "by phone",
-        "IN_PERSON": "in person",
-        "EMAIL": "by email"
+      "headline": {
+        "LINK": {
+          "approved": "Approved online on {{at}}",
+          "declined": "Declined online on {{at}}"
+        },
+        "PHONE": {
+          "approved": "Approved by phone on {{at}}",
+          "declined": "Declined by phone on {{at}}"
+        },
+        "IN_PERSON": {
+          "approved": "Approved in person on {{at}}",
+          "declined": "Declined in person on {{at}}"
+        },
+        "EMAIL": {
+          "approved": "Approved by email on {{at}}",
+          "declined": "Declined by email on {{at}}"
+        }
       },
-      "advisorRecorded": {
-        "approved": "Recorded by advisor: approval{{via}}",
-        "declined": "Recorded by advisor: decline{{via}}"
-      },
+      "byCustomer": "{{headline}} by {{name}}",
+      "recordedBy": "recorded by {{name}}",
+      "recordedLater": "recorded on {{at}}",
+      "recordedLaterBy": "recorded on {{at}} by {{name}}",
       "autosign": "Approved – signed electronically (autosign), {{at}}"
     },
     "errors": {
