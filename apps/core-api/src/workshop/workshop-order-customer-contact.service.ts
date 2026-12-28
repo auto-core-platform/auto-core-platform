@@ -16,6 +16,7 @@ import {
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
+import type { DisplayLanguage } from '../common/i18n/display-language.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
@@ -23,6 +24,8 @@ import { evaluateOutboxContactPermission } from '../notifications/notification-o
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import type { EnqueueNotificationInput } from '../notifications/notification-outbox.rows.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { EmailDraft } from '../notifications/notification-outbox.email-columns.js';
+import type { LegalEntitySellerRecord } from '../site/legal-entity-seller.validation.js';
 import type {
   CustomerContactOutcome,
   WorkshopCustomerContactDto,
@@ -195,7 +198,12 @@ export class WorkshopOrderCustomerContactService {
     let stage: ContactStage = 'open';
     if (!OPEN_STATUSES.includes(order.status)) {
       const waiting = await this.prisma.workshopOrder.count({
-        where: { ...where, ...boardPickupWhere() },
+        where: {
+          id: orderId,
+          tenant_id: scope.tenantId,
+          site_id: scope.siteId,
+          ...boardPickupWhere(),
+        },
       });
       if (waiting === 0) {
         throw new ConflictException({
@@ -233,26 +241,10 @@ export class WorkshopOrderCustomerContactService {
       }),
     ]);
     if (!site) return null;
-    const facts = {
-      orderNumber: order.order_number,
-      customer: order.customer,
-      vehicle: order.vehicle,
+    const draft = emailDraft(stage, order, {
+      sellerEntity: site.legal_entity,
       tenantDefaultLocale: tenant?.default_locale ?? 'de',
-    };
-    let draft;
-    if (stage === 'open') {
-      draft = buildPickupDelayEmail({
-        ...facts,
-        sellerEntity: site.legal_entity,
-        pickupAt: pickupAt!,
-      });
-    } else {
-      const built = buildWorkshopOrderReadyCustomerEmail({
-        ...facts,
-        sellerName: site.legal_entity.name,
-      });
-      draft = built.ok ? built.draft : null;
-    }
+    });
     if (!draft) return null;
     const input = {
       tenantId: scope.tenantId,
@@ -282,6 +274,35 @@ export class WorkshopOrderCustomerContactService {
       input,
     };
   }
+}
+
+/** Finished car: the ready notice. Unfinished order: the new pickup time. */
+function emailDraft(
+  stage: ContactStage,
+  order: ContactOrder,
+  seller: {
+    sellerEntity: LegalEntitySellerRecord;
+    tenantDefaultLocale: DisplayLanguage;
+  },
+): EmailDraft | null {
+  const facts = {
+    orderNumber: order.order_number,
+    customer: order.customer,
+    vehicle: order.vehicle,
+    tenantDefaultLocale: seller.tenantDefaultLocale,
+  };
+  if (stage === 'open') {
+    return buildPickupDelayEmail({
+      ...facts,
+      sellerEntity: seller.sellerEntity,
+      pickupAt: order.pickup_promised_at!,
+    });
+  }
+  const built = buildWorkshopOrderReadyCustomerEmail({
+    ...facts,
+    sellerName: seller.sellerEntity.name,
+  });
+  return built.ok ? built.draft : null;
 }
 
 function delayEmailBlocked(): UnprocessableEntityException {
