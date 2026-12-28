@@ -17,6 +17,7 @@ import * as inventoryApi from '@/api/inventory'
 import type { Customer } from '@/api/types'
 import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
 import { triggerBlobDownload } from '@/lib/download'
+import { formatLocalDateInZone } from '@/lib/format/timezone'
 import { formatCurrency } from '@/lib/format'
 import { saveInvoiceDraftInOrder } from '@/api/invoice-draft-version'
 import { addDays, format } from 'date-fns'
@@ -1428,7 +1429,9 @@ describe('InvoiceDraftEditPage autosave', () => {
       renderPage()
 
       const field = await screen.findByLabelText(deSales.invoices.draft.supplyDate)
-      expect(field).toHaveValue(format(new Date(mockInvoice.date), 'dd.MM.yyyy'))
+      // The page shows the Vienna day, which is ahead of the UTC day of the test runner late at night.
+      const viennaDay = formatLocalDateInZone(new Date(mockInvoice.date), 'Europe/Vienna')
+      expect(field).toHaveValue(viennaDay.split('-').reverse().join('.'))
       fireEvent.change(field, { target: { value: '30.08.2026' } })
 
       await waitFor(() => expect(updateMutation).toHaveBeenCalled())

@@ -1,3 +1,4 @@
+import { viennaIsoDay } from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -93,7 +94,8 @@ describe('Vehicle stock trading (e2e)', () => {
       cost_basis_snapshot: '10000.00',
       // Only the day is shown; the stored time of day is the invoice's own.
       sold_on: expect.stringContaining(
-        String(finalized.body.invoice.date).slice(0, 10),
+        // The Vienna day of the invoice, which is ahead of the UTC day late at night.
+        viennaIsoDay(new Date(finalized.body.invoice.date)),
       ),
       buyer_name: expect.any(String),
       invoice: { id: finalized.body.invoice.id },
