@@ -2661,10 +2661,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Vendors of the tenant with the same name or email (AUT-1833) */
-        get: operations["VendorController_findDuplicates"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Vendors of the tenant with a similar name or the same email, VAT ID or IBAN */
+        post: operations["VendorController_findDuplicates"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20700,11 +20700,12 @@ export interface components {
             credit_amount: string;
             vendor_id: string;
         };
+        CheckVendorDuplicatesDto: Record<string, never>;
         VendorDuplicateCandidateDto: {
             id: string;
             name: string;
             accountNumber: string | null;
-            matchedOn: ("name" | "email")[];
+            matchedOn: ("name" | "similarName" | "email" | "vatId" | "iban")[];
         };
         VendorBankConfirmationDto: {
             /** @description Day of the phone call, YYYY-MM-DD */
@@ -44833,16 +44834,16 @@ export interface operations {
     };
     VendorController_findDuplicates: {
         parameters: {
-            query?: {
-                email?: string;
-                excludeId?: string;
-                name?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckVendorDuplicatesDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

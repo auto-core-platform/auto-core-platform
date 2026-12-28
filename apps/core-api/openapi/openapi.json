@@ -7644,34 +7644,19 @@
       }
     },
     "/api/vendors/duplicates": {
-      "get": {
+      "post": {
         "operationId": "VendorController_findDuplicates",
-        "parameters": [
-          {
-            "name": "email",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "excludeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "name",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckVendorDuplicatesDto"
+              }
             }
           }
-        ],
+        },
         "responses": {
           "200": {
             "description": "",
@@ -7687,7 +7672,7 @@
             }
           }
         },
-        "summary": "Vendors of the tenant with the same name or email (AUT-1833)",
+        "summary": "Vendors of the tenant with a similar name or the same email, VAT ID or IBAN",
         "tags": [
           "Vendor"
         ]
@@ -63705,6 +63690,10 @@
           "vendor_id"
         ]
       },
+      "CheckVendorDuplicatesDto": {
+        "type": "object",
+        "properties": {}
+      },
       "VendorDuplicateCandidateDto": {
         "type": "object",
         "properties": {
@@ -63724,7 +63713,10 @@
               "type": "string",
               "enum": [
                 "name",
-                "email"
+                "similarName",
+                "email",
+                "vatId",
+                "iban"
               ]
             }
           }
