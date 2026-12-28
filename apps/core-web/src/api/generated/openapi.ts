@@ -26978,6 +26978,8 @@ export interface components {
             allowBringOverLimit?: boolean;
             /** @description Adds the §57a Begutachtung task and the tenant preparation checklist. */
             createPickerlTask?: boolean;
+            /** @description With createPickerlTask: the car is here (intake). Km and fuel stay required, no existing order is returned instead, and no task is added when an open order of the vehicle already has §57a. */
+            pickerlWithIntake?: boolean;
             /** @description Confirms creating a §57a order although one is already open for the vehicle at another site. */
             confirmPickerlOtherSite?: boolean;
             /** Format: uuid */

@@ -1,4 +1,8 @@
 import {
+  attachSearchPickerlDue,
+  searchInspectionRecords,
+} from './workshop-search-pickerl.helpers.js';
+import {
   OPEN_SAFETY_DEFECTS_INCLUDE,
   type OpenSafetyDefectRow,
   toOpenSafetyDefects,
@@ -958,6 +962,7 @@ export async function executeSearchWorkshop(
       where: vehicleWhere,
       include: {
         customer: true,
+        inspection_records: searchInspectionRecords(tenantId),
       },
       skip,
       take: limit,
@@ -983,14 +988,15 @@ export async function executeSearchWorkshop(
       ),
     ]),
   ];
-  const [activeOrders, lastVisits] = await Promise.all([
+  const [activeOrders, lastVisits, hits] = await Promise.all([
     findActiveOrdersByVehicle(prisma, tenantId, siteId, vehicleIds),
     findLastVisitsByVehicle(prisma, tenantId, siteId, vehicleIds),
+    attachSearchPickerlDue(prisma, tenantId, vehicles, new Date()),
   ]);
 
   return {
     data: {
-      vehicles: vehicles.map((vehicle) => ({
+      vehicles: hits.map((vehicle) => ({
         ...omitCustomFields(stripVehicleIdentityResolutionState(vehicle)),
         customer: vehicle.customer
           ? omitCustomFields(vehicle.customer)

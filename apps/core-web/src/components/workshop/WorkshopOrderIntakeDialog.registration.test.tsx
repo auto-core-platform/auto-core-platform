@@ -17,6 +17,10 @@ vi.mock('@/components/customers/OverdueInvoicesHint', () => ({
 vi.mock('@/api/workshop')
 vi.mock('@/api/workshop-intake-undo', () => ({ useUndoIntake: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicles')
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
 vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => ({
   ...(await importActual<typeof import('@/features/workshop/use-intake-notice-tasks')>()),

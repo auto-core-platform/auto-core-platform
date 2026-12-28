@@ -1,12 +1,15 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
   executeCreateWorkshopOrder,
+  assertNoPickerlOrderAtOtherSite,
   findPickerlDuplicate,
   resolveCreateSiteId,
+  validateCreateOrderInput,
 } from './workshop-intake-create.helpers.js';
 import {
   LIVE_ORDER_STATUSES,
@@ -550,5 +553,42 @@ describe('executeCreateWorkshopOrder taking over an appointment (AUT-4623)', () 
         data: expect.objectContaining({ bill_to_customer_id: null }),
       }),
     );
+  });
+});
+
+describe('§57a ticked at intake (AUT-3922)', () => {
+  const intakeDto = { ...pickerlDto, pickerlWithIntake: true };
+
+  it.each(['odometer', 'fuelLevel'])('still requires %s', (field) => {
+    expect(() =>
+      validateCreateOrderInput({ ...intakeDto, [field]: undefined }, false),
+    ).toThrow(BadRequestException);
+  });
+
+  it('never answers with an existing order instead of taking the car in', async () => {
+    const services = buildServices();
+
+    await expect(
+      findPickerlDuplicate(services.prisma, 'tenant-1', 'site-1', intakeDto),
+    ).resolves.toBeNull();
+    expect(services.prisma.workshopOrder.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('does not ask to confirm a §57a order at another site', async () => {
+    const services = buildServices();
+
+    await assertNoPickerlOrderAtOtherSite(
+      services,
+      'tenant-1',
+      'site-1',
+      intakeDto,
+    );
+    expect(services.siteContext.listAuthorizedSiteIds).not.toHaveBeenCalled();
+  });
+
+  it('refuses the tick for a role that may not create §57a orders', async () => {
+    await expect(
+      executeCreateWorkshopOrder(buildServices('TECH'), intakeDto, jest.fn()),
+    ).rejects.toThrow(ForbiddenException);
   });
 });
