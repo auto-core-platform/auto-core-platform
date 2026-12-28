@@ -123,6 +123,7 @@ describe('Partial estimate approval (e2e, AUT-3886)', () => {
     await prisma.workshopEstimateApproval.deleteMany();
     await prisma.notificationOutbox.deleteMany();
     await prisma.workshopEstimateApprovalToken.deleteMany();
+    await prisma.workshopEstimateOverrun.deleteMany();
     await prisma.workshopEstimateVersion.deleteMany();
     await prisma.workshopEstimate.deleteMany();
     await prisma.workshopEstimateSequence.deleteMany();
