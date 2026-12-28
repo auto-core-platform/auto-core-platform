@@ -18,7 +18,7 @@ const dragGuards = {
   onKeyDown: keepFromDrag,
 }
 
-/** "⋯" on an unfinished card: report a delay (AUT-3756). */
+/** "⋯" on an unfinished card: report a delay (AUT-3756). Pinned beside the drag grip, so no card grows for it. */
 export function WorkshopOrderCardMenu({ order }: { order: BoardOrder }) {
   const openContact = useContext(CustomerContactContext)
   // Outside the board there is no dialog to open, so no permissions are loaded either.
@@ -38,7 +38,7 @@ function DelayMenu({ order, openContact }: { order: BoardOrder; openContact: (re
           variant="ghost"
           size="sm"
           aria-label={t('customerContact.cardMenu', { orderNumber: order.orderNumber })}
-          className="min-h-11 min-w-11 px-2"
+          className="absolute top-1 right-12 min-h-11 min-w-11 px-2"
           {...dragGuards}
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />

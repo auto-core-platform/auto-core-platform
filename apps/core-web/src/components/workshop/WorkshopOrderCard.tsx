@@ -413,7 +413,6 @@ function OrderBadgesRow({
         <MechanicOverlapBadge show={order.mechanicOverlap === true} />
       </BadgesWithConcern>
       <div className="ml-auto flex gap-1.5 empty:hidden">
-        <WorkshopOrderCardMenu order={order} />
         <BoardStepMenu order={order} />
         <QuickAssignMenu
           orderNumber={order.orderNumber}
@@ -468,6 +467,7 @@ export function WorkshopOrderCardContent({
         attributes={dragAttributes}
         hidden={readOnly}
       />
+      <WorkshopOrderCardMenu order={order} />
 
       {/* Order number */}
       <p className="flex flex-wrap items-center gap-x-1 pr-10 text-xs font-mono mb-1">
