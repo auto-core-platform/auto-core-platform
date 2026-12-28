@@ -296,7 +296,7 @@ describe('loadEstimateDeviations for sent versions (AUT-3878)', () => {
     );
     expect(versionsFindMany).toHaveBeenCalledWith({
       where: { tenant_id: 'tenant-1', id: { in: ['b'] } },
-      select: { id: true, snapshot: true },
+      select: { id: true, snapshot: true, declined_task_ids: true },
     });
     return result.get('b');
   };
