@@ -34,6 +34,7 @@ export const APP_ROUTE_PATHS = {
   vehicleStockSaleDetail: '/vehicle-stock/sales/:id',
   vehicleStockListing: '/vehicle-stock/:vehicleId/listing',
   vehicleStockDetail: '/vehicle-stock/:vehicleId',
+  vehicleTestDrivePrint: '/vehicle-stock/test-drives/:id/print',
   salesOrders: '/sales-orders',
   salesOrderNew: '/sales-orders/new',
   salesOrderDetail: '/sales-orders/:id',

@@ -13,8 +13,11 @@ import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { VehiclePhotoPanel } from '@/features/vehicle-stock/photos/VehiclePhotoPanel'
 import { ArrivalStatusPanel } from './arrival/ArrivalStatusPanel'
 import { StockPrepHost } from './StockPrepDialog'
+import { MoveSiteHost } from './MoveSiteDialog'
 import { StockDetailsPanel, StockLedgerPanel } from './stock-detail-panels'
 import { StockPrepPanel } from './StockPrepPanel'
+import { TestDriveHost } from './test-drive/TestDriveDialog'
+import { TestDrivePanel } from './test-drive/TestDrivePanel'
 import { NovaStatusPanel } from './NovaStatusPanel'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { StockDetailActions, StockUnavailableHint } from './StockDetailActions'
@@ -87,6 +90,9 @@ export default function VehicleStockDetail() {
       <OpenSaleDrafts vehicle={vehicle} />
 
       <StockPrepHost vehicle={vehicle} />
+      <MoveSiteHost vehicle={vehicle} />
+
+      <TestDriveHost vehicle={vehicle} />
 
       <VehicleNoticeBanner vehicleId={vehicleId} />
 
@@ -99,6 +105,7 @@ export default function VehicleStockDetail() {
         <div className="min-w-0 space-y-6">
           <ArrivalStatusPanel vehicle={vehicle} />
           <StockPrepPanel vehicleId={vehicleId} />
+          <TestDrivePanel vehicleId={vehicleId} />
           <StockOriginPanel purchases={vehicle.purchases} />
           <CapabilityGate capability="nova">
             <NovaStatusPanel vehicleId={vehicleId} />

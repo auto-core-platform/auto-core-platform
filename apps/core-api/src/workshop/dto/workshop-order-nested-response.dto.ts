@@ -70,6 +70,12 @@ export class WorkshopBillToCustomerDto extends WorkshopCustomerSummaryDto {
 }
 
 export class WorkshopVehicleSummaryDto {
+  @ApiProperty({ type: String, required: false, nullable: true })
+  vehicle_type?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  fuel_type?: string | null;
+
   @ApiProperty()
   id!: string;
 

@@ -672,11 +672,11 @@ function vehicleStockItems(input: PaletteSectionInput): PaletteContextAction[] {
   const vehicleStock = input.records.vehicleStock
   const runContext = input.runContexts.vehicleStock
   if (!vehicleStock || !runContext) return []
-  const { back, listing, stockPrep, sell } = createVehicleStockDetailActions(input.translations.vehicleStock)
+  const { back, listing, stockPrep, testDrive, sell, moveSite } = createVehicleStockDetailActions(input.translations.vehicleStock)
   const label = `${vehicleStock.year} ${vehicleStock.make} ${vehicleStock.model}`
   const group = () => input.translations.nav('globalSearch.contextActions.vehicleStock', { vehicle: label })
   // A sold car is a customer car: the API refuses the listing, preparation and sale (AUT-3598).
-  const stockActions = vehicleStock.sold_sale ? [back] : [back, listing, stockPrep, sell]
+  const stockActions = vehicleStock.sold_sale ? [back] : [back, listing, stockPrep, testDrive, sell, moveSite]
   return [
     ...mapRegistryActionsToPalette(stockActions, input.access, vehicleStock, runContext, group),
     ...mapRegistryActionsToPalette(

@@ -17,6 +17,7 @@ export type CustomerMatchRow = {
   id: string;
   first_name: string;
   last_name: string;
+  type?: string | null;
   company_name?: string | null;
   email: string | null;
   phone: string | null;
@@ -25,6 +26,7 @@ export type CustomerMatchRow = {
 
 const CUSTOMER_SELECT = {
   id: true,
+  type: true,
   first_name: true,
   last_name: true,
   company_name: true,
@@ -159,6 +161,7 @@ function toCustomerDto(c: CustomerMatchRow) {
   return {
     id: c.id,
     ...candidateNames(c),
+    companyName: c.type === 'COMPANY' ? (c.company_name ?? null) : null,
     email: c.email,
     phone: c.phone,
     blockLevel: c.block_level,

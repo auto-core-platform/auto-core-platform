@@ -1446,7 +1446,23 @@
         "without": "Pay without discount",
         "with": "Pay with discount"
       },
-      "cancelDate": "Cancellation date"
+      "cancelDate": "Cancellation date",
+      "payee": {
+        "title": "Transfer details",
+        "recipient": "Recipient",
+        "iban": "IBAN",
+        "reference": "Payment reference",
+        "copy": "Copy {{field}}",
+        "copied": "{{field}} copied",
+        "copyFailed": "Copy failed",
+        "loading": "Loading bank details …",
+        "loadFailed": "Bank details not loaded",
+        "historyFailed": "IBAN changes cannot be checked",
+        "noIban": "No IBAN on file",
+        "openVendor": "Open supplier",
+        "ibanChanged": "IBAN changed on {{date}} by {{actor}} – confirmed by phone?",
+        "ibanAdded": "IBAN added on {{date}} by {{actor}} – confirmed by phone?"
+      }
     },
     "taxCode": {
       "DOMESTIC": "Domestic",
@@ -1611,6 +1627,14 @@
       "deleted": "Vendor deleted",
       "deleteFailed": "Failed to delete vendor",
       "showInactive": "Show inactive",
+      "match": {
+        "contact": "Contact",
+        "phone": "Phone",
+        "ownCustomerNumber": "Our customer no.",
+        "vatId": "VAT ID",
+        "address": "Address",
+        "iban": "IBAN"
+      },
       "statusInactive": "Inactive",
       "deactivateInstead": "Deactivate instead",
       "deactivated": "Vendor deactivated",
@@ -1622,6 +1646,13 @@
       "notFound": "Vendor not found (maybe deleted).",
       "backToList": "Back to vendor list",
       "backAria": "Back to vendors",
+      "unsaved": {
+        "title": "Unsaved changes",
+        "save": "Save",
+        "discard": "Discard",
+        "back": "Back",
+        "badge": "Not saved"
+      },
       "header": {
         "account": "Account no. {{number}}",
         "noBrands": "No brands assigned (all orderable)"

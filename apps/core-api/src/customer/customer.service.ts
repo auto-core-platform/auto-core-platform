@@ -212,6 +212,7 @@ export const CUSTOMER_DELETE_REFERENCE_MODELS = [
   'VehicleParty',
   'VehicleSale',
   'VehicleSaleFinancing',
+  'VehicleTestDrive',
   'WorkshopOrder',
   'WorkshopTask',
 ] as const;
@@ -292,6 +293,7 @@ async function getCustomerReferenceCounts(
     approverOrders,
     leasingDrives,
     billToSalesOrders,
+    testDrives,
   ] = await Promise.all([
     // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
     prisma.salesOrder.count({ where: tenantScoped }),
@@ -371,6 +373,8 @@ async function getCustomerReferenceCounts(
     prisma.salesOrder.count({
       where: { tenant_id: tenantId, bill_to_customer_id: customerId },
     }),
+    // site-scope-exempt: customer delete blockers are tenant-wide (AUT-1579)
+    prisma.vehicleTestDrive.count({ where: tenantScoped }),
   ]);
   return {
     salesOrders,
@@ -396,6 +400,7 @@ async function getCustomerReferenceCounts(
     customerAdvances,
     vehicleOrders,
     leasingDrives,
+    testDrives,
   };
 }
 
@@ -892,6 +897,8 @@ export class CustomerService {
       counts.customerAdvances,
       // The driver of a leasing sale.
       counts.leasingDrives,
+      // Who drove a stock car stays traceable.
+      counts.testDrives,
     ].some((count) => count > 0);
 
     if (hasActiveReferences) {

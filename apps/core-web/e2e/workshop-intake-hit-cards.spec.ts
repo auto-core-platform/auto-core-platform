@@ -60,6 +60,24 @@ test.describe('AUT-1964: Trefferkarten der Annahme-Suche', () => {
     await testInfo.attach('intake-hit-cards-no-plate-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
 
+  test('AUT-3687: a company hit leads with the company name and shows the contact person below', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    const company = { ...OWNER, type: 'COMPANY', company_name: 'Leitner Bau GmbH', first_name: 'Karin', last_name: 'Leitner' }
+    await openIntake(page, {
+      data: {
+        vehicles: [{ ...SEARCH.data.vehicles[0], customer: company }],
+        customers: [{ ...company, vehicles: [] }],
+      },
+      meta: SEARCH.meta,
+    })
+    await page.getByPlaceholder(deWorkshop.intakeDashboard.searchPlaceholder).fill('Leitner Bau')
+
+    await expect(page.getByText('Leitner Bau GmbH', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('intake-contact-person')).toHaveText(['Karin Leitner', 'Karin Leitner'])
+    expect(problems, 'console, page and network errors').toEqual([])
+    await testInfo.attach('intake-hit-cards-company-contact-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+
   test('empty search keeps the no-results state without hit cards', async ({ page }, testInfo) => {
     await openIntake(page, { data: { vehicles: [], customers: [] }, meta: { total: 0, page: 1, limit: 100, totalPages: 0 } })
     await page.getByPlaceholder(deWorkshop.intakeDashboard.searchPlaceholder).fill('zzzz')

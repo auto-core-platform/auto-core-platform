@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildDbUrl, parsePrepareDbArgs } from './prepare-e2e-dbs.mjs';
-import { loadE2eTimings, planE2eBatches } from './run-e2e-batches.aut605.mjs';
+import {
+  loadE2eTimings,
+  planE2eBatches,
+  runBatchAcrossMidnight,
+  testDays,
+} from './run-e2e-batches.aut605.mjs';
 import {
   assignBalancedE2eShard,
   buildListTestsArgs,
@@ -22,6 +27,36 @@ test('chunks E2E files in order without dropping a partial final batch', () => {
     ['c', 'd'],
     ['e'],
   ]);
+});
+
+test('counts the day of the sites and the day in UTC', () => {
+  assert.equal(
+    testDays(new Date('2026-12-27T22:59:00Z')),
+    '2026-12-27 2026-12-27',
+  );
+  assert.equal(
+    testDays(new Date('2026-12-27T23:00:00Z')),
+    '2026-12-28 2026-12-27',
+  );
+  assert.equal(
+    testDays(new Date('2026-12-28T00:00:00Z')),
+    '2026-12-28 2026-12-28',
+  );
+});
+
+test('repeats a failed batch once, and only when the day changed while it ran', async () => {
+  const run = async (days, results) => {
+    let runs = 0;
+    const status = await runBatchAcrossMidnight(
+      async () => results[runs++],
+      () => days.shift(),
+    );
+    return { status, runs };
+  };
+  assert.deepEqual(await run(['a', 'b'], [1, 0]), { status: 0, runs: 2 });
+  assert.deepEqual(await run(['a', 'b'], [1, 1]), { status: 1, runs: 2 });
+  assert.deepEqual(await run(['a', 'a'], [1, 0]), { status: 1, runs: 1 });
+  assert.deepEqual(await run(['a', 'b'], [0, 1]), { status: 0, runs: 1 });
 });
 
 test('returns no batches when there are no E2E files', () => {
