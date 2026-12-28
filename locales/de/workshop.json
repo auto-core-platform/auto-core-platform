@@ -1665,7 +1665,10 @@
         "loadFailed": "Verlauf nicht geladen",
         "retry": "Erneut laden",
         "unknown": "Unbekannt"
-      }
+      },
+      "missingOdometer": "Kilometer fehlen",
+      "missingFuel": "Tankfüllung fehlt",
+      "addLater": "Nachtragen"
     },
     "times": {
       "edit": "Zeit ändern",
@@ -3600,7 +3603,11 @@
     "retryCreate": "Erneut versuchen",
     "errors": {
       "fuelLevel": "Tankfüllung: ganze Zahl 0–100 %"
-    }
+    },
+    "unreadable": "Nicht ablesbar",
+    "unreadableOdometer": "Kilometerstand nicht ablesbar",
+    "unreadableFuel": "Tankfüllung nicht ablesbar",
+    "odometerZero": "0 km – stimmt das?"
   },
   "registrationIntake": {
     "frontLabel": "Vorderseite (Pflicht)",
@@ -3778,7 +3785,8 @@
       "damageType": "Schadenart",
       "damageNote": "Notiz zum Schaden",
       "exteriorNotes": "Außen",
-      "interiorNotes": "Innen"
+      "interiorNotes": "Innen",
+      "unreadable": "nicht ablesbar"
     },
     "tyreSeason": {
       "SUMMER": "Sommer",
@@ -4542,7 +4550,8 @@
     "openCustomer": "Kunde öffnen",
     "zeroTotal": "Rechnung über € 0,00 ausstellen",
     "zeroTotalMissing": "Erst € 0,00 bestätigen",
-    "loanerOut": "Ersatzwagen noch draußen. Jetzt trotzdem verrechnen?"
+    "loanerOut": "Ersatzwagen noch draußen. Jetzt trotzdem verrechnen?",
+    "readingsMissing": "{{values}}. Vorher nachtragen?"
   },
   "dashboard": {
     "addWidget": "Widget hinzufügen",

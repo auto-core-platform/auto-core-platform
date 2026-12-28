@@ -42,6 +42,7 @@ import {
   assertOrderInSite,
   findMutableOrder,
 } from './workshop-check-in-order.helpers.js';
+import { checkInVehicleValuePatch } from './workshop-check-in-vehicle-values.js';
 import {
   ensureInspectionLinked,
   isCheckInUniqueViolation,
@@ -181,7 +182,14 @@ export class WorkshopCheckInService {
         await lockWorkshopOrderForUpdate(tx, tenantId, orderId);
         const order = await tx.workshopOrder.findFirst({
           where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-          select: { id: true, status: true, odometer: true, fuel_level: true },
+          select: {
+            id: true,
+            status: true,
+            odometer: true,
+            fuel_level: true,
+            odometer_unreadable: true,
+            fuel_level_unreadable: true,
+          },
         });
         if (!order) {
           throw new NotFoundException('Workshop order not found');
@@ -208,6 +216,8 @@ export class WorkshopCheckInService {
             warning_lights: [],
             odometer: order.odometer,
             fuel_level: order.fuel_level,
+            odometer_unreadable: order.odometer_unreadable,
+            fuel_level_unreadable: order.fuel_level_unreadable,
             inspection_id: inspectionId,
           },
         });
@@ -319,12 +329,7 @@ export class WorkshopCheckInService {
     if (dto.warning_lights !== undefined) {
       data.warning_lights = [...new Set(dto.warning_lights)];
     }
-    if (dto.odometer !== undefined) {
-      data.odometer = dto.odometer;
-    }
-    if (dto.fuel_level !== undefined) {
-      data.fuel_level = dto.fuel_level;
-    }
+    Object.assign(data, checkInVehicleValuePatch(dto));
 
     const nextRevision = dto.expected_revision + 1;
 

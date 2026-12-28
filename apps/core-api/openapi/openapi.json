@@ -83955,6 +83955,14 @@
           "fuelLevel": {
             "type": "number"
           },
+          "odometerUnreadable": {
+            "type": "boolean",
+            "description": "The odometer cannot be read; no number is then required."
+          },
+          "fuelLevelUnreadable": {
+            "type": "boolean",
+            "description": "The fuel level cannot be read; no number is then required."
+          },
           "appointmentTypeId": {
             "type": "string",
             "format": "uuid",
@@ -85092,6 +85100,12 @@
           "fuel_level": {
             "type": "number",
             "nullable": true
+          },
+          "odometer_unreadable": {
+            "type": "boolean"
+          },
+          "fuel_level_unreadable": {
+            "type": "boolean"
           },
           "reported_issue": {
             "type": "string",
@@ -90484,6 +90498,12 @@
             "type": "number",
             "nullable": true
           },
+          "odometer_unreadable": {
+            "type": "boolean"
+          },
+          "fuel_level_unreadable": {
+            "type": "boolean"
+          },
           "inspection_id": {
             "type": "string",
             "nullable": true,
@@ -90535,6 +90555,8 @@
           "warning_lights",
           "odometer",
           "fuel_level",
+          "odometer_unreadable",
+          "fuel_level_unreadable",
           "created_at",
           "updated_at"
         ]
@@ -90678,6 +90700,14 @@
             "minimum": 0,
             "maximum": 100,
             "nullable": false
+          },
+          "odometer_unreadable": {
+            "type": "boolean",
+            "description": "The odometer cannot be read; clears the number."
+          },
+          "fuel_level_unreadable": {
+            "type": "boolean",
+            "description": "The fuel level cannot be read; clears the number."
           }
         },
         "required": [
@@ -98063,6 +98093,14 @@
           },
           "fuelLevel": {
             "type": "number"
+          },
+          "odometerUnreadable": {
+            "type": "boolean",
+            "description": "The odometer cannot be read; no number is then required."
+          },
+          "fuelLevelUnreadable": {
+            "type": "boolean",
+            "description": "The fuel level cannot be read; no number is then required."
           },
           "reportedIssue": {
             "type": "string"

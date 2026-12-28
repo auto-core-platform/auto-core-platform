@@ -11,6 +11,9 @@ export type CheckInDraftSnapshot = {
   /** null = not captured yet (AUT-1815); the Annahme must fill both before completing. */
   odometer: number | null
   fuel_level: number | null
+  /** AUT-3912: "not readable" stands in for the number; only true while that is null. */
+  odometer_unreadable?: boolean
+  fuel_level_unreadable?: boolean
   items_left: string
   key_count: number
   warning_lights: string[]
@@ -38,6 +41,8 @@ export function draftFromCheckIn(record: WorkshopCheckIn): CheckInDraftSnapshot 
   return {
     odometer: record.odometer,
     fuel_level: record.fuel_level,
+    odometer_unreadable: record.odometer_unreadable === true && record.odometer === null,
+    fuel_level_unreadable: record.fuel_level_unreadable === true && record.fuel_level === null,
     items_left: record.items_left ?? '',
     key_count: record.key_count ?? 0,
     warning_lights: record.warning_lights ?? [],
@@ -70,8 +75,8 @@ export function applyOrderPrefill(
   if (!prefill) return draft
   return {
     ...draft,
-    odometer: draft.odometer ?? prefill.odometer ?? null,
-    fuel_level: draft.fuel_level ?? prefill.fuel_level ?? null,
+    odometer: draft.odometer_unreadable ? null : (draft.odometer ?? prefill.odometer ?? null),
+    fuel_level: draft.fuel_level_unreadable ? null : (draft.fuel_level ?? prefill.fuel_level ?? null),
   }
 }
 
@@ -83,6 +88,8 @@ export function buildUpdatePayload(
     expected_revision: revision,
     ...(snapshot.odometer !== null ? { odometer: snapshot.odometer } : {}),
     ...(snapshot.fuel_level !== null ? { fuel_level: snapshot.fuel_level } : {}),
+    odometer_unreadable: snapshot.odometer_unreadable,
+    fuel_level_unreadable: snapshot.fuel_level_unreadable,
     items_left: snapshot.items_left,
     key_count: snapshot.key_count,
     warning_lights: snapshot.warning_lights,
@@ -105,7 +112,10 @@ export function withoutMedia(snapshot: CheckInDraftSnapshot, mediaIds: string[])
 }
 
 export function hasVehicleValues(snapshot: CheckInDraftSnapshot): boolean {
-  return snapshot.odometer !== null && snapshot.fuel_level !== null
+  return (
+    (snapshot.odometer !== null || snapshot.odometer_unreadable === true) &&
+    (snapshot.fuel_level !== null || snapshot.fuel_level_unreadable === true)
+  )
 }
 
 /** The server stores markers as JSONB, which does not keep their key order. */
@@ -139,6 +149,11 @@ function plainField(key: Exclude<keyof CheckInDraftSnapshot, 'condition' | 'dama
   return { value: (snapshot) => snapshot[key], copy: (from, to) => ({ ...to, [key]: from[key] }) }
 }
 
+/** A draft stored before the flag existed counts as unticked. */
+function flagField(key: 'odometer_unreadable' | 'fuel_level_unreadable'): DraftField {
+  return { value: (snapshot) => snapshot[key] === true, copy: (from, to) => ({ ...to, [key]: from[key] }) }
+}
+
 function conditionField(key: 'tyre_season' | 'exterior_notes' | 'interior_notes'): DraftField {
   return {
     value: (snapshot) => snapshot.condition[key],
@@ -150,6 +165,8 @@ function conditionField(key: 'tyre_season' | 'exterior_notes' | 'interior_notes'
 const DRAFT_FIELDS: Record<Exclude<keyof CheckInDraftSnapshot, 'condition'> | keyof CheckInDraftSnapshot['condition'], DraftField> = {
   odometer: plainField('odometer'),
   fuel_level: plainField('fuel_level'),
+  odometer_unreadable: flagField('odometer_unreadable'),
+  fuel_level_unreadable: flagField('fuel_level_unreadable'),
   items_left: plainField('items_left'),
   key_count: plainField('key_count'),
   warning_lights: plainField('warning_lights'),

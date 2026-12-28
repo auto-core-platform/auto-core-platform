@@ -1665,7 +1665,10 @@
         "loadFailed": "History not loaded",
         "retry": "Reload",
         "unknown": "Unknown"
-      }
+      },
+      "missingOdometer": "Mileage missing",
+      "missingFuel": "Fuel level missing",
+      "addLater": "Add now"
     },
     "times": {
       "edit": "Change time",
@@ -3600,7 +3603,11 @@
     "retryCreate": "Try again",
     "errors": {
       "fuelLevel": "Fuel level: whole number 0–100 %"
-    }
+    },
+    "unreadable": "Not readable",
+    "unreadableOdometer": "Odometer not readable",
+    "unreadableFuel": "Fuel level not readable",
+    "odometerZero": "0 km – is that right?"
   },
   "registrationIntake": {
     "frontLabel": "Front (required)",
@@ -3778,7 +3785,8 @@
       "damageType": "Damage type",
       "damageNote": "Damage note",
       "exteriorNotes": "Exterior",
-      "interiorNotes": "Interior"
+      "interiorNotes": "Interior",
+      "unreadable": "not readable"
     },
     "tyreSeason": {
       "SUMMER": "Summer",
@@ -4542,7 +4550,8 @@
     "openCustomer": "Open customer",
     "zeroTotal": "Issue an invoice for € 0.00",
     "zeroTotalMissing": "Confirm € 0.00 first",
-    "loanerOut": "Loaner car is still out. Invoice anyway?"
+    "loanerOut": "Loaner car is still out. Invoice anyway?",
+    "readingsMissing": "{{values}}. Add first?"
   },
   "dashboard": {
     "addWidget": "Add widget",

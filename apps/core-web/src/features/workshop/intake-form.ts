@@ -96,13 +96,24 @@ export function buildIntakeValuesPayload(
   odometer: string,
   fuelLevel: string,
   pickerlMode: boolean,
-): { odometer?: number; fuelLevel?: number } {
+  unreadable: UnreadableReadings = {},
+): { odometer?: number; fuelLevel?: number; odometerUnreadable?: true; fuelLevelUnreadable?: true } {
   if (pickerlMode) return {}
-  const parsedOdometer = parseOdometer(odometer).value
-  return {
-    ...(parsedOdometer !== undefined ? { odometer: parsedOdometer } : {}),
-    ...(isFuelLevelInRange(fuelLevel) ? { fuelLevel: Number(fuelLevel) } : {}),
-  }
+  return { ...odometerPayload(odometer, unreadable.odometer), ...fuelPayload(fuelLevel, unreadable.fuel) }
+}
+
+/** AUT-3912: ticked "not readable" at intake; then no number is asked for or sent. */
+export type UnreadableReadings = { odometer?: boolean; fuel?: boolean }
+
+function odometerPayload(odometer: string, unreadable?: boolean) {
+  if (unreadable) return { odometerUnreadable: true as const }
+  const value = parseOdometer(odometer).value
+  return value !== undefined ? { odometer: value } : {}
+}
+
+function fuelPayload(fuelLevel: string, unreadable?: boolean) {
+  if (unreadable) return { fuelLevelUnreadable: true as const }
+  return isFuelLevelInRange(fuelLevel) ? { fuelLevel: Number(fuelLevel) } : {}
 }
 
 /** The required fields of a new quick-intake customer that are still blank (names and Straße, PLZ, Ort). */
@@ -126,6 +137,8 @@ export type CanSubmitInput = {
   pickerlMode?: boolean
   /** AUT-2836: a planned order (future appointment): km and fuel may stay empty until the car is accepted. */
   planned?: boolean
+  /** AUT-3912 */
+  unreadable?: UnreadableReadings
   /** The picked existing customer still lacks names or address (AUT-2479): completed inline first. */
   customerIncomplete?: boolean
 }
@@ -141,9 +154,18 @@ function newVehicleProblem(newVehicle: NewVehicleForm): boolean {
 
 function intakeValuesReason(input: CanSubmitInput): IntakeSubmitReason | null {
   if (input.pickerlMode) return null
+  return odometerReason(input) ?? fuelReason(input)
+}
+
+function odometerReason(input: CanSubmitInput): IntakeSubmitReason | null {
+  if (input.unreadable?.odometer) return null
   const odometer = parseOdometer(input.odometer)
   if (!odometer.valid) return 'odometerInvalid'
-  if (odometer.value === undefined && !input.planned) return 'odometer'
+  return odometer.value === undefined && !input.planned ? 'odometer' : null
+}
+
+function fuelReason(input: CanSubmitInput): IntakeSubmitReason | null {
+  if (input.unreadable?.fuel) return null
   if (isFuelLevelOutOfRange(input.fuelLevel)) return 'fuelRange'
   return input.planned || isFuelLevelInRange(input.fuelLevel) ? null : 'fuel'
 }

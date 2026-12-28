@@ -16,4 +16,8 @@ describe('odometerWarning', () => {
   it('only compares against the value when the reading has no date', () => {
     expect(odometerWarning(999999, { odometer: 1000, recordedAt: null }, now)).toBeNull()
   })
+  it('AUT-3912: asks about 0 km with and without a last reading', () => {
+    expect(odometerWarning(0, undefined, now)).toBe('zero')
+    expect(odometerWarning(0, last, now)).toBe('zero')
+  })
 })
