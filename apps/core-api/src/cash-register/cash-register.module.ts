@@ -103,6 +103,10 @@ import { RegisterSigningService } from './payment/register-signing.service.js';
       useFactory: () => new FiskalyDsfinvkAdapter(),
     },
   ],
-  exports: [RegisterRecoveryService, RegisterPayoutService],
+  exports: [
+    RegisterRecoveryService,
+    RegisterPayoutService,
+    RegisterPaymentOptionsService,
+  ],
 })
 export class CashRegisterModule {}

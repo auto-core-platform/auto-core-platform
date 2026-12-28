@@ -314,6 +314,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  // AUT-4731: only who may invoice the order asks what "Kassieren" would take.
+  'SalesOrderCheckoutController.checkout': op(
+    'sales.order.invoice',
+    BACK_OFFICE,
+    'site',
+  ),
   'SalesOrderController.createPartialInvoice': op(
     'sales.order.invoice',
     BACK_OFFICE,

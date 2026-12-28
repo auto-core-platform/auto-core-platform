@@ -60,6 +60,14 @@ A sales order has no mechanic planning and no time tracking. The import of open 
 A locked [fiscal lock date](/en/settings/finance) blocks backdated invoices. Stock for catalog lines comes off the shelf when the invoice is finalized, through the inventory ledger — not a silent quantity edit.
 </Warning>
 
+## Taking payment at the counter
+
+**Take payment** issues the invoice and takes the money in one dialog: recipient, gross amount, deducted down payments, amount to pay and payment method. One confirmation creates the invoice draft, assigns the number and books the payment; with the ACP cash register the receipt follows. It is the main action for walk-in customers and stands beside **Create invoice** for others, also in Ctrl+K.
+
+- You need the rights to invoice and to take payments. Without the ACP cash register, an external register or signed receipts, the button is not offered.
+- While parts are missing or a down payment is unpaid, the button is disabled and says why.
+- If the payment fails, the dialog shows what already counts (such as the issued invoice). Confirming again continues from there; no second invoice is created.
+
 ## Price warning on a line
 
 A line shows **Price below minimum** when its value after discount is under the limit of the part, and **Price €0.00** when it costs nothing. **Create invoice** names these lines in its confirmation dialog. It is only a warning: free lines stay possible.

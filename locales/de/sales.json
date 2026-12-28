@@ -465,7 +465,18 @@
       "partiesAria": "Kunde, Fahrzeug und Rechnungsempfänger",
       "partiesChange": "Kunde, Fahrzeug und Rechnungsempfänger ändern",
       "partiesClose": "Schließen",
-      "asideAria": "Rechnung, Notizen und Scanner-Code"
+      "asideAria": "Rechnung, Notizen und Scanner-Code",
+      "checkout": {
+        "action": "Kassieren",
+        "reason": {
+          "parts": "Teile fehlen",
+          "saving": "Änderungen werden gespeichert",
+          "CUSTOMER_BLOCKED": "Rechnungssperre beim Empfänger",
+          "DOWN_PAYMENT_UNPAID": "Anzahlung noch offen",
+          "DOWN_PAYMENT_EXCEEDS_TOTAL": "Anzahlung höher als der Auftrag",
+          "NO_REGISTER": "Keine Kasse verfügbar"
+        }
+      }
     },
     "create": {
       "payerBlock": {

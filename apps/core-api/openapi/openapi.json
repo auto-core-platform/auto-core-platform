@@ -49535,6 +49535,37 @@
         ]
       }
     },
+    "/api/sales-orders/{id}/checkout": {
+      "get": {
+        "operationId": "SalesOrderCheckoutController_checkout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesOrderCheckoutDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What \"Kassieren\" takes for this order: recipient, gross, down payments, amount and payment way (AUT-4731)",
+        "tags": [
+          "SalesOrderCheckout"
+        ]
+      }
+    },
     "/api/search": {
       "get": {
         "operationId": "SearchController_search",
@@ -123464,6 +123495,103 @@
         "required": [
           "from",
           "to"
+        ]
+      },
+      "CheckoutInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "FINALIZED",
+              "ISSUED",
+              "PAID",
+              "CANCELLED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status"
+        ]
+      },
+      "SalesOrderCheckoutDto": {
+        "type": "object",
+        "properties": {
+          "recipientName": {
+            "type": "string"
+          },
+          "recipientEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "gross": {
+            "type": "string",
+            "description": "Gross before down payments, two decimals."
+          },
+          "downPayments": {
+            "type": "string",
+            "description": "Down payments the invoice deducts."
+          },
+          "amountToPay": {
+            "type": "string",
+            "description": "Open amount after down payments and payments."
+          },
+          "paymentWay": {
+            "type": "string",
+            "enum": [
+              "REGISTER",
+              "EXTERNAL_KASSE",
+              "SIGNED"
+            ],
+            "nullable": true,
+            "description": "Null: the company takes no cash or card in ACP."
+          },
+          "registers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentRegisterDto"
+            }
+          },
+          "blocker": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_BLOCKED",
+              "DOWN_PAYMENT_UNPAID",
+              "DOWN_PAYMENT_EXCEEDS_TOTAL",
+              "NO_REGISTER"
+            ],
+            "nullable": true
+          },
+          "invoice": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutInvoiceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "recipientName",
+          "recipientEmail",
+          "gross",
+          "downPayments",
+          "amountToPay",
+          "paymentWay",
+          "registers",
+          "blocker",
+          "invoice"
         ]
       },
       "SearchResultDto": {

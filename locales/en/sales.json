@@ -465,7 +465,18 @@
       "partiesAria": "Customer, vehicle and invoice recipient",
       "partiesChange": "Change customer, vehicle and invoice recipient",
       "partiesClose": "Close",
-      "asideAria": "Invoice, notes and scanner code"
+      "asideAria": "Invoice, notes and scanner code",
+      "checkout": {
+        "action": "Take payment",
+        "reason": {
+          "parts": "Parts missing",
+          "saving": "Saving changes",
+          "CUSTOMER_BLOCKED": "Recipient blocked for invoicing",
+          "DOWN_PAYMENT_UNPAID": "Down payment still open",
+          "DOWN_PAYMENT_EXCEEDS_TOTAL": "Down payment above order total",
+          "NO_REGISTER": "No cash register available"
+        }
+      }
     },
     "create": {
       "payerBlock": {
