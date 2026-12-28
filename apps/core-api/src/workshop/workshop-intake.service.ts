@@ -9,6 +9,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import type { AbortWorkshopOrderDto } from './dto/abort-workshop-order.dto.js';
 import type { CancelWorkshopOrderDto } from './dto/cancel-workshop-order.dto.js';
+import type { UndoWorkshopIntakeDto } from './dto/undo-workshop-intake.dto.js';
+import {
+  executeGetIntakeUndoStatus,
+  executeUndoIntake,
+} from './workshop-order-intake-undo.helpers.js';
 import { executeAbortWorkshopOrder } from './workshop-order-abort.helpers.js';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
 import { assertVehicleYear } from '../vehicle/vehicle-year.validation.js';
@@ -359,6 +364,16 @@ export class WorkshopIntakeService {
       dto,
     );
     return this.withDetailExtras(normalizeWorkshopOrder(updated));
+  }
+
+  async getIntakeUndoStatus(id: string) {
+    return executeGetIntakeUndoStatus(this.getServices(), id);
+  }
+
+  /** AUT-3915: an accepted appointment goes back to SCHEDULED, as it was before intake. */
+  async undoIntake(id: string, dto: UndoWorkshopIntakeDto) {
+    const restored = await executeUndoIntake(this.getServices(), id, dto);
+    return this.withDetailExtras(normalizeWorkshopOrder(restored));
   }
 
   async getCancelPreview(id: string) {

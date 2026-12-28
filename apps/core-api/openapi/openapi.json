@@ -20185,6 +20185,76 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/intake-undo": {
+      "get": {
+        "operationId": "WorkshopController_getIntakeUndoStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopIntakeUndoStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether the intake of an appointment can be taken back (AUT-3915)",
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopController_undoIntake",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoWorkshopIntakeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take back the intake of an appointment (AUT-3915)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/cancel-preview": {
       "get": {
         "operationId": "WorkshopController_getCancelPreview",
@@ -85744,6 +85814,10 @@
             "type": "string",
             "nullable": true
           },
+          "intakeUndoOffered": {
+            "type": "boolean",
+            "description": "AUT-3915: the order came from an accepted appointment that can be put back."
+          },
           "vehicle": {
             "$ref": "#/components/schemas/WorkshopVehicleSummaryDto"
           },
@@ -86383,6 +86457,63 @@
         "required": [
           "shop_supplies"
         ]
+      },
+      "WorkshopIntakeUndoStatusDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "The order is an accepted appointment that could be restored."
+          },
+          "block": {
+            "type": "string",
+            "enum": [
+              "WORK_STARTED",
+              "SIGNED"
+            ],
+            "nullable": true,
+            "description": "Why taking it back is locked."
+          }
+        },
+        "required": [
+          "available",
+          "block"
+        ]
+      },
+      "UndoIntakeSlotDto": {
+        "type": "object",
+        "properties": {
+          "bayId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "bayId",
+          "startAt",
+          "endAt"
+        ]
+      },
+      "UndoWorkshopIntakeDto": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "description": "New time, when the old one has been booked meanwhile.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UndoIntakeSlotDto"
+              }
+            ]
+          }
+        }
       },
       "CancelWorkshopOrderPreviewLocationDto": {
         "type": "object",

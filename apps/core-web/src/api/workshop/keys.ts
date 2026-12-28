@@ -3,6 +3,7 @@ import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 export const workshopKeys = {
   all: ['workshop'] as const,
   orders: () => [...workshopKeys.all, 'orders'] as const,
+  intakeUndo: (orderId: string) => [...workshopKeys.all, 'intake-undo', orderId] as const,
   orderVatRates: (orderId: string | undefined) => [...workshopKeys.all, 'vat-rates', orderId] as const,
   ordersPage: (queryParams?: DataTableQueryParams) => [...workshopKeys.orders(), queryParams] as const,
   /** ADR-0035 infinite order list; its own family so an offset refresh never restarts the cursor chain. */

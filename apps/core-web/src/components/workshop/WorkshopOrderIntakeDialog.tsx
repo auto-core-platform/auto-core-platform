@@ -74,6 +74,7 @@ import { IntakeCreateErrorAlert } from './IntakeCreateErrorAlert'
 import { PayerBlockNotice } from './PayerBlockNotice'
 import { IntakeWhoPays } from './IntakeWhoPays'
 import { useIntakeWhoPays } from '@/features/workshop/use-intake-who-pays'
+import { useCreatedOrderToast } from '@/pages/workshop/hooks/useCreatedOrderToast'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
@@ -272,17 +273,12 @@ export function WorkshopOrderIntakeDialog({
   const customers = (searchData as WorkshopSearchResponse | undefined)?.data?.customers ?? []
 
   const checkInLaterRef = useRef(false)
+  const createdToast = useCreatedOrderToast(listCreateMode)
 
   function openCreatedOrder(orderId: string, message: string, orderNumber?: string) {
     const later = checkInOffered && checkInLaterRef.current
     const orderPath = `/workshop/orders/${orderId}`
-    if (later && orderNumber) {
-      toast.success(t('orderIntake.successCheckInLater', { orderNumber }), {
-        action: { label: t('orderIntake.openOrder'), onClick: () => navigate(orderPath) },
-      })
-    } else {
-      toast.success(later ? t('orderIntake.successCheckInLaterNoNumber') : message)
-    }
+    createdToast.show({ orderId, orderNumber, message, later })
     handleDialogOpenChange(false)
     if (listCreateMode) {
       onOrderCreated?.(orderId)
@@ -367,6 +363,7 @@ export function WorkshopOrderIntakeDialog({
           const create: (values: typeof payload) => Promise<{ id: string; order_number?: string }> =
             activeTab === 'registration-document' ? registration.createOrder : createOrder.mutateAsync
           order = await createOrderWithNoticeTasks(create, noticeTasks.attach)(payload)
+          createdToast.remember(order)
         } catch (error) {
           decision.refetchOnDecisionRequired(error)
           throw error

@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom'
 import type { WorkshopOrder } from '@/api/types'
 import { useAddNoticeTask, useVehicleNotices } from '@/api/vehicle-notices'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
+import { isIntakeUndoOffered } from '@/features/workshop/intake-undo'
 import { invoiceBlockOf } from '../order-block'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -54,6 +55,7 @@ type UseWorkOrderDetailActionBindingOptions = {
   openDeductionDialog: (taskId: string) => void
   requestDeleteTask: (taskId: string) => void
   requestCancel: () => void
+  requestIntakeUndo: () => void
   requestAbort: () => void
 }
 
@@ -71,6 +73,7 @@ export function useWorkOrderDetailActionBinding({
   openDeductionDialog,
   requestDeleteTask,
   requestCancel,
+  requestIntakeUndo,
   requestAbort,
 }: UseWorkOrderDetailActionBindingOptions) {
   const { t } = useTranslation('workshop')
@@ -100,6 +103,7 @@ export function useWorkOrderDetailActionBinding({
     id: order.id,
     status: order.status,
     purpose: order.purpose,
+    intakeUndoOffered: isIntakeUndoOffered(order),
     approvalLimit: order.approvalLimitCheck,
     invoice: order.invoice,
     tasks: checkout.tasks,
@@ -153,6 +157,7 @@ export function useWorkOrderDetailActionBinding({
         },
         reopenTask: handleReopenTask,
         requestCancel,
+        requestIntakeUndo,
         requestAbort,
         requestSupplementaryBilling,
         requestCloseWithoutInvoice,
@@ -179,6 +184,7 @@ export function useWorkOrderDetailActionBinding({
       openDeductionDialog,
       requestDeleteTask,
       requestCancel,
+      requestIntakeUndo,
       requestAbort,
       requestSupplementaryBilling,
       requestCloseWithoutInvoice,

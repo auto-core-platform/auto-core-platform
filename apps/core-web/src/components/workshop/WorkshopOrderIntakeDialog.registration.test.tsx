@@ -15,6 +15,7 @@ vi.mock('@/components/customers/OverdueInvoicesHint', () => ({
   IntakePaymentHint: ({ customer }: { customer: { id: string } | null }) => (customer ? <span data-testid="payment-hint">{customer.id}</span> : null),
 }))
 vi.mock('@/api/workshop')
+vi.mock('@/api/workshop-intake-undo', () => ({ useUndoIntake: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicles')
 // AUT-3911: "Wer zahlt?" is covered in IntakeWhoPays.test.tsx; off here.
 vi.mock('@/api/useFinance', () => ({ useFinanceSettings: () => ({ data: undefined }) }))

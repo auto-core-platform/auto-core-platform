@@ -43,6 +43,7 @@ import {
 import { payerUpdateData } from './workshop-order-payer.helpers.js';
 import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
 import { planNewOrderBringTime } from './workshop-bring-plan.js';
+import { captureIntakeSnapshot } from './workshop-intake-snapshot.js';
 import { randomUUID } from 'node:crypto';
 
 export interface ExecuteCreateOrderParams {
@@ -177,6 +178,12 @@ export async function tryPromoteScheduledOrder(
     { id: target.id, tenantId, siteId },
     dto,
   );
+  const snapshot = await captureIntakeSnapshot(tx, {
+    tenantId,
+    siteId,
+    orderId: target.id,
+    vehicleId: dto.vehicleId,
+  });
   const promoted = await tx.workshopOrder.updateMany({
     where: {
       id: target.id,
@@ -187,6 +194,7 @@ export async function tryPromoteScheduledOrder(
     },
     data: {
       status: WorkshopOrderStatus.INTAKE,
+      ...(snapshot ? { intake_snapshot: snapshot } : {}),
       // The appointment is over once the vehicle arrives, so the open reschedule notice goes (AUT-2649).
       reschedule_notice_from_start_at: null,
       odometer: dto.odometer ?? null,

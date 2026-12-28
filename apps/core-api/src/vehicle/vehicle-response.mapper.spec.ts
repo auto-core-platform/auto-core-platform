@@ -6,6 +6,24 @@ import {
 describe('vehicle response mapper', () => {
   const siteId = 'site-1';
 
+  it('keeps the intake snapshot out of both order lists of the detail (AUT-3915)', () => {
+    const row = { id: 'order-1', intake_snapshot: { order: {} } };
+
+    const response = toVehicleDetailResponse(
+      {
+        id: 'vehicle-1',
+        sales: [],
+        workshop_orders: [row],
+        open_workshop_orders: [row],
+      } as never,
+      [siteId],
+      new Date(),
+    );
+
+    expect(response.workshop_orders).toEqual([{ id: 'order-1' }]);
+    expect(response.open_workshop_orders).toEqual([{ id: 'order-1' }]);
+  });
+
   describe('toVehicleListResponse', () => {
     it('strips identity resolution state and redacts dealer fields outside authorized sites', () => {
       const response = toVehicleListResponse({
@@ -42,7 +60,12 @@ describe('vehicle response mapper', () => {
           customer: null,
         },
       ]);
-      expect(response.meta).toEqual({ total: 1, page: 1, pageSize: 25, pageCount: 1 });
+      expect(response.meta).toEqual({
+        total: 1,
+        page: 1,
+        pageSize: 25,
+        pageCount: 1,
+      });
     });
 
     it('computes the page count from the total and page size', () => {
