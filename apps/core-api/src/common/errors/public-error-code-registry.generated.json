@@ -7369,6 +7369,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_IDENTITY_PROVIDER_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_KAUFVERTRAG_PDF_NOT_GENERATED": {
       "public": true,
       "params": []

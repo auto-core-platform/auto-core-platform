@@ -33487,6 +33487,111 @@ export interface components {
             available: boolean;
             suggestion: components["schemas"]["VehicleIdentitySuggestionDto"] | null;
         };
+        VehicleIdentityDifferenceDto: {
+            /** @enum {string} */
+            field: "make" | "model" | "year" | "engine_code" | "fuel_type" | "power_kw" | "hsn" | "tsn";
+            /** @description Value the car keeps. */
+            current: string | number;
+            /** @description Value the data provider reports. */
+            suggested: string | number;
+        };
+        VehicleIdentityResolveResponseDto: {
+            /**
+             * @description Indicates whether the request was executed in dry-run mode
+             * @example true
+             */
+            dry_run?: boolean;
+            /** @description List of changes that would occur if executed without dry_run */
+            would_change?: components["schemas"]["WouldChangeItemDto"][];
+            readonly legacy_ids?: components["schemas"]["LegacyIdDto"][];
+            open_pickerl_order?: components["schemas"]["OpenPickerlOrderDto"] | null;
+            id: string;
+            make: string;
+            model: string;
+            year: number;
+            engine_code?: string | null;
+            vin?: string | null;
+            plate?: string | null;
+            make_brand_id?: number | null;
+            hsn?: string | null;
+            tsn?: string | null;
+            identity_keys?: {
+                [key: string]: unknown;
+            } | null;
+            identity_input_fingerprint?: string | null;
+            /** Format: date-time */
+            identity_resolved_at?: string | null;
+            vehicle_type?: string | null;
+            national_code?: string | null;
+            fuel_type?: string | null;
+            power_kw?: number | null;
+            customer_id?: string | null;
+            /** Format: date */
+            first_registration_date?: string | null;
+            /** @description Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR. */
+            warnings?: string[];
+            mileage?: number | null;
+            /** @description Detail only: the mileage with date and origin. */
+            mileage_reading?: components["schemas"]["VehicleMileageReadingDto"] | null;
+            color?: string | null;
+            co2_wltp_g_km?: number | null;
+            co2_nedc_g_km?: number | null;
+            typenschein_no?: string | null;
+            nova_class?: string | null;
+            /** @description Pickerl due every year (AUT-3664). */
+            pickerl_annual?: boolean;
+            /**
+             * Format: date-time
+             * @description Set while the vehicle is decommissioned.
+             */
+            decommissioned_at?: string | null;
+            /** @enum {string|null} */
+            decommission_reason?: "SCRAPPED" | "EXPORTED" | "SOLD" | null;
+            emission_class?: string | null;
+            customer?: components["schemas"]["CustomerResponseDto"] | null;
+            /**
+             * @description CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites.
+             * @enum {string|null}
+             */
+            inventory_role?: "CUSTOMER" | "USED" | "NEW" | "DEMO" | null;
+            pickerl_due?: components["schemas"]["PickerlDueDto"];
+            /** @description Detail only: customers other than the holder on documents of this vehicle. */
+            other_customers?: components["schemas"]["VehicleOtherCustomerDto"][];
+            /** @description Detail only: parties active today, each with role and customer. */
+            parties?: components["schemas"]["VehiclePartyResponseDto"][];
+            /** @description Detail only: open service-due notices, soonest first (read only). */
+            open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
+            /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
+            open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
+            /** @description Detail only: paging of the workshop order history. */
+            workshop_orders_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** @description Detail only: paging of the invoice history. */
+            invoices_meta?: components["schemas"]["CustomerHistoryMetaDto"];
+            /** Format: date-time */
+            last_contacted_at?: string | null;
+            /** @enum {string|null} */
+            last_contact_channel?: "PHONE" | "EMAIL" | "SMS" | "IN_PERSON" | "POST" | null;
+            last_contact_by?: string | null;
+            /** @enum {string|null} */
+            last_contact_outcome?: "REACHED" | "NO_ANSWER" | "APPOINTMENT_BOOKED" | "DECLINED" | null;
+            last_contact_note?: string | null;
+            /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
+            follow_up_on?: string | null;
+            phone_consent_allowed?: boolean;
+            /**
+             * @description UNKNOWN: never asked. BLOCKED: objected or restricted.
+             * @enum {string}
+             */
+            phone_contact?: "GRANTED" | "UNKNOWN" | "BLOCKED";
+            customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
+            /** @description Set when the vehicle is hidden from the Pickerl due list. */
+            pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
+            custom_fields?: {
+                [key: string]: unknown;
+            };
+            /** @description Filled fields the lookup left unchanged. */
+            differences: components["schemas"]["VehicleIdentityDifferenceDto"][];
+        };
         VehicleValuationResponseDto: {
             id: string;
             /** @enum {string} */
@@ -33553,6 +33658,8 @@ export interface components {
             engine_code?: string | null;
             vin?: string | null;
             plate?: string | null;
+            hsn?: string | null;
+            tsn?: string | null;
             first_registration_date?: string | null;
             co2_wltp_g_km?: number | null;
             co2_nedc_g_km?: number | null;
@@ -33604,6 +33711,8 @@ export interface components {
             year?: number;
             engine_code?: string | null;
             vin?: string | null;
+            hsn?: string | null;
+            tsn?: string | null;
             plate?: string | null;
             /** Format: uuid */
             customer_id?: string | null;
@@ -61967,7 +62076,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VehicleResponseDto"];
+                    "application/json": components["schemas"]["VehicleIdentityResolveResponseDto"];
                 };
             };
         };

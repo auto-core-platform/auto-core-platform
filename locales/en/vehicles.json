@@ -184,7 +184,7 @@
     },
     "fetchData": "Fetch vehicle data",
     "fetchDataTitle": "Fetch vehicle data?",
-    "fetchDataText": "Make, model, year and engine data are replaced by the provider data.",
+    "fetchDataText": "Empty fields are filled. You choose which differences to apply.",
     "fetchDataConfirm": "Fetch",
     "fetchDataDone": "Vehicle data fetched",
     "fetchDataFailed": "Fetch failed",
@@ -928,5 +928,17 @@
     "color": "Colour",
     "nationalCode": "National code",
     "powerRange": "Whole number from 0 to 2000"
+  },
+  "dataDifferences": {
+    "title": "Different vehicle data",
+    "current": "Current: {{value}}",
+    "suggested": "New: {{value}}",
+    "apply": "Apply",
+    "keep": "Keep all",
+    "selectFirst": "Select at least one value",
+    "saved": "Vehicle data applied",
+    "saveFailed": "Saving failed",
+    "hsn": "HSN",
+    "tsn": "TSN"
   }
 }
