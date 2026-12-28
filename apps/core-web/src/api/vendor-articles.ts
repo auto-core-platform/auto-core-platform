@@ -1,3 +1,5 @@
+import { purchasePartCostKeys } from './purchase-part-costs'
+import { inventoryKeys } from './inventory'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -19,11 +21,16 @@ async function request(url: string, method: string, body?: unknown): Promise<voi
 export function useVendorArticleMutations(vendorId: string) {
   const queryClient = useQueryClient()
   const api = `/api/vendors/${vendorId}/articles`
-  /** The detail too: its linked-records count decides whether the vendor may be deleted. */
+  /**
+   * The detail too: its linked-records count decides whether the vendor may be deleted. Part searches and part
+   * costs carry these prices as the prefill of a new order line.
+   */
   const onSettled = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: vendorKeys.articles(vendorId) }),
       queryClient.invalidateQueries({ queryKey: vendorKeys.detail(vendorId) }),
+      queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+      queryClient.invalidateQueries({ queryKey: purchasePartCostKeys.all }),
     ])
   return {
     create: useMutation({

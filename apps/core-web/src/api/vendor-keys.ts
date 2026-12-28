@@ -21,7 +21,9 @@ export const vendorKeys = {
     invoices: (vendorId: string, params: { page: number; pageSize: number; openOnly: boolean }) =>
         [...purchaseInvoiceKeys.all, 'vendor-invoices', vendorId, params] as const,
     duplicates: (name: string, email: string) => [...vendorKeys.all, 'duplicates', name, email] as const,
-    articles: (vendorId: string) => [...vendorKeys.all, 'articles', vendorId] as const,
+    /** Every supplier's article links: a goods receipt writes them without naming the supplier. */
+    allArticles: () => [...vendorKeys.all, 'articles'] as const,
+    articles: (vendorId: string) => [...vendorKeys.allArticles(), vendorId] as const,
     openOrders: (vendorId: string, page: number, siteId: string | null, scope: 'open' | 'all') =>
         [...vendorKeys.all, 'open-orders', vendorId, page, siteId, scope] as const,
     bankHistory: (vendorId: string) => [...vendorKeys.all, 'bank-history', vendorId] as const,

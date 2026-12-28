@@ -87,13 +87,20 @@ describe('Supplier articles from receipts and by hand (e2e, AUT-3712)', () => {
     });
   };
 
-  const receive = (catalogItemId: string, unitCost?: number) =>
+  const daysAgo = (days: number) =>
+    new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+
+  const receive = (
+    catalogItemId: string,
+    unitCost?: number,
+    receivedOn = today(),
+  ) =>
     api()
       .post('/api/purchase-orders/direct-receipt')
       .set('Authorization', authorization)
       .send({
         vendorId,
-        receivedOn: today(),
+        receivedOn,
         deliveryNoteNumber: `LS-${(sequence += 1)}`,
         lines: [{ catalogItemId, quantity: 2, unitCost }],
       })
@@ -126,6 +133,23 @@ describe('Supplier articles from receipts and by hand (e2e, AUT-3712)', () => {
     const after = await articles(part.id);
     expect(after).toHaveLength(1);
     expect(Number(after[0].last_cost)).toBe(13.25);
+  });
+
+  it('WHEN a delivery is booked late THEN its date counts and a newer price stays', async () => {
+    const part = await createPart();
+    const earlier = daysAgo(8);
+
+    await receive(part.id, 10, earlier);
+    const [backdated] = await articles(part.id);
+    expect(backdated.last_cost_at).toBe(`${earlier}T00:00:00.000Z`);
+
+    await receive(part.id, 12, daysAgo(2));
+    await receive(part.id, 11, daysAgo(5));
+
+    const after = await articles(part.id);
+    expect(after).toHaveLength(1);
+    expect(Number(after[0].last_cost)).toBe(12);
+    expect(after[0].last_cost_at).toBe(`${daysAgo(2)}T00:00:00.000Z`);
   });
 
   it('WHEN a receipt has only an estimated price THEN no supplier price is remembered', async () => {

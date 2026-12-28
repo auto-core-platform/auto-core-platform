@@ -670,6 +670,7 @@ export class PurchaseReceiptService {
       { tenantId, vendorId: po.vendor_id },
       validatedItems,
       poItemById,
+      toReceivedOnDate(document?.receivedOn),
     );
     await revalueStockForReceipt(
       tx,

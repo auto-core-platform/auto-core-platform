@@ -6,6 +6,8 @@ import type { Prisma } from '@prisma/client';
 import type { ValidatedAggregatedReceiptItem } from './purchase-receipt.helpers.js';
 import { deliveryUnitCost } from './purchase-receipt-cost.helpers.js';
 
+const DAY_MS = 86_400_000;
+
 export async function rememberVendorCosts(
   tx: Prisma.TransactionClient,
   order: { tenantId: string; vendorId: string },
@@ -18,6 +20,8 @@ export async function rememberVendorCosts(
       cost_estimated?: boolean;
     }
   >,
+  /** The delivery day of the receipt, at midnight UTC. */
+  receivedOn: Date,
 ): Promise<void> {
   const costs = new Map<string, Prisma.Decimal>();
   for (const { poItem, received } of items) {
@@ -30,7 +34,7 @@ export async function rememberVendorCosts(
     if (cost && Number(cost) > 0) costs.set(line.catalog_item_id, cost);
   }
 
-  const receivedAt = new Date();
+  const nextDay = new Date(receivedOn.getTime() + DAY_MS);
   // Sorted, so concurrent receipts take the row locks in the same order.
   for (const [catalogItemId, cost] of [...costs].sort(([a], [b]) =>
     a.localeCompare(b),
@@ -40,12 +44,22 @@ export async function rememberVendorCosts(
       vendor_id: order.vendorId,
       catalog_item_id: catalogItemId,
     };
-    const price = { last_cost: cost, last_cost_at: receivedAt };
+    const price = { last_cost: cost, last_cost_at: receivedOn };
+    // A delivery booked late does not replace the price of a later day.
     const updated = await tx.vendorArticle.updateMany({
-      where: link,
+      where: {
+        ...link,
+        OR: [{ last_cost_at: null }, { last_cost_at: { lt: nextDay } }],
+      },
       data: price,
     });
-    if (updated.count === 0) {
+    if (
+      updated.count === 0 &&
+      !(await tx.vendorArticle.findFirst({
+        where: link,
+        select: { id: true },
+      }))
+    ) {
       await tx.vendorArticle.createMany({
         data: [{ ...link, vendor_article_no: '', ...price }],
         skipDuplicates: true,
