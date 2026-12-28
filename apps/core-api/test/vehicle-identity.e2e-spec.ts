@@ -85,6 +85,7 @@ describe('Vehicle identity resolution (e2e)', () => {
   beforeAll(async () => {
     const sandboxProvider = new SandboxVehicleIdentityProvider();
     const testProvider: VehicleIdentityProvider = {
+      isAvailable: () => true,
       resolve: async (input) => {
         providerInputs.push({ ...input });
         const resolved = await sandboxProvider.resolve(input);
@@ -190,6 +191,30 @@ describe('Vehicle identity resolution (e2e)', () => {
         }
       }
     }
+  });
+
+  it('looks up make and year for a VIN without writing', async () => {
+    const before = await snapshotVehicleIdentityRows(prisma, tenantId);
+
+    const response = await request(app.getHttpServer())
+      .get('/api/vehicles/identity-lookup?vin=VF1AUT23100000009')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(response.body).toEqual({
+      available: true,
+      suggestion: { make: 'Peugeot', year: 2024 },
+    });
+    expect(await snapshotVehicleIdentityRows(prisma, tenantId)).toEqual(before);
+  });
+
+  it('refuses the VIN lookup for TECH with 403', async () => {
+    await request(app.getHttpServer())
+      .get('/api/vehicles/identity-lookup?vin=VF1AUT23100000009')
+      .set('Authorization', `Bearer ${techAuthToken}`)
+      .expect(403);
+
+    expect(providerInputs).toHaveLength(0);
   });
 
   it('resolves a VF VIN through sandbox and persists identity metadata', async () => {

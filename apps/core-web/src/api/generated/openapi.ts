@@ -9403,6 +9403,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/registration-intakes/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RegistrationIntakeController_availability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/registration-intakes/{id}": {
         parameters: {
             query?: never;
@@ -11155,6 +11171,22 @@ export interface paths {
         get: operations["VehicleController_findAll"];
         put?: never;
         post: operations["VehicleController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/identity-lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleController_identityLookup"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -30393,6 +30425,9 @@ export interface components {
             last_sync_error_code: Record<string, never> | null;
             idempotent_replay: boolean;
         };
+        RegistrationIntakeAvailabilityDto: {
+            available: boolean;
+        };
         HolderDto: {
             firstName: string;
             lastName: string;
@@ -32650,6 +32685,14 @@ export interface components {
             custom_fields?: {
                 [key: string]: unknown;
             };
+        };
+        VehicleIdentitySuggestionDto: {
+            make: string;
+            year: number | null;
+        };
+        VehicleIdentityLookupResponseDto: {
+            available: boolean;
+            suggestion: components["schemas"]["VehicleIdentitySuggestionDto"] | null;
         };
         VehicleValuationResponseDto: {
             id: string;
@@ -57080,6 +57123,25 @@ export interface operations {
             };
         };
     };
+    RegistrationIntakeController_availability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationIntakeAvailabilityDto"];
+                };
+            };
+        };
+    };
     RegistrationIntakeController_get: {
         parameters: {
             query?: never;
@@ -60406,6 +60468,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleController_identityLookup: {
+        parameters: {
+            query?: {
+                vin?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleIdentityLookupResponseDto"];
                 };
             };
         };

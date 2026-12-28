@@ -29,6 +29,7 @@ import {
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { useVehicleFieldSaves, type EditableVehicleField } from './useVehicleDetailMutations'
 import { useUpdateVehicle } from '@/api/vehicles'
+import { VehicleDataFetch } from './VehicleDataFetch'
 import { VehicleMileageSection } from './VehicleMileageSection'
 import { useVehiclePlateInlineSave } from './useVehiclePlateInlineSave'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
@@ -209,6 +210,7 @@ export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
           ))}
         </div>
         {plateSave.notice}
+        <VehicleDataFetch vehicle={vehicle} />
 
         <VehicleTechnicalSection vehicle={vehicle} onSave={saveRegulatoryField} />
 

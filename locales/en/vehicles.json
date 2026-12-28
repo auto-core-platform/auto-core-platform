@@ -181,6 +181,12 @@
       "invoicesLoadFailed": "Could not load more invoices.",
       "ordersLoadFailed": "Could not load more orders."
     },
+    "fetchData": "Fetch vehicle data",
+    "fetchDataTitle": "Fetch vehicle data?",
+    "fetchDataText": "Make, model, year and engine data are replaced by the provider data.",
+    "fetchDataConfirm": "Fetch",
+    "fetchDataDone": "Vehicle data fetched",
+    "fetchDataFailed": "Fetch failed",
     "dates": {
       "scheduled": "Appointment {{date}}",
       "created": "Created {{date}}"
@@ -843,6 +849,25 @@
     "endFailed": "Payers could not be ended",
     "confirmTitle": "End payers?",
     "confirm": "They end on the day the present owner started. Open orders keep their payer."
+  },
+  "scan": {
+    "upload": "Photograph or upload registration",
+    "reading": "Reading…",
+    "input": "Registration certificate files",
+    "sides": "Front and back can be picked together",
+    "sidesLabel": "About the upload",
+    "failed": "Upload failed",
+    "unreadable": "Not readable. Please type it in.",
+    "tooManyFiles": "At most 2 files",
+    "resultTitle": "Recognised, please check",
+    "kept": "Your entry stays",
+    "unsaved": "Not saved",
+    "uncertain": "Uncertain",
+    "holder": "Holder"
+  },
+  "vinSuggestion": {
+    "text": "Suggested from VIN: {{value}}",
+    "apply": "Use"
   },
   "technical": {
     "title": "Technical data",

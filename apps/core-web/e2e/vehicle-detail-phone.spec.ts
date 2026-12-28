@@ -30,8 +30,8 @@ async function mockJson(page: Page, path: string, body: unknown) {
   })
 }
 
-async function openVehicle(page: Page) {
-  await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
+async function openVehicle(page: Page, record: typeof vehicle = vehicle) {
+  await mockJson(page, `/api/vehicles/${vehicle.id}`, record)
   await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
   await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [])
   await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)
@@ -84,6 +84,23 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
     expect(await controlsOutsideTheirCard(section.locator('xpath=ancestor::div[contains(@class,"rounded")][1]'))).toEqual([])
     expect(await controlsShorterThan44(section)).toEqual([])
     await expectNoPageScroll(page)
+  })
+
+  test('AUT-3644 WHEN "Fahrzeugdaten abrufen" is tapped at 375px THEN the confirmation dialog opens', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 844 })
+    await ensureDefaultScopeContextHandshake(page)
+    for (const path of ['/api/me/sites', '/api/saved-views', `/api/vehicles/${vehicle.id}/notices`, `/api/tyre-sets/by-vehicle/${vehicle.id}`, `/api/tyre-sets/by-customer/${vehicle.customer.id}`]) {
+      await mockJson(page, path, [])
+    }
+    await mockJson(page, '/api/vehicles/identity-lookup', { available: true, suggestion: null })
+    await openVehicle(page, { ...vehicle, vin: 'VF1AUT23100000009' })
+
+    await page.getByRole('button', { name: deVehicles.detail.fetchData }).click()
+
+    await expect(page.getByRole('alertdialog', { name: deVehicles.detail.fetchDataTitle })).toBeVisible()
+    await testInfo.attach('aut3644-vehicle-fetch-data-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 
   // AUT-1818: the sticker action uses the same verb wording in the vehicle detail, in its dialog and in Strg+K.

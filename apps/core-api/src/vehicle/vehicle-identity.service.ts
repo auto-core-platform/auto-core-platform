@@ -23,6 +23,7 @@ import {
   normalizeVehicleVin,
   stripVehicleIdentityResolutionState,
 } from './vehicle-identity.util.js';
+import { isValidVinFormat } from '../import/vin.validation.js';
 
 const MAX_IDENTITY_TRANSACTION_ATTEMPTS = 2;
 
@@ -43,6 +44,22 @@ export class VehicleIdentityService {
     @Inject(VEHICLE_IDENTITY_PROVIDER)
     private readonly provider: VehicleIdentityProvider,
   ) {}
+
+  /** Make and year for a VIN that has no vehicle yet. Writes nothing. */
+  async lookupByVin(rawVin: string | undefined) {
+    const available = this.provider.isAvailable();
+    const vin = normalizeVehicleVin(rawVin);
+    if (!available || !vin || !isValidVinFormat(vin)) {
+      return { available, suggestion: null };
+    }
+    try {
+      const { make, year } = await this.provider.resolve({ vin, plate: null });
+      return { available, suggestion: { make, year: year ?? null } };
+    } catch {
+      // A suggestion is optional: the user types the fields as before.
+      return { available, suggestion: null };
+    }
+  }
 
   async resolveIdentity(vehicleId: string) {
     const tenantId = await this.tenantContext.getTenantId();

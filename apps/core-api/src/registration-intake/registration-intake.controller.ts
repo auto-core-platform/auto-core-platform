@@ -15,6 +15,7 @@ import {
   ApiBearerAuth,
   ApiConsumes,
   ApiHeader,
+  ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import { RegistrationIntakeService } from './registration-intake.service.js';
@@ -25,6 +26,7 @@ import {
 } from './registration-intake-limits.js';
 import { ApplyRegistrationIntakeDto } from './dto/apply-registration-intake.dto.js';
 import { CreateRegistrationIntakeOrderDto } from './dto/create-registration-intake-order.dto.js';
+import { RegistrationIntakeAvailabilityDto } from './dto/registration-intake-availability.dto.js';
 import { registrationIdMismatch } from './registration-intake.errors.js';
 import {
   coerceRegistrationIntakeSides,
@@ -58,6 +60,12 @@ export class RegistrationIntakeController {
       sides,
       typeof idempotencyKey === 'string' ? idempotencyKey : '',
     );
+  }
+
+  @Get('availability')
+  @ApiOkResponse({ type: RegistrationIntakeAvailabilityDto })
+  availability() {
+    return this.registrationIntake.availability();
   }
 
   @Get(':id')
