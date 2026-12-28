@@ -32,6 +32,7 @@ import { PickupPromise } from './PickupPromise'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { EstimateStateBadge } from './EstimateStateBadge'
+import { OrderPriorityBadge } from './OrderPriorityBadge'
 import { PartsBorderText, PartsStatusBadge } from './PartsStatusBadge'
 import { WaitingReasonLine } from './WaitingReasonLine'
 import type {
@@ -373,6 +374,7 @@ function OrderBadgesRow({
 }) {
   return (
     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+      <OrderPriorityBadge priority={order.priority} />
       <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
       <PartsStatusBadge order={order} />
       <EstimateStateBadge state={order.estimateState} orderId={order.id} />

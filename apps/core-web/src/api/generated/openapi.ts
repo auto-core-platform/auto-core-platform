@@ -26358,6 +26358,11 @@ export interface components {
              * @description Pickup time promised to the customer (AUT-3739).
              */
             pickupPromisedAt?: string | null;
+            /**
+             * @description Order priority set by the office (AUT-3740); null when unset.
+             * @enum {string|null}
+             */
+            priority?: "NORMAL" | "HIGH" | "URGENT" | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
