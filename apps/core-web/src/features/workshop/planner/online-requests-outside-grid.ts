@@ -1,4 +1,6 @@
 import type { components } from '@/api/generated/openapi'
+import type { PlannerViewMode } from '@/components/workshop/planner/PlannerViewToggle'
+import type { PlannerRowMode } from './planner-view-mode'
 
 type PlannerOnlineRequest = components['schemas']['PlannerOnlineRequestDto']
 
@@ -6,8 +8,9 @@ type PlannerOnlineRequest = components['schemas']['PlannerOnlineRequestDto']
 export function onlineRequestsOutsideGrid(
   requests: PlannerOnlineRequest[],
   bays: ReadonlyArray<{ id: string }>,
-  hasBayRows: boolean,
+  { viewMode, rowMode }: { viewMode: PlannerViewMode; rowMode: PlannerRowMode },
 ): PlannerOnlineRequest[] {
-  if (!hasBayRows) return requests
+  // The row mode only applies to the week view.
+  if (viewMode === 'week' && rowMode === 'mechanic') return requests
   return requests.filter((request) => !bays.some((bay) => bay.id === request.bayId))
 }

@@ -386,7 +386,7 @@ function WorkshopPlannerBoard({
       >
       <div className="space-y-6">
       <PlannerOnlineRequestBar
-        requests={onlineRequestsOutsideGrid(onlineRequests, bays, viewMode === 'day' || rowMode === 'bay')}
+        requests={onlineRequestsOutsideGrid(onlineRequests, bays, { viewMode, rowMode })}
         bays={bays}
         timezone={plannerTimezone}
       />
