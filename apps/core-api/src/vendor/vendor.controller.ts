@@ -55,6 +55,7 @@ import {
   parseVendorSortDirection,
   vendorOffsetBrandWhere,
 } from './vendor-list-cursor.js';
+import { VendorArticleQueryDto } from './dto/vendor-article.dto.js';
 import { VendorArticleResponseDto } from './dto/vendor-article-response.dto.js';
 import {
   ApiListCursorModeQuery,
@@ -363,8 +364,11 @@ export class VendorController {
 
   @Get(':id/articles')
   @ApiOkResponse({ type: [VendorArticleResponseDto] })
-  async getArticles(@Param('id', ResourceIdPipe) id: string) {
-    return this.vendorService.getArticles(id);
+  async getArticles(
+    @Param('id', ResourceIdPipe) id: string,
+    @Query() query: VendorArticleQueryDto,
+  ) {
+    return this.vendorService.getArticles(id, query.catalogItemId);
   }
 
   @Get(':id/open-orders')

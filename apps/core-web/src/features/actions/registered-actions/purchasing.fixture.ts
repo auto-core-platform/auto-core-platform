@@ -30,6 +30,7 @@ import {
   createVendorListActions,
 } from '../purchasing-vendor-actions'
 import { createOrderSetupActions } from '../order-file-actions'
+import { createVendorArticleActions } from '../vendor-article-actions'
 import { createVehiclePayableActions } from '../vehicle-payable-actions'
 import { createVendorCreditNoteActions } from '../vendor-credit-note-actions'
 import {
@@ -68,6 +69,7 @@ export const registeredPurchasingActions = () => [
   ...Object.values(createVendorDetailActions(t)),
   ...Object.values(createVendorListActions(t)),
   ...createOrderSetupActions(t),
+  ...createVendorArticleActions(t),
   ...Object.values(createSupplierReturnActions(t)),
   ...Object.values(createSupplierReturnLineActions(t)),
   ...Object.values(createSupplierReturnListActions(t)),

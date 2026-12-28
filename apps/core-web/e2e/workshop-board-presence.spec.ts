@@ -61,6 +61,9 @@ test.describe('AUT-1868: Workshop board presence', () => {
         json: { id: body['orderId'], mechanicId: body['mechanicId'] ?? null, bayId: null, updatedAt: new Date().toISOString() },
       })
     })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/reassign'), (route) =>
+      route.fulfill({ json: { mechanicName: 'Dora Huber', leaveUntil: '2026-12-12', orders: [], candidates: [] } }),
+    )
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
   }
 
@@ -123,6 +126,70 @@ test.describe('AUT-1868: Workshop board presence', () => {
     await expect(leave.getByTestId('board-column-presence')).toHaveText('Abwesend bis 12.12.')
     await expect(leave).toBeInViewport()
     await testInfo.attach('aut-3751-absent-column-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN three orders of an absent mechanic are reassigned at once THEN one undo brings all back', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackErrors(page)
+    await setup(page)
+    // Later routes win: a stateful board with three orders on the mechanic on leave.
+    const ids = ['o1', 'o2', 'o3']
+    const mechanicByOrder = new Map(ids.map((id) => [id, 'm-leave']))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+      route.fulfill({
+        json: { data: ids.map((id, i) => ({ ...order, id, orderNumber: `WO-${i + 1}`, mechanicId: mechanicByOrder.get(id) })) },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/reassign'), async (route) => {
+      if (route.request().method() === 'POST') {
+        const { moves } = route.request().postDataJSON() as { moves: { orderId: string; mechanicId: string }[] }
+        for (const move of moves) mechanicByOrder.set(move.orderId, move.mechanicId)
+        await route.fulfill({ status: 201, json: { moved: moves.length } })
+        return
+      }
+      await route.fulfill({
+        json: {
+          mechanicName: 'Dora Huber',
+          leaveUntil: '2026-12-12',
+          orders: ids
+            .filter((id) => mechanicByOrder.get(id) === 'm-leave')
+            .map((id) => ({
+              orderId: id,
+              orderNumber: `WO-${id.slice(1)}`,
+              plate: 'SK-1',
+              scheduledStartAt: null,
+              hours: 2,
+              runningTime: false,
+              suggestedMechanicId: 'm-in',
+            })),
+          candidates: [
+            { id: 'm-in', name: 'Anna In', present: true, freeHours: 6 },
+            { id: 'm-break', name: 'Ben Pause', present: true, freeHours: 3 },
+          ],
+        },
+      })
+    })
+    await page.reload()
+
+    const leave = page.getByTestId('board-column-m-leave')
+    await leave.getByRole('button', { name: '3 Aufträge umverteilen' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Aufträge von Dora Huber' })
+    await expect(dialog.getByTestId('board-reassign-row')).toHaveCount(3)
+    await dialog.getByLabel('Mechaniker für WO-2').selectOption('m-break')
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-3753-reassign-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: '3 umverteilen' }).click()
+
+    await expect(page.getByTestId('board-column-m-in')).toContainText('WO-1')
+    await expect(page.getByTestId('board-column-m-break')).toContainText('WO-2')
+    await expect(leave.getByTestId('board-lane-count')).toHaveText('0')
+    await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Rückgängig' }).click()
+
+    await expect(leave.getByTestId('board-lane-count')).toHaveText('3')
+    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Umverteilung rückgängig' })).toBeVisible()
+    await leave.scrollIntoViewIfNeeded()
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-3753-reassign-undone-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN a card is dragged to a mechanic on leave and Rückgängig is clicked THEN it is unassigned again', async ({ page }, testInfo) => {

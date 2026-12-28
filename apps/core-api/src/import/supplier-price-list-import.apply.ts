@@ -18,6 +18,7 @@ import {
   pickSupplierLink,
   SUPPLIER_LINK_SELECT,
   writeSupplierLink,
+  costDate,
   type LinkTarget,
   type SupplierLink,
   type SupplierLinkWrite,
@@ -654,6 +655,7 @@ function supplierLinkWrites(
           vendor_article_no: existing?.vendor_article_no ?? op.articleNo,
           last_cost: op.prices.newCost,
           last_rrp: op.prices.rrp,
+          ...costDate(existing?.last_cost, op.prices.newCost),
         },
       },
     );
@@ -810,6 +812,7 @@ export async function applySupplierImportChunk(
           catalog_item_id: u.data.catalog_item_id,
           last_cost: u.data.last_cost,
           last_rrp: u.data.last_rrp,
+          last_cost_at: u.data.last_cost_at,
         },
       }),
     );

@@ -10433,9 +10433,12 @@ model VendorArticle {
   vendor_article_no String
   last_cost         Decimal?    @db.Decimal(12, 4)
   last_rrp          Decimal?    @db.Decimal(10, 2)
+  /// AUT-3712: when `last_cost` was last set (goods receipt, price list or by hand).
+  last_cost_at      DateTime?
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
+  /// `vendor_article_no` is '' while the supplier's number is unknown (AUT-3712).
   /// AUT-4668: one number per part, so two brands may share a supplier number.
   @@unique([tenant_id, vendor_id, vendor_article_no, catalog_item_id])
   @@index([tenant_id, catalog_item_id])

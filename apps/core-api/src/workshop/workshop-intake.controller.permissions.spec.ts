@@ -29,6 +29,8 @@ const ROUTES: Row[] = [
   { controller: WorkshopController, handler: 'getBoardResources', method: 'GET', path: '/api/workshop/resources', allowed: WITH_DEMO },
   { controller: WorkshopController, handler: 'getBoardActive', method: 'GET', path: '/api/workshop/board/active', allowed: WITH_DEMO },
   { controller: WorkshopController, handler: 'assignBoard', method: 'PATCH', path: '/api/workshop/board/assign', allowed: BACK_OFFICE },
+  { controller: WorkshopController, handler: 'getReassignPreview', method: 'GET', path: '/api/workshop/board/reassign', allowed: BACK_OFFICE },
+  { controller: WorkshopController, handler: 'reassignBoard', method: 'POST', path: '/api/workshop/board/reassign', allowed: BACK_OFFICE },
   { controller: WorkshopOrdersController, handler: 'create', method: 'POST', path: '/api/workshop/orders', allowed: WITH_DEMO },
   { controller: WorkshopOrdersController, handler: 'payerProposal', method: 'GET', path: '/api/workshop/payer-proposal', allowed: WITH_DEMO },
   { controller: WorkshopOrdersController, handler: 'cappedCount', method: 'GET', path: '/api/workshop/orders/capped-count', allowed: WITH_ACCOUNTING },

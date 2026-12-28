@@ -1,3 +1,5 @@
+import { vendorKeys } from "./vendor-keys";
+import { purchasePartCostKeys } from "./purchase-part-costs";
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { PURCHASE_ORDER_SORT_FIELD_MAP } from "./purchase-order-status-filter";
 import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
@@ -275,6 +277,8 @@ export function useInvalidateReceipts() {
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.detail(orderId) }),
       queryClient.invalidateQueries({ queryKey: purchaseOrderKeys.all }),
       queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+      queryClient.invalidateQueries({ queryKey: vendorKeys.allArticles() }),
+      queryClient.invalidateQueries({ queryKey: purchasePartCostKeys.all }),
       queryClient.invalidateQueries({ queryKey: purchaseInvoiceKeys.unbilledAll() }),
       queryClient.invalidateQueries({ queryKey: counterPartKeys.all }),
     ]);
