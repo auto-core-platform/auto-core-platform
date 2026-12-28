@@ -26,6 +26,7 @@ function db(onShelf: number, ordered = 0) {
   const pickLine = {
     id: 'pick',
     catalog_item_id: 'item-1',
+    workshop_task: { workshop_order_id: 'o1' },
     quantity: new Prisma.Decimal(2),
     parts_reservations: ordered
       ? [
@@ -47,35 +48,25 @@ function db(onShelf: number, ordered = 0) {
     findMany: jest.fn<() => Promise<unknown[]>>().mockResolvedValue(rows),
   });
   return {
-    workshopOrder: {
-      findFirst: jest
-        .fn<() => Promise<object>>()
-        .mockResolvedValue({ id: 'o1' }),
-    },
     workshopTaskLineItem: many([pickLine]),
     inventoryStock: many(
       onShelf
         ? [
             {
-              id: 's1',
-              location_id: 'bin-1',
+              catalog_item_id: 'item-1',
               quantity_on_hand: new Prisma.Decimal(onShelf),
               quantity_reserved: new Prisma.Decimal(0),
             },
           ]
         : [],
     ),
-    catalogItemDefaultLocation: many([]),
-    storageLocation: many([]),
   };
 }
 
 const missing = async (
   client: ReturnType<typeof db>,
   input: ReturnType<typeof order>,
-) => [
-  ...(await findMissingPartLineIds(client as never, 't1', 's1', [input])),
-];
+) => [...(await findMissingPartLineIds(client as never, 't1', 's1', [input]))];
 
 describe('findMissingPartLineIds (AUT-4742)', () => {
   it.each([
@@ -93,7 +84,39 @@ describe('findMissingPartLineIds (AUT-4742)', () => {
     await expect(
       missing(client, order([line('req', 'REQUESTED')])),
     ).resolves.toEqual(['req']);
-    expect(client.workshopOrder.findFirst).not.toHaveBeenCalled();
+    expect(client.workshopTaskLineItem.findMany).not.toHaveBeenCalled();
+  });
+
+  it('reads lines and stock once, however many orders there are', async () => {
+    const client = db(5);
+    const orders = Array.from({ length: 50 }, (_, index) => ({
+      ...order([line(index ? `pick-${index}` : 'pick', 'PENDING_PICK')]),
+      id: `o${index + 1}`,
+    }));
+    await findMissingPartLineIds(client as never, 't1', 's1', orders);
+    expect(client.workshopTaskLineItem.findMany).toHaveBeenCalledTimes(1);
+    expect(client.inventoryStock.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives every order the full free stock, and the lines of one order share it', async () => {
+    const client = db(2);
+    const pickLine = (id: string, orderId: string) => ({
+      id,
+      catalog_item_id: 'item-1',
+      workshop_task: { workshop_order_id: orderId },
+      quantity: new Prisma.Decimal(2),
+      parts_reservations: [],
+    });
+    client.workshopTaskLineItem.findMany.mockResolvedValue([
+      pickLine('a', 'o1'),
+      pickLine('b', 'o1'),
+      pickLine('c', 'o2'),
+    ]);
+    const result = await findMissingPartLineIds(client as never, 't1', 's1', [
+      order([line('a', 'PENDING_PICK'), line('b', 'PENDING_PICK')]),
+      { ...order([line('c', 'PENDING_PICK')]), id: 'o2' },
+    ]);
+    expect([...result]).toEqual(['b']);
   });
 
   it('ignores done tasks, staged lines and labour', async () => {
@@ -116,6 +139,6 @@ describe('findMissingPartLineIds (AUT-4742)', () => {
       order([line('pick', 'PENDING_PICK')], 'IN_PROGRESS', 'CANCELLED'),
     ]);
     expect(rows.map((row) => row.missingPartLineIds.size)).toEqual([0, 0]);
-    expect(client.workshopOrder.findFirst).not.toHaveBeenCalled();
+    expect(client.workshopTaskLineItem.findMany).not.toHaveBeenCalled();
   });
 });

@@ -11,6 +11,7 @@ import { OrderNextStep } from '@/pages/workshop/components/OrderNextStep'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { LineSupplyInfo } from './LineSupplyInfo'
 import { markAfterPromised } from './mark-after-promised'
+import { partLinesRevision } from './part-lines-revision'
 import { PartSupplyLoadError } from './PartSupplyLoadError'
 import { PartSupplyProvider } from './PartSupplyProvider'
 import { supplyHeadline } from './supply-headline'
@@ -172,6 +173,39 @@ describe('part supply on an order (AUT-3297)', () => {
 
     expect(await screen.findByTestId('line-supply')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('reload after a part line changes (AUT-4742)', () => {
+  const tasks = (partExecutionStatus: string, qty: number) =>
+    [{ status: 'IN_PROGRESS', lineItems: [{ id: 'line-1', type: 'PART', partExecutionStatus, qty }] }] as unknown as WorkshopOrder['tasks']
+
+  it.each([
+    ['status', tasks('PENDING_PICK', 1)],
+    ['quantity', tasks('REQUESTED', 3)],
+  ])('asks again when the %s changes and says "open" until the answer is there', async (_name, changed) => {
+    answer([])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const tree = (list: WorkshopOrder['tasks']) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PartSupplyProvider kind="workshop" orderId="o1" revision={partLinesRevision(list)}>
+            <OrderNextStep order={{ id: 'o1', status: 'IN_PROGRESS', tasks: list } as unknown as WorkshopOrder} checkInHref={null} />
+          </PartSupplyProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const view = render(tree(tasks('REQUESTED', 1)))
+    await waitFor(() => expect(header().textContent).toBe('Wartet auf 1 Teil'))
+
+    let respond: (response: Response) => void = () => {}
+    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => (respond = resolve)))
+    view.rerender(tree(changed))
+    expect(header().textContent).toBe('1 Teil offen')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    respond(new Response(JSON.stringify({ lines: [], missingLineIds: [] })))
+    await waitFor(() => expect(header().textContent).toBe('1 Teil kommissionieren'))
   })
 })
 

@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { calculatePickAvailability } from './workshop-pick-auto-reserve.helpers.js';
+import { findUncoveredPickLineIds } from './workshop-pick-auto-reserve.helpers.js';
 
 export interface MissingPartsOrder {
   id: string;
@@ -28,7 +28,7 @@ function openPartLines(order: MissingPartsOrder) {
 
 /**
  * AUT-4742: the one rule for "waiting for parts". An open part line is missing when it is only requested, or when the
- * free stock of the site cannot cover it (`calculatePickAvailability`, as the pick queue does) or it is bound to a
+ * free stock of the site cannot cover it (`findUncoveredPickLineIds`, counting as the pick queue does) or it is bound to a
  * requisition or purchase order. Every other open line only needs to be picked.
  */
 export async function findMissingPartLineIds(
@@ -38,28 +38,19 @@ export async function findMissingPartLineIds(
   orders: ReadonlyArray<MissingPartsOrder>,
 ): Promise<Set<string>> {
   const missing = new Set<string>();
+  const toCheck: Array<{ orderId: string; lineId: string }> = [];
   for (const order of orders) {
-    const open = openPartLines(order);
-    for (const line of open) {
+    for (const line of openPartLines(order)) {
       if (line.part_execution_status === 'REQUESTED') missing.add(line.id);
+      else toCheck.push({ orderId: order.id, lineId: line.id });
     }
-    if (!open.some((line) => line.part_execution_status === 'PENDING_PICK')) {
-      continue;
-    }
-    const availability = await calculatePickAvailability(
-      db,
-      tenantId,
-      siteId,
-      order.id,
-    );
-    const uncovered = new Set(
-      (availability ?? [])
-        .filter((l) => Number(l.shortage) > 0 || Number(l.ordered) > 0)
-        .map((l) => l.workshopTaskLineItemId),
-    );
-    for (const line of open) {
-      if (uncovered.has(line.id)) missing.add(line.id);
-    }
+  }
+  if (toCheck.length === 0) return missing;
+  const uncovered = await findUncoveredPickLineIds(db, tenantId, siteId, [
+    ...new Set(toCheck.map((entry) => entry.orderId)),
+  ]);
+  for (const { lineId } of toCheck) {
+    if (uncovered.has(lineId)) missing.add(lineId);
   }
   return missing;
 }

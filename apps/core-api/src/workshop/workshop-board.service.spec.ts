@@ -1157,7 +1157,7 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
     }> = [],
     shelf = 10,
   ) {
-    // What `calculatePickAvailability` reads: the PENDING_PICK catalog lines and the free stock in the bin.
+    // What `findUncoveredPickLineIds` reads: the PENDING_PICK catalog lines and the free stock in the bin.
     const prisma = {
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
       laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1172,15 +1172,13 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
             .map((line) => ({
               id: line.id,
               catalog_item_id: 'c1',
+              workshop_task: { workshop_order_id: 'o1' },
               quantity: new Prisma.Decimal(line.quantity),
               parts_reservations: [],
             })),
         ),
       },
-      catalogItemDefaultLocation: { findMany: jest.fn().mockResolvedValue([]) },
-      storageLocation: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: {
-        findFirst: jest.fn().mockResolvedValue({ id: 'o1' }),
         findMany: jest.fn().mockResolvedValue([
           {
             id: 'o1',
@@ -1223,8 +1221,7 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
                 ? shelf
                   ? [
                       {
-                        id: 's1',
-                        location_id: 'bin-1',
+                        catalog_item_id: 'c1',
                         quantity_on_hand: new Prisma.Decimal(shelf),
                         quantity_reserved: new Prisma.Decimal(0),
                       },
