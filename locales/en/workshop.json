@@ -2397,7 +2397,48 @@
     "reResolve": "Re-resolve identity",
     "reResolveShort": "Re-resolve"
   },
+  "customerContact": {
+    "action": "Inform customer",
+    "notInformed": "Not informed",
+    "informedAt": "Informed {{time}}",
+    "call": "Call: {{phone}}",
+    "noPhone": "No phone number",
+    "email": "Send email",
+    "emailDelay": "Email new pickup time",
+    "noEmail": "No email: address, consent or company details missing",
+    "afterCall": "After the call",
+    "reached": "Reached",
+    "notReached": "Not reached",
+    "loading": "Loading contact details …",
+    "loadError": "Contact details could not be loaded.",
+    "retry": "Try again",
+    "recorded": "Call recorded",
+    "sent": "Email is being sent",
+    "failed": "The contact could not be saved",
+    "reportDelay": "Report delay",
+    "newPickup": "New pickup time",
+    "savePickup": "Save pickup time",
+    "pickupReason": "Choose a time in the future",
+    "pickupSaved": "New pickup time saved",
+    "pickupFailed": "The pickup time could not be saved",
+    "cardMenu": "More actions for {{orderNumber}}"
+  },
   "communicationTimeline": {
+    "customerReached": {
+      "by": "Customer reached by phone (by {{actor}})",
+      "plain": "Customer reached by phone"
+    },
+    "customerNotReached": {
+      "by": "Customer not reached by phone (by {{actor}})",
+      "plain": "Customer not reached by phone"
+    },
+    "pickupDelayEmail": {
+      "QUEUED": "The new pickup time is being sent by email",
+      "SENT": "The new pickup time was sent by email",
+      "FAILED": "The new pickup time could not be sent by email",
+      "SUPPRESSED": "The new pickup time was not sent by email",
+      "default": "New pickup time by email"
+    },
     "title": "Customer communication",
     "loading": "Loading communication …",
     "loadErrorTitle": "Could not load communication.",

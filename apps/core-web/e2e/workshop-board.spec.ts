@@ -222,6 +222,86 @@ test.describe('Blueprint: Workshop Board', () => {
     })
   }
 
+  test('AUT-3756 WHEN the advisor records a reached call on a finished card THEN the card and the order show it', async ({ page }, testInfo) => {
+    const orderId = 'ws-done-contact'
+    const at = new Date().toISOString()
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('response', (response) => {
+      if (response.status() >= 400 && /customer-contact|board\/active|communications/.test(response.url())) {
+        errors.push(`${response.status()} ${response.url()}`)
+      }
+    })
+    let reached = false
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupBoardRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+      route.fulfill({
+        json: {
+          ...mockBoardActiveResponse,
+          completed: [
+            {
+              id: orderId,
+              orderNumber: 'WO-2026-0005',
+              customer: { id: 'cust-5', type: 'PRIVATE', firstName: 'Anna', lastName: 'Leitner', companyName: null },
+              vehicle: { id: 'veh-5', make: 'Skoda', model: 'Fabia', year: 2019, plate: 'MD-818UA' },
+              completedAt: at,
+              status: 'COMPLETED',
+              invoiceState: 'NONE',
+              informedAt: reached ? at : null,
+            },
+          ],
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/customer-contact`), async (route) => {
+      if (route.request().method() === 'POST') {
+        reached = true
+        await route.fulfill({ status: 204 })
+        return
+      }
+      await route.fulfill({ json: { phone: '+43 660 1234567', email: null, emailKind: null } })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}`), (route) =>
+      route.fulfill({ json: createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-0005', status: 'COMPLETED' }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/estimates`), (route) =>
+      route.fulfill({ json: { data: [] } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/communications`), (route) =>
+      route.fulfill({
+        json: {
+          data: reached
+            ? [{ id: 'a1', kind: 'READY_PHONE', channel: 'PHONE', version: null, occurred_at: at, status: null, decision: null, actor_name: 'Eva Berger' }]
+            : [],
+        },
+      }),
+    )
+    await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+
+    const card = page.getByTestId(`board-completed-card-${orderId}`)
+    await card.scrollIntoViewIfNeeded()
+    await expect(card.getByText(deWorkshop.customerContact.notInformed)).toBeVisible()
+    await expect(card).not.toContainText('660')
+    await card.getByRole('button', { name: deWorkshop.customerContact.action }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('link', { name: /\+43 660 1234567/ })).toHaveAttribute('href', 'tel:+436601234567')
+    await testInfo.attach('board-customer-contact-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: deWorkshop.customerContact.reached, exact: true }).click()
+
+    await expect(dialog).toHaveCount(0)
+    await expect(card.getByTestId(`board-informed-${orderId}`)).toHaveText(/^Informiert \d{2}:\d{2}$/)
+    await testInfo.attach('board-customer-informed-de-375', { body: await card.screenshot(), contentType: 'image/png' })
+
+    await card.getByRole('link', { name: /WO-2026-0005/ }).click()
+    const timeline = page.getByTestId('workshop-communication-timeline')
+    await expect(timeline.getByText(/Kunde telefonisch informiert, dass das Auto fertig ist/)).toBeVisible()
+    await testInfo.attach('order-communication-after-board-call-de-375', { body: await timeline.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 375, height: 812 },
@@ -424,8 +504,9 @@ test.describe('Blueprint: Workshop Board', () => {
       await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board?view=status')
       const card = page.getByTestId('workshop-order-card-st-3')
       await expect(card).toBeVisible()
-      // Only the read-only controls remain: task toggle and parts details (AUT-1873).
-      await expect(card.getByRole('button')).toHaveCount(2)
+      // No assign menu: task toggle, parts details (AUT-1873) and the delay menu (AUT-3756) remain.
+      await expect(card.getByRole('button')).toHaveCount(3)
+      await expect(card.getByRole('button', { name: /Weitere Aktionen/ })).toBeVisible()
       await expect(card.getByTestId('parts-status-st-3')).toBeVisible()
       await expect(card.locator('[data-dnd-grip-handle]')).toHaveCount(0)
       await expect(page.getByTestId('order-card-waiting-reason-st-10')).toHaveText('Grund: KVA ausstehend')

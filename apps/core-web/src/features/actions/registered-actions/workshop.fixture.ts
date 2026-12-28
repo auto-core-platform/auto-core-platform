@@ -13,6 +13,7 @@ import { createTaskLaborCorrectAction } from '../task-labor-correct-actions'
 import { createWarrantyApprovalActions } from '../warranty-approval-actions'
 import { createWarrantyClaimActions } from '../warranty-claim-actions'
 import { createWorkOrderDetailActions } from '../work-order-detail-actions'
+import { createWorkOrderContactActions, createWorkOrderContactStepActions } from '../work-order-contact-actions'
 import { createWorkOrderCarAwayActions } from '../work-order-car-away-actions'
 import { createWorkOrderHandoverActions } from '../work-order-handover-actions'
 import { createWorkOrderMeasurementActions } from '../work-order-measurement-actions'
@@ -43,6 +44,8 @@ export const registeredWorkshopActions = () => [
   createWorkOrderCreateAction(tWorkshop),
   ...createWorkOrderDetailActions(tWorkshop),
   ...createWorkOrderHandoverActions(tWorkshop),
+  ...createWorkOrderContactActions(tWorkshop),
+  ...createWorkOrderContactStepActions(tWorkshop),
   ...createWorkOrderCarAwayActions(tWorkshop),
   ...createWorkOrderMeasurementActions(tWorkshop),
   ...createWorkOrderReadyEmailActions(tWorkshop),

@@ -162,6 +162,16 @@
     "de": "Dem Werkstattauftrag fehlt ein Kunde für die Abholbenachrichtigung.",
     "public": false
   },
+  "CUSTOMER_CONTACT_NOT_APPLICABLE": {
+    "en": "The customer can no longer be contacted for this order from here.",
+    "de": "Für diesen Auftrag ist hier kein Kundenkontakt mehr möglich.",
+    "public": true
+  },
+  "PICKUP_DELAY_EMAIL_BLOCKED": {
+    "en": "The customer cannot be emailed: confirmed address, contact permission or workshop details are missing.",
+    "de": "E-Mail nicht möglich: bestätigte Adresse, Einwilligung oder Werkstattdaten fehlen.",
+    "public": true
+  },
   "RESCHEDULE_NOTICE_CONTACT_CONSENT_BLOCKED": {
     "en": "The customer cannot be emailed because contact permission is missing or has been withdrawn.",
     "de": "Der Kunde kann nicht per E-Mail informiert werden, weil die Kontakterlaubnis fehlt oder widerrufen wurde.",

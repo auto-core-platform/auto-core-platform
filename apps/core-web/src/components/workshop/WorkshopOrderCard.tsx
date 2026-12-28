@@ -27,6 +27,7 @@ import {
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
 import { BoardDoneSince } from './BoardDoneSince'
+import { WorkshopOrderCardMenu } from './WorkshopOrderCardMenu'
 import { useNowMinute } from '@/pages/workshop/useNowMinute'
 import { PickupPromise } from './PickupPromise'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
@@ -377,6 +378,7 @@ function OrderBadgesRow({
       <PartsStatusBadge order={order} />
       <EstimateStateBadge state={order.estimateState} orderId={order.id} />
       <CarWithCustomerBadge show={order.carWithCustomer === true} />
+      <WorkshopOrderCardMenu order={order} />
       <QuickAssignMenu
         orderNumber={order.orderNumber}
         targets={readOnly ? [] : targets}

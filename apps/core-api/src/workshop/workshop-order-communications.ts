@@ -53,6 +53,14 @@ export interface ReschedulePhoneRecord {
   decision: 'PHONE' | 'NOT_NEEDED';
 }
 
+/** A call from the board that did or did not reach the customer (AUT-3756). */
+export interface ContactAttemptRecord {
+  id: string;
+  occurred_at: Date;
+  actor_name: string | null;
+  outcome: 'REACHED' | 'NOT_REACHED';
+}
+
 export interface EstimateApprovalRecord {
   id: string;
   workshop_estimate_version_id: string;
@@ -99,6 +107,10 @@ export interface WorkshopCommunicationsInput {
   /** Phone and not-needed decisions about a moved appointment. */
   rescheduleDecisions?: ReschedulePhoneRecord[];
   approvals: EstimateApprovalRecord[];
+  /** Calls recorded from the board. */
+  contactAttempts?: ContactAttemptRecord[];
+  /** Email notices about a new pickup time. */
+  pickupDelayEmails?: ReadyEmailRecord[];
   /** Overrun records of this order. Empty when the order has none. */
   overrunRecords?: OverrunRecord[];
   /** Version number by version id, for the versions of this order. */
@@ -167,6 +179,8 @@ export function buildWorkshopOrderCommunications({
   rescheduleEmails = [],
   rescheduleDecisions = [],
   approvals,
+  contactAttempts = [],
+  pickupDelayEmails = [],
   overrunRecords = [],
   versionNumbers,
 }: WorkshopCommunicationsInput): WorkshopOrderCommunicationDto[] {
@@ -204,6 +218,37 @@ export function buildWorkshopOrderCommunications({
         status: null,
         decision: null,
         actor_name: row.actor_name,
+      },
+    })),
+    ...contactAttempts.map((row): TimedEntry => ({
+      id: row.id,
+      at: row.occurred_at,
+      dto: {
+        id: row.id,
+        kind:
+          row.outcome === 'REACHED'
+            ? 'CUSTOMER_REACHED'
+            : 'CUSTOMER_NOT_REACHED',
+        channel: 'PHONE',
+        version: null,
+        occurred_at: row.occurred_at.toISOString(),
+        status: null,
+        decision: null,
+        actor_name: row.actor_name,
+      },
+    })),
+    ...pickupDelayEmails.map((row): TimedEntry => ({
+      id: row.id,
+      at: row.createdAt,
+      dto: {
+        id: row.id,
+        kind: 'PICKUP_DELAY_EMAIL',
+        channel: 'EMAIL',
+        version: null,
+        occurred_at: row.createdAt.toISOString(),
+        status: EMAIL_STATUS[row.status],
+        decision: null,
+        actor_name: null,
       },
     })),
     ...rescheduleDecisions.map((row): TimedEntry => ({

@@ -1239,6 +1239,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_CONTACT_NOT_APPLICABLE": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_CREDIT_LIMIT_EXCEEDED": {
       "public": true,
       "params": [
@@ -4933,6 +4937,10 @@
         "orderNumber",
         "siteName"
       ]
+    },
+    "PICKUP_DELAY_EMAIL_BLOCKED": {
+      "public": true,
+      "params": []
     },
     "PICK_STOCK_SHORTAGE": {
       "public": true,
