@@ -18294,6 +18294,51 @@
         ]
       }
     },
+    "/api/public/estimate-approvals/{token}/pdf": {
+      "get": {
+        "description": "Serves the archived PDF of the version the customer decided through this link.",
+        "operationId": "PublicEstimateApprovalController_readPdf",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is not valid, or the PDF is not ready yet."
+          },
+          "409": {
+            "description": "The estimate has no decision yet."
+          },
+          "410": {
+            "description": "The link has expired."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Download the PDF of a decided estimate by its approval link",
+        "tags": [
+          "public-estimate-approvals"
+        ]
+      }
+    },
     "/api/workshop/holidays": {
       "get": {
         "operationId": "WorkshopController_listHolidays",
@@ -18668,6 +18713,16 @@
         "operationId": "WorkshopPlannerController_listNextSlots",
         "parameters": [
           {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "description": "Only proposals that start after this one (next page).",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
             "name": "bayId",
             "required": false,
             "in": "query",
@@ -18706,6 +18761,40 @@
               "maximum": 10,
               "default": 5,
               "type": "number"
+            }
+          },
+          {
+            "name": "maxPerDay",
+            "required": false,
+            "in": "query",
+            "description": "Most proposals per day. Without it a day is not capped.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10,
+              "type": "number"
+            }
+          },
+          {
+            "name": "timeOfDay",
+            "required": false,
+            "in": "query",
+            "description": "Start before (morning) or from (afternoon) 12:00 site time.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "morning",
+                "afternoon"
+              ]
+            }
+          },
+          {
+            "name": "weekdays",
+            "required": false,
+            "in": "query",
+            "description": "Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone).",
+            "schema": {
+              "example": "3,5",
+              "type": "string"
             }
           }
         ],
@@ -19547,6 +19636,18 @@
       "get": {
         "operationId": "WorkshopController_pickList",
         "parameters": [
+          {
+            "name": "approval",
+            "required": false,
+            "in": "query",
+            "description": "Estimate filter: waiting keeps only orders whose estimate is not approved yet",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "waiting"
+              ]
+            }
+          },
           {
             "name": "page",
             "required": false,
@@ -80780,12 +80881,17 @@
             "items": {
               "$ref": "#/components/schemas/PlannerFreeSlotDto"
             }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "More proposals follow after the last one."
           }
         },
         "required": [
           "timezone",
           "durationMinutes",
-          "slots"
+          "slots",
+          "hasMore"
         ]
       },
       "WorkshopCapacityAbsentMechanicDto": {
@@ -82919,6 +83025,41 @@
           "year"
         ]
       },
+      "BoardNextStepDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ACCEPT",
+              "FINISH"
+            ]
+          },
+          "taskId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The last open task; checking it off finishes the order."
+          },
+          "blockedReason": {
+            "type": "string",
+            "enum": [
+              "NO_TASKS",
+              "OPEN_TASKS",
+              "CAR_WITH_CUSTOMER"
+            ],
+            "nullable": true
+          },
+          "openTaskCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "taskId",
+          "blockedReason",
+          "openTaskCount"
+        ]
+      },
       "BoardMechanicHoursDto": {
         "type": "object",
         "properties": {
@@ -83158,6 +83299,16 @@
             "type": "number",
             "example": 2.5,
             "description": "Sum of the LABOR hours of all tasks, counted like the capacity grid."
+          },
+          "nextStep": {
+            "nullable": true,
+            "description": "The status step the board offers (AUT-3757).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BoardNextStepDto"
+              }
+            ]
           },
           "plannedLaborHoursOnDay": {
             "type": "number",
@@ -84834,6 +84985,15 @@
             ],
             "nullable": true,
             "description": "Pick list rows only (AUT-4079): planned ahead, or staged parts that must go back to stock."
+          },
+          "pick_approval": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "DECLINED"
+            ],
+            "nullable": true,
+            "description": "Pick list rows and order detail (AUT-3875): the estimate is not approved yet, or was declined."
           },
           "scheduled_start_at": {
             "type": "string",
@@ -88033,6 +88193,18 @@
           "recorded_by_user_id"
         ]
       },
+      "WorkshopEstimateSentChangeDto": {
+        "type": "object",
+        "properties": {
+          "current_total_gross": {
+            "type": "string",
+            "description": "Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed."
+          }
+        },
+        "required": [
+          "current_total_gross"
+        ]
+      },
       "WorkshopEstimateVersionSummaryDto": {
         "type": "object",
         "properties": {
@@ -88116,6 +88288,15 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/WorkshopEstimateApprovalDto"
+              }
+            ]
+          },
+          "changed_since_send": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopEstimateSentChangeDto"
               }
             ]
           }
@@ -88348,7 +88529,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice."
+            "description": "Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice."
           },
           "kind": {
             "type": "string",
@@ -88362,6 +88543,8 @@
               "RESCHEDULE_NOT_NEEDED",
               "APPOINTMENT_CONFIRMATION_EMAIL",
               "ESTIMATE_APPROVAL",
+              "ESTIMATE_CONFIRMATION_EMAIL",
+              "ESTIMATE_CONFIRMATION_SKIPPED",
               "OVERRUN_DETECTED",
               "OVERRUN_NOTIFICATION"
             ]
@@ -88397,7 +88580,7 @@
               "FAILED",
               "SUPPRESSED"
             ],
-            "description": "Delivery state. Set for an estimate email only."
+            "description": "Delivery state. Set for emails only."
           },
           "decision": {
             "type": "string",
@@ -88773,6 +88956,15 @@
               }
             ]
           },
+          "changed_since_send": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopEstimateSentChangeDto"
+              }
+            ]
+          },
           "estimate_id": {
             "type": "string"
           },
@@ -88978,6 +89170,9 @@
           "deviates": {
             "type": "boolean"
           },
+          "changed_since_send": {
+            "type": "boolean"
+          },
           "draft_preview_total_gross": {
             "type": "string",
             "nullable": true
@@ -89039,6 +89234,7 @@
           "current_total_gross",
           "deviation_pct",
           "deviates",
+          "changed_since_send",
           "draft_preview_total_gross",
           "draft_line_count",
           "customer_phone",
@@ -124600,13 +124796,24 @@
           "separateAllowed": {
             "type": "boolean",
             "description": "True when the requested days are free of the live orders of this plate, so a separate appointment can be booked."
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Customer of the order."
+          },
+          "requesterMatches": {
+            "type": "boolean",
+            "description": "AUT-3816: false when neither e-mail nor name of the requester match the order's customer; attaching then needs confirmOtherRequester."
           }
         },
         "required": [
           "id",
           "orderNumber",
           "scheduledStartAt",
-          "separateAllowed"
+          "separateAllowed",
+          "customerName",
+          "requesterMatches"
         ]
       },
       "BookingRequestListItemDto": {
@@ -125009,6 +125216,10 @@
           "attachToOrderId": {
             "type": "string",
             "description": "Live order of the requested plate to attach the request to instead of scheduling a new order: the request is closed as accepted, its wish is appended to the order notes and the hold is released."
+          },
+          "confirmOtherRequester": {
+            "type": "boolean",
+            "description": "AUT-3816: required with attachToOrderId when the requester is not the order's customer."
           },
           "createCustomer": {
             "type": "boolean",

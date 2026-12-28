@@ -47,7 +47,7 @@ async function mockWorkshopOrder(page: Page, order: WorkshopOrderFixture) {
 }
 
 test.describe('Heading order on detail pages', () => {
-  test('sales order detail has no heading-order violations', async ({ page }) => {
+  test('sales order detail has no heading-order violations', async ({ page }, testInfo) => {
     const order = {
       ...createMockSalesOrder({ id: 'so-heading-1', order_number: 'SO-2026-0901' }),
       // The detail page also reads these; the shared factory leaves them out.
@@ -68,9 +68,10 @@ test.describe('Heading order on detail pages', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: order.order_number })).toBeVisible()
     await expect(
-      page.getByRole('heading', { level: 2, name: DE_SALES.orders.detail.customer, exact: true }),
+      page.getByRole('heading', { level: 2, name: DE_SALES.orders.create.lineItems, exact: true }),
     ).toBeVisible()
     await expectNoHeadingOrderViolations(page)
+    await testInfo.attach('sales-order-heading-order-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('customer detail has no heading-order violations', async ({ page }) => {

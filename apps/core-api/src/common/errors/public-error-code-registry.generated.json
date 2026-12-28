@@ -4639,6 +4639,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_CAPTCHA_INVALID": {
       "public": true,
       "params": []
@@ -9099,6 +9103,10 @@
       "params": []
     },
     "WORKSHOP_PICK_DESTINATION_NOT_TOTE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_ESTIMATE_DECLINED": {
       "public": true,
       "params": []
     },

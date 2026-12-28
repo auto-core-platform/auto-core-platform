@@ -71,6 +71,7 @@ import {
   expectedBoardStateWhere,
 } from './workshop-board-expected-state.helpers.js';
 import { linePriceResponseFields } from './workshop-line-pricing.js';
+import { boardNextStepOf } from './workshop-board-next-step.helpers.js';
 import {
   findDoubleBookedOrderIds,
   findMechanicOverlaps,
@@ -467,6 +468,7 @@ export class WorkshopBoardService {
         partsStatus,
         partsAffectedLineItemIds,
         estimateState: orderEstimateState(order),
+        nextStep: boardNextStepOf(order),
         plannedLaborHours: plannedLaborHoursOf(order.tasks),
         plannedLaborHoursOnDay: openOnDay.hours,
         mechanicHoursOnDay: openOnDay.byMechanic,

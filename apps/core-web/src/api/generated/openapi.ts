@@ -5868,6 +5868,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/estimate-approvals/{token}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the PDF of a decided estimate by its approval link
+         * @description Serves the archived PDF of the version the customer decided through this link.
+         */
+        get: operations["PublicEstimateApprovalController_readPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/holidays": {
         parameters: {
             query?: never;
@@ -25853,6 +25873,8 @@ export interface components {
             /** @description Searched length after rounding to the slot grid. */
             durationMinutes: number;
             slots: components["schemas"]["PlannerFreeSlotDto"][];
+            /** @description More proposals follow after the last one. */
+            hasMore: boolean;
         };
         WorkshopCapacityAbsentMechanicDto: {
             name: string;
@@ -26525,6 +26547,15 @@ export interface components {
             year: number;
             plate?: string | null;
         };
+        BoardNextStepDto: {
+            /** @enum {string} */
+            kind: "ACCEPT" | "FINISH";
+            /** @description The last open task; checking it off finishes the order. */
+            taskId: string | null;
+            /** @enum {string|null} */
+            blockedReason: "NO_TASKS" | "OPEN_TASKS" | "CAR_WITH_CUSTOMER" | null;
+            openTaskCount: number;
+        };
         BoardMechanicHoursDto: {
             /** @description Null: the order's mechanic. */
             mechanicId: string | null;
@@ -26602,6 +26633,8 @@ export interface components {
              * @example 2.5
              */
             plannedLaborHours?: number;
+            /** @description The status step the board offers (AUT-3757). */
+            nextStep?: components["schemas"]["BoardNextStepDto"] | null;
             /**
              * @description Open LABOR hours (tasks not DONE) that fall on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).
              * @example 1.5
@@ -27141,6 +27174,11 @@ export interface components {
              * @enum {string|null}
              */
             pick_stage?: "PLANNED" | "RETURN" | null;
+            /**
+             * @description Pick list rows and order detail (AUT-3875): the estimate is not approved yet, or was declined.
+             * @enum {string|null}
+             */
+            pick_approval?: "WAITING" | "DECLINED" | null;
             scheduled_start_at?: string | null;
             /** @description Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078). */
             reschedule_notice_from_start_at?: string | null;
@@ -28176,6 +28214,10 @@ export interface components {
             /** @description The user who recorded an advisor decision. Null for a customer link decision. */
             recorded_by_user_id: string | null;
         };
+        WorkshopEstimateSentChangeDto: {
+            /** @description Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed. */
+            current_total_gross: string;
+        };
         WorkshopEstimateVersionSummaryDto: {
             id: string;
             version: number;
@@ -28199,6 +28241,7 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
         };
         WorkshopEstimateOverrunWarningDto: {
             total_over_threshold: boolean;
@@ -28253,10 +28296,10 @@ export interface components {
             data: components["schemas"]["WorkshopEstimateResponseDto"][];
         };
         WorkshopOrderCommunicationDto: {
-            /** @description Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
+            /** @description Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "ESTIMATE_CONFIRMATION_EMAIL" | "ESTIMATE_CONFIRMATION_SKIPPED" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -28267,7 +28310,7 @@ export interface components {
             /** Format: date-time */
             occurred_at: string;
             /**
-             * @description Delivery state. Set for an estimate email only.
+             * @description Delivery state. Set for emails only.
              * @enum {string|null}
              */
             status: "QUEUED" | "SENT" | "FAILED" | "SUPPRESSED" | null;
@@ -28376,6 +28419,7 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
             estimate_id: string;
             estimate_number: string;
             workshop_order_id: string;
@@ -28426,6 +28470,7 @@ export interface components {
             current_total_gross: string | null;
             deviation_pct: string | null;
             deviates: boolean;
+            changed_since_send: boolean;
             draft_preview_total_gross: string | null;
             draft_line_count: number | null;
             customer_phone: string | null;
@@ -39222,6 +39267,10 @@ export interface components {
             scheduledStartAt: string | null;
             /** @description True when the requested days are free of the live orders of this plate, so a separate appointment can be booked. */
             separateAllowed: boolean;
+            /** @description Customer of the order. */
+            customerName: string | null;
+            /** @description AUT-3816: false when neither e-mail nor name of the requester match the order's customer; attaching then needs confirmOtherRequester. */
+            requesterMatches: boolean;
         };
         BookingRequestListItemDto: {
             id: string;
@@ -39326,6 +39375,8 @@ export interface components {
             vehicleId?: string;
             /** @description Live order of the requested plate to attach the request to instead of scheduling a new order: the request is closed as accepted, its wish is appended to the order notes and the hold is released. */
             attachToOrderId?: string;
+            /** @description AUT-3816: required with attachToOrderId when the requester is not the order's customer. */
+            confirmOtherRequester?: boolean;
             /** @description Explicit choice to create a new customer although an e-mail match or candidates exist; ignored when customerId is set. */
             createCustomer?: boolean;
             /** @description A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set. */
@@ -51190,6 +51241,55 @@ export interface operations {
             };
         };
     };
+    PublicEstimateApprovalController_readPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description The link is not valid, or the PDF is not ready yet. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The estimate has no decision yet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link has expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopController_listHolidays: {
         parameters: {
             query?: {
@@ -51441,12 +51541,20 @@ export interface operations {
     WorkshopPlannerController_listNextSlots: {
         parameters: {
             query: {
+                /** @description Only proposals that start after this one (next page). */
+                after?: string;
                 bayId?: string;
                 /** @description Wanted slot length. Rounded up to the site slot grid. */
                 durationMinutes: number;
                 /** @description First local day to search (site timezone). Defaults to today; slots in the past are never returned. */
                 fromDate?: string;
                 limit?: number;
+                /** @description Most proposals per day. Without it a day is not capped. */
+                maxPerDay?: number;
+                /** @description Start before (morning) or from (afternoon) 12:00 site time. */
+                timeOfDay?: "morning" | "afternoon";
+                /** @description Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone). */
+                weekdays?: string;
             };
             header?: never;
             path?: never;
@@ -51827,6 +51935,8 @@ export interface operations {
     WorkshopController_pickList: {
         parameters: {
             query?: {
+                /** @description Estimate filter: waiting keeps only orders whose estimate is not approved yet */
+                approval?: "waiting";
                 /** @description Page number */
                 page?: number;
                 /** @description Items per page (max 100) */

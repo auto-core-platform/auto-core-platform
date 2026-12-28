@@ -29,6 +29,32 @@ function nameDiffers(name: string, customer: RequesterCustomer): boolean {
     .includes(fold(name));
 }
 
+/**
+ * AUT-3816: whether the requester is the order's customer, by verified e-mail or by name. The number does not
+ * count: a known customer may call from a new one.
+ */
+export function requesterMatchesCustomer(
+  request: RequesterContact,
+  customer: (NonNullable<RequesterCustomer> & { email?: string | null }) | null,
+): boolean {
+  if (!customer) return false;
+  const email = customer.email?.trim().toLowerCase();
+  return (
+    (Boolean(email) && email === request.email_normalized?.toLowerCase()) ||
+    !nameDiffers(request.customer_name, customer)
+  );
+}
+
+/** Company name, else first and last name; null without a customer or a name. */
+export function customerDisplayName(
+  customer: RequesterCustomer,
+): string | null {
+  if (!customer) return null;
+  const person =
+    `${customer.first_name ?? ''} ${customer.last_name ?? ''}`.trim();
+  return customer.company_name?.trim() || person || null;
+}
+
 /** The requested number when the customer does not already have it, else null. */
 export function newRequesterPhone(
   request: RequesterContact,

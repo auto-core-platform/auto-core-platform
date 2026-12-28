@@ -133,7 +133,8 @@ function RequestDecisions({ request, buttonProps }: { request: BookingRequestIte
       {button(
         ENTITY_ACTION_IDS.bookingRequestAccept,
         request.openOrder ? t('bookingRequests.attach') : t('bookingRequests.accept'),
-        !separate,
+        // AUT-3816: a stranger's request is never the obvious thing to add.
+        !separate && request.openOrder?.requesterMatches !== false,
       )}
       {!request.openOrder || separate
         ? button(ENTITY_ACTION_IDS.bookingRequestReschedule, t('bookingRequests.reschedule'))

@@ -52,6 +52,15 @@ export class WorkshopPickListQueryDto {
   pickState?: string;
 
   @ApiPropertyOptional({
+    enum: ['waiting'],
+    description:
+      'Estimate filter: waiting keeps only orders whose estimate is not approved yet',
+  })
+  @IsOptional()
+  @IsIn(['waiting'])
+  approval?: 'waiting';
+
+  @ApiPropertyOptional({
     enum: PICK_LIST_WHEN_VALUES,
     description:
       'Day filter: today (jobs in the shop and appointments today), tomorrow (next working day), all',
