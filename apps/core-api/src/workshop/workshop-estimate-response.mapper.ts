@@ -1,4 +1,8 @@
 import type { Prisma } from '@prisma/client';
+import {
+  PERSON_NAME_USER_SELECT,
+  personName,
+} from '../common/format/person-name.js';
 import type {
   WorkshopEstimateApprovalDto,
   WorkshopEstimateDraftPreviewDto,
@@ -25,6 +29,10 @@ export const WORKSHOP_ESTIMATE_APPROVAL_SELECT = {
   customer_reaction: true,
   note: true,
   recorded_by_user_id: true,
+  recorded_by_user: { select: PERSON_NAME_USER_SELECT },
+  typed_full_name: true,
+  createdAt: true,
+  tenant_id: true,
 } satisfies Prisma.WorkshopEstimateApprovalSelect;
 
 export const WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT = {
@@ -95,6 +103,11 @@ function toWorkshopEstimateApprovalDto(
     customer_reaction: approval.customer_reaction,
     note: approval.note,
     recorded_by_user_id: approval.recorded_by_user_id,
+    recorded_by_name: approval.recorded_by_user
+      ? personName(approval.recorded_by_user, approval.tenant_id)
+      : null,
+    recorded_at: approval.createdAt.toISOString(),
+    customer_name: approval.typed_full_name,
   };
 }
 

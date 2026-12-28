@@ -2400,17 +2400,28 @@
       "SUPERSEDED": "Ersetzt"
     },
     "approval": {
-      "linkApproved": "Elektronisch bestätigt über den Kundenlink",
-      "linkDeclined": "Über den Kundenlink abgelehnt",
-      "channelPhrase": {
-        "PHONE": "telefonisch",
-        "IN_PERSON": "persönlich",
-        "EMAIL": "per E-Mail"
+      "headline": {
+        "LINK": {
+          "approved": "Online freigegeben am {{at}}",
+          "declined": "Online abgelehnt am {{at}}"
+        },
+        "PHONE": {
+          "approved": "Telefonisch freigegeben am {{at}}",
+          "declined": "Telefonisch abgelehnt am {{at}}"
+        },
+        "IN_PERSON": {
+          "approved": "Persönlich freigegeben am {{at}}",
+          "declined": "Persönlich abgelehnt am {{at}}"
+        },
+        "EMAIL": {
+          "approved": "Per E-Mail freigegeben am {{at}}",
+          "declined": "Per E-Mail abgelehnt am {{at}}"
+        }
       },
-      "advisorRecorded": {
-        "approved": "Vom Berater erfasst: Freigabe{{via}}",
-        "declined": "Vom Berater erfasst: Ablehnung{{via}}"
-      },
+      "byCustomer": "{{headline}} von {{name}}",
+      "recordedBy": "aufgenommen von {{name}}",
+      "recordedLater": "aufgenommen am {{at}}",
+      "recordedLaterBy": "aufgenommen am {{at}} von {{name}}",
       "autosign": "Freigegeben – elektronisch unterschrieben (autosign), {{at}}"
     },
     "errors": {

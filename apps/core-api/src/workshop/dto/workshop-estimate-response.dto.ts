@@ -70,7 +70,7 @@ export class WorkshopEstimateOverrunWarningDto {
   requires_customer_notice!: boolean;
 }
 
-/** A decision on a version, without IP address, user agent or typed name (AUT-355). */
+/** A decision on a version, without IP address or user agent (AUT-355). */
 export class WorkshopEstimateApprovalDto {
   @ApiProperty()
   id!: string;
@@ -104,6 +104,30 @@ export class WorkshopEstimateApprovalDto {
       'The user who recorded an advisor decision. Null for a customer link decision.',
   })
   recorded_by_user_id!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Name of the user who recorded an advisor decision (AUT-3895).',
+  })
+  recorded_by_name!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    description:
+      'When the decision was stored. Differs from decided_at when it was entered later.',
+  })
+  recorded_at!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Name the customer entered on the link, the signature or at the counter.',
+  })
+  customer_name!: string | null;
 }
 
 export class WorkshopEstimateSentChangeDto {
