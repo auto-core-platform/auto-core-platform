@@ -243,6 +243,8 @@ export function useRejectBookingRequest() {
         queryKey: bookingRequestKeys.all,
         predicate: (query) => query.queryKey[2] !== 'match',
       })
+      // The rejected request frees its time on the planner.
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
     },
   })
 }

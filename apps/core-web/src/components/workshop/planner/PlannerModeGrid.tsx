@@ -24,6 +24,7 @@ export function PlannerModeGrid({
   openings,
   holidays,
   bookings,
+  onlineRequests,
   onDaySlotClick,
   onWeekDayClick,
   onShowDay,
@@ -40,6 +41,7 @@ export function PlannerModeGrid({
   openings: WorkshopOpeningHour[]
   holidays: PlannerHoliday[]
   bookings: PlannerBooking[]
+  onlineRequests: components['schemas']['PlannerOnlineRequestDto'][]
   onDaySlotClick: (bayId: string, startIso: string) => void
   onWeekDayClick: (bayId: string, date: string, startIso: string) => void
   onShowDay: (date: string) => void
@@ -54,6 +56,7 @@ export function PlannerModeGrid({
         hours={dayHours ?? { isClosed: true, openTime: null, closeTime: null }}
         bookings={bookings}
         onSlotClick={onDaySlotClick}
+        onlineRequests={onlineRequests}
       />
     )
   }
@@ -82,6 +85,7 @@ export function PlannerModeGrid({
       bookings={bookings}
       onDayClick={onWeekDayClick}
       onShowDay={onShowDay}
+      onlineRequests={onlineRequests}
     />
   )
 }

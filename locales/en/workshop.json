@@ -809,7 +809,7 @@
     },
     "onlineRequest": {
       "region": "Online requests",
-      "label": "Online request ({{name}})",
+      "label": "Online request · {{name}}",
       "open": "Open request"
     },
     "grid": {
