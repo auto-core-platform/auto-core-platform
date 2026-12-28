@@ -2,7 +2,6 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { ChevronRight, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { useAccess } from '@/access/use-access'
 import type { WorkshopOrder } from '@/api/types'
 import { DocumentMoreMenu } from '@/components/document/DocumentMoreMenu'
 import { SideCardContent, SideCardHeader, SideDetails, SidePanel } from '@/components/document/SideCardHeader'
@@ -12,8 +11,6 @@ import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
 import { Card } from '@/components/ui/card'
 import { OrderCarAway } from '@/components/workshop/car-away/OrderCarAway'
 import { OrderHandoverState } from '@/components/workshop/OrderHandoverState'
-import { can } from '@/access/access'
-import { useWorkshopCheckIn } from '@/api/workshop-check-in'
 import { isWorkshopOrderLockedStatus } from '@/features/actions/action-role-predicates'
 import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
 import { supplyHeadline } from '@/features/part-supply/supply-headline'
@@ -22,7 +19,7 @@ import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIn
 import { nextStepText } from '@/features/workshop/next-step-text'
 import { countTaskParts } from '@/features/workshop/task-part-count'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { formatDateShort, formatDateTime } from '@/lib/format'
+import { formatDateShort } from '@/lib/format'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { cn } from '@/lib/utils'
 import type { useWorkshopOrderActions } from '../hooks/useWorkshopOrderActions'
@@ -192,8 +189,6 @@ const MORE_VALUES = ['callbackPhone', 'approvalLimitCents', 'fuelLevel'] as cons
 export function MoreDetails({ order, schedule }: { order: WorkshopOrder; schedule: ReturnType<typeof useWorkshopOrderSchedule> }) {
   const { t } = useTranslation('workshop')
   const editable = !isWorkshopOrderLockedStatus(order.status)
-  const mayReadCheckIn = can(useAccess(), 'workshop.check_in.read')
-  const { data: checkIn } = useWorkshopCheckIn(order.id, mayReadCheckIn && !['SCHEDULED', 'CANCELLED'].includes(order.status))
   return (
     <SideDetails title={t('orderPage.side.more')} testId="order-more-details">
         <DetailRow label={t('orderHeader.promisedTime')}>
@@ -206,9 +201,6 @@ export function MoreDetails({ order, schedule }: { order: WorkshopOrder; schedul
         ))}
         {order.customer?.email ? <DetailRow label={t('orderPage.side.email')}>{order.customer.email}</DetailRow> : null}
         <DetailRow label={t('orderHeader.vin')}>{order.vehicle.vin || t('orderHeader.noPlate')}</DetailRow>
-        {checkIn?.status === 'COMPLETED' && checkIn.completed_at ? (
-          <DetailRow label={t('orderHeader.facts.inHouseSince')} testId="order-in-house-since">{formatDateTime(checkIn.completed_at)}</DetailRow>
-        ) : null}
         {(order.legacy_ids ?? []).map(({ source_system, external_id }) => (
           <DetailRow key={source_system} label={t('orderHeader.facts.legacyNumber')} testId="order-legacy-number">{external_id}</DetailRow>
         ))}

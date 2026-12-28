@@ -362,7 +362,7 @@ test.describe('AUT-2719: work order layout', () => {
       await expect(aside.getByTestId('cost-frame')).toBeVisible()
       await expect(aside.getByTestId('order-loaner-fact')).toContainText('VW Polo')
       await expect(aside.getByTestId('order-notes-card')).toBeVisible()
-      await expect(aside.getByTestId('order-in-house-since')).toBeHidden()
+      await expect(aside.getByText('FIN', { exact: true })).toBeHidden()
       // Beside the main column on a wide screen; below it while the table needs the width.
       const asidePlace = async () => {
         const [mainBox, asideBox] = await Promise.all([main.boundingBox(), aside.boundingBox()])

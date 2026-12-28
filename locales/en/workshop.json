@@ -1673,8 +1673,15 @@
     "loanerExtend": "Extend",
     "loanerReturn": "Return",
     "facts": {
+      "checkIn": "Checked in",
+      "protocol": "Check-in record",
+      "openProtocol": "Record",
+      "damages_zero": "no damage",
+      "damages_one": "{{count}} damage mark",
+      "damages_other": "{{count}} damage marks",
+      "keys_one": "{{count}} key",
+      "keys_other": "{{count}} keys",
       "label": "Order key facts",
-      "inHouseSince": "In the workshop since",
       "legacyNumber": "Previous order no.",
       "loaner": "Loaner car",
       "loanerUntil": "until {{date}}"

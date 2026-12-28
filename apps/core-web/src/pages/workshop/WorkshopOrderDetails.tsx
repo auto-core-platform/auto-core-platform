@@ -319,8 +319,7 @@ function OrderTaxCase({ invoice, canEdit }: { invoice: ReturnType<typeof useWork
 function OrderVehicleSection({ order, isLocked }: { order: WorkshopOrder; isLocked: boolean }) {
   return (
     <OrderVehicleRows
-      orderId={order.id}
-      vehicleId={order.vehicle.id}
+      order={order}
       readOnly={isLocked}
       tyreSets={<WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} swapOrder={swapOrderOf(order, isLocked)} />}
     />

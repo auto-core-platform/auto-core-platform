@@ -1673,8 +1673,15 @@
     "loanerExtend": "Verlängern",
     "loanerReturn": "Rückgabe",
     "facts": {
+      "checkIn": "Annahme",
+      "protocol": "Annahmeprotokoll",
+      "openProtocol": "Protokoll",
+      "damages_zero": "keine Schäden",
+      "damages_one": "{{count}} Schaden",
+      "damages_other": "{{count}} Schäden",
+      "keys_one": "{{count}} Schlüssel",
+      "keys_other": "{{count}} Schlüssel",
       "label": "Eckdaten des Auftrags",
-      "inHouseSince": "Im Haus seit",
       "legacyNumber": "Alte Auftragsnr.",
       "loaner": "Ersatzwagen",
       "loanerUntil": "bis {{date}}"

@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FixtureRole } from '@/access/role-permissions'
 import { accessForRole } from '@/access/test-access'
+import type { WorkshopOrder } from '@/api/types'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { OrderVehicleRows } from './OrderVehicleRows'
 
@@ -12,10 +13,11 @@ const rows = vi.hoisted(() => ({ tyres: vi.fn((_props: { readOnly?: boolean }) =
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
 vi.mock('@/features/tyre-report/TyreMeasurementSection', () => ({ TyreMeasurementSection: rows.tyres }))
 vi.mock('@/components/workshop/WorkshopOrderMeasurementsSection', () => ({ WorkshopOrderMeasurementsSection: () => null }))
+vi.mock('./OrderCheckInRow', () => ({ OrderCheckInRow: () => null }))
 vi.mock('@/components/workshop/VehicleIdentityBanner', () => ({ VehicleIdentityBanner: rows.identity }))
 
 function renderRows(readOnly = false) {
-  render(<OrderVehicleRows orderId="o1" vehicleId="v1" readOnly={readOnly} tyreSets={<section>Einlagerung</section>} />)
+  render(<OrderVehicleRows order={{ id: 'o1', status: 'IN_PROGRESS', vehicle: { id: 'v1' } } as WorkshopOrder} readOnly={readOnly} tyreSets={<section>Einlagerung</section>} />)
 }
 
 afterEach(() => {

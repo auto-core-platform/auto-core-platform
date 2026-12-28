@@ -22,26 +22,51 @@ const VIEWPORTS = [
   { name: '1280', width: 1280, height: 900 },
 ]
 
+const RECORDED = {
+  revision: 3,
+  completed_at: '2026-12-16T07:45:00.000Z',
+  condition_json: { tyre_season: 'WINTER', exterior_notes: '', interior_notes: '' },
+  damage_markers_json: [
+    { id: 'd1', zone_id: 'FRONT_BUMPER', type: 'SCRATCH', note: '', media_ids: [] },
+    { id: 'd2', zone_id: 'REAR_BUMPER', type: 'DENT', note: '', media_ids: [] },
+  ],
+  items_left: 'Kindersitz',
+  key_count: 2,
+  warning_lights: [],
+  odometer: 45200,
+  fuel_level: 50,
+  odometer_unreadable: false,
+  fuel_level_unreadable: false,
+  inspection_id: null,
+  signed_by_name: 'Pilot Customer',
+  signed_at: '2026-12-16T07:45:00.000Z',
+  signature_media_id: null,
+  customer_absent_reason: null,
+}
+
 interface Scenario {
   completed?: boolean
   email?: string | null
   confirmed?: boolean
   sendStatus?: number
+  status?: string
+  /** What the completed check-in recorded; only then the facts bar shows it. */
+  recorded?: Record<string, unknown>
 }
 
 async function openOrder(page: Page, scenario: Scenario = {}) {
-  const { completed = true, email = EMAIL, confirmed = true, sendStatus = 200 } = scenario
+  const { completed = true, email = EMAIL, confirmed = true, sendStatus = 200, status = 'INTAKE', recorded } = scenario
   await mockWorkshopOrderDetail(page, {
     id: ORDER_ID,
     orderNumber: ORDER_NUMBER,
-    status: 'INTAKE',
+    status,
     tasks: [],
-    checkIn: { id: 'ci-1', workshop_order_id: ORDER_ID, status: completed ? 'COMPLETED' : 'DRAFT' },
+    checkIn: { id: 'ci-1', workshop_order_id: ORDER_ID, status: completed ? 'COMPLETED' : 'DRAFT', ...recorded },
   })
   const order = createMockWorkshopOrder({
     id: ORDER_ID,
     order_number: ORDER_NUMBER,
-    status: 'INTAKE',
+    status,
     tasks: [],
     customer: createMockCustomer({ first_name: 'Pilot', last_name: 'Customer', email, contact_email_ok: confirmed }),
   })
@@ -123,6 +148,30 @@ test.describe('AUT-3907: check-in protocol for the customer', () => {
       await expectTouchTargets(page, [print, email])
       await testInfo.attach(`check-in-protocol-${blocked.name}-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(calls).toEqual([])
+      expect(errors).toEqual([])
+    })
+  }
+
+  for (const status of ['INTAKE', 'IN_PROGRESS', 'COMPLETED', 'INVOICED', 'CANCELLED']) {
+    test(`WHEN the order is ${status} THEN one click leads from the order to the signed protocol`, async ({ page }, testInfo) => {
+      await page.setViewportSize(VIEWPORTS[0])
+      for (const [path, body] of [
+        [`/api/workshop/orders/${ORDER_ID}/check-in/media`, { data: [] }],
+        ['/api/workshop-check-ins/ci-1/tyre-measurements', { data: [] }],
+      ] as const) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ status: 200, json: body }))
+      }
+      const { errors } = await openOrder(page, { status, recorded: RECORDED })
+      const link = page.getByRole('link', { name: deWorkshop.orderHeader.facts.protocol, exact: true })
+      await expect(page.getByTestId('order-check-in-summary')).toHaveText('2 Schäden, 2 Schlüssel, Kindersitz')
+      await expect.poll(heightOf(link)).toBeGreaterThanOrEqual(44)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await testInfo.attach(`check-in-protocol-link-${status.toLowerCase()}-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await link.click()
+      await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}/check-in$`))
+      await expect(page.getByTestId('check-in-loading')).toHaveCount(0)
+      await expect(page.getByText(RECORDED.items_left).first()).toBeAttached()
       expect(errors).toEqual([])
     })
   }
