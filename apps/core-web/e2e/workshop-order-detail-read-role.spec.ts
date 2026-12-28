@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
+import { mockEstimateSignatureReads, mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -14,7 +14,23 @@ const FORBIDDEN_READS = [
   /\/api\/workshop-orders\/inspection-device-sources/,
   /\/api\/tyre-sets\/by-vehicle\//,
   /\/api\/settings\/catalog-providers/,
+  /\/api\/workshop-orders\/[^/]+\/tyre-measurements/,
 ]
+
+/** AUT-3896: € 288,00 above the approval; accounting reads it. */
+const estimate = {
+  id: 'est-3896',
+  estimate_number: 'KV-2026-0038',
+  current_total_gross: '611.88',
+  deviation_pct: '88.9',
+  deviates: true,
+  overrun_warning: null,
+  send_enabled: false,
+  customer_send_blockers: [],
+  versions: [
+    { id: 'v1', version: 1, status: 'APPROVED', total_gross: '323.88', sent_at: null, valid_until: null, approval: null },
+  ],
+}
 
 /** A scheduled order with bay and time slot: the only state in which the date and time controls exist. */
 const scheduledOrder = {
@@ -47,6 +63,8 @@ async function openOrder(page: Page, role: 'ACCOUNTING' | 'ADMIN', options: { sc
     await mockJson(page, path, { data: [] })
   }
   await mockJson(page, '/api/vehicles/veh-123', createMockWorkshopOrder().vehicle)
+  await mockJson(page, `/api/workshop/orders/${ORDER_ID}/estimates`, { data: [estimate] })
+  await mockEstimateSignatureReads(page)
   if (options.scheduled) await mockJson(page, `/api/workshop/orders/${ORDER_ID}`, scheduledOrder)
   await page.goto(`/workshop/orders/${ORDER_ID}`)
   await expect(page.getByRole('heading', { name: /WO-2026-0051/ }).first()).toBeVisible()
@@ -54,15 +72,20 @@ async function openOrder(page: Page, role: 'ACCOUNTING' | 'ADMIN', options: { sc
   return requested
 }
 
-test.describe('Workshop order detail for a read-only role (AUT-2406)', () => {
+test.describe('Workshop order detail for a read-only role (AUT-2406, AUT-3896)', () => {
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 375, height: 812 },
   ] as const) {
-    test(`${viewport.width}px: WHEN ACCOUNTING opens a completed order THEN no write button shows and no forbidden read is sent (DE)`, async ({ page }, testInfo) => {
+    test(`${viewport.width}px: WHEN ACCOUNTING opens a completed order THEN the approval and difference show, no write button and no forbidden read (DE)`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport)
       const requested = await openOrder(page, 'ACCOUNTING')
 
+      await expect(page.getByTestId('cost-frame')).toContainText('€ 323,88')
+      await expect(page.getByTestId('cost-frame')).toContainText('+€ 288,00')
+      await expect(page.getByTestId('checkout-overrun-hint')).toContainText('€ 288,00')
+      await expect(page.getByRole('button', { name: deWorkshop.estimateCard.sendToCustomer })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: deWorkshop.estimateCard.newVersion })).toHaveCount(0)
       await expect(page.getByRole('button', { name: deWorkshop.checkoutSummary.createDraft })).toHaveCount(0)
       await expect(page.getByRole('button', { name: deWorkshop.checkoutSummary.reopenTask })).toHaveCount(0)
       await expect(page.getByRole('button', { name: deWorkshop.measurementsSection.import })).toHaveCount(0)

@@ -133,7 +133,14 @@ describe('CheckoutFooter overrun hint (AUT-2719)', () => {
     expect(screen.queryByTestId('checkout-overrun-hint')).not.toBeInTheDocument()
   })
 
-  it('does not read the estimate for a role that may not manage estimates', () => {
+  it('shows accounting the amount above the approval before billing (AUT-3896)', () => {
+    authRole.role = 'ACCOUNTING'
+    mockEstimate(overrun())
+    renderFooter()
+    expect(screen.getByTestId('checkout-overrun-hint')).toHaveTextContent(/54,00/)
+  })
+
+  it('does not read the estimate for a role that may not read estimates', () => {
     authRole.role = 'TECH'
     mockEstimate(overrun())
     renderFooter()
