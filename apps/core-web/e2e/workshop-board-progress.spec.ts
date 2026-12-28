@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { DE_WORKSHOP } from './helpers/de-workshop'
+import { DE_WORKSHOP, workshopOrderAssignAria } from './helpers/de-workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
 import { createMockEmployee } from './utils/mock-factories'
@@ -126,46 +126,56 @@ test.describe('Workshop board card work line (AUT-3741)', () => {
   const work = (...titles: string[]) =>
     titles.map((title, i) => ({ id: `${title}-${i}`, title, status: 'NOT_STARTED', mechanicId: null, lineItems: [] }))
   const concern = 'Geräusch vorne links beim Bremsen, vor allem morgens und bei Nässe'
+  // Pairs differ only in what is under test: 11/12 marks, 13/14 concern.
   const orders = [
-    order('11', { tasks: work('Ölservice'), isWarranty: true, purpose: 'STOCK_PREP', reportedIssue: concern }),
-    order('12', { tasks: work('Ölservice und Inspektion laut Herstellervorgabe', 'Klima', 'Bremsen') }),
+    order('11', { tasks: work('Ölservice'), isWarranty: true, purpose: 'STOCK_PREP', customer: null }),
+    order('12', { tasks: work('Ölservice und Inspektion laut Herstellervorgabe', 'Klima', 'Bremsen'), customer: null }),
     order('13', { reportedIssue: concern }),
     order('14'),
   ]
 
-  test('one, three and no works are readable on one line without growing the card at 375px', async ({ page }, testInfo) => {
+  test('one, three and no works are readable on one line without growing the card at 375px and 1280px', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width: 375, height: 800 })
     const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    const mechanic = createMockEmployee({ id: 'm1', name: 'Lukas', role: 'MECHANIC', isActive: true, sortOrder: 1 })
     for (const [path, body] of [
       ['/api/me/sites', []],
       ['/api/saved-views', []],
-      ['/api/workshop/resources', { mechanics: [], bays: [] }],
+      ['/api/workshop/resources', { mechanics: [mechanic], bays: [] }],
       ['/api/workshop/board/active', { data: orders }],
     ] as const) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(body)))
     }
     await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
 
-    await expect(page.getByTestId('order-card-progress-count-11')).toHaveText('Ölservice· 0/1')
-    await expect(page.getByTestId('order-card-progress-count-12')).toContainText('+2 · 0/3')
-    await expect(page.getByTestId('order-card-concern-13')).toHaveText(concern)
     const marked = page.getByTestId('workshop-order-card-11')
-    await expect(marked.getByText(DE_WORKSHOP.orderCard.warrantyMark, { exact: true })).toBeVisible()
-    await expect(marked.getByText(DE_WORKSHOP.orderCard.stockPrepMark, { exact: true })).toBeVisible()
-
     const height = async (testId: string) => (await page.getByTestId(testId).boundingBox())!.height
-    // Work line: one line, inside the 44px of the former counter row; marks and concern add nothing.
-    expect(await height('order-card-progress-11')).toBeLessThanOrEqual(44)
-    expect(await height('order-card-progress-12')).toBeLessThanOrEqual(44)
-    expect(await height('workshop-order-card-11')).toBe(await height('workshop-order-card-12'))
-    expect(await height('workshop-order-card-13')).toBe(await height('workshop-order-card-14'))
 
-    await page.getByTestId('workshop-order-card-11').scrollIntoViewIfNeeded()
-    await testInfo.attach('aut-3741-card-work-line-de-375', {
-      body: await page.screenshot({ fullPage: true, animations: 'disabled' }),
-      contentType: 'image/png',
-    })
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect(page.getByTestId('order-card-progress-count-11')).toHaveText('Ölservice· 0/1')
+      await expect(page.getByTestId('order-card-progress-count-12')).toContainText('+2 · 0/3')
+      await expect(page.getByTestId('order-card-concern-13')).toHaveText(concern)
+      await expect(marked.getByText(DE_WORKSHOP.orderCard.warrantyMark, { exact: true })).toBeVisible()
+      await expect(marked.getByText(DE_WORKSHOP.orderCard.stockPrepMark, { exact: true })).toBeVisible()
+      for (const id of ['11', '12', '13', '14']) {
+        await expect(page.getByTestId(`workshop-order-card-${id}`).getByRole('button', { name: workshopOrderAssignAria(`WO-2026-00${id}`) })).toBeVisible()
+      }
+
+      // Work line: one line, inside the 44px of the former counter row; marks and concern add nothing.
+      expect(await height('order-card-progress-11')).toBeLessThanOrEqual(44)
+      expect(await height('order-card-progress-12')).toBeLessThanOrEqual(44)
+      expect(await height('workshop-order-card-11')).toBe(await height('workshop-order-card-12'))
+      expect(await height('workshop-order-card-13')).toBe(await height('workshop-order-card-14'))
+      expect((await page.getByTestId('order-card-concern-13').boundingBox())!.width).toBeGreaterThanOrEqual(120)
+
+      await marked.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-3741-card-work-line-de-${width}`, {
+        body: await page.screenshot({ fullPage: true, animations: 'disabled' }),
+        contentType: 'image/png',
+      })
+    }
     expect(errors).toEqual([])
   })
 })
