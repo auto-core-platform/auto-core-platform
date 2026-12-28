@@ -199,6 +199,7 @@
       "today": "Today",
       "next": "Next day"
     },
+    "connectionLost": "As of {{time}}, connection lost",
     "columnsAriaLabel": "Workshop board columns",
     "viewMode": {
       "byMechanic": "By Mechanic",

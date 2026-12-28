@@ -199,6 +199,7 @@
       "today": "Heute",
       "next": "Nächster Tag"
     },
+    "connectionLost": "Stand {{time}}, Verbindung unterbrochen",
     "columnsAriaLabel": "Werkstattboard-Spalten",
     "viewMode": {
       "byMechanic": "Nach Mechaniker",
