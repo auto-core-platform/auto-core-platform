@@ -23791,6 +23791,46 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/check-in/complete-without-customer": {
+      "post": {
+        "operationId": "WorkshopCheckInController_completeWithoutCustomer",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteWorkshopCheckInWithoutCustomerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/check-in/protocol/pdf": {
       "get": {
         "operationId": "WorkshopCheckInProtocolController_getPdf",
@@ -49958,6 +49998,37 @@
         "summary": "Germany: send a refused closing to the DSFinV-K service again (OWNER/ADMIN)",
         "tags": [
           "cash-registers"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/checkout": {
+      "get": {
+        "operationId": "SalesOrderCheckoutController_checkout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesOrderCheckoutDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What \"Kassieren\" takes for this order: recipient, gross, down payments, amount and payment way (AUT-4731)",
+        "tags": [
+          "SalesOrderCheckout"
         ]
       }
     },
@@ -89069,6 +89140,14 @@
             "type": "boolean",
             "description": "False until CUSTOMER_ESTIMATE_SEND_ENABLED is on (legal copy approval pending). Sending is refused with 503 while false."
           },
+          "intake_question_required": {
+            "type": "boolean",
+            "description": "The send dialog must ask whether the customer was in the shop: private recipient, car never in the shop, not answered yet (AUT-3885)."
+          },
+          "remote_link_blocked": {
+            "type": "boolean",
+            "description": "AUT-3885: a private customer who was never in the shop, so no signing link may be created."
+          },
           "overrun_threshold_pct": {
             "type": "string"
           },
@@ -89107,6 +89186,8 @@
           "versions",
           "overrun_warning",
           "send_enabled",
+          "intake_question_required",
+          "remote_link_blocked",
           "overrun_threshold_pct",
           "live_total_gross",
           "current_total_gross",
@@ -90000,6 +90081,13 @@
           "channel"
         ]
       },
+      "WorkshopIntakeChannel": {
+        "type": "string",
+        "enum": [
+          "IN_PERSON",
+          "REMOTE_ONLY"
+        ]
+      },
       "SendWorkshopEstimateVersionDto": {
         "type": "object",
         "properties": {
@@ -90013,6 +90101,13 @@
           },
           "signature": {
             "$ref": "#/components/schemas/EstimateSignatureInputDto"
+          },
+          "intakeChannel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopIntakeChannel"
+              }
+            ]
           }
         }
       },
@@ -90757,6 +90852,14 @@
           "id"
         ]
       },
+      "WorkshopCheckInAbsenceReason": {
+        "type": "string",
+        "enum": [
+          "KEY_DROP",
+          "TOWING",
+          "DRIVER"
+        ]
+      },
       "WorkshopCheckInResponseDto": {
         "type": "object",
         "properties": {
@@ -90844,6 +90947,18 @@
             "type": "string",
             "nullable": true,
             "format": "uuid"
+          },
+          "customer_absent_reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCheckInAbsenceReason"
+              }
+            ]
+          },
+          "recorded_by_name": {
+            "type": "string",
+            "nullable": true
           },
           "created_at": {
             "type": "string"
@@ -91174,6 +91289,39 @@
           "acknowledgement_version",
           "acknowledgement_locale",
           "acknowledged"
+        ]
+      },
+      "CompleteWorkshopCheckInWithoutCustomerDto": {
+        "type": "object",
+        "properties": {
+          "expected_revision": {
+            "type": "number",
+            "minimum": 1
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCheckInAbsenceReason"
+              }
+            ]
+          },
+          "acknowledgement_version": {
+            "type": "string",
+            "example": "check-in-customer-absent-v1"
+          },
+          "acknowledgement_locale": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "expected_revision",
+          "reason",
+          "acknowledgement_version",
+          "acknowledgement_locale"
         ]
       },
       "WorkshopCheckInProtocolEmailResponseDto": {
@@ -124456,6 +124604,103 @@
         "required": [
           "from",
           "to"
+        ]
+      },
+      "CheckoutInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "FINALIZED",
+              "ISSUED",
+              "PAID",
+              "CANCELLED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status"
+        ]
+      },
+      "SalesOrderCheckoutDto": {
+        "type": "object",
+        "properties": {
+          "recipientName": {
+            "type": "string"
+          },
+          "recipientEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "gross": {
+            "type": "string",
+            "description": "Gross before down payments, two decimals."
+          },
+          "downPayments": {
+            "type": "string",
+            "description": "Down payments the invoice deducts."
+          },
+          "amountToPay": {
+            "type": "string",
+            "description": "Open amount after down payments and payments."
+          },
+          "paymentWay": {
+            "type": "string",
+            "enum": [
+              "REGISTER",
+              "EXTERNAL_KASSE",
+              "SIGNED"
+            ],
+            "nullable": true,
+            "description": "Null: the company takes no cash or card in ACP."
+          },
+          "registers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentRegisterDto"
+            }
+          },
+          "blocker": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_BLOCKED",
+              "DOWN_PAYMENT_UNPAID",
+              "DOWN_PAYMENT_EXCEEDS_TOTAL",
+              "NO_REGISTER"
+            ],
+            "nullable": true
+          },
+          "invoice": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutInvoiceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "recipientName",
+          "recipientEmail",
+          "gross",
+          "downPayments",
+          "amountToPay",
+          "paymentWay",
+          "registers",
+          "blocker",
+          "invoice"
         ]
       },
       "SearchResultDto": {

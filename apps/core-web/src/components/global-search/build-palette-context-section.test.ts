@@ -1047,6 +1047,8 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     current_total_gross: null,
     deviation_pct: null,
     deviates: false,
+    intake_question_required: false,
+    remote_link_blocked: false,
   }
 
   function buildOrderSection(
@@ -1165,7 +1167,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderCreateEstimate)
   })
 
-  it('withholds estimate, resume and importMeasurement from ACCOUNTING (AUT-2406)', () => {
+  it('offers ACCOUNTING only the estimate PDF, no estimate change, resume or importMeasurement (AUT-2406, AUT-3896)', () => {
     const { items } = buildOrderSection('ACCOUNTING', sentEstimate)
     const ids = items.map((item) => item.id)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderImportMeasurement)
@@ -1174,7 +1176,9 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     )
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderReviseEstimate)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderRecordEstimateDecision)
-    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderSendEstimate)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderChangeEstimateDecision)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderResumeWaitingTasks)
   })
 

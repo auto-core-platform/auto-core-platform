@@ -24,8 +24,11 @@ test('approval confirmations are 44px tap rows and the hint lists what is missin
   }
 
   const hint = page.getByTestId('approval-missing')
+  // AUT-3885: the customer's name is proposed; clearing it makes it a missing item again.
+  await expect(page.getByLabel('Vorname')).not.toHaveValue('')
+  await page.getByLabel('Vorname').fill('')
   await expect(hint).toContainText('Hinweise bestätigen')
-  await expect(page.getByRole('button', { name: 'Kostenvoranschlag annehmen' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' })).toBeDisabled()
   await hint.scrollIntoViewIfNeeded()
   await testInfo.attach('approval-confirm-missing-hint-de-390', { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -33,11 +36,20 @@ test('approval confirmations are 44px tap rows and the hint lists what is missin
   await b2c.locator('span').tap()
   await expect(page.getByRole('checkbox', { name: /Hinweise gelesen/ })).toBeChecked()
   await expect(page.getByRole('checkbox', { name: /KSchG/ })).toBeChecked()
-  await expect(hint).toHaveText('Noch nötig: Namen eintragen')
+  await expect(hint).toHaveText('Noch nötig: Vor- und Nachname eintragen')
 
-  await page.getByLabel('Vollständiger Name').fill('Erika Beispiel')
+  await page.getByLabel('Vorname').fill('Erika')
   await expect(hint).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Kostenvoranschlag annehmen' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' })).toBeEnabled()
+  // AUT-3885: statement and total price sit directly above the order button, without sideways scrolling.
+  await expect(async () => {
+    const summary = await page.getByTestId('order-summary').boundingBox()
+    const order = await page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' }).boundingBox()
+    expect(Math.round(order!.y - (summary!.y + summary!.height))).toBeLessThanOrEqual(12)
+    expect(Math.round(order!.height)).toBeGreaterThanOrEqual(44)
+  }).toPass()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  await page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' }).scrollIntoViewIfNeeded()
   await testInfo.attach('approval-confirm-ready-de-390', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors).toEqual([])
 })
@@ -67,13 +79,13 @@ test('call button, question and decline reason work on the approval page (390px)
   await expect(page.getByText('Frage gesendet. Die Werkstatt meldet sich.')).toBeVisible()
   expect(posted).toEqual([{ question: 'Geht es auch günstiger?' }])
 
-  await page.getByRole('button', { name: 'Ablehnen' }).tap()
+  await page.getByRole('button', { name: 'Nicht beauftragen' }).tap()
   const reason = page.getByRole('radio', { name: 'Zu teuer' })
   await reason.tap()
   await expect(reason).toBeChecked()
   await expect.poll(async () => Math.round((await reason.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  await page.getByRole('button', { name: 'Ja, ablehnen' }).scrollIntoViewIfNeeded()
+  await page.getByRole('button', { name: 'Ja, nicht beauftragen' }).scrollIntoViewIfNeeded()
   await testInfo.attach('approval-call-question-decline-reason-de-390', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors).toEqual([])
 })
@@ -87,7 +99,7 @@ test.describe('English customer (AUT-3884)', () => {
     const body = JSON.stringify({
       ...view,
       document: { ...view.document, language: 'en' },
-      legal_en: { text_version: 'kv-legal-en-v1', text_sha256: 'def', paragraphs: ['This cost estimate is non-binding.'] },
+      legal_en: { text_version: 'kv-legal-en-v2', text_sha256: 'def', paragraphs: ['This cost estimate is non-binding.'] },
     })
     await page.route('**/api/public/estimate-approvals/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body }))
     await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
@@ -96,7 +108,8 @@ test.describe('English customer (AUT-3884)', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
     await expect(page.getByText('This cost estimate is non-binding.')).toBeVisible()
     await page.getByRole('checkbox', { name: /read the notices/ }).click()
-    await page.getByLabel('Full name').fill('Erika Beispiel')
+    await page.getByLabel('First name').fill('Erika')
+    await page.getByLabel('Last name').fill('Beispiel')
 
     const german = page.getByRole('button', { name: 'DE', exact: true })
     await expect(async () => {
@@ -106,7 +119,8 @@ test.describe('English customer (AUT-3884)', () => {
     }).toPass()
     await german.tap()
     await expect(page.getByRole('checkbox', { name: /Hinweise gelesen/ })).toBeChecked()
-    await expect(page.getByLabel('Vollständiger Name')).toHaveValue('Erika Beispiel')
+    await expect(page.getByLabel('Vorname')).toHaveValue('Erika')
+    await expect(page.getByLabel('Nachname')).toHaveValue('Beispiel')
     await page.getByRole('button', { name: 'EN', exact: true }).tap()
 
     await page.getByText('German original (this version applies)').click()

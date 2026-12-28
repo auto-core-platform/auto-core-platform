@@ -11,6 +11,7 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import type {
   CompleteWorkshopCheckInDto,
+  CompleteWorkshopCheckInWithoutCustomerDto,
   CreateWorkshopCheckInDto,
   UpdateWorkshopCheckInDto,
   WorkshopCheckInResponseDto,
@@ -30,7 +31,9 @@ import { assertCheckInDraftForMutation } from './workshop-check-in-immutability.
 import { ensureAnnahmeInspectionForOrder } from './workshop-check-in-annahme.helpers.js';
 import { lockWorkshopOrderForUpdate } from './workshop-check-in-lock.helpers.js';
 import {
+  CHECK_IN_ABSENT_ACKNOWLEDGEMENT_VERSION,
   CHECK_IN_ACKNOWLEDGEMENT_VERSION,
+  resolveCheckInAbsentAcknowledgementText,
   resolveCheckInAcknowledgementText,
 } from './workshop-check-in-acknowledgement.js';
 import {
@@ -54,12 +57,11 @@ import {
   loadSignatureEvidence,
   signatureRequiredException,
 } from './workshop-check-in-signature.helpers.js';
+import { freezeCheckInDraft } from './workshop-check-in-complete-write.js';
 import {
-  buildFrozenSnapshot,
-  applySignedVehicleValues,
-  requireCheckInChecklistAnswered,
-  writeFrozenCheckIn,
-} from './workshop-check-in-complete-write.js';
+  assertCompletedAbsenceMatches,
+  requireCheckInRecorderName,
+} from './workshop-check-in-absent.helpers.js';
 
 /** Draft saves are autosaved often: at most one realtime event per order in this window. */
 const DRAFT_EMIT_THROTTLE_MS = 1000;
@@ -383,12 +385,7 @@ export class WorkshopCheckInService {
       ip?: string;
     } = {},
   ): Promise<WorkshopCheckInResponseDto> {
-    const { tenantId, siteId } = await resolveEstimateScope({
-      prisma: this.prisma,
-      tenantContext: this.tenantContext,
-      siteContext: this.siteContext,
-    });
-    await findMutableOrder(this.prisma, tenantId, siteId, orderId);
+    const { tenantId, siteId } = await this.completionScope(orderId);
 
     const completedByUserId =
       this.tenantContext.getAuthenticatedUser()?.userId ?? null;
@@ -445,49 +442,10 @@ export class WorkshopCheckInService {
       throw signatureRequiredException();
     }
 
-    let completedNow = false;
-    const response = await this.prisma.$transaction(async (tx) => {
-      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
-
-      const order = await tx.workshopOrder.findFirst({
-        where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-        select: { id: true, status: true, vehicle_id: true },
-      });
-      if (!order) {
-        throw new NotFoundException('Workshop order not found');
-      }
-      assertCheckInOrderStatusAllowed(order.status);
-
-      const existing = await tx.workshopCheckIn.findFirst({
-        where: { tenant_id: tenantId, workshop_order_id: orderId },
-      });
-      if (!existing) {
-        throw new NotFoundException('Workshop check-in not found');
-      }
-
-      if (existing.status === WorkshopCheckInStatus.COMPLETED) {
-        return assertCompletedSignatureMatches(
-          this.prisma,
-          tenantId,
-          existing.id,
-          existing,
-          dto,
-        );
-      }
-
-      if (existing.revision !== dto.expected_revision) {
-        throw new ConflictException({
-          code: CHECK_IN_ERROR_CODES.CHECK_IN_CONFLICT,
-          message: 'Check-in revision is stale. Reload and retry.',
-        });
-      }
-
-      await requireCheckInChecklistAnswered(tx, { tenantId, existing });
-
-      const { snapshot, contentSha256 } = await buildFrozenSnapshot(tx, {
-        tenantId,
-        siteId,
-        existing,
+    return this.freezeAndRespond(
+      { tenantId, siteId, orderId },
+      {
+        expectedRevision: dto.expected_revision,
         completedAt: signedAt,
         completedByUserId,
         signature: {
@@ -498,18 +456,7 @@ export class WorkshopCheckInService {
           acknowledgement_version: CHECK_IN_ACKNOWLEDGEMENT_VERSION,
           acknowledgement_text: acknowledgementText,
         },
-      });
-
-      const result = await writeFrozenCheckIn(tx, {
-        tenantId,
-        orderId,
-        existing,
-        expectedRevision: dto.expected_revision,
         data: {
-          snapshot_json: snapshot,
-          content_sha256: contentSha256,
-          completed_at: signedAt,
-          completed_by_user_id: completedByUserId,
           signed_by_name: signedByName,
           signed_at: signedAt,
           acknowledgement_version: CHECK_IN_ACKNOWLEDGEMENT_VERSION,
@@ -517,37 +464,102 @@ export class WorkshopCheckInService {
           device_hash: deviceHash,
           ip_hash: ipHash,
         },
-      });
-
-      if (result.outcome === 'raced') {
-        if (result.latest.status === WorkshopCheckInStatus.COMPLETED) {
-          return assertCompletedSignatureMatches(
+        replay: (completed) =>
+          assertCompletedSignatureMatches(
             this.prisma,
             tenantId,
-            result.latest.id,
-            result.latest,
+            completed.id,
+            completed,
             dto,
-          );
-        }
-        throw new ConflictException({
-          code: CHECK_IN_ERROR_CODES.CHECK_IN_CONFLICT,
-          message: 'Check-in revision is stale. Reload and retry.',
-        });
-      }
+          ),
+      },
+    );
+  }
 
-      await applySignedVehicleValues(tx, {
-        tenantId,
-        siteId,
-        orderId,
-        vehicleId: order.vehicle_id,
-        signed: existing,
-      });
+  /** AUT-3913: the customer is not there, so staff complete with a reason instead of a signature. */
+  async completeWithoutCustomer(
+    orderId: string,
+    dto: CompleteWorkshopCheckInWithoutCustomerDto,
+    requestEvidence: { userAgent?: string; ip?: string } = {},
+  ): Promise<WorkshopCheckInResponseDto> {
+    const { tenantId, siteId } = await this.completionScope(orderId);
+    const authUser = this.tenantContext.getAuthenticatedUser();
+    const userId = authUser?.userId ?? null;
+    const recordedByName = await requireCheckInRecorderName(
+      this.prisma,
+      tenantId,
+      authUser,
+    );
 
-      completedNow = true;
-      return this.toResponse(result.completed);
+    const completedAt = new Date();
+    const acknowledgement = {
+      acknowledgement_version: CHECK_IN_ABSENT_ACKNOWLEDGEMENT_VERSION,
+      acknowledgement_text: resolveCheckInAbsentAcknowledgementText(
+        dto.acknowledgement_locale,
+      ),
+    };
+
+    return this.freezeAndRespond(
+      { tenantId, siteId, orderId },
+      {
+        expectedRevision: dto.expected_revision,
+        completedAt,
+        completedByUserId: userId,
+        signature: null,
+        customerAbsent: {
+          reason: dto.reason,
+          recorded_by_name: recordedByName,
+          ...acknowledgement,
+        },
+        data: {
+          customer_absent_reason: dto.reason,
+          ...acknowledgement,
+          device_hash: hashCheckInDeviceEvidence(
+            tenantId,
+            requestEvidence.userAgent,
+          ),
+          ip_hash: hashCheckInIpEvidence(tenantId, requestEvidence.ip),
+        },
+        replay: async (completed) => {
+          assertCompletedAbsenceMatches(completed, dto.reason);
+          return this.toResponse(completed);
+        },
+      },
+    );
+  }
+
+  private async completionScope(orderId: string) {
+    const scope = await resolveEstimateScope({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      siteContext: this.siteContext,
     });
+    await findMutableOrder(this.prisma, scope.tenantId, scope.siteId, orderId);
+    return scope;
+  }
+
+  /** Freezes the draft in one transaction and announces the order only when this request completed it. */
+  private async freezeAndRespond(
+    scope: { tenantId: string; siteId: string; orderId: string },
+    evidence: Omit<
+      Parameters<typeof freezeCheckInDraft<WorkshopCheckInResponseDto>>[1],
+      keyof typeof scope
+    >,
+  ): Promise<WorkshopCheckInResponseDto> {
+    const { response, completedNow } = await this.prisma.$transaction(
+      async (tx) => {
+        const result = await freezeCheckInDraft(tx, { ...scope, ...evidence });
+        if ('replayed' in result) {
+          return { response: result.replayed, completedNow: false };
+        }
+        return {
+          response: await this.toResponse(result.completed),
+          completedNow: true,
+        };
+      },
+    );
     if (completedNow) {
-      this.emitOrderUpdated(tenantId, siteId, orderId);
+      this.emitOrderUpdated(scope.tenantId, scope.siteId, scope.orderId);
     }
     return response;
   }

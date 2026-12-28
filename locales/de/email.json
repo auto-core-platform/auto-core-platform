@@ -16,9 +16,9 @@
       "call": "Werkstatt anrufen: {{phone}}"
     },
     "estimateApprovalConfirmed": {
-      "subject": "Bestätigung Ihrer Freigabe: Kostenvoranschlag {{estimateNumber}}",
-      "thanks": "vielen Dank für Ihre Freigabe des Kostenvoranschlags {{estimateNumber}} (Version {{version}}) über {{totalGross}} brutto am {{approvedAt}} Uhr.",
-      "confirm": "Wir bestätigen Ihre Freigabe hiermit. {{contactSentence}}"
+      "subject": "Bestätigung Ihrer Beauftragung: Kostenvoranschlag {{estimateNumber}}",
+      "thanks": "vielen Dank für Ihre Beauftragung zum Kostenvoranschlag {{estimateNumber}} (Version {{version}}) über {{totalGross}} brutto am {{approvedAt}} Uhr.",
+      "confirm": "Wir bestätigen Ihre Beauftragung hiermit. {{contactSentence}}"
     },
     "orderReady": {
       "subject": "{{orderNumber}}",

@@ -23,6 +23,8 @@ export type EstimateSignatureRecord = {
   /** Newest request of that version, or null. */
   request: SignatureRequest | null
   options: SignatureOptions | null
+  /** AUT-3885: no signing link for a customer who was never in the shop. */
+  remoteLinkBlocked?: boolean
   /** The order accepts changes (open, not locked). */
   orderOpen: boolean
 }
@@ -61,6 +63,7 @@ export function buildEstimateSignatureRecord(input: {
       : null,
     request: input.request,
     options: input.options,
+    remoteLinkBlocked: input.estimate?.remote_link_blocked === true,
     orderOpen: !input.isLocked && isWorkshopEstimateOrderOpen(input.orderStatus),
   }
 }
@@ -97,6 +100,7 @@ function linksDisabled(record: EstimateSignatureRecord): boolean {
 }
 
 function linkReason(record: EstimateSignatureRecord, t: TFunction<'workshop'>): string | undefined {
+  if (record.remoteLinkBlocked) return t('estimateSignature.reasons.remoteOnly')
   return createBlockedReason(record, t) ?? (linksDisabled(record) ? t('estimateSignature.reasons.linksOff') : undefined)
 }
 

@@ -1,10 +1,25 @@
-import { WorkshopMediaPurpose, type Prisma } from '@prisma/client';
+import {
+  WorkshopMediaPurpose,
+  type Prisma,
+  type WorkshopCheckInAbsenceReason,
+} from '@prisma/client';
 import { hashCanonicalJson } from '../invoices/invoice-snapshot-hash.js';
 import type { CheckInProtocolFacts } from './workshop-check-in-protocol-facts.js';
 export const WORKSHOP_CHECK_IN_EVIDENCE_SCHEMA_VERSION = 4;
+/** AUT-3913: completed without the customer: no signature, `customer_absent` instead. */
+export const WORKSHOP_CHECK_IN_ABSENT_EVIDENCE_SCHEMA_VERSION = 5;
+
+export type CheckInCustomerAbsentEvidence = {
+  reason: WorkshopCheckInAbsenceReason;
+  recorded_by_name: string;
+  acknowledgement_version: string;
+  acknowledgement_text: string;
+};
 
 export type WorkshopCheckInEvidenceSnapshot = {
-  schema_version: typeof WORKSHOP_CHECK_IN_EVIDENCE_SCHEMA_VERSION;
+  schema_version:
+    | typeof WORKSHOP_CHECK_IN_EVIDENCE_SCHEMA_VERSION
+    | typeof WORKSHOP_CHECK_IN_ABSENT_EVIDENCE_SCHEMA_VERSION;
   check_in_id: string;
   workshop_order_id: string;
   condition: {
@@ -44,7 +59,9 @@ export type WorkshopCheckInEvidenceSnapshot = {
     signed_at: string;
     acknowledgement_version: string;
     acknowledgement_text: string;
-  };
+  } | null;
+  /** Schema version 5 only. */
+  customer_absent?: CheckInCustomerAbsentEvidence;
   checklist: Array<{
     id: string;
     label_snapshot: string;
@@ -238,11 +255,14 @@ export function buildWorkshopCheckInEvidenceSnapshot(input: {
   checklistItems: CheckInInspectionItemForEvidence[];
   completedAt: Date;
   completedByUserId: string | null;
-  signature: CheckInSignatureEvidenceInput;
+  signature: CheckInSignatureEvidenceInput | null;
+  customerAbsent?: CheckInCustomerAbsentEvidence;
   protocol?: CheckInProtocolFacts;
 }): WorkshopCheckInEvidenceSnapshot {
   return {
-    schema_version: WORKSHOP_CHECK_IN_EVIDENCE_SCHEMA_VERSION,
+    schema_version: input.customerAbsent
+      ? WORKSHOP_CHECK_IN_ABSENT_EVIDENCE_SCHEMA_VERSION
+      : WORKSHOP_CHECK_IN_EVIDENCE_SCHEMA_VERSION,
     check_in_id: input.row.id,
     workshop_order_id: input.row.workshop_order_id,
     condition: normalizeCheckInCondition(input.row.condition_json),
@@ -257,7 +277,9 @@ export function buildWorkshopCheckInEvidenceSnapshot(input: {
     media: normalizeCheckInMediaForEvidence(input.media),
     completed_at: input.completedAt.toISOString(),
     completed_by_user_id: input.completedByUserId,
-    signature: normalizeCheckInSignatureForEvidence(input.signature),
+    signature:
+      input.signature && normalizeCheckInSignatureForEvidence(input.signature),
+    ...(input.customerAbsent ? { customer_absent: input.customerAbsent } : {}),
     checklist: normalizeCheckInChecklistForEvidence(input.checklistItems),
     ...(input.protocol ? { protocol: input.protocol } : {}),
   };

@@ -1,6 +1,7 @@
 import {
   ADMINS,
   BACK_OFFICE,
+  BACK_OFFICE_ACCOUNTING,
   BACK_OFFICE_DEMO,
   BACK_OFFICE_DEMO_ACCOUNTING,
   BACK_OFFICE_TECH,
@@ -426,7 +427,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopEstimateController.quoteTarget': op(
-    'workshop.estimate.read',
+    'workshop.estimate.create',
     BACK_OFFICE,
     'site',
     ['document_site'],
@@ -439,7 +440,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopEstimateController.list': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
@@ -456,7 +457,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopEstimateController.discardPreview': op(
-    'workshop.estimate.read',
+    'workshop.estimate.revise',
     BACK_OFFICE,
     'site',
     ['document_site'],
@@ -475,23 +476,23 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopEstimateController.listPage': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
   ),
   'WorkshopEstimateController.cappedCount': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
   ),
   'WorkshopEstimateController.getVersion': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
   'WorkshopEstimateController.followUpHistory': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
   ),
   'WorkshopEstimateController.recordFollowUp': op(
@@ -524,7 +525,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopEstimateController.listSignatureRequests': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
@@ -566,13 +567,13 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopEstimateController.getPdf': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
   'WorkshopEstimateController.getPreview': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
@@ -712,6 +713,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site', 'business_state'],
   ),
   'WorkshopCheckInController.complete': op(
+    'workshop.check_in.complete',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopCheckInController.completeWithoutCustomer': op(
     'workshop.check_in.complete',
     BACK_OFFICE,
     'site',

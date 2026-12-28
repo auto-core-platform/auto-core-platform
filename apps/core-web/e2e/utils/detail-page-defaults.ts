@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { salesDefaults } from '../../vite-plugins/e2e-shell-api-defaults/sales'
 import { erasureStatus } from './erasure-status-data'
 
 type Defaults = { page: RegExp; answers: Array<[RegExp, unknown]> }
@@ -29,7 +30,11 @@ const DETAIL_PAGES: Defaults[] = [
   },
   {
     page: /^\/sales-orders\/[^/?]+/,
-    answers: [[/\/api\/sales-orders\/[^/?]+\/part-supply$/, { lines: [] }]],
+    answers: [
+      [/\/api\/sales-orders\/[^/?]+\/part-supply$/, { lines: [] }],
+      // AUT-4731: no payment way, so "Kassieren" is not offered.
+      [/\/api\/sales-orders\/[^/?]+\/checkout$/, salesDefaults['/api/sales-orders/:id/checkout']],
+    ],
   },
   {
     page: /^\/customers\/[^/?]+/,

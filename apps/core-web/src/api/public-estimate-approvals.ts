@@ -94,6 +94,8 @@ export interface PublicEstimateView {
   tyre_report: PublicTyreReportView | null
   /** Null while the estimate can still be decided; otherwise the recorded answer of this link. */
   decision: PublicEstimateDecisionResult | null
+  /** False for a private customer who was never in the shop: no online order (AUT-3885). */
+  online_order_available: boolean
   /** The workshop's phone, or null; without it the page shows no call button. */
   workshop_phone?: string | null
 }
@@ -132,6 +134,8 @@ export interface PublicTyreReportView {
 export interface PublicEstimateDecisionResult {
   decision: 'APPROVED' | 'DECLINED'
   decided_at: string
+  /** Where the confirmation mail goes, or null when none was written. */
+  confirmation_email?: string | null
 }
 
 /** A failed public call. `status` is 0 when the request never reached the server. */

@@ -1857,6 +1857,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_ORDER_REMOTE_ONLY": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_PDF_NOT_GENERATED": {
       "public": true,
       "params": []

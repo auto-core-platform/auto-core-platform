@@ -1,6 +1,15 @@
-import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  OnModuleInit,
+} from '@nestjs/common';
 import { WorkshopEstimateStatus } from '@prisma/client';
-import type { Prisma, SignatureRequest } from '@prisma/client';
+import type {
+  Prisma,
+  SignatureRequest,
+  SignatureRequestChannel,
+} from '@prisma/client';
 import { InternalServerErrorException } from '@nestjs/common';
 import { PdfStorage } from '../common/pdf/pdf-storage.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
@@ -14,6 +23,12 @@ import type {
 } from '../signature/signature-subject-handler.js';
 import { SignatureSubjectHandlerRegistry } from '../signature/signature-subject-handler.js';
 import { WorkshopEstimateApprovalService } from './workshop-estimate-approval.service.js';
+import { ESTIMATE_APPROVAL_ERRORS } from './public-estimate-approval/public-estimate-approval.constants.js';
+import {
+  isOnlineOrderAllowed,
+  ONLINE_ORDER_FACTS_SELECT,
+} from './workshop-estimate-online-order.js';
+import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import { queueEstimateSignatureLinkInTx } from './workshop-estimate-signature-email.js';
 import { buildEstimateSignatureFolder } from './workshop-estimate-signature-payload.js';
 
@@ -55,6 +70,38 @@ export class EstimateSignatureHandler
 
   onModuleInit(): void {
     this.registry.register(this);
+  }
+
+  /**
+   * AUT-3885: a private customer who was never in the shop gets no remote order, so no signing link. The tablet
+   * stays open: signing on it happens at the counter.
+   */
+  async assertMayCreate(
+    tx: Prisma.TransactionClient,
+    input: {
+      tenantId: string;
+      workshopEstimateVersionId?: string;
+      channel: SignatureRequestChannel;
+    },
+  ): Promise<void> {
+    if (input.channel === 'TABLET') return;
+    const version = await tx.workshopEstimateVersion.findFirstOrThrow({
+      where: {
+        id: input.workshopEstimateVersionId,
+        tenant_id: input.tenantId,
+      },
+      select: {
+        snapshot: true,
+        estimate: {
+          select: { workshop_order: { select: ONLINE_ORDER_FACTS_SELECT } },
+        },
+      },
+    });
+    const { customer } =
+      version.snapshot as unknown as WorkshopEstimateSnapshot;
+    if (!isOnlineOrderAllowed(customer.type, version.estimate.workshop_order)) {
+      throw new ConflictException(ESTIMATE_APPROVAL_ERRORS.remoteOnly);
+    }
   }
 
   async buildDocument(

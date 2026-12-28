@@ -26,7 +26,8 @@ export type CheckInPictures = {
   images: Record<string, Buffer>;
   /** Image name per media id; photos that cannot be decoded are absent. */
   photos: Record<string, string>;
-  signature: string;
+  /** Image name; null when the check-in has no signature. */
+  signature: string | null;
 };
 
 /**
@@ -35,7 +36,7 @@ export type CheckInPictures = {
  */
 export async function prepareCheckInPictures(
   photoDataUrls: Record<string, string>,
-  signatureDataUrl: string,
+  signatureDataUrl: string | null,
   photoIds: string[],
 ): Promise<CheckInPictures> {
   const images: Record<string, Buffer> = {};
@@ -48,6 +49,7 @@ export async function prepareCheckInPictures(
     images[name] = bytes;
     photos[id] = name;
   }
+  if (signatureDataUrl === null) return { images, photos, signature: null };
   const signature = await normalize(signatureDataUrl, SIGNATURE_EDGE_PX, 'png');
   if (!signature) {
     throw new Error('Check-in signature could not be read for PDF rendering');

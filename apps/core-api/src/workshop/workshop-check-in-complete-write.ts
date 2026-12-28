@@ -7,7 +7,10 @@ import { Prisma, WorkshopCheckInStatus } from '@prisma/client';
 import {
   buildWorkshopCheckInEvidenceSnapshot,
   hashWorkshopCheckInEvidenceSnapshot,
+  type CheckInCustomerAbsentEvidence,
 } from './workshop-check-in-evidence-snapshot.js';
+import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
+import { assertCheckInOrderStatusAllowed } from './workshop-check-in-order.helpers.js';
 import { loadCheckInProtocolFacts } from './workshop-check-in-protocol-facts.js';
 import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
 
@@ -69,6 +72,7 @@ export async function buildFrozenSnapshot(
     signature: Parameters<
       typeof buildWorkshopCheckInEvidenceSnapshot
     >[0]['signature'];
+    customerAbsent?: CheckInCustomerAbsentEvidence;
   },
 ) {
   const { tenantId, existing } = params;
@@ -125,6 +129,7 @@ export async function buildFrozenSnapshot(
     completedAt: params.completedAt,
     completedByUserId: params.completedByUserId,
     signature: params.signature,
+    customerAbsent: params.customerAbsent,
     protocol,
   });
   return {
@@ -231,5 +236,99 @@ export async function applySignedVehicleValues(
       OR: [{ mileage: null }, { mileage: { lt: odometer } }],
     },
     data: { mileage: odometer },
+  });
+}
+
+/**
+ * The completion transaction of both routes (signed, and without the customer). `replay` answers a request
+ * whose check-in is already completed.
+ */
+export async function freezeCheckInDraft<T>(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string;
+    siteId: string;
+    orderId: string;
+    expectedRevision: number;
+    completedAt: Date;
+    completedByUserId: string | null;
+    signature: Parameters<typeof buildFrozenSnapshot>[1]['signature'];
+    customerAbsent?: CheckInCustomerAbsentEvidence;
+    data: Prisma.WorkshopCheckInUpdateManyMutationInput;
+    replay: (completed: FrozenCheckInRow) => Promise<T>;
+  },
+): Promise<{ completed: FrozenCheckInRow } | { replayed: T }> {
+  const { tenantId, siteId, orderId, completedAt, completedByUserId } = params;
+  await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+
+  const order = await tx.workshopOrder.findFirst({
+    where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+    select: { id: true, status: true, vehicle_id: true },
+  });
+  if (!order) {
+    throw new NotFoundException('Workshop order not found');
+  }
+  assertCheckInOrderStatusAllowed(order.status);
+
+  const existing = await tx.workshopCheckIn.findFirst({
+    where: { tenant_id: tenantId, workshop_order_id: orderId },
+  });
+  if (!existing) {
+    throw new NotFoundException('Workshop check-in not found');
+  }
+  if (existing.status === WorkshopCheckInStatus.COMPLETED) {
+    return { replayed: await params.replay(existing) };
+  }
+  if (existing.revision !== params.expectedRevision) {
+    throw staleRevisionException();
+  }
+
+  await requireCheckInChecklistAnswered(tx, { tenantId, existing });
+
+  const { snapshot, contentSha256 } = await buildFrozenSnapshot(tx, {
+    tenantId,
+    siteId,
+    existing,
+    completedAt,
+    completedByUserId,
+    signature: params.signature,
+    customerAbsent: params.customerAbsent,
+  });
+
+  const result = await writeFrozenCheckIn(tx, {
+    tenantId,
+    orderId,
+    existing,
+    expectedRevision: params.expectedRevision,
+    data: {
+      ...params.data,
+      snapshot_json: snapshot,
+      content_sha256: contentSha256,
+      completed_at: completedAt,
+      completed_by_user_id: completedByUserId,
+    },
+  });
+  if (result.outcome === 'raced') {
+    if (result.latest.status === WorkshopCheckInStatus.COMPLETED) {
+      return { replayed: await params.replay(result.latest) };
+    }
+    throw staleRevisionException();
+  }
+
+  await applySignedVehicleValues(tx, {
+    tenantId,
+    siteId,
+    orderId,
+    vehicleId: order.vehicle_id,
+    signed: existing,
+  });
+
+  return { completed: result.completed };
+}
+
+function staleRevisionException(): ConflictException {
+  return new ConflictException({
+    code: CHECK_IN_ERROR_CODES.CHECK_IN_CONFLICT,
+    message: 'Check-in revision is stale. Reload and retry.',
   });
 }

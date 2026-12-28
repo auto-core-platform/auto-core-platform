@@ -6,10 +6,12 @@ import { ResumeWaitingTasksPanel } from '@/components/workshop/ResumeWaitingTask
 import { OrderCustomerContactHost } from '@/components/workshop/OrderCustomerContactHost'
 import { WorkshopCommunicationTimeline } from '@/components/workshop/WorkshopCommunicationTimeline'
 import { VehicleHolderHint } from '@/components/workshop/VehicleHolderHint'
+import { EstimateReadOnlyCard } from '@/components/workshop/EstimateReadOnlyCard'
 import { WorkshopEstimateCard } from '@/components/workshop/WorkshopEstimateCard'
 import { WorkshopRescheduleNoticeHost } from '@/components/workshop/WorkshopRescheduleNoticeHost'
 import { WorkshopReadyEmailNotice } from '@/components/workshop/WorkshopReadyEmailNotice'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
+import { canOpenEstimate } from '@/features/actions/action-role-predicates'
 import { ApprovalLimitContext } from '@/features/workshop/approval-limit'
 import { useExtraWorkWarning } from '@/features/workshop/use-extra-work-warning'
 import { estimateCardCustomerOf } from '@/features/workshop/payer-references'
@@ -29,11 +31,21 @@ function countWaitingTasks(tasks: ReadonlyArray<{ status: string }> | null | und
   return (tasks ?? []).filter((task) => task.status === 'WAITING_CUSTOMER').length
 }
 
-/** The estimate card (Kostenrahmen at its top) for the main column, with the not-the-holder hint (AUT-2531) above it. Only members who manage estimates see it. */
+/**
+ * The estimate card (Kostenrahmen at its top) for the main column, with the not-the-holder hint (AUT-2531) above it.
+ * Members who only read estimates (accounting, AUT-3896) get the read-only card.
+ */
 export function OrderEstimatePanel({ order, isLocked }: { order: WorkshopOrder; isLocked: boolean }) {
   const access = useAccess()
   useExtraWorkWarning(order)
-  if (!canManageWorkshopEstimates(access)) return null
+  if (!canManageWorkshopEstimates(access)) {
+    if (!canOpenEstimate(access)) return null
+    return (
+      <div id={ORDER_ESTIMATE_ANCHOR_ID} className='scroll-mt-4'>
+        <EstimateReadOnlyCard orderId={order.id} orderStatus={order.status} />
+      </div>
+    )
+  }
   return (
     <div id={ORDER_ESTIMATE_ANCHOR_ID} className='scroll-mt-4 space-y-6'>
       <OrderBlockNotice order={order} />

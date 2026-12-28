@@ -27,6 +27,7 @@ function renderStep(vehicleLabel: string, overrides: Record<string, unknown> = {
     media: [],
     localPreviewUrls: {},
     missing: [],
+    absence: { absent: false, reason: null, setAbsent: () => undefined, setReason: () => undefined },
     ...overrides,
   }
   return render(

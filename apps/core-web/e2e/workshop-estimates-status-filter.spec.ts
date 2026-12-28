@@ -70,7 +70,7 @@ for (const viewport of [
       })
     })
 
-    test('Gesendet and Freigegeben together show both statuses, never an empty list (OR)', async ({ page }, testInfo) => {
+    test('Gesendet and Beauftragt together show both statuses, never an empty list (OR)', async ({ page }, testInfo) => {
       const requests = await openList(page)
       await expect(numbers(page)).toHaveCount(4)
 
