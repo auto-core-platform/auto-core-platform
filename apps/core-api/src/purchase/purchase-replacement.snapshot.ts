@@ -1,4 +1,4 @@
-import type { InvoiceLineKind } from '@prisma/client';
+import type { DiscountType, InvoiceLineKind } from '@prisma/client';
 
 /** What a confirmed replacement changed, stored as JSON so the undo can put it back. Decimals are strings. */
 export type LineValues = {
@@ -14,6 +14,9 @@ export type LineValues = {
   /** Stored for a job line that changes its article (AUT-644). */
   line_kind?: InvoiceLineKind | null;
   core_value_net?: string | null;
+  /** Job lines only; absent in snapshots written before AUT-3889. */
+  line_discount_type?: DiscountType | null;
+  line_discount_value?: string | null;
 };
 
 /** A deleted core or deposit line, column by column, so the undo can write it again. */

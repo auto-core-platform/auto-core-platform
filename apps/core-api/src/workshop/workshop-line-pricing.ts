@@ -1,5 +1,6 @@
 import {
   CostBearer,
+  DiscountType,
   PriceSource,
   Prisma,
   WorkshopLineItemType,
@@ -15,6 +16,10 @@ import type { SubmittedLineItem } from './workshop-task-line-items.helpers.js';
 import type { DeductionColumns } from './workshop-deduction-line.js';
 import { resolveWorkshopLineItemType } from './workshop-line-item-type.helpers.js';
 import { orderPayerOf } from '../invoices/payer/order-payer.js';
+import {
+  changesDiscount,
+  lineDiscountResponseFields,
+} from './workshop-line-discount.js';
 
 export type PricedSubmittedLine = SubmittedLineItem & {
   reason?: LinePriceFields;
@@ -100,7 +105,10 @@ async function priceByBearer(
         unitPrice: line.unit_price,
         // The server price is net; a gross price of the client would contradict it.
         grossUnitPrice: undefined,
-        lineDiscountPercent: line.line_discount_value ?? undefined,
+        // AUT-3889: a EUR discount the user typed wins over the price group's percent.
+        lineDiscountPercent: line.item.lineDiscountAmount
+          ? undefined
+          : (line.line_discount_value ?? undefined),
         reason: line.reason,
       });
     }
@@ -127,6 +135,7 @@ export async function priceNewTaskLines(
 type StoredPriceLine = {
   id: string;
   unit_price: Prisma.Decimal;
+  line_discount_type?: DiscountType | null;
   line_discount_value?: Prisma.Decimal | null;
   price_source?: PriceSource | null;
 };
@@ -138,12 +147,9 @@ function editedByHand(
   if (!item || !stored.price_source || stored.price_source === 'MANUAL') {
     return false;
   }
-  const discountChanged =
-    item.lineDiscountPercent !== undefined &&
-    !new Prisma.Decimal(item.lineDiscountPercent ?? 0).equals(
-      stored.line_discount_value ?? 0,
-    );
-  return discountChanged || !stored.unit_price.equals(item.unitPrice);
+  return (
+    changesDiscount(stored, item) || !stored.unit_price.equals(item.unitPrice)
+  );
 }
 
 /** An edited price or discount makes the line manual. */
@@ -216,15 +222,14 @@ export async function orderPartPriceColumns(
 
 /** AUT-4354: discount and price reason of a line as the order response shows them; absent when not stored. */
 export function linePriceResponseFields(line: {
+  line_discount_type?: DiscountType | null;
   line_discount_value?: Prisma.Decimal | null;
   price_source?: PriceSource | null;
   price_group_code?: string | null;
   price_rule_name?: string | null;
 }) {
   return {
-    ...(line.line_discount_value != null
-      ? { lineDiscountPercent: Number(line.line_discount_value) }
-      : {}),
+    ...lineDiscountResponseFields(line),
     ...(line.price_source
       ? {
           priceSource: line.price_source,

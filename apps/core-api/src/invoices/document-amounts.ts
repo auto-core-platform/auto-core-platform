@@ -1,8 +1,9 @@
-import { Prisma } from '@prisma/client';
+import { DiscountType, Prisma } from '@prisma/client';
 import {
   computeStandardInvoiceBilledLineAmounts,
   computeStandardInvoiceTaxBreakdown,
   computeStandardInvoiceTotals,
+  halfUpTax,
   lineNetBeforeGlobalDiscount,
   type InvoiceBilledLineInput,
   type InvoiceSnapshotV2TaxBucket,
@@ -58,12 +59,8 @@ export function computeDocumentAmounts(
     if (!amounts) continue;
     const net = amounts.net.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
     const isGrossPriced = line.grossUnitPrice != null && !net.isZero();
-    // A percentage on a gross-priced line applies to the gross line total.
     const gross = isGrossPriced
-      ? lineNetBeforeGlobalDiscount({
-          ...line,
-          unitPrice: line.grossUnitPrice!,
-        }).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
+      ? grossPricedLineTotal(line, net)
       : net.add(amounts.tax.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP));
     lineAmounts.set(line.id, { net, tax: gross.sub(net), gross });
     shownGross = shownGross.add(gross);
@@ -88,6 +85,30 @@ export function computeDocumentAmounts(
     totalGross: totals.totalGross,
     roundingAmount: totals.roundingAmount,
   };
+}
+
+/**
+ * A percentage on a gross-priced line applies to the gross line total. A EUR discount is a net amount, so it takes
+ * itself plus its VAT off, exactly as the document total does (AUT-3889).
+ */
+function grossPricedLineTotal(
+  line: InvoiceBilledLineInput,
+  net: Prisma.Decimal,
+): Prisma.Decimal {
+  const gross = line.quantity.mul(line.grossUnitPrice!);
+  if (line.lineDiscountType === DiscountType.FLAT_AMOUNT) {
+    const netDiscount = line.quantity
+      .mul(line.unitPrice)
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
+      .sub(net);
+    return gross
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
+      .sub(netDiscount.add(halfUpTax(netDiscount, line.taxRate)));
+  }
+  return lineNetBeforeGlobalDiscount({
+    ...line,
+    unitPrice: line.grossUnitPrice!,
+  }).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 }
 
 const CENT = new Prisma.Decimal('0.01');
