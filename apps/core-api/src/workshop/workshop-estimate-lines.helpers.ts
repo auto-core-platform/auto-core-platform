@@ -123,7 +123,7 @@ export function collectEstimateSourceLines(
 
 const ZERO = new Prisma.Decimal(0);
 
-const ESTIMATE_SHOP_SUPPLIES_LINE_ID = 'shop-supplies';
+export const ESTIMATE_SHOP_SUPPLIES_LINE_ID = 'shop-supplies';
 
 /** The shop supplies surcharge as its own line, exactly as the invoice adds it. */
 function withEstimateShopSupplies(

@@ -3,7 +3,7 @@ import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
-import { vendorKeys } from './vendor-keys'
+import { vendorKeys, type VendorInvoiceParams } from './vendor-keys'
 
 export type VendorPayables = components['schemas']['VendorPayablesDto']
 export type VendorPayablesRow = components['schemas']['VendorPayablesRowDto']
@@ -25,7 +25,7 @@ export function useVendorPayables(vendorId: string) {
 }
 
 /** Paged bill history of one supplier. */
-export function useVendorInvoices(vendorId: string, params: { page: number; pageSize: number; openOnly: boolean }) {
+export function useVendorInvoices(vendorId: string, params: VendorInvoiceParams) {
     return useQuery({
         queryKey: vendorKeys.invoices(vendorId, params),
         enabled: Boolean(vendorId),
@@ -33,6 +33,9 @@ export function useVendorInvoices(vendorId: string, params: { page: number; page
         queryFn: async () => {
             const search = new URLSearchParams({ page: String(params.page), pageSize: String(params.pageSize) })
             if (params.openOnly) search.set('openOnly', 'true')
+            if (params.search) search.set('search', params.search)
+            if (params.from) search.set('from', params.from)
+            if (params.to) search.set('to', params.to)
             const res = await fetchWithAuth(`/api/vendors/${vendorId}/invoices?${search}`)
             if (!res.ok) await throwHttpError(res, i18n.t('common:apiErrors.vendors.invoicesLoadFailed'))
             return res.json() as Promise<VendorInvoicePage>

@@ -38,6 +38,8 @@ import { WorkshopEstimatePdfRenderer } from './workshop-estimate-pdf.renderer.js
 import { WorkshopEstimatePdfService } from './workshop-estimate-pdf.service.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
 import { WorkshopEstimateQuoteService } from './workshop-estimate-quote.service.js';
+import { WorkshopEstimateCopyService } from './workshop-estimate-copy.service.js';
+import { WorkshopEstimateDiscardService } from './workshop-estimate-discard.service.js';
 import { WorkshopEstimateListService } from './workshop-estimate-list.service.js';
 import { WorkshopEstimateFollowUpCallService } from './workshop-estimate-follow-up-call.service.js';
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
@@ -75,6 +77,8 @@ import { WorkshopPayerApprovalController } from './workshop-payer-approval.contr
 import { WorkshopPayerApprovalService } from './workshop-payer-approval.service.js';
 import { WorkshopOrderReadyEmailController } from './workshop-order-ready-email.controller.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
+import { WorkshopOrderCustomerContactController } from './workshop-order-customer-contact.controller.js';
+import { WorkshopOrderCustomerContactService } from './workshop-order-customer-contact.service.js';
 import { WorkshopOrderRescheduleNoticeController } from './workshop-order-reschedule-notice.controller.js';
 import { WorkshopOrderRescheduleNoticeService } from './workshop-order-reschedule-notice.service.js';
 import { AuditModule } from '../audit/audit.module.js';
@@ -158,6 +162,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimateController,
     WorkshopWaitingTasksController,
     WorkshopOrderReadyEmailController,
+    WorkshopOrderCustomerContactController,
     WorkshopOrderHandoverController,
     WorkshopCarAwayController,
     WorkshopPayerApprovalController,
@@ -176,6 +181,8 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimateService,
     WorkshopEstimatePreviewThrottlerGuard,
     WorkshopEstimateQuoteService,
+    WorkshopEstimateCopyService,
+    WorkshopEstimateDiscardService,
     WorkshopEstimateListService,
     WorkshopEstimateFollowUpCallService,
     WorkshopEstimateSiteVersionListService,
@@ -201,6 +208,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopNoticeTaskService,
     WorkshopLaborEntryService,
     WorkshopOrderReadyEmailService,
+    WorkshopOrderCustomerContactService,
     WorkshopOrderHandoverService,
     WorkshopCarAwayService,
     WorkshopPayerApprovalService,
