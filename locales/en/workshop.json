@@ -1980,6 +1980,14 @@
     "loadFailed": "Findings not checked. Please reload."
   },
   "capacity": {
+    "conflicts": {
+      "mechanicsOverbooked_one": "{{count}} mechanic overbooked",
+      "mechanicsOverbooked_other": "{{count}} mechanics overbooked",
+      "mechanicsAway_one": "{{count}} mechanic away with orders",
+      "mechanicsAway_other": "{{count}} mechanics away with orders",
+      "baysOverbooked_one": "{{count}} bay overbooked",
+      "baysOverbooked_other": "{{count}} bays overbooked"
+    },
     "weekGrid": {
       "caption": "Planned labour per bay and day for the selected week",
       "bay": "Bay",

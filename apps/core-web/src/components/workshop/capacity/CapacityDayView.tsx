@@ -1,11 +1,14 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import type { WorkshopCapacityWeek } from '@/api/workshop'
 import { formatDateLabel, formatWeekdayShort } from '@/lib/format'
 import { bayKindLabel, plannerBayLabel, useBayKindLabels } from '@/features/workshop/planner/planner-bay-label'
 import { formatTotalBooked, formatTotalFree, dayUtilizationLevel } from '@/features/workshop/capacity/capacity-totals'
 import { formatHours } from '@/features/workshop/capacity/capacity-format'
 import { cn } from '@/lib/utils'
+import { CAPACITY_DAY_PARAM } from '@/features/workshop/capacity/capacity-view-params'
+import { CapacityDayConflicts } from './CapacityDayConflicts'
 import { CapacityDayStaffing } from './CapacityDayStaffing'
 import { CapacityCell } from './CapacityCell'
 import { useCapacityCellActions } from './use-capacity-cell-actions'
@@ -22,7 +25,8 @@ type CapacityDayViewProps = {
 export function CapacityDayView({ week }: CapacityDayViewProps) {
   const { t } = useTranslation('workshop')
   const cellActions = useCapacityCellActions(week)
-  const [picked, setPicked] = React.useState<string | null>(null)
+  const [searchParams] = useSearchParams()
+  const [picked, setPicked] = React.useState(() => searchParams.get(CAPACITY_DAY_PARAM))
   const fallback = week.days.some((day) => day.date === week.today) ? week.today : week.days[0]?.date
   const selected = week.days.find((day) => day.date === picked)?.date ?? fallback
   const dayIndex = week.days.findIndex((day) => day.date === selected)
@@ -119,6 +123,7 @@ function CapacityDayCard({ day, week }: { day: CapacityDay; week: WorkshopCapaci
         <CapacityDayStaffing day={day} showAbsent />
       </div>
       {day.date >= week.today ? <CapacityDayTotal day={day} /> : null}
+      <CapacityDayConflicts week={week} date={day.date} view="bay" />
     </div>
   )
 }

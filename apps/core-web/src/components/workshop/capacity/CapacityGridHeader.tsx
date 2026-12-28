@@ -1,8 +1,11 @@
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router-dom'
 import type { WorkshopCapacityWeek } from '@/api/workshop'
 import { formatDateLabel } from '@/features/workshop/planner/planner-time'
 import { formatHours } from '@/features/workshop/capacity/capacity-format'
 import { TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { CAPACITY_DAY_PARAM, type CapacityView } from '@/features/workshop/capacity/capacity-view-params'
+import { CapacityDayConflicts } from './CapacityDayConflicts'
 import { CapacityDayStaffing } from './CapacityDayStaffing'
 import { cn } from '@/lib/utils'
 
@@ -10,11 +13,19 @@ type CapacityGridHeaderProps = {
   week: WorkshopCapacityWeek
   /** Label of the row-header column ("Arbeitsplatz" or "Mechaniker"). */
   firstColumn: string
+  view: CapacityView
+}
+
+/** The mechanic grid scrolls sideways on small screens: bring the day a hint named into view. */
+function scrollToDay(node: HTMLElement | null) {
+  node?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
 }
 
 /** Header row shared by the bay and the mechanic grid: day, opening hours, booked hours. */
-export function CapacityGridHeader({ week, firstColumn }: CapacityGridHeaderProps) {
+export function CapacityGridHeader({ week, firstColumn, view }: CapacityGridHeaderProps) {
   const { t } = useTranslation('workshop')
+  const [searchParams] = useSearchParams()
+  const targetDay = searchParams.get(CAPACITY_DAY_PARAM)
   return (
     <TableHeader>
       <TableRow className="border-0 hover:bg-transparent">
@@ -28,11 +39,14 @@ export function CapacityGridHeader({ week, firstColumn }: CapacityGridHeaderProp
           <TableHead
             key={day.date}
             scope="col"
+            ref={day.date === targetDay ? scrollToDay : undefined}
+            data-target-day={day.date === targetDay ? 'true' : undefined}
             data-today={day.date === week.today ? 'true' : undefined}
             className={cn(
               'h-auto border-b border-border px-2 py-2 align-top font-semibold text-foreground',
               day.date === week.today && 'bg-primary/10',
               day.date < week.today && 'text-muted-foreground',
+              day.date === targetDay && 'ring-2 ring-inset ring-ring',
             )}
           >
             <span className="block">{formatDateLabel(day.date, week.timezone)}</span>
@@ -45,6 +59,7 @@ export function CapacityGridHeader({ week, firstColumn }: CapacityGridHeaderProp
                 {t('capacity.weekGrid.dayBooked', { hours: formatHours(day.bookedHours) })}
               </span>
             ) : null}
+            <CapacityDayConflicts week={week} date={day.date} view={view} />
             {day.date === week.today ? (
               <span className="block text-xs font-semibold text-primary">{t('capacity.weekGrid.today')}</span>
             ) : null}
