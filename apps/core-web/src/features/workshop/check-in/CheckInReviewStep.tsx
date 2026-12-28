@@ -15,7 +15,7 @@ import type { CheckInMissingField } from './check-in-complete-blocker'
 import type { CheckInTyreSeason, CheckInZoneId } from './check-in-zones'
 import { CheckInReviewMediaAlert, CheckInReviewThumbnails, type CheckInReviewPhotoSources } from './CheckInReviewPhotos'
 import { unassignedPhotoIds, type CheckInPendingPhotos } from './check-in-review-photos'
-import type { RefObject } from 'react'
+import type { ComponentProps, RefObject } from 'react'
 
 type Props = {
   orderId: string
@@ -134,6 +134,34 @@ function UnassignedPhotos({ draft, ...photos }: CheckInReviewPhotoSources & { dr
   )
 }
 
+/** How the check-in is confirmed: the customer signs, or the customer is not there (AUT-3913). */
+function CheckInConfirmation({
+  record,
+  absence,
+  missing,
+  signature,
+}: Pick<Props, 'record' | 'absence' | 'missing'> & { signature: ComponentProps<typeof CheckInSignatureSlot> }) {
+  if (record.customer_absent_reason) {
+    return <CheckInAbsentRecord reason={record.customer_absent_reason} recordedByName={record.recorded_by_name} />
+  }
+  if (signature.readOnly) return <CheckInSignatureSlot {...signature} />
+  return (
+    <>
+      <CheckInAbsentChoice absence={absence} missingReason={missing.includes('absenceReason')} />
+      {!absence.absent && (
+        <CheckInSignatureSlot
+          {...signature}
+          missing={{
+            acknowledged: missing.includes('acknowledged'),
+            name: missing.includes('name'),
+            signature: missing.includes('signature'),
+          }}
+        />
+      )}
+    </>
+  )
+}
+
 export function CheckInReviewStep({
   orderId,
   orderNumber,
@@ -188,33 +216,23 @@ export function CheckInReviewStep({
       </section>
 
       <CheckInChecklistSummary orderId={orderId} />
-      {!readOnly && <CheckInAbsentChoice absence={absence} missingReason={missing.includes('absenceReason')} />}
-      {record.customer_absent_reason && (
-        <CheckInAbsentRecord reason={record.customer_absent_reason} recordedByName={record.recorded_by_name} />
-      )}
-      {!absence.absent && (
-        <CheckInSignatureSlot
-          readOnly={readOnly}
-          signedByName={signedByName}
-          onSignedByNameChange={onSignedByNameChange}
-          acknowledged={acknowledged}
-          onAcknowledgedChange={onAcknowledgedChange}
-          padRef={signaturePadRef}
-          signaturePreviewUrl={signaturePreviewUrl}
-          onInkChange={onInkChange}
-          inkRef={signatureInkRef}
-          inkBasis={signatureBasis}
-          missing={
-            readOnly
-              ? undefined
-              : {
-                  acknowledged: missing.includes('acknowledged'),
-                  name: missing.includes('name'),
-                  signature: missing.includes('signature'),
-                }
-          }
-        />
-      )}
+      <CheckInConfirmation
+        record={record}
+        absence={absence}
+        missing={missing}
+        signature={{
+          readOnly,
+          signedByName,
+          onSignedByNameChange,
+          acknowledged,
+          onAcknowledgedChange,
+          padRef: signaturePadRef,
+          signaturePreviewUrl,
+          onInkChange,
+          inkRef: signatureInkRef,
+          inkBasis: signatureBasis,
+        }}
+      />
     </div>
   )
 }

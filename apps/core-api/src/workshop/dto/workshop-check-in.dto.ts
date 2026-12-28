@@ -141,6 +141,7 @@ export class CompleteWorkshopCheckInWithoutCustomerDto {
   @ApiProperty({ minimum: 1 })
   @IsInt()
   @Min(1)
+  @Max(2_147_483_647)
   expected_revision!: number;
 
   @ApiProperty({
@@ -152,6 +153,7 @@ export class CompleteWorkshopCheckInWithoutCustomerDto {
 
   @ApiProperty({ example: CHECK_IN_ABSENT_ACKNOWLEDGEMENT_VERSION })
   @IsString()
+  @MaxLength(64)
   @Equals(CHECK_IN_ABSENT_ACKNOWLEDGEMENT_VERSION)
   acknowledgement_version!: string;
 
