@@ -92,14 +92,16 @@ function ContactRowFields({ index, row, emailError, nameError, onChange, onRemov
   )
 }
 
-function findEmailErrors(email: string, rows: VendorContact[], invalid: string) {
+function findContactErrors(email: string, rows: VendorContact[], invalid: string) {
   const isValid = (value: string) => vendorEmailSchema(invalid).safeParse(value).success
   const emailError = email.trim() === '' || isValid(email) ? null : invalid
   const rowErrors: Record<number, string> = {}
   rows.forEach((row, index) => {
     if (!isValid(row.email ?? '')) rowErrors[index] = invalid
   })
-  return { email: emailError, rows: rowErrors, any: emailError !== null || Object.keys(rowErrors).length > 0 }
+  const nameless = rowsWithoutNameOrRole(rows)
+  const any = emailError !== null || Object.keys(rowErrors).length + nameless.length > 0
+  return { email: emailError, rows: rowErrors, nameless, any }
 }
 
 type ContactsInput = () => readonly [current: unknown, initial: unknown]
@@ -162,12 +164,11 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave, inputRef }: Fo
 
   const invalid = t('vendors.detail.emailInvalid')
   const save = async () => {
-    const found = findEmailErrors(email, rows, invalid)
+    const found = findContactErrors(email, rows, invalid)
     setEmailError(found.email)
     setRowEmailErrors(found.rows)
-    const nameless = rowsWithoutNameOrRole(rows)
-    setNamelessRows(nameless)
-    if (found.any || nameless.length > 0) return false
+    setNamelessRows(found.nameless)
+    if (found.any) return false
     const changes = diffVendorFields(
       buildContactsPayload(email, phone, rows),
       buildContactsPayload(base.email, base.phone, base.rows),
