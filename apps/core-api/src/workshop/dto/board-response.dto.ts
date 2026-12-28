@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   CustomerType,
   EmployeeRole,
@@ -125,6 +125,9 @@ export class BoardLineItemDto {
     description: 'Line discount in percent (AUT-4354); absent without one.',
   })
   lineDiscountPercent?: number;
+
+  @ApiPropertyOptional({ type: Number })
+  lineDiscountAmount?: number;
 
   @ApiProperty({
     enum: WorkshopPartLineExecutionStatus,
@@ -443,6 +446,14 @@ export class BoardCompletedOrderDto {
     description: 'Pickup time promised to the customer (AUT-3739).',
   })
   pickupPromisedAt?: Date | null;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'When the customer was last told that the car is ready (AUT-3756); null while not informed.',
+  })
+  informedAt!: Date | null;
 }
 
 export class BoardActiveResponseDto {

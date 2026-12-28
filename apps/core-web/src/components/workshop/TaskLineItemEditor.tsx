@@ -2,6 +2,7 @@ import { resolvePartsPrices, type ResolvedPartsPrice } from '@/api/parts-pricing
 import type { components } from '@/api/generated/openapi'
 import { PriceNote, type PriceNoteProps } from '@/components/parts/PriceNote'
 import { LineDiscountField } from './LineDiscountField'
+import type { LineDiscountPatch } from './line-discount'
 import { useEffect, useRef, useState } from 'react'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { partBrandDescription, stripLeadingNoBrand } from '@/lib/part-line-text'
@@ -152,6 +153,7 @@ export interface TaskLineItem {
   onOrderQty?: number
   /** AUT-4354: line discount in percent and why the part costs what it costs. */
   lineDiscountPercent?: number
+  lineDiscountAmount?: number
   priceSource?: PriceSource
   priceGroupCode?: string | null
   priceRuleName?: string
@@ -434,7 +436,7 @@ interface TaskLineItemRowProps {
   updateLaborActualHours: (id: string, hours: number | null) => void
   updateLineItemQuantity: (id: string, qty: number) => void
   updateLineItemUnitPrice: (id: string, price: number) => void
-  updateLineItemDiscount: (id: string, percent: number) => void
+  updateLineItemDiscount: (id: string, patch: LineDiscountPatch) => void
   updateLineItemVat: (id: string, vat: LineVat) => void
 }
 
@@ -571,7 +573,7 @@ function PriceCell({ item, readOnly, tw, lineError, updateLineItemUnitPrice }: P
   )
 }
 
-/** Discount and price group of a part line. */
+/** Price group of a part line and the discount of every line but a deduction. */
 function LinePriceDetails({
   item,
   readOnly,
@@ -579,22 +581,41 @@ function LinePriceDetails({
 }: {
   item: TaskLineItem
   readOnly: boolean
-  onDiscount: (percent: number) => void
+  onDiscount: (patch: LineDiscountPatch) => void
 }) {
-  const { t } = useTranslation('workshop')
-  if (item.type !== 'PART') return null
   const percent = item.lineDiscountPercent ?? 0
+  const amount = item.lineDiscountAmount ?? 0
   return (
     <>
-      <PriceNote
-        groupCode={item.priceSource === 'MANUAL' ? null : item.priceGroupCode}
-        ruleName={item.priceRuleName}
-      />
-      {!readOnly && <LineDiscountField value={percent} lineName={lineName(item)} onCommit={onDiscount} />}
-      {readOnly && percent > 0 && (
-        <p className="text-xs text-muted-foreground">{t('taskLineEditor.discountValue', { percent })}</p>
+      {item.type === 'PART' && (
+        <PriceNote
+          groupCode={item.priceSource === 'MANUAL' ? null : item.priceGroupCode}
+          ruleName={item.priceRuleName}
+        />
       )}
+      {!readOnly && !item.deductionReason && (
+        <LineDiscountField
+          percent={percent}
+          amount={amount}
+          lineAmount={item.qty * item.unitPrice}
+          lineName={lineName(item)}
+          onCommit={onDiscount}
+        />
+      )}
+      {readOnly && <LineDiscountText percent={percent} amount={amount} />}
     </>
+  )
+}
+
+function LineDiscountText({ percent, amount }: { percent: number; amount: number }) {
+  const { t } = useTranslation('workshop')
+  if (!percent && !amount) return null
+  return (
+    <p className="text-xs text-muted-foreground">
+      {amount
+        ? t('taskLineEditor.discountAmountValue', { amount: formatCurrency(amount) })
+        : t('taskLineEditor.discountValue', { percent })}
+    </p>
   )
 }
 
@@ -661,7 +682,7 @@ function TaskLineItemRow({
           <ReplacedPartNote replacesItemNo={item.replacesItemNo} listPrice={item.replacementListPrice} unitPrice={item.unitPrice} />
           <FreeTextPartBadge item={item} label={tw('taskLineEditor.freeText')} />
           <DeductionLineDetails item={item} />
-          <LinePriceDetails item={item} readOnly={readOnly} onDiscount={(percent) => updateLineItemDiscount(item.id, percent)} />
+          <LinePriceDetails item={item} readOnly={readOnly} onDiscount={(patch) => updateLineItemDiscount(item.id, patch)} />
           <StandardFeeAutoBadge auto={item.standardFeeAuto} />
           <LinePriceHint line={item} />
           <LineVatField

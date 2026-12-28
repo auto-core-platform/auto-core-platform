@@ -26,6 +26,7 @@ export const CUSTOMER_TEMPLATE_IDS = {
   tyreSwapReminder: 'customer.tyre_swap_reminder',
   tyreDisposalConfirmation: 'customer.tyre_disposal_confirmation',
   appointmentRescheduled: 'customer.appointment_rescheduled',
+  pickupDelayed: 'customer.pickup_delayed',
   appointmentConfirmation: 'customer.appointment_confirmation',
   privacyDeclarationSignatureLink:
     'customer.privacy_declaration_signature_link',
@@ -65,6 +66,8 @@ export interface EstimateSentInput extends CustomerMessageContext {
   approvalUrl: string;
   /** The instant the estimate expires (valid_until). */
   validUntil: Date;
+  /** AUT-3887: the workshop's phone; without one the message has no call line. */
+  workshopPhone?: string | null;
 }
 
 export interface EstimateSignatureLinkInput extends CustomerMessageContext {
@@ -84,6 +87,13 @@ export interface EstimateApprovalConfirmedInput extends CustomerMessageContext {
   totalGross: string;
   /** The instant the customer's approval was recorded. */
   approvedAt: Date;
+}
+
+export interface PickupDelayedInput extends CustomerMessageContext {
+  orderNumber: string;
+  vehicleLabel: string;
+  /** The new promised pickup time. */
+  pickupAt: Date;
 }
 
 export interface OrderReadyInput extends CustomerMessageContext {
@@ -163,6 +173,7 @@ export function renderEstimateSentEmail(input: EstimateSentInput): EmailDraft {
     documentLocale,
   );
   const revision = input.revision ?? null;
+  const workshopPhone = input.workshopPhone?.trim();
   const revisionParams =
     revision === null
       ? null
@@ -201,6 +212,9 @@ export function renderEstimateSentEmail(input: EstimateSentInput): EmailDraft {
         validUntil: validUntilLabel,
         contactSentence,
       }),
+      ...(workshopPhone
+        ? [t('customer.estimateSent.call', { phone: workshopPhone })]
+        : []),
     ],
   });
 }
@@ -479,6 +493,27 @@ export function renderAppointmentRescheduledEmail(
       ],
     },
   );
+}
+
+export function renderPickupDelayedEmail(
+  input: PickupDelayedInput,
+): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const orderNumber = requiredText('orderNumber', input.orderNumber);
+  const vehicleLabel = requiredText('vehicleLabel', input.vehicleLabel);
+  const pickupAt = formatWorkshopEstimateValidUntil(
+    requiredInstant('pickupAt', input.pickupAt),
+  );
+  return draft(input, CUSTOMER_TEMPLATE_IDS.pickupDelayed, documentLocale, {
+    subject: t('customer.pickupDelayed.subject', { orderNumber }),
+    paragraphs: [
+      t('customer.pickupDelayed.body', { vehicleLabel, pickupAt }),
+      t('customer.pickupDelayed.footer', {
+        contactSentence: t('shared.contactSentence'),
+      }),
+    ],
+  });
 }
 
 export function renderAppointmentConfirmationEmail(

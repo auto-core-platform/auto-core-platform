@@ -28,6 +28,7 @@ import { saveOfUnsavedOrder } from './sales-order-edit-flush'
 import type { OrderSupply } from './sales-order-line-state'
 import type { TaxSummary } from './sales-order-tax'
 import { useSalesQuoteRunContext } from './SalesQuoteActions'
+import type { SalesOrderCheckoutStep } from './use-sales-order-checkout'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 
 const REASON_ID = 'sales-order-main-action-reason'
@@ -42,6 +43,7 @@ export interface SalesOrderTotals {
 
 export interface SalesOrderBarActions {
   next: SalesOrderMainAction
+  checkout: Pick<SalesOrderCheckoutStep, 'action' | 'record' | 'context' | 'reason'>
   supply: OrderSupply
   outstanding: Outstanding
   preparedOrderId: string | null
@@ -136,6 +138,25 @@ function PartialInvoiceButton({ order, actions }: ButtonProps) {
   )
 }
 
+/** Invoice and payment in one dialog (AUT-4731). */
+function CheckoutButton({ actions, describedBy, main = false }: ButtonProps & { main?: boolean }) {
+  const access = useAccess()
+  const { action, record, context, reason } = actions.checkout
+  return (
+    <RegistryActionButton
+      {...MAIN}
+      variant={main ? 'default' : 'outline'}
+      className={main ? MAIN.className : 'gap-2 max-md:hidden'}
+      action={action}
+      record={record}
+      runContext={context}
+      access={access}
+      disabled={actions.pending || reason !== null}
+      aria-describedby={describedBy}
+    />
+  )
+}
+
 function LinkButton({ to, label, describedBy }: { to: string; label: string; describedBy?: string }) {
   return (
     <Button asChild size="lg" className="max-md:min-h-11 max-md:px-4">
@@ -190,6 +211,7 @@ const MAIN_BUTTONS: Record<SalesOrderMainActionKind, ComponentType<ButtonProps>>
   createInvoice: InvoiceButton,
   openInvoiceDraft: InvoiceButton,
   recordPayment: PaymentLink,
+  checkout: (props) => <CheckoutButton {...props} main />,
 }
 
 const isOverlayOpen = () => document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]') !== null
@@ -286,7 +308,7 @@ function useDue(order: SalesOrder, gross: number | null, outstanding: Outstandin
   return { lines, total }
 }
 
-function MainArea({ order, actions, describedBy }: ButtonProps): ReactNode {
+function MainArea({ order, actions, describedBy, checkoutDescribedBy }: ButtonProps & { checkoutDescribedBy?: string }): ReactNode {
   const { next } = actions
   const ref = useMainActionShortcut(order.id, actions.pending)
   const MainButton = next.main && MAIN_BUTTONS[next.main]
@@ -295,6 +317,7 @@ function MainArea({ order, actions, describedBy }: ButtonProps): ReactNode {
     <div className="flex min-h-10 flex-wrap items-center gap-2 md:justify-end">
       {next.beside === 'partialInvoice' ? <PartialInvoiceButton order={order} actions={actions} /> : null}
       {next.beside === 'advance' ? <AdvanceButton order={order} actions={actions} /> : null}
+      {next.beside === 'checkout' ? <CheckoutButton order={order} actions={actions} describedBy={checkoutDescribedBy} /> : null}
       <div ref={ref} className="contents" data-testid="sales-order-main-action">
         {MainButton ? <MainButton order={order} actions={actions} describedBy={describedBy} /> : null}
       </div>
@@ -314,7 +337,9 @@ export function SalesOrderTotalsBar({
 }) {
   const { t } = useTranslation('sales')
   const due = useDue(order, summary.complete ? summary.gross : null, actions.outstanding)
-  const reason = useReason(order, actions)
+  const mainReason = useReason(order, actions)
+  // One line of text: what is said about the main action goes first.
+  const checkoutReason = !mainReason && actions.next.beside === 'checkout' ? actions.checkout.reason : null
   return (
     <DocumentTotalsBar
       label={t('orders.totals.label')}
@@ -348,8 +373,15 @@ export function SalesOrderTotalsBar({
           </p>
         )
       }
-      primaryAction={<MainArea order={order} actions={actions} describedBy={reason ? REASON_ID : undefined} />}
-      disabledReason={{ id: REASON_ID, text: reason }}
+      primaryAction={
+        <MainArea
+          order={order}
+          actions={actions}
+          describedBy={mainReason ? REASON_ID : undefined}
+          checkoutDescribedBy={checkoutReason ? REASON_ID : undefined}
+        />
+      }
+      disabledReason={{ id: REASON_ID, text: mainReason ?? checkoutReason }}
     />
   )
 }

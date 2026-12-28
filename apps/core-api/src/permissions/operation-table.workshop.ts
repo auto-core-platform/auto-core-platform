@@ -1,6 +1,7 @@
 import {
   ADMINS,
   BACK_OFFICE,
+  BACK_OFFICE_ACCOUNTING,
   BACK_OFFICE_DEMO,
   BACK_OFFICE_DEMO_ACCOUNTING,
   BACK_OFFICE_TECH,
@@ -197,6 +198,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site', 'business_state'],
   ),
   'WorkshopOrdersController.cancelOrder': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrdersController.intakeUndoStatus': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrdersController.undoIntake': op(
     'workshop.order.update',
     BACK_OFFICE_DEMO,
     'site',
@@ -426,7 +439,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopEstimateController.quoteTarget': op(
-    'workshop.estimate.read',
+    'workshop.estimate.create',
     BACK_OFFICE,
     'site',
     ['document_site'],
@@ -439,7 +452,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopEstimateController.list': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
@@ -455,25 +468,43 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopEstimateController.discardPreview': op(
+    'workshop.estimate.revise',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopEstimateController.discard': op(
+    'workshop.estimate.revise',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopEstimateController.copy': op(
+    'workshop.estimate.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopEstimateController.listPage': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
   ),
   'WorkshopEstimateController.cappedCount': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
   ),
   'WorkshopEstimateController.getVersion': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
   'WorkshopEstimateController.followUpHistory': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
   ),
   'WorkshopEstimateController.recordFollowUp': op(
@@ -506,11 +537,29 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopEstimateController.listSignatureRequests': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
   'WorkshopEstimateController.recordAdvisorDecision': op(
+    'workshop.estimate.decide',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'FindingPhoneAnswerController.preview': op(
+    'workshop.estimate.decide',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'FindingPhoneAnswerController.approve': op(
+    'workshop.estimate.decide',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopEstimateController.revokeDecision': op(
     'workshop.estimate.decide',
     BACK_OFFICE,
     'site',
@@ -542,13 +591,13 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopEstimateController.getPdf': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
   'WorkshopEstimateController.getPreview': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
@@ -565,6 +614,24 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopOrderReadyEmailController.recordPhoneInformed': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderCustomerContactController.load': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderCustomerContactController.record': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderCustomerContactController.sendEmail': op(
     'workshop.ready_email.resend',
     BACK_OFFICE,
     'site',
@@ -670,6 +737,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site', 'business_state'],
   ),
   'WorkshopCheckInController.complete': op(
+    'workshop.check_in.complete',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopCheckInController.completeWithoutCustomer': op(
     'workshop.check_in.complete',
     BACK_OFFICE,
     'site',

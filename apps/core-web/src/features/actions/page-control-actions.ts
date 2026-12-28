@@ -119,7 +119,7 @@ export function createRetryCheckInCreateAction(
   }
 }
 
-/** `workOrder.confirmCheckInOdometer`: saves an odometer reading that is lower than the last one. */
+/** `workOrder.confirmCheckInOdometer`: saves an odometer reading that is 0 or lower than the last one. */
 export function createConfirmCheckInOdometerAction(
   t: TFunction<'workshop'>,
 ): EntityActionDefinition<PageControlRecord, RunContext> {
@@ -242,6 +242,19 @@ export function createSalesOrderDiscountAllAction(
     // The lines card also edits existing orders.
     (access) => canAny(access, ['sales.order.create', 'sales.order.update']),
     t('orders.discounts.allLabel'),
+  )
+}
+
+/** `workshopOrder.discountAllLines`: the typed discount on every line of the order (AUT-3889). */
+export function createWorkshopDiscountAllAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return createFormAction(
+    ENTITY_ACTION_IDS.workshopOrderDiscountAll,
+    t('orderDiscount.apply'),
+    Percent,
+    (access) => can(access, 'workshop.task.lines.edit'),
+    t('orderDiscount.label'),
   )
 }
 

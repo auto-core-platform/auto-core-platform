@@ -44,6 +44,7 @@ import { useCompleteOnce } from './useCompleteOnce'
 import { useColleagueChanges } from './useColleagueChanges'
 import { CheckInConflictDialogHost } from './CheckInConflictDialogHost'
 import { useCheckInConflict } from './useCheckInConflict'
+import { useCheckInAbsence } from './useCheckInAbsence'
 import { orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
 import { checkInPhotoState, liveSessionMedia } from './check-in-review-photos'
@@ -289,6 +290,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   >([])
 
   const checkInQuery = useWorkshopCheckIn(orderId, Boolean(orderQuery.data))
+  const absence = useCheckInAbsence(checkInQuery.data)
   const [padHasInk, setPadHasInk] = useState(false)
   const inspectionQuery = useWorkshopCheckInInspection(
     orderId,
@@ -679,12 +681,13 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     odometerPending,
     photoBlock: photos.block,
     uploadRefusal: offline.uploadRefusal,
+    absence,
   })
 
   const handleNext = () =>
     attemptNext(nextBlocked, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
 
-  const askToSignAgain = (message = t('checkIn.complete.changed')) => {
+  const askToSignAgain = (message = t(absence.absent ? 'checkIn.absent.changed' : 'checkIn.complete.changed')) => {
     signaturePadRef.current?.clear()
     toast.error(message)
   }
@@ -697,18 +700,67 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       return
     }
     // Without an answer to the signature upload, the newer version may be the own one.
-    askToSignAgain(signatureUnansweredRef.current ? t('checkIn.complete.changedUnknown') : undefined)
+    askToSignAgain(signatureUnansweredRef.current && !absence.absent ? t('checkIn.complete.changedUnknown') : undefined)
     signatureUnansweredRef.current = false
   }
 
+  /** Uploads the signature and completes with it; false when the pad is empty. */
+  const sendSigned = async (revision: number) => {
+    const mediaId = await uploadPadSignature({
+      signaturePad: signaturePadRef.current,
+      orderId,
+      revision,
+      uploadMedia: uploadCheckInMedia.mutateAsync,
+    }).catch((error: unknown) => {
+      if (isUnanswered(error)) signatureUnansweredRef.current = true
+      throw error
+    })
+    if (!mediaId) {
+      toast.error(t('checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED'))
+      return false
+    }
+
+    // The upload moved the revision one up. Not the newest one: a colleague may have saved since, unseen by the signer.
+    signatureUnansweredRef.current = false
+    sendTurn.noteRevision(revision)
+    const signedRevision = revision + 1
+
+    const acknowledgementLocale = getAcknowledgementLocale(i18n.language)
+
+    await completeCheckIn.mutateAsync({
+      orderId,
+      expectedRevision: signedRevision,
+      signatureMediaId: mediaId,
+      signedByName: signedByName.trim(),
+      acknowledgementLocale,
+    })
+    sendTurn.noteRevision(signedRevision)
+    return true
+  }
+
+  const sendWithoutCustomer = async (revision: number) => {
+    if (!absence.reason) return false
+    await completeCheckIn.mutateAsync({
+      orderId,
+      expectedRevision: revision,
+      absenceReason: absence.reason,
+      acknowledgementLocale: getAcknowledgementLocale(i18n.language),
+    })
+    sendTurn.noteRevision(revision)
+    return true
+  }
+
+  const sendCompletion = (revision: number) =>
+    absence.absent ? sendWithoutCustomer(revision) : sendSigned(revision)
+
   const handleComplete = async () => {
-    const trimmedName = signedByName.trim()
     const blocker = checkInCompleteBlocker({
       tyreMeasurementPending,
       draft,
       acknowledged,
       signedByName,
       hasSignature: signaturePadRef.current?.hasInk() ?? false,
+      absence,
     })
     if (blocker) {
       toast.error(t(blocker.messageKey))
@@ -727,35 +779,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     }
 
     try {
-      const mediaId = await uploadPadSignature({
-        signaturePad: signaturePadRef.current,
-        orderId,
-        revision,
-        uploadMedia: uploadCheckInMedia.mutateAsync,
-      }).catch((error: unknown) => {
-        if (isUnanswered(error)) signatureUnansweredRef.current = true
-        throw error
-      })
-      if (!mediaId) {
-        toast.error(t('checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED'))
-        return
-      }
-
-      // The upload moved the revision one up. Not the newest one: a colleague may have saved since, unseen by the signer.
-      signatureUnansweredRef.current = false
-      sendTurn.noteRevision(revision)
-      const signedRevision = revision + 1
-
-      const acknowledgementLocale = getAcknowledgementLocale(i18n.language)
-
-      await completeCheckIn.mutateAsync({
-        orderId,
-        expectedRevision: signedRevision,
-        signatureMediaId: mediaId,
-        signedByName: trimmedName,
-        acknowledgementLocale,
-      })
-      sendTurn.noteRevision(signedRevision)
+      if (!(await sendCompletion(revision))) return
       toast.success(t('checkIn.complete.success'))
       await checkInQuery.refetch()
       navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))
@@ -899,6 +923,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             onInkChange={setPadHasInk}
             missing={missingFields}
             signatureInkRef={signatureInkRef}
+            absence={absence}
             signatureBasis={checkInSignatureBasis(draft, answeredInspection(inspectionQuery.data, checklist.answers), [mediaQuery.data, sessionMedia], offline.queuedPhotos)}
             media={checkInMedia}
             localPreviewUrls={gallery.previewUrls}

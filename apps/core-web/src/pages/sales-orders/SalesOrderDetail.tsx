@@ -33,9 +33,10 @@ import {
   SalesOrderLinkedOrdersCard,
   SalesOrderNotesCard,
 } from './sales-order-detail-sections'
-import { salesOrderMainAction, type Outstanding, type SalesOrderMainAction } from './sales-order-main-action'
+import { salesOrderMainAction, withCheckout, type Outstanding, type SalesOrderMainAction } from './sales-order-main-action'
 import { SalesOrderSupplyContext } from './sales-order-supply-context'
 import { salesQuoteValidUntil } from './sales-quote'
+import { SalesOrderCheckoutDialog } from './SalesOrderCheckoutDialog'
 import { SalesOrderHeaderActions, SalesOrderStatusMenu } from './SalesOrderHeaderActions'
 import { SalesOrderInvoiceCard } from './SalesOrderInvoiceCard'
 import { isSalesOrderEditable, SalesOrderLinesEditor, SalesOrderLockedNotice } from './SalesOrderLinesEditor'
@@ -46,6 +47,7 @@ import { SalesOrderSiteBadge } from './SalesOrderSiteBadge'
 import { SalesOrderTotalsBar, type SalesOrderTotals } from './SalesOrderTotalsBar'
 import { SalesQuoteActions } from './SalesQuoteActions'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
+import { useSalesOrderCheckout } from './use-sales-order-checkout'
 import { useSalesOrderLinePickHandlers } from './use-sales-order-line-pick-handlers'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
 import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
@@ -233,7 +235,8 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const openDownPayment = useOpenDownPayment(order.id)
   const nextStep = useMainAction(order, { supply, ordering, outstanding, openDownPayment })
   const confirmAndOrder = useConfirmAndOrder(order, ordering)
-  const next = confirmAndOrder.running ? CONFIRMING : nextStep
+  const checkout = useSalesOrderCheckout(order, pending)
+  const next = confirmAndOrder.running ? CONFIRMING : withCheckout(nextStep, checkout)
 
   const renderTotals = (totals: SalesOrderTotals) =>
     totalsSlot
@@ -243,6 +246,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
             totals={totals}
             actions={{
               next,
+              checkout,
               supply: supply.supply,
               outstanding,
               preparedOrderId: supply.preparedOrderId,
@@ -277,6 +281,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
                   <SalesOrderHeaderActions
                     order={order}
                     next={next}
+                    checkout={checkout}
                     pending={pending}
                     onCreateInvoice={createInvoiceAfterSave}
                     onCreatePartialInvoice={createPartialInvoiceAfterSave}
@@ -307,6 +312,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         />
       </DocumentPageLayout>
       <CounterOrderDialog lines={ordering.lines} open={ordering.open} onOpenChange={ordering.setOpen} />
+      <SalesOrderCheckoutDialog order={order} checkout={checkout} />
     </SalesOrderSupplyContext.Provider>
   )
 }

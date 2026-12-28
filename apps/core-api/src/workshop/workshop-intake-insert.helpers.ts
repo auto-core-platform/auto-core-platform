@@ -42,6 +42,7 @@ import {
 import { payerUpdateData } from './workshop-order-payer.helpers.js';
 import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
 import { planNewOrderBringTime } from './workshop-bring-plan.js';
+import { captureIntakeSnapshot } from './workshop-intake-snapshot.js';
 import { randomUUID } from 'node:crypto';
 
 export interface ExecuteCreateOrderParams {
@@ -141,6 +142,18 @@ async function checkInPayerData(
     : payerUpdateData({ billToCustomerId });
 }
 
+/** AUT-3912: "not readable" is stored only where no number came with it. */
+function unreadableColumns(dto: CreateWorkshopOrderDto) {
+  return {
+    ...(dto.odometerUnreadable && dto.odometer === undefined
+      ? { odometer_unreadable: true }
+      : {}),
+    ...(dto.fuelLevelUnreadable && dto.fuelLevel === undefined
+      ? { fuel_level_unreadable: true }
+      : {}),
+  };
+}
+
 export async function tryPromoteScheduledOrder(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -157,6 +170,12 @@ export async function tryPromoteScheduledOrder(
     { id: target.id, tenantId, siteId },
     dto,
   );
+  const snapshot = await captureIntakeSnapshot(tx, {
+    tenantId,
+    siteId,
+    orderId: target.id,
+    vehicleId: dto.vehicleId,
+  });
   const promoted = await tx.workshopOrder.updateMany({
     where: {
       id: target.id,
@@ -167,10 +186,12 @@ export async function tryPromoteScheduledOrder(
     },
     data: {
       status: WorkshopOrderStatus.INTAKE,
+      ...(snapshot ? { intake_snapshot: snapshot } : {}),
       // The appointment is over once the vehicle arrives, so the open reschedule notice goes (AUT-2649).
       reschedule_notice_from_start_at: null,
       odometer: dto.odometer ?? null,
       fuel_level: dto.fuelLevel ?? null,
+      ...unreadableColumns(dto),
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
       ...intakeCommitmentData(dto),
@@ -359,6 +380,7 @@ export async function insertWorkshopOrder(
       vehicle_id: dto.vehicleId,
       odometer: dto.odometer ?? null,
       fuel_level: dto.fuelLevel ?? null,
+      ...unreadableColumns(dto),
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
       ...intakeCommitmentData(dto),

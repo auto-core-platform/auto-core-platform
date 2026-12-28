@@ -60,6 +60,14 @@ A sales order has no mechanic planning and no time tracking. The import of open 
 A locked [fiscal lock date](/en/settings/finance) blocks backdated invoices. Stock for catalog lines comes off the shelf when the invoice is finalized, through the inventory ledger — not a silent quantity edit.
 </Warning>
 
+## Taking payment at the counter
+
+**Take payment** issues the invoice and takes the money in one dialog: recipient, gross amount, deducted down payments, amount to pay and payment method. One confirmation creates the invoice draft, assigns the number and books the payment; with the ACP cash register the receipt follows. For a walk-in customer it is the next step in the bar at the end of the page, and **Create Invoice** is in the **⋯** menu. For other customers it stands beside the next step, on a phone in the **⋯** menu, also in Ctrl+K.
+
+- You need the rights to invoice and to take payments. Without the ACP cash register, an external register or signed receipts, the button is not offered.
+- While parts are missing or a down payment is unpaid, the bar shows that step first. When a cash register is missing, for example, **Take payment** is disabled and the reason stands beside it.
+- If the payment fails, the dialog shows what already counts (such as the issued invoice). Confirming again continues from there; no second invoice is created.
+
 ## Price warning on a line
 
 A line shows **Price below minimum** when its value after discount is under the limit of the part, and **Price €0.00** when it costs nothing. **Create invoice** names these lines in its confirmation dialog. It is only a warning: free lines stay possible.
@@ -94,6 +102,7 @@ The bar at the end of the page stays visible while you scroll. On the left it sh
 - **Open down payment** while a down payment is open
 - **Create Invoice** once everything is there. It starts a linked invoice draft; it does not issue the tax invoice immediately.
 - **Open invoice draft**, then **Record payment**
+- **Take payment** for a walk-in customer instead of the last three, see [Taking payment at the counter](#taking-payment-at-the-counter)
 
 While parts are on their way, the delivery day stands there instead of a button. **Create Invoice** is then in the **⋯** menu at the top right. Which steps you see depends on your role. On a phone the bar shows only the amount and the button.
 

@@ -60,6 +60,14 @@ Ein Kundenauftrag hat keine Mechanikerplanung und keine Zeiterfassung. Der Impor
 Ein gesetztes [Fiskalsperrdatum](/settings/finance) blockiert rückdatierte Rechnungen. Bestand für Katalogpositionen geht beim Rechnungsabschluss über das Lagerjournal vom Regal — keine stille Mengenkorrektur.
 </Warning>
 
+## An der Theke kassieren
+
+**Kassieren** stellt die Rechnung aus und nimmt das Geld in einem Dialog: Empfänger, Brutto, abgezogene Anzahlungen, offener Betrag und Zahlungsart. Eine Bestätigung legt den Rechnungsentwurf an, vergibt die Nummer und bucht die Zahlung; mit ACP-Kasse folgt der Beleg. Bei Laufkundschaft ist es der nächste Schritt in der Leiste am Ende der Seite, **Rechnung erstellen** steht dann im Menü **⋯**. Bei anderen Kunden steht es daneben, am Telefon im Menü **⋯**, auch in Strg+K.
+
+- Sie brauchen die Rechte zum Verrechnen und zum Kassieren. Ohne ACP-Kasse, externe Kasse oder Belegsignatur wird **Kassieren** nicht angeboten.
+- Fehlen Teile oder ist eine Anzahlung noch nicht bezahlt, zeigt die Leiste zuerst diesen Schritt. Fehlt etwa eine Kasse, ist **Kassieren** gesperrt und der Grund steht dabei.
+- Schlägt die Zahlung fehl, zeigt der Dialog, was schon gilt (etwa die ausgestellte Rechnung). Erneut bestätigen setzt dort fort; es entsteht keine zweite Rechnung.
+
 ## Preiswarnung an der Position
 
 Eine Position zeigt **Preis unter Mindestpreis**, wenn ihr Wert nach Rabatt unter der Grenze des Teils liegt, und **Preis € 0,00**, wenn sie nichts kostet. **Rechnung erstellen** nennt diese Positionen im Bestätigungsdialog. Es ist nur ein Hinweis: Gratispositionen bleiben möglich.
@@ -94,6 +102,7 @@ Die Leiste am Ende der Seite bleibt beim Scrollen sichtbar. Links stehen Netto, 
 - **Anzahlung öffnen**, solange eine Anzahlung offen ist
 - **Rechnung erstellen**, sobald alles da ist. Das startet einen verknüpften Rechnungsentwurf; die Steuerrechnung wird damit noch nicht ausgestellt.
 - **Rechnungsentwurf öffnen**, danach **Zahlung erfassen**
+- **Kassieren** bei Laufkundschaft statt der letzten drei, siehe [An der Theke kassieren](#an-der-theke-kassieren)
 
 Sind Teile unterwegs, steht dort statt einer Schaltfläche der Liefertag. **Rechnung erstellen** bleibt dann im Menü **⋯** oben rechts. Welche Schritte Sie sehen, hängt von Ihrer Rolle ab. Am Telefon zeigt die Leiste nur den Betrag und die Schaltfläche.
 

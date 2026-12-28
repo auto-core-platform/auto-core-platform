@@ -644,7 +644,7 @@
           "taskPauseFailed": "Failed to pause task",
           "taskCompleted": "Task marked as complete",
           "taskCompleteFailed": "Failed to complete task",
-          "estimateNotApproved": "Estimate not approved yet – service advisor informed",
+          "estimateNotApproved": "Estimate not ordered yet – service advisor informed",
           "taskSwitched": "Switched to task — punch-in recorded",
           "taskSwitchFailed": "Failed to switch task",
           "taskAlreadyInProgress": "This task is already being worked on. Please refresh.",
@@ -766,14 +766,14 @@
     "short": {
       "DRAFT": "Draft",
       "PENDING": "Pending",
-      "APPROVED": "Approved",
+      "APPROVED": "Ordered",
       "DECLINED": "Declined",
       "EXPIRED": "Expired",
       "DEVIATES": "Deviates"
     },
     "DRAFT": "Estimate draft",
     "PENDING": "Estimate pending",
-    "APPROVED": "Estimate approved",
+    "APPROVED": "Estimate ordered",
     "DECLINED": "Estimate declined",
     "EXPIRED": "Estimate expired",
     "DEVIATES": "Estimate deviates",
@@ -1665,7 +1665,10 @@
         "loadFailed": "History not loaded",
         "retry": "Reload",
         "unknown": "Unknown"
-      }
+      },
+      "missingOdometer": "Mileage missing",
+      "missingFuel": "Fuel level missing",
+      "addLater": "Add now"
     },
     "times": {
       "edit": "Change time",
@@ -1713,7 +1716,7 @@
       "noTime": "No labor time clocked (actual 0.00 h).",
       "openHeading": "Open items",
       "openLoaner": "Loaner car not returned yet.",
-      "openEstimate": "Estimate {{number}} not approved.",
+      "openEstimate": "Estimate {{number}} not ordered.",
       "notifyHintLabel": "Customer notification hint",
       "notifyLabel": "Notify customer",
       "notify": "The customer only gets an email if you tick this and the address is confirmed.",
@@ -1812,7 +1815,9 @@
       "goToField": "Go to field"
     },
     "genericError": "Could not send estimate.",
+    "noConnection": "No connection. It may already be sent. Please reload.",
     "errors": {
+      "ESTIMATE_ORDER_REMOTE_ONLY": "No link: the customer was not in the shop.",
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Customer email is not confirmed for job communication.",
       "ESTIMATE_CUSTOMER_EMAIL_MISSING": "Customer email is missing for email send.",
       "ESTIMATE_CUSTOMER_EMAIL_INVALID": "Customer email is invalid.",
@@ -1842,7 +1847,12 @@
       "infoText": "The notice goes to the same tablet as a second, separate request right after the estimate. The privacy notice informs; it is not a consent.",
       "sent": "Privacy notice sent to the tablet",
       "failed": "The privacy notice could not be sent along."
-    }
+    },
+    "visitQuestion": "Has the customer been in the shop for this job?",
+    "visitYes": "Yes",
+    "visitNo": "No",
+    "visitNoHint": "With No there is no online order.",
+    "visitRequired": "Answer the visit question."
   },
   "kpi": {
     "title": "Workshop this month",
@@ -2035,7 +2045,9 @@
       "taskDone": "The task is already done",
       "linesBlocked": "Lines cannot be added here",
       "acceptChoice": "Accept finding: {{task}}",
-      "rejectChoice": "Reject finding: {{task}}"
+      "rejectChoice": "Reject finding: {{task}}",
+      "phoneAnswer": "Answer by phone",
+      "phoneChoice": "Answer by phone: {{task}}"
     },
     "heading": "Open findings",
     "loadFailed": "Findings not checked. Please reload."
@@ -2394,24 +2406,36 @@
     "badge": {
       "DRAFT": "Draft",
       "SENT": "Awaiting customer",
-      "APPROVED": "Approved",
+      "APPROVED": "Ordered",
       "DECLINED": "Declined",
       "EXPIRED": "Expired",
       "SUPERSEDED": "Superseded"
     },
     "approval": {
-      "linkApproved": "Electronically confirmed via customer link",
-      "linkDeclined": "Declined via customer link",
-      "channelPhrase": {
-        "PHONE": "by phone",
-        "IN_PERSON": "in person",
-        "EMAIL": "by email"
+      "headline": {
+        "LINK": {
+          "approved": "Ordered online on {{at}}",
+          "declined": "Declined online on {{at}}"
+        },
+        "PHONE": {
+          "approved": "Ordered by phone on {{at}}",
+          "declined": "Declined by phone on {{at}}"
+        },
+        "IN_PERSON": {
+          "approved": "Ordered in person on {{at}}",
+          "declined": "Declined in person on {{at}}"
+        },
+        "EMAIL": {
+          "approved": "Ordered by email on {{at}}",
+          "declined": "Declined by email on {{at}}"
+        }
       },
-      "advisorRecorded": {
-        "approved": "Recorded by advisor: approval{{via}}",
-        "declined": "Recorded by advisor: decline{{via}}"
-      },
-      "autosign": "Approved – signed electronically (autosign), {{at}}"
+      "byCustomer": "{{headline}} by {{name}}",
+      "recordedBy": "recorded by {{name}}",
+      "recordedLater": "recorded on {{at}}",
+      "recordedLaterBy": "recorded on {{at}} by {{name}}",
+      "autosign": "Ordered – signed electronically (autosign), {{at}}",
+      "notSent": "not sent"
     },
     "errors": {
       "record": {
@@ -2437,6 +2461,13 @@
         "OVERRUN_AMOUNT_MISMATCH": "The amount does not match the current job total.",
         "WORKSHOP_ORDER_CLOSED": "A closed job does not need another notice.",
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
+      },
+      "revoke": {
+        "ESTIMATE_CUSTOMER_REVOCATION_REQUIRED": "The customer approved this over a link. Mark it as withdrawn by the customer.",
+        "ESTIMATE_DECISION_CHANGED": "Someone else just changed this decision. Reload the order.",
+        "ESTIMATE_DECISION_NOT_LATEST": "There is a newer version of this estimate. The old decision can no longer be changed.",
+        "ESTIMATE_DECISION_ORDER_COMPLETED": "The order is completed. The decision can no longer be changed.",
+        "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
       }
     },
     "blocked": {
@@ -2445,10 +2476,11 @@
       "amount": "Check the amount",
       "counter": "Add name and confirmation",
       "noteMissing": "Add a note (min. 3 characters)",
-      "noteTooLong": "Note: 500 characters at most"
+      "noteTooLong": "Note: 500 characters at most",
+      "decision": "Choose a decision"
     },
     "record": {
-      "title": "Record confirmation · Version {{version}} · {{total}}",
+      "title": "Record the customer's decision · Version {{version}} · {{total}}",
       "decision": "Decision",
       "decisionApproved": "Approved",
       "decisionDeclined": "Declined",
@@ -2469,7 +2501,8 @@
       "counterNamePlaceholder": "First and last name",
       "noteOptional": "Note (optional)",
       "counterConfirmApproved": "Customer agrees to the amount and confirms here",
-      "counterConfirmDeclined": "Customer declines the estimate and confirms here"
+      "counterConfirmDeclined": "Customer declines the estimate and confirms here",
+      "decisionPlaceholder": "Please choose"
     },
     "overrun": {
       "title": "Customer notified about overrun",
@@ -2486,6 +2519,24 @@
       "cancel": "Cancel",
       "submit": "Save notice",
       "submitFailed": "Could not record customer notice."
+    },
+    "change": {
+      "title": "Change decision · Version {{version}}",
+      "effectUnsent": "The version is replaced and a new draft is created.",
+      "effect": "The version awaits approval again afterwards.",
+      "hintLabel": "About changing the decision",
+      "reason": "Reason (required)",
+      "byCustomer": "Withdrawn by customer",
+      "submit": "Withdraw",
+      "cancel": "Cancel",
+      "submitFailed": "Could not change the decision.",
+      "blockedReason": "Enter a reason",
+      "blockedCustomer": "Tick \"Withdrawn by customer\""
+    },
+    "revoked": {
+      "line": "Withdrawn on {{at}}{{by}}: {{reason}}",
+      "by": " by {{name}}",
+      "byCustomer": " · Withdrawn by customer"
     }
   },
   "vehicleIdentity": {
@@ -2502,7 +2553,48 @@
     "reResolve": "Re-resolve identity",
     "reResolveShort": "Re-resolve"
   },
+  "customerContact": {
+    "action": "Inform customer",
+    "notInformed": "Not informed",
+    "informedAt": "Informed {{time}}",
+    "call": "Call: {{phone}}",
+    "noPhone": "No phone number",
+    "email": "Send email",
+    "emailDelay": "Email new pickup time",
+    "noEmail": "No email: address, consent or company details missing",
+    "afterCall": "After the call",
+    "reached": "Reached",
+    "notReached": "Not reached",
+    "loading": "Loading contact details …",
+    "loadError": "Contact details could not be loaded.",
+    "retry": "Try again",
+    "recorded": "Call recorded",
+    "sent": "Email is being sent",
+    "failed": "The contact could not be saved",
+    "reportDelay": "Report delay",
+    "newPickup": "New pickup time",
+    "savePickup": "Save pickup time",
+    "pickupReason": "Choose a time in the future",
+    "pickupSaved": "New pickup time saved",
+    "pickupFailed": "The pickup time could not be saved",
+    "cardMenu": "More actions for {{orderNumber}}"
+  },
   "communicationTimeline": {
+    "customerReached": {
+      "by": "Customer reached by phone (by {{actor}})",
+      "plain": "Customer reached by phone"
+    },
+    "customerNotReached": {
+      "by": "Customer not reached by phone (by {{actor}})",
+      "plain": "Customer not reached by phone"
+    },
+    "pickupDelayEmail": {
+      "QUEUED": "The new pickup time is being sent by email",
+      "SENT": "The new pickup time was sent by email",
+      "FAILED": "The new pickup time could not be sent by email",
+      "SUPPRESSED": "The new pickup time was not sent by email",
+      "default": "New pickup time by email"
+    },
     "confirmationEmail": {
       "QUEUED": "The confirmation for {{dative}} is being emailed",
       "SENT": "The confirmation for {{dative}} was emailed",
@@ -2537,12 +2629,15 @@
       "by": "{{nominative}} was handed over without email (by {{actor}})"
     },
     "approval": {
-      "linkApproved": "Customer approved {{accusative}} via link",
+      "linkApproved": "Customer ordered {{accusative}} via link",
       "linkDeclined": "Customer declined {{accusative}} via link",
-      "advisorApproved": "Approval of {{genitive}} recorded by advisor{{channel}}",
+      "advisorApproved": "Order for {{genitive}} recorded by advisor{{channel}}",
       "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}",
-      "counterApproved": "Customer {{name}} approved {{accusative}} on device",
-      "counterDeclined": "Customer {{name}} declined {{accusative}} on device"
+      "counterApproved": "Customer {{name}} ordered {{accusative}} on device",
+      "counterDeclined": "Customer {{name}} declined {{accusative}} on device",
+      "phoneApproved": "{{name}} agreed {{channel}}, without sending {{genitive}}",
+      "revoked": "The decision on {{dative}} was withdrawn",
+      "revokedBy": "{{actor}} withdrew the decision on {{dative}}"
     },
     "overrunDetected": "Overrun vs {{dative}} detected",
     "overrunNotice": "Customer notified about overrun vs {{dative}}{{channel}}",
@@ -3007,6 +3102,16 @@
     }
   },
   "taskList": {
+    "mechanic": {
+      "label": "Who",
+      "aria": "Who: {{name}}",
+      "likeOrder": "Same as order",
+      "action": "Change mechanic of a task",
+      "saved": "Mechanic changed",
+      "saveFailed": "Mechanic not changed",
+      "runningBody": "{{name}} is working on it now. End the time and change the mechanic?",
+      "runningConfirm": "End time"
+    },
     "reportedIssue": "Reported issue",
     "reportedIssuePlaceholder": "Customer reported issue...",
     "reportedIssueEmpty": "Add reported issue",
@@ -3176,9 +3281,13 @@
       "CHOSEN": "Time: chosen"
     },
     "addNeedsTime": "Choose a time first",
-    "discount": "Discount %",
+    "discount": "Discount",
     "discountAria": "Discount percent for {{name}}",
-    "discountValue": "Discount {{percent}}%"
+    "discountValue": "Discount {{percent}}%",
+    "discountAmountAria": "Discount in EUR for {{name}}",
+    "discountModeAria": "Discount type for {{name}}",
+    "discountAmountValue": "Discount {{amount}}",
+    "discountMax": "At most {{max}}"
   },
   "estimateCard": {
     "title": "Estimate",
@@ -3206,6 +3315,9 @@
       "total": "Job changed since sending: {{sent}} → {{current}}"
     },
     "versionDraftSubline": "Not sent yet",
+    "versionNotSentSubline": "Not sent",
+    "versionSentSublineOpen": "Sent {{sent}}",
+    "versionSentSublineOpenChannel": "Sent {{sent}} ({{channel}})",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
     "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
     "sentChannel": {
@@ -3237,7 +3349,7 @@
     "status": {
       "DRAFT": "Draft",
       "SENT": "Sent",
-      "APPROVED": "Approved",
+      "APPROVED": "Ordered",
       "DECLINED": "Declined",
       "EXPIRED": "Expired",
       "SUPERSEDED": "Superseded"
@@ -3253,10 +3365,13 @@
       "decisionRecorded": "Confirmation recorded for version {{version}}",
       "noticeRecorded": "Customer notice recorded",
       "sentWithEmail": "Version {{version}} sent; customer email is being sent",
+      "alreadySent": "Version {{version}} is already sent",
       "sent": "Version {{version}} finalized",
       "pdfDownloaded": "Estimate PDF downloaded",
       "pdfFailed": "PDF generation failed",
-      "sentWithSignature": "Version {{version}} sent for signature."
+      "sentWithSignature": "Version {{version}} sent for signature.",
+      "decisionRevokedUnsent": "Decision on version {{version}} withdrawn, new draft created",
+      "decisionRevoked": "Decision withdrawn, version {{version}} awaits approval"
     },
     "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
     "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines).",
@@ -3268,7 +3383,9 @@
     "orderClosedNote": {
       "invoiced": "Order invoiced – estimate can no longer be sent",
       "completed": "Order completed – estimate can no longer be sent"
-    }
+    },
+    "declineReason": "Decline reason: {{reason}}",
+    "changeDecision": "Change decision"
   },
   "invoiceOverrun": {
     "title": "Invoice exceeds approved estimate",
@@ -3284,10 +3401,10 @@
   },
   "costFrame": {
     "title": "Cost frame (gross)",
-    "approved": "Approved (estimate)",
+    "approved": "Ordered (estimate)",
     "current": "Current",
     "difference": "Difference",
-    "noApproval": "No estimate approved yet"
+    "noApproval": "No estimate ordered yet"
   },
   "orderProgress": {
     "label": "Order progress"
@@ -3312,6 +3429,13 @@
     "estimateAction": "Open estimate",
     "partsMissing_one": "Waiting for {{count}} part",
     "partsMissing_other": "Waiting for {{count}} parts",
+    "openFinding_one": "{{count}} finding open",
+    "openFinding_other": "{{count}} findings open",
+    "waitingForCustomer": "Waiting for customer",
+    "partsToPick_one": "Pick {{count}} part",
+    "partsToPick_other": "Pick {{count}} parts",
+    "partsOpen_one": "{{count}} part open",
+    "partsOpen_other": "{{count}} parts open",
     "readyForBilling": "All tasks done",
     "readyForBillingAction": "Go to billing",
     "workRunning": "In progress: {{done}} of {{total}} tasks done",
@@ -3500,7 +3624,11 @@
     "retryCreate": "Try again",
     "errors": {
       "fuelLevel": "Fuel level: whole number 0–100 %"
-    }
+    },
+    "unreadable": "Not readable",
+    "unreadableOdometer": "Odometer not readable",
+    "unreadableFuel": "Fuel level not readable",
+    "odometerZero": "0 km – is that right?"
   },
   "registrationIntake": {
     "frontLabel": "Front (required)",
@@ -3620,6 +3748,20 @@
     "photoLoading": "Loading photo …"
   },
   "checkIn": {
+    "absent": {
+      "toggle": "Customer not present",
+      "reasonLabel": "Reason",
+      "reasons": {
+        "KEY_DROP": "Key drop box",
+        "TOWING": "Towing service",
+        "DRIVER": "Driver"
+      },
+      "reasonRequired": "Choose a reason.",
+      "noticeAria": "About completing without the customer",
+      "notice": "Customer not present. Vehicle condition and handed-over items were recorded without the customer. This is not approval of repairs or a cost estimate.",
+      "recordedBy": "Recorded by {{name}}",
+      "changed": "The check-in changed. Please check it again."
+    },
     "odometer": {
       "lastUnavailable": "Last reading unavailable",
       "confirm": "Confirm reading",
@@ -3678,7 +3820,8 @@
       "damageType": "Damage type",
       "damageNote": "Damage note",
       "exteriorNotes": "Exterior",
-      "interiorNotes": "Interior"
+      "interiorNotes": "Interior",
+      "unreadable": "not readable"
     },
     "tyreSeason": {
       "SUMMER": "Summer",
@@ -3788,6 +3931,7 @@
       "action": "Complete check-in",
       "missing": "Still missing: {{fields}}",
       "fields": {
+        "absenceReason": "Reason",
         "checklist": "checks",
         "vehicle": "odometer and fuel level",
         "acknowledged": "acknowledgement",
@@ -3896,13 +4040,16 @@
     "loadFailed": "The estimate could not be loaded. Please try again later.",
     "errors": {
       "404": "This link is not valid.",
-      "409": "This estimate can no longer be approved or declined.",
+      "409": "This estimate can no longer be ordered or declined.",
       "410": "This link has expired or was already used.",
       "429": "Too many requests. Please try again later.",
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired. Please contact the workshop.",
         "ESTIMATE_ORDER_CLOSED": "This estimate is no longer valid. Please contact the workshop.",
-        "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email."
+        "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email.",
+        "ESTIMATE_ORDER_REMOTE_ONLY": "This work cannot be ordered online.",
+        "ESTIMATE_QUESTION_EMPTY": "Please write your question.",
+        "ESTIMATE_QUESTION_LIMIT_REACHED": "Many questions already. Please call the workshop."
       }
     },
     "workshop": "Workshop",
@@ -3924,26 +4071,52 @@
     "missing": "Still needed: {{items}}",
     "missingLegal": "confirm notices",
     "missingB2c": "confirm declaration",
-    "missingName": "enter name",
-    "fullName": "Full name",
-    "approve": "Accept estimate",
-    "decline": "Decline",
-    "declineConfirm": "Do you really want to decline this estimate?",
-    "declineYes": "Yes, decline",
+    "missingName": "enter first and last name",
+    "approve": "Order with obligation to pay",
+    "decline": "Do not order",
+    "declineConfirm": "Do you really not want to order this work?",
+    "declineYes": "Yes, do not order",
     "back": "Back",
-    "validation422": "Please confirm the notices and enter your full name.",
+    "validation422": "Please confirm the notices and enter your first and last name.",
     "submitFailed": "Your decision could not be saved. Please try again later.",
+    "noConnection": "No connection. Your answer may already have arrived. Please reload.",
+    "keptEarlier": "Your first answer stands and was not changed.",
     "loading": "Loading estimate…",
     "estimateTitle": "Estimate {{number}}",
     "version": "Version {{version}}",
     "thankYou": "Thank you. Your decision has been saved.",
-    "approved": "Approved",
-    "declined": "Declined",
+    "approved": "Ordered",
+    "declined": "Not ordered",
     "approvedAt": "Electronically confirmed on {{date}}",
     "decidedAt": "Decided on {{date}}",
     "uid": "VAT ID {{vatId}}",
-    "decidedApproved": "You approved this estimate on {{date}}.",
-    "decidedDeclined": "You declined this estimate on {{date}}."
+    "decidedApproved": "You ordered the work on {{date}}.",
+    "decidedDeclined": "You did not order the work on {{date}}.",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "orderStatement": "You are ordering {{business}} to carry out the work listed above on vehicle {{plate}}.",
+    "orderStatementNoPlate": "You are ordering {{business}} to carry out the work listed above on vehicle {{vehicle}}.",
+    "orderPrice": "Estimated total price: {{amount}} incl. VAT. The estimate is non-binding, see the notices.",
+    "remoteOnly": "Would you like to have this done? Then call us or bring the vehicle in: {{contact}}. We will conclude the order at handover.",
+    "thankYouOrdered": "Thank you, we have your order.",
+    "confirmationSent": "We sent a confirmation to {{email}}.",
+    "callWorkshop": "Call the workshop: {{phone}}",
+    "question": {
+      "open": "Ask a question",
+      "label": "Your question *",
+      "send": "Send question",
+      "missing": "Please write your question.",
+      "sent": "Question sent. The workshop will get back to you."
+    },
+    "declineReason": {
+      "label": "Reason (optional)",
+      "comment": "Comment (optional)",
+      "TOO_EXPENSIVE": "Too expensive",
+      "LATER": "Later",
+      "ELSEWHERE": "Elsewhere"
+    },
+    "lineDiscountPercent": "Discount {{percent}}% −{{amount}}",
+    "lineDiscountAmount": "Discount −{{amount}}"
   },
   "estimateList": {
     "changedSinceSend": "Job changed",
@@ -3988,7 +4161,9 @@
     "actions": {
       "open": "Open estimate",
       "followUp": "Follow up",
-      "noCalls": "Customer wants no calls"
+      "noCalls": "Customer wants no calls",
+      "copy": "Copy for another vehicle",
+      "discard": "Discard draft"
     },
     "rowAria": "Open estimate {{number}} version {{version}}",
     "empty": "No estimates for this selection.",
@@ -4413,7 +4588,7 @@
     "requestBy": "Request from {{name}}, not the holder"
   },
   "estimateGate": {
-    "title": "Estimate {{number}} not approved",
+    "title": "Estimate {{number}} not ordered",
     "recordApproval": "Record approval",
     "proceedWithoutApproval": "Continue without approval",
     "confirmProceed": "Continue",
@@ -4436,7 +4611,8 @@
     "openCustomer": "Open customer",
     "zeroTotal": "Issue an invoice for € 0.00",
     "zeroTotalMissing": "Confirm € 0.00 first",
-    "loanerOut": "Loaner car is still out. Invoice anyway?"
+    "loanerOut": "Loaner car is still out. Invoice anyway?",
+    "readingsMissing": "{{values}}. Add first?"
   },
   "dashboard": {
     "addWidget": "Add widget",
@@ -4578,6 +4754,21 @@
     "resolvedBody": "All parts done. “{{title}}” can be checked off now.",
     "close": "Close"
   },
+  "intakeUndo": {
+    "action": "Undo check-in",
+    "undoShort": "Undo",
+    "done": "Check-in undone",
+    "failed": "Undo failed",
+    "slotTitle": "Pick a new time",
+    "slotTaken": "The old slot is booked by now.",
+    "slotsLoading": "Looking for free times …",
+    "slotsError": "Free times could not be loaded.",
+    "slotsEmpty": "No free time found.",
+    "keepQuestion": "Keep the appointment?",
+    "keepYes": "Yes, keep it",
+    "keepNo": "No, cancel it",
+    "keepBody": "The order goes back to the planner as an appointment."
+  },
   "statusMenu": {
     "trigger": "Change status",
     "billing": "Go to billing",
@@ -4586,6 +4777,7 @@
       "WORK_STARTED": "Work has started",
       "INVOICED": "Already invoiced",
       "STOCK_PREP": "Stock preparation",
+      "SIGNED": "Already signed",
       "WORK_STARTED_ABORT": "Started: use “Stop work”"
     },
     "dialog": {
@@ -4683,6 +4875,7 @@
       "pdfPending": "Estimate PDF is still being created",
       "noTablet": "No tablet active",
       "linksOff": "External links not set up in autosign",
+      "remoteOnly": "Customer was not in the shop.",
       "noEmail": "Customer has no email address",
       "linkPreparing": "Link is still being prepared",
       "remindLimit": "At most 3 reminders",
@@ -4751,6 +4944,7 @@
       "resent": "Sent again"
     },
     "errors": {
+      "ESTIMATE_ORDER_REMOTE_ONLY": "No link: the customer was not in the shop.",
       "generic": "Action not possible. Please try again.",
       "SIGNATURE_REQUEST_OPEN": "This version already has an open request.",
       "AUTOSIGN_NOT_CONFIGURED": "autosign is not set up for this company.",
@@ -4771,7 +4965,7 @@
       "AUTOSIGN_CONNECTION_PAUSED": "The autosign connection is paused.",
       "ESTIMATE_VERSION_NOT_DECIDABLE": "This version is no longer open."
     },
-    "infoText": "The customer signature counts as approval of this version."
+    "infoText": "The customer signature counts as the order for this version."
   },
   "moveAppointment": {
     "title": "Move appointment",
@@ -5054,5 +5248,74 @@
       "CLARIFICATION": "Being clarified",
       "RETURNING": "Going back to {{site}}"
     }
+  },
+  "phoneAnswer": {
+    "title": "Record the answer",
+    "answer": "Answer",
+    "answers": {
+      "YES": "Yes",
+      "NO": "No",
+      "NOT_REACHED": "Not reached"
+    },
+    "loading": "Calculating amounts…",
+    "photo": "Photo of the finding",
+    "noPhone": "No phone number",
+    "extra": "Extra (gross)",
+    "oldTotal": "So far (gross)",
+    "newTotal": "New total (gross)",
+    "name": "Name",
+    "time": "Time",
+    "channel": "Channel",
+    "amount": "Amount (gross)",
+    "approvalNumber": "Approval number",
+    "note": "Note (optional)",
+    "resume": "Continue the task",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saveCallback": "Add callback",
+    "saved": "Approval saved",
+    "declined": "Finding declined",
+    "callbackSaved": "Callback in “My tasks”",
+    "declinedReason": "Declined by phone by {{name}} on {{at}}.",
+    "callbackText": "Call back {{name}}: {{finding}}",
+    "failed": "Answer not saved",
+    "linesChanged": "Lines changed. Nothing saved. Check the new amounts.",
+    "totalChanged": "Amount changed: now €{{total}}. Nothing saved.",
+    "blocked": {
+      "answer": "Choose an answer",
+      "name": "Name is missing",
+      "amount": "Amount is below the new total",
+      "approvalNumber": "Approval number is missing",
+      "preview": "Amounts not calculated yet"
+    }
+  },
+  "orderDiscount": {
+    "label": "Discount on all lines",
+    "mode": "Discount type",
+    "apply": "Apply",
+    "hintLabel": "About the discount on all lines",
+    "info": "Replaces the discounts of the lines. A net amount is split by each line's net value. Lines added later do not get it."
+  },
+  "estimateDiscard": {
+    "title": "Discard {{number}}?",
+    "cancelOrder": "Also cancel empty order {{order}}",
+    "keep": "Keep",
+    "confirm": "Discard draft",
+    "done": "Draft {{number}} discarded",
+    "doneWithOrder": "Draft {{number}} discarded, order cancelled",
+    "failed": "The draft could not be discarded.",
+    "infoLabel": "What discarding does",
+    "info": "The draft is deleted. Its number is not used again."
+  },
+  "estimateCopy": {
+    "title": "Copy {{number}}",
+    "submit": "Copy",
+    "hasEstimate": "Order already has {{number}}",
+    "pricesChanged_one": "{{count}} price has changed",
+    "pricesChanged_other": "{{count}} prices have changed",
+    "priceFromTo": "{{from}} → {{to}}",
+    "open": "Open {{number}}",
+    "failed": "The estimate could not be copied.",
+    "pickTarget": "Choose customer and vehicle"
   }
 }

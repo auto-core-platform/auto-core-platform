@@ -46,6 +46,7 @@ import {
   boardActiveScope,
   endOfBoardDayUtc,
 } from './workshop-board-scope.js';
+import { findMissingPartLineIds } from './workshop-missing-parts.js';
 import { loadBoardWeek } from './workshop-board-week.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
@@ -66,6 +67,7 @@ import {
   boardInvoiceState,
   boardPickupWhere,
 } from './workshop-board-pickup.helpers.js';
+import { loadInformedAtByOrder } from './workshop-board-informed.helpers.js';
 import {
   assertBoardStateUnchanged,
   expectedBoardStateWhere,
@@ -117,15 +119,16 @@ function linesAwaitingPick(
 }
 
 /**
- * Parts state of an order (AUT-1873). WAITING: no staging location yet, so nothing is picked.
- * SHORTAGE: a catalog line exceeds the stock at the staging location. Free lines without a
- * catalog article cannot be checked and are no shortage, unless they are open part requests (REQUESTED). Cancelled and consumed lines are ignored.
+ * Parts state of an order (AUT-1873). SHORTAGE: a part is missing (`findMissingPartLineIds`, AUT-4742) or an already
+ * staged line exceeds the stock at the staging location. WAITING: parts are there but not picked yet. Free lines
+ * without a catalog article cannot be checked and are no shortage. Cancelled and consumed lines are ignored.
  */
 function computeBoardPartsStatus(
   partLines: BoardPartLine[],
   stagingLocationId: string | null,
   catalogIdBySku: Map<string, string>,
   stockMap: Map<string, number>,
+  missingLineIds: ReadonlySet<string>,
 ): { partsStatus: PartsStatus; partsAffectedLineItemIds: string[] } {
   if (partLines.length === 0) {
     return { partsStatus: PartsStatus.NO_PARTS, partsAffectedLineItemIds: [] };
@@ -139,6 +142,13 @@ function computeBoardPartsStatus(
     // Everything cancelled or already consumed: nothing left to pick or to miss.
     return { partsStatus: PartsStatus.NO_PARTS, partsAffectedLineItemIds: [] };
   }
+  const missing = open.filter((li) => missingLineIds.has(li.id));
+  if (missing.length > 0) {
+    return {
+      partsStatus: PartsStatus.SHORTAGE,
+      partsAffectedLineItemIds: missing.map((li) => li.id),
+    };
+  }
   if (!stagingLocationId) {
     const awaiting = linesAwaitingPick(partLines, open);
     return {
@@ -149,11 +159,20 @@ function computeBoardPartsStatus(
   }
   const short = open.filter((li) => {
     const catalogItemId = catalogIdBySku.get(li.item_no);
-    // An unresolved part request is not identified yet: it still counts as missing.
-    if (!catalogItemId) return li.part_execution_status === 'REQUESTED';
+    if (!catalogItemId) return false;
     const qty = stockMap.get(`${stagingLocationId}:${catalogItemId}`) ?? 0;
     return qty < Number(li.quantity);
   });
+  // Short in the tote but on the shelf: it only waits to be picked (AUT-4742).
+  const toPick = short.filter(
+    (li) => li.part_execution_status === 'PENDING_PICK',
+  );
+  if (toPick.length === short.length && toPick.length > 0) {
+    return {
+      partsStatus: PartsStatus.WAITING,
+      partsAffectedLineItemIds: toPick.map((li) => li.id),
+    };
+  }
   return {
     partsStatus: short.length > 0 ? PartsStatus.SHORTAGE : PartsStatus.READY,
     partsAffectedLineItemIds: short.map((li) => li.id),
@@ -426,6 +445,13 @@ export class WorkshopBoardService {
       orders,
     );
 
+    const missingLineIds = await findMissingPartLineIds(
+      this.prisma,
+      tenantId,
+      siteId,
+      orders,
+    );
+
     // Compute partsStatus in-memory
     const data = orders.map((order) => {
       const { partsStatus, partsAffectedLineItemIds } = computeBoardPartsStatus(
@@ -433,6 +459,7 @@ export class WorkshopBoardService {
         order.staging_location_id,
         catalogIdBySku,
         stockMap,
+        missingLineIds,
       );
 
       const openOnDay = plannedLaborHoursOnDay(order, week, day);
@@ -562,6 +589,11 @@ export class WorkshopBoardService {
       orderBy: { updatedAt: 'desc' },
       take: COMPLETED_BOARD_LIMIT,
     });
+    const informedAt = await loadInformedAtByOrder(
+      this.prisma,
+      { tenantId, siteId },
+      orders.map((order) => order.id),
+    );
 
     return orders.map((order) => ({
       id: order.id,
@@ -580,6 +612,7 @@ export class WorkshopBoardService {
       invoiceState: boardInvoiceState(order.invoices),
       completedAt: order.updatedAt,
       pickupPromisedAt: order.pickup_promised_at,
+      informedAt: informedAt.get(order.id) ?? null,
     }));
   }
 

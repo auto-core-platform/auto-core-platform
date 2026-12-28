@@ -70,7 +70,8 @@ export function MechanicFindingAdvisorPanel({ orderId, tasks }: MechanicFindingA
   const jobMedia = query.data?.job_media ?? []
   const adoptable: AdoptableFinding[] = findings.flatMap((finding) => {
     const lines = parseFindingLines(finding.proposed_line_items)
-    return lines.length > 0 && tasks?.some((task) => task.id === finding.workshop_task_id)
+    // A declined finding stays on the order (AUT-4737), but its lines are never taken over.
+    return finding.status !== 'REJECTED' && lines.length > 0 && tasks?.some((task) => task.id === finding.workshop_task_id)
       ? [{ proposalId: finding.proposal_id, taskId: finding.workshop_task_id, lines }]
       : []
   })

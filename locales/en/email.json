@@ -12,12 +12,13 @@
       "validity": "The estimate is valid until {{validUntil}}. Please review it at your convenience. {{contactSentence}}",
       "revisedSubject": "Updated estimate {{estimateNumber}} (version {{version}})",
       "revisedIntro": "Your estimate {{estimateNumber}} for your vehicle {{vehicleLabel}} has been updated (version {{version}}, replaces version {{replacesVersion}} of {{replacesSentAt}}). New amount: {{totalGross}} gross.",
-      "revisedLink": "You can view the updated version at the following link: {{approvalUrl}}"
+      "revisedLink": "You can view the updated version at the following link: {{approvalUrl}}",
+      "call": "Call the workshop: {{phone}}"
     },
     "estimateApprovalConfirmed": {
-      "subject": "Confirmation of your approval: estimate {{estimateNumber}}",
-      "thanks": "thank you for approving estimate {{estimateNumber}} (version {{version}}) for {{totalGross}} gross on {{approvedAt}}.",
-      "confirm": "We hereby confirm your approval. {{contactSentence}}"
+      "subject": "Confirmation of your order: estimate {{estimateNumber}}",
+      "thanks": "thank you for your order on estimate {{estimateNumber}} (version {{version}}) for {{totalGross}} gross on {{approvedAt}}.",
+      "confirm": "We hereby confirm your order. {{contactSentence}}"
     },
     "orderReady": {
       "subject": "{{orderNumber}}",
@@ -48,6 +49,11 @@
     "appointmentRescheduled": {
       "subject": "Appointment change for order {{orderNumber}}",
       "body": "your workshop appointment for the vehicle {{vehicleLabel}} has been moved. The previous appointment was on {{previousStart}}, the new appointment is on {{newStart}}.",
+      "footer": "We apologise for the change. {{contactSentence}}"
+    },
+    "pickupDelayed": {
+      "subject": "New pickup time for order {{orderNumber}}",
+      "body": "the pickup time for your vehicle {{vehicleLabel}} has changed. The new pickup time is {{pickupAt}}.",
       "footer": "We apologise for the change. {{contactSentence}}"
     },
     "appointmentConfirmation": {

@@ -28,6 +28,7 @@ import {
 } from '@/pages/workshop/workshop-board-schedule'
 import { BoardDoneSince } from './BoardDoneSince'
 import { BoardNoShowMenu } from './BoardNoShowMenu'
+import { WorkshopOrderCardMenu } from './WorkshopOrderCardMenu'
 import { useNowMinute } from '@/pages/workshop/useNowMinute'
 import { PickupPromise } from './PickupPromise'
 import { BoardStepMenu } from './BoardStepMenu'
@@ -466,6 +467,7 @@ export function WorkshopOrderCardContent({
         attributes={dragAttributes}
         hidden={readOnly}
       />
+      <WorkshopOrderCardMenu order={order} />
 
       {/* Order number */}
       <p className="flex flex-wrap items-center gap-x-1 pr-10 text-xs font-mono mb-1">

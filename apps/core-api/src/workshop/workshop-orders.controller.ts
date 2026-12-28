@@ -65,6 +65,10 @@ import {
   ApiWorkshopOrderPaginatedResponse,
 } from './workshop-orders.openapi-decorators.js';
 import { ConfirmRecallBillingDto } from '../invoices/dto/confirm-recall-billing.dto.js';
+import {
+  UndoWorkshopIntakeDto,
+  WorkshopIntakeUndoStatusDto,
+} from './dto/undo-workshop-intake.dto.js';
 
 @ApiTags('Workshop')
 @UseGuards(PermissionGuard)
@@ -236,6 +240,28 @@ export class WorkshopOrdersController {
   @ApiOkResponse({ type: WorkshopBillingPreviewDto })
   billingPreview(@Param('id') id: string) {
     return this.invoiceService.getBillingPreview(id);
+  }
+
+  @Get('orders/:id/intake-undo')
+  @ApiOperation({
+    operationId: 'WorkshopController_getIntakeUndoStatus',
+    summary:
+      'Whether the intake of an appointment can be taken back (AUT-3915)',
+  })
+  @ApiOkResponse({ type: WorkshopIntakeUndoStatusDto })
+  intakeUndoStatus(@Param('id') id: string) {
+    return this.intakeService.getIntakeUndoStatus(id);
+  }
+
+  @Post('orders/:id/intake-undo')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: 'WorkshopController_undoIntake',
+    summary: 'Take back the intake of an appointment (AUT-3915)',
+  })
+  @ApiWorkshopOrderOkResponse()
+  undoIntake(@Param('id') id: string, @Body() dto: UndoWorkshopIntakeDto) {
+    return this.intakeService.undoIntake(id, dto);
   }
 
   @Get('orders/:id/cancel-preview')

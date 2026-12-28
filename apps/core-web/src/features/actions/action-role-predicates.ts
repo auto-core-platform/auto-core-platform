@@ -237,6 +237,14 @@ export function canReadTyreSetsByVehicle(access: Access | null | undefined): boo
   return can(access, 'tyre.set.read') || isMechanicProfile(access)
 }
 
+/**
+ * The tyre measurements of an order: the API serves them to the tyre storage roles only (`assertTyreStorageRead`),
+ * although the operation table lists every role (AUT-3896).
+ */
+export function canReadOrderTyreMeasurements(access: Access | null | undefined): boolean {
+  return canReadTyreSetsByVehicle(access)
+}
+
 /** Mirrors backend `vehicle.read` (`GET /vehicles/:id`) (AUT-2406). */
 export function canReadVehicle(access: Access | null | undefined): boolean {
   return can(access, 'vehicle.read')
@@ -250,6 +258,11 @@ export function canReadCatalogProviderSettings(access: Access | null | undefined
 /** Mirrors the backend `workshop.order.update` permission, which guards the reschedule notice decision (AUT-2078). */
 export function canInformRescheduledCustomer(access: Access | null | undefined): boolean {
   return can(access, 'workshop.order.update')
+}
+
+/** Mirrors the backend `workshop.estimate.revise` permission, which guards discarding a draft (AUT-3893). */
+export function canDiscardEstimate(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.estimate.revise')
 }
 
 /** Mirrors the backend `workshop.estimate.send` permission, which guards recording a follow-up (AUT-1929). */

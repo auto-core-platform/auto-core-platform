@@ -9,7 +9,14 @@ import { readApprovalToken } from './PublicEstimateApprovalRoot'
 
 vi.mock('@/api/public-estimate-approvals', async () => {
   const actual = await vi.importActual<typeof import('@/api/public-estimate-approvals')>('@/api/public-estimate-approvals')
-  return { ...actual, fetchPublicEstimate: vi.fn(), submitPublicEstimateDecision: vi.fn(), fetchPublicEstimatePdf: vi.fn() }
+  return {
+    ...actual,
+    fetchPublicEstimate: vi.fn(),
+    submitPublicEstimateDecision: vi.fn(),
+    askPublicEstimateQuestion: vi.fn(),
+    fetchPublicEstimateContact: vi.fn(),
+    fetchPublicEstimatePdf: vi.fn(),
+  }
 })
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>
@@ -64,9 +71,10 @@ const VIEW: PublicEstimateView = {
   legal: { text_version: 'v1', text_sha256: 'abc', paragraphs: ['Dieser Kostenvoranschlag ist unverbindlich.'] },
   tyre_report: null,
   decision: null,
+  online_order_available: true,
 }
 
-const APPROVE_LABEL = 'Kostenvoranschlag annehmen'
+const APPROVE_LABEL = 'Zahlungspflichtig beauftragen'
 
 async function renderLoaded() {
   asMock(publicApi.fetchPublicEstimate).mockResolvedValue(VIEW)
@@ -74,16 +82,21 @@ async function renderLoaded() {
   await screen.findByRole('heading', { name: /Kostenvoranschlag KV-2026-0001/ })
 }
 
-function tickAndName(name = 'Erika Beispiel') {
+function typeName(first: string, last: string) {
+  fireEvent.change(screen.getByLabelText('Vorname *'), { target: { value: first } })
+  fireEvent.change(screen.getByLabelText('Nachname *'), { target: { value: last } })
+}
+
+function tickAndName() {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Ich habe die oben stehenden Hinweise gelesen.' }))
   fireEvent.click(
     screen.getByRole('checkbox', { name: 'Ich bestätige die unverbindliche Erklärung für Verbraucher (KSchG § 5 Abs. 2).' }),
   )
-  fireEvent.change(screen.getByLabelText('Vollständiger Name'), { target: { value: name } })
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
+  asMock(publicApi.fetchPublicEstimateContact).mockResolvedValue({ phone: null })
 })
 
 afterEach(() => {
@@ -231,7 +244,7 @@ describe('PublicEstimateApprovalPage', () => {
   it.each([
     [404, 'Dieser Link ist nicht gültig.'],
     [410, 'Dieser Link ist abgelaufen oder wurde bereits verwendet.'],
-    [409, 'Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.'],
+    [409, 'Dieser Kostenvoranschlag kann nicht mehr beauftragt oder abgelehnt werden.'],
     [429, 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.'],
     [0, 'Der Kostenvoranschlag konnte nicht geladen werden. Bitte versuchen Sie es später erneut.'],
     [500, 'Der Kostenvoranschlag konnte nicht geladen werden. Bitte versuchen Sie es später erneut.'],
@@ -243,36 +256,90 @@ describe('PublicEstimateApprovalPage', () => {
     expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
   })
 
-  it('keeps the approve button disabled until both boxes are ticked and the name has two characters', async () => {
+  it('WHEN the page opens THEN the customer name is proposed and both parts are required', async () => {
     await renderLoaded()
-    const approve = screen.getByRole('button', { name: APPROVE_LABEL }) as HTMLButtonElement
-    expect(approve.disabled).toBe(true)
-
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Ich habe die oben stehenden Hinweise gelesen.' }))
-    fireEvent.click(
-      screen.getByRole('checkbox', {
-        name: 'Ich bestätige die unverbindliche Erklärung für Verbraucher (KSchG § 5 Abs. 2).',
-      }),
-    )
-    expect(approve.disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText('Vollständiger Name'), { target: { value: 'E' } })
-    expect(approve.disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText('Vollständiger Name'), { target: { value: 'Er' } })
-    expect(approve.disabled).toBe(false)
-    expect(screen.getByLabelText('Vollständiger Name').getAttribute('maxlength')).toBe('120')
+    const first = screen.getByLabelText('Vorname *') as HTMLInputElement
+    const last = screen.getByLabelText('Nachname *') as HTMLInputElement
+    expect([first.value, last.value]).toEqual(['Erika', 'Beispiel'])
+    expect(first.getAttribute('aria-required')).toBe('true')
+    expect(last.getAttribute('aria-required')).toBe('true')
   })
 
-  it('names what is still missing for approval and drops each item once done', async () => {
+  it('keeps the order button disabled until both boxes are ticked and first and last name are entered', async () => {
     await renderLoaded()
+    const order = screen.getByRole('button', { name: APPROVE_LABEL }) as HTMLButtonElement
+    typeName('', '')
+    tickAndName()
+    expect(order.disabled).toBe(true)
+    typeName('xx', '')
+    expect(order.disabled).toBe(true)
+    typeName('Er', 'B')
+    expect(order.disabled).toBe(true)
+    typeName('Erika', 'Beispiel')
+    expect(order.disabled).toBe(false)
+  })
+
+  it('names what is still missing for the order and drops each item once done', async () => {
+    await renderLoaded()
+    typeName('', '')
     const hint = () => screen.queryByTestId('approval-missing')?.textContent
-    expect(hint()).toBe('Noch nötig: Hinweise bestätigen, Erklärung bestätigen, Namen eintragen')
-    expect(screen.getByRole('button', { name: APPROVE_LABEL }).getAttribute('aria-describedby')).toBe('approval-missing')
+    expect(hint()).toBe('Noch nötig: Hinweise bestätigen, Erklärung bestätigen, Vor- und Nachname eintragen')
+    expect(screen.getByRole('button', { name: APPROVE_LABEL }).getAttribute('aria-describedby')).toBe(
+      'approval-missing approval-order-summary',
+    )
 
     fireEvent.click(screen.getByText('Ich habe die oben stehenden Hinweise gelesen.'))
-    expect(hint()).toBe('Noch nötig: Erklärung bestätigen, Namen eintragen')
+    expect(hint()).toBe('Noch nötig: Erklärung bestätigen, Vor- und Nachname eintragen')
     fireEvent.click(screen.getByRole('checkbox', { name: /KSchG/ }))
-    fireEvent.change(screen.getByLabelText('Vollständiger Name'), { target: { value: 'Er' } })
+    typeName('Erika', 'Beispiel')
     expect(hint()).toBeUndefined()
+  })
+
+  it('WHEN the page opens THEN it says what ordering does, with the total price directly above the button', async () => {
+    await renderLoaded()
+    const summary = screen.getByTestId('order-summary')
+    expect(summary.textContent).toContain(
+      'Sie beauftragen damit Musterwerkstatt GmbH, die oben aufgeführten Arbeiten am Fahrzeug W-12345 durchzuführen.',
+    )
+    expect(summary.textContent).toMatch(/Voraussichtlicher Gesamtpreis: €\s*120,00 inkl\. USt\./)
+    expect(summary.nextElementSibling).toBe(screen.getByRole('button', { name: APPROVE_LABEL }))
+    expect(screen.getByRole('button', { name: 'Nicht beauftragen' })).toBeTruthy()
+  })
+
+  it('WHEN the vehicle has no plate THEN the statement names make and model', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, vehicle: { ...VIEW.vehicle, plate: null } })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    expect((await screen.findByTestId('order-summary')).textContent).toContain('am Fahrzeug Testmarke Modell X durchzuführen.')
+  })
+
+  it('WHEN the customer was never in the shop THEN call-or-come-by text replaces the order button', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...VIEW,
+      seller: { ...VIEW.seller, phone: '+43 1 234567' },
+      online_order_available: false,
+    })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    const notice = await screen.findByTestId('remote-only-notice')
+    expect(notice.textContent).toBe(
+      'Möchten Sie das machen lassen? Dann rufen Sie uns an oder bringen Sie das Fahrzeug: +43 1 234567, Beispielgasse 1, 1010 Wien. Den Auftrag schließen wir bei der Übergabe ab.',
+    )
+    expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect(screen.queryByTestId('order-summary')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Nicht beauftragen' })).toBeTruthy()
+  })
+
+  it('WHEN the server refuses the online order THEN the form gives way to the call-or-come-by text', async () => {
+    await renderLoaded()
+    asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(
+      new publicApi.PublicEstimateApprovalError(409, 'ESTIMATE_ORDER_REMOTE_ONLY', 'x'),
+    )
+    tickAndName()
+    fireEvent.click(screen.getByRole('button', { name: APPROVE_LABEL }))
+
+    expect(await screen.findByTestId('remote-only-notice')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Nicht beauftragen' })).toBeTruthy()
   })
 
   it('approves with the confirmations and the typed name, then shows the confirmation without refetching', async () => {
@@ -285,8 +352,8 @@ describe('PublicEstimateApprovalPage', () => {
     tickAndName()
     fireEvent.click(screen.getByRole('button', { name: APPROVE_LABEL }))
 
-    expect(await screen.findByText('Vielen Dank. Ihre Entscheidung wurde gespeichert.')).toBeTruthy()
-    expect(screen.getByText('Angenommen')).toBeTruthy()
+    expect(await screen.findByText('Danke, Ihr Auftrag ist bei uns.')).toBeTruthy()
+    expect(screen.getByText('Beauftragt')).toBeTruthy()
     expect(screen.getByText(/Elektronisch bestätigt am 14\.10\.2026, 10:00 Uhr/)).toBeTruthy()
     expect(asMock(publicApi.submitPublicEstimateDecision)).toHaveBeenCalledWith('tok-1', {
       decision: 'APPROVE',
@@ -299,6 +366,23 @@ describe('PublicEstimateApprovalPage', () => {
     expect(document.body.textContent).not.toMatch(/digital signiert/i)
   })
 
+  it.each([
+    ['max@example.at', 1],
+    [null, 0],
+  ])('WHEN the order was placed with confirmation address %s THEN the mail sentence shows %i time(s)', async (email, count) => {
+    asMock(publicApi.submitPublicEstimateDecision).mockResolvedValue({
+      decision: 'APPROVED',
+      decided_at: '2026-10-14T08:00:00.000Z',
+      confirmation_email: email,
+    })
+    await renderLoaded()
+    tickAndName()
+    fireEvent.click(screen.getByRole('button', { name: APPROVE_LABEL }))
+
+    await screen.findByText('Danke, Ihr Auftrag ist bei uns.')
+    expect(screen.queryAllByText(/Eine Bestätigung haben wir an max@example\.at geschickt\./)).toHaveLength(count)
+  })
+
   it('declines only after a second confirming click, and needs no confirmations', async () => {
     await renderLoaded()
     asMock(publicApi.submitPublicEstimateDecision).mockResolvedValue({
@@ -306,11 +390,11 @@ describe('PublicEstimateApprovalPage', () => {
       decided_at: '2026-10-14T08:00:00.000Z',
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ablehnen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Nicht beauftragen' }))
     expect(asMock(publicApi.submitPublicEstimateDecision)).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Ja, ablehnen' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, nicht beauftragen' }))
 
-    expect(await screen.findByText('Abgelehnt')).toBeTruthy()
+    expect(await screen.findByText('Nicht beauftragt')).toBeTruthy()
     expect(asMock(publicApi.submitPublicEstimateDecision)).toHaveBeenCalledWith('tok-1', {
       decision: 'DECLINE',
       legal_blocks_accepted: false,
@@ -331,6 +415,109 @@ describe('PublicEstimateApprovalPage', () => {
     expect(await screen.findByText('Dieser Link ist abgelaufen oder wurde bereits verwendet.')).toBeTruthy()
   })
 
+  describe('failed answer (AUT-3899)', () => {
+    const APPROVED = { decision: 'APPROVED' as const, decided_at: '2026-10-14T08:00:00.000Z' }
+    const NO_CONNECTION = 'Keine Verbindung. Ihre Antwort ist vielleicht schon angekommen. Bitte neu laden.'
+    const KEPT = 'Ihre erste Antwort gilt und wurde nicht geändert.'
+    const failure = (status: number, code: string | null = null) => new publicApi.PublicEstimateApprovalError(status, code, 'x')
+    const approve = () => fireEvent.click(screen.getByRole('button', { name: APPROVE_LABEL }))
+
+    it.each([
+      ['the response is lost', failure(0)],
+      ['the server answers 500', failure(500)],
+      ['the response body breaks off', new TypeError('terminated')],
+    ])('reads the link again and shows the stored decision when %s', async (_case, error) => {
+      await renderLoaded()
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(error)
+      asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+
+      tickAndName()
+      approve()
+
+      expect((await screen.findByTestId('recorded-decision')).textContent).toContain('beauftragt')
+      expect(screen.queryByText(KEPT)).toBeNull()
+      expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
+    })
+
+    it('scrolls to and focuses the recovered decision, but not on a normal page load', async () => {
+      const scrollIntoView = vi.fn()
+      Element.prototype.scrollIntoView = scrollIntoView
+      asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+      render(<PublicEstimateApprovalPage token='tok-1' />)
+      await screen.findByTestId('recorded-decision')
+      expect(scrollIntoView).not.toHaveBeenCalled()
+      cleanup()
+
+      await renderLoaded()
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(0))
+      asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+      tickAndName()
+      approve()
+
+      const banner = await screen.findByTestId('recorded-decision')
+      await waitFor(() => expect(document.activeElement).toBe(banner))
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    })
+
+    it('says the answer may have arrived when the server cannot be reached, then shows it on the next tap', async () => {
+      await renderLoaded()
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(0))
+      asMock(publicApi.fetchPublicEstimate).mockRejectedValue(failure(0))
+
+      tickAndName()
+      approve()
+      expect(await screen.findByText(NO_CONNECTION)).toBeTruthy()
+
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(410, 'ESTIMATE_APPROVAL_UNAVAILABLE'))
+      asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+      approve()
+
+      expect((await screen.findByTestId('recorded-decision')).textContent).toContain('beauftragt')
+      expect(screen.queryByText(/bereits verwendet/)).toBeNull()
+    })
+
+    it('keeps the first decision and explains it when the second tap answers differently', async () => {
+      await renderLoaded()
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(410, 'ESTIMATE_APPROVAL_UNAVAILABLE'))
+      asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, decision: APPROVED })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Nicht beauftragen' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Ja, nicht beauftragen' }))
+
+      expect((await screen.findByTestId('recorded-decision')).textContent).toContain('beauftragt')
+      expect(screen.getByText(KEPT)).toBeTruthy()
+    })
+
+    it('keeps the form and says nothing was saved when the link holds no answer', async () => {
+      await renderLoaded()
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(0))
+
+      tickAndName()
+      approve()
+
+      expect(
+        await screen.findByText('Ihre Entscheidung konnte nicht gespeichert werden. Bitte versuchen Sie es später erneut.'),
+      ).toBeTruthy()
+      expect(screen.queryByTestId('recorded-decision')).toBeNull()
+      expect(asMock(publicApi.fetchPublicEstimate)).toHaveBeenCalledTimes(2)
+    })
+
+    it('shows the link message when the link turns out to be ended on the second read', async () => {
+      await renderLoaded()
+      asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(failure(0))
+      asMock(publicApi.fetchPublicEstimate).mockRejectedValue(failure(410, 'ESTIMATE_APPROVAL_EXPIRED'))
+
+      tickAndName()
+      approve()
+
+      expect(
+        await screen.findByText('Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.'),
+      ).toBeTruthy()
+      expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
+    })
+  })
+
   it('shows the recorded approval read-only, with positions and total, and no form', async () => {
     asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
       ...VIEW,
@@ -339,13 +526,13 @@ describe('PublicEstimateApprovalPage', () => {
     render(<PublicEstimateApprovalPage token='tok-1' />)
 
     const banner = await screen.findByTestId('recorded-decision')
-    expect(banner.textContent).toContain('Sie haben diesen Kostenvoranschlag am')
-    expect(banner.textContent).toContain('angenommen')
+    expect(banner.textContent).toContain('Sie haben die Arbeiten am')
+    expect(banner.textContent).toContain('beauftragt')
     expect(banner.textContent).toContain('07:12')
     expect(screen.getByText('Bremsen prüfen')).toBeTruthy()
     expect(screen.getByText('Summe brutto')).toBeTruthy()
     expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Ablehnen' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Nicht beauftragen' })).toBeNull()
     expect(screen.queryByTestId('legal-paragraphs')).toBeNull()
     expect(screen.queryByText(/Dieser Link ist abgelaufen/)).toBeNull()
   })
@@ -358,7 +545,7 @@ describe('PublicEstimateApprovalPage', () => {
     render(<PublicEstimateApprovalPage token='tok-1' />)
 
     const banner = await screen.findByTestId('recorded-decision')
-    expect(banner.textContent).toContain('abgelehnt')
+    expect(banner.textContent).toContain('nicht beauftragt')
     expect(screen.queryByRole('button', { name: APPROVE_LABEL })).toBeNull()
   })
 
@@ -405,7 +592,7 @@ describe('PublicEstimateApprovalPage', () => {
     fireEvent.click(screen.getByRole('button', { name: APPROVE_LABEL }))
 
     await waitFor(() =>
-      expect(screen.getByText('Bitte bestätigen Sie die Hinweise und geben Sie Ihren vollständigen Namen an.')).toBeTruthy(),
+      expect(screen.getByText('Bitte bestätigen Sie die Hinweise und geben Sie Vor- und Nachnamen an.')).toBeTruthy(),
     )
     expect(screen.getByRole('button', { name: APPROVE_LABEL })).toBeTruthy()
   })
@@ -478,6 +665,25 @@ describe('fixed-price line on the public estimate (AUT-4352)', () => {
   })
 })
 
+describe('PublicEstimateApprovalPage discounts (AUT-3889)', () => {
+  it('WHEN a line has a discount THEN percent and amount are shown under it', async () => {
+    await ensureNamespaceLoaded('workshop')
+    await i18n.changeLanguage('de')
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...VIEW,
+      lines: [
+        { ...VIEW.lines[0]!, discount_percent: '10.00', discount_amount: '32.39' },
+        { ...VIEW.lines[0]!, item_no: 'A2', discount_amount: '5.00' },
+      ],
+    })
+
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+
+    expect(await screen.findByText(/^Rabatt 10 % −€\s32,39$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Rabatt −€\s5,00$/)).toBeInTheDocument()
+  })
+})
+
 describe('PublicEstimateApprovalPage in the customer language (AUT-3884)', () => {
   const ENGLISH_VIEW: PublicEstimateView = {
     ...VIEW,
@@ -500,7 +706,7 @@ describe('PublicEstimateApprovalPage in the customer language (AUT-3884)', () =>
     await renderEnglish()
 
     expect(document.documentElement.lang).toBe('en')
-    expect(screen.getByRole('button', { name: 'Accept estimate' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Order with obligation to pay' })).toBeTruthy()
     expect(screen.getByText('This cost estimate is non-binding.').closest('[lang]')?.getAttribute('lang')).toBe('en')
     fireEvent.click(screen.getByText('German original (this version applies)'))
     expect(screen.getByText('Dieser Kostenvoranschlag ist unverbindlich.').closest('[lang]')?.getAttribute('lang')).toBe('de')
@@ -510,13 +716,13 @@ describe('PublicEstimateApprovalPage in the customer language (AUT-3884)', () =>
     await renderEnglish()
     fireEvent.click(screen.getByRole('checkbox', { name: 'I have read the notices above.' }))
     fireEvent.click(screen.getByRole('checkbox', { name: /non-binding consumer declaration/ }))
-    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Erika Beispiel' } })
+    fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Erika' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'DE' }))
 
     const approve = await screen.findByRole('button', { name: APPROVE_LABEL })
     expect((approve as HTMLButtonElement).disabled).toBe(false)
-    expect((screen.getByLabelText('Vollständiger Name') as HTMLInputElement).value).toBe('Erika Beispiel')
+    expect((screen.getByLabelText('Vorname *') as HTMLInputElement).value).toBe('Erika')
     expect(screen.queryByText('This cost estimate is non-binding.')).toBeNull()
   })
 
@@ -525,8 +731,8 @@ describe('PublicEstimateApprovalPage in the customer language (AUT-3884)', () =>
     await renderEnglish()
     fireEvent.click(screen.getByRole('checkbox', { name: 'I have read the notices above.' }))
     fireEvent.click(screen.getByRole('checkbox', { name: /non-binding consumer declaration/ }))
-    fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Erika Beispiel' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Accept estimate' }))
+    fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Erika' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Order with obligation to pay' }))
 
     expect(await screen.findByText('Electronically confirmed on 3 January 2027, 18:00')).toBeTruthy()
     expect(asMock(publicApi.submitPublicEstimateDecision)).toHaveBeenCalledWith(
@@ -619,5 +825,120 @@ describe('PublicEstimateApprovalPage next steps after approval (AUT-3882)', () =
     render(<PublicEstimateApprovalPage token='tok-1' />)
     await screen.findByTestId('recorded-decision')
     expect(screen.queryByTestId('approved-next-steps')).toBeNull()
+  })
+})
+
+describe('PublicEstimateApprovalPage contact, question and decline reason (AUT-3887)', () => {
+  it('offers a call link with the dialable number', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, workshop_phone: '+43 (0)1 234 56' })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    const link = await screen.findByRole('link', { name: 'Werkstatt anrufen: +43 (0)1 234 56' })
+    expect(link.getAttribute('href')).toBe('tel:+43123456')
+  })
+
+  it.each([null, 'auf Anfrage'])('shows no call button for the phone %s', async (phone) => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, workshop_phone: phone })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByRole('heading', { name: /Kostenvoranschlag KV-2026-0001/ })
+    expect(screen.queryByRole('link', { name: /Werkstatt anrufen/ })).toBeNull()
+  })
+
+  it('offers the call on the page of an expired link', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockRejectedValue(
+      new publicApi.PublicEstimateApprovalError(410, 'ESTIMATE_APPROVAL_EXPIRED', ''),
+    )
+    asMock(publicApi.fetchPublicEstimateContact).mockResolvedValue({ phone: '01 234' })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    const link = await screen.findByRole('link', { name: 'Werkstatt anrufen: 01 234' })
+    expect(link.getAttribute('href')).toBe('tel:01234')
+  })
+
+  it('keeps the error page without a button when the contact cannot be read', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockRejectedValue(new publicApi.PublicEstimateApprovalError(404, null, ''))
+    asMock(publicApi.fetchPublicEstimateContact).mockRejectedValue(new publicApi.PublicEstimateApprovalError(404, null, ''))
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByRole('alert')
+    await waitFor(() => expect(publicApi.fetchPublicEstimateContact).toHaveBeenCalled())
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('sends a question and keeps the decision form open', async () => {
+    asMock(publicApi.askPublicEstimateQuestion).mockResolvedValue(undefined)
+    await renderLoaded()
+    fireEvent.click(screen.getByRole('button', { name: 'Frage stellen' }))
+    const send = screen.getByRole('button', { name: 'Frage senden' }) as HTMLButtonElement
+    expect(send.disabled).toBe(true)
+    expect(screen.getByText('Bitte schreiben Sie Ihre Frage.')).toBeTruthy()
+    const field = screen.getByLabelText('Ihre Frage *') as HTMLTextAreaElement
+    expect(field.maxLength).toBe(400)
+    fireEvent.change(field, { target: { value: '  Kann das warten?  ' } })
+    fireEvent.click(send)
+    await screen.findByText('Frage gesendet. Die Werkstatt meldet sich.')
+    expect(publicApi.askPublicEstimateQuestion).toHaveBeenCalledWith('tok-1', 'Kann das warten?')
+    expect(screen.getByRole('button', { name: APPROVE_LABEL })).toBeTruthy()
+    expect(publicApi.submitPublicEstimateDecision).not.toHaveBeenCalled()
+  })
+
+  it('shows the translated error when the question is refused', async () => {
+    asMock(publicApi.askPublicEstimateQuestion).mockRejectedValue(
+      new publicApi.PublicEstimateApprovalError(429, 'ESTIMATE_QUESTION_LIMIT_REACHED', ''),
+    )
+    await renderLoaded()
+    fireEvent.click(screen.getByRole('button', { name: 'Frage stellen' }))
+    fireEvent.change(screen.getByLabelText('Ihre Frage *'), { target: { value: 'Noch eine' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Frage senden' }))
+    await screen.findByText('Schon viele Fragen gestellt. Bitte rufen Sie die Werkstatt an.')
+  })
+
+  it('declines with the chosen reason and comment', async () => {
+    asMock(publicApi.submitPublicEstimateDecision).mockResolvedValue({ decision: 'DECLINED', decided_at: '2026-10-11T08:00:00.000Z' })
+    await renderLoaded()
+    fireEvent.click(screen.getByRole('button', { name: 'Nicht beauftragen' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Zu teuer' }))
+    fireEvent.change(screen.getByLabelText('Anmerkung (freiwillig)'), { target: { value: ' <b>zu viel</b> ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, nicht beauftragen' }))
+    await waitFor(() =>
+      expect(publicApi.submitPublicEstimateDecision).toHaveBeenCalledWith('tok-1', {
+        decision: 'DECLINE',
+        legal_blocks_accepted: false,
+        b2c_declaration_accepted: false,
+        legal_language: 'de',
+        decline_reason: 'TOO_EXPENSIVE',
+        decline_comment: '<b>zu viel</b>',
+      }),
+    )
+  })
+
+  it('declines without a reason; a second tap clears the choice', async () => {
+    asMock(publicApi.submitPublicEstimateDecision).mockResolvedValue({ decision: 'DECLINED', decided_at: '2026-10-11T08:00:00.000Z' })
+    await renderLoaded()
+    fireEvent.click(screen.getByRole('button', { name: 'Nicht beauftragen' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Später' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Später' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, nicht beauftragen' }))
+    await waitFor(() =>
+      expect(publicApi.submitPublicEstimateDecision).toHaveBeenCalledWith('tok-1', {
+        decision: 'DECLINE',
+        legal_blocks_accepted: false,
+        b2c_declaration_accepted: false,
+        legal_language: 'de',
+      }),
+    )
+  })
+
+  it('shows the new texts in English', async () => {
+    await i18n.changeLanguage('en')
+    await ensureNamespaceLoaded('workshop')
+    try {
+      asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, workshop_phone: '01 234' })
+      render(<PublicEstimateApprovalPage token='tok-1' />)
+      const call = await screen.findByRole('link', { name: 'Call the workshop: 01 234' })
+      expect(call.getAttribute('href')).toBe('tel:01234')
+      expect(screen.getByRole('button', { name: 'Ask a question' })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Do not order' }))
+      expect(screen.getByRole('radio', { name: 'Too expensive' })).toBeTruthy()
+    } finally {
+      await i18n.changeLanguage('de')
+    }
   })
 })

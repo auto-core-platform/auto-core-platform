@@ -1747,7 +1747,13 @@
         "prev": "Zurück",
         "next": "Weiter",
         "page": "Seite {{page}} von {{pages}}",
-        "noOpen": "Keine offenen Rechnungen"
+        "noOpen": "Keine offenen Rechnungen",
+        "search": "Rechnungsnummer",
+        "from": "Von",
+        "to": "Bis",
+        "sum": "Summe gebucht: {{amount}}",
+        "openAll": "Alle in Eingangsrechnungen öffnen",
+        "noMatch": "Keine Treffer"
       },
       "contacts": {
         "email": "E-Mail",
@@ -3923,5 +3929,19 @@
     "requestFailed": "Speichern fehlgeschlagen",
     "hintNumber": "Lieferanten-Nr. {{number}}",
     "hintCost": "Letzter EK {{price}}"
+  },
+  "checkout": {
+    "gross": "Brutto",
+    "downPayments": "Anzahlungen",
+    "recipient": "Empfänger",
+    "amountToPay": "Zu zahlen",
+    "issuedOpen": "Rechnung {{number}} ausgestellt, Zahlung offen",
+    "draftOnly": "Rechnungsentwurf angelegt, noch nicht ausgestellt",
+    "openDraft": "Entwurf öffnen",
+    "openInvoice": "Rechnung öffnen",
+    "amountChanged": "Betrag geändert. Bitte erneut kassieren.",
+    "paid": "Rechnung {{number}} bezahlt",
+    "failed": "Kassieren fehlgeschlagen.",
+    "rejected": "Zahlung abgelehnt."
   }
 }

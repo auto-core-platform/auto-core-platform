@@ -2,10 +2,12 @@ import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder, createMockVehicle } from './utils/mock-factories'
 import { mockPartPrices } from './utils/mock-part-prices'
+import { heightOf } from './utils/height-of'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { openOrderMenu, openStatusMenu, statusButtonName } from './utils/sales-order-more-menu'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
 /** AUT-4719: the lines start high, the context stands beside them, and "⋯" holds every step but the next one. */
@@ -342,4 +344,41 @@ test.describe('dark', () => {
       await testInfo.attach(`sales-order-page-${name}-dark-de-1440`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
     })
   }
+})
+
+/** AUT-4731: "Kassieren" on a phone, opened and left with the keyboard. */
+test('WHEN "Kassieren" opens with the keyboard at 390px THEN amount and method fit the phone', async ({ page }, testInfo) => {
+  const problems = trackErrors(page)
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}/checkout`), (route) =>
+    route.fulfill({
+      json: {
+        recipientName: 'Barverkauf',
+        recipientEmail: null,
+        gross: '321.60',
+        downPayments: '50.00',
+        amountToPay: '271.60',
+        paymentWay: 'EXTERNAL_KASSE',
+        registers: [],
+        blocker: null,
+        invoice: null,
+      },
+    }),
+  )
+  await openPage(page, 390, 844, { ...base, customer: { ...base.customer, is_walk_in: true } })
+  // For a walk-in customer it is the one main action, in the bar at the end of the page.
+  await expect(filled(page)).toHaveText([detail.checkout.action])
+  const trigger = page.getByRole('button', { name: detail.checkout.action, exact: true })
+  await expect.poll(heightOf(trigger)).toBeGreaterThanOrEqual(44)
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByTestId('checkout-amount')).toContainText('271,60')
+  await expect.poll(heightOf(dialog.getByRole('radio', { name: deFinance.register.card }))).toBeGreaterThanOrEqual(44)
+  await expect.poll(heightOf(dialog.getByRole('button', { name: deFinance.register.take }))).toBeGreaterThanOrEqual(44)
+  await expectNoPageScroll(page)
+  await testInfo.attach('aut-4731-checkout-dialog-de-390', { body: await page.screenshot(), contentType: 'image/png' })
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  expect(problems).toEqual([])
 })

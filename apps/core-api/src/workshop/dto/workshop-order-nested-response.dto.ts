@@ -269,6 +269,9 @@ export class WorkshopTaskLineItemResponseDto {
   })
   lineDiscountPercent?: number;
 
+  @ApiPropertyOptional({ type: Number })
+  lineDiscountAmount?: number;
+
   @ApiProperty({ enum: PriceSource, enumName: 'PriceSource', required: false })
   priceSource?: PriceSource;
 
@@ -438,6 +441,14 @@ export class WorkshopTaskResponseDto {
   @ApiProperty({ enum: WorkshopTaskStatus })
   status!: WorkshopTaskStatus;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    description: 'When the task got its current status.',
+  })
+  status_changed_at?: string;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   mechanic_notes?: string | null;
 
@@ -446,6 +457,15 @@ export class WorkshopTaskResponseDto {
 
   @ApiProperty()
   done!: boolean;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'AUT-4739: own mechanic of the task; null = the mechanic of the order.',
+  })
+  mechanic_id?: string | null;
 
   @ApiProperty({ enum: CostBearer, required: false })
   cost_bearer?: CostBearer;

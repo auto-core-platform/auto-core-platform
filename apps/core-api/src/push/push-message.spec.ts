@@ -21,7 +21,7 @@ const base: PushMessageInput = {
 describe('push message', () => {
   it('says approved or declined in the language of the recipient', () => {
     expect(buildPushMessage(base)).toMatchObject({
-      title: 'Kostenvoranschlag freigegeben',
+      title: 'Kostenvoranschlag beauftragt',
       body: 'Auftrag WO-2026-0007',
     });
     expect(

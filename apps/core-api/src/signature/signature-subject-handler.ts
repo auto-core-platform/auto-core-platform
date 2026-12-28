@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type {
   Prisma,
   SignatureRequest,
+  SignatureRequestChannel,
   SignatureRequestKind,
 } from '@prisma/client';
 import type { SignatureFolderInput } from './signature-provider.port.js';
@@ -56,6 +57,18 @@ export type SignatureRefreshDecision =
 export interface SignatureSubjectHandler {
   readonly kind: SignatureRequestKind;
   buildDocument(request: SignatureRequest): Promise<SignatureDocumentBuild>;
+  /**
+   * Optional veto of a new request, in the transaction that would create it (first send, resend, retry). Throw to
+   * refuse; the whole transaction rolls back.
+   */
+  assertMayCreate?(
+    tx: Prisma.TransactionClient,
+    input: {
+      tenantId: string;
+      workshopEstimateVersionId?: string;
+      channel: SignatureRequestChannel;
+    },
+  ): Promise<void>;
   /**
    * Runs in the core's transaction before the request leaves its open status, so a handler can refuse to apply.
    * Returning nothing means `APPLIED`.

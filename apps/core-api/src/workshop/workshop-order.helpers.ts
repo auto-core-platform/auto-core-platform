@@ -6,6 +6,7 @@ import {
   InvoiceStatus,
   LegalEntityCountry,
   PartsReservationStatus,
+  DiscountType,
   Prisma,
   WorkshopLineItemType,
   WorkshopOrderPurpose,
@@ -35,6 +36,7 @@ import {
   workshopOrderAlreadyInvoiced,
 } from '../common/errors/invoice-state-errors.js';
 import { linePriceResponseFields } from './workshop-line-pricing.js';
+import { discountedLineNet } from '../invoices/line-net.js';
 
 export type WorkshopOrderWithTasks = Prisma.WorkshopOrderGetPayload<{
   include: {
@@ -270,15 +272,22 @@ type LineWithCatalogItem = {
  */
 function belowCostField(
   line: LineWithCatalogItem & {
+    quantity: Prisma.Decimal | number;
     unit_price: Prisma.Decimal | number;
     cost_price_est?: Prisma.Decimal | null;
+    line_discount_type?: DiscountType | null;
     line_discount_value?: Prisma.Decimal | number | null;
   },
 ) {
   const cost = line.catalog_item?.cost_price ?? line.cost_price_est;
   const price = new Prisma.Decimal(line.unit_price);
-  // The line discount (percent, AUT-4354) counts: what is billed is compared with the cost.
-  const net = price.mul(100 - Number(line.line_discount_value ?? 0)).div(100);
+  // The line discount (AUT-4354, AUT-3889) counts: what is billed per unit is compared with the cost.
+  const quantity = new Prisma.Decimal(line.quantity);
+  const discounted = discountedLineNet({
+    ...line,
+    line_discount_type: line.line_discount_type ?? DiscountType.PERCENTAGE,
+  });
+  const net = quantity.gt(0) ? discounted.div(quantity) : price;
   return cost != null && price.gt(0) && net.lt(cost) ? { belowCost: true } : {};
 }
 
@@ -372,7 +381,14 @@ function withoutPurchasePrice<L extends object>(line: L): L {
 }
 
 export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
-  const { loaner_bookings, online_booking_request, site, ...rest } = order;
+  const {
+    loaner_bookings,
+    online_booking_request,
+    site,
+    // The raw snapshot repeats storage internals and old contact data; only the offer leaves the server.
+    intake_snapshot,
+    ...rest
+  } = order;
   return {
     // Storage internals of the payer approval PDF stay on the server; the name is enough to offer it.
     ...omitColumn(
@@ -382,6 +398,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
       ),
       'payer_approval_recorded_at',
     ),
+    intakeUndoOffered: Boolean(intake_snapshot),
     ...orderTaxRateFields(site),
     ...orderCoreLineFields({ ...order, site }),
     onlineBookingRequest: online_booking_request

@@ -168,7 +168,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await openAndCompleteLastTask(page)
 
     const dialog = page.getByRole('alertdialog')
-    await expect(dialog.getByTestId('finish-order-open-items')).toContainText('KVA KV-2026-0004 nicht freigegeben.')
+    await expect(dialog.getByTestId('finish-order-open-items')).toContainText('KVA KV-2026-0004 nicht beauftragt.')
     await expect(dialog.getByRole('textbox', { name: /Grund/ })).toBeFocused()
     await expect(dialog.getByRole('button', { name: 'Fertigmelden' })).toBeDisabled()
     await expect(dialog.getByTestId('disabled-reason')).toHaveText('Grund erforderlich')
@@ -213,7 +213,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     expect(bodies).toHaveLength(0)
   })
 
-  test('the finish dialog shows the reason in English too', async ({ page }) => {
+  test('the finish dialog shows the reason in English too', async ({ page }, testInfo) => {
     await page.addInitScript(
       ([key]) => window.localStorage.setItem(key, 'en'),
       [UI_LANGUAGE_STORAGE_KEY],
@@ -225,13 +225,14 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await page.getByRole('checkbox', { name: /Ölwechsel/ }).click()
 
     const dialog = page.getByRole('alertdialog')
-    await expect(dialog.getByTestId('finish-order-open-items')).toContainText('Estimate KV-2026-0004 not approved.')
+    await expect(dialog.getByTestId('finish-order-open-items')).toContainText('Estimate KV-2026-0004 not ordered.')
     await expect(dialog.getByRole('textbox', { name: /Reason/ })).toBeFocused()
     await expect(dialog.getByTestId('disabled-reason')).toHaveText('Reason required')
     await expect(dialog.getByRole('button', { name: 'Mark finished' })).toBeDisabled()
+    await testInfo.attach('finish-dialog-not-ordered-en-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('the server refusal stays a backstop: an unknown estimate opens the shared warning once', async ({ page }) => {
+  test('the server refusal stays a backstop: an unknown estimate opens the shared warning once', async ({ page }, testInfo) => {
     await mockOrder(page, 'IN_PROGRESS', 'DRAFT', false)
     const bodies = await mockTaskPatch(page)
 
@@ -239,8 +240,9 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Fertigmelden' }).click()
 
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByRole('heading', { name: 'KVA KV-2026-0004 nicht freigegeben' })).toBeVisible()
+    await expect(dialog.getByRole('heading', { name: 'KVA KV-2026-0004 nicht beauftragt' })).toBeVisible()
     expect(bodies).toHaveLength(1)
+    await testInfo.attach('estimate-gate-server-refusal-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('the warning of the invoice draft shows the status and no "Freigabe erfassen" for a draft', async ({ page }, testInfo) => {
@@ -249,7 +251,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await openInvoiceDraftWarning(page)
 
     const dialog = page.getByRole('dialog')
-    await expect(dialog.getByRole('heading', { name: 'KVA KV-2026-0004 nicht freigegeben' })).toBeVisible()
+    await expect(dialog.getByRole('heading', { name: 'KVA KV-2026-0004 nicht beauftragt' })).toBeVisible()
     await expect(dialog.getByTestId('estimate-gate-status')).toHaveText('Entwurf – noch nicht gesendet')
     await expect(dialog.getByRole('button', { name: 'Freigabe erfassen' })).toHaveCount(0)
     await testInfo.attach('aut-2023-estimate-gate-dialog-de-desktop', {
@@ -258,7 +260,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     })
   })
 
-  test('a sent estimate offers "Freigabe erfassen", which opens "Bestätigung erfassen"', async ({ page }, testInfo) => {
+  test('a sent estimate offers "Freigabe erfassen", which opens "Entscheidung des Kunden erfassen"', async ({ page }, testInfo) => {
     await mockOrder(page, 'COMPLETED', 'SENT')
     await mockDraftInvoice(page)
     await openInvoiceDraftWarning(page)
@@ -271,7 +273,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     })
     await dialog.getByRole('button', { name: 'Freigabe erfassen' }).click()
 
-    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Bestätigung erfassen' })).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Entscheidung des Kunden erfassen' })).toBeVisible()
     await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Entscheidung' })).toBeFocused()
     await testInfo.attach('aut-2533-record-decision-focus-de-desktop', {
       body: await page.screenshot(),
@@ -286,7 +288,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
     await openInvoiceDraftWarning(page)
     await page.getByRole('dialog').getByRole('button', { name: 'Freigabe erfassen' }).click()
 
-    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Bestätigung erfassen' })).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Entscheidung des Kunden erfassen' })).toBeVisible()
     await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Entscheidung' })).toBeFocused()
     await testInfo.attach('aut-2533-record-decision-focus-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -300,7 +302,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
       await page.getByRole('dialog').getByRole('button', { name: 'Freigabe erfassen' }).click()
 
       const dialog = page.getByRole('dialog')
-      await expect(dialog.getByRole('heading', { name: /Bestätigung erfassen · Version \d+ · / })).toBeVisible()
+      await expect(dialog.getByRole('heading', { name: /Entscheidung des Kunden erfassen · Version \d+ · / })).toBeVisible()
       await expect(dialog.getByText('Der Kunde hat dem Kostenvoranschlag')).toHaveCount(0)
       await expect(dialog.getByText('Muss dem Gesamtbetrag der Version entsprechen.')).toHaveCount(0)
       await expect(dialog.getByText('Leer lassen, wenn die Entscheidung gerade eben gefallen ist.')).toHaveCount(0)

@@ -15,6 +15,7 @@ import {
   ShieldQuestion,
   ShoppingCart,
   Trash2,
+  Undo2,
   CircleStop, XCircle,
 } from 'lucide-react'
 
@@ -42,6 +43,8 @@ export type WorkOrderNoticeTarget = { id: string; label: string }
 export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoice'> & {
   /** Order purpose; stock preparation cannot be cancelled. Unknown in the palette. */
   purpose?: string | null
+  /** AUT-3915: the order came from an accepted appointment that can be put back. */
+  intakeUndoOffered?: boolean
   tasks?: (Pick<WorkshopTask, 'id' | 'title'> & Partial<Pick<WorkshopTask, 'status'>>)[] | null
   /** Status of the linked invoice once the page loaded it. Unknown (undefined) in the palette. */
   invoiceStatus?: string | null
@@ -59,6 +62,7 @@ export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoi
 export type WorkOrderDetailPageHandlers = {
   toggleCheckout?: () => void
   requestCancel?: () => void
+  requestIntakeUndo?: () => void
   requestAbort?: () => void
   createDraftInvoice?: () => void
   requestSupplementaryBilling?: () => void
@@ -184,6 +188,19 @@ function cancelAction(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition
     isAllowed: (access) => canUpdateWorkshopOrder(access) && canManageWorkshopTasks(access),
     isEnabled: canCancelWorkOrder,
     run: pageOrLink(ENTITY_ACTION_IDS.workOrderCancel, (page) => page.requestCancel),
+  }
+}
+
+/** AUT-3915: one click back to the appointment, as long as nothing was started; the server re-checks. */
+function intakeUndoAction(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderIntakeUndo,
+    kind: 'run',
+    label: t('intakeUndo.action'),
+    icon: Undo2,
+    isAllowed: (access) => canUpdateWorkshopOrder(access) && canManageWorkshopTasks(access),
+    isEnabled: (record) => record.intakeUndoOffered === true && record.status === 'INTAKE',
+    run: pageOrLink(ENTITY_ACTION_IDS.workOrderIntakeUndo, (page) => page.requestIntakeUndo),
   }
 }
 
@@ -436,6 +453,7 @@ export function createWorkOrderDetailActions(
     ...checkoutActions(t),
     ...taskActions(t),
     cancelAction(t),
+    intakeUndoAction(t),
     abortAction(t),
     createWorkOrderAddNoticeTaskAction(t),
     createWorkOrderCreateWarrantyClaimAction(t),

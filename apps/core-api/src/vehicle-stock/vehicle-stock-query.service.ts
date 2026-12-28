@@ -19,6 +19,7 @@ import {
   VehicleSaleStatus,
   VehicleStockStatus,
 } from '@prisma/client';
+import { omitIntakeSnapshot } from '../common/omit-intake-snapshot.js';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -921,6 +922,7 @@ export class VehicleStockQueryService {
       })),
       // Only the current stock cycle counts, as at sale finalize (AUT-2946).
       cost_basis: costBasisOfCurrentCycle(vehicle.ledger_entries),
+      workshop_orders: vehicle.workshop_orders?.map(omitIntakeSnapshot),
       sold_sale: await findSoldSale(this.prisma, { tenantId, siteId, vehicle }),
     };
   }

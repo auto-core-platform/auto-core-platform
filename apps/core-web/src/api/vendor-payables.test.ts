@@ -6,7 +6,7 @@ vi.mock('./client', () => ({ fetchWithAuth: vi.fn() }))
 
 describe('vendor payables query keys (AUT-1841)', () => {
   it('sit under the purchase-bill prefix so every bill mutation refetches them, but not the vendor detail', () => {
-    const page = { page: 1, pageSize: 10, openOnly: false }
+    const page = { page: 1, pageSize: 10, openOnly: false, search: '', from: '', to: '' }
     for (const key of [vendorKeys.payables('v-1'), vendorKeys.invoices('v-1', page), vendorKeys.payablesByVendor()]) {
       expect(key.slice(0, purchaseInvoiceKeys.all.length)).toEqual(purchaseInvoiceKeys.all)
     }

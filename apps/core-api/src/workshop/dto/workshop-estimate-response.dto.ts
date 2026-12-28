@@ -4,6 +4,7 @@ import {
   EstimateApprovalChannel,
   EstimateApprovalDecision,
   EstimateCustomerReaction,
+  EstimateDeclineReason,
   EstimateNotificationChannel,
   WorkshopEstimateStatus,
   WorkshopLineItemType,
@@ -70,7 +71,7 @@ export class WorkshopEstimateOverrunWarningDto {
   requires_customer_notice!: boolean;
 }
 
-/** A decision on a version, without IP address, user agent or typed name (AUT-355). */
+/** A decision on a version, without IP address or user agent (AUT-355). */
 export class WorkshopEstimateApprovalDto {
   @ApiProperty()
   id!: string;
@@ -104,6 +105,86 @@ export class WorkshopEstimateApprovalDto {
       'The user who recorded an advisor decision. Null for a customer link decision.',
   })
   recorded_by_user_id!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Name of the user who recorded an advisor decision (AUT-3895).',
+  })
+  recorded_by_name!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    description:
+      'When the decision was stored. Differs from decided_at when it was entered later.',
+  })
+  recorded_at!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Name the customer entered on the link, the signature or at the counter.',
+  })
+  customer_name!: string | null;
+
+  @ApiProperty({
+    description:
+      'Agreed by phone or in person on a version that was never sent (AUT-4737).',
+  })
+  without_send!: boolean;
+
+  @ApiProperty({
+    enum: EstimateDeclineReason,
+    enumName: 'EstimateDeclineReason',
+    nullable: true,
+    description: 'Why the customer declined on the link, if they said so.',
+  })
+  decline_reason!: EstimateDeclineReason | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  decline_comment!: string | null;
+}
+
+/** A question the customer asked on the approval link; its text is also the advisor's task (AUT-3887). */
+export class WorkshopEstimateCustomerQuestionDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  text!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  asked_at!: string;
+}
+
+/** A decision that staff withdrew (AUT-3892). It stays in the history of the version. */
+export class WorkshopEstimateRevokedApprovalDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: EstimateApprovalChannel })
+  channel!: EstimateApprovalChannel;
+
+  @ApiProperty({ enum: EstimateApprovalDecision })
+  decision!: EstimateApprovalDecision;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  decided_at!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  revoked_at!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  revoked_by_name!: string | null;
+
+  @ApiProperty()
+  revoke_reason!: string;
+
+  @ApiProperty()
+  revoked_by_customer!: boolean;
 }
 
 export class WorkshopEstimateSentChangeDto {
@@ -173,6 +254,14 @@ export class WorkshopEstimateVersionSummaryDto {
   @ApiProperty({ type: WorkshopEstimateApprovalDto, nullable: true })
   approval!: WorkshopEstimateApprovalDto | null;
 
+  @ApiProperty({ type: [WorkshopEstimateCustomerQuestionDto] })
+  customer_questions!: WorkshopEstimateCustomerQuestionDto[];
+
+  @ApiProperty({
+    type: [WorkshopEstimateRevokedApprovalDto],
+    description: 'Withdrawn decisions, newest first.',
+  })
+  revoked_approvals!: WorkshopEstimateRevokedApprovalDto[];
   /** AUT-3878: only on the sent version waiting for the customer, when the order no longer matches it. */
   @ApiPropertyOptional({ type: WorkshopEstimateSentChangeDto, nullable: true })
   changed_since_send?: WorkshopEstimateSentChangeDto | null;
@@ -205,6 +294,18 @@ export class WorkshopEstimateResponseDto {
       'False until CUSTOMER_ESTIMATE_SEND_ENABLED is on (legal copy approval pending). Sending is refused with 503 while false.',
   })
   send_enabled!: boolean;
+
+  @ApiProperty({
+    description:
+      'The send dialog must ask whether the customer was in the shop: private recipient, car never in the shop, not answered yet (AUT-3885).',
+  })
+  intake_question_required!: boolean;
+
+  @ApiProperty({
+    description:
+      'AUT-3885: a private customer who was never in the shop, so no signing link may be created.',
+  })
+  remote_link_blocked!: boolean;
 
   @ApiProperty({ type: String })
   overrun_threshold_pct!: string;

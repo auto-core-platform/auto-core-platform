@@ -19,7 +19,7 @@ function searchTerms(search: string): string[] {
 }
 
 /** Midnight UTC of `20.12.2026`, `20.12.26` or `2026-12-20`; null for anything else and for 31.02. */
-function parseSearchDay(term: string): Date | null {
+export function parseSearchDay(term: string): Date | null {
   const german = GERMAN_DAY.exec(term);
   const iso = ISO_DAY.exec(term);
   if (!german && !iso) return null;

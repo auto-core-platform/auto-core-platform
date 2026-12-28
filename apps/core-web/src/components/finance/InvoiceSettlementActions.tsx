@@ -68,7 +68,11 @@ function AmountField({ form }: { form: ReturnType<typeof useRecordSettlementForm
   )
 }
 
-function ExternalReceiptFields({ form }: { form: ReturnType<typeof useRecordSettlementForm> }) {
+export function ExternalReceiptFields({
+  form,
+}: {
+  form: Pick<ReturnType<typeof useRecordSettlementForm>, 'receipt' | 'submit'>
+}) {
   const { t } = useTranslation('finance')
   const { receipt } = form
   const { number: numberId, date: dateId } = receipt.ids

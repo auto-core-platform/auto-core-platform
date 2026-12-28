@@ -416,7 +416,11 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     // Only one vendor carries the part, so it is preselected.
     await expect(dialog.getByRole('combobox', { name: 'Lieferant' })).toContainText('Teile Nord')
     await expect(dialog.getByText('2 Stk.')).toBeVisible()
-    await expect(dialog.getByRole('textbox', { name: 'EK netto je Einheit: Wischerblatt' })).toHaveValue('8,50')
+    // The customer sees the screen: purchase prices show only on request (AUT-4741).
+    const unitCost = dialog.getByRole('textbox', { name: 'EK netto je Einheit: Wischerblatt' })
+    await expect(unitCost).toHaveCount(0)
+    await dialog.getByRole('button', { name: 'Einkaufspreise anzeigen' }).click()
+    await expect(unitCost).toHaveValue('8,50')
     await expectNoPageScroll(page)
     await testInfo.attach('counter-order-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 

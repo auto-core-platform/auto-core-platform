@@ -205,6 +205,16 @@ describe('add deduction registry action (AUT-4378)', () => {
   })
 })
 
+describe('take back intake registry action (AUT-3915)', () => {
+  it.each<[string, Partial<WorkOrderDetailRecord>, boolean]>([
+    ['an accepted appointment', { status: 'INTAKE', intakeUndoOffered: true }, true],
+    ['a walk-in order', { status: 'INTAKE', intakeUndoOffered: false }, false],
+    ['a started order', { status: 'IN_PROGRESS', intakeUndoOffered: true }, false],
+  ])('offers it for %s accordingly', (_case, state, offered) => {
+    expect(visibleIds('SALES', order(state)).includes(ENTITY_ACTION_IDS.workOrderIntakeUndo)).toBe(offered)
+  })
+})
+
 describe('work order cancel action (AUT-2499)', () => {
   const cancel = ENTITY_ACTION_IDS.workOrderCancel
 

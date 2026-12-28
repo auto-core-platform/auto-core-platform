@@ -11,6 +11,7 @@ export type SalesOrderMainActionKind =
   | 'createInvoice'
   | 'openInvoiceDraft'
   | 'recordPayment'
+  | 'checkout'
 
 /**
  * Open amount of the issued invoice. `none`: there is no such invoice; `unknown`: it is loading or the member may not see
@@ -34,7 +35,7 @@ export interface SalesOrderMainAction {
   /** The only filled button of the page; none when there is nothing to do here. */
   main: SalesOrderMainActionKind | null
   /** The quiet button next to it. */
-  beside: 'advance' | 'partialInvoice' | null
+  beside: 'advance' | 'partialInvoice' | 'checkout' | null
   /** Said next to the action, or instead of it. */
   reason: SalesOrderMainActionReason | null
 }
@@ -113,6 +114,24 @@ export function salesOrderMainAction(situation: SalesOrderSituation): SalesOrder
   if (invoiceStatus === 'DRAFT') return may.invoice ? action('openInvoiceDraft') : action(null, 'draftElsewhere')
   if (invoiceStatus !== null || status === 'INVOICED') return invoicedAction(situation)
   return openOrderAction(situation)
+}
+
+/** Steps that "Kassieren" does as well, together with the payment. */
+const BEFORE_PAYMENT: ReadonlyArray<SalesOrderMainActionKind | null> = ['createInvoice', 'openInvoiceDraft', 'recordPayment']
+
+/**
+ * "Kassieren" (AUT-4731) is the main action for a walk-in customer and the quiet button for everyone else. While it
+ * cannot run it never takes the place of a step that can.
+ */
+export function withCheckout(
+  next: SalesOrderMainAction,
+  { loading, offered, walkIn, reason }: { loading: boolean; offered: boolean; walkIn: boolean; reason: string | null },
+): SalesOrderMainAction {
+  if (!BEFORE_PAYMENT.includes(next.main)) return next
+  // Not decided yet, so the button does not change under the hand.
+  if (loading && walkIn) return action(null)
+  if (!offered) return next
+  return walkIn && !reason ? action('checkout') : { ...next, beside: 'checkout' }
 }
 
 export interface AmountDue {

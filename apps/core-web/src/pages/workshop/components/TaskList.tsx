@@ -21,6 +21,7 @@ import { formatCurrency } from '@/lib/utils'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { CoreLineSettingsContext, LineTaxRatesContext, TaskCoreLinesContext } from '@/components/workshop/line-tax-rates-context'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
+import { OrderDiscountAllLines } from './OrderDiscountAllLines'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
 import { TaskLineItemsFooter } from '@/components/workshop/TaskLineItemsFooter'
@@ -28,6 +29,8 @@ import { TaskLaborEntries } from '@/components/workshop/TaskLaborEntries'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
 import { TaskRecallPayerNote } from '@/components/workshop/TaskRecallPayerNote'
 import { TaskCostBearerPaletteActions } from '@/components/workshop/TaskCostBearerPaletteActions'
+import { TaskMechanicControl } from '@/components/workshop/TaskMechanicControl'
+import { TaskMechanicPaletteActions } from '@/components/workshop/TaskMechanicPaletteActions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
   sanitizeActionIdSegment,
@@ -145,6 +148,7 @@ export function TaskList({
         tasks={sections.tasks}
         readOnly={sections.isLocked}
       />
+      <TaskMechanicPaletteActions order={sections.order} tasks={sections.tasks} />
       <ReportedIssueCard
         order={sections.order}
         isLocked={sections.isLocked}
@@ -152,6 +156,12 @@ export function TaskList({
         onSavePriority={onSavePriority}
       />
       {estimate}
+      {!sections.isLocked && (
+        <OrderDiscountAllLines
+          tasks={sections.tasks.map((task) => ({ id: task.id, costBearer: task.cost_bearer, lines: toTaskLineItems(task) }))}
+          onTaskLineItemsChange={onTaskLineItemsChange}
+        />
+      )}
       <LineTaxRatesContext.Provider value={sections.order.allowedTaxRates}>
         <CoreLineSettingsContext.Provider value={sections.order.coreLineSettings}>
           <RepairTasksCard {...sections} actions={actions} />
@@ -210,14 +220,20 @@ function RepairTasksCard({
       header: t('taskList.columns.task'),
       mobileArea: 'title',
       cell: (task, state) => (
-        <TaskTitleCell
-          task={task}
-          isLocked={isLocked}
-          expanded={state.expanded}
-          detailId={state.detailId}
-          onToggleExpanded={state.toggle}
-          onToggleTask={actions.onToggleTask}
-        />
+        <div className='min-w-0'>
+          <TaskTitleCell
+            task={task}
+            isLocked={isLocked}
+            expanded={state.expanded}
+            detailId={state.detailId}
+            onToggleExpanded={state.toggle}
+            onToggleTask={actions.onToggleTask}
+          />
+          {/* A small indent only: on a phone the full width is needed for the name. */}
+          <div className='pl-3 sm:pl-6'>
+            <TaskMechanicControl order={order} task={task} />
+          </div>
+        </div>
       ),
     },
     {
@@ -677,6 +693,7 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
     catalogItemId: item.catalogItemId ?? null,
     costBearer: item.costBearer,
     lineDiscountPercent: item.lineDiscountPercent,
+    lineDiscountAmount: item.lineDiscountAmount,
     standardFeeId: item.standardFeeId,
     standardFeeAuto: item.standardFeeAuto,
     deductionReason: item.deductionReason,

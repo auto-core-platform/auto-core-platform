@@ -21,6 +21,7 @@ import type { SalesOrderMainAction } from './sales-order-main-action'
 import { salesOrderDisplayStatus } from './sales-quote'
 import { menuEntry, SalesOrderMoreMenu } from './SalesOrderMoreMenu'
 import { SalesOrderPrintMenu } from './SalesOrderPrintMenu'
+import type { SalesOrderCheckoutStep } from './use-sales-order-checkout'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 import { useSalesOrderCancel } from './useSalesOrderCancel'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
@@ -67,13 +68,14 @@ type Props = {
   order: SalesOrder
   /** What the bar at the end of the page offers already. */
   next: SalesOrderMainAction
+  checkout: SalesOrderCheckoutStep
   onCreateInvoice: (order: SalesOrder) => void
   onCreatePartialInvoice: (order: SalesOrder) => void
   pending: boolean
 }
 
 /** Header of an order: print, and in "⋯" everything that is neither the main action of the page nor a status. */
-export function SalesOrderHeaderActions({ order, next, onCreateInvoice, onCreatePartialInvoice, pending }: Props) {
+export function SalesOrderHeaderActions({ order, next, checkout, onCreateInvoice, onCreatePartialInvoice, pending }: Props) {
   const { t } = useTranslation('sales')
   const navigate = useNavigate()
   const access = useAccess()
@@ -93,6 +95,9 @@ export function SalesOrderHeaderActions({ order, next, onCreateInvoice, onCreate
           // The bar has no room for the second button on a phone.
           ...(next.beside === 'partialInvoice'
             ? menuEntry(createSalesOrderPartialInvoiceAction(t), order, { navigate, onCreatePartialInvoice }, access, { disabled: pending })
+            : []),
+          ...(next.beside === 'checkout'
+            ? menuEntry(checkout.action, checkout.record, checkout.context, access, { disabled: pending || checkout.reason !== null })
             : []),
           ...menuEntry(
             createSalesOrderReleasePicksAction(t),

@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SalesOrder } from '@/api/types'
 import { accessForRole } from '@/access/test-access'
+import { createSalesOrderCheckoutAction } from '@/features/actions/sales-order-row-actions'
+import { i18n } from '@/lib/i18n'
 import { deSales } from '@/test/de-sales'
 import { summarizeTax } from './sales-order-tax'
 import { registerOrderFlush } from './sales-order-edit-flush'
@@ -31,6 +33,7 @@ const barActions = (overrides: Partial<SalesOrderBarActions>): SalesOrderBarActi
   supply: { kind: 'available' },
   outstanding: 'none',
   preparedOrderId: null,
+  checkout: { action: createSalesOrderCheckoutAction(i18n.getFixedT('de', 'sales')), record: { id: 'so-1' }, context: { run: vi.fn() }, reason: null },
   openDownPaymentId: null,
   pending: false,
   confirming: false,

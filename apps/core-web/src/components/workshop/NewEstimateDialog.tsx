@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { EstimateCustomerPicker } from '@/components/workshop/EstimateCustomerPicker'
-import { NewEstimateVehicleSelect } from '@/components/workshop/NewEstimateVehicleSelect'
+import { EstimateTargetFields } from '@/components/workshop/EstimateTargetFields'
 import { useNewEstimateForm } from '@/components/workshop/use-new-estimate-form'
 import { useNewEstimateTarget } from '@/components/workshop/use-new-estimate-target'
 import { useSubmitNewEstimate } from '@/components/workshop/use-submit-new-estimate'
@@ -41,29 +40,15 @@ function NewEstimateDialogBody({ onOpenChange, prefill }: Omit<NewEstimateDialog
         <DialogTitle>{t('estimateQuote.title')}</DialogTitle>
       </DialogHeader>
       <div className="space-y-4">
-        <div className="space-y-1.5">
-          <Label>{t('estimateQuote.customer')}</Label>
-          <EstimateCustomerPicker
-            customerId={form.customerId}
-            customerName={form.customerName}
-            emptyLabel={t('estimateQuote.customerPick')}
-            onChange={form.pickCustomer}
-          />
-        </div>
-        <NewEstimateVehicleSelect
-          customerId={form.customerId}
-          vehicles={form.vehicles}
-          value={form.vehicleId}
-          onChange={form.pickVehicle}
-        />
+        <EstimateTargetFields form={form} />
         <VehicleHolderHint customerId={form.customerId} vehicleId={form.vehicleId} />
-        <div className="flex min-h-11 items-center gap-2 sm:min-h-0">
+        <div className="flex items-center gap-2">
           <Checkbox
             id="estimate-requested-by-customer"
             checked={requested}
             onCheckedChange={(checked) => setRequested(checked === true)}
           />
-          <Label htmlFor="estimate-requested-by-customer">{t('estimateQuote.requestedByCustomer')}</Label>
+          <Label htmlFor="estimate-requested-by-customer" className="flex min-h-11 flex-1 items-center">{t('estimateQuote.requestedByCustomer')}</Label>
         </div>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {target.hint}

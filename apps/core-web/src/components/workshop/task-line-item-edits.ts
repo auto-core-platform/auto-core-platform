@@ -9,6 +9,7 @@ interface EditableLineItem {
   qty: number;
   unitPrice: number;
   lineDiscountPercent?: number;
+  lineDiscountAmount?: number;
   partExecutionStatus?: string | null;
   standardTimeSource?: string | null;
   standardFeeId?: string | null;
@@ -57,6 +58,9 @@ function hasSameTerms(a: EditableLineItem, b: EditableLineItem, taskCostBearer: 
   return (
     roundMoney(a.unitPrice) === roundMoney(b.unitPrice) &&
     (a.lineDiscountPercent ?? 0) === (b.lineDiscountPercent ?? 0) &&
+    // A EUR discount belongs to one line: merging would double the quantity but not the discount.
+    !a.lineDiscountAmount &&
+    !b.lineDiscountAmount &&
     (a.costBearer ?? taskCostBearer) === (b.costBearer ?? taskCostBearer)
   );
 }
@@ -79,14 +83,19 @@ function applyPatch<T extends object>(item: T, patch: Partial<T>): T {
 }
 
 /** Net of one task line after its own discount. */
-export function taskLineNet(line: { qty: number; unitPrice: number; lineDiscountPercent?: number | null }): number {
+export function taskLineNet(line: {
+  qty: number
+  unitPrice: number
+  lineDiscountPercent?: number | null
+  lineDiscountAmount?: number | null
+}): number {
   return lineNetBeforeGlobalDiscount({
     id: '',
     quantity: line.qty,
     unitPrice: line.unitPrice,
     taxRate: 0,
-    discountType: 'PERCENTAGE',
-    discountValue: line.lineDiscountPercent,
+    discountType: line.lineDiscountAmount ? 'FLAT_AMOUNT' : 'PERCENTAGE',
+    discountValue: line.lineDiscountAmount || line.lineDiscountPercent,
   })
 }
 

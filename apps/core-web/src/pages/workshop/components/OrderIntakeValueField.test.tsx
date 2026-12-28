@@ -152,4 +152,28 @@ describe('OrderIntakeHistory (AUT-3909)', () => {
     fireEvent.click(screen.getByRole('button', { name: copy.history.retry }))
     expect(refetch).toHaveBeenCalledTimes(1)
   })
+  it('AUT-3912: WHEN km were not readable THEN the order says they are missing and offers "Nachtragen"', async () => {
+    const mutateAsync = mockApi()
+    await edit('odometer', { ...base, odometer_unreadable: true, odometer: null }, '91.000')
+    expect(screen.getByTestId('order-intake-value-odometer')).toHaveTextContent(copy.missingOdometer)
+    expect(screen.getByTestId('order-intake-edit-odometer')).toHaveTextContent(copy.addLater)
+    save()
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'o1', odometer: 91000 }))
+  })
+
+  it('AUT-3912: WHEN fuel was not readable THEN the order says it is missing', () => {
+    mockApi()
+    render(<OrderIntakeValueField order={{ ...base, fuel_level_unreadable: true, fuel_level: null }} field="fuelLevel" canEdit />)
+    expect(screen.getByTestId('order-intake-value-fuelLevel')).toHaveTextContent(copy.missingFuel)
+  })
+
+  it('AUT-3912: WHEN 0 km is typed THEN it needs a confirmation', async () => {
+    const mutateAsync = mockApi()
+    await edit('odometer', base, '0')
+    save()
+    expect(await screen.findByRole('alert')).toHaveTextContent(deWorkshop.orderIntake.odometerZero)
+    expect(mutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: copy.saveAnyway }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'o1', odometer: 0, confirmLowerOdometer: true }))
+  })
 })

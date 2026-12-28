@@ -93,6 +93,7 @@ import { TyreStorageModule } from './tyre-storage/tyre-storage.module.js';
 import { TyreMeasurementModule } from './tyre-measurement/tyre-measurement.module.js';
 import { AgentPolicyModule } from './agent-policy/agent-policy.module.js';
 import { AgentProposalModule } from './agent-proposal/agent-proposal.module.js';
+import { FindingPhoneAnswerModule } from './finding-phone-answer/finding-phone-answer.module.js';
 import { WorkshopCommandModule } from './workshop-command/workshop-command.module.js';
 import { AgentSupervisionModule } from './agent-supervision/agent-supervision.module.js';
 import { McpModule } from './mcp/mcp.module.js';
@@ -102,6 +103,7 @@ import { DryRunModule } from './dry-run/dry-run.module.js';
 import { MarginRuleModule } from './margin-rule/margin-rule.module.js';
 import { SettlementModule } from './settlement/settlement.module.js';
 import { CashRegisterModule } from './cash-register/cash-register.module.js';
+import { SalesOrderCheckoutModule } from './sales/sales-order/sales-order-checkout.module.js';
 import { SearchModule } from './search/search.module.js';
 import { DashboardWidgetsModule } from './dashboard-widgets/dashboard-widgets.module.js';
 import { SavedViewsModule } from './saved-views/saved-views.module.js';
@@ -193,6 +195,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     MarginRuleModule,
     SettlementModule,
     CashRegisterModule,
+    SalesOrderCheckoutModule,
     SearchModule,
     SavedViewsModule,
     DashboardWidgetsModule,
@@ -200,6 +203,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     OnlineBookingModule,
     AgentPolicyModule,
     AgentProposalModule,
+    FindingPhoneAnswerModule,
     WorkshopCommandModule,
     AgentSupervisionModule,
     DecisionModule,

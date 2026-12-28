@@ -3,17 +3,19 @@ import type { TFunction } from 'i18next'
 import { createOrderBillToAction } from '../bill-to-actions'
 import { createBoardReassignAction } from '../workshop-board-actions'
 import { createBookingRequestActions } from '../booking-request-actions'
-import { createMechanicFindingAdoptAction, createMechanicFindingAnswerActions } from '../mechanic-finding-actions'
-import { createWorkOrderCreateAction } from '../page-control-actions'
+import { createMechanicFindingAdoptAction, createMechanicFindingAnswerActions, createMechanicFindingPhoneAction } from '../mechanic-finding-actions'
+import { createWorkOrderCreateAction, createWorkshopDiscountAllAction } from '../page-control-actions'
 import { createPayerApprovalActions } from '../payer-approval-actions'
 import { createPlannerNavActions } from '../planner-nav-actions'
 import { createCoreLinesAction } from '../core-line-actions'
 import { createTaskCostBearerAction } from '../task-cost-bearer-actions'
+import { createTaskMechanicAction } from '../task-mechanic-actions'
 import { createTaskPayerAction } from '../task-payer-actions'
 import { createTaskLaborCorrectAction } from '../task-labor-correct-actions'
 import { createWarrantyApprovalActions } from '../warranty-approval-actions'
 import { createWarrantyClaimActions } from '../warranty-claim-actions'
 import { createWorkOrderDetailActions } from '../work-order-detail-actions'
+import { createWorkOrderContactActions, createWorkOrderContactStepActions } from '../work-order-contact-actions'
 import { createWorkOrderCarAwayActions } from '../work-order-car-away-actions'
 import { createWorkOrderHandoverActions } from '../work-order-handover-actions'
 import { createWorkOrderMeasurementActions } from '../work-order-measurement-actions'
@@ -32,12 +34,14 @@ export const registeredWorkshopActions = () => [
   ...createBookingRequestActions(tWorkshop),
   createMechanicFindingAdoptAction('Adopt'),
   ...createMechanicFindingAnswerActions({ accept: 'Accept finding', reject: 'Reject finding' }),
+  createMechanicFindingPhoneAction('Answer by phone'),
   createOrderBillToAction(tWorkshop),
   createBoardReassignAction('Reassign orders', 'Reassign orders of a mechanic'),
   ...createPayerApprovalActions(tWorkshop),
   ...createPlannerNavActions(tWorkshop),
   createCoreLinesAction('Core / deposit'),
   createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
+  createTaskMechanicAction([], false, [], { action: 'Task mechanic', likeOrder: 'Like order' }),
   createTaskPayerAction([], false, undefined, { action: 'Change payer', reset: 'Use proposal' }),
   createTaskLaborCorrectAction([], { action: 'Correct task time', entry: () => '' }),
   ...createWarrantyApprovalActions(tWorkshop),
@@ -45,6 +49,8 @@ export const registeredWorkshopActions = () => [
   createWorkOrderCreateAction(tWorkshop),
   ...createWorkOrderDetailActions(tWorkshop),
   ...createWorkOrderHandoverActions(tWorkshop),
+  ...createWorkOrderContactActions(tWorkshop),
+  ...createWorkOrderContactStepActions(tWorkshop),
   ...createWorkOrderCarAwayActions(tWorkshop),
   ...createWorkOrderMeasurementActions(tWorkshop),
   ...createWorkOrderReadyEmailActions(tWorkshop),
@@ -54,4 +60,5 @@ export const registeredWorkshopActions = () => [
   ...Object.values(createWorkshopKpiExportActions(tReports)),
   ...createWorkshopOrderRowActions(tWorkshop),
   createWorkshopOrderUndoNotesAction(tWorkshop),
+  createWorkshopDiscountAllAction(tWorkshop),
 ]

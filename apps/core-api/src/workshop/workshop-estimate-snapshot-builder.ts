@@ -41,7 +41,7 @@ export type BuiltEstimateSnapshot = {
   logo: WorkshopEstimateSnapshot['branding']['logo'];
   order: OrderForEstimate;
   customer: NonNullable<OrderForEstimate['customer']>;
-  legalEntity: { id: string; name: string };
+  legalEntity: { id: string; name: string; phone: string | null };
   issuedAt: Date;
   validFrom: Date;
   validUntil: Date;
@@ -201,7 +201,11 @@ export async function buildEstimateSnapshotInTx(
     logo: branding.logo,
     order,
     customer: recipient,
-    legalEntity: { id: legalEntity.id, name: legalEntity.name },
+    legalEntity: {
+      id: legalEntity.id,
+      name: legalEntity.name,
+      phone: legalEntity.phone,
+    },
     issuedAt,
     validFrom,
     validUntil,

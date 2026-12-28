@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "workshop.order.intake-undo",
+      "owningHook": "useUndoIntake",
+      "sourceFile": "api/workshop-intake-undo.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Restoring the appointment checks started work, signatures and whether the bay is still free; the server decides."
+    },
+    {
       "operationId": "supplier-return.manage",
       "owningHook": "useReturnMutation",
       "sourceFile": "api/supplier-returns.ts",
@@ -1015,6 +1022,13 @@
       "sourceFile": "api/workshop/payer-approval.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The approval is a document of the payer with an uploaded PDF; the server checks the order status and the file."
+    },
+    {
+      "operationId": "workshop.finding.phone-approve",
+      "owningHook": "useApproveFindingByPhone",
+      "sourceFile": "api/workshop-finding-phone.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server freezes and approves the estimate version and refuses a changed total; the approval is evidence and queues a mail."
     },
     {
       "operationId": "workshop.order.supplementary-billing",
@@ -2678,6 +2692,20 @@
       "sourceFile": "api/document-branding.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server decides from the change log which footer values are outdated and writes the text every new document prints."
+    },
+    {
+      "operationId": "workshop.estimate.discard",
+      "owningHook": "useDiscardEstimate",
+      "sourceFile": "api/workshop-estimate-draft.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses a version that was sent meanwhile and may cancel the order; nothing may look discarded before it is."
+    },
+    {
+      "operationId": "workshop.estimate.copy",
+      "owningHook": "useCopyEstimate",
+      "sourceFile": "api/workshop-estimate-draft.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server creates the order, assigns the estimate number and sets the current prices."
     }
   ]
 }

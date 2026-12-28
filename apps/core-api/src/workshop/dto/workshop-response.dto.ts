@@ -188,6 +188,12 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty({ type: Number, nullable: true })
   fuel_level!: number | null;
 
+  @ApiProperty({ required: false })
+  odometer_unreadable?: boolean;
+
+  @ApiProperty({ required: false })
+  fuel_level_unreadable?: boolean;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   reported_issue?: string | null;
 
@@ -393,6 +399,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   payer_approval_document_name?: string | null;
+
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description:
+      'AUT-3915: the order came from an accepted appointment that can be put back.',
+  })
+  intakeUndoOffered?: boolean;
 
   @ApiProperty({ type: () => WorkshopVehicleSummaryDto })
   vehicle!: WorkshopVehicleSummaryDto;

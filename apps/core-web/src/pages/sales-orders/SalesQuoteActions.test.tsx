@@ -6,6 +6,8 @@ import { fetchSalesQuotePdf } from '@/api/sales-quotes'
 import { accessForRole } from '@/access/test-access'
 import type { SalesOrder } from '@/api/types'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import { createSalesOrderCheckoutAction } from '@/features/actions/sales-order-row-actions'
+import { i18n } from '@/lib/i18n'
 import { viennaToday } from '@/lib/remaining-days'
 import { deSales } from '@/test/de-sales'
 import { salesOrderMainAction } from './sales-order-main-action'
@@ -62,6 +64,7 @@ const renderActions = (order: SalesOrder, pending = false) => {
         totals={{ summary: summarizeTax([]), subtotal: 0, discount: 0 }}
         actions={{
           next, supply: { kind: 'available' }, outstanding: 'none', confirming: false, preparedOrderId: null, openDownPaymentId: null, pending,
+          checkout: { action: createSalesOrderCheckoutAction(i18n.getFixedT('de', 'sales')), record: order, context: { run: none }, reason: null },
           onCreateInvoice: none, onCreatePartialInvoice: none, onOrderParts: none, onConfirmAndOrder: none,
         }}
       />

@@ -20,6 +20,10 @@ import { wakeUpAfterCommit } from './workshop-estimate-email-queue.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
 import { assertOrderLineSumWithinCap } from './workshop-line-total-cap.js';
+import {
+  assertDiscountsWithinLines,
+  assertOneDiscountKind,
+} from './workshop-line-discount.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import {
   applyDerivedOrderStatusWithStockPrep,
@@ -233,6 +237,7 @@ export async function runWorkshopTaskLineItemReplacement(
     orderId,
     taskId,
   });
+  assertOneDiscountKind(dto.items);
   await validateLaborOperationIds(deps.prisma, tenantId, dto.items);
   await validateCatalogItemIds(deps.prisma, tenantId, dto.items);
   await assertLineTaxRatesAllowed(
@@ -265,6 +270,7 @@ export async function runWorkshopTaskLineItemReplacement(
             client,
           ),
       });
+      await assertDiscountsWithinLines(tx, tenantId, taskId);
       await syncStandardFees(tx, { tenantId, siteId, orderId });
     });
   } catch (error) {
@@ -272,6 +278,71 @@ export async function runWorkshopTaskLineItemReplacement(
   }
 
   return deps.orders.findOne(orderId);
+}
+
+export type NewTaskWithLines = {
+  title: string;
+  items: ReplaceWorkshopTaskLineItemsDto['items'];
+};
+
+/**
+ * AUT-3893: several new tasks with their lines in one transaction, so a refused line leaves neither a task nor a
+ * reservation behind. Returns the task ids in the order given.
+ */
+export async function runWorkshopTasksWithLinesCreate(
+  deps: WorkshopTaskServiceDeps,
+  orderId: string,
+  tasks: NewTaskWithLines[],
+): Promise<string[]> {
+  assertWorkshopTaskWriteRole(deps.tenantContext, 'Creating workshop tasks');
+  const { tenantId, siteId } = await resolveScopedContext(deps);
+  const allItems = tasks.flatMap((task) => task.items);
+  await validateLaborOperationIds(deps.prisma, tenantId, allItems);
+  await validateCatalogItemIds(deps.prisma, tenantId, allItems);
+  try {
+    return await deps.prisma.$transaction(
+      async (tx) => {
+        const taskIds: string[] = [];
+        for (const { title, items } of tasks) {
+          const { order, task, nextOrderStatus } = await executeTaskCreation({
+            tx,
+            tenantId,
+            siteId,
+            orderId,
+            dto: { title },
+          });
+          if (nextOrderStatus !== order.status) {
+            await applyDerivedOrderStatus(deps, {
+              tx,
+              tenantId,
+              siteId,
+              orderId,
+              nextOrderStatus,
+            });
+          }
+          const scope = { tx, tenantId, siteId, taskId: task.id };
+          await assertOrderLineSumWithinCap(tx, { ...scope, orderId, items });
+          await executeLineItemReplacement({
+            ...scope,
+            dto: { expectedLineItemsVersion: 0, items },
+            atp: deps.atp,
+            releaseReservation: (reservationId, options, client) =>
+              deps.partsReservations.releaseReservation(
+                reservationId,
+                options,
+                client,
+              ),
+          });
+          taskIds.push(task.id);
+        }
+        await syncStandardFees(tx, { tenantId, siteId, orderId });
+        return taskIds;
+      },
+      { timeout: 30_000 },
+    );
+  } catch (error) {
+    return handleTaskLineItemsError(error);
+  }
 }
 
 @Injectable()
@@ -353,6 +424,10 @@ export class WorkshopTaskService {
 
   updateTask(orderId: string, taskId: string, dto: UpdateWorkshopTaskDto) {
     return runWorkshopTaskUpdate(this.deps(), orderId, taskId, dto);
+  }
+
+  createTasksWithLines(orderId: string, tasks: NewTaskWithLines[]) {
+    return runWorkshopTasksWithLinesCreate(this.deps(), orderId, tasks);
   }
 
   deleteTask(orderId: string, taskId: string) {

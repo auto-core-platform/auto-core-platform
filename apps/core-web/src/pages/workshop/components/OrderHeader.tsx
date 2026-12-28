@@ -126,13 +126,14 @@ export interface OrderTopBarProps {
   /** Opens the cancel confirmation of the page (status menu). */
   onRequestCancel: () => void
   onRequestAbort: () => void
+  onRequestIntakeUndo: () => void
 }
 
 /**
  * Header of the work order: number and status, "Kunde · Fahrzeug · Kennzeichen", the order progress and only secondary
  * actions. The main action (check-in, then billing) sits in the footer. The breadcrumb trail comes from the page shell.
  */
-export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, checkInHref, onRequestCancel, onRequestAbort }: OrderTopBarProps) {
+export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, checkInHref, onRequestCancel, onRequestAbort, onRequestIntakeUndo }: OrderTopBarProps) {
   const { t } = useTranslation('workshop')
   const customerName = getCustomerName(order, t('orderHeader.dealerStock'))
   const plate = order.vehicle.plate || t('orderHeader.noPlate')
@@ -140,7 +141,7 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
   return (
     <DocumentHeader
       title={order.order_number ?? `#${order.id}`}
-      badge={<OrderStatusMenu order={order} checkInHref={checkInHref ?? null} onRequestCancel={onRequestCancel} onRequestAbort={onRequestAbort} />}
+      badge={<OrderStatusMenu order={order} checkInHref={checkInHref ?? null} onRequestCancel={onRequestCancel} onRequestAbort={onRequestAbort} onRequestIntakeUndo={onRequestIntakeUndo} />}
       subtitle={
         <>
           {joinLabelParts([customerName, getVehicleLabel(order)]) ? `${joinLabelParts([customerName, getVehicleLabel(order)])} · ` : null}

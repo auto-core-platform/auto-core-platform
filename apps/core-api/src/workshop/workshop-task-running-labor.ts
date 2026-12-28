@@ -30,8 +30,34 @@ export async function endRunningLaborForStatusChange(
   ) {
     return;
   }
+  await endOpenTaskLabor(tx, {
+    tenantId,
+    taskId,
+    endOpenLabor: params.endOpenLabor,
+  });
+}
+
+/**
+ * Open labor time on a task must be ended explicitly: without `endOpenLabor` this stops with 409 and names the
+ * mechanics, with it the entries are closed in the caller's transaction. `keepEmployeeId` may keep working.
+ */
+export async function endOpenTaskLabor(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string;
+    taskId: string;
+    endOpenLabor: boolean | undefined;
+    keepEmployeeId?: string | null;
+  },
+): Promise<void> {
+  const { tenantId, taskId, keepEmployeeId } = params;
   const open = await tx.laborEntry.findMany({
-    where: { tenant_id: tenantId, workshop_task_id: taskId, ended_at: null },
+    where: {
+      tenant_id: tenantId,
+      workshop_task_id: taskId,
+      ended_at: null,
+      ...(keepEmployeeId ? { employee_id: { not: keepEmployeeId } } : {}),
+    },
     select: { id: true, employee: { select: { name: true } } },
     orderBy: { started_at: 'asc' },
   });

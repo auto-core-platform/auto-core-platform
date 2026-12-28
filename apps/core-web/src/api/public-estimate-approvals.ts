@@ -72,6 +72,9 @@ export interface PublicEstimateView {
     gross: string
     /** AUT-4352: a labor line at a fixed price; its quantity is not hours. */
     is_fixed_price?: boolean
+    /** AUT-3889: the line's discount; the percent only for a percent discount. */
+    discount_percent?: string
+    discount_amount?: string
   }>
   totals: {
     total_net: string
@@ -91,7 +94,13 @@ export interface PublicEstimateView {
   tyre_report: PublicTyreReportView | null
   /** Null while the estimate can still be decided; otherwise the recorded answer of this link. */
   decision: PublicEstimateDecisionResult | null
+  /** False for a private customer who was never in the shop: no online order (AUT-3885). */
+  online_order_available: boolean
+  /** The workshop's phone, or null; without it the page shows no call button. */
+  workshop_phone?: string | null
 }
+
+export type PublicEstimateDeclineReason = NonNullable<PublicEstimateDecisionRequest['decline_reason']>
 
 type TyreWheelDto = components['schemas']['TyreWheelResponseDto']
 type TyreMeasurementDto = components['schemas']['TyreMeasurementResponseDto']
@@ -125,6 +134,8 @@ export interface PublicTyreReportView {
 export interface PublicEstimateDecisionResult {
   decision: 'APPROVED' | 'DECLINED'
   decided_at: string
+  /** Where the confirmation mail goes, or null when none was written. */
+  confirmation_email?: string | null
 }
 
 /** A failed public call. `status` is 0 when the request never reached the server. */
@@ -176,9 +187,9 @@ async function send(url: RequestInfo | URL, init: RequestInit): Promise<Response
   return response
 }
 
-async function request<T>(token: string, init: RequestInit): Promise<T> {
-  const response = await send(approvalUrl(token), init)
-  return (await response.json()) as T
+async function request<T>(token: string, init: RequestInit, path = ''): Promise<T> {
+  const response = await send(`${String(approvalUrl(token))}${path}`, init)
+  return (response.status === 204 ? undefined : await response.json()) as T
 }
 
 /** The archived PDF of a decided estimate. */
@@ -190,6 +201,19 @@ export async function fetchPublicEstimatePdf(token: string): Promise<Blob> {
 
 export function fetchPublicEstimate(token: string, signal?: AbortSignal): Promise<PublicEstimateView> {
   return request<PublicEstimateView>(token, { method: 'GET', headers: { Accept: 'application/json' }, signal })
+}
+
+/** Works for expired and used links too, so the error page can still offer a call. */
+export function fetchPublicEstimateContact(token: string, signal?: AbortSignal): Promise<{ phone: string | null }> {
+  return request(token, { method: 'GET', headers: { Accept: 'application/json' }, signal }, '/contact')
+}
+
+export function askPublicEstimateQuestion(token: string, question: string): Promise<void> {
+  return request(
+    token,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) },
+    '/questions',
+  )
 }
 
 export function submitPublicEstimateDecision(

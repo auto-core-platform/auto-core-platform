@@ -20,7 +20,7 @@
     "PRIVACY_NEVER": "Nie unterschrieben",
     "KVA_DRAFT": "KVA Entwurf",
     "KVA_PENDING": "KVA ausstehend",
-    "KVA_APPROVED": "KVA freigegeben",
+    "KVA_APPROVED": "KVA beauftragt",
     "KVA_DECLINED": "KVA abgelehnt",
     "KVA_EXPIRED": "KVA abgelaufen",
     "KVA_DEVIATES": "KVA weicht ab",
@@ -631,7 +631,7 @@
   "emailTemplate": {
     "customer": {
       "estimate_sent": "Kostenvoranschlag gesendet",
-      "estimate_approval_confirmed": "Freigabe des Kostenvoranschlags bestätigt",
+      "estimate_approval_confirmed": "Auftrag zum Kostenvoranschlag bestätigt",
       "order_ready": "Auftrag abholbereit"
     },
     "workshop_order_ready": "Auftrag abholbereit",

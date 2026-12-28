@@ -5848,6 +5848,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/estimate-approvals/{token}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the phone number of the workshop behind an approval link
+         * @description Also answers for expired, used and replaced links, so that the customer can still call.
+         */
+        get: operations["PublicEstimateApprovalController_contact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/estimate-approvals/{token}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the workshop a question about a sent estimate
+         * @description The estimate keeps its status and the link stays usable. The advisor gets a task with the question.
+         */
+        post: operations["PublicEstimateApprovalController_ask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/estimate-approvals/{token}/tyre-photos/{position}": {
         parameters: {
             query?: never;
@@ -6305,6 +6345,24 @@ export interface paths {
         get: operations["WorkshopController_getBillingPreview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/intake-undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the intake of an appointment can be taken back (AUT-3915) */
+        get: operations["WorkshopController_getIntakeUndoStatus"];
+        put?: never;
+        /** Take back the intake of an appointment (AUT-3915) */
+        post: operations["WorkshopController_undoIntake"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6844,6 +6902,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/estimates/{versionId}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopEstimateController_discardPreview"];
+        put?: never;
+        post: operations["WorkshopEstimateController_discard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/estimates/{versionId}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopEstimateController_copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/mechanic-findings": {
         parameters: {
             query?: never;
@@ -7069,6 +7159,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/estimates/{versionId}/revoke-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopEstimateController_revokeDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/overrun/notify": {
         parameters: {
             query?: never;
@@ -7175,6 +7281,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopOrderReadyEmailController_recordPhoneInformed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/customer-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopOrderCustomerContactController_load"];
+        put?: never;
+        post: operations["WorkshopOrderCustomerContactController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/customer-contact/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopOrderCustomerContactController_sendEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7367,6 +7505,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopCheckInController_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/check-in/complete-without-customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopCheckInController_completeWithoutCustomer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16219,6 +16373,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-orders/{id}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What "Kassieren" takes for this order: recipient, gross, down payments, amount and payment way (AUT-4731) */
+        get: operations["SalesOrderCheckoutController_checkout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -16760,6 +16931,38 @@ export interface paths {
          * @description The old code stops working. At most once per minute and 3 times per request.
          */
         post: operations["OnlineBookingPublicController_resendCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/findings/{proposalId}/phone-approval/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FindingPhoneAnswerController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/findings/{proposalId}/phone-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FindingPhoneAnswerController_approve"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20897,6 +21100,8 @@ export interface components {
         VendorInvoicePageDto: {
             data: components["schemas"]["VendorInvoiceRowDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
+            /** @description Gross sum of the booked bills of all pages of the filtered list */
+            total_amount_sum: string;
         };
         VendorArticleCatalogItemDto: {
             /** @example item-uuid */
@@ -25472,9 +25677,19 @@ export interface components {
         PartSupplyDto: {
             /** @description Only lines with something on the way. */
             lines: components["schemas"]["PartSupplyLineDto"][];
+            /** @description Open part lines that free stock of the site cannot cover (requested or on order); empty for sales orders. */
+            missingLineIds: string[];
+        };
+        PublicEstimateQuestionDto: {
+            question: string;
         };
         /** @enum {string} */
         PublicEstimateDecision: "APPROVE" | "DECLINE";
+        /**
+         * @description Optional reason, only kept with DECLINE.
+         * @enum {string}
+         */
+        EstimateDeclineReason: "TOO_EXPENSIVE" | "LATER" | "ELSEWHERE";
         PublicEstimateDecisionDto: {
             decision: components["schemas"]["PublicEstimateDecision"];
             typed_full_name?: string;
@@ -25482,6 +25697,10 @@ export interface components {
             legal_blocks_accepted: boolean;
             /** @description The customer has accepted the B2C non-binding declaration (KSchG § 5 Abs 2). Must be true to approve. */
             b2c_declaration_accepted: boolean;
+            /** @description Optional reason, only kept with DECLINE. */
+            decline_reason?: components["schemas"]["EstimateDeclineReason"];
+            /** @description Optional free text, only kept with DECLINE. */
+            decline_comment?: string;
             /**
              * @description The language version of the legal texts the customer saw when deciding. Kept as evidence.
              * @enum {string}
@@ -26561,6 +26780,7 @@ export interface components {
             unitPrice: number;
             /** @description Line discount in percent (AUT-4354); absent without one. */
             lineDiscountPercent?: number;
+            lineDiscountAmount?: number;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             catalogItemId?: string | null;
@@ -26673,6 +26893,11 @@ export interface components {
              * @description Pickup time promised to the customer (AUT-3739).
              */
             pickupPromisedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the customer was last told that the car is ready (AUT-3756); null while not informed.
+             */
+            informedAt: string | null;
         };
         BoardActiveResponseDto: {
             data: components["schemas"]["BoardOrderDto"][];
@@ -26779,6 +27004,10 @@ export interface components {
             approvalLimitCents?: number;
             odometer?: number;
             fuelLevel?: number;
+            /** @description The odometer cannot be read; no number is then required. */
+            odometerUnreadable?: boolean;
+            /** @description The fuel level cannot be read; no number is then required. */
+            fuelLevelUnreadable?: boolean;
             /**
              * Format: uuid
              * @description Active appointment type of the tenant (scheduled orders only). Adds its task (§57a type: inspection task and checklist).
@@ -26806,7 +27035,7 @@ export interface components {
         };
         WorkshopOrderBlockerDto: {
             /** @enum {string} */
-            kind: "CHECK_IN_OPEN" | "AWAITING_APPROVAL" | "OVER_APPROVAL" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PARTS_MISSING" | "READY_FOR_BILLING" | "PICKUP_OVERDUE" | "NO_MECHANIC" | "NO_TASKS" | "WORK_RUNNING" | "WAITING_FOR_ARRIVAL" | "WAITING_TO_START" | "CAR_WITH_CUSTOMER" | "CALL_CUSTOMER";
+            kind: "CHECK_IN_OPEN" | "AWAITING_APPROVAL" | "OVER_APPROVAL" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PARTS_MISSING" | "PARTS_TO_PICK" | "READY_FOR_BILLING" | "PICKUP_OVERDUE" | "NO_MECHANIC" | "NO_TASKS" | "WORK_RUNNING" | "WAITING_FOR_ARRIVAL" | "WAITING_TO_START" | "CAR_WITH_CUSTOMER" | "CALL_CUSTOMER";
             /** @description Null while the appointment is still ahead. */
             since: string | null;
             count?: number;
@@ -26922,6 +27151,7 @@ export interface components {
             unitPrice: number;
             /** @description Line discount in percent (AUT-4354); absent without one. */
             lineDiscountPercent?: number;
+            lineDiscountAmount?: number;
             priceSource?: components["schemas"]["PriceSource"];
             /** @description Code of the parts price group that set the price. */
             priceGroupCode?: string | null;
@@ -26979,9 +27209,16 @@ export interface components {
             lineItemsVersion: number;
             /** @enum {string} */
             status: "NOT_STARTED" | "IN_PROGRESS" | "WAITING_PARTS" | "WAITING_CUSTOMER" | "PAUSED" | "DONE";
+            /**
+             * Format: date-time
+             * @description When the task got its current status.
+             */
+            status_changed_at?: string;
             mechanic_notes?: string | null;
             mechanicNotes?: string | null;
             done: boolean;
+            /** @description AUT-4739: own mechanic of the task; null = the mechanic of the order. */
+            mechanic_id?: string | null;
             /** @enum {string} */
             cost_bearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
             warranty_claim_id?: string | null;
@@ -27126,6 +27363,8 @@ export interface components {
             vehicle_id: string;
             odometer: number | null;
             fuel_level: number | null;
+            odometer_unreadable?: boolean;
+            fuel_level_unreadable?: boolean;
             reported_issue?: string | null;
             reportedIssue?: string | null;
             priority?: components["schemas"]["WorkshopOrderPriority"] | null;
@@ -27194,6 +27433,8 @@ export interface components {
             payer_approval_date?: string | null;
             payer_approval_name?: string | null;
             payer_approval_document_name?: string | null;
+            /** @description AUT-3915: the order came from an accepted appointment that can be put back. */
+            intakeUndoOffered?: boolean;
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
             /** @description AUT-1884: set when the order came from an accepted online booking request. */
@@ -27394,6 +27635,27 @@ export interface components {
         WorkshopBillingPreviewDto: {
             /** @description Shop supplies line the invoice of this order would carry (cap applied); null when there is none. */
             shop_supplies: components["schemas"]["WorkshopShopSuppliesPreviewDto"] | null;
+        };
+        WorkshopIntakeUndoStatusDto: {
+            /** @description The order is an accepted appointment that could be restored. */
+            available: boolean;
+            /**
+             * @description Why taking it back is locked.
+             * @enum {string|null}
+             */
+            block: "WORK_STARTED" | "SIGNED" | null;
+        };
+        UndoIntakeSlotDto: {
+            /** Format: uuid */
+            bayId: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            endAt: string;
+        };
+        UndoWorkshopIntakeDto: {
+            /** @description New time, when the old one has been booked meanwhile. */
+            slot?: components["schemas"]["UndoIntakeSlotDto"];
         };
         CancelWorkshopOrderPreviewLocationDto: {
             id: string;
@@ -27701,6 +27963,11 @@ export interface components {
             /** @description The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite. */
             expectedMechanicNotes?: string | null;
             /**
+             * Format: uuid
+             * @description AUT-4739: own mechanic of the task; null = the mechanic of the order. Needs workshop.board.assign. Running time of another mechanic is refused with 409 WORKSHOP_TASK_LABOR_RUNNING unless endOpenLabor is true.
+             */
+            mechanicId?: string | null;
+            /**
              * @description Cost bearer of the task lines (AUT-640). Anything but CUSTOMER needs split invoicing.
              * @enum {string}
              */
@@ -27721,7 +27988,7 @@ export interface components {
             safetyDefectAnswer?: components["schemas"]["SafetyDefectAnswerDto"];
             /** @description AUT-2624: true sends the ready email to the confirmed customer address when this update completes the order, and is refused with READY_EMAIL_BLOCKED without one. Default false: no email without this explicit choice. */
             notifyCustomer?: boolean;
-            /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
+            /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS or a change of the mechanic (AUT-4739) is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
             endOpenLabor?: boolean;
         };
         /** @enum {string} */
@@ -27800,6 +28067,8 @@ export interface components {
             grossUnitPrice?: number | null;
             /** @description Line discount in percent; 0 or null removes it, omit to keep it. */
             lineDiscountPercent?: number | null;
+            /** @description Line discount as a net EUR amount, at most the line amount; 0 or null removes it, omit to keep it. */
+            lineDiscountAmount?: number | null;
             /** @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server. */
             priceSource?: components["schemas"]["PriceSource"];
             /** @description VAT rate of the line in percent; only rates of the site country. Omit to keep it (new lines: prefilled). */
@@ -28022,6 +28291,65 @@ export interface components {
             utilisationTargetPercent?: number | null;
             productivityTargetPercent?: number | null;
         };
+        WorkshopEstimateDiscardPreviewDto: {
+            /** @description The order is empty and was only created for this estimate, so it can be cancelled with it. */
+            orderCancellable: boolean;
+            orderNumber: string;
+        };
+        DiscardWorkshopEstimateDto: {
+            /** @default false */
+            cancelEmptyOrder: boolean;
+        };
+        DiscardWorkshopEstimateResponseDto: {
+            /** Format: uuid */
+            orderId: string;
+            orderCancelled: boolean;
+        };
+        CopyWorkshopEstimateDto: {
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
+            /** Format: uuid */
+            customerId: string;
+            /** Format: uuid */
+            vehicleId: string;
+            /** @default true */
+            requested_by_customer: boolean;
+        };
+        WorkshopEstimatePriceChangeDto: {
+            description: string;
+            /** @description Net unit price after discount, two decimals. */
+            previousUnitPrice: string;
+            unitPrice: string;
+        };
+        CopyWorkshopEstimateResponseDto: {
+            /** Format: uuid */
+            orderId: string;
+            orderNumber: string;
+            /** Format: uuid */
+            estimateId: string;
+            /** @example KV-2026-0011 */
+            estimateNumber: string;
+            /**
+             * Format: uuid
+             * @description Id of the newest estimate version: the id that GET/preview/pdf/approve-advisor endpoints expect (AUT-2658).
+             */
+            versionId: string;
+            /**
+             * @description Number of the newest estimate version (anchor target).
+             * @example 1
+             */
+            version: number;
+            /** @description True when the vehicle already had an open order (and estimate) that was reused. */
+            reused: boolean;
+            /** @description False when the open order already had an estimate, which is returned unchanged (AUT-2843). */
+            estimateCreated: boolean;
+            /**
+             * @description Non-blocking notes. CUSTOMER_NOT_VEHICLE_HOLDER: the customer is not the holder of the vehicle (AUT-2531).
+             * @example []
+             */
+            warnings: "CUSTOMER_NOT_VEHICLE_HOLDER"[];
+            priceChanges: components["schemas"]["WorkshopEstimatePriceChangeDto"][];
+        };
         WorkshopMechanicFindingMediaDto: {
             /** Format: uuid */
             id: string;
@@ -28143,6 +28471,40 @@ export interface components {
             note: string | null;
             /** @description The user who recorded an advisor decision. Null for a customer link decision. */
             recorded_by_user_id: string | null;
+            /** @description Name of the user who recorded an advisor decision (AUT-3895). */
+            recorded_by_name: string | null;
+            /**
+             * Format: date-time
+             * @description When the decision was stored. Differs from decided_at when it was entered later.
+             */
+            recorded_at: string;
+            /** @description Name the customer entered on the link, the signature or at the counter. */
+            customer_name: string | null;
+            /** @description Agreed by phone or in person on a version that was never sent (AUT-4737). */
+            without_send: boolean;
+            /** @description Why the customer declined on the link, if they said so. */
+            decline_reason: components["schemas"]["EstimateDeclineReason"] | null;
+            decline_comment: string | null;
+        };
+        WorkshopEstimateCustomerQuestionDto: {
+            id: string;
+            text: string;
+            /** Format: date-time */
+            asked_at: string;
+        };
+        WorkshopEstimateRevokedApprovalDto: {
+            id: string;
+            /** @enum {string} */
+            channel: "LINK" | "ADVISOR_RECORDED" | "PHONE" | "IN_PERSON" | "EMAIL" | "AUTOSIGN";
+            /** @enum {string} */
+            decision: "APPROVED" | "DECLINED";
+            /** Format: date-time */
+            decided_at: string;
+            /** Format: date-time */
+            revoked_at: string;
+            revoked_by_name: string | null;
+            revoke_reason: string;
+            revoked_by_customer: boolean;
         };
         WorkshopEstimateSentChangeDto: {
             /** @description Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed. */
@@ -28171,6 +28533,9 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            customer_questions: components["schemas"]["WorkshopEstimateCustomerQuestionDto"][];
+            /** @description Withdrawn decisions, newest first. */
+            revoked_approvals: components["schemas"]["WorkshopEstimateRevokedApprovalDto"][];
             changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
         };
         WorkshopEstimateOverrunWarningDto: {
@@ -28210,6 +28575,10 @@ export interface components {
             overrun_warning: components["schemas"]["WorkshopEstimateOverrunWarningDto"] | null;
             /** @description False until CUSTOMER_ESTIMATE_SEND_ENABLED is on (legal copy approval pending). Sending is refused with 503 while false. */
             send_enabled: boolean;
+            /** @description The send dialog must ask whether the customer was in the shop: private recipient, car never in the shop, not answered yet (AUT-3885). */
+            intake_question_required: boolean;
+            /** @description AUT-3885: a private customer who was never in the shop, so no signing link may be created. */
+            remote_link_blocked: boolean;
             overrun_threshold_pct: string;
             /** @description Gross total of the order lines as they are now, i.e. what sending the draft or a new version would freeze (AUT-3874). */
             live_total_gross: string;
@@ -28229,7 +28598,7 @@ export interface components {
             /** @description Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "ESTIMATE_CONFIRMATION_EMAIL" | "ESTIMATE_CONFIRMATION_SKIPPED" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "ESTIMATE_APPROVAL_REVOKED" | "ESTIMATE_CONFIRMATION_EMAIL" | "ESTIMATE_CONFIRMATION_SKIPPED" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION" | "CUSTOMER_REACHED" | "CUSTOMER_NOT_REACHED" | "PICKUP_DELAY_EMAIL";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -28251,8 +28620,10 @@ export interface components {
             decision: "APPROVED" | "DECLINED" | null;
             /** @description Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown. */
             actor_name: string | null;
-            /** @description Name the customer typed on the device at the counter. Set for an in-person approval only. */
+            /** @description Who decided: the name typed on the device at the counter, or recorded with a phone approval. */
             customer_name?: string | null;
+            /** @description Agreed on a version that was never sent (AUT-4737). */
+            without_send?: boolean;
         };
         WorkshopOrderCommunicationsResponseDto: {
             data: components["schemas"]["WorkshopOrderCommunicationDto"][];
@@ -28349,6 +28720,9 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            customer_questions: components["schemas"]["WorkshopEstimateCustomerQuestionDto"][];
+            /** @description Withdrawn decisions, newest first. */
+            revoked_approvals: components["schemas"]["WorkshopEstimateRevokedApprovalDto"][];
             changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
             estimate_id: string;
             estimate_number: string;
@@ -28409,6 +28783,7 @@ export interface components {
             requested_by_customer: boolean;
             follow_up_call_block_reason: components["schemas"]["EstimateFollowUpCallBlockReason"] | null;
             follow_up: components["schemas"]["FollowUpEntryResponseDto"] | null;
+            customer_questions: string[];
         };
         WorkshopEstimateListPageMetaDto: {
             page_size: number;
@@ -28450,12 +28825,15 @@ export interface components {
             /** @description Address for `LINK_EMAIL`. Without it the confirmed email address of the customer is used. */
             recipientEmail?: string;
         };
+        /** @enum {string} */
+        WorkshopIntakeChannel: "IN_PERSON" | "REMOTE_ONLY";
         SendWorkshopEstimateVersionDto: {
             /** @default false */
             notifyCustomerByEmail: boolean;
             /** @example 300.00 */
             expectedTotalGross?: string;
             signature?: components["schemas"]["EstimateSignatureInputDto"];
+            intakeChannel?: components["schemas"]["WorkshopIntakeChannel"];
         };
         AutosignClientDto: {
             /** Format: uuid */
@@ -28515,6 +28893,13 @@ export interface components {
              * @description When the customer decided, for example the time of the call. Defaults to now. Must lie between sending and now.
              */
             decided_at?: string;
+        };
+        RevokeWorkshopEstimateDecisionDto: {
+            /** @description The decision that is withdrawn. A decision changed meanwhile is a conflict. */
+            approval_id: string;
+            reason: string;
+            /** @description The customer withdraws it. Required for an approval the customer gave over a link. */
+            revoked_by_customer?: boolean;
         };
         RecordWorkshopOverrunNoticeDto: {
             /**
@@ -28589,6 +28974,20 @@ export interface components {
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
+        };
+        WorkshopCustomerContactDto: {
+            phone: string | null;
+            /** @description The confirmed address, only when an email may be sent right now. */
+            email: string | null;
+            /**
+             * @description Which email would be sent; null when none is offered.
+             * @enum {string|null}
+             */
+            emailKind: "READY" | "PICKUP_DELAY" | null;
+        };
+        RecordCustomerContactDto: {
+            /** @enum {string} */
+            outcome: "REACHED" | "NOT_REACHED";
         };
         HandOverVehicleDto: {
             /** @description AUT-3197: answer to "Kunde informiert?", required for an order with open safety defects. */
@@ -28683,6 +29082,8 @@ export interface components {
             /** Format: uuid */
             id: string;
         };
+        /** @enum {string} */
+        WorkshopCheckInAbsenceReason: "KEY_DROP" | "TOWING" | "DRIVER";
         WorkshopCheckInResponseDto: {
             /** Format: uuid */
             id: string;
@@ -28698,6 +29099,8 @@ export interface components {
             warning_lights: string[];
             odometer: number | null;
             fuel_level: number | null;
+            odometer_unreadable: boolean;
+            fuel_level_unreadable: boolean;
             /** Format: uuid */
             inspection_id?: string | null;
             content_sha256?: string | null;
@@ -28709,6 +29112,8 @@ export interface components {
             signed_at?: string | null;
             /** Format: uuid */
             signature_media_id?: string | null;
+            customer_absent_reason?: components["schemas"]["WorkshopCheckInAbsenceReason"] | null;
+            recorded_by_name?: string | null;
             created_at: string;
             updated_at: string;
         };
@@ -28737,6 +29142,10 @@ export interface components {
             warning_lights?: string[];
             odometer?: number;
             fuel_level?: number;
+            /** @description The odometer cannot be read; clears the number. */
+            odometer_unreadable?: boolean;
+            /** @description The fuel level cannot be read; clears the number. */
+            fuel_level_unreadable?: boolean;
         };
         UpdateWorkshopCheckInInspectionDto: {
             items: components["schemas"]["UpdateWorkshopInspectionItemDto"][];
@@ -28779,6 +29188,14 @@ export interface components {
             /** @enum {string} */
             acknowledgement_locale: "de" | "en";
             acknowledged: boolean;
+        };
+        CompleteWorkshopCheckInWithoutCustomerDto: {
+            expected_revision: number;
+            reason: components["schemas"]["WorkshopCheckInAbsenceReason"];
+            /** @example check-in-customer-absent-v1 */
+            acknowledgement_version: string;
+            /** @enum {string} */
+            acknowledgement_locale: "de" | "en";
         };
         WorkshopCheckInProtocolEmailResponseDto: {
             sentTo: string;
@@ -30824,6 +31241,10 @@ export interface components {
             approvalLimitCents?: number;
             odometer?: number;
             fuelLevel?: number;
+            /** @description The odometer cannot be read; no number is then required. */
+            odometerUnreadable?: boolean;
+            /** @description The fuel level cannot be read; no number is then required. */
+            fuelLevelUnreadable?: boolean;
             reportedIssue?: string;
             notes?: string;
             /** @description Intake take-over only: the reported issue the client prefilled from the appointment. If the appointment carries another text by now, the create answers 409 SCHEDULED_ORDER_TEXT_CHANGED. */
@@ -38886,6 +39307,31 @@ export interface components {
             /** @example 2027-01-31 */
             to: string;
         };
+        CheckoutInvoiceDto: {
+            id: string;
+            number: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
+        };
+        SalesOrderCheckoutDto: {
+            recipientName: string;
+            recipientEmail: string | null;
+            /** @description Gross before down payments, two decimals. */
+            gross: string;
+            /** @description Down payments the invoice deducts. */
+            downPayments: string;
+            /** @description Open amount after down payments and payments. */
+            amountToPay: string;
+            /**
+             * @description Null: the company takes no cash or card in ACP.
+             * @enum {string|null}
+             */
+            paymentWay: "REGISTER" | "EXTERNAL_KASSE" | "SIGNED" | null;
+            registers: components["schemas"]["RegisterPaymentRegisterDto"][];
+            /** @enum {string|null} */
+            blocker: "CUSTOMER_BLOCKED" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER" | null;
+            invoice: components["schemas"]["CheckoutInvoiceDto"] | null;
+        };
         SearchResultDto: {
             /** @enum {string} */
             type: "customer" | "vehicle" | "stock_vehicle" | "tyre_set" | "workshop_order" | "mechanic_task" | "appointment" | "booking_request" | "estimate" | "sales_order" | "vehicle_sale" | "invoice" | "credit_note" | "legacy_open_item" | "part" | "labor_operation" | "vendor" | "purchase_order" | "purchase_invoice" | "stock_transfer" | "inventory_count" | "vehicle_notice" | "employee" | "user" | "legal_entity" | "site";
@@ -39470,6 +39916,53 @@ export interface components {
             slotEndAt: string;
             /** Format: date-time */
             holdExpiresAt: string;
+        };
+        FindingPhonePreviewDto: {
+            /** @description The task lines including the proposed ones. Left out when the task has them already. */
+            line_items?: components["schemas"]["ReplaceWorkshopTaskLineItemDto"][];
+            /** @description Required with line_items. */
+            line_items_version?: number;
+        };
+        FindingPhonePreviewResponseDto: {
+            current_total_gross: string;
+            extra_gross: string;
+            new_total_gross: string;
+            /** @description Who approves for the order (AUT-4588). */
+            approver_name: string;
+            approver_phone: string | null;
+            /** @description The payer approves and needs a number. */
+            approval_number_required: boolean;
+            approval_number: string | null;
+            task_waiting: boolean;
+        };
+        ApproveFindingByPhoneDto: {
+            /** @description The task lines including the proposed ones. Left out when the task has them already. */
+            line_items?: components["schemas"]["ReplaceWorkshopTaskLineItemDto"][];
+            /** @description Required with line_items. */
+            line_items_version?: number;
+            /**
+             * @description The new gross total the dialog showed.
+             * @example 420.00
+             */
+            expected_total_gross: string;
+            /**
+             * @description The gross amount agreed.
+             * @example 420.00
+             */
+            amount_gross: string;
+            customer_name: string;
+            /** @enum {string} */
+            channel: "PHONE" | "IN_PERSON" | "EMAIL";
+            /** Format: date-time */
+            decided_at?: string;
+            note?: string;
+            approval_number?: string;
+            /** @description Let the waiting task of the finding go on. */
+            resume_task?: boolean;
+        };
+        FindingPhoneApprovalResponseDto: {
+            version_id: string;
+            total_gross: string;
         };
         WorkshopCommandPositionLineDto: {
             preset_key?: string;
@@ -45387,9 +45880,15 @@ export interface operations {
     VendorController_getInvoices: {
         parameters: {
             query?: {
+                /** @description First bill date (YYYY-MM-DD) */
+                from?: string;
                 openOnly?: boolean;
                 page?: number;
                 pageSize?: number;
+                /** @description Contains match on bill number and internal number */
+                search?: string;
+                /** @description Last bill date (YYYY-MM-DD) */
+                to?: string;
             };
             header?: never;
             path: {
@@ -51138,6 +51637,99 @@ export interface operations {
             };
         };
     };
+    PublicEstimateApprovalController_contact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The phone number, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link is not valid. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicEstimateApprovalController_ask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicEstimateQuestionDto"];
+            };
+        };
+        responses: {
+            /** @description The question was received. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link is not valid. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The estimate can no longer be decided. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link has expired or was used. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The question is empty. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     PublicEstimateApprovalController_readTyrePhoto: {
         parameters: {
             query?: never;
@@ -52073,6 +52665,52 @@ export interface operations {
             };
         };
     };
+    WorkshopController_getIntakeUndoStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopIntakeUndoStatusDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_undoIntake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoWorkshopIntakeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_getCancelPreview: {
         parameters: {
             query?: never;
@@ -52988,6 +53626,77 @@ export interface operations {
             };
         };
     };
+    WorkshopEstimateController_discardPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopEstimateDiscardPreviewDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardWorkshopEstimateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscardWorkshopEstimateResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_copy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyWorkshopEstimateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CopyWorkshopEstimateResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopEstimateController_listMechanicFindings: {
         parameters: {
             query?: never;
@@ -53425,6 +54134,31 @@ export interface operations {
             };
         };
     };
+    WorkshopEstimateController_revokeDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeWorkshopEstimateDecisionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopEstimateVersionDetailDto"];
+                };
+            };
+        };
+    };
     WorkshopEstimateController_recordOverrunNotice: {
         parameters: {
             query?: never;
@@ -53611,6 +54345,71 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Phone notification recorded in the timeline. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopOrderCustomerContactController_load: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCustomerContactDto"];
+                };
+            };
+        };
+    };
+    WorkshopOrderCustomerContactController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCustomerContactDto"];
+            };
+        };
+        responses: {
+            /** @description Call outcome recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopOrderCustomerContactController_sendEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Email queued. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -54071,6 +54870,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CompleteWorkshopCheckInDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopCheckInController_completeWithoutCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteWorkshopCheckInWithoutCustomerDto"];
             };
         };
         responses: {
@@ -69781,6 +70605,27 @@ export interface operations {
             };
         };
     };
+    SalesOrderCheckoutController_checkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderCheckoutDto"];
+                };
+            };
+        };
+    };
     SearchController_search: {
         parameters: {
             query: {
@@ -70778,6 +71623,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    FindingPhoneAnswerController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindingPhonePreviewDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingPhonePreviewResponseDto"];
+                };
+            };
+        };
+    };
+    FindingPhoneAnswerController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveFindingByPhoneDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingPhoneApprovalResponseDto"];
+                };
             };
         };
     };

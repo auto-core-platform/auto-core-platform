@@ -1747,7 +1747,13 @@
         "prev": "Back",
         "next": "Next",
         "page": "Page {{page}} of {{pages}}",
-        "noOpen": "No open bills"
+        "noOpen": "No open bills",
+        "search": "Bill number",
+        "from": "From",
+        "to": "To",
+        "sum": "Total booked: {{amount}}",
+        "openAll": "Open all in incoming bills",
+        "noMatch": "No matches"
       },
       "contacts": {
         "email": "Email",
@@ -3923,5 +3929,19 @@
     "requestFailed": "Saving failed",
     "hintNumber": "Supplier no. {{number}}",
     "hintCost": "Last cost {{price}}"
+  },
+  "checkout": {
+    "gross": "Gross",
+    "downPayments": "Down payments",
+    "recipient": "Recipient",
+    "amountToPay": "To pay",
+    "issuedOpen": "Invoice {{number}} issued, payment open",
+    "draftOnly": "Invoice draft created, not issued yet",
+    "openDraft": "Open draft",
+    "openInvoice": "Open invoice",
+    "amountChanged": "Amount changed. Take the payment again.",
+    "paid": "Invoice {{number}} paid",
+    "failed": "Taking the payment failed.",
+    "rejected": "Payment rejected."
   }
 }

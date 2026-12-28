@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lineState, orderSupply, type LineStateInput } from './sales-order-line-state'
-import { salesOrderAmountDue, salesOrderMainAction, type SalesOrderSituation } from './sales-order-main-action'
+import { salesOrderAmountDue, salesOrderMainAction, withCheckout, type SalesOrderSituation } from './sales-order-main-action'
 
 const ALL = { update: true, invoice: true, purchase: true, openSupplierOrder: true, takePayment: true }
 
@@ -141,5 +141,33 @@ describe('salesOrderAmountDue (AUT-4741)', () => {
 
   it.each(['unknown', 'failed'] as const)('WHEN the open amount of the invoice is %s THEN no amount is claimed', (outstanding) => {
     expect(salesOrderAmountDue(1000, [{ status: 'DEDUCTED', gross: '500.00', paid: '500.00' }], outstanding).due).toBeNull()
+  })
+})
+
+describe('withCheckout (AUT-4731)', () => {
+  const step = (main: Parameters<typeof withCheckout>[0]['main']) => ({ main, beside: null, reason: null })
+  const ready = { loading: false, offered: true, walkIn: true, reason: null }
+
+  it.each(['createInvoice', 'openInvoiceDraft', 'recordPayment'] as const)(
+    'WHEN the step is %s THEN a walk-in customer pays at once and others get the button beside it',
+    (main) => {
+      expect(withCheckout(step(main), ready)).toEqual(step('checkout'))
+      expect(withCheckout(step(main), { ...ready, walkIn: false })).toEqual({ ...step(main), beside: 'checkout' })
+    },
+  )
+
+  it.each(['orderParts', 'openDownPayment', 'openSupplierOrder', null] as const)('WHEN the step is %s THEN it stays', (main) => {
+    expect(withCheckout(step(main), ready)).toEqual(step(main))
+  })
+
+  it('WHEN it cannot run THEN the invoice stays the main action', () => {
+    expect(withCheckout(step('createInvoice'), { ...ready, reason: 'Keine Kasse' })).toEqual({ ...step('createInvoice'), beside: 'checkout' })
+    expect(withCheckout(step('createInvoice'), { ...ready, offered: false })).toEqual(step('createInvoice'))
+  })
+
+  it('WHEN it is still loading THEN only the walk-in customer waits for the button', () => {
+    const loading = { ...ready, loading: true, offered: false }
+    expect(withCheckout(step('createInvoice'), loading)).toEqual(step(null))
+    expect(withCheckout(step('createInvoice'), { ...loading, walkIn: false })).toEqual(step('createInvoice'))
   })
 })

@@ -165,7 +165,8 @@ export class RegisterPaymentOptionsService {
     }
   }
 
-  private async registers(tenantId: string, siteId: string) {
+  /** The registers of the site that can sign and that this person may take money at. */
+  async registers(tenantId: string, siteId: string) {
     const registers = await this.prisma.cashRegister.findMany({
       where: {
         tenant_id: tenantId,
