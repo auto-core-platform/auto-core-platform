@@ -107,6 +107,12 @@
     "de": "Es wird nur die Marktwert-Bewertung unterstützt.",
     "public": false
   },
+  "VEHICLE_ALREADY_DECOMMISSIONED": {
+    "en": "This vehicle is already decommissioned.",
+    "de": "Dieses Fahrzeug ist bereits stillgelegt.",
+    "public": true,
+    "note": "AUT-3642"
+  },
   "VEHICLE_CLASS_ASSUMED_M1": {
     "en": "Vehicle class is not stored; §57a computation assumes ordinary M1 (Pkw) intervals.",
     "de": "Fahrzeugklasse ist nicht gespeichert; §57a-Berechnung setzt gewöhnliche M1-(Pkw)-Intervalle voraus.",
@@ -123,6 +129,30 @@
     "de": "CO₂-WLTP des Fahrzeugs außerhalb des gültigen Bereichs.",
     "public": true,
     "note": "AUT-2677: out-of-range CO2 (WLTP/NEDC) must reach the field instead of generic HTTP_400."
+  },
+  "VEHICLE_DELETE_HAS_DOCUMENTS": {
+    "en": "Has documents. Decommission it instead.",
+    "de": "Hat Belege. Bitte stattdessen stilllegen.",
+    "public": true,
+    "note": "AUT-3642"
+  },
+  "VEHICLE_DELETE_HAS_HISTORY": {
+    "en": "Has history. Decommission it instead.",
+    "de": "Hat Historie. Bitte stattdessen stilllegen.",
+    "public": true,
+    "note": "AUT-3642"
+  },
+  "VEHICLE_DELETE_HAS_ORDERS": {
+    "en": "Has orders or appointments. Decommission it instead.",
+    "de": "Hat Aufträge oder Termine. Bitte stattdessen stilllegen.",
+    "public": true,
+    "note": "AUT-3642"
+  },
+  "VEHICLE_DELETE_HAS_TYRES": {
+    "en": "Has tyres. Decommission it instead.",
+    "de": "Hat Reifen. Bitte stattdessen stilllegen.",
+    "public": true,
+    "note": "AUT-3642"
   },
   "VEHICLE_FIELD_CONFLICT": {
     "en": "Changed by someone else in the meantime.",
@@ -215,6 +245,12 @@
     "public": true,
     "note": "AUT-2261: notice, notice-task and labor package gates."
   },
+  "VEHICLE_NOT_DECOMMISSIONED": {
+    "en": "This vehicle is not decommissioned.",
+    "de": "Dieses Fahrzeug ist nicht stillgelegt.",
+    "public": true,
+    "note": "AUT-3642"
+  },
   "VEHICLE_NOVA_CLASS_INVALID": {
     "en": "The NoVA class is invalid.",
     "de": "Ungültige NoVA-Klasse des Fahrzeugs.",
@@ -281,6 +317,12 @@
     "en": "Vehicle stale proposal.",
     "de": "Die Fahrzeugdaten wurden seit der Erstellung dieses Vorschlags geändert. Bitte neu laden und erneut vorschlagen.",
     "public": false
+  },
+  "VEHICLE_STOCK_LIFECYCLE": {
+    "en": "Dealer stock vehicles are managed in vehicle stock.",
+    "de": "Bestandsfahrzeuge werden im Fahrzeugbestand verwaltet.",
+    "public": true,
+    "note": "AUT-3642"
   },
   "VEHICLE_STOCK_PURCHASE_REQUIRED": {
     "en": "Equipment can only be stored for a vehicle with a received stock purchase.",
