@@ -3281,9 +3281,13 @@
       "CHOSEN": "Zeit: gewählt"
     },
     "addNeedsTime": "Erst eine Zeit wählen",
-    "discount": "Rabatt %",
+    "discount": "Rabatt",
     "discountAria": "Rabatt in Prozent für {{name}}",
-    "discountValue": "Rabatt {{percent}} %"
+    "discountValue": "Rabatt {{percent}} %",
+    "discountAmountAria": "Rabatt in Euro für {{name}}",
+    "discountModeAria": "Rabattart für {{name}}",
+    "discountAmountValue": "Rabatt {{amount}}",
+    "discountMax": "Höchstens {{max}}"
   },
   "estimateCard": {
     "title": "Kostenvoranschlag",
@@ -4069,7 +4073,9 @@
     "chooseHint": "Wählen Sie ab, was nicht gemacht werden soll.",
     "declinedTasks": "Nicht ausgeführt: {{tasks}}",
     "missingSelection": "Arbeit auswählen",
-    "missingQuote": "Summe abwarten"
+    "missingQuote": "Summe abwarten",
+    "lineDiscountPercent": "Rabatt {{percent}} % −{{amount}}",
+    "lineDiscountAmount": "Rabatt −{{amount}}"
   },
   "estimateList": {
     "changedSinceSend": "Auftrag geändert",
@@ -5187,6 +5193,13 @@
     "title": "Empfohlen, abgelehnt",
     "declinedOn": "abgelehnt am {{date}}",
     "loadFailed": "Abgelehnte Arbeiten konnten nicht geladen werden."
+  },
+  "orderDiscount": {
+    "label": "Rabatt auf alle Positionen",
+    "mode": "Rabattart",
+    "apply": "Anwenden",
+    "hintLabel": "Hinweis zum Gesamtrabatt",
+    "info": "Ersetzt die Rabatte der Positionen. Ein Betrag (netto) wird nach dem Nettowert verteilt. Später hinzugefügte Positionen bekommen ihn nicht."
   },
   "estimateDiscard": {
     "title": "{{number}} verwerfen?",

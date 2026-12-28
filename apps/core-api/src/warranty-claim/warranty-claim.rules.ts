@@ -160,13 +160,16 @@ export function assertWarrantyClaimDeletable(claim: {
 export function computeLineNetAmount(
   quantity: Prisma.Decimal,
   unitPrice: Prisma.Decimal,
-  discountPercent?: Prisma.Decimal | null,
+  discountValue?: Prisma.Decimal | null,
+  discountType?: DiscountType | null,
 ): Prisma.Decimal {
   return discountedLineNet({
     quantity,
     unitPrice,
-    line_discount_type: discountPercent ? DiscountType.PERCENTAGE : null,
-    line_discount_value: discountPercent,
+    line_discount_type: discountValue
+      ? (discountType ?? DiscountType.PERCENTAGE)
+      : null,
+    line_discount_value: discountValue,
   }).toDecimalPlaces(2);
 }
 

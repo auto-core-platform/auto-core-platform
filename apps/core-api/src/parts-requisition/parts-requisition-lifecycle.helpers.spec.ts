@@ -841,6 +841,8 @@ describe('parts-requisition-lifecycle.helpers', () => {
           ]),
         },
         workshopTaskLineItem: {
+          // No EUR discount on the line.
+          findFirst: jest.fn().mockResolvedValue(null),
           findMany: jest.fn().mockResolvedValue([]),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },

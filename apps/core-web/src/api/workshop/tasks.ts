@@ -192,6 +192,7 @@ export type ReplaceWorkshopTaskLineItemPayload = {
   taxRate?: number
   taxReason?: string | null
   lineDiscountPercent?: number
+  lineDiscountAmount?: number
   priceSource?: components['schemas']['PriceSource']
 }
 

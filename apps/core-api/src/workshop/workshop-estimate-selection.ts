@@ -1,5 +1,5 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { DiscountType, Prisma, type ShopSuppliesBase } from '@prisma/client';
+import { Prisma, type ShopSuppliesBase } from '@prisma/client';
 import { computeDocumentAmounts } from '../invoices/document-amounts.js';
 import {
   moneyString,
@@ -14,6 +14,7 @@ import {
 import {
   buildWorkshopEstimateTotals,
   ESTIMATE_SHOP_SUPPLIES_LINE_ID,
+  estimateLineDiscount,
   type WorkshopEstimateLine,
 } from './workshop-estimate-lines.helpers.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
@@ -109,13 +110,14 @@ export function resolveDeclinedTaskIds(
 }
 
 function shopSuppliesBaseLine(line: WorkshopEstimateLine) {
+  const discount = estimateLineDiscount(line);
   return {
     type: line.type,
     quantity: toMoney(line.quantity),
     unit_price: toMoney(line.unit_price),
     tax_rate: toMoney(line.tax_rate),
-    line_discount_type: line.discount_percent ? DiscountType.PERCENTAGE : null,
-    line_discount_value: line.discount_percent ?? null,
+    line_discount_type: discount.lineDiscountType ?? null,
+    line_discount_value: discount.lineDiscountValue ?? null,
   };
 }
 
@@ -166,10 +168,7 @@ function priced(lines: WorkshopEstimateLine[]): WorkshopEstimateLine[] {
       grossUnitPrice:
         line.gross_unit_price != null ? toMoney(line.gross_unit_price) : null,
       taxRate: toMoney(line.tax_rate),
-      lineDiscountType: line.discount_percent ? DiscountType.PERCENTAGE : null,
-      lineDiscountValue: line.discount_percent
-        ? toMoney(line.discount_percent)
-        : null,
+      ...estimateLineDiscount(line),
     })),
   );
   return lines.map((line) => {

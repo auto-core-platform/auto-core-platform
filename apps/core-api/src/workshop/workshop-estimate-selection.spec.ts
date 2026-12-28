@@ -141,3 +141,37 @@ describe('estimate task selection (AUT-3886)', () => {
     );
   });
 });
+
+describe('estimate task selection with a EUR discount (AUT-3886, AUT-3889)', () => {
+  it('keeps the discount of a kept line in the lines, totals and surcharge', () => {
+    const discounted = (price: string): EstimateSourceLine => ({
+      ...source('b1', price),
+      line_discount_type: 'FLAT_AMOUNT',
+      line_discount_value: dec(10),
+    });
+    const sourcesFor = (brakes: EstimateSourceLine) =>
+      buildWorkshopEstimateLines([brakes, source('o1', '50')], pricing).map(
+        (line) => ({
+          ...line,
+          ...(line.source_line_id === 'b1' ? { task_id: 'brakes' } : {}),
+          ...(line.source_line_id === 'o1' ? { task_id: 'oil' } : {}),
+        }),
+      );
+    const lines = sourcesFor(discounted('100'));
+    const snapshot = {
+      lines,
+      totals: buildWorkshopEstimateTotals(lines),
+      selection: buildEstimateSnapshotSelection(
+        TASKS,
+        lines,
+        pricing.shopSupplies,
+      ),
+    } as unknown as WorkshopEstimateSnapshot;
+
+    const selected = selectEstimate(snapshot, ['oil']);
+
+    // 100 − 10 = 90, plus 3 % shop supplies on 90.
+    expect(selected.lines.map((line) => line.net)).toEqual(['90.00', '2.70']);
+    expect(selected.totals.total_net).toBe('92.70');
+  });
+});

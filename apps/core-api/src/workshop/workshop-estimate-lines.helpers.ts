@@ -39,8 +39,11 @@ export type WorkshopEstimateLine = {
   unit_price: string;
   /** Present when the line is priced gross (the invoice then shows this price, AUT-2528). */
   gross_unit_price?: string | null;
-  /** AUT-4354: the line's own discount in percent; absent without one. */
+  /** AUT-4354: the line's own discount in percent; absent without one or for a EUR discount. */
   discount_percent?: string;
+  /** AUT-3889: what the discount takes off the line, net and gross; absent without one. */
+  discount_net?: string;
+  discount_gross?: string;
   /** AUT-4352: the line is a fixed price; absent otherwise. */
   is_fixed_price?: boolean;
   tax_rate: string;
@@ -171,6 +174,28 @@ function optionalLinePrices(line: EstimateSourceLine) {
   };
 }
 
+/** AUT-3889: how much the line's discount took off, against the same line without it. */
+function lineDiscountTaken(
+  line: EstimateSourceLine,
+  rate: Prisma.Decimal,
+  net: Prisma.Decimal,
+  gross: Prisma.Decimal,
+) {
+  if (!line.line_discount_type || !Number(line.line_discount_value ?? 0)) {
+    return {};
+  }
+  const quantity = toMoney(line.quantity);
+  const netBefore = quantity.mul(line.unit_price).toDecimalPlaces(2);
+  const grossBefore =
+    line.gross_unit_price != null
+      ? quantity.mul(line.gross_unit_price).toDecimalPlaces(2)
+      : netBefore.add(halfUpTax(netBefore, rate));
+  return {
+    discount_net: moneyString(netBefore.sub(net)),
+    discount_gross: moneyString(grossBefore.sub(gross)),
+  };
+}
+
 /** AUT-2528: same calculation as the invoice (`computeDocumentAmounts`); gross price wins. */
 export function buildWorkshopEstimateLines(
   sources: EstimateSourceLine[],
@@ -193,7 +218,11 @@ export function buildWorkshopEstimateLines(
   );
   return all.map((line) => {
     const quantity = toMoney(line.quantity);
-    const lineAmounts = amounts.lines.get(line.id);
+    const lineAmounts = amounts.lines.get(line.id) ?? {
+      net: ZERO,
+      tax: ZERO,
+      gross: ZERO,
+    };
     return {
       source_line_id: line.id,
       type: line.type,
@@ -203,9 +232,15 @@ export function buildWorkshopEstimateLines(
       unit_price: moneyString(toMoney(line.unit_price)),
       ...optionalLinePrices(line),
       tax_rate: moneyString(rates.get(line.id)!),
-      net: moneyString(lineAmounts?.net ?? ZERO),
-      tax: moneyString(lineAmounts?.tax ?? ZERO),
-      gross: moneyString(lineAmounts?.gross ?? ZERO),
+      net: moneyString(lineAmounts.net),
+      tax: moneyString(lineAmounts.tax),
+      gross: moneyString(lineAmounts.gross),
+      ...lineDiscountTaken(
+        line,
+        rates.get(line.id)!,
+        lineAmounts.net,
+        lineAmounts.gross,
+      ),
     };
   });
 }
@@ -221,6 +256,23 @@ export function netUnitPrice(line: WorkshopEstimateLine): string {
         .div(quantity)
         .toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP)
         .toString();
+}
+
+/** AUT-3889: whether the line carries a discount, in percent or in EUR. */
+function isDiscountedLine(line: WorkshopEstimateLine): boolean {
+  return Boolean(line.discount_percent || line.discount_net);
+}
+
+/** AUT-4354: the customer setting hides the discount of parts only. */
+export function hidesLineDiscount(
+  line: WorkshopEstimateLine,
+  hidePartsDiscount: boolean | undefined,
+): boolean {
+  return Boolean(
+    hidePartsDiscount &&
+    line.type === WorkshopLineItemType.PART &&
+    isDiscountedLine(line),
+  );
 }
 
 /** What an approved baseline needs to be compared with the order now. */
@@ -338,6 +390,21 @@ export function collectEstimateCustomerSendBlockers(
   return blockers;
 }
 
+export function estimateLineDiscount(line: WorkshopEstimateLine) {
+  if (line.discount_percent) {
+    return {
+      lineDiscountType: DiscountType.PERCENTAGE,
+      lineDiscountValue: toMoney(line.discount_percent),
+    };
+  }
+  return line.discount_net
+    ? {
+        lineDiscountType: DiscountType.FLAT_AMOUNT,
+        lineDiscountValue: toMoney(line.discount_net),
+      }
+    : {};
+}
+
 export function buildWorkshopEstimateTotals(lines: WorkshopEstimateLine[]) {
   const amounts = computeDocumentAmounts(
     lines.map((line) => ({
@@ -347,12 +414,7 @@ export function buildWorkshopEstimateTotals(lines: WorkshopEstimateLine[]) {
       grossUnitPrice:
         line.gross_unit_price != null ? toMoney(line.gross_unit_price) : null,
       taxRate: toMoney(line.tax_rate),
-      ...(line.discount_percent
-        ? {
-            lineDiscountType: DiscountType.PERCENTAGE,
-            lineDiscountValue: toMoney(line.discount_percent),
-          }
-        : {}),
+      ...estimateLineDiscount(line),
     })),
   );
   return {

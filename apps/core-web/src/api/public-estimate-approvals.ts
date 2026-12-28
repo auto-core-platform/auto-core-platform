@@ -78,6 +78,9 @@ export interface PublicEstimateView {
     gross: string
     /** AUT-4352: a labor line at a fixed price; its quantity is not hours. */
     is_fixed_price?: boolean
+    /** AUT-3889: the line's discount; the percent only for a percent discount. */
+    discount_percent?: string
+    discount_amount?: string
   }>
   totals: {
     total_net: string

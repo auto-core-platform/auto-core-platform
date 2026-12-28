@@ -96,6 +96,19 @@ export function declinedTitles(view: PublicEstimateView, declinedKeys: string[])
   return (view.tasks ?? []).filter((task) => declinedKeys.includes(task.key)).map((task) => task.title)
 }
 
+function LineDiscount({ percent, amount }: { percent?: string; amount?: string }) {
+  const { t } = useTranslation('workshop')
+  if (!amount) return null
+  const money = formatCurrency(Number(amount))
+  return (
+    <p className='text-xs font-medium text-emerald-700'>
+      {percent
+        ? t('publicEstimateApproval.lineDiscountPercent', { percent: formatQuantity(percent), amount: money })
+        : t('publicEstimateApproval.lineDiscountAmount', { amount: money })}
+    </p>
+  )
+}
+
 function LineRow({ line, showGross, declined }: { line: Line; showGross: boolean; declined: boolean }) {
   const { t } = useTranslation('workshop')
   const quantity = () => {
@@ -114,6 +127,7 @@ function LineRow({ line, showGross, declined }: { line: Line; showGross: boolean
         <p className='text-xs text-slate-500'>
           {showGross ? quantity() : `${quantity()} × ${formatCurrency(Number(line.unit_price))} ${t('publicEstimateApproval.net')}`}
         </p>
+        <LineDiscount percent={line.discount_percent} amount={line.discount_amount} />
       </div>
       <span className='shrink-0 tabular-nums'>{formatCurrency(Number(showGross ? line.gross : line.net))}</span>
     </div>
