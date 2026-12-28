@@ -186,6 +186,58 @@ describe('Supplier search (AUT-3706 e2e)', () => {
     expect(hit.subtitle).not.toContain(IBAN);
   });
 
+  describe('deactivated supplier (AUT-3716)', () => {
+    let retired: string;
+
+    beforeAll(async () => {
+      retired = (
+        await prisma.vendor.create({
+          data: {
+            tenant_id: tenant.tenantId,
+            name: 'Stillgelegt Teile',
+            is_active: false,
+          },
+        })
+      ).id;
+    });
+
+    const inactiveMatches = async (search: string) =>
+      (
+        await get('/api/vendors', {
+          search,
+          onlyInactive: 'true',
+          page: '1',
+          pageSize: '1',
+        })
+      ).body as { data: { id: string }[]; meta: { total: number } };
+
+    it('WHEN its name is searched THEN the list counts one inactive match and includeInactive shows it', async () => {
+      expect(await listIds('Stillgelegt')).toEqual([]);
+      const matches = await inactiveMatches('Stillgelegt');
+      expect(matches.meta.total).toBe(1);
+      expect(matches.data.map((row) => row.id)).toEqual([retired]);
+      const all = await get('/api/vendors', {
+        search: 'Stillgelegt',
+        includeInactive: 'true',
+        page: '1',
+      });
+      expect((all.body.data as { id: string }[]).map((row) => row.id)).toEqual([
+        retired,
+      ]);
+    });
+
+    it('WHEN only active suppliers match THEN no inactive match is counted', async () => {
+      expect((await inactiveMatches('Bosch')).meta.total).toBe(0);
+    });
+
+    it('WHEN its name is searched in Strg+K THEN it is marked inactive and follows the active hits', async () => {
+      const hits = await paletteHits('Teile');
+      expect(hits.map((hit) => hit.id)).toEqual([mueller, retired]);
+      expect(hits[1]).toMatchObject({ inactive: true });
+      expect(hits[1].subtitle).toContain('Inaktiv');
+    });
+  });
+
   it(`WHEN the tenant has ${BULK} suppliers THEN list and Strg+K answer under ${LIMIT_MS} ms`, async () => {
     await prisma.vendor.createMany({
       data: Array.from({ length: BULK }, (_, i) => ({

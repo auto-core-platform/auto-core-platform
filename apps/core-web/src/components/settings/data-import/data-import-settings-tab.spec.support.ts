@@ -233,6 +233,9 @@ export function installImportApiMocks(options: InstallApiMocksOptions = {}): Imp
     },
     isLoading: false,
   })
+  ;(vendorsApi.useVendor as Mock).mockImplementation((id: string) => ({
+    data: (options.vendors ?? [vendorFixture]).find((vendor) => vendor.id === id),
+  }))
   ;(importsApi.useImportTemplate as Mock).mockReturnValue({
     data: { fields: options.templateFields ?? [{ key: 'external_id', label_de: 'Kunden-Nr', required: true }] },
   })
@@ -348,7 +351,7 @@ export async function selectEntityType(label: string) {
 }
 
 export async function selectVendor(name: string) {
-  fireEvent.click(screen.getByLabelText(di.source.vendorAria))
+  fireEvent.click(screen.getByRole('combobox', { name: di.source.vendorLabel }))
   const option = await screen.findByRole('option', { name })
   fireEvent.click(option)
 }

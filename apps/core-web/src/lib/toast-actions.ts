@@ -32,6 +32,11 @@ export function toastSuccessWithOpenAnd(
   })
 }
 
+/** Warning about a committed change that can still be taken back; without `undo` it is a plain warning. */
+export function toastWarningWithUndo(message: string, undo?: { label: string; onClick: () => void }) {
+  return undo ? toast.warning(message, { duration: UNDO_TOAST_DURATION_MS, action: undo }) : toast.warning(message)
+}
+
 /** Discoverability toast for a committed undo-eligible edit (ADR-0036 R3). */
 export function toastSuccessWithUndo(
   message: string,

@@ -31,7 +31,8 @@
       "label": "Fahrzeugart",
       "customer": "Kundenfahrzeuge",
       "stock": "Bestand",
-      "all": "Alle"
+      "all": "Alle",
+      "decommissioned": "Stillgelegt"
     },
     "noPlate": "ohne Kennzeichen",
     "stockBadge": "Bestand",
@@ -760,6 +761,14 @@
     "createAnyway": "Trotzdem anlegen",
     "saveAnyway": "Trotzdem speichern"
   },
+  "dueCase": {
+    "customer": "Kunde",
+    "contactPerson": "Ansprechperson",
+    "noContactPerson": "Keine Ansprechperson",
+    "phone": "Telefon",
+    "noPhone": "Keine Telefonnummer",
+    "vehicle": "Fahrzeug"
+  },
   "followUp": {
     "title": "Nachfassen",
     "action": "Nachfassen",
@@ -856,6 +865,38 @@
       "CUSTOMER_REQUESTED_CALLBACK": "Kunde wünscht Rückruf",
       "DEFECT_OR_OPEN_ORDER": "Gemeldeter Mangel oder laufender Auftrag",
       "SAFETY_RECALL": "Sicherheitsrückruf"
+    }
+    },
+  "lifecycle": {
+    "reason": "Grund",
+    "banner": "Stillgelegt: {{reason}} · {{date}}",
+    "reasons": {
+      "SCRAPPED": "Verschrottet",
+      "EXPORTED": "Exportiert",
+      "SOLD": "Verkauft"
+    },
+    "decommission": {
+      "action": "Stilllegen",
+      "title": "Fahrzeug stilllegen",
+      "info": "Aus Liste, Suche und Fälligkeiten ausgeblendet. Jederzeit reaktivierbar.",
+      "reasonPlaceholder": "Grund wählen",
+      "reasonMissing": "Bitte Grund wählen.",
+      "done": "Fahrzeug stillgelegt",
+      "failed": "Stilllegen fehlgeschlagen",
+      "infoAria": "Was Stilllegen bewirkt"
+    },
+    "reactivate": {
+      "action": "Reaktivieren",
+      "done": "Fahrzeug reaktiviert",
+      "failed": "Reaktivieren fehlgeschlagen"
+    },
+    "delete": {
+      "action": "Löschen",
+      "title": "Fahrzeug endgültig löschen",
+      "checking": "Belege werden geprüft…",
+      "checkFailed": "Prüfung fehlgeschlagen. Bitte erneut öffnen.",
+      "done": "Fahrzeug gelöscht",
+      "failed": "Löschen fehlgeschlagen"
     }
     },
   "scan": {

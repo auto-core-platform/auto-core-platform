@@ -69,6 +69,22 @@ describe('SearchResults', () => {
     expect(subtitle).not.toHaveTextContent('1234.50')
   })
 
+  it('lists a deactivated similarity hit after active ones with a lower score (AUT-3716)', () => {
+    renderResults({
+      groups: [
+        {
+          type: 'vendor',
+          results: [
+            result('vendor', 's1', 'Altlieferant', { fuzzy: true, inactive: true, score: 0.4 }),
+            result('vendor', 's2', 'Neulieferant', { fuzzy: true, score: 0.2 }),
+          ],
+        },
+      ],
+    })
+    const hits = within(screen.getByTestId('global-search-did-you-mean')).getAllByText(/lieferant$/)
+    expect(hits.map((node) => node.textContent)).toEqual(['Neulieferant', 'Altlieferant'])
+  })
+
   it('renders streamed groups in palette order, each with its label', () => {
     renderResults({
       groups: [

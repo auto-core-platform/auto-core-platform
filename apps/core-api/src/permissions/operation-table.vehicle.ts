@@ -80,6 +80,26 @@ export const VEHICLE_OPERATIONS: OperationTable = {
   ),
   'VehicleController.findOne': op('vehicle.read', BACK_OFFICE_DEMO, 'tenant'),
   'VehicleController.update': op('vehicle.update', BACK_OFFICE_DEMO, 'tenant'),
+  'VehicleLifecycleController.decommission': op(
+    'vehicle.decommission',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehicleLifecycleController.reactivate': op(
+    'vehicle.decommission',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehicleLifecycleController.deletionCheck': op(
+    'vehicle.delete',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehicleLifecycleController.remove': op(
+    'vehicle.delete',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'VehicleMileageController.read': op(
     'vehicle.read',
     BACK_OFFICE_DEMO,
