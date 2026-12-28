@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import {
+  DiscountType,
   PartsReservationStatus,
   Prisma,
   SalesOrderStatus,
@@ -11,9 +12,11 @@ import { assertLinesNotBilled } from '../workshop/workshop-billed-line.guard.js'
 import { determineReceivedReservationStatus } from './purchase-receipt.helpers.js';
 import { PURCHASE_ERROR_CODES } from './purchase.constants.js';
 import {
+  movedDiscount,
   needsPriceChoice,
   replacementLinePrices,
   shareOfQuantity,
+  splitFlatDiscount,
   type LinePrice,
   type PriceDecision,
 } from './purchase-replacement.rules.js';
@@ -144,7 +147,50 @@ function lineValues(line: WorkshopLine): LineValues {
     part_execution_status: line.part_execution_status,
     replaces_item_no: line.replaces_item_no,
     replacement_list_price: line.replacement_list_price?.toString() ?? null,
+    line_discount_type: line.line_discount_type,
+    line_discount_value: line.line_discount_value?.toString() ?? null,
   };
+}
+
+type LineDiscount = {
+  line_discount_type: DiscountType;
+  line_discount_value: Decimal;
+};
+
+/** A flat discount belongs to the units it was given on (AUT-3889); a percentage applies to every part. */
+function flatDiscount(line: WorkshopLine): Decimal {
+  return line.line_discount_type === DiscountType.FLAT_AMOUNT
+    ? (line.line_discount_value ?? new Decimal(0))
+    : new Decimal(0);
+}
+
+function discountColumns(value: Decimal): LineDiscount {
+  return {
+    line_discount_type: value.gt(0)
+      ? DiscountType.FLAT_AMOUNT
+      : DiscountType.PERCENTAGE,
+    line_discount_value: value,
+  };
+}
+
+/**
+ * The discount of each new job line when flat discounts move with the replaced units. Empty when the new lines
+ * just copy the source line: it has a percentage, or no unit brought a flat discount.
+ */
+function movedDiscounts(
+  source: WorkshopLine,
+  shares: readonly ReservedShare[],
+  lineAmounts: Decimal[],
+): LineDiscount[] {
+  const percentage =
+    source.line_discount_type !== DiscountType.FLAT_AMOUNT &&
+    source.line_discount_value?.gt(0);
+  const pool = shares.reduce((sum, { reservation, moved }) => {
+    const line = reservation.workshop_task_line_item;
+    return sum.add(movedDiscount(flatDiscount(line), moved, line.quantity));
+  }, new Decimal(0));
+  if (percentage || pool.isZero()) return [];
+  return splitFlatDiscount(pool, lineAmounts).map(discountColumns);
 }
 
 function priceChoiceRequired(oldTotal: Decimal, parts: DemandParams['parts']) {
@@ -203,6 +249,11 @@ async function shrinkWorkshopLine(
 ) {
   const emptied = moved.gte(line.quantity);
   const quantity = emptied ? line.quantity : line.quantity.sub(moved);
+  const discount = flatDiscount(line);
+  const [kept] = splitFlatDiscount(
+    discount.sub(movedDiscount(discount, moved, line.quantity)),
+    [quantity.mul(line.unit_price)],
+  );
   await params.tx.workshopTaskLineItem.updateMany({
     where: { id: line.id, tenant_id: params.tenantId },
     data: {
@@ -210,6 +261,8 @@ async function shrinkWorkshopLine(
       ...(emptied && {
         part_execution_status: WorkshopPartLineExecutionStatus.CANCELLED,
       }),
+      // A cancelled line keeps what it had; it is not billed.
+      ...(!emptied && discount.gt(0) && discountColumns(kept)),
     },
   });
   params.snapshot.workshopLines.push({
@@ -298,6 +351,7 @@ async function createWorkshopLine(
     quantity: Decimal;
     price: LinePrice;
     replaces: string;
+    discount?: LineDiscount;
   },
 ): Promise<string> {
   const { part, price } = input;
@@ -319,6 +373,7 @@ async function createWorkshopLine(
       customer_share_pct: source.customer_share_pct,
       line_discount_type: source.line_discount_type,
       line_discount_value: source.line_discount_value,
+      ...input.discount,
       replaces_item_no: input.replaces,
       replacement_list_price: price.listPrice,
     },
@@ -349,6 +404,7 @@ async function retargetWorkshopLine(
     quantity: Decimal;
     price: LinePrice;
     replaces: string;
+    discount?: LineDiscount;
   },
 ) {
   const { part, price } = input;
@@ -361,6 +417,7 @@ async function retargetWorkshopLine(
       quantity: input.quantity,
       unit_price: price.unitPrice,
       ...(price.changed && { gross_unit_price: null }),
+      ...input.discount,
       replaces_item_no: input.replaces,
       replacement_list_price: price.listPrice,
     },
@@ -390,10 +447,10 @@ type ReservedShare = {
 /** Moves the job reservation of the first share to the new parts; the job line names them. */
 async function moveToNewParts(
   params: DemandParams,
-  share: ReservedShare,
+  shares: readonly ReservedShare[],
   agreedTotal: Decimal,
 ) {
-  const { line, reservation, moved } = share;
+  const [{ line, reservation, moved }] = shares;
   const source = reservation.workshop_task_line_item;
   const orderId = source.workshop_task.workshop_order_id;
   const quantities = params.parts.map((part) =>
@@ -405,6 +462,11 @@ async function moveToNewParts(
     approved: await isEstimateApproved(params.tx, params.tenantId, orderId),
     oldUnitPrice: source.unit_price,
   });
+  const discounts = movedDiscounts(
+    source,
+    shares,
+    quantities.map((quantity, i) => quantity.mul(prices[i].unitPrice)),
+  );
   const wholeLine = moved.gte(source.quantity);
   const wholeReservation = moved.gte(reservation.quantity);
   if (!wholeReservation) await shrinkReservation(params, reservation, moved);
@@ -417,6 +479,7 @@ async function moveToNewParts(
       quantity: quantities[index],
       price: prices[index],
       replaces: line.sku,
+      discount: discounts[index],
     };
     await reserveNewPart(params, {
       reservation,
@@ -520,8 +583,8 @@ export async function moveWorkshopDemand(
       sum.add(s.reservation.workshop_task_line_item.unit_price.mul(s.moved)),
     new Decimal(0),
   );
-  const [primary, ...absorbed] = shares;
-  await moveToNewParts(params, primary, agreedTotal);
+  const [, ...absorbed] = shares;
+  await moveToNewParts(params, shares, agreedTotal);
   for (const share of absorbed) {
     await shrinkReservation(params, share.reservation, share.moved);
     await shrinkWorkshopLine(

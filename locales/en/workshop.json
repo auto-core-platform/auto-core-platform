@@ -1665,7 +1665,10 @@
         "loadFailed": "History not loaded",
         "retry": "Reload",
         "unknown": "Unknown"
-      }
+      },
+      "missingOdometer": "Mileage missing",
+      "missingFuel": "Fuel level missing",
+      "addLater": "Add now"
     },
     "times": {
       "edit": "Change time",
@@ -3267,9 +3270,13 @@
       "CHOSEN": "Time: chosen"
     },
     "addNeedsTime": "Choose a time first",
-    "discount": "Discount %",
+    "discount": "Discount",
     "discountAria": "Discount percent for {{name}}",
-    "discountValue": "Discount {{percent}}%"
+    "discountValue": "Discount {{percent}}%",
+    "discountAmountAria": "Discount in EUR for {{name}}",
+    "discountModeAria": "Discount type for {{name}}",
+    "discountAmountValue": "Discount {{amount}}",
+    "discountMax": "At most {{max}}"
   },
   "estimateCard": {
     "title": "Estimate",
@@ -3364,6 +3371,7 @@
       "invoiced": "Order invoiced – estimate can no longer be sent",
       "completed": "Order completed – estimate can no longer be sent"
     },
+    "declineReason": "Decline reason: {{reason}}",
     "changeDecision": "Change decision"
   },
   "invoiceOverrun": {
@@ -3408,6 +3416,13 @@
     "estimateAction": "Open estimate",
     "partsMissing_one": "Waiting for {{count}} part",
     "partsMissing_other": "Waiting for {{count}} parts",
+    "openFinding_one": "{{count}} finding open",
+    "openFinding_other": "{{count}} findings open",
+    "waitingForCustomer": "Waiting for customer",
+    "partsToPick_one": "Pick {{count}} part",
+    "partsToPick_other": "Pick {{count}} parts",
+    "partsOpen_one": "{{count}} part open",
+    "partsOpen_other": "{{count}} parts open",
     "readyForBilling": "All tasks done",
     "readyForBillingAction": "Go to billing",
     "workRunning": "In progress: {{done}} of {{total}} tasks done",
@@ -3596,7 +3611,11 @@
     "retryCreate": "Try again",
     "errors": {
       "fuelLevel": "Fuel level: whole number 0–100 %"
-    }
+    },
+    "unreadable": "Not readable",
+    "unreadableOdometer": "Odometer not readable",
+    "unreadableFuel": "Fuel level not readable",
+    "odometerZero": "0 km – is that right?"
   },
   "registrationIntake": {
     "frontLabel": "Front (required)",
@@ -3774,7 +3793,8 @@
       "damageType": "Damage type",
       "damageNote": "Damage note",
       "exteriorNotes": "Exterior",
-      "interiorNotes": "Interior"
+      "interiorNotes": "Interior",
+      "unreadable": "not readable"
     },
     "tyreSeason": {
       "SUMMER": "Summer",
@@ -3998,7 +4018,9 @@
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired. Please contact the workshop.",
         "ESTIMATE_ORDER_CLOSED": "This estimate is no longer valid. Please contact the workshop.",
-        "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email."
+        "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email.",
+        "ESTIMATE_QUESTION_EMPTY": "Please write your question.",
+        "ESTIMATE_QUESTION_LIMIT_REACHED": "Many questions already. Please call the workshop."
       }
     },
     "workshop": "Workshop",
@@ -4041,7 +4063,24 @@
     "decidedAt": "Decided on {{date}}",
     "uid": "VAT ID {{vatId}}",
     "decidedApproved": "You approved this estimate on {{date}}.",
-    "decidedDeclined": "You declined this estimate on {{date}}."
+    "decidedDeclined": "You declined this estimate on {{date}}.",
+    "callWorkshop": "Call the workshop: {{phone}}",
+    "question": {
+      "open": "Ask a question",
+      "label": "Your question *",
+      "send": "Send question",
+      "missing": "Please write your question.",
+      "sent": "Question sent. The workshop will get back to you."
+    },
+    "declineReason": {
+      "label": "Reason (optional)",
+      "comment": "Comment (optional)",
+      "TOO_EXPENSIVE": "Too expensive",
+      "LATER": "Later",
+      "ELSEWHERE": "Elsewhere"
+    },
+    "lineDiscountPercent": "Discount {{percent}}% −{{amount}}",
+    "lineDiscountAmount": "Discount −{{amount}}"
   },
   "estimateList": {
     "changedSinceSend": "Job changed",
@@ -4536,7 +4575,8 @@
     "openCustomer": "Open customer",
     "zeroTotal": "Issue an invoice for € 0.00",
     "zeroTotalMissing": "Confirm € 0.00 first",
-    "loanerOut": "Loaner car is still out. Invoice anyway?"
+    "loanerOut": "Loaner car is still out. Invoice anyway?",
+    "readingsMissing": "{{values}}. Add first?"
   },
   "dashboard": {
     "addWidget": "Add widget",
@@ -5170,6 +5210,13 @@
       "CLARIFICATION": "Being clarified",
       "RETURNING": "Going back to {{site}}"
     }
+  },
+  "orderDiscount": {
+    "label": "Discount on all lines",
+    "mode": "Discount type",
+    "apply": "Apply",
+    "hintLabel": "About the discount on all lines",
+    "info": "Replaces the discounts of the lines. A net amount is split by each line's net value. Lines added later do not get it."
   },
   "estimateDiscard": {
     "title": "Discard {{number}}?",

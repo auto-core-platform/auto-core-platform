@@ -1873,6 +1873,14 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_QUESTION_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_QUESTION_LIMIT_REACHED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_REACTION_MISMATCH": {
       "public": true,
       "params": []
@@ -8971,6 +8979,14 @@
       "params": []
     },
     "WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_LINE_DISCOUNT_AMBIGUOUS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_LINE_DISCOUNT_TOO_HIGH": {
       "public": true,
       "params": []
     },

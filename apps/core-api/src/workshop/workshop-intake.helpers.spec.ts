@@ -368,6 +368,19 @@ describe('workshop-intake.helpers', () => {
   });
 
   describe('validateCreateOrderInput', () => {
+    it('AUT-3912: accepts missing km and fuel only for values ticked not readable', () => {
+      const base = { vehicleId: 'v-1', customerId: 'c-1' };
+      expect(() =>
+        validateCreateOrderInput(
+          { ...base, odometerUnreadable: true, fuelLevelUnreadable: true },
+          false,
+        ),
+      ).not.toThrow();
+      expect(() =>
+        validateCreateOrderInput({ ...base, odometerUnreadable: true }, false),
+      ).toThrow('odometer and fuelLevel are required');
+    });
+
     it('throws BadRequestException if not scheduled and odometer or fuelLevel is missing', () => {
       expect(() =>
         validateCreateOrderInput(

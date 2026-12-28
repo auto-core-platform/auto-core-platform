@@ -134,9 +134,18 @@ function conditionBlocks({
   const rows = [
     {
       label: copy.odometerLabel,
-      value: `${new Intl.NumberFormat('de-AT').format(snapshot.odometer)} km`,
+      value:
+        snapshot.odometer === null
+          ? copy.notReadable
+          : `${new Intl.NumberFormat('de-AT').format(snapshot.odometer)} km`,
     },
-    { label: copy.fuelLevelLabel, value: `${snapshot.fuel_level}%` },
+    {
+      label: copy.fuelLevelLabel,
+      value:
+        snapshot.fuel_level === null
+          ? copy.notReadable
+          : `${snapshot.fuel_level}%`,
+    },
     {
       label: copy.tyreSeasonLabel,
       value: copy.tyreSeasonLabelValue(tyre_season),

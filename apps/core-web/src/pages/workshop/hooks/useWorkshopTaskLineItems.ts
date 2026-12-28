@@ -47,6 +47,7 @@ export interface TaskLineItemInput {
   standardTimeFitmentId?: string | null
   isFixedPrice?: boolean
   lineDiscountPercent?: number
+  lineDiscountAmount?: number
   priceSource?: ReplaceWorkshopTaskLineItemPayload['priceSource']
   priceGroupCode?: string | null
   priceRuleName?: string
@@ -85,6 +86,7 @@ export function buildUiLineItems(
     standardTimeFitmentId: item.standardTimeFitmentId ?? null,
     isFixedPrice: item.isFixedPrice,
     lineDiscountPercent: item.lineDiscountPercent,
+    lineDiscountAmount: item.lineDiscountAmount,
     priceSource: item.priceSource,
     priceGroupCode: item.priceGroupCode,
     priceRuleName: item.priceRuleName,
@@ -163,6 +165,7 @@ export function buildApiLineItemsPayload(
       taxRate,
       taxReason,
       lineDiscountPercent,
+      lineDiscountAmount,
       priceSource,
       grossUnitPrice,
       deductionReason,
@@ -181,6 +184,7 @@ export function buildApiLineItemsPayload(
         internalCostRate: internalCostRate ?? null,
         ...lineVatFields({ taxRate, taxReason }),
         ...(lineDiscountPercent === undefined ? {} : { lineDiscountPercent }),
+        ...(lineDiscountAmount === undefined ? {} : { lineDiscountAmount }),
       }
 
       if (id && !isClientTempLineItemId(id)) {

@@ -5,8 +5,8 @@ import { toast } from 'sonner'
 import { useUndoIntake, type IntakeUndoSlot } from '@/api/workshop-intake-undo'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
-import { workOrderDetailPath } from '@/features/actions/work-order-detail-actions'
 import { isSlotTaken } from '@/features/workshop/intake-undo'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 
 /** Takes the intake back; `onSlotTaken` runs instead of an error when the old time is booked by now. */
@@ -61,7 +61,7 @@ export function useIntakeUndoToast() {
   return (orderId: string, stayOnPage: boolean) => ({
     label: t('intakeUndo.undoShort'),
     onClick: () => {
-      const path = workOrderDetailPath(orderId)
+      const path = APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId)
       const onSlotTaken = () => navigate(buildActionDialogHref(path, ENTITY_ACTION_IDS.workOrderIntakeUndo))
       void run(orderId, onSlotTaken).then((done) => {
         if (done && !stayOnPage) navigate(path)

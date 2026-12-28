@@ -12,7 +12,8 @@
       "validity": "The estimate is valid until {{validUntil}}. Please review it at your convenience. {{contactSentence}}",
       "revisedSubject": "Updated estimate {{estimateNumber}} (version {{version}})",
       "revisedIntro": "Your estimate {{estimateNumber}} for your vehicle {{vehicleLabel}} has been updated (version {{version}}, replaces version {{replacesVersion}} of {{replacesSentAt}}). New amount: {{totalGross}} gross.",
-      "revisedLink": "You can view the updated version at the following link: {{approvalUrl}}"
+      "revisedLink": "You can view the updated version at the following link: {{approvalUrl}}",
+      "call": "Call the workshop: {{phone}}"
     },
     "estimateApprovalConfirmed": {
       "subject": "Confirmation of your approval: estimate {{estimateNumber}}",

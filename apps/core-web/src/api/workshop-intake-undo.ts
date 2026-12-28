@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { parseHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
-import { workshopKeys } from './workshop'
+// From the key file itself: tests that mock `@/api/workshop` keep the real keys.
+import { workshopKeys } from './workshop/keys'
 
 export type IntakeUndoStatus = components['schemas']['WorkshopIntakeUndoStatusDto']
 export type IntakeUndoSlot = components['schemas']['UndoIntakeSlotDto']
@@ -12,8 +13,7 @@ const url = (orderId: string) => `/api/workshop/orders/${orderId}/intake-undo`
 /** Whether the intake of an appointment can be taken back, and why not (AUT-3915). */
 export const useIntakeUndoStatus = (orderId: string, enabled: boolean) =>
   useQuery<IntakeUndoStatus>({
-    // Under `workshopKeys.all`, so every workshop mutation can invalidate it.
-    queryKey: ['workshop', 'intake-undo', orderId],
+    queryKey: workshopKeys.intakeUndo(orderId),
     queryFn: async () => {
       const response = await fetchWithAuth(url(orderId))
       if (!response.ok) throw await parseHttpError(response)

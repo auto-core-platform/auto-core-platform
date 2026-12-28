@@ -13,6 +13,7 @@ import {
   ApiConflictResponse,
   ApiFoundResponse,
   ApiGoneResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -26,12 +27,16 @@ import type { Request, Response } from 'express';
 import { pipeline } from 'node:stream/promises';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { ESTIMATE_APPROVAL_IP_THROTTLER } from './public-estimate-approval.constants.js';
-import { PublicEstimateDecisionDto } from './public-estimate-approval.dto.js';
+import {
+  PublicEstimateDecisionDto,
+  PublicEstimateQuestionDto,
+} from './public-estimate-approval.dto.js';
 import {
   PublicEstimateApprovalService,
   type PublicApprovalRequestMeta,
   type PublicEstimateDecisionResult,
   type PublicEstimateReadResult,
+  type PublicEstimateWorkshopContact,
 } from './public-estimate-approval.service.js';
 
 function requestMetaOf(request: Request): PublicApprovalRequestMeta {
@@ -78,6 +83,47 @@ export class PublicEstimateApprovalController {
   @ApiTooManyRequestsResponse({ description: 'Too many requests.' })
   read(@Param('token') token: string): Promise<PublicEstimateReadResult> {
     return this.approvals.read(token);
+  }
+
+  @Public()
+  @Get(':token/contact')
+  @Throttle({ [ESTIMATE_APPROVAL_IP_THROTTLER]: { limit: 120, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Read the phone number of the workshop behind an approval link',
+    description:
+      'Also answers for expired, used and replaced links, so that the customer can still call.',
+  })
+  @ApiOkResponse({ description: 'The phone number, or null.' })
+  @ApiNotFoundResponse({ description: 'The link is not valid.' })
+  @ApiTooManyRequestsResponse({ description: 'Too many requests.' })
+  contact(
+    @Param('token') token: string,
+  ): Promise<PublicEstimateWorkshopContact> {
+    return this.approvals.contact(token);
+  }
+
+  @Public()
+  @Post(':token/questions')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Throttle({ [ESTIMATE_APPROVAL_IP_THROTTLER]: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Ask the workshop a question about a sent estimate',
+    description:
+      'The estimate keeps its status and the link stays usable. The advisor gets a task with the question.',
+  })
+  @ApiNoContentResponse({ description: 'The question was received.' })
+  @ApiNotFoundResponse({ description: 'The link is not valid.' })
+  @ApiGoneResponse({ description: 'The link has expired or was used.' })
+  @ApiConflictResponse({
+    description: 'The estimate can no longer be decided.',
+  })
+  @ApiUnprocessableEntityResponse({ description: 'The question is empty.' })
+  @ApiTooManyRequestsResponse({ description: 'Too many requests.' })
+  ask(
+    @Param('token') token: string,
+    @Body() body: PublicEstimateQuestionDto,
+  ): Promise<void> {
+    return this.approvals.ask(token, body.question);
   }
 
   @Public()

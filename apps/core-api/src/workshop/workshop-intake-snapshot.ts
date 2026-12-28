@@ -6,6 +6,8 @@ const RESTORED_COLUMNS = {
   notes: true,
   odometer: true,
   fuel_level: true,
+  odometer_unreadable: true,
+  fuel_level_unreadable: true,
   pickup_promised_at: true,
   callback_phone: true,
   approval_limit_cents: true,

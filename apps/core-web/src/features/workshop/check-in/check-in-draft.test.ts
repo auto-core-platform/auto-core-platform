@@ -27,6 +27,8 @@ describe('check-in draft helpers', () => {
       warning_lights: ['ABS'],
       odometer: 12000,
       fuel_level: 55,
+      odometer_unreadable: false,
+      fuel_level_unreadable: false,
       inspection_id: null,
       content_sha256: null,
       completed_at: null,
@@ -75,7 +77,7 @@ describe('check-in draft helpers', () => {
       id: 'ci-2', workshop_order_id: 'o', status: 'DRAFT', revision: 1,
       condition_json: {} as unknown as WorkshopCheckIn['condition_json'],
       damage_markers_json: [], items_left: '', key_count: 0, warning_lights: [],
-      odometer: null, fuel_level: 40, inspection_id: null, content_sha256: null,
+      odometer: null, fuel_level: 40, odometer_unreadable: false, fuel_level_unreadable: false, inspection_id: null, content_sha256: null,
       completed_at: null, pdf_sha256: null, created_at: '', updated_at: '',
     } as WorkshopCheckIn)
     const filled = applyOrderPrefill(base, { odometer: 88000, fuel_level: 60 })
@@ -140,5 +142,27 @@ describe('reconcileDraft', () => {
   it('changes nothing when only the revision moved', () => {
     const mine = { ...base, odometer: 88100 }
     expect(reconcile({ ...base }, mine)).toEqual({ merged: mine, serverChanged: false, taken: false, conflict: false })
+  })
+})
+
+describe('AUT-3912: not readable', () => {
+  const draft = {
+    odometer: null,
+    fuel_level: null,
+    odometer_unreadable: true,
+    fuel_level_unreadable: true,
+    items_left: '',
+    key_count: 0,
+    warning_lights: [],
+    condition: { tyre_season: 'UNKNOWN' as const, exterior_notes: '', interior_notes: '' },
+    damage_markers: [],
+  }
+
+  it('counts as captured, is saved without numbers and is not refilled from the order', () => {
+    expect(hasVehicleValues(draft)).toBe(true)
+    const payload = buildUpdatePayload(1, draft)
+    expect(payload).toMatchObject({ odometer_unreadable: true, fuel_level_unreadable: true })
+    expect(payload).not.toHaveProperty('odometer')
+    expect(applyOrderPrefill(draft, { odometer: 5, fuel_level: 5 })).toMatchObject({ odometer: null, fuel_level: null })
   })
 })

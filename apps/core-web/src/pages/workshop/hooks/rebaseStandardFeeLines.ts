@@ -19,8 +19,14 @@ export function linesToSend(
 /** The values a user can change on a fee line. */
 const USER_FIELDS = ['qty', 'unitPrice', 'grossUnitPrice', 'description', 'taxRate', 'taxReason'] as const
 
+/** A cleared kind (undefined) and a stored 0 are the same: no discount (AUT-3889). */
+const DISCOUNT_FIELDS = ['lineDiscountPercent', 'lineDiscountAmount'] as const
+
 function isUnchanged(seen: TaskLineItemInput, next: TaskLineItemInput): boolean {
-  return USER_FIELDS.every((field) => (seen[field] ?? null) === (next[field] ?? null))
+  return (
+    USER_FIELDS.every((field) => (seen[field] ?? null) === (next[field] ?? null)) &&
+    DISCOUNT_FIELDS.every((field) => (seen[field] ?? 0) === (next[field] ?? 0))
+  )
 }
 
 /**

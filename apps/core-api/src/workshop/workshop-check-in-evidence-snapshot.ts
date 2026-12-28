@@ -23,8 +23,9 @@ export type WorkshopCheckInEvidenceSnapshot = {
   items_left: string;
   key_count: number;
   warning_lights: string[];
-  odometer: number;
-  fuel_level: number;
+  /** null = not readable at the Annahme (AUT-3912). */
+  odometer: number | null;
+  fuel_level: number | null;
   media: Array<{
     id: string;
     purpose: WorkshopMediaPurpose;
@@ -62,8 +63,9 @@ type CheckInRowForEvidence = {
   items_left: string;
   key_count: number;
   warning_lights: string[];
-  odometer: number;
-  fuel_level: number;
+  /** null = not readable at the Annahme (AUT-3912). */
+  odometer: number | null;
+  fuel_level: number | null;
 };
 
 type CheckInInspectionItemForEvidence = {

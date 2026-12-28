@@ -50,9 +50,12 @@ export function validateCreateOrderInput(
   }
   // Nobody measures the fuel level of a stock prep; it is not invented by the caller.
   const fuelLevelRequired = dto.purpose !== WorkshopOrderPurpose.STOCK_PREP;
+  // AUT-3912: a value ticked "not readable" is not required.
   if (
-    dto.odometer === undefined ||
-    (fuelLevelRequired && dto.fuelLevel === undefined)
+    (dto.odometer === undefined && !dto.odometerUnreadable) ||
+    (fuelLevelRequired &&
+      dto.fuelLevel === undefined &&
+      !dto.fuelLevelUnreadable)
   ) {
     throw new BadRequestException(
       fuelLevelRequired

@@ -22,6 +22,7 @@ import { PickerlOtherSiteConfirm } from './PickerlOtherSiteConfirm'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   buildIntakeValuesPayload,
+  type UnreadableReadings,
   canSubmitOrder,
   emptyCustomerForm,
   emptyVehicleForm,
@@ -159,6 +160,7 @@ export function WorkshopOrderIntakeDialog({
   const [newCustomer, setNewCustomer] = useState<NewCustomerForm>(emptyCustomerForm)
   const [odometer, setOdometer] = useState('')
   const [fuelLevel, setFuelLevel] = useState('')
+  const [unreadable, setUnreadable] = useState<UnreadableReadings>({})
   const [otherSiteOrder, setOtherSiteOrder] = useState<OtherSitePickerlOrder | null>(null)
   const [customerMatch, setCustomerMatch] = useState<CustomerMatchCandidate | null>(null)
   const { createError, fuelError, clearCreateError, clearFuelError, showCreateError } = useIntakeCreateError()
@@ -254,6 +256,7 @@ export function WorkshopOrderIntakeDialog({
     setOdometer('')
     odometerConfirm.reset()
     setFuelLevel('')
+    setUnreadable({})
     texts.reset()
     blockOverride.reset()
     identity.reset()
@@ -309,7 +312,7 @@ export function WorkshopOrderIntakeDialog({
 
   const orderPayload = {
     ...payer.payload,
-    ...buildIntakeValuesPayload(odometer, fuelLevel, pickerlMode),
+    ...buildIntakeValuesPayload(odometer, fuelLevel, pickerlMode, unreadable),
     ...plannedOrderPayload(planned),
     ...texts.payload,
     ...blockOverride.overridePayload,
@@ -415,6 +418,7 @@ export function WorkshopOrderIntakeDialog({
     fuelLevel,
     pickerlMode,
     planned,
+    unreadable,
     customerIncomplete: identity.incomplete,
   }
   const canSubmit = canSubmitOrder(submitInput)
@@ -513,9 +517,20 @@ export function WorkshopOrderIntakeDialog({
                 warning={odometerConfirm.warning}
                 confirmed={odometerConfirm.confirmed}
                 required={!planned}
+                unreadable={unreadable.odometer}
+                onUnreadableChange={(checked) => {
+                  setUnreadable((current) => ({ ...current, odometer: checked }))
+                  setOdometer('')
+                }}
               />
             }
             fuelLevel={fuelLevel}
+            fuelUnreadable={unreadable.fuel === true}
+            onFuelUnreadableChange={(checked) => {
+              setUnreadable((current) => ({ ...current, fuel: checked }))
+              setFuelLevel('')
+              clearFuelError()
+            }}
             notes={texts.issue.value}
             internalNote={texts.note.value}
             onInternalNoteChange={texts.note.change}
