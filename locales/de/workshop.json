@@ -1,4 +1,11 @@
 {
+  "noShow": {
+    "menuAria": "Termin von {{orderNumber}} klären",
+    "newAppointment": "Neuer Termin",
+    "arrived": "Doch noch gekommen",
+    "cancel": "Stornieren",
+    "loadFailed": "Auftrag nicht geladen"
+  },
   "orderPriorityBadge": {
     "URGENT": "Dringend",
     "HIGH": "Hoch"
@@ -743,6 +750,7 @@
     "promiseOverdueHours": "Zusage seit {{count}} Std. überschritten",
     "promiseOverdueDays": "Zusage seit {{count}} Tg. überschritten",
     "scheduleStartMissed": "Start verpasst",
+    "noShow": "Nicht erschienen",
     "scheduleWindowAria": "Termin {{window}}",
     "laborHours": "{{hours}} h Vorgabe",
     "progress": "{{done}}/{{total}} Aufgaben",

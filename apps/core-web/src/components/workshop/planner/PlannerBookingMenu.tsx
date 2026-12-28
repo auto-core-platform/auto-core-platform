@@ -19,6 +19,8 @@ import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerRescheduleNoticeContext, rescheduleNoticeTarget } from './planner-reschedule-notice'
 import { PlannerMoveAppointmentContext, isMovableBooking } from './planner-move-appointment'
 import { buildContextMechanicOptions, useCanAssignPlannerMechanic } from './planner-mechanic-options'
+import { isNoShow } from '@/features/workshop/no-show/no-show'
+import { useNowMinute } from '@/pages/workshop/useNowMinute'
 
 function formatMinutes(minutes: number) {
   const rounded = Math.round(minutes)
@@ -35,6 +37,7 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
   const openRescheduleNotice = React.useContext(PlannerRescheduleNoticeContext)
   const openMove = React.useContext(PlannerMoveAppointmentContext)
   const assignBoard = useAssignBoard()
+  const nowMs = useNowMinute()
   const { data: resources } = useWorkshopResources()
   if (!context) return null
 
@@ -97,7 +100,7 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
             data-testid={`planner-move-appointment-${booking.orderId}`}
             onSelect={() => openMove(booking, context.timezone)}
           >
-            {t('planner.bookingMenu.move')}
+            {isNoShow(booking, nowMs) ? t('noShow.newAppointment') : t('planner.bookingMenu.move')}
           </DropdownMenuItem>
         )}
         {canInformCustomer && (

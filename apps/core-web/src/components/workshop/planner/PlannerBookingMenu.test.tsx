@@ -200,6 +200,26 @@ describe('PlannerBookingMenu', () => {
     expect(screen.queryByTestId('planner-inform-customer-0010')).toBeNull()
   })
 
+  it('AUT-3766: WHEN the customer did not come THEN the move entry reads "new appointment" and the peek offers it', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(Date.parse(booking.scheduledStartAt) + 30 * 60_000) })
+    const onMove = vi.fn()
+    renderBlock(['workshop.order.update'], { onMove, status: 'SCHEDULED' })
+    openMenu()
+    expect(screen.getByTestId('planner-move-appointment-0010')).toHaveTextContent(/^(New appointment|Neuer Termin)$/)
+    cleanup()
+
+    renderBlock(['workshop.order.update'], { onMove, status: 'SCHEDULED' })
+    fireEvent.click(screen.getByText(booking.orderNumber))
+    fireEvent.click(screen.getByTestId('planner-peek-move-0010'))
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ orderId: booking.orderId }), 'Europe/Vienna')
+    cleanup()
+
+    renderBlock(['workshop.board.read'], { onMove, status: 'SCHEDULED' })
+    fireEvent.click(screen.getByText(booking.orderNumber))
+    expect(screen.queryByTestId('planner-peek-move-0010')).toBeNull()
+    vi.useRealTimers()
+  })
+
   it('AUT-4118: offers "Termin verschieben" for a planned order to members who may update it', () => {
     const onMove = vi.fn()
     renderBlock(['workshop.order.update'], { onMove })

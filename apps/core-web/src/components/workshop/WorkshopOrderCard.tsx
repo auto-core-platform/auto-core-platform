@@ -27,6 +27,7 @@ import {
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
 import { BoardDoneSince } from './BoardDoneSince'
+import { BoardNoShowMenu } from './BoardNoShowMenu'
 import { useNowMinute } from '@/pages/workshop/useNowMinute'
 import { PickupPromise } from './PickupPromise'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
@@ -186,17 +187,20 @@ function useDelayLabel(delay: BoardScheduleDelay | null): string | null {
   const { t } = useTranslation('workshop')
   if (!delay) return null
   if (delay.kind === 'startMissed') return t('orderCard.scheduleStartMissed')
+  if (delay.kind === 'noShow') return t('orderCard.noShow')
   const { unit, count } = splitOverdueDuration(delay.minutes)
   if (unit === 'days') return t('orderCard.scheduleOverdueDays', { count })
   if (unit === 'hours') return t('orderCard.scheduleOverdueHours', { count })
   return t('orderCard.scheduleOverdueMinutes', { count })
 }
 
+const DELAY_STATUS = { overdue: 'OVERDUE', startMissed: 'START_MISSED', noShow: 'NO_SHOW' } as const
+
 function ScheduleDelayBadge({ delay }: { delay: BoardScheduleDelay }) {
   const label = useDelayLabel(delay)
   return (
     <span data-testid="order-schedule-delay">
-      <StatusBadge status={delay.kind === 'overdue' ? 'OVERDUE' : 'START_MISSED'} label={label ?? undefined} />
+      <StatusBadge status={DELAY_STATUS[delay.kind]} label={label ?? undefined} />
     </span>
   )
 }
@@ -222,6 +226,7 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
         </span>
       ) : null}
       {delay ? <ScheduleDelayBadge delay={delay} /> : null}
+      {delay?.kind === 'noShow' ? <BoardNoShowMenu orderId={order.id} orderNumber={order.orderNumber} /> : null}
       {doneAt ? <BoardDoneSince completedAt={doneAt} nowMs={nowMs} className="text-xs text-foreground" /> : null}
     </div>
   )
