@@ -47,6 +47,7 @@ import {
   type PublicBookingSite,
 } from './online-booking-limits.js';
 import { OnlineBookingMailBrakes } from './online-booking-mail-brakes.js';
+import { OnlineBookingNotificationService } from './online-booking-notification.service.js';
 import {
   hashVerifyPayload,
   normalizeEmail,
@@ -140,6 +141,7 @@ export class OnlineBookingRequestService {
     private readonly otpDelivery: OnlineBookingOtpDelivery,
     private readonly realtime: DashboardRealtimeService,
     private readonly brakes: OnlineBookingMailBrakes,
+    private readonly notifications: OnlineBookingNotificationService,
   ) {}
 
   /** Unknown slug, flag off, inactive tenant or site: one and the same 404. */
@@ -363,9 +365,25 @@ export class OnlineBookingRequestService {
     this.assertOtp(request, dto.code, now);
 
     try {
-      const hold = await this.prisma.$transaction((tx) =>
-        this.hold(tx, site, request, dto, idempotencyKey, hash, now),
-      );
+      const { hold, mail } = await this.prisma.$transaction(async (tx) => {
+        const held = await this.hold(
+          tx,
+          site,
+          request,
+          dto,
+          idempotencyKey,
+          hash,
+          now,
+        );
+        // One row per request: a raced replay finds the mail already written (AUT-3803).
+        const received = await this.notifications.enqueueReceivedInTx(tx, {
+          tenantId: site.tenantId,
+          siteId: site.siteId,
+          requestId: request.id,
+        });
+        return { hold: held, mail: received };
+      });
+      await this.notifications.wakeUp(mail, site.tenantId);
       this.realtime.emitEntityUpdated(site.tenantId, {
         type: ONLINE_BOOKING_REQUEST_REALTIME_TYPE,
         action: 'CREATED',

@@ -2760,6 +2760,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Creation and master data changes of one supplier (AUT-3726) */
         get: operations["VendorController_getBankHistory"];
         put?: never;
         post?: never;
@@ -11237,10 +11238,62 @@ export interface paths {
         get: operations["VehicleController_findOne"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete a vehicle without documents */
+        delete: operations["VehicleLifecycleController_remove"];
         options?: never;
         head?: never;
         patch: operations["VehicleController_update"];
+        trace?: never;
+    };
+    "/api/vehicles/{id}/decommission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retire a customer vehicle with a reason */
+        post: operations["VehicleLifecycleController_decommission"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring a retired vehicle back */
+        post: operations["VehicleLifecycleController_reactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{id}/deletion-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What blocks deleting the vehicle */
+        get: operations["VehicleLifecycleController_deletionCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/vehicles/{id}/mileage": {
@@ -18474,6 +18527,16 @@ export interface components {
         };
         /** @enum {string} */
         PurchaseCostType: "PARTS" | "FREIGHT" | "PACKAGING" | "RENT" | "ENERGY" | "EXTERNAL_SERVICE" | "OTHER";
+        /** @enum {string} */
+        VendorAddressKind: "RETURN" | "PICKUP";
+        VendorExtraAddressResponseDto: {
+            kind: components["schemas"]["VendorAddressKind"];
+            label?: string | null;
+            street?: string | null;
+            zip?: string | null;
+            city?: string | null;
+            country?: string | null;
+        };
         VendorSearchMatchDto: {
             /** @enum {string} */
             field: "contact" | "phone" | "ownCustomerNumber" | "vatId" | "address" | "iban";
@@ -18516,6 +18579,12 @@ export interface components {
             address_city?: string | null;
             address_country?: string | null;
             vat_id?: string | null;
+            /** @description Usual delivery time in working days (AUT-3723) */
+            delivery_lead_days?: number | null;
+            /** @description Order cut-off HH:MM, time of the ordering site */
+            order_cutoff_time?: string | null;
+            order_portal_url?: string | null;
+            extra_addresses?: components["schemas"]["VendorExtraAddressResponseDto"][];
             /** @description Orders, bills, vehicle purchases and article mappings that block deleting the vendor */
             linked_records_count?: number;
             /** @description List search only: why the row matches when the name does not explain it */
@@ -20711,7 +20780,16 @@ export interface components {
             /** @description Day of the phone call, YYYY-MM-DD */
             confirmedOn: string;
         };
+        VendorExtraAddressDto: {
+            kind: components["schemas"]["VendorAddressKind"];
+            label?: string | null;
+            street?: string | null;
+            zip?: string | null;
+            city?: string | null;
+            country?: string | null;
+        };
         VendorExpectedDto: {
+            extraAddresses?: Record<string, never>[];
             contacts?: Record<string, never>[];
         };
         UpdateVendorDto: {
@@ -20719,6 +20797,7 @@ export interface components {
             /** @description Preset cost type of this supplier's bill lines (AUT-3274) */
             defaultCostType?: components["schemas"]["PurchaseCostType"] | null;
             bankConfirmation?: components["schemas"]["VendorBankConfirmationDto"];
+            extraAddresses?: components["schemas"]["VendorExtraAddressDto"][];
             expected?: components["schemas"]["VendorExpectedDto"];
         };
         VendorPayablesDto: {
@@ -20812,21 +20891,29 @@ export interface components {
             data: components["schemas"]["VendorOpenOrderResponseDto"][];
             meta: components["schemas"]["VendorOpenOrdersMetaDto"];
         };
+        VendorHistoryChangeResponseDto: {
+            /** @enum {string} */
+            field: "iban" | "bic" | "accountNumber" | "ownCustomerNumber" | "paymentTermDays" | "skontoDays" | "skontoPercent" | "defaultCostType" | "isActive" | "address" | "vatId" | "name" | "email" | "phone" | "contacts";
+            /** @description False: only the changed field is logged */
+            hasValues: boolean;
+            /** @description IBAN and BIC masked */
+            oldValue: string | null;
+            /** @description IBAN and BIC masked */
+            newValue: string | null;
+        };
         VendorBankConfirmationResponseDto: {
             contactName: string;
             /** @description Day of the phone call, YYYY-MM-DD */
             confirmedOn: string;
         };
-        VendorBankChangeResponseDto: {
+        VendorHistoryEntryResponseDto: {
             /** @enum {string} */
-            field: "iban" | "bic";
-            /** @description Masked value */
-            oldValue: string | null;
-            /** @description Masked value */
-            newValue: string | null;
+            action: "CREATE" | "UPDATE";
+            actorName: string | null;
             actorEmail: string | null;
             /** Format: date-time */
             occurredAt: string;
+            changes: components["schemas"]["VendorHistoryChangeResponseDto"][];
             confirmation: components["schemas"]["VendorBankConfirmationResponseDto"] | null;
         };
         /**
@@ -21118,6 +21205,13 @@ export interface components {
             pageCount: number;
             hasMore: boolean;
         };
+        CustomerContactHintDto: {
+            block_level: components["schemas"]["CustomerBlockLevel"];
+            /** @description Only filled for callers with customer.read. */
+            block_reason: string | null;
+            /** @description Processing restricted, privacy objection or advertising block: no advertising contact on any channel. */
+            do_not_contact: boolean;
+        };
         /** @enum {string} */
         PickerlHideReason: "DEREGISTERED" | "SOLD_OR_OTHER_KEEPER" | "OTHER_WORKSHOP" | "CUSTOMER_DECLINED";
         PickerlHiddenDto: {
@@ -21172,6 +21266,13 @@ export interface components {
             nova_class?: string | null;
             /** @description Pickerl due every year (AUT-3664). */
             pickerl_annual?: boolean;
+            /**
+             * Format: date-time
+             * @description Set while the vehicle is decommissioned.
+             */
+            decommissioned_at?: string | null;
+            /** @enum {string|null} */
+            decommission_reason?: "SCRAPPED" | "EXPORTED" | "SOLD" | null;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -21203,6 +21304,7 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
@@ -25930,6 +26032,13 @@ export interface components {
             nova_class?: string | null;
             /** @description Pickerl due every year (AUT-3664). */
             pickerl_annual?: boolean;
+            /**
+             * Format: date-time
+             * @description Set while the vehicle is decommissioned.
+             */
+            decommissioned_at?: string | null;
+            /** @enum {string|null} */
+            decommission_reason?: "SCRAPPED" | "EXPORTED" | "SOLD" | null;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -25961,6 +26070,7 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
@@ -26028,6 +26138,13 @@ export interface components {
             nova_class?: string | null;
             /** @description Pickerl due every year (AUT-3664). */
             pickerl_annual?: boolean;
+            /**
+             * Format: date-time
+             * @description Set while the vehicle is decommissioned.
+             */
+            decommissioned_at?: string | null;
+            /** @enum {string|null} */
+            decommission_reason?: "SCRAPPED" | "EXPORTED" | "SOLD" | null;
             emission_class?: string | null;
             customer: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -26059,6 +26176,7 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
@@ -26114,6 +26232,13 @@ export interface components {
             nova_class?: string | null;
             /** @description Pickerl due every year (AUT-3664). */
             pickerl_annual?: boolean;
+            /**
+             * Format: date-time
+             * @description Set while the vehicle is decommissioned.
+             */
+            decommissioned_at?: string | null;
+            /** @enum {string|null} */
+            decommission_reason?: "SCRAPPED" | "EXPORTED" | "SOLD" | null;
             emission_class?: string | null;
             customer?: components["schemas"]["CustomerResponseDto"] | null;
             /**
@@ -26145,6 +26270,7 @@ export interface components {
             /** @description Follow-up day (YYYY-MM-DD) of the latest contact. */
             follow_up_on?: string | null;
             phone_consent_allowed?: boolean;
+            customer_hint?: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Set when the vehicle is hidden from the Pickerl due list. */
             pickerl_hidden?: components["schemas"]["PickerlHiddenDto"] | null;
             custom_fields?: {
@@ -26321,9 +26447,20 @@ export interface components {
             orderNumber: string;
             /** @enum {string} */
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
+            /**
+             * @description STOCK_PREP: internal preparation of an own car (AUT-3741).
+             * @enum {string}
+             */
+            purpose?: "CUSTOMER_REPAIR" | "STOCK_PREP";
+            /** @description Concern reported at intake (AUT-3741). */
+            reportedIssue?: string | null;
+            /** @description A task or line is paid by the warranty (AUT-3741). */
+            isWarranty?: boolean;
             customer?: components["schemas"]["BoardCustomerDto"] | null;
             vehicle: components["schemas"]["BoardVehicleDto"];
             mechanicId?: string | null;
+            /** @description The mechanic has another appointment at the same time (AUT-3754). */
+            mechanicOverlap?: boolean;
             bayId?: string | null;
             stagingLocationId?: string | null;
             /** @enum {string} */
@@ -26358,6 +26495,11 @@ export interface components {
              * @description Pickup time promised to the customer (AUT-3739).
              */
             pickupPromisedAt?: string | null;
+            /**
+             * @description Order priority set by the office (AUT-3740); null when unset.
+             * @enum {string|null}
+             */
+            priority?: "NORMAL" | "HIGH" | "URGENT" | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -29934,6 +30076,7 @@ export interface components {
             work_order: components["schemas"]["GewaehrleistungDueWorkOrderDto"] | null;
             /** @description False when the customer has no active phone consent or is contact-blocked: do not call. */
             phone_consent_allowed: boolean;
+            customer_hint: components["schemas"]["CustomerContactHintDto"] | null;
         };
         GewaehrleistungDueListResponseDto: {
             data: components["schemas"]["GewaehrleistungDueListItemDto"][];
@@ -32828,6 +32971,24 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        DecommissionVehicleDto: {
+            /** @enum {string} */
+            reason: "SCRAPPED" | "EXPORTED" | "SOLD";
+        };
+        VehicleLifecycleStateDto: {
+            id: string;
+            /** Format: date-time */
+            decommissioned_at: string | null;
+            /** @enum {string|null} */
+            decommission_reason: "SCRAPPED" | "EXPORTED" | "SOLD" | null;
+        };
+        VehicleDeletionCheckDto: {
+            /**
+             * @description Error code of what blocks deletion, null when deletable.
+             * @enum {string|null}
+             */
+            blocker: "VEHICLE_DELETE_HAS_DOCUMENTS" | "VEHICLE_DELETE_HAS_ORDERS" | "VEHICLE_DELETE_HAS_TYRES" | "VEHICLE_DELETE_HAS_HISTORY" | null;
+        };
         VehicleMileageResponseDto: {
             current: components["schemas"]["VehicleMileageReadingDto"] | null;
             /** @description Dated readings, newest first (at most 50). */
@@ -33016,6 +33177,8 @@ export interface components {
             vehicle: components["schemas"]["OpenVehicleNoticeVehicleDto"];
             /** @description Customer of the vehicle; null for stock or unassigned ones. */
             customer: components["schemas"]["OpenVehicleNoticeCustomerDto"] | null;
+            /** @description Customer block; recalls never carry the contact ban. */
+            customer_hint: components["schemas"]["CustomerContactHintDto"] | null;
             /** @description Newest open workshop order of the vehicle at the active site, if any */
             open_order: components["schemas"]["OpenVehicleNoticeOrderDto"] | null;
             /** @description Latest follow-up entry of this case; null without contact. */
@@ -38517,6 +38680,8 @@ export interface components {
             availableQuantity?: number;
             /** @description Parts only: deactivated part with stock left */
             discontinued?: boolean;
+            /** @description Vendors only: deactivated vendor, after the active hits */
+            inactive?: boolean;
             /** @description Parts only: bin with the most available stock at the active site. */
             binLocation?: string | null;
             /** @description Parts only: number of further bins with available stock. */
@@ -38901,7 +39066,7 @@ export interface components {
             vehicleId?: string;
             /** @description Live order of the requested plate to attach the request to instead of scheduling a new order: the request is closed as accepted, its wish is appended to the order notes and the hold is released. */
             attachToOrderId?: string;
-            /** @description Explicit choice to create a new customer although candidates exist; ignored when customerId is set. */
+            /** @description Explicit choice to create a new customer although an e-mail match or candidates exist; ignored when customerId is set. */
             createCustomer?: boolean;
             /** @description A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set. */
             newCustomerCompany?: boolean;
@@ -44733,6 +44898,8 @@ export interface operations {
                 includeInactive?: boolean;
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: number;
+                /** @description Offset mode only. Deactivated suppliers among the includeInactive=true matches. */
+                onlyInactive?: boolean;
                 page?: number;
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
@@ -45044,7 +45211,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VendorBankChangeResponseDto"][];
+                    "application/json": components["schemas"]["VendorHistoryEntryResponseDto"][];
                 };
             };
         };
@@ -60386,7 +60553,7 @@ export interface operations {
                 /** @description Same search as the customer vehicle list */
                 search?: string;
                 /** @description Vehicle kind: `customer` (customer vehicles), `stock` (dealer stock USED/NEW/DEMO) or `all` (default). */
-                vehicleKind?: "customer" | "stock" | "all";
+                vehicleKind?: "customer" | "stock" | "all" | "decommissioned";
             };
             header: {
                 "X-ACP-Scope-Context": string;
@@ -60611,6 +60778,32 @@ export interface operations {
             };
         };
     };
+    VehicleLifecycleController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something hangs on the vehicle */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     VehicleController_update: {
         parameters: {
             query?: never;
@@ -60632,6 +60825,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleLifecycleController_decommission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecommissionVehicleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleLifecycleStateDto"];
+                };
+            };
+            /** @description Already decommissioned */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dealer stock vehicle */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleLifecycleController_reactivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleLifecycleStateDto"];
+                };
+            };
+            /** @description Not decommissioned */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleLifecycleController_deletionCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleDeletionCheckDto"];
                 };
             };
         };

@@ -5,6 +5,7 @@ import { Download } from 'lucide-react'
 import type { ImportSource } from '@/api/imports'
 import { formatImportEntityTypeLabel } from '@/lib/i18n/enum-labels'
 import { toImportEntityTypeUi } from '@/lib/i18n/enum-registry'
+import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -15,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 
+import { DataImportNewSource } from './data-import-new-source'
 import type { ImportEntityTypeUi } from './import-field-labels'
 
 export type DataImportSourceStepProps = {
@@ -30,7 +32,8 @@ export type DataImportSourceStepProps = {
   onRetrySources: () => void
   selectedVendorId: string
   onVendorChange: (vendorId: string) => void
-  vendors: { id: string; name: string }[]
+  /** Name of the selected vendor, suggested for a new source system. */
+  vendorName?: string
   templateFields?: TemplateField[]
   onDownloadTemplate: () => void
   onContinue: () => void
@@ -154,26 +157,19 @@ export function DataImportSourceStep(props: DataImportSourceStepProps) {
           >
             {t('dataImport.source.manageSources')}
           </Button>
+          <DataImportNewSource
+            suggestedName={props.entityType === 'SUPPLIER_PRICE_LIST' ? props.vendorName : undefined}
+            onCreated={props.onSourceSystemChange}
+          />
         </div>
         {props.entityType === 'SUPPLIER_PRICE_LIST' ? (
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="import-vendor">{t('dataImport.source.vendorLabel')}</Label>
-            <Select
-              value={props.selectedVendorId || '__none__'}
-              onValueChange={(value) => props.onVendorChange(value === '__none__' ? '' : value)}
-            >
-              <SelectTrigger id="import-vendor" aria-label={t('dataImport.source.vendorAria')}>
-                <SelectValue placeholder={t('dataImport.source.vendorPlaceholder')} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">{t('dataImport.source.vendorPlaceholder')}</SelectItem>
-                {props.vendors.map((vendor) => (
-                  <SelectItem key={vendor.id} value={vendor.id}>
-                    {vendor.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <VendorCombobox
+              value={props.selectedVendorId || undefined}
+              onChange={props.onVendorChange}
+              triggerProps={{ id: 'import-vendor', 'aria-required': true, className: 'max-sm:min-h-11' }}
+            />
           </div>
         ) : null}
       </div>

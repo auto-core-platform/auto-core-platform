@@ -15,6 +15,7 @@ import {
   toPurchaseOrderItemCreateData,
 } from '../../purchase/purchase-order-guards.helpers.js';
 import { createPurchaseOrderWithAllocatedNumber } from '../../purchase/purchase-order-number.util.js';
+import { suggestedDeliveryData } from '../../purchase/purchase-order-delivery-suggestion.js';
 import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import {
@@ -130,6 +131,11 @@ export class CounterPartsService {
         scope.tenantId,
         lines.map((line) => line.catalogItemId),
       );
+      const delivery = await suggestedDeliveryData(
+        tx,
+        { ...scope, vendorId: dto.vendorId },
+        vendor,
+      );
       const order = await createPurchaseOrderWithAllocatedNumber(
         tx,
         scope.tenantId,
@@ -142,6 +148,7 @@ export class CounterPartsService {
               vendor_id: dto.vendorId,
               order_number: orderNumber,
               status: PurchaseOrderStatus.DRAFT,
+              ...delivery,
             },
           }),
       );

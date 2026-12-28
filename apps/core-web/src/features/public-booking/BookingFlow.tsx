@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
-import { CalendarCheck, Check, CheckCircle2, Clock } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { buttonVariants } from '@/components/ui/button'
@@ -10,11 +10,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { PublicBookingProfile } from '@/api/public-online-booking'
 import { BookingContactFields } from './BookingContactFields'
+import { BookingDoneCard } from './BookingDoneCard'
 import { BookingPhoneLink } from './BookingPhoneLink'
 import { BookingPrivacyNotice } from './BookingPrivacyNotice'
 import { BookingSlotPicker } from './BookingSlotPicker'
 import { BookingTypePicker } from './BookingTypePicker'
-import { formatDateTime } from '@/lib/format'
 import { formatSlotStart } from './slot-helpers'
 import { useBookingFlow } from './use-booking-flow'
 import type { SlotConflict } from './booking-errors'
@@ -146,46 +146,6 @@ function ErrorAlert({ message }: { message: string | null }) {
     <Alert variant='destructive' role='alert' tabIndex={-1} data-booking-error>
       <AlertDescription>{message}</AlertDescription>
     </Alert>
-  )
-}
-
-function DoneCard({ flow, profile }: { flow: Flow; profile: PublicBookingProfile }) {
-  const { t } = useTranslation('workshop')
-  const type = profile.appointmentTypes.find((candidate) => candidate.id === flow.typeId)
-  const hold = flow.hold
-  if (!hold) return null
-  return (
-    <section data-testid='booking-done' className='space-y-5 py-4 text-center'>
-      <span className='mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary'>
-        <CheckCircle2 aria-hidden='true' className='h-9 w-9' />
-      </span>
-      <div className='space-y-1'>
-        <h2 className='text-xl font-semibold'>{t('publicBooking.done.title')}</h2>
-        <p className='text-sm text-muted-foreground'>{t('publicBooking.done.pending')}</p>
-      </div>
-      <div className='space-y-2 rounded-xl border bg-card p-4 text-left text-sm'>
-        <p className='flex items-start gap-2 font-medium'>
-          <CalendarCheck aria-hidden='true' className='mt-0.5 h-4 w-4 shrink-0 text-primary' />
-          <span className='min-w-0 break-words'>
-            {t('publicBooking.done.slot', {
-              slot: formatSlotStart(hold.slotStartAt, profile.timezone),
-              type: type?.name ?? '',
-            })}
-          </span>
-        </p>
-        <p className='flex items-start gap-2 text-muted-foreground'>
-          <Clock aria-hidden='true' className='mt-0.5 h-4 w-4 shrink-0' />
-          <span className='min-w-0'>
-            {t('publicBooking.done.holdUntil', {
-              date: formatDateTime(hold.holdExpiresAt, {
-                timeZone: profile.timezone,
-              }),
-            })}
-          </span>
-        </p>
-      </div>
-      <p className='text-sm text-muted-foreground'>{t('publicBooking.done.thanks', { name: profile.workshopName })}</p>
-    </section>
   )
 }
 
@@ -377,7 +337,14 @@ export function BookingFlow({ slug, profile }: BookingFlowProps) {
   return (
     <div className='space-y-6'>
       <StepProgress current={currentStep(flow)} />
-      {flow.stage === 'done' && <DoneCard flow={flow} profile={profile} />}
+      {flow.stage === 'done' && flow.hold && (
+        <BookingDoneCard
+          profile={profile}
+          hold={flow.hold}
+          typeName={profile.appointmentTypes.find((type) => type.id === flow.typeId)?.name ?? ''}
+          plate={flow.contact.plate}
+        />
+      )}
       {flow.stage === 'form' && <FormStep flow={flow} profile={profile} />}
       {flow.stage === 'code' && <CodeStep flow={flow} profile={profile} />}
     </div>

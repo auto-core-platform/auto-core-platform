@@ -18,6 +18,8 @@ import { VendorDetailActions } from './VendorDetailActions'
 import { VendorMoreMenu } from './VendorMoreMenu'
 import { useVendorDeleteFromDetail } from './useVendorDeleteFromDetail'
 import { VendorBankCard } from './VendorBankCard'
+import { VendorOrderingCard } from './VendorOrderingCard'
+import { VendorHistoryCard } from './VendorHistoryCard'
 import { VendorUnsavedGuard } from './VendorUnsavedGuard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
 import { VendorCostTypeCard } from './VendorCostTypeCard'
@@ -133,6 +135,7 @@ export default function VendorDetail() {
               vendor={vendor}
               canEdit={canEdit}
             />
+            <VendorOrderingCard key={`ordering:${vendor.id}`} vendor={vendor} canEdit={canEdit} />
             <VendorBankCard key={`bank:${vendor.id}`} vendor={vendor} canEdit={canManageVendorBank(access)} />
             <VendorPaymentTermsCard
               key={`${vendor.id}:${vendor.payment_term_days}:${vendor.skonto_days}:${vendor.skonto_percent}`}
@@ -144,6 +147,7 @@ export default function VendorDetail() {
               vendor={vendor}
               canEdit={canEdit}
             />
+            <VendorHistoryCard vendorId={vendor.id} />
           </div>
 
           <div className='min-w-0 lg:col-span-2'>

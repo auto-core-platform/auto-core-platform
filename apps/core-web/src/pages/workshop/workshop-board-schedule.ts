@@ -17,24 +17,6 @@ function toMillis(value: string | null | undefined): number | null {
   return Number.isNaN(millis) ? null : millis
 }
 
-/** Ascending, missing values last. */
-function compareMillis(a: number | null, b: number | null): number {
-  return (a ?? Number.MAX_SAFE_INTEGER) - (b ?? Number.MAX_SAFE_INTEGER)
-}
-
-/** Orders by planned start ascending; unplanned orders follow, by promised pickup, otherwise in their original order. */
-export function sortOrdersByScheduledStart<T extends Pick<BoardOrder, 'scheduledStartAt' | 'pickupPromisedAt'>>(
-  orders: T[],
-): T[] {
-  return orders
-    .map((order, index) => {
-      const start = toMillis(order.scheduledStartAt)
-      return { order, index, start, promised: start === null ? toMillis(order.pickupPromisedAt) : null }
-    })
-    .sort((a, b) => compareMillis(a.start, b.start) || compareMillis(a.promised, b.promised) || a.index - b.index)
-    .map((entry) => entry.order)
-}
-
 /** Finished or invoiced: the work is over, so the plan no longer matters. */
 export function isFinishedBoardOrder(status: BoardOrder['status']): boolean {
   return status === 'COMPLETED' || status === 'INVOICED'
@@ -55,9 +37,21 @@ export function getBoardPromiseDelay(
   return minutesSince(order.pickupPromisedAt, nowMs)
 }
 
-/** "Overdue" board filter: planned end or promised pickup has passed. */
-export function isBoardOrderOverdue(order: ScheduledOrder & Pick<BoardOrder, 'pickupPromisedAt'>, nowMs: number): boolean {
-  return getBoardScheduleDelay(order, nowMs)?.kind === 'overdue' || getBoardPromiseDelay(order, nowMs) !== null
+/** "Late" board filter: start missed, or planned end or promised pickup has passed. */
+export function isBoardOrderLate(order: ScheduledOrder & Pick<BoardOrder, 'pickupPromisedAt'>, nowMs: number): boolean {
+  return getBoardScheduleDelay(order, nowMs) !== null || getBoardPromiseDelay(order, nowMs) !== null
+}
+
+/** "Due today" board filter: unfinished, with promised pickup or planned end on `day` (`YYYY-MM-DD`, Vienna). */
+export function isBoardOrderDueOn(
+  order: Pick<BoardOrder, 'status' | 'scheduledEndAt' | 'pickupPromisedAt'>,
+  day: string,
+): boolean {
+  if (isFinishedBoardOrder(order.status)) return false
+  return [order.pickupPromisedAt, order.scheduledEndAt].some((value) => {
+    const millis = toMillis(value)
+    return millis !== null && formatLocalDateInZone(new Date(millis), DEFAULT_TIME_ZONE) === day
+  })
 }
 
 /** A planned appointment is no work yet, so it is never overdue: its start is missed, after 30 minutes it is a no-show. */

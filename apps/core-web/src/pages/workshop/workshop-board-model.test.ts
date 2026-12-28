@@ -183,7 +183,8 @@ describe('waiting on parts', () => {
   it('puts missing and paused parts into the waiting lane, but not unpicked ones', () => {
     const orders = [missing, paused, notPicked, ready]
     const lane = buildWorkshopBoardStatusColumns(orders, (id) => id).find((c) => c.id === 'waiting')
-    expect(lane?.orders.map((x) => x.id)).toEqual(['missing', 'paused'])
+    // The paused task makes its order interrupted work, which leads on a tie (AUT-3740).
+    expect(lane?.orders.map((x) => x.id)).toEqual(['paused', 'missing'])
   })
 
   it('lists missing parts first only while the parts filter is on', () => {

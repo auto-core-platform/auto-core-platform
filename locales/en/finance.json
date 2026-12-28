@@ -1627,6 +1627,8 @@
       "deleted": "Vendor deleted",
       "deleteFailed": "Failed to delete vendor",
       "showInactive": "Show inactive",
+      "inactiveMatches_one": "{{count}} inactive vendor matches – show",
+      "inactiveMatches_other": "{{count}} inactive vendors match – show",
       "match": {
         "contact": "Contact",
         "phone": "Phone",
@@ -1762,6 +1764,7 @@
         "name": "Name",
         "role": "Role",
         "rolePlaceholder": "Role, e.g. field sales",
+        "nameOrRoleRequired": "Enter a name or a role",
         "add": "Add contact person",
         "remove": "Remove",
         "saved": "Contact details saved",
@@ -1796,22 +1799,11 @@
         "saved": "Bank details saved",
         "saveFailed": "Bank details not saved",
         "auditInfo": "Bank details are fraud-relevant. Every change is logged with user and time.",
-        "historyTitle": "Changes",
-        "historyEmpty": "No changes yet",
-        "historyLoadFailed": "History unavailable",
-        "empty": "empty",
-        "fields": {
-          "iban": "IBAN",
-          "bic": "BIC"
-        },
-        "change": "{{field}} changed on {{date}} by {{actor}}: {{from}} → {{to}}",
-        "unknownActor": "unknown",
         "readOnlyHint": "Only accounting or admins can change this",
         "confirmTitle": "Confirmed with the supplier by phone?",
         "confirmName": "Spoke with",
         "confirmDate": "Date",
-        "confirmMissing": "Confirmation name and date are missing",
-        "confirmedBy": "Confirmed by phone: {{name}}, {{date}}"
+        "confirmMissing": "Confirmation name and date are missing"
       },
       "conflict": {
         "title": "Changed meanwhile by {{actor}}",
@@ -1828,6 +1820,74 @@
         "save": "Save",
         "saved": "Cost type saved",
         "saveFailed": "Cost type not saved"
+      },
+      "ordering": {
+        "title": "Ordering and delivery",
+        "hintLabel": "About the delivery date",
+        "suggestionRule": "New orders suggest the delivery date: before the order cut-off from today, otherwise from the next working day. Weekends and recorded public holidays do not count.",
+        "leadDays": "Lead time (working days)",
+        "cutoff": "Order cut-off",
+        "portalUrl": "Portal link",
+        "openPortal": "Open portal",
+        "addresses": "Other addresses",
+        "noAddresses": "No other addresses",
+        "kinds": {
+          "RETURN": "Return",
+          "PICKUP": "Pickup"
+        },
+        "add": {
+          "RETURN": "Return address",
+          "PICKUP": "Pickup address"
+        },
+        "parts": {
+          "label": "Label",
+          "street": "Street",
+          "zip": "Postcode",
+          "city": "City",
+          "country": "Country (ISO)"
+        },
+        "remove": "Remove",
+        "removeAria": "Remove {{title}}",
+        "save": "Save",
+        "saved": "Delivery data saved",
+        "saveFailed": "Delivery data not saved",
+        "errors": {
+          "leadDays": "Enter a whole number from 0 to 30",
+          "portalUrl": "Enter a link with http:// or https://",
+          "cutoff": "Enter a time as HH:MM"
+        }
+      },
+      "history": {
+        "title": "Changes",
+        "empty": "No changes yet",
+        "loadFailed": "History unavailable",
+        "created": "Created by {{actor}} on {{date}}",
+        "createdIban": "Created by {{actor}} on {{date}}, IBAN {{iban}}",
+        "changed": "Changed by {{actor}} on {{date}}",
+        "valueChange": "{{field}}: {{from}} → {{to}}",
+        "fieldOnly": "{{field}} changed",
+        "noValue": "empty",
+        "unknownActor": "unknown",
+        "active": "active",
+        "inactive": "inactive",
+        "confirmedBy": "Confirmed by phone: {{name}}, {{date}}",
+        "fields": {
+          "iban": "IBAN",
+          "bic": "BIC",
+          "accountNumber": "Supplier account number",
+          "ownCustomerNumber": "Our customer no.",
+          "paymentTermDays": "Payment term (days)",
+          "skontoDays": "Discount period (days)",
+          "skontoPercent": "Cash discount (%)",
+          "defaultCostType": "Cost type",
+          "isActive": "Status",
+          "address": "Address",
+          "vatId": "VAT ID",
+          "name": "Name",
+          "email": "Email",
+          "phone": "Phone",
+          "contacts": "Contacts"
+        }
       }
     },
     "dialog": {

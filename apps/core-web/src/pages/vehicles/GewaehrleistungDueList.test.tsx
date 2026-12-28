@@ -519,4 +519,51 @@ describe('row actions (AUT-1768)', () => {
     await screen.findByRole('menuitem', { name: 'Termin planen' })
     expect(screen.queryByRole('menuitem', { name: 'Anrufen' })).not.toBeInTheDocument()
   })
+
+  it('marks a blocked customer in the list and in the follow-up dialog (AUT-3681)', async () => {
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false,
+      rows: [
+        {
+          id: 'sale-1',
+          handed_over_at: '2026-08-01T00:00:00.000Z',
+          gewaehrleistung_ends_on: '2026-10-15',
+          presumption_ends_on: null,
+          phone_consent_allowed: false,
+          customer_hint: { block_level: 'ALL', block_reason: 'Zahlungsausfall', do_not_contact: true },
+          customer: { company_name: 'Example GmbH', phone: '+43660111', email: 'x@example.test' },
+          vehicle: { id: 'vehicle-1', plate: 'AB-1', make: 'Example', model: 'Car', year: 2020 },
+        },
+      ],
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
+
+    render(
+      <MemoryRouter>
+        <GewaehrleistungDueList />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getAllByText('Zahlungsausfall').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Nicht kontaktieren').length).toBeGreaterThan(0)
+    expect(document.querySelector('a[href^="mailto:"], a[href^="tel:"]')).toBeNull()
+
+    fireEvent.click(screen.getAllByRole('button', { name: deVehicles.followUp.title })[0])
+    const dialog = await screen.findByRole('dialog')
+    within(dialog).getByText('Zahlungsausfall')
+    expect(document.querySelector('a[href^="tel:"]')).toBeNull()
+  })
+
+  it('names customer, contact person, phone and deadline in the Nachfassen dialog (AUT-3693)', async () => {
+    renderRows([row('a', { type: 'COMPANY', first_name: 'Anna', last_name: 'Alpin', phone: '+43 1 234' })])
+    fireEvent.click((await screen.findAllByRole('button', { name: /Nachfassen/ }))[0])
+    const summary = within(await screen.findByTestId('due-case-summary'))
+    expect(summary.getByText('Example GmbH')).toBeInTheDocument()
+    expect(summary.getByText('Anna Alpin')).toBeInTheDocument()
+    expect(summary.getByRole('link', { name: '+43 1 234' })).toHaveAttribute('href', 'tel:+431234')
+    expect(summary.getByText(deVehicles.gewaehrleistungDue.columns.warrantyEnds)).toBeInTheDocument()
+    expect(summary.getByText('16.12.2026')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: /W-a/ })).toBeInTheDocument()
+  })
 })

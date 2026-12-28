@@ -50,8 +50,8 @@ type VehicleListResponse = {
   }
 }
 
-/** Kind filter of the vehicle list (AUT-1758): customer vehicles, dealer stock or both. */
-export type VehicleKind = 'customer' | 'stock' | 'all'
+/** Kind filter of the vehicle list (AUT-1758): customer vehicles, dealer stock, both, or the retired ones (AUT-3642). */
+export type VehicleKind = 'customer' | 'stock' | 'all' | 'decommissioned'
 
 export const vehicleKeys = {
   all: ['vehicles'] as const,
@@ -72,6 +72,7 @@ export const vehicleKeys = {
   /** Under the detail key, so a detail refresh also refreshes the mileage. */
   mileage: (vehicleId: string) => [...vehicleKeys.all, 'detail', vehicleId, 'mileage'] as const,
   parties: (vehicleId: string) => [...vehicleKeys.all, vehicleId, 'parties'] as const,
+  deletionCheck: (vehicleId: string) => [...vehicleKeys.all, vehicleId, 'deletionCheck'] as const,
 }
 
 /** Party writes and vehicle customer changes move the main contact and the customer's vehicle list. */

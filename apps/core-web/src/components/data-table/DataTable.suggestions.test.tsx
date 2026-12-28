@@ -88,6 +88,17 @@ describe('DataTable "Meinten Sie" (AUT-1249)', () => {
     expect(fetchSearchGroups).toHaveBeenCalledWith('Musterman', ['vendor'], expect.any(AbortSignal))
   })
 
+  it('leaves a deactivated vendor out of the suggestions (AUT-3716)', async () => {
+    mockHits('vendor', [
+      { ...hit('vendor', 's1', 'Altlieferant', '/vendors/s1'), inactive: true } as ReturnType<typeof hit>,
+      hit('vendor', 's2', 'Mahle Parts Direct', '/vendors/s2'),
+    ])
+    renderEmptyList('vendor')
+
+    expect(await screen.findByRole('link', { name: 'Mahle Parts Direct' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Altlieferant' })).toBeNull()
+  })
+
   it('shows no suggestion block without hits', async () => {
     mockHits('customer', [])
     renderEmptyList('customer')

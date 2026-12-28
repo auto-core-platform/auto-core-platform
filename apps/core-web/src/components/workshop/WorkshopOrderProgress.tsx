@@ -15,6 +15,12 @@ export function summarizeTasks(tasks: BoardTask[]) {
   return { done, total: tasks.length, running, paused }
 }
 
+/** "+2 · 0/3": further works and the progress, after the first work's title. */
+function workSuffix(done: number, total: number): string {
+  const more = total > 1 ? `+${total - 1} ` : ''
+  return `${more}· ${done}/${total}`
+}
+
 function usePauseReasonLabel() {
   const { t } = useTranslation('workshop')
   return (reason: NonNullable<BoardTask['pauseReason']>): string => {
@@ -59,19 +65,26 @@ export function WorkshopOrderProgress({ order }: { order: BoardOrder }) {
   return (
     <div className="mt-2" data-testid={`order-card-progress-${order.id}`}>
       <div className="flex items-center gap-2">
-        <div
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={done}
-          aria-label={t('orderCard.progressAria', { done, total })}
-          className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
-        >
-          <div className="h-full bg-success" style={{ width: `${(done / total) * 100}%` }} />
+        <div className="min-w-0 flex-1 space-y-1">
+          <p
+            data-testid={`order-card-progress-count-${order.id}`}
+            title={order.tasks[0].title}
+            className="flex gap-1 text-xs font-medium"
+          >
+            <span className="truncate">{order.tasks[0].title}</span>
+            <span className="shrink-0 tabular-nums">{workSuffix(done, total)}</span>
+          </p>
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={total}
+            aria-valuenow={done}
+            aria-label={t('orderCard.progressAria', { done, total })}
+            className="h-1.5 overflow-hidden rounded-full bg-muted"
+          >
+            <div className="h-full bg-success" style={{ width: `${(done / total) * 100}%` }} />
+          </div>
         </div>
-        <span data-testid={`order-card-progress-count-${order.id}`} className="text-xs font-medium tabular-nums">
-          {t('orderCard.progress', { done, total })}
-        </span>
         <button
           type="button"
           aria-expanded={open}

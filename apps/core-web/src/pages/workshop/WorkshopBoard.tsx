@@ -13,6 +13,7 @@ import { HorizontalScrollArea } from '@/components/ui/horizontal-scroll-area'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { WorkshopOrderCardOverlay } from '@/components/workshop/WorkshopOrderCard'
 import { BoardViewToggle } from '@/components/workshop/BoardViewToggle'
+import { BoardConnectionNotice } from '@/components/workshop/BoardConnectionNotice'
 import { useDndSensors } from '@/hooks/useDndSensors'
 import { createWorkshopBoardAnnouncements } from './workshop-board-announcements'
 import { WorkshopBoardColumn } from './WorkshopBoardColumn'
@@ -24,12 +25,14 @@ import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadE
 import { workshopBoardAutoScroll, workshopBoardCollisionDetection } from './workshop-board-collision'
 import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
 import { buildQuickAssignTargets } from './workshop-board-model'
+import { withMechanicAvailability } from './workshop-board-assign-targets'
 import { workshopBoardScrollerClassName } from './workshop-board-column-styles'
 import { useWorkshopBoardLanes } from './useWorkshopBoardLanes'
 import { WORKSHOP_BOARD_VIEW_MODE_KEY } from './workshop-board-view-mode'
 import { useWorkshopBoardMatches } from './useWorkshopBoardMatches'
 import { useWorkshopBoardUrlState } from './useWorkshopBoardUrlState'
 import { WorkshopBoardSearchBar } from './WorkshopBoardSearchBar'
+import { WorkshopBoardMechanicFilter } from './WorkshopBoardMechanicFilter'
 import { BoardDayNav } from './BoardDayNav'
 import { useBoardDay } from './useBoardDay'
 import { useWorkshopBoardData } from './useWorkshopBoardData'
@@ -74,19 +77,18 @@ export default function WorkshopBoard() {
   }, [viewMode])
 
   const boardDay = useBoardDay()
-  const { resourcesData, boardData, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(
+  const { resourcesData, boardData, boardLoadedAt, reloadBoard, isLoading, hasLoadError, retryLoad } = useWorkshopBoardData(
     boardDay.date,
     viewMode === 'status',
   )
   const sensors = useDndSensors()
   const canAssign = can(useAccess(), 'workshop.board.assign')
 
-  const quickAssignTargets = React.useMemo(
-    () => buildQuickAssignTargets(resourcesData),
-    [resourcesData],
-  )
-
   const orders = React.useMemo(() => boardData?.data ?? [], [boardData])
+  const quickAssignTargets = React.useMemo(
+    () => withMechanicAvailability(t, buildQuickAssignTargets(resourcesData), resourcesData?.mechanics ?? [], orders),
+    [t, resourcesData, orders],
+  )
   const completedOrders = React.useMemo(() => boardData?.completed ?? [], [boardData])
 
   const mechanicNameById = React.useMemo(
@@ -129,10 +131,11 @@ export default function WorkshopBoard() {
     [orders, columns, viewMode, t],
   )
 
-  const { matchingIds, visibleCompleted, matchCount, readyCount } = useWorkshopBoardMatches(
+  const { filters, matchingIds, toggleCounts, visibleCompleted, matchCount, readyCount } = useWorkshopBoardMatches(
     orders,
     completedOrders,
     urlState,
+    mechanicNameById,
   )
 
   const activeOrder = activeId ? orders.find((order) => order.id === activeId) ?? null : null
@@ -156,6 +159,8 @@ export default function WorkshopBoard() {
 
       <BoardDayNav date={boardDay.date} isToday={boardDay.isToday} hrefFor={boardDay.hrefFor} />
 
+      <BoardConnectionNotice loadedAt={boardLoadedAt} onReconnect={reloadBoard} />
+
       {isLoading ? (
         <WorkshopBoardLoading />
       ) : hasLoadError ? (
@@ -163,15 +168,21 @@ export default function WorkshopBoard() {
       ) : (
         <>
           <WorkshopBoardSearchBar
-            query={urlState.query}
-            partsWaiting={urlState.partsWaiting}
-            overdue={urlState.overdue}
+            filters={filters}
+            toggleCounts={toggleCounts}
+            mechanicFilter={
+              <WorkshopBoardMechanicFilter
+                viewMode={viewMode}
+                mechanics={mechanicNameById}
+                value={filters.mechanicId}
+                onChange={urlState.setMechanicId}
+              />
+            }
             matchCount={matchCount}
             readyCount={readyCount}
-            noMatchHelp={<WorkshopBoardNoMatchLinks urlState={urlState} boardDay={boardDay} />}
+            noMatchHelp={<WorkshopBoardNoMatchLinks filters={filters} boardDay={boardDay} />}
             onQueryChange={urlState.setQuery}
-            onPartsWaitingChange={urlState.setPartsWaiting}
-            onOverdueChange={urlState.setOverdue}
+            onToggleChange={urlState.setToggle}
             onClear={urlState.clearFilters}
           />
 

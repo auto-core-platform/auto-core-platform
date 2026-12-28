@@ -1,7 +1,7 @@
 import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import type { BoardAssignmentTarget, BoardOrder, WorkshopResourcesResponse } from '@/api/workshop'
 import type { BoardPresence } from './workshop-board-presence'
-import { sortOrdersByScheduledStart } from './workshop-board-schedule'
+import { sortBoardOrders } from './workshop-board-order-sort'
 import {
   WORKSHOP_BOARD_REASSIGN_COLUMN_ID,
   WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID,
@@ -51,6 +51,7 @@ export function buildWorkshopBoardColumns(
   orders: BoardOrder[],
   unassignedLabel: string,
   reassignLabel: string,
+  nowMs: number = Date.now(),
 ): WorkshopBoardColumnModel[] {
   const resourceIdOf = (order: BoardOrder) =>
     viewMode === 'mechanic' ? order.mechanicId : order.bayId
@@ -59,7 +60,7 @@ export function buildWorkshopBoardColumns(
   const resourceCols = resourceList.map((resource) => ({
     id: resource.id,
     label: resource.name,
-    orders: sortOrdersByScheduledStart(orders.filter((order) => resourceIdOf(order) === resource.id)),
+    orders: sortBoardOrders(orders.filter((order) => resourceIdOf(order) === resource.id), nowMs),
     presence: resource.presenceStatus && resource.presenceStatus !== 'UNKNOWN'
       ? {
           presenceStatus: resource.presenceStatus,
@@ -69,12 +70,13 @@ export function buildWorkshopBoardColumns(
         }
       : undefined,
   }))
-  const unassignedOrders = sortOrdersByScheduledStart(orders.filter((order) => !resourceIdOf(order)))
-  const reassignOrders = sortOrdersByScheduledStart(
+  const unassignedOrders = sortBoardOrders(orders.filter((order) => !resourceIdOf(order)), nowMs)
+  const reassignOrders = sortBoardOrders(
     orders.filter((order) => {
       const id = resourceIdOf(order)
       return Boolean(id) && !knownIds.has(id as string)
     }),
+    nowMs,
   )
 
   return [
@@ -124,7 +126,7 @@ function partsWaitRank(order: BoardOrder): number {
 }
 
 /**
- * The "Teile wartend" filter: missing parts and pauses for parts, judged like the "Wartet" lane, plus parts that are
+ * The "Teile" filter: missing parts and pauses for parts, judged like the "Wartet" lane, plus parts that are
  * not picked yet (they alone do not put an order into that lane).
  */
 export function isWaitingOnParts(order: BoardOrder): boolean {
@@ -158,6 +160,13 @@ export function waitingReasonsOf(order: BoardOrder): WaitingReason[] {
   return reasons.filter(([, applies]) => applies).map(([reason]) => reason)
 }
 
+const CUSTOMER_REASONS: readonly WaitingReason[] = ['estimatePending', 'pausedCustomer']
+
+/** The "Kunde" filter: the customer has to decide or answer before work goes on. */
+export function isWaitingOnCustomer(order: BoardOrder): boolean {
+  return waitingReasonsOf(order).some((reason) => CUSTOMER_REASONS.includes(reason))
+}
+
 export function isWaitingOrder(order: BoardOrder): boolean {
   return waitingReasonsOf(order).length > 0
 }
@@ -180,10 +189,11 @@ export function statusColumnIdOf(order: BoardOrder): WorkshopBoardStatusColumnId
 export function buildWorkshopBoardStatusColumns(
   orders: BoardOrder[],
   labelOf: (id: WorkshopBoardStatusColumnId) => string,
+  nowMs: number = Date.now(),
 ): WorkshopBoardColumnModel[] {
   return WORKSHOP_BOARD_STATUS_COLUMN_IDS.map((id) => ({
     id,
     label: labelOf(id),
-    orders: sortOrdersByScheduledStart(orders.filter((order) => statusColumnIdOf(order) === id)),
+    orders: sortBoardOrders(orders.filter((order) => statusColumnIdOf(order) === id), nowMs),
   }))
 }

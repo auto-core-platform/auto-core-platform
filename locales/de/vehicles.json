@@ -31,7 +31,8 @@
       "label": "Fahrzeugart",
       "customer": "Kundenfahrzeuge",
       "stock": "Bestand",
-      "all": "Alle"
+      "all": "Alle",
+      "decommissioned": "Stillgelegt"
     },
     "noPlate": "ohne Kennzeichen",
     "stockBadge": "Bestand",
@@ -233,7 +234,7 @@
     "contactedNo": "Kontaktiert: Nein",
     "contactedOlderThan": "Vor mehr als N Tagen",
     "contactedNoAnswer": "Nicht erreicht",
-    "contactedDeclined": "Abgelehnt",
+    "contactedDeclined": "Kein Interesse",
     "contactedDaysAria": "Tage seit letztem Kontakt",
     "noPhoneConsentHint": "Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen",
     "noConsentBadge": "Keine Einwilligung",
@@ -267,10 +268,9 @@
       "hidden": "Ausgeblendet"
     },
     "contactDialog": {
+      "contactBanned": "Werbliche Kontakte sind für diesen Kunden gesperrt.",
       "title": "Kontakt erfassen",
       "channel": "Kanal",
-      "outcome": "Ergebnis",
-      "outcomeNone": "Kein Ergebnis",
       "noConsentReason": "Grund (ohne Telefon-Einwilligung)",
       "noConsentReasonPlaceholder": "Grund auswählen",
       "marketingWithoutConsentWarning": "Achtung: Ein Werbeanruf ohne Einwilligung wird im Audit-Log für Administratoren protokolliert.",
@@ -288,12 +288,6 @@
         "IN_PERSON": "Vor Ort",
         "POST": "Post"
       },
-      "outcomes": {
-        "REACHED": "Erreicht",
-        "NO_ANSWER": "Keine Antwort",
-        "APPOINTMENT_BOOKED": "Termin vereinbart",
-        "DECLINED": "Abgelehnt"
-      },
       "reasons": {
         "CUSTOMER_CALLED": "Kunde hat angerufen / um Rückruf gebeten",
         "ACTIVE_ORDER": "Laufender Auftrag",
@@ -304,7 +298,8 @@
       "followUp": "Wiedervorlage am",
       "followUpTomorrow": "Morgen",
       "followUpWeek": "In 1 Woche",
-      "followUpClear": "Entfernen"
+      "followUpClear": "Entfernen",
+      "noConsentReasonRequired": "Bitte Grund auswählen."
     },
     "unknownHint_one": "{{count}} Fahrzeug ohne Pickerl-Daten",
     "unknownHint_other": "{{count}} Fahrzeuge ohne Pickerl-Daten",
@@ -767,6 +762,14 @@
     "createAnyway": "Trotzdem anlegen",
     "saveAnyway": "Trotzdem speichern"
   },
+  "dueCase": {
+    "customer": "Kunde",
+    "contactPerson": "Ansprechperson",
+    "noContactPerson": "Keine Ansprechperson",
+    "phone": "Telefon",
+    "noPhone": "Keine Telefonnummer",
+    "vehicle": "Fahrzeug"
+  },
   "followUp": {
     "title": "Nachfassen",
     "action": "Nachfassen",
@@ -811,10 +814,12 @@
       "loading": "Verlauf wird geladen.",
       "error": "Verlauf konnte nicht geladen werden.",
       "empty": "Noch kein Eintrag."
-    }
+    },
+    "outcomeRequired": "Bitte Ergebnis wählen."
   },
   "customerContact": {
-    "noCall": "Nicht anrufen"
+    "noCall": "Nicht anrufen",
+    "doNotContact": "Nicht kontaktieren"
   },
   "dueRowActions": {
     "plan": "Termin planen",
@@ -850,6 +855,38 @@
     "confirmTitle": "Zahler beenden?",
     "confirm": "Sie enden mit dem Beginn des jetzigen Halters. Offene Aufträge behalten ihren Zahler."
   },
+  "lifecycle": {
+    "reason": "Grund",
+    "banner": "Stillgelegt: {{reason}} · {{date}}",
+    "reasons": {
+      "SCRAPPED": "Verschrottet",
+      "EXPORTED": "Exportiert",
+      "SOLD": "Verkauft"
+    },
+    "decommission": {
+      "action": "Stilllegen",
+      "title": "Fahrzeug stilllegen",
+      "info": "Aus Liste, Suche und Fälligkeiten ausgeblendet. Jederzeit reaktivierbar.",
+      "reasonPlaceholder": "Grund wählen",
+      "reasonMissing": "Bitte Grund wählen.",
+      "done": "Fahrzeug stillgelegt",
+      "failed": "Stilllegen fehlgeschlagen",
+      "infoAria": "Was Stilllegen bewirkt"
+    },
+    "reactivate": {
+      "action": "Reaktivieren",
+      "done": "Fahrzeug reaktiviert",
+      "failed": "Reaktivieren fehlgeschlagen"
+    },
+    "delete": {
+      "action": "Löschen",
+      "title": "Fahrzeug endgültig löschen",
+      "checking": "Belege werden geprüft…",
+      "checkFailed": "Prüfung fehlgeschlagen. Bitte erneut öffnen.",
+      "done": "Fahrzeug gelöscht",
+      "failed": "Löschen fehlgeschlagen"
+    }
+    },
   "scan": {
     "upload": "Zulassungsschein fotografieren oder hochladen",
     "reading": "Wird gelesen…",

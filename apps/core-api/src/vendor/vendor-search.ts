@@ -183,7 +183,8 @@ function matchCandidates(
       ...candidate('contact', contact.name),
       ...candidate(
         'contact',
-        contact.phone && `${contact.name}, ${contact.phone}`,
+        contact.phone &&
+          [contact.name, contact.phone].filter(Boolean).join(', '),
         [contact.phone, normalizePhone(contact.phone)],
       ),
     ]),

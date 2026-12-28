@@ -13,6 +13,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { resetClientContextAndRescope } from '@/auth/context-switch-reset'
 import { getQueryKeysToInvalidateForEntity, getRealtimeInvalidationWindowMs, isEntityUpdatedPayload } from '@/features/realtime/dashboard-entity-map'
 import { createEchoSafeInvalidator } from '@/features/realtime/echo-safe-invalidator'
+import { trackRealtimeConnection } from '@/features/realtime/realtime-connection'
 import { announceLegacyOpenItemSnapshot } from '@/features/realtime/legacy-open-item-snapshot-notice'
 import { createRealtimeResync } from '@/features/realtime/realtime-resync'
 import { buildRealtimeSocketOptions, createHandshakeRetry } from '@/features/realtime/realtime-socket-options'
@@ -164,6 +165,7 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
     socket.on('connect', handshakeRetry.onConnect)
     socket.on('connect_error', handshakeRetry.onConnectError)
     socket.on('disconnect', handshakeRetry.onDisconnect)
+    const stopTrackingConnection = trackRealtimeConnection(socket)
 
     // Events emitted while the socket was away are gone: catch up on every reconnect and when the tab shows again.
     const resync = createRealtimeResync({
@@ -261,6 +263,7 @@ export function RealtimeDashboardSyncProvider({ children, activeSiteId = null }:
       socket.off('connect', handshakeRetry.onConnect)
       socket.off('connect_error', handshakeRetry.onConnectError)
       socket.off('connect', resync.onConnect)
+      stopTrackingConnection()
       resync.dispose()
       handshakeRetry.dispose()
       socket.disconnect()

@@ -16,13 +16,24 @@ function blankToNull(value: string | null | undefined) {
   return trimmed ? trimmed : null
 }
 
+function hasValue(...values: Array<string | null | undefined>) {
+  return values.some((value) => blankToNull(value) !== null)
+}
+
+/** Row indexes with input but neither name nor role: they cannot be saved and must not be dropped (AUT-3713). */
+export function rowsWithoutNameOrRole(rows: VendorContact[]): number[] {
+  return rows.flatMap((row, index) =>
+    !hasValue(row.name, row.role) && hasValue(row.phone, row.email) ? [index] : [],
+  )
+}
+
 /** Drops empty rows and blank optional fields before the contact list is sent. */
 export function buildContactsPayload(email: string, phone: string, rows: VendorContact[]): ContactsPayload {
   return {
     email: blankToNull(email),
     phone: blankToNull(phone),
     contacts: rows
-      .filter((row) => row.name.trim() !== '')
+      .filter((row) => hasValue(row.name, row.role, row.phone, row.email))
       .map((row) => ({
         name: row.name.trim(),
         role: blankToNull(row.role),

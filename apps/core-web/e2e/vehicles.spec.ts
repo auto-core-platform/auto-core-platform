@@ -8,6 +8,8 @@ import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handsh
 import { mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_VEHICLES, deVehicleListRowAria } from './helpers/de-vehicles';
+import vehiclesDe from '../../../locales/de/vehicles.json' with { type: 'json' };
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' };
 import { pageOverflow } from './utils/phone-layout';
 import { expectListPeekForRecord, openListPeekInFull } from './helpers/peek-list';
 
@@ -403,6 +405,67 @@ test.describe('Blueprint: Vehicles Module', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+  });
+
+  test('WHEN a vehicle is decommissioned from the phone menu THEN the page names the reason and delete names what blocks it', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 844 });
+    await ensureDefaultScopeContextHandshake(page);
+    const mockVehicle = {
+      ...createMockVehicleListItem({ make: 'Ford', model: 'Focus', plate: 'FD-5678' }),
+      inventory_role: 'CUSTOMER',
+      decommissioned_at: null as string | null,
+      decommission_reason: null as string | null,
+      sales_orders: [],
+      workshop_orders: [],
+      invoices: [],
+      customer: null,
+    };
+    const base = `/api/vehicles/${mockVehicle.id}`;
+    const answers: Array<[string, () => unknown]> = [
+      ['/api/me/sites', () => []],
+      ['/api/saved-views', () => ({ data: [] })],
+      ['/api/inspection-source-connections', () => ({ data: [] })],
+      [`${base}/inspection-records`, () => []],
+      [`${base}/notices`, () => ({ data: [] })],
+      [`${base}/pickerl-open-order`, () => null],
+      [`${base}/parties`, () => ({ data: [], suggested_bill_to: null })],
+      [`${base}/deletion-check`, () => ({ blocker: 'VEHICLE_DELETE_HAS_ORDERS' })],
+      [`/api/tyre-sets/by-vehicle/${mockVehicle.id}`, () => []],
+      [base, () => mockVehicle],
+    ];
+    for (const [path, body] of answers) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body() }));
+    }
+    await page.route(AutoCorePage.apiRouteMatcher(`${base}/decommission`), (route) => {
+      mockVehicle.decommissioned_at = '2025-03-14T10:00:00.000Z';
+      mockVehicle.decommission_reason = 'SCRAPPED';
+      return route.fulfill({ json: { id: mockVehicle.id } });
+    });
+    const copy = vehiclesDe.lifecycle;
+    const openMenuItem = async (name: string) => {
+      await page.getByRole('button', { name: vehiclesDe.detail.moreActions }).click();
+      await page.getByRole('menuitem', { name }).click();
+    };
+
+    await page.goto(`/vehicles/${mockVehicle.id}`);
+    await openMenuItem(copy.decommission.action);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText(copy.decommission.reasonMissing)).toBeVisible();
+    await testInfo.attach('aut3642-decommission-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option', { name: copy.reasons.SCRAPPED }).click();
+    await dialog.getByRole('button', { name: copy.decommission.action, exact: true }).click();
+
+    const banner = page.getByTestId('vehicle-decommissioned');
+    await expect(banner).toContainText(copy.reasons.SCRAPPED);
+    await expect(dialog).toBeHidden();
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('aut3642-decommissioned-banner-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    await openMenuItem(copy.delete.action);
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(deErrors.codes.VEHICLE_DELETE_HAS_ORDERS);
+    await expect(dialog.getByRole('button', { name: copy.delete.action })).toBeDisabled();
+    await testInfo.attach('aut3642-delete-blocked-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test.describe('at 375px', () => {
