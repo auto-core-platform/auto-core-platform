@@ -5,7 +5,6 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
-  cleanupTestUsers,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -27,7 +26,6 @@ describe('Discard and copy workshop estimates (AUT-3893, e2e)', () => {
   let adminToken: string;
   let customerId: string;
   let restoreEstimateSend: () => void;
-  const createdUserIds: string[] = [];
 
   const api = () => request(app.getHttpServer());
   const auth = () => ({ Authorization: `Bearer ${adminToken}` });
@@ -148,7 +146,6 @@ describe('Discard and copy workshop estimates (AUT-3893, e2e)', () => {
     restoreEstimateSend();
     await prisma.domainEventConsumerDelivery.deleteMany();
     await cleanupTestTenantGraph(basePrisma, tenantId);
-    await cleanupTestUsers(basePrisma, createdUserIds);
     await teardownTestApp(app, basePrisma);
   });
 
@@ -555,7 +552,6 @@ describe('Discard and copy workshop estimates (AUT-3893, e2e)', () => {
     const tech = await basePrisma.user.create({
       data: { firebaseUid, email },
     });
-    createdUserIds.push(tech.id);
     await seedTestTenantMember(basePrisma, {
       tenantId,
       userId: tech.id,
