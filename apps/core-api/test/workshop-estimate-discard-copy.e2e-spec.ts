@@ -145,6 +145,11 @@ describe('Discard and copy workshop estimates (AUT-3893, e2e)', () => {
   afterAll(async () => {
     restoreEstimateSend();
     await prisma.workshopEstimateBrandAssetReference.deleteMany();
+    // Approval evidence and measurements reference the versions and orders (RESTRICT), so they go first.
+    await prisma.workshopEstimateApproval.deleteMany();
+    await prisma.workshopEstimateOverrun.deleteMany();
+    await prisma.tyreWheelReading.deleteMany();
+    await prisma.tyreMeasurement.deleteMany();
     await prisma.notificationOutbox.deleteMany();
     await prisma.workshopEstimateApprovalToken.deleteMany();
     await prisma.workshopEstimateVersion.deleteMany();
