@@ -811,14 +811,16 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         />
 
         {readOnly && (
-          <p
-            className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning"
-            role="status"
-          >
-            {t('checkIn.completedBanner')}
-          </p>
+          <>
+            <p
+              className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning"
+              role="status"
+            >
+              {t('checkIn.completedBanner')}
+            </p>
+            <CheckInAddendumSection orderId={orderId} cancelled={orderQuery.data.status === 'CANCELLED'} />
+          </>
         )}
-        {readOnly && <CheckInAddendumSection orderId={orderId} cancelled={orderQuery.data.status === 'CANCELLED'} />}
 
         {offline.draftExpiryWarning && (
           <p

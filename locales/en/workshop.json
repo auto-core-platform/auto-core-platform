@@ -4029,7 +4029,7 @@
       "add": "Add addendum",
       "addPalette": "Add check-in addendum",
       "empty": "No addenda yet.",
-      "hint": "Addenda are part of the check-in record for the customer and cannot be changed.",
+      "recordNotice": "Addenda are part of the check-in record for the customer and cannot be changed.",
       "hintAria": "About addenda",
       "text": "Addendum",
       "zone": "Area (optional)",

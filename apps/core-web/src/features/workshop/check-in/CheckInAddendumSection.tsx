@@ -87,7 +87,7 @@ export function CheckInAddendumSection({ orderId, cancelled }: { orderId: string
           <h2 id="check-in-addenda-title" className="text-sm font-semibold">
             {t('checkIn.addendum.title')}
           </h2>
-          <InfoHint label={t('checkIn.addendum.hintAria')}>{t('checkIn.addendum.hint')}</InfoHint>
+          <InfoHint label={t('checkIn.addendum.hintAria')}>{t('checkIn.addendum.recordNotice')}</InfoHint>
         </div>
         {!cancelled && (
           <CheckInRegistryButton

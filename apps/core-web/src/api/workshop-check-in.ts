@@ -448,6 +448,7 @@ function addendumForm(payload: CreateCheckInAddendumPayload): FormData {
 export function useCreateCheckInAddendum() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: [...workshopCheckInKeys.all, 'addenda', 'create'],
     mutationFn: async (payload: CreateCheckInAddendumPayload): Promise<WorkshopCheckInAddendum> => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${payload.orderId}/check-in/addenda`, {
         method: 'POST',

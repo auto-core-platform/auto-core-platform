@@ -4029,7 +4029,7 @@
       "add": "Nachtrag hinzufügen",
       "addPalette": "Nachtrag zur Annahme hinzufügen",
       "empty": "Noch keine Nachträge.",
-      "hint": "Nachträge stehen im Annahmeprotokoll für den Kunden und lassen sich nicht mehr ändern.",
+      "recordNotice": "Nachträge stehen im Annahmeprotokoll für den Kunden und lassen sich nicht mehr ändern.",
       "hintAria": "Hinweis zu Nachträgen",
       "text": "Nachtrag",
       "zone": "Bereich (optional)",
