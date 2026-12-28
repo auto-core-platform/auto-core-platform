@@ -1290,6 +1290,7 @@ export const createMockPublicEstimateView = (overrides: Record<string, unknown> 
     country_iso: 'AT',
     vat_id: 'ATU00000000',
     tax_number: null,
+    phone: '+43 1 2345678',
   },
   customer: {
     type: 'PRIVATE',
