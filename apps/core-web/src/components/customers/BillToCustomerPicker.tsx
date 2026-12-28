@@ -35,6 +35,24 @@ export type BillToCustomerPickerProps = {
   onChange: (customer: { id: string; name: string } | null) => void
 }
 
+function PickerOption({ value, label, selected, onSelect }: { value: string; label: string; selected: boolean; onSelect: () => void }) {
+  return (
+    <CommandItem value={value} className="min-h-11 sm:min-h-0" onSelect={onSelect}>
+      <Check className={cn('mr-2 h-4 w-4', selected ? 'opacity-100' : 'opacity-0')} />
+      <span className="truncate">{label}</span>
+    </CommandItem>
+  )
+}
+
+/** The "none" entry keeps CommandEmpty away, so loading needs its own row. */
+function LoadingRow({ label }: { label: string }) {
+  return (
+    <div role="status" className="px-2 py-1.5 text-sm text-muted-foreground">
+      {label}
+    </div>
+  )
+}
+
 /** Searches the tenant's customers while typing and picks one as payer; the pick can be cleared again. */
 export function BillToCustomerPicker({
   value,
@@ -50,6 +68,11 @@ export function BillToCustomerPicker({
 }: BillToCustomerPickerProps) {
   const [open, setOpen] = useState(false)
   const { input, setInput, customers, isLoading } = useCustomerPickerSearch(open, excludeId)
+  const offersNone = noneInList && input.trim() === ''
+  const pick = (next: { id: string; name: string } | null) => {
+    onChange(next)
+    setOpen(false)
+  }
   const options =
     input.trim() === '' && suggestions.length > 0
       ? suggestions
@@ -78,38 +101,16 @@ export function BillToCustomerPicker({
             <CommandList>
               <CommandEmpty>{isLoading ? labels.loading : labels.empty}</CommandEmpty>
               <CommandGroup>
-                {noneInList && input.trim() === '' ? (
-                  <CommandItem
-                    value="none"
-                    className="min-h-11 sm:min-h-0"
-                    onSelect={() => {
-                      onChange(null)
-                      setOpen(false)
-                    }}
-                  >
-                    <Check className={cn('mr-2 h-4 w-4', value ? 'opacity-0' : 'opacity-100')} />
-                    <span className="truncate font-medium">{labels.none}</span>
-                  </CommandItem>
-                ) : null}
-                {/* The first entry keeps CommandEmpty away, so loading needs its own row. */}
-                {noneInList && isLoading && options.length === 0 ? (
-                  <div role="status" className="px-2 py-1.5 text-sm text-muted-foreground">
-                    {labels.loading}
-                  </div>
-                ) : null}
+                {offersNone && <PickerOption value="none" label={labels.none} selected={!value} onSelect={() => pick(null)} />}
+                {offersNone && isLoading && <LoadingRow label={labels.loading} />}
                 {options.map((option) => (
-                  <CommandItem
+                  <PickerOption
                     key={option.id}
                     value={option.id}
-                    className="min-h-11 sm:min-h-0"
-                    onSelect={() => {
-                      onChange({ id: option.id, name: option.name })
-                      setOpen(false)
-                    }}
-                  >
-                    <Check className={cn('mr-2 h-4 w-4', option.id === value?.id ? 'opacity-100' : 'opacity-0')} />
-                    <span className="truncate">{option.name}</span>
-                  </CommandItem>
+                    label={option.name}
+                    selected={option.id === value?.id}
+                    onSelect={() => pick({ id: option.id, name: option.name })}
+                  />
                 ))}
               </CommandGroup>
             </CommandList>

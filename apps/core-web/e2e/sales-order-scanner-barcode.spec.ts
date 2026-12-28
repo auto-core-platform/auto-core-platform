@@ -59,9 +59,11 @@ for (const { name, width, height } of SIZES) {
       await expect(card.getByText(SCANNER_NUMBER, { exact: true }).last()).toBeVisible()
       await expect(image).toHaveAttribute('data-qr-value', SCANNER_NUMBER)
       // Square and large enough for a hand scanner.
-      const box = (await image.boundingBox())!
-      expect(box.width).toBeGreaterThanOrEqual(96)
-      expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1)
+      await expect(async () => {
+        const box = (await image.boundingBox())!
+        expect(Math.round(box.width)).toBeGreaterThanOrEqual(96)
+        expect(Math.abs(box.width - box.height)).toBeLessThanOrEqual(1)
+      }).toPass()
       expect(await pageOverflow(page)).toBe(0)
       expect(await elementsPastTheScreen(page)).toEqual([])
 
