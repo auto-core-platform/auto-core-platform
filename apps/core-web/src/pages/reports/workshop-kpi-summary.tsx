@@ -106,7 +106,9 @@ export function KpiTiles({
     ['utilisation', t('workshopKpi.tiles.utilisation'), number(totals?.utilisation_percent, ' %', missing)],
     ['productivity', t('workshopKpi.tiles.productivity'), <ClockedRatioValue key="p" value={totals?.productivity_percent} formatted={number(totals?.productivity_percent, ' %', missing)} missing={missing} />],
     ['sold', t('workshopKpi.tiles.sold'), number(totals?.sold_hours, ' h', missing)],
-    ['laborNet', t('workshopKpi.tiles.laborNet'), money(totals?.labor_net_revenue, missing)],
+    totals?.figures_hidden
+      ? (['netRevenue', t('workshopKpi.tiles.netRevenue'), money(totals.net_revenue, missing)] as const)
+      : (['laborNet', t('workshopKpi.tiles.laborNet'), money(totals?.labor_net_revenue, missing)] as const),
     ['orders', t('workshopKpi.tiles.orders'), String(totals?.closed_orders ?? missing)],
   ] as const
   return (
@@ -119,7 +121,7 @@ export function KpiTiles({
           hint={hints[key]}
           value={value}
           failed={isError}
-          delta={totals && key !== 'orders' ? <><KpiDelta metric={key} diff={deltaValue(key, totals, previousTotals)} />{(key === 'utilisation' || key === 'productivity') && <KpiRowTargetBadge metric={key} value={totals[`${key}_percent`]} />}</> : null}
+          delta={totals && key !== 'orders' && key !== 'netRevenue' ? <><KpiDelta metric={key} diff={deltaValue(key, totals, previousTotals)} />{(key === 'utilisation' || key === 'productivity') && <KpiRowTargetBadge metric={key} value={totals[`${key}_percent`]} />}</> : null}
         />
       ))}
     </section>
@@ -229,6 +231,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
                   <CardValue label={label.missingDays} value={row.missing_attendance_days ?? missing} />
                 </>
               )}
+              {row.figures_hidden && <CardValue label={t('workshopKpi.laborPerformance.columns.netRevenue')} value={money(row.net_revenue, missing)} />}
               <CardValue label={label.orders} value={String(row.closed_orders)} />
               <CardValue
                 label={label.openTimes}

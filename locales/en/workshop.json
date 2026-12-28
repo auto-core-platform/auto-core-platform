@@ -1877,7 +1877,9 @@
     "asOfToday": "As of today, {{time}}",
     "previousMonthFailed": "Previous month could not be loaded",
     "empty": "No workshop data for this month yet.",
-    "reportLink": "Open workshop report"
+    "reportLink": "Open workshop report",
+    "netRevenue": "Net revenue",
+    "hidden": "Hidden: fewer than 3 people."
   },
   "quickRegister": {
     "error": "Failed to register vehicle",

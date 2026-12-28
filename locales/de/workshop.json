@@ -1877,7 +1877,9 @@
     "asOfToday": "Stand: heute, {{time}}",
     "previousMonthFailed": "Vormonat konnte nicht geladen werden",
     "empty": "Noch keine Werkstattdaten für diesen Monat.",
-    "reportLink": "Zum Werkstatt-Bericht"
+    "reportLink": "Zum Werkstatt-Bericht",
+    "netRevenue": "Umsatz netto",
+    "hidden": "Ausgeblendet: weniger als 3 Personen."
   },
   "quickRegister": {
     "error": "Fahrzeug konnte nicht registriert werden",

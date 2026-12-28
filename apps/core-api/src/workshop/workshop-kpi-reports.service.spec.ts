@@ -27,6 +27,12 @@ function serviceForEmployeeSchedules(
   role = 'ADMIN',
 ) {
   const prisma = {
+    // Per-person evaluation turned on (AUT-3975).
+    tenant: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ person_report_enabled_at: new Date() }),
+    },
     site: {
       findFirst: jest.fn().mockResolvedValue({ id: 'site-1', timezone: 'UTC' }),
     },
@@ -264,6 +270,11 @@ describe('WorkshopKpiReportsService', () => {
       break_minutes: 0,
     }));
     const prisma = {
+      tenant: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ person_report_enabled_at: new Date() }),
+      },
       site: {
         findFirst: jest
           .fn()
@@ -812,6 +823,11 @@ function openEntry(employeeId: string, startedAt: string) {
 
 function reportService(fixture: ReportFixture) {
   const prisma = {
+    tenant: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ person_report_enabled_at: new Date() }),
+    },
     site: {
       findFirst: jest
         .fn()
@@ -1304,6 +1320,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           labor_net_revenue: '100.00',
           parts_net_revenue: '30.00',
           fees_net_revenue: '0.00',
+          figures_hidden: false,
+          net_revenue: '130.00',
           utilisation_percent: '29.17',
           productivity_percent: '57.14',
           closed_orders: 1,
@@ -1333,6 +1351,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           labor_net_revenue: '40.00',
           parts_net_revenue: '0.00',
           fees_net_revenue: '0.00',
+          figures_hidden: false,
+          net_revenue: '40.00',
           utilisation_percent: '25.00',
           productivity_percent: '25.00',
           closed_orders: 1,
@@ -1377,6 +1397,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         labor_net_revenue: '140.00',
         parts_net_revenue: '30.00',
         fees_net_revenue: '0.00',
+        figures_hidden: false,
+        net_revenue: '170.00',
         utilisation_percent: '27.50',
         productivity_percent: '45.45',
         closed_orders: 1,
@@ -1702,6 +1724,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         sold_hours: '0.00',
         parts_net_revenue: '0.00',
         fees_net_revenue: '0.00',
+        figures_hidden: false,
+        net_revenue: '0.00',
         closed_orders: 0,
       }),
       expect.objectContaining({
@@ -1711,6 +1735,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         sold_hours: '0.00',
         parts_net_revenue: '25.00',
         fees_net_revenue: '0.00',
+        figures_hidden: false,
+        net_revenue: '25.00',
         closed_orders: 1,
         average_net_revenue_per_order: '25.00',
       }),
@@ -1720,6 +1746,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
       clocked_hours: '4.00',
       parts_net_revenue: '25.00',
       fees_net_revenue: '0.00',
+      figures_hidden: false,
+      net_revenue: '25.00',
       closed_orders: 1,
     });
   });
@@ -1982,6 +2010,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           labor_net_revenue: '72.50',
           parts_net_revenue: '17.50',
           fees_net_revenue: '0.00',
+          figures_hidden: false,
+          net_revenue: '90.00',
           utilisation_percent: '50.00',
           productivity_percent: '56.25',
           closed_orders: 2,
@@ -2011,6 +2041,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           labor_net_revenue: '197.50',
           parts_net_revenue: '52.50',
           fees_net_revenue: '0.00',
+          figures_hidden: false,
+          net_revenue: '250.00',
           utilisation_percent: '0.00',
           productivity_percent: null,
           closed_orders: 2,
@@ -2040,6 +2072,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           labor_net_revenue: '0.00',
           parts_net_revenue: '0.00',
           fees_net_revenue: '0.00',
+          figures_hidden: false,
+          net_revenue: '0.00',
           utilisation_percent: null,
           productivity_percent: '0.00',
           closed_orders: 0,
@@ -2069,6 +2103,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
           labor_net_revenue: '0.00',
           parts_net_revenue: '0.00',
           fees_net_revenue: '0.00',
+          figures_hidden: false,
+          net_revenue: '0.00',
           utilisation_percent: null,
           productivity_percent: null,
           closed_orders: 0,
@@ -2113,6 +2149,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         labor_net_revenue: '270.00',
         parts_net_revenue: '70.00',
         fees_net_revenue: '0.00',
+        figures_hidden: false,
+        net_revenue: '345.00',
         utilisation_percent: '31.25',
         productivity_percent: '200.00',
         closed_orders: 2,
@@ -2230,6 +2268,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         labor_net_revenue: '40.00',
         parts_net_revenue: '0.00',
         fees_net_revenue: '0.00',
+        figures_hidden: false,
+        net_revenue: '40.00',
         utilisation_percent: '0.00',
         productivity_percent: null,
         closed_orders: 1,
@@ -2259,6 +2299,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         labor_net_revenue: '0.00',
         parts_net_revenue: '0.00',
         fees_net_revenue: '0.00',
+        figures_hidden: false,
+        net_revenue: '0.00',
         utilisation_percent: null,
         productivity_percent: null,
         closed_orders: 1,
@@ -2288,6 +2330,8 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         labor_net_revenue: '0.00',
         parts_net_revenue: '0.00',
         fees_net_revenue: '0.00',
+        figures_hidden: false,
+        net_revenue: '0.00',
         utilisation_percent: null,
         productivity_percent: null,
         closed_orders: 0,
@@ -3598,10 +3642,134 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
         attended_hours: null,
         presence_utilisation_percent: null,
         missing_attendance_days: null,
-        available_hours: '40.00',
       });
     }
   });
+
+  describe('3-person rule and per-person switch (AUT-3975)', () => {
+    const mechanics = ['m1', 'm2', 'm3'];
+    const worked = (id: string, day: string) => ({
+      employee_id: id,
+      started_at: new Date(`${day}T08:00:00Z`),
+      ended_at: new Date(`${day}T12:00:00Z`),
+    });
+    const fixture = (people: string[], role: string, days: string[]) => ({
+      role,
+      employees: people.map((id) => ({
+        id,
+        name: id,
+        is_active: true,
+        role: 'MECHANIC',
+      })),
+      schedules: people.map((id) => ({
+        employee_id: id,
+        site_id: 'site-1',
+        effective_from: new Date('2026-01-01T00:00:00.000Z'),
+        days: fullWorkWeek,
+      })),
+      closedEntries: days.flatMap((day) => people.map((id) => worked(id, day))),
+    });
+    const range = {
+      siteId: 'site-1',
+      from: '2026-03-02',
+      to: '2026-03-13',
+      groupBy: 'week' as const,
+    };
+    const hidden = {
+      figures_hidden: true,
+      available_hours: null,
+      clocked_hours: null,
+      sold_hours: null,
+      utilisation_percent: null,
+      productivity_percent: null,
+      labor_net_revenue: null,
+      parts_net_revenue: null,
+      fees_net_revenue: null,
+      effective_hourly_rate: null,
+      revenue_per_clocked_hour: null,
+      net_revenue: '0.00',
+      closed_orders: 0,
+    };
+
+    beforeEach(() =>
+      jest.useFakeTimers({ now: new Date('2026-04-01T08:00:00Z') }),
+    );
+    afterEach(() => jest.useRealTimers());
+
+    it('hides the figures of a one-mechanic site from SALES, in rows and totals', async () => {
+      const { service } = reportService(
+        fixture(['m1'], 'SALES', ['2026-03-02', '2026-03-09']),
+      );
+
+      const report = await service.getReport(range, { mechanicDetail: false });
+
+      expect(report.totals).toMatchObject(hidden);
+      expect(report.data).toHaveLength(2);
+      for (const row of report.data) expect(row).toMatchObject(hidden);
+      expect(report.unbilled_work.labor_hours).toBeNull();
+    });
+
+    it('shows SALES the figures when three mechanics stand behind them', async () => {
+      const { service } = reportService(
+        fixture(mechanics, 'SALES', ['2026-03-02', '2026-03-09']),
+      );
+
+      const report = await service.getReport(range, { mechanicDetail: false });
+
+      expect(report.totals).toMatchObject({
+        figures_hidden: false,
+        clocked_hours: '24.00',
+      });
+    });
+
+    it('hides the total when one week cannot be shown, so it cannot be subtracted', async () => {
+      const data = fixture(mechanics, 'SALES', []);
+      data.closedEntries = [
+        ...mechanics.map((id) => worked(id, '2026-03-02')),
+        worked('m1', '2026-03-09'),
+      ];
+      const { service } = reportService(data);
+
+      const report = await service.getReport(range, { mechanicDetail: false });
+
+      expect(report.data.map((row) => row.figures_hidden)).toEqual([
+        false,
+        true,
+      ]);
+      expect(report.totals.clocked_hours).toBeNull();
+    });
+
+    it('hides the figures from the owner while the evaluation is off and returns no mechanic rows', async () => {
+      const { service, prisma } = reportService(
+        fixture(['m1'], 'OWNER', ['2026-03-02']),
+      );
+      prisma.tenant.findFirst.mockResolvedValue({
+        person_report_enabled_at: null,
+      });
+
+      const report = await service.getReport(
+        { ...range, groupBy: 'mechanic' },
+        { mechanicDetail: true },
+      );
+
+      expect(report.data).toEqual([]);
+      expect(report.open_labor_entries).toEqual([]);
+      expect(report.totals.figures_hidden).toBe(true);
+      expect(prisma.tenant.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'tenant-1' } }),
+      );
+    });
+
+    it('hides the figures without a signed-in user (scheduled weekly report)', async () => {
+      const data = fixture(['m1'], 'ADMIN', ['2026-03-02']);
+      const { service } = reportService({ ...data, role: null });
+
+      const report = await service.getReport(range, { mechanicDetail: true });
+
+      expect(report.totals.figures_hidden).toBe(true);
+    });
+  });
+
   describe('without per-mechanic detail (AUT-1988)', () => {
     it('keeps the totals but returns no mechanic rows, names or running entries', async () => {
       jest.useFakeTimers({ now: new Date('2026-12-12T08:00:00Z') });

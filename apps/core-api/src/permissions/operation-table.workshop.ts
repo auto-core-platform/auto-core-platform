@@ -405,6 +405,17 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopKpiPersonReportController.getSetting': op(
+    'report.workshop_kpi.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  // AUT-3975: only the management confirms the works-council hint.
+  'WorkshopKpiPersonReportController.updateSetting': op(
+    'workshop.kpi_person_report.manage',
+    ['OWNER'],
+    'tenant',
+  ),
   'WorkshopKpiReportsController.getWorkshopKpis': op(
     'report.workshop_kpi.read',
     BACK_OFFICE,

@@ -139,6 +139,11 @@ export function KpiFilters({
 
 type LaborRow = WorkshopKpiReport['data'][number]
 
+/** With hidden figures the total revenue gets its own column, so it stays visible (AUT-3975). */
+function hasHiddenFigures(report: WorkshopKpiReport | undefined): boolean {
+  return Boolean(report && [report.totals, ...report.data].some((row) => row.figures_hidden))
+}
+
 type PreviousRow = LaborRow | undefined
 
 function AttendanceCells({ row, report, missing }: { row: LaborRow; report: WorkshopKpiReport; missing: string }) {
@@ -180,6 +185,7 @@ function LaborRowCells({ row, previous, missing, periodGrouped, isTotal, report 
       <TableCell>{money(row.labor_net_revenue, missing)}{delta('laborNet')}</TableCell>
       <TableCell>{money(row.parts_net_revenue, missing)}</TableCell>
       <TableCell>{money(row.fees_net_revenue, missing)}</TableCell>
+      {hasHiddenFigures(report) && <TableCell>{money(row.net_revenue, missing)}</TableCell>}
       <TableCell>{row.closed_orders}</TableCell>
       <TableCell>{money(row.average_net_revenue_per_order, missing)}</TableCell>
       <TableCell>{money(row.effective_hourly_rate, missing)}</TableCell>
@@ -234,7 +240,7 @@ function attendanceHeadings(t: ReportsT) {
   ]
 }
 
-function laborHeadings(t: ReportsT, periodGrouped: boolean, showAttendance: boolean) {
+function laborHeadings(t: ReportsT, periodGrouped: boolean, showAttendance: boolean, showNetRevenue: boolean) {
   return [
     ...(periodGrouped ? [] : [laborColumn(t, 'mechanic', t('workshopKpi.laborPerformance.columns.mechanic'))]),
     laborColumn(t, 'period', t('workshopKpi.laborPerformance.columns.period')),
@@ -244,6 +250,7 @@ function laborHeadings(t: ReportsT, periodGrouped: boolean, showAttendance: bool
     laborColumn(t, 'laborNet', t('workshopKpi.laborPerformance.columns.laborNet')),
     laborColumn(t, 'partsNet', t('workshopKpi.laborPerformance.columns.partsNet')),
     laborColumn(t, 'feesNet', t('workshopKpi.laborPerformance.columns.feesNet')),
+    ...(showNetRevenue ? [laborColumn(t, 'netRevenue', t('workshopKpi.laborPerformance.columns.netRevenue'))] : []),
     laborColumn(t, 'orders', t('workshopKpi.laborPerformance.columns.orders')),
     laborColumn(t, 'avgNetPerOrder', t('workshopKpi.laborPerformance.columns.avgNetPerOrder'), t('workshopKpi.laborPerformance.hints.avgNetPerOrder')),
     laborColumn(t, 'effectiveHourlyRate', t('workshopKpi.laborPerformance.columns.effectiveHourlyRate')),
@@ -268,7 +275,7 @@ export function LaborPerformanceCard({
 }) {
   const { t } = useTranslation(['reports', 'common'])
   const periodGrouped = Boolean(report && report.meta.groupBy !== 'mechanic')
-  const headings = laborHeadings(t, periodGrouped, hasAttendanceData(report))
+  const headings = laborHeadings(t, periodGrouped, hasAttendanceData(report), hasHiddenFigures(report))
   const totals = report && report.data.length > 0 ? splitKpiRows(report).totals : null
 
   return (

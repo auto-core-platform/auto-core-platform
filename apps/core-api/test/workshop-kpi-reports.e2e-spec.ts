@@ -37,6 +37,11 @@ describe('Workshop KPI reports (e2e)', () => {
     const tenant = await createTestTenant(prisma, 'workshop-kpi');
     tenantId = tenant.tenantId;
     adminToken = createTestAuthToken(auth, tenant);
+    // Per-person evaluation turned on (AUT-3975); the switch itself has its own tests below.
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { person_report_enabled_at: new Date() },
+    });
     const foreignTenant = await createTestTenant(
       prisma,
       'workshop-kpi-foreign',
@@ -241,6 +246,162 @@ describe('Workshop KPI reports (e2e)', () => {
     expect(body.meta.unassigned_mechanics).toEqual([]);
     expect(body.open_labor_entries).toEqual([]);
     expect(JSON.stringify(body)).not.toContain('"mechanic_name":"');
+  });
+
+  describe('per-person evaluation and 3-person rule (AUT-3975)', () => {
+    const SETTING = '/api/reports/workshop-kpi-person-report';
+    let mechanicSiteId: string;
+
+    beforeAll(async () => {
+      mechanicSiteId = await runWithTenantContext(tenantId, () =>
+        seedOneMechanicSite(),
+      );
+    });
+
+    afterAll(async () => {
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { person_report_enabled_at: new Date() },
+      });
+    });
+
+    async function seedOneMechanicSite() {
+      const legalEntity = await prisma.legalEntity.findFirstOrThrow({
+        where: { tenant_id: tenantId },
+        select: { id: true },
+      });
+      const site = await prisma.site.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id: legalEntity.id,
+          code: 'ONE',
+          name: 'One mechanic',
+          timezone: 'Europe/Vienna',
+          slot_minutes: 30,
+          holiday_country_iso: 'AT',
+          is_active: true,
+        },
+      });
+      for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+        const member = await prisma.tenantMember.findFirstOrThrow({
+          where: { tenant_id: tenantId, role },
+          select: { user_id: true },
+        });
+        await prisma.siteMembership.create({
+          data: {
+            tenant_id: tenantId,
+            user_id: member.user_id,
+            site_id: site.id,
+            is_active: true,
+          },
+        });
+      }
+      const mechanic = await seedTestEmployee(prisma, {
+        tenantId,
+        name: 'Only Mechanic',
+        role: 'MECHANIC',
+      });
+      await prisma.employeeWorkSchedule.create({
+        data: {
+          tenant_id: tenantId,
+          employee_id: mechanic.id,
+          site_id: site.id,
+          effective_from: new Date('2025-01-01T00:00:00.000Z'),
+          days: {
+            create: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+              tenant_id: tenantId,
+              weekday,
+              is_working: weekday <= 5,
+              start_time: weekday <= 5 ? '08:00' : null,
+              end_time: weekday <= 5 ? '16:00' : null,
+              break_minutes: 0,
+            })),
+          },
+        },
+      });
+      return site.id;
+    }
+
+    const put = (token: string, body: object) =>
+      request(app.getHttpServer())
+        .put(SETTING)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    const setting = (token: string) =>
+      request(app.getHttpServer())
+        .get(SETTING)
+        .set('Authorization', `Bearer ${token}`);
+    const totalsOf = async (token: string, path?: string) =>
+      (await report(token, mechanicSiteId, path).expect(200)).body as {
+        data: unknown[];
+        totals: Record<string, unknown>;
+      };
+
+    it('hides the figures of a one-mechanic site from SALES and keeps revenue and orders', async () => {
+      const { totals } = await totalsOf(salesToken);
+
+      expect(totals).toMatchObject({
+        figures_hidden: true,
+        utilisation_percent: null,
+        productivity_percent: null,
+        available_hours: null,
+        clocked_hours: null,
+        sold_hours: null,
+        labor_net_revenue: null,
+        parts_net_revenue: null,
+        fees_net_revenue: null,
+        effective_hourly_rate: null,
+        net_revenue: '0.00',
+        closed_orders: 0,
+      });
+    });
+
+    it('is off until the owner confirms, then stores who, when and which basis', async () => {
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { person_report_enabled_at: null },
+      });
+      const before = await totalsOf(ownerToken, MECHANICS_PATH);
+      expect(before.data).toEqual([]);
+      expect(before.totals.figures_hidden).toBe(true);
+      expect((await setting(salesToken).expect(200)).body).toMatchObject({
+        enabled: false,
+        countries: ['AT'],
+      });
+
+      await put(ownerToken, { enabled: true }).expect(400);
+      const { body } = await put(ownerToken, {
+        enabled: true,
+        basis: 'WORKS_AGREEMENT',
+      }).expect(200);
+
+      expect(body).toMatchObject({
+        enabled: true,
+        basis: 'WORKS_AGREEMENT',
+        enabled_by_name: expect.stringContaining('kpi-owner'),
+      });
+      expect(Date.parse(body.enabled_at)).not.toBeNaN();
+      const after = await totalsOf(ownerToken, MECHANICS_PATH);
+      expect(after.totals.figures_hidden).toBe(false);
+      expect(after.data).toHaveLength(1);
+    });
+
+    it('takes effect at once when turned off', async () => {
+      await put(ownerToken, { enabled: false }).expect(200);
+
+      const off = await totalsOf(ownerToken, MECHANICS_PATH);
+
+      expect(off.data).toEqual([]);
+      expect(off.totals.figures_hidden).toBe(true);
+    });
+
+    it('lets only the OWNER change the setting', async () => {
+      const body = { enabled: true, basis: 'WORKS_AGREEMENT' };
+      await put(adminToken, body).expect(403);
+      await put(salesToken, body).expect(403);
+      await put(techToken, body).expect(403);
+      await setting(techToken).expect(403);
+    });
   });
 
   it('isolates unauthorized sites within and across tenants', async () => {
