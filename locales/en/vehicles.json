@@ -760,6 +760,14 @@
     "createAnyway": "Create anyway",
     "saveAnyway": "Save anyway"
   },
+  "dueCase": {
+    "customer": "Customer",
+    "contactPerson": "Contact person",
+    "noContactPerson": "No contact person",
+    "phone": "Phone",
+    "noPhone": "No phone number",
+    "vehicle": "Vehicle"
+  },
   "followUp": {
     "title": "Follow up",
     "action": "Follow up",

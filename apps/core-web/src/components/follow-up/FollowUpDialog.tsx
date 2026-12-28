@@ -30,6 +30,8 @@ type FollowUpDialogProps = {
   subjectId: string
   /** Heading of the case, e.g. the plate. */
   caseLabel: string
+  /** Who is being contacted, shown above the fields. */
+  summary?: React.ReactNode
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Extra block of the subject (e.g. the call rules of an estimate), shown above the history. */
@@ -42,7 +44,7 @@ type FollowUpDialogProps = {
  * Contact result of one due-list case (result, note, optional resubmission day) with the history of earlier entries.
  * Generic: a due list passes its subject type and id (AUT-1769).
  */
-export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpenChange, extra, alsoSubjectIds }: FollowUpDialogProps) {
+export function FollowUpDialog({ subjectType, subjectId, caseLabel, summary, open, onOpenChange, extra, alsoSubjectIds }: FollowUpDialogProps) {
   const { t } = useTranslation(['vehicles', 'common'])
   const required = useRequiredFields()
   const [outcome, setOutcome] = useState<FollowUpOutcome | ''>('')
@@ -86,6 +88,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
+          {summary}
           <FollowUpOutcomeField
             id="follow-up-outcome"
             value={outcome}
