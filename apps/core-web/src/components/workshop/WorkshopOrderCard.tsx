@@ -196,12 +196,16 @@ function useDelayLabel(delay: BoardScheduleDelay | null): string | null {
 
 const DELAY_STATUS = { overdue: 'OVERDUE', startMissed: 'START_MISSED', noShow: 'NO_SHOW' } as const
 
-function ScheduleDelayBadge({ delay }: { delay: BoardScheduleDelay }) {
+/** The delay mark of a card; a no-show carries its menu with it. */
+function ScheduleDelayBadge({ delay, order }: { delay: BoardScheduleDelay; order: BoardOrder }) {
   const label = useDelayLabel(delay)
   return (
-    <span data-testid="order-schedule-delay">
-      <StatusBadge status={DELAY_STATUS[delay.kind]} label={label ?? undefined} />
-    </span>
+    <>
+      <span data-testid="order-schedule-delay">
+        <StatusBadge status={DELAY_STATUS[delay.kind]} label={label ?? undefined} />
+      </span>
+      {delay.kind === 'noShow' ? <BoardNoShowMenu orderId={order.id} orderNumber={order.orderNumber} /> : null}
+    </>
   )
 }
 
@@ -225,8 +229,7 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
           {windowLabel}
         </span>
       ) : null}
-      {delay ? <ScheduleDelayBadge delay={delay} /> : null}
-      {delay?.kind === 'noShow' ? <BoardNoShowMenu orderId={order.id} orderNumber={order.orderNumber} /> : null}
+      {delay ? <ScheduleDelayBadge delay={delay} order={order} /> : null}
       {doneAt ? <BoardDoneSince completedAt={doneAt} nowMs={nowMs} className="text-xs text-foreground" /> : null}
     </div>
   )
