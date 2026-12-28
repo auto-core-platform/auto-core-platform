@@ -97,6 +97,11 @@ describe('PurchaseService', () => {
       findMany: jest.fn(),
       findFirst: jest.fn(),
     },
+    vendorArticle: {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      createMany: jest.fn(),
+      findFirst: jest.fn(),
+    },
     partsReservation: {
       findMany: jest.fn(),
       updateMany: jest.fn(),

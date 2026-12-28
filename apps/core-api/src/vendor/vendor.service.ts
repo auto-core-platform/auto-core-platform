@@ -917,7 +917,7 @@ export class VendorService {
     return vendor;
   }
 
-  async getArticles(vendorId: string) {
+  async getArticles(vendorId: string, catalogItemId?: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const vendor = await this.prisma.vendor.findFirst({
       where: { id: vendorId, tenant_id: tenantId },
@@ -927,7 +927,11 @@ export class VendorService {
     }
 
     return this.prisma.vendorArticle.findMany({
-      where: { tenant_id: tenantId, vendor_id: vendorId },
+      where: {
+        tenant_id: tenantId,
+        vendor_id: vendorId,
+        ...(catalogItemId ? { catalog_item_id: catalogItemId } : {}),
+      },
       include: {
         catalog_item: {
           select: {

@@ -30,6 +30,14 @@ export class VendorArticleResponseDto {
   @ApiProperty({ type: Number, required: false, nullable: true, example: 45.5 })
   last_cost?: number | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    nullable: true,
+  })
+  last_cost_at?: Date | null;
+
   @ApiProperty({ type: Number, required: false, nullable: true, example: 89.9 })
   last_rrp?: number | null;
 
