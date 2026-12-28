@@ -11,7 +11,7 @@ const ERROR_ID = 'check-in-absence-reason-error'
 function ReasonOptions({ absence, missing }: { absence: CheckInAbsence; missing: boolean }) {
   const { t } = useTranslation('workshop')
   return (
-    <fieldset className="mt-3" aria-required="true" aria-describedby={missing ? ERROR_ID : undefined}>
+    <fieldset className="mt-3" role="radiogroup" aria-required="true" aria-describedby={missing ? ERROR_ID : undefined}>
       <legend className="text-sm font-medium">
         {t('checkIn.absent.reasonLabel')}
         <span className="text-destructive" aria-hidden="true">

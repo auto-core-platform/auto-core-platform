@@ -11,7 +11,7 @@ export const WORKSHOP_CHECK_IN_ABSENT_EVIDENCE_SCHEMA_VERSION = 5;
 
 export type CheckInCustomerAbsentEvidence = {
   reason: WorkshopCheckInAbsenceReason;
-  recorded_by_name: string | null;
+  recorded_by_name: string;
   acknowledgement_version: string;
   acknowledgement_text: string;
 };

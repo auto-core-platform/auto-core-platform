@@ -59,7 +59,7 @@ import {
 import { freezeCheckInDraft } from './workshop-check-in-complete-write.js';
 import {
   assertCompletedAbsenceMatches,
-  findCheckInRecorderName,
+  requireCheckInRecorderName,
 } from './workshop-check-in-absent.helpers.js';
 
 /** Draft saves are autosaved often: at most one realtime event per order in this window. */
@@ -480,7 +480,7 @@ export class WorkshopCheckInService {
     const { tenantId, siteId } = await this.completionScope(orderId);
     const authUser = this.tenantContext.getAuthenticatedUser();
     const userId = authUser?.userId ?? null;
-    const recordedByName = await findCheckInRecorderName(
+    const recordedByName = await requireCheckInRecorderName(
       this.prisma,
       tenantId,
       authUser,

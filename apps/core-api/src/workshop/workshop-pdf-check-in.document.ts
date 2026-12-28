@@ -153,7 +153,7 @@ export function customerAbsentBlock(
           },
           {
             label: copy.recordedByLabel,
-            value: absent.recorded_by_name ?? '—',
+            value: absent.recorded_by_name,
           },
           { label: copy.recordedAtLabel, value: recordedAt },
         ],

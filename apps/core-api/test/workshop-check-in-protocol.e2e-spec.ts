@@ -12,9 +12,11 @@ import { lettersAndDigits, readPdfText } from './pdf-text-test-utils.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  type TestTenantResult,
   resolveTestMainSiteId,
   runWithTenantContext,
   seedTestEmployee,
@@ -34,6 +36,7 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
   let prisma: PrismaService;
   let tenantId: string;
   let otherTenantId: string;
+  let tenantA: TestTenantResult;
   let authToken: string;
   let otherAuthToken: string;
   let techToken: string;
@@ -144,7 +147,7 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
 
     base = app.get<PrismaService>(PrismaService);
     const authService = app.get<AuthService>(AuthService);
-    const tenantA = await createTestTenant(base, 'aut3907a');
+    tenantA = await createTestTenant(base, 'aut3907a');
     const tenantB = await createTestTenant(base, 'aut3907b');
     tenantId = tenantA.tenantId;
     otherTenantId = tenantB.tenantId;
@@ -422,6 +425,24 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
         acknowledgement_version: 'check-in-signature-v1',
       }).expect(400);
       await complete({ ...completion, expected_revision: 9 }).expect(409);
+    });
+
+    it('WHEN a user without employee and name completes THEN it is refused and the check-in stays a draft', async () => {
+      const nameless = await createSiteMemberBearer(
+        base,
+        app.get<AuthService>(AuthService),
+        tenantA,
+        'SALES',
+        siteId,
+      );
+      const res = await complete(completion, nameless).expect(422);
+      expect(res.body.code).toBe('CHECK_IN_MEDIA_UPLOADER_REQUIRED');
+      const row = await runWithTenantContext(tenantId, () =>
+        base.workshopCheckIn.findFirstOrThrow({
+          where: { tenant_id: tenantId, workshop_order_id: absentOrderId },
+        }),
+      );
+      expect(row.status).toBe('DRAFT');
     });
 
     it('WHEN completed with "Schlüsseleinwurf" THEN person and time are stored and the PDF says so without a signature block', async () => {
