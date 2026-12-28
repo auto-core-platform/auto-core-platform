@@ -981,7 +981,8 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     expect(order.customer).toMatchObject({
       tenant_id: tenantId,
       first_name: 'Maxi',
-      last_name: 'Muster',
+      // Not corrected: the requested last name stays (pendingRequest makes it unique).
+      last_name: id.slice(0, 8),
       phone: '0660 3807380',
       email: 'typo@example.com',
     });
