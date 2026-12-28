@@ -1,8 +1,10 @@
 import { Prisma } from '@prisma/client';
 import {
+  movedDiscount,
   needsPriceChoice,
   replacementLinePrices,
   shareOfQuantity,
+  splitFlatDiscount,
   successorChain,
 } from './purchase-replacement.rules.js';
 
@@ -15,6 +17,21 @@ const part = (quantity: number, listPrice: number) => ({
 describe('purchase replacement rules', () => {
   const next = (links: Record<string, string>) => (id: string) =>
     Promise.resolve(links[id] ?? null);
+
+  it('gives the replaced units their part of a flat discount', () => {
+    expect(movedDiscount(d(50), d(6), d(10)).toString()).toBe('30');
+    expect(movedDiscount(d(50), d(12), d(10)).toString()).toBe('50');
+  });
+
+  it.each([
+    ['by line amount to the cent', 10, [20, 20, 20], ['3.33', '3.34', '3.33']],
+    ['only as far as the lines cost', 50, [30, 0], ['30', '0']],
+    ['not at all on free lines', 50, [0], ['0']],
+  ])('splits a flat discount %s', (_, discount, amounts, shares) => {
+    expect(splitFlatDiscount(d(discount), amounts.map(d)).map(String)).toEqual(
+      shares,
+    );
+  });
 
   it('follows the successor chain to its end', async () => {
     await expect(

@@ -418,6 +418,18 @@
     "de": "Kostenträger ist verrechnet. Keine neuen Positionen.",
     "public": true
   },
+  "WORKSHOP_LINE_DISCOUNT_AMBIGUOUS": {
+    "en": "Enter the discount either in percent or in EUR, not both.",
+    "de": "Geben Sie den Rabatt entweder in Prozent oder in Euro an, nicht beides.",
+    "public": true,
+    "note": "AUT-3889."
+  },
+  "WORKSHOP_LINE_DISCOUNT_TOO_HIGH": {
+    "en": "The discount is higher than the line amount.",
+    "de": "Der Rabatt ist höher als der Betrag der Position.",
+    "public": true,
+    "note": "AUT-3889."
+  },
   "WORKSHOP_TASK_PAYER_INVOICED": {
     "en": "Payer is fixed: the invoice is issued.",
     "de": "Zahler ist fix: Rechnung ist ausgestellt.",

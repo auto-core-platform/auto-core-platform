@@ -291,7 +291,8 @@ test.describe('Labor packages and shop supplies settings', () => {
     await testInfo.attach('task-package-picker-word-search-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     await input.fill('gibtsnicht');
     await expect(page.getByText('Kein passendes Paket')).toBeVisible();
-    await expect(page.getByRole('option')).toHaveCount(0);
+    // The package list only: the line rows below have their own <select> options.
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(0);
     await testInfo.attach('task-package-picker-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
