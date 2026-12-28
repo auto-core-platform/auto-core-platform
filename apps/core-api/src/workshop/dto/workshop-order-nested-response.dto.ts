@@ -469,6 +469,23 @@ export class WorkshopTaskResponseDto {
   @ApiProperty({
     required: false,
     description:
+      'AUT-3886: the customer cannot decline this task on its own in an estimate.',
+  })
+  is_mandatory?: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    nullable: true,
+    description:
+      'AUT-3886: the customer declined this task in a partial approval.',
+  })
+  customer_declined_at?: Date | null;
+
+  @ApiProperty({
+    required: false,
+    description:
       'Order detail and order-edit responses: the task carries the §57a preparation checklist.',
   })
   has_pickerl_checklist?: boolean;

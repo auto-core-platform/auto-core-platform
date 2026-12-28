@@ -30,6 +30,8 @@ import {
 /** One priced line as it appears on the estimate. Money fields are strings with two decimals. */
 export type WorkshopEstimateLine = {
   source_line_id: string;
+  /** AUT-3886: the task of the line; absent on the surcharge line and on older versions. */
+  task_id?: string;
   type: WorkshopLineItemType;
   item_no: string;
   description: string;
@@ -120,7 +122,7 @@ export function collectEstimateSourceLines(
 
 const ZERO = new Prisma.Decimal(0);
 
-const ESTIMATE_SHOP_SUPPLIES_LINE_ID = 'shop-supplies';
+export const ESTIMATE_SHOP_SUPPLIES_LINE_ID = 'shop-supplies';
 
 /** The shop supplies surcharge as its own line, exactly as the invoice adds it. */
 function withEstimateShopSupplies(

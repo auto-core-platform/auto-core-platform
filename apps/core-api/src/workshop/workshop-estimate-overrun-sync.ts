@@ -24,6 +24,7 @@ import {
   buildCurrentEstimateForBaseline,
   collectEstimateSourceLines,
 } from './workshop-estimate-lines.helpers.js';
+import { approvedSnapshot } from './workshop-estimate-selection.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
@@ -118,7 +119,7 @@ async function detectOverrunForOrder(
       estimate: { workshop_order_id: workshopOrderId },
     },
     orderBy: { version: 'desc' },
-    select: { id: true, snapshot: true },
+    select: { id: true, snapshot: true, declined_task_ids: true },
   });
   if (!baseline?.snapshot) {
     return;
@@ -133,7 +134,11 @@ async function detectOverrunForOrder(
   await applyOverrunState(
     prisma,
     tenantId,
-    { id: baseline.id, snapshot: baseline.snapshot },
+    {
+      id: baseline.id,
+      snapshot: baseline.snapshot,
+      declined_task_ids: baseline.declined_task_ids,
+    },
     order,
     await readOverrunThresholdPct(prisma, tenantId),
     await loadEstimatePricing(prisma, tenantId, siteId),
@@ -142,7 +147,7 @@ async function detectOverrunForOrder(
 
 /** The live overrun warning of an order against its approved baseline, and the gross total of the order now. */
 export function evaluateOverrun(
-  baseline: { snapshot: Prisma.JsonValue },
+  baseline: { snapshot: Prisma.JsonValue; declined_task_ids?: string[] },
   order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
   thresholdPct: string,
   pricing: EstimatePricing,
@@ -150,7 +155,10 @@ export function evaluateOverrun(
   warning: WorkshopEstimateOverrunWarning | null;
   currentGross: Prisma.Decimal;
 } {
-  const snapshot = baseline.snapshot as unknown as WorkshopEstimateSnapshot;
+  const snapshot = approvedSnapshot(
+    baseline.snapshot as unknown as WorkshopEstimateSnapshot,
+    baseline.declined_task_ids,
+  );
   const { lines: currentLines, totalGross: currentTotalGross } =
     buildCurrentEstimateForBaseline(
       collectEstimateSourceLines(order.tasks),
@@ -176,7 +184,11 @@ export function evaluateOverrun(
 export async function applyOverrunState(
   prisma: PrismaService,
   tenantId: string,
-  baseline: { id: string; snapshot: Prisma.JsonValue },
+  baseline: {
+    id: string;
+    snapshot: Prisma.JsonValue;
+    declined_task_ids?: string[];
+  },
   order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
   thresholdPct: string,
   pricing: EstimatePricing,

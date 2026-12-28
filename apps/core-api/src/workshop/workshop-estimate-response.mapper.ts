@@ -12,6 +12,8 @@ import type {
   EstimateCustomerSendBlocker,
   WorkshopEstimateLine,
 } from './workshop-estimate-lines.helpers.js';
+import { estimateTaskChoices } from './workshop-estimate-selection.js';
+import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import type { EstimateListDeviation } from './workshop-estimate-list-deviation.js';
 import type { WorkshopEstimateOverrunView } from './workshop-estimate-overrun-tracking.helpers.js';
 
@@ -38,6 +40,8 @@ export const WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT = {
   total_net: true,
   total_tax: true,
   total_gross: true,
+  declined_task_ids: true,
+  approved_total_gross: true,
   snapshot_sha256: true,
   legal_text_version: true,
   retain_until: true,
@@ -112,6 +116,7 @@ export function toWorkshopEstimateVersionSummaryDto(
     total_net: toMoney(row.total_net),
     total_tax: toMoney(row.total_tax),
     total_gross: toMoney(row.total_gross),
+    approved_total_gross: toMoney(row.approved_total_gross),
     snapshot_sha256: row.snapshot_sha256,
     legal_text_version: row.legal_text_version,
     retain_until: toIso(row.retain_until),
@@ -172,6 +177,22 @@ export function toWorkshopEstimateDraftPreviewDto(
   return { lines, totals };
 }
 
+function taskChoicesOf(version: {
+  snapshot: Prisma.JsonValue | null;
+  declined_task_ids: string[];
+}) {
+  if (!version.snapshot) return [];
+  const declined = new Set(version.declined_task_ids);
+  return estimateTaskChoices(
+    version.snapshot as unknown as WorkshopEstimateSnapshot,
+  ).map(({ key, title, mandatory, task_id }) => ({
+    key,
+    title,
+    mandatory,
+    declined: declined.has(task_id),
+  }));
+}
+
 export function toWorkshopEstimateVersionDetailDto(params: {
   version: WorkshopEstimateVersionSummaryRow & {
     status: WorkshopEstimateVersionSummaryRow['status'];
@@ -185,6 +206,7 @@ export function toWorkshopEstimateVersionDetailDto(params: {
     estimate_id: params.estimate.id,
     estimate_number: params.estimate.estimate_number,
     workshop_order_id: params.estimate.workshop_order_id,
+    tasks: taskChoicesOf(params.version),
     snapshot: params.version
       .snapshot as unknown as WorkshopEstimateSnapshotDto | null,
     draft_preview: params.draftPreview,

@@ -734,7 +734,11 @@ describe('parts-requisition-lifecycle.helpers', () => {
       });
       expect(tx.$queryRaw).toHaveBeenCalled();
       expect(atpService.releaseOnHand).toHaveBeenCalledWith(
-        { stockId: 'stock-1', quantity: new Prisma.Decimal(3) },
+        {
+          stockId: 'stock-1',
+          quantity: new Prisma.Decimal(3),
+          siteId: expect.any(String),
+        },
         tx,
       );
     });

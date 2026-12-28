@@ -84,6 +84,15 @@ function renderFooter(
 }
 
 describe('overApprovedAmount', () => {
+  it('measures a partly approved estimate against the approved part (AUT-3886)', () => {
+    const partly = {
+      versions: [{ status: 'APPROVED', total_gross: '280.07', approved_total_gross: '160.08' }],
+      current_total_gross: '180.08',
+      overrun_warning: null,
+    } as unknown as Parameters<typeof overApprovedAmount>[0]
+    expect(overApprovedAmount(partly)).toBe(20)
+  })
+
   it('is the gross difference from the first cent while the customer was not told, also below the threshold', () => {
     expect(overApprovedAmount(estimateWith())).toBe(54)
     expect(overApprovedAmount(estimateWith({ current: '226.80' }))).toBe(10.8)

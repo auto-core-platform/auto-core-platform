@@ -169,6 +169,9 @@ export function buildTaskUpdateFieldData(
   if (dto.mechanicNotes !== undefined) {
     fieldData.mechanic_notes = dto.mechanicNotes;
   }
+  if (dto.isMandatory !== undefined) {
+    fieldData.is_mandatory = dto.isMandatory;
+  }
   if (dto.costBearer !== undefined) {
     fieldData.cost_bearer = dto.costBearer;
   }

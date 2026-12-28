@@ -102,6 +102,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderTaskState: 'workOrder.taskState',
   workOrderTaskCostBearer: 'workOrder.taskCostBearer',
   workOrderTaskPayer: 'workOrder.taskPayer',
+  workOrderTaskMandatory: 'workOrder.taskMandatory',
   workOrderTaskLaborCorrect: 'workOrder.taskLaborCorrect',
   workshopPartRequestAssign: 'workshopPartRequest.assign',
   workshopPartRequestCancel: 'workshopPartRequest.cancel',

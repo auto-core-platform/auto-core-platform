@@ -56,7 +56,11 @@ import { resolveWorkshopEstimateCursorLimit } from './workshop-estimate-list-cur
 import { WorkshopEstimateListService } from './workshop-estimate-list.service.js';
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
 import { WorkshopOrderCommunicationsResponseDto } from './dto/workshop-order-communications.dto.js';
-import { RecordWorkshopEstimateDecisionDto } from './dto/record-workshop-estimate-decision.dto.js';
+import {
+  RecordWorkshopEstimateDecisionDto,
+  WorkshopEstimateSelectionDto,
+  WorkshopEstimateSelectionQuoteDto,
+} from './dto/record-workshop-estimate-decision.dto.js';
 import {
   RecordWorkshopOverrunNoticeDto,
   WorkshopOverrunNoticeDto,
@@ -311,6 +315,17 @@ export class WorkshopEstimateController {
   @ApiOkResponse({ type: SignatureRequestResponseDto, isArray: true })
   listSignatureRequests(@Param('versionId', ResourceIdPipe) versionId: string) {
     return this.signatures.list(versionId);
+  }
+
+  /** The amounts of a task selection on a sent version (AUT-3886). Read-only. */
+  @Post('estimates/:versionId/selection-quote')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: WorkshopEstimateSelectionQuoteDto })
+  quoteSelection(
+    @Param('versionId', ResourceIdPipe) versionId: string,
+    @Body() body: WorkshopEstimateSelectionDto,
+  ) {
+    return this.approvals.quoteSelection(versionId, body.declined_task_keys);
   }
 
   /** Advisor-recorded decision on a sent version (AUT-355). TECH and other roles are refused. */

@@ -26,7 +26,10 @@ import { RequestContextService } from '../common/services/request-context.servic
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import type { RecordWorkshopEstimateDecisionDto } from './dto/record-workshop-estimate-decision.dto.js';
+import type {
+  RecordWorkshopEstimateDecisionDto,
+  WorkshopEstimateSelectionQuoteDto,
+} from './dto/record-workshop-estimate-decision.dto.js';
 import type { WorkshopEstimateVersionDetailDto } from './dto/workshop-estimate-response.dto.js';
 import {
   assertAmountQuoted,
@@ -53,6 +56,12 @@ import {
 } from './workshop-estimate-scope.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
+import {
+  partialApprovalOf,
+  WorkshopEstimatePartialApprovalService,
+} from './workshop-estimate-partial-approval.service.js';
+import { selectEstimate } from './workshop-estimate-selection.js';
+import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 
 const DECISION_VERSION_SELECT = {
   id: true,
@@ -60,6 +69,7 @@ const DECISION_VERSION_SELECT = {
   sent_at: true,
   valid_until: true,
   total_gross: true,
+  snapshot: true,
   snapshot_sha256: true,
   pdf_sha256: true,
   legal_text_version: true,
@@ -97,6 +107,8 @@ export class WorkshopEstimateApprovalService {
     private readonly estimates: WorkshopEstimateService,
     @Inject(EstimateRealtimeService)
     private readonly estimateRealtime: EstimateRealtimeService,
+    @Inject(WorkshopEstimatePartialApprovalService)
+    private readonly partialApprovals: WorkshopEstimatePartialApprovalService,
     @Optional()
     @Inject(WorkshopEstimateSignatureService)
     private readonly signatures?: WorkshopEstimateSignatureService,
@@ -131,6 +143,26 @@ export class WorkshopEstimateApprovalService {
     return this.estimates.getVersion(versionId);
   }
 
+  /** The amounts of a selection on a sent version, for the advisor on the phone. Changes nothing. */
+  async quoteSelection(
+    versionId: string,
+    declinedTaskKeys: string[],
+  ): Promise<WorkshopEstimateSelectionQuoteDto> {
+    const scope = await this.resolveScope();
+    const version = await this.loadVersion(this.prisma, scope, versionId);
+    const snapshot = snapshotOf(version);
+    if (!snapshot) {
+      throw new NotFoundException('Workshop estimate version not found');
+    }
+    const { declinedTaskIds } = partialApprovalOf(snapshot, declinedTaskKeys);
+    const { totals } = selectEstimate(snapshot, declinedTaskIds);
+    return {
+      total_net: totals.total_net,
+      total_tax: totals.total_tax,
+      total_gross: totals.total_gross,
+    };
+  }
+
   private async writeDecision(
     tx: Prisma.TransactionClient,
     scope: EstimateScope,
@@ -146,7 +178,18 @@ export class WorkshopEstimateApprovalService {
       version.estimate.workshop_order_id,
     );
     assertVersionDecidable(version, now);
-    assertAmountQuoted(dto.amount_quoted_gross, version.total_gross);
+    const selection = partialApprovalOf(
+      snapshotOf(version),
+      dto.decision === EstimateApprovalDecision.APPROVED
+        ? dto.declined_task_keys
+        : undefined,
+    );
+    assertAmountQuoted(
+      dto.amount_quoted_gross,
+      selection.declinedTaskIds.length
+        ? new Prisma.Decimal(selection.approvedGross)
+        : version.total_gross,
+    );
     assertReactionFits(dto.decision, dto.customer_reaction);
     const decidedAt = resolveAdvisorDecidedAt(
       dto.decided_at,
@@ -162,6 +205,15 @@ export class WorkshopEstimateApprovalService {
     const decision = dto.decision;
     const channel = dto.channel;
     await this.moveVersion(tx, scope, versionId, decision);
+    await this.partialApprovals.applyInTx(tx, {
+      tenantId: scope.tenantId,
+      siteId: scope.siteId,
+      orderId: version.estimate.workshop_order_id,
+      versionId,
+      decidedAt,
+      selection,
+      actorUserId,
+    });
     await this.signatures?.cancelDecidedInTx(tx, {
       tenantId: scope.tenantId,
       versionId,
@@ -321,7 +373,7 @@ export class WorkshopEstimateApprovalService {
   }
 
   private async loadVersion(
-    tx: Prisma.TransactionClient,
+    tx: Pick<Prisma.TransactionClient, 'workshopEstimateVersion'>,
     scope: EstimateScope,
     versionId: string,
   ): Promise<DecisionVersion> {
@@ -388,6 +440,12 @@ export class WorkshopEstimateApprovalService {
       siteContext: this.siteContext,
     });
   }
+}
+
+function snapshotOf(version: {
+  snapshot: Prisma.JsonValue;
+}): WorkshopEstimateSnapshot | null {
+  return version.snapshot as WorkshopEstimateSnapshot | null;
 }
 
 /** A racing decision that wins the evidence unique key is a conflict for the second advisor, not a server error. */

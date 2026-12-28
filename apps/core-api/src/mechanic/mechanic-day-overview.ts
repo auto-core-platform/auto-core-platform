@@ -180,6 +180,7 @@ async function loadDoneToday(
     where: {
       tenant_id: tenantId,
       status: WorkshopTaskStatus.DONE,
+      customer_declined_at: null,
       // Coarse window; the exact site day is checked below.
       status_changed_at: { gte: new Date(now.getTime() - 36 * 3_600_000) },
       workshop_order: {

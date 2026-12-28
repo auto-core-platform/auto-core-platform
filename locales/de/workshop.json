@@ -2375,7 +2375,11 @@
         "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung.",
         "ESTIMATE_NOTE_REQUIRED": "Bitte eine Notiz erfassen.",
         "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": "Name und Bestätigung des Kunden gehören zusammen.",
-        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Die Bestätigung am Gerät gibt es nur persönlich."
+        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Die Bestätigung am Gerät gibt es nur persönlich.",
+        "ESTIMATE_TASK_ALREADY_STARTED": "An einer abgewählten Arbeit wird schon gearbeitet. Sie kann nicht mehr abgewählt werden.",
+        "ESTIMATE_TASK_MANDATORY": "Pflichtarbeiten können nicht einzeln abgewählt werden.",
+        "ESTIMATE_SELECTION_EMPTY": "Nichts ausgewählt. Bitte den ganzen Kostenvoranschlag ablehnen.",
+        "ESTIMATE_SELECTION_INVALID": "Die Auswahl passt nicht zum Kostenvoranschlag. Bitte neu laden."
       },
       "overrun": {
         "OVERRUN_NOT_DETECTED": "Der Auftrag weicht derzeit nicht vom Kostenvoranschlag ab.",
@@ -2407,7 +2411,10 @@
       "counterNamePlaceholder": "Vor- und Nachname",
       "noteOptional": "Notiz (optional)",
       "counterConfirmApproved": "Der Kunde stimmt dem Betrag zu und bestätigt hier",
-      "counterConfirmDeclined": "Der Kunde lehnt den Kostenvoranschlag ab und bestätigt hier"
+      "counterConfirmDeclined": "Der Kunde lehnt den Kostenvoranschlag ab und bestätigt hier",
+      "tasks": "Freigegebene Arbeiten",
+      "taskMandatory": "Pflicht",
+      "tasksEmpty": "Mindestens eine Arbeit auswählen oder „Abgelehnt“ wählen."
     },
     "overrun": {
       "title": "Kunden über Mehrbedarf informiert",
@@ -3010,7 +3017,13 @@
       "logged": "Alter und neuer Wert werden mit Grund protokolliert.",
       "hours": "{{hours}} h"
     },
-    "hasMechanicNote": "Mechaniker-Notiz"
+    "hasMechanicNote": "Mechaniker-Notiz",
+    "mandatoryLabel": "Pflicht: Kunde kann nicht abwählen",
+    "mandatoryAction": "Pflichtarbeit festlegen",
+    "mandatoryRequire": "{{title}}: als Pflicht",
+    "mandatoryRelease": "{{title}}: wählbar machen",
+    "mandatorySaveFailed": "Pflicht konnte nicht gespeichert werden.",
+    "customerDeclined": "Vom Kunden abgelehnt am {{date}}"
   },
   "taskLineEditor": {
     "mergedQty": "Menge auf {{qty}} erhöht",
@@ -3192,7 +3205,8 @@
     "orderClosedNote": {
       "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",
       "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
-    }
+    },
+    "approvedPart": "· freigegeben {{amount}}"
   },
   "invoiceOverrun": {
     "title": "Rechnung weicht vom freigegebenen Kostenvoranschlag ab",
@@ -3818,7 +3832,11 @@
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.",
         "ESTIMATE_ORDER_CLOSED": "Dieser Kostenvoranschlag ist nicht mehr gültig. Bitte wenden Sie sich an die Werkstatt.",
-        "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail."
+        "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail.",
+        "ESTIMATE_TASK_ALREADY_STARTED": "An einer abgewählten Arbeit wird schon gearbeitet. Bitte rufen Sie in der Werkstatt an.",
+        "ESTIMATE_TASK_MANDATORY": "Pflichtarbeiten können nicht einzeln abgewählt werden.",
+        "ESTIMATE_SELECTION_EMPTY": "Nichts ausgewählt. Bitte den ganzen Kostenvoranschlag ablehnen.",
+        "ESTIMATE_SELECTION_INVALID": "Die Auswahl passt nicht zum Kostenvoranschlag. Bitte neu laden."
       }
     },
     "workshop": "Werkstatt",
@@ -3859,7 +3877,14 @@
     "decidedAt": "Entschieden am {{date}} Uhr",
     "uid": "UID {{vatId}}",
     "decidedApproved": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr angenommen.",
-    "decidedDeclined": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr abgelehnt."
+    "decidedDeclined": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr abgelehnt.",
+    "tasksAria": "Arbeiten und Positionen",
+    "taskMandatory": "Pflicht",
+    "taskDeclined": "Abgewählt",
+    "chooseHint": "Wählen Sie ab, was nicht gemacht werden soll.",
+    "declinedTasks": "Nicht ausgeführt: {{tasks}}",
+    "missingSelection": "Arbeit auswählen",
+    "missingQuote": "Summe abwarten"
   },
   "estimateList": {
     "title": "Kostenvoranschläge",
@@ -4950,5 +4975,10 @@
       "CLARIFICATION": "In Klärung",
       "RETURNING": "Geht zurück nach {{site}}"
     }
+  },
+  "declinedWork": {
+    "title": "Empfohlen, abgelehnt",
+    "declinedOn": "abgelehnt am {{date}}",
+    "loadFailed": "Abgelehnte Arbeiten konnten nicht geladen werden."
   }
 }

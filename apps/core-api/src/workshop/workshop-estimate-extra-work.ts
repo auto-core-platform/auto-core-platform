@@ -15,6 +15,7 @@ import {
   ORDER_LINES_SELECT,
   readOverrunThresholdPct,
 } from './workshop-estimate-overrun-sync.js';
+import { approvedSnapshot } from './workshop-estimate-selection.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 
 export const EXTRA_WORK_UNCONFIRMED_CODE =
@@ -123,7 +124,7 @@ export async function loadExtraWorkState(
   if (!approved) return null;
   const baseline = await tx.workshopEstimateVersion.findFirst({
     where: { id: approved.id, tenant_id: tenantId },
-    select: { snapshot: true },
+    select: { snapshot: true, declined_task_ids: true },
   });
   const order = await tx.workshopOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
@@ -131,7 +132,10 @@ export async function loadExtraWorkState(
   });
   if (!baseline?.snapshot || !order) return null;
 
-  const snapshot = baseline.snapshot as unknown as WorkshopEstimateSnapshot;
+  const snapshot = approvedSnapshot(
+    baseline.snapshot as unknown as WorkshopEstimateSnapshot,
+    baseline.declined_task_ids,
+  );
   const current = buildCurrentEstimateForBaseline(
     collectEstimateSourceLines(order.tasks),
     snapshot,

@@ -9,6 +9,7 @@ import { createPayerApprovalActions } from '../payer-approval-actions'
 import { createPlannerNavActions } from '../planner-nav-actions'
 import { createCoreLinesAction } from '../core-line-actions'
 import { createTaskCostBearerAction } from '../task-cost-bearer-actions'
+import { createTaskMandatoryAction } from '../task-mandatory-actions'
 import { createTaskPayerAction } from '../task-payer-actions'
 import { createTaskLaborCorrectAction } from '../task-labor-correct-actions'
 import { createWarrantyApprovalActions } from '../warranty-approval-actions'
@@ -38,6 +39,7 @@ export const registeredWorkshopActions = () => [
   ...createPlannerNavActions(tWorkshop),
   createCoreLinesAction('Core / deposit'),
   createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
+  createTaskMandatoryAction([], false, { action: 'Required task', require: (title) => title, release: (title) => title }),
   createTaskPayerAction([], false, undefined, { action: 'Change payer', reset: 'Use proposal' }),
   createTaskLaborCorrectAction([], { action: 'Correct task time', entry: () => '' }),
   ...createWarrantyApprovalActions(tWorkshop),

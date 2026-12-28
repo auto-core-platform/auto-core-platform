@@ -50,6 +50,9 @@ import { WorkshopCheckInService } from './workshop-check-in.service.js';
 import { WorkshopCheckInMediaService } from './workshop-check-in-media.service.js';
 import { WorkshopCheckInOrphanUploadCleanupService } from './workshop-check-in-orphan-upload-cleanup.service.js';
 import { SignatureModule } from '../signature/signature.module.js';
+import { WorkshopDeclinedWorkController } from './workshop-declined-work.controller.js';
+import { WorkshopDeclinedWorkService } from './workshop-declined-work.service.js';
+import { WorkshopEstimatePartialApprovalService } from './workshop-estimate-partial-approval.service.js';
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 import { WorkshopEstimateSignatureOptionsService } from './workshop-estimate-signature-options.service.js';
 import { AutosignModule } from '../integrations/autosign/autosign.module.js';
@@ -154,6 +157,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopKpiReportsController,
     WorkshopKpiTargetsController,
     WorkshopEstimateController,
+    WorkshopDeclinedWorkController,
     WorkshopWaitingTasksController,
     WorkshopOrderReadyEmailController,
     WorkshopOrderHandoverController,
@@ -184,6 +188,8 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopCheckInOrphanUploadCleanupService,
     MechanicMediaStorage,
     WorkshopEstimateApprovalService,
+    WorkshopEstimatePartialApprovalService,
+    WorkshopDeclinedWorkService,
     WorkshopEstimateSignatureService,
     WorkshopEstimateSignatureOptionsService,
     EstimateSignatureHandler,

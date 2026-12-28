@@ -152,6 +152,7 @@ function build() {
       .mockResolvedValue('https://storage.example.test/signed/fl.jpg'),
   };
   const estimateRealtime = { emitVersion: jest.fn().mockResolvedValue(undefined) };
+  const partialApprovals = { applyInTx: jest.fn().mockResolvedValue(undefined) };
   const service = new PublicEstimateApprovalService(
     lookup as never,
     tenantContext as never,
@@ -164,6 +165,7 @@ function build() {
     estimateDecidedConsumerWakeUps as never,
     mediaStorage as never,
     estimateRealtime as never,
+    partialApprovals as never,
   );
   return {
     service,

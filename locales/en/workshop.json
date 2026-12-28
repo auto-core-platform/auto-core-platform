@@ -2375,7 +2375,11 @@
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
         "ESTIMATE_NOTE_REQUIRED": "Please add a note.",
         "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": "Customer name and confirmation belong together.",
-        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Confirmation on the device is only possible in person."
+        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Confirmation on the device is only possible in person.",
+        "ESTIMATE_TASK_ALREADY_STARTED": "Work on a declined task has started. It can no longer be declined.",
+        "ESTIMATE_TASK_MANDATORY": "Required work cannot be deselected on its own.",
+        "ESTIMATE_SELECTION_EMPTY": "Nothing is selected. Please decline the whole estimate instead.",
+        "ESTIMATE_SELECTION_INVALID": "The selection does not match the estimate. Please reload."
       },
       "overrun": {
         "OVERRUN_NOT_DETECTED": "The job does not currently exceed the estimate.",
@@ -2407,7 +2411,10 @@
       "counterNamePlaceholder": "First and last name",
       "noteOptional": "Note (optional)",
       "counterConfirmApproved": "Customer agrees to the amount and confirms here",
-      "counterConfirmDeclined": "Customer declines the estimate and confirms here"
+      "counterConfirmDeclined": "Customer declines the estimate and confirms here",
+      "tasks": "Approved work",
+      "taskMandatory": "Required",
+      "tasksEmpty": "Choose at least one job or select “Declined”."
     },
     "overrun": {
       "title": "Customer notified about overrun",
@@ -3010,7 +3017,13 @@
       "logged": "Old and new value are logged with the reason.",
       "hours": "{{hours}} h"
     },
-    "hasMechanicNote": "Mechanic note"
+    "hasMechanicNote": "Mechanic note",
+    "mandatoryLabel": "Required: customer cannot deselect",
+    "mandatoryAction": "Set required task",
+    "mandatoryRequire": "{{title}}: make required",
+    "mandatoryRelease": "{{title}}: make optional",
+    "mandatorySaveFailed": "Could not save the required setting.",
+    "customerDeclined": "Declined by the customer on {{date}}"
   },
   "taskLineEditor": {
     "mergedQty": "Quantity raised to {{qty}}",
@@ -3192,7 +3205,8 @@
     "orderClosedNote": {
       "invoiced": "Order invoiced – estimate can no longer be sent",
       "completed": "Order completed – estimate can no longer be sent"
-    }
+    },
+    "approvedPart": "· approved {{amount}}"
   },
   "invoiceOverrun": {
     "title": "Invoice exceeds approved estimate",
@@ -3818,7 +3832,11 @@
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired. Please contact the workshop.",
         "ESTIMATE_ORDER_CLOSED": "This estimate is no longer valid. Please contact the workshop.",
-        "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email."
+        "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email.",
+        "ESTIMATE_TASK_ALREADY_STARTED": "Work on a deselected job has already started. Please call the workshop.",
+        "ESTIMATE_TASK_MANDATORY": "Required work cannot be deselected on its own.",
+        "ESTIMATE_SELECTION_EMPTY": "Nothing is selected. Please decline the whole estimate instead.",
+        "ESTIMATE_SELECTION_INVALID": "The selection does not match the estimate. Please reload."
       }
     },
     "workshop": "Workshop",
@@ -3859,7 +3877,14 @@
     "decidedAt": "Decided on {{date}}",
     "uid": "VAT ID {{vatId}}",
     "decidedApproved": "You approved this estimate on {{date}}.",
-    "decidedDeclined": "You declined this estimate on {{date}}."
+    "decidedDeclined": "You declined this estimate on {{date}}.",
+    "tasksAria": "Work and positions",
+    "taskMandatory": "Required",
+    "taskDeclined": "Deselected",
+    "chooseHint": "Untick anything you do not want done.",
+    "declinedTasks": "Not carried out: {{tasks}}",
+    "missingSelection": "choose a job",
+    "missingQuote": "wait for the total"
   },
   "estimateList": {
     "title": "Estimates",
@@ -4950,5 +4975,10 @@
       "CLARIFICATION": "Being clarified",
       "RETURNING": "Going back to {{site}}"
     }
+  },
+  "declinedWork": {
+    "title": "Recommended, declined",
+    "declinedOn": "declined on {{date}}",
+    "loadFailed": "Could not load declined work."
   }
 }

@@ -8,6 +8,7 @@ import { hasThirdPartyWork } from "@/features/actions/third-party-work";
 import { useUpdateWorkshopTask } from "@/api/workshop";
 import { useFinanceSettings } from "@/api/useFinance";
 import { createTaskCostBearerAction } from "@/features/actions/task-cost-bearer-actions";
+import { createTaskMandatoryAction } from "@/features/actions/task-mandatory-actions";
 import { createTaskPayerAction } from "@/features/actions/task-payer-actions";
 import { useActionAccess } from "@/features/actions/use-action-access";
 import { usePublishCurrentRecordActions } from "@/features/actions/use-current-record-actions";
@@ -20,7 +21,7 @@ type Props = {
   readOnly: boolean;
 };
 
-/** Publishes "change cost bearer" and "change payer" to Cmd+K for the order on screen; renders nothing. */
+/** Publishes "required task", "change cost bearer" and "change payer" to Cmd+K for the order on screen; renders nothing. */
 export function TaskCostBearerPaletteActions({
   workshopOrderId,
   orderLabel,
@@ -66,6 +67,20 @@ export function TaskCostBearerPaletteActions({
     },
     [t, updateTask, workshopOrderId],
   );
+  const updateMandatory = useCallback(
+    async (taskId: string, isMandatory: boolean) => {
+      try {
+        await updateTask.mutateAsync({
+          orderId: workshopOrderId,
+          taskId,
+          isMandatory,
+        });
+      } catch (error: unknown) {
+        toast.error(getErrorMessage(error, t("workshop:taskList.mandatorySaveFailed")));
+      }
+    },
+    [t, updateTask, workshopOrderId],
+  );
   const hasPaidTask = tasks.some(hasThirdPartyWork);
   const { data: payerOptions } = useWarrantyPayerOptions(
     workshopOrderId,
@@ -73,12 +88,17 @@ export function TaskCostBearerPaletteActions({
   );
   const record = useMemo(() => ({ id: workshopOrderId }), [workshopOrderId]);
   const runContext = useMemo(
-    () => ({ updateCostBearer, updatePayer }),
-    [updateCostBearer, updatePayer],
+    () => ({ updateCostBearer, updateMandatory, updatePayer }),
+    [updateCostBearer, updateMandatory, updatePayer],
   );
   const definitions = useMemo(
-    () =>
-      enabled
+    () => [
+      createTaskMandatoryAction(tasks, readOnly, {
+        action: t("workshop:taskList.mandatoryAction"),
+        require: (title) => t("workshop:taskList.mandatoryRequire", { title }),
+        release: (title) => t("workshop:taskList.mandatoryRelease", { title }),
+      }),
+      ...(enabled
         ? [
             createTaskCostBearerAction(tasks, readOnly, {
               action: t("workshop:taskList.costBearer"),
@@ -94,7 +114,8 @@ export function TaskCostBearerPaletteActions({
               reset: t("workshop:taskPayer.reset"),
             }),
           ]
-        : [],
+        : []),
+    ],
     [enabled, payerOptions, readOnly, t, tasks],
   );
   usePublishCurrentRecordActions(

@@ -19,7 +19,15 @@ import {
 } from '@/api/public-estimate-approvals'
 import type { PublicEstimateDecisionResult, PublicEstimateView, PublicTyreReportView } from '@/api/public-estimate-approvals'
 import { TyreReport, type TyreReportMeasurement } from '@/features/tyre-report/TyreReport'
-import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
+import { formatCurrency, formatDateTime } from '@/lib/format'
+import {
+  EstimateLines,
+  declinedTitles,
+  formatQuantity,
+  selectionBlocker,
+  useEstimateSelection,
+  type EstimateSelectionState,
+} from './PublicEstimateSelection'
 
 const MAX_NAME_LENGTH = 120
 const MIN_NAME_LENGTH = 2
@@ -42,8 +50,24 @@ function errorMessageForStatus(status: number): string {
 /** After these statuses the link can no longer be used, so the page shows only the message. */
 const TERMINAL_STATUSES = new Set([404, 409, 410])
 
+/** Work on a declined task has started: the customer can tick it again, so the form stays. */
+function isTerminalError(error: unknown): error is PublicEstimateApprovalError {
+  return (
+    error instanceof PublicEstimateApprovalError &&
+    error.code !== 'ESTIMATE_TASK_ALREADY_STARTED' &&
+    TERMINAL_STATUSES.has(error.status)
+  )
+}
+
+/** A refusal of the chosen tasks says so; anything else keeps the text for its status. */
+function submitErrorMessage(error: unknown): string {
+  if (!(error instanceof PublicEstimateApprovalError)) return i18n.t('workshop:publicEstimateApproval.submitFailed')
+  if (/^ESTIMATE_(TASK|SELECTION)_/.test(error.code ?? '')) return errorMessageForError(error)
+  if (error.status === 422) return i18n.t('workshop:publicEstimateApproval.validation422')
+  return errorMessageForStatus(error.status)
+}
+
 const formatMoney = (value: string) => formatCurrency(Number(value))
-const formatQuantity = (value: string) => formatNumber(Number(value), { maximumFractionDigits: 3 })
 
 function describeError(error: unknown): string {
   if (error instanceof PublicEstimateApprovalError) {
@@ -100,20 +124,11 @@ function toPublicTyreReportProps(
   }
 }
 
-function EstimateSummary({ token, view }: { token: string; view: PublicEstimateView }) {
+function EstimateSummary({ token, view, selection }: { token: string; view: PublicEstimateView; selection: EstimateSelectionState }) {
   // While the decision form is open, its legal text already states "kostenlos" and "Gültig bis" (AUT-1935).
   const { t } = useTranslation('workshop')
-  const { document: doc, seller, customer, vehicle, order, lines, totals, tyre_report } = view
-  const showGross = doc.price_display === 'GROSS'
-  const lineQuantity = (line: { type: string; quantity: string; unit_price: string; is_fixed_price?: boolean }) => {
-    if (line.is_fixed_price) {
-      const label = Number(line.unit_price) === 0 ? 'publicEstimateApproval.lineFreeOfCharge' : 'publicEstimateApproval.lineFixedPrice'
-      return `${formatQuantity(line.quantity)} (${t(label)})`
-    }
-    return line.type === 'LABOR'
-      ? `${formatQuantity(line.quantity)} ${t('publicEstimateApproval.hoursUnit')}`
-      : formatQuantity(line.quantity)
-  }
+  const { document: doc, seller, customer, vehicle, order, tyre_report } = view
+  const { totals } = selection
   const customerName = customer.company_name || `${customer.first_name} ${customer.last_name}`.trim()
   const vehicleLine = [
     `${vehicle.make} ${vehicle.model}`.trim(),
@@ -150,7 +165,7 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
 
       <p className='text-sm break-words'>
         <span className='font-medium'>{t('publicEstimateApproval.vehicle')}</span> {vehicleLine}
-        {order.odometer != null && order.odometer > 0 && ` · ${formatQuantity(String(order.odometer))} km`}
+        {order.odometer != null && order.odometer > 0 && ` · ${formatQuantity(order.odometer)} km`}
       </p>
 
       {doc.free_of_charge && view.decision && <p className='text-sm text-slate-600'>{t('publicEstimateApproval.freeOfCharge')}</p>}
@@ -161,30 +176,16 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
         </section>
       )}
 
-      <ul className='divide-y rounded-md border bg-white' aria-label={t('publicEstimateApproval.lineItemsAria')}>
-        {lines.map((line, index) => (
-          <li key={`${line.item_no}-${index}`} className='flex items-start justify-between gap-3 p-3 text-sm'>
-            <div className='min-w-0'>
-              <p className='break-words font-medium'>{line.description}</p>
-              <p className='text-xs text-slate-500'>
-                {showGross
-                  ? lineQuantity(line)
-                  : `${lineQuantity(line)} × ${formatMoney(line.unit_price)} ${t('publicEstimateApproval.net')}`}
-              </p>
-            </div>
-            <span className='shrink-0 tabular-nums'>{formatMoney(showGross ? line.gross : line.net)}</span>
-          </li>
-        ))}
-      </ul>
+      <EstimateLines view={view} selection={selection} />
 
       <dl className='space-y-1 text-sm'>
         <div className='flex justify-between gap-3'>
           <dt>{t('publicEstimateApproval.totalNet')}</dt>
-          <dd className='tabular-nums'>{formatMoney(totals.total_net)}</dd>
+          <dd className='tabular-nums'>{selection.nothingSelected ? '—' : formatMoney(totals.total_net)}</dd>
         </div>
         <div className='flex justify-between gap-3'>
           <dt>{t('publicEstimateApproval.tax')}</dt>
-          <dd className='tabular-nums'>{formatMoney(totals.total_tax)}</dd>
+          <dd className='tabular-nums'>{selection.nothingSelected ? '—' : formatMoney(totals.total_tax)}</dd>
         </div>
         {totals.rounding_amount && (
           <div className='flex justify-between gap-3'>
@@ -194,7 +195,7 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
         )}
         <div className='flex justify-between gap-3 text-base font-semibold'>
           <dt>{t('publicEstimateApproval.totalGross')}</dt>
-          <dd className='tabular-nums'>{formatMoney(totals.total_gross)}</dd>
+          <dd className='tabular-nums'>{selection.nothingSelected ? '—' : formatMoney(totals.total_gross)}</dd>
         </div>
       </dl>
     </>
@@ -239,9 +240,9 @@ function ConfirmRow({ id, checked, disabled, label, onChange }: ConfirmRowProps)
 
 function missingItems(
   t: TFunction<'workshop'>,
-  state: { legalAccepted: boolean; b2cAccepted: boolean; nameLength: number },
+  state: { legalAccepted: boolean; b2cAccepted: boolean; nameLength: number; selectionMissing: string | null },
 ): string[] {
-  const items: string[] = []
+  const items: string[] = state.selectionMissing ? [state.selectionMissing] : []
   if (!state.legalAccepted) items.push(t('publicEstimateApproval.missingLegal'))
   if (!state.b2cAccepted) items.push(t('publicEstimateApproval.missingB2c'))
   if (state.nameLength < MIN_NAME_LENGTH) items.push(t('publicEstimateApproval.missingName'))
@@ -262,11 +263,12 @@ function MissingHint({ items }: { items: string[] }) {
 interface DecisionFormProps {
   token: string
   paragraphs: string[]
+  selection: EstimateSelectionState
   onDecided: (result: PublicEstimateDecisionResult) => void
   onTerminalError: (message: string) => void
 }
 
-function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: DecisionFormProps) {
+function DecisionForm({ token, paragraphs, selection, onDecided, onTerminalError }: DecisionFormProps) {
   const { t } = useTranslation('workshop')
   const [legalAccepted, setLegalAccepted] = useState(false)
   const [b2cAccepted, setB2cAccepted] = useState(false)
@@ -277,9 +279,9 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
 
   const trimmedName = name.trim()
   // Draft wording, pending lawyer sign-off (ADR-0025 §7): the confirmation labels and button text may change.
-  const canApprove = legalAccepted && b2cAccepted && trimmedName.length >= MIN_NAME_LENGTH && !submitting
-
-  const missing = missingItems(t, { legalAccepted, b2cAccepted, nameLength: trimmedName.length })
+  const selectionMissing = selectionBlocker(t, selection)
+  const missing = missingItems(t, { legalAccepted, b2cAccepted, nameLength: trimmedName.length, selectionMissing })
+  const canApprove = missing.length === 0 && !submitting
 
   const submit = async (decision: 'APPROVE' | 'DECLINE') => {
     setError(null)
@@ -293,23 +295,18 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
               typed_full_name: trimmedName,
               legal_blocks_accepted: legalAccepted,
               b2c_declaration_accepted: b2cAccepted,
+              ...(selection.declinedKeys.length > 0 ? { declined_task_keys: selection.declinedKeys } : {}),
             }
           : { decision, legal_blocks_accepted: false, b2c_declaration_accepted: false },
       )
       onDecided(result)
     } catch (submitError: unknown) {
-      if (submitError instanceof PublicEstimateApprovalError && TERMINAL_STATUSES.has(submitError.status)) {
+      if (isTerminalError(submitError)) {
         onTerminalError(describeError(submitError))
         return
       }
       setConfirmingDecline(false)
-      setError(
-        submitError instanceof PublicEstimateApprovalError && submitError.status === 422
-          ? t('publicEstimateApproval.validation422')
-          : submitError instanceof PublicEstimateApprovalError
-            ? errorMessageForStatus(submitError.status)
-            : t('publicEstimateApproval.submitFailed'),
-      )
+      setError(submitErrorMessage(submitError))
     } finally {
       setSubmitting(false)
     }
@@ -393,11 +390,43 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
   )
 }
 
+/** The estimate with its answer form. The chosen tasks live here, shared by the positions and the form. */
+function EstimateBody({
+  token,
+  view,
+  onDecided,
+  onTerminalError,
+}: {
+  token: string
+  view: PublicEstimateView
+  onDecided: (result: PublicEstimateDecisionResult, declined: string[]) => void
+  onTerminalError: (message: string) => void
+}) {
+  const selection = useEstimateSelection(token, view, describeError)
+  return (
+    <>
+      {view.decision && <RecordedDecision decision={view.decision} />}
+      <EstimateSummary token={token} view={view} selection={selection} />
+      {!view.decision && (
+        <DecisionForm
+          token={token}
+          paragraphs={view.legal.paragraphs}
+          selection={selection}
+          onDecided={(result) =>
+            onDecided(result, result.decision === 'APPROVED' ? declinedTitles(view, selection.declinedKeys) : [])
+          }
+          onTerminalError={onTerminalError}
+        />
+      )}
+    </>
+  )
+}
+
 type PageState =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
   | { kind: 'view'; view: PublicEstimateView }
-  | { kind: 'decided'; result: PublicEstimateDecisionResult }
+  | { kind: 'decided'; result: PublicEstimateDecisionResult; declined: string[] }
 
 export interface PublicEstimateApprovalPageProps {
   token: string
@@ -476,18 +505,12 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
               <p className='text-sm text-slate-500'>{t('publicEstimateApproval.version', { version: state.view.document.version })}</p>
             </CardHeader>
             <CardContent className='space-y-5'>
-              {state.view.decision && <RecordedDecision decision={state.view.decision} />}
-              <EstimateSummary token={token} view={state.view} />
-              {!state.view.decision && (
-                <>
-                  <DecisionForm
-                    token={token}
-                    paragraphs={state.view.legal.paragraphs}
-                    onDecided={(result) => setState({ kind: 'decided', result })}
-                    onTerminalError={(message) => setState({ kind: 'error', message })}
-                  />
-                </>
-              )}
+              <EstimateBody
+                token={token}
+                view={state.view}
+                onDecided={(result, declined) => setState({ kind: 'decided', result, declined })}
+                onTerminalError={(message) => setState({ kind: 'error', message })}
+              />
             </CardContent>
           </Card>
         )}
@@ -504,6 +527,9 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
                   ? t('publicEstimateApproval.approvedAt', { date: formatDateTime(state.result.decided_at) })
                   : t('publicEstimateApproval.decidedAt', { date: formatDateTime(state.result.decided_at) })}
               </p>
+              {state.declined.length > 0 && (
+                <p className='break-words'>{t('publicEstimateApproval.declinedTasks', { tasks: state.declined.join(', ') })}</p>
+              )}
             </CardContent>
           </Card>
         )}

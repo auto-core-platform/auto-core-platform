@@ -25,6 +25,7 @@ import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
 import { TaskLineItemsFooter } from '@/components/workshop/TaskLineItemsFooter'
 import { TaskLaborEntries } from '@/components/workshop/TaskLaborEntries'
+import { TaskMandatoryControl } from '@/components/workshop/TaskMandatoryControl'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
 import { TaskRecallPayerNote } from '@/components/workshop/TaskRecallPayerNote'
 import { TaskCostBearerPaletteActions } from '@/components/workshop/TaskCostBearerPaletteActions'
@@ -760,6 +761,7 @@ function TaskRowDetails({
 
       <TaskLaborEntries orderId={workshopOrderId} taskId={task.id} taskTitle={task.title} />
 
+      <TaskMandatoryControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
       <TaskCostBearerControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
       <TaskRecallPayerNote workshopOrderId={workshopOrderId} task={task} />
 

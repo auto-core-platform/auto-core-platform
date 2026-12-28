@@ -57,7 +57,13 @@ export interface PublicEstimateView {
     order_number: string
     odometer: number | null
   }
+  /** AUT-3886: tasks of the estimate; optional ones can be declined one by one. */
+  tasks?: Array<{ key: string; title: string; mandatory: boolean }>
+  /** AUT-3886: tasks declined in the recorded answer. */
+  declined_task_keys?: string[]
   lines: Array<{
+    /** AUT-3886: the task of the line; absent on the surcharge line. */
+    task_key?: string
     type: string
     item_no: string
     description: string
@@ -153,10 +159,10 @@ export function publicTyrePhotoUrl(token: string, position: PublicTyreWheelView[
   )
 }
 
-async function request<T>(token: string, init: RequestInit): Promise<T> {
+async function request<T>(token: string, init: RequestInit, subPath = ''): Promise<T> {
   let response: Response
   try {
-    response = await fetch(approvalUrl(token), { ...NO_SIDE_CHANNEL_INIT, ...init })
+    response = await fetch(`${String(approvalUrl(token))}${subPath}`, { ...NO_SIDE_CHANNEL_INIT, ...init })
   } catch {
     throw new PublicEstimateApprovalError(0, null, 'Network error')
   }
@@ -184,4 +190,19 @@ export function submitPublicEstimateDecision(
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+}
+
+export type PublicEstimateSelection = Pick<PublicEstimateView, 'lines' | 'totals'>
+
+/** The amounts without the declined tasks, computed by the server. Records nothing. */
+export function quotePublicEstimateSelection(token: string, declinedTaskKeys: string[]): Promise<PublicEstimateSelection> {
+  return request<PublicEstimateSelection>(
+    token,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ declined_task_keys: declinedTaskKeys }),
+    },
+    '/selection',
+  )
 }

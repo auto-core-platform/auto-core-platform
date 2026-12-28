@@ -8,7 +8,7 @@ import { readApprovalToken } from './PublicEstimateApprovalRoot'
 
 vi.mock('@/api/public-estimate-approvals', async () => {
   const actual = await vi.importActual<typeof import('@/api/public-estimate-approvals')>('@/api/public-estimate-approvals')
-  return { ...actual, fetchPublicEstimate: vi.fn(), submitPublicEstimateDecision: vi.fn() }
+  return { ...actual, fetchPublicEstimate: vi.fn(), submitPublicEstimateDecision: vi.fn(), quotePublicEstimateSelection: vi.fn() }
 })
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>
@@ -472,5 +472,94 @@ describe('fixed-price line on the public estimate (AUT-4352)', () => {
     })
     render(<PublicEstimateApprovalPage token='tok-1' />)
     expect(await screen.findByText(new RegExp(`\\(${label}\\)`))).toBeInTheDocument()
+  })
+})
+
+const SPLIT_VIEW: PublicEstimateView = {
+  ...VIEW,
+  tasks: [
+    { key: '1', title: 'Bremsen erneuern', mandatory: false },
+    { key: '2', title: 'Ölwechsel', mandatory: false },
+    { key: '3', title: 'Sicherheitscheck', mandatory: true },
+  ],
+  lines: [
+    { ...VIEW.lines[0], task_key: '1' },
+    { ...VIEW.lines[0], task_key: '2', item_no: 'A2', description: 'Motoröl' },
+    { ...VIEW.lines[0], task_key: '3', item_no: 'A3', description: 'Lichttest' },
+  ],
+  totals: { total_net: '300.00', total_tax: '60.00', total_gross: '360.00', tax_breakdown: [] },
+}
+
+async function renderSplit(view: PublicEstimateView = SPLIT_VIEW) {
+  asMock(publicApi.fetchPublicEstimate).mockResolvedValue(view)
+  render(<PublicEstimateApprovalPage token='tok-1' />)
+  await screen.findByRole('heading', { name: /Kostenvoranschlag KV-2026-0001/ })
+}
+
+const taskBox = (name: RegExp) => screen.getByRole('checkbox', { name })
+
+describe('PublicEstimateApprovalPage task selection (AUT-3886)', () => {
+  it('shows the server total without a declined task and sends the choice', async () => {
+    asMock(publicApi.quotePublicEstimateSelection).mockResolvedValue({
+      lines: SPLIT_VIEW.lines,
+      totals: { total_net: '200.00', total_tax: '40.00', total_gross: '240.00', tax_breakdown: [] },
+    })
+    asMock(publicApi.submitPublicEstimateDecision).mockResolvedValue({ decision: 'APPROVED', decided_at: '2026-10-11T08:00:00.000Z' })
+    await renderSplit()
+    expect(taskBox(/Sicherheitscheck/)).toHaveProperty('disabled', true)
+
+    fireEvent.click(taskBox(/Ölwechsel/))
+    await screen.findByText(/240,00/)
+    expect(publicApi.quotePublicEstimateSelection).toHaveBeenCalledWith('tok-1', ['2'])
+    tickAndName()
+    fireEvent.click(screen.getByRole('button', { name: APPROVE_LABEL }))
+
+    await screen.findByText('Nicht ausgeführt: Ölwechsel')
+    expect(asMock(publicApi.submitPublicEstimateDecision).mock.calls[0][1]).toMatchObject({ declined_task_keys: ['2'] })
+  })
+
+  it('asks for a task when none is left and keeps accept disabled', async () => {
+    asMock(publicApi.quotePublicEstimateSelection).mockResolvedValue({ lines: VIEW.lines, totals: VIEW.totals })
+    await renderSplit({ ...SPLIT_VIEW, tasks: SPLIT_VIEW.tasks!.slice(0, 2), lines: SPLIT_VIEW.lines.slice(0, 2) })
+    tickAndName()
+    fireEvent.click(taskBox(/Bremsen/))
+    fireEvent.click(taskBox(/Ölwechsel/))
+    expect(screen.getByTestId('approval-missing').textContent).toContain('Arbeit auswählen')
+    expect(screen.getByRole('button', { name: APPROVE_LABEL })).toHaveProperty('disabled', true)
+  })
+
+  it('unticks nothing and shows why when the quote fails', async () => {
+    asMock(publicApi.quotePublicEstimateSelection).mockRejectedValue(
+      new publicApi.PublicEstimateApprovalError(429, 'ESTIMATE_APPROVAL_RATE_LIMITED', ''),
+    )
+    await renderSplit()
+    fireEvent.click(taskBox(/Ölwechsel/))
+    expect(await screen.findByText(/Zu viele Anfragen/)).toBeTruthy()
+    expect(taskBox(/Ölwechsel/).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('goes back to the last priced choice when a later quote fails while one is still open', async () => {
+    asMock(publicApi.quotePublicEstimateSelection)
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockRejectedValueOnce(new publicApi.PublicEstimateApprovalError(429, null, ''))
+    await renderSplit()
+    fireEvent.click(taskBox(/Bremsen/))
+    fireEvent.click(taskBox(/Ölwechsel/))
+    await screen.findByText(/Zu viele Anfragen/)
+    expect(taskBox(/Bremsen/).getAttribute('aria-checked')).toBe('true')
+    expect(taskBox(/Ölwechsel/).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByText(/360,00/)).toBeTruthy()
+  })
+
+  it('keeps the form when work on a declined task has started', async () => {
+    asMock(publicApi.submitPublicEstimateDecision).mockRejectedValue(
+      new publicApi.PublicEstimateApprovalError(409, 'ESTIMATE_TASK_ALREADY_STARTED', ''),
+    )
+    await renderSplit()
+    tickAndName()
+    fireEvent.click(screen.getByRole('button', { name: APPROVE_LABEL }))
+    expect(await screen.findByText(/wird schon gearbeitet/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: APPROVE_LABEL })).toHaveProperty('disabled', false)
+    expect(publicApi.submitPublicEstimateDecision).toHaveBeenCalledTimes(1)
   })
 })

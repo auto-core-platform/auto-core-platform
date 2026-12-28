@@ -32,6 +32,7 @@ import {
   type WorkshopEstimateLegalBlock,
 } from './workshop-estimate-legal-text.js';
 import type { WorkshopEstimateLine } from './workshop-estimate-lines.helpers.js';
+import type { EstimateSnapshotSelection } from './workshop-estimate-selection.js';
 import type { DocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import { buildDocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import {
@@ -106,6 +107,8 @@ export type WorkshopEstimateSnapshot = {
     odometer: number | null;
   };
   lines: WorkshopEstimateLine[];
+  /** AUT-3886: absent on versions sent before partial approval. */
+  selection?: EstimateSnapshotSelection;
   /** AUT-4354: set when the deciding customer does not want part discounts printed. */
   hide_parts_discount?: true;
   totals: {
@@ -154,6 +157,7 @@ export type BuildWorkshopEstimateSnapshotInput = {
   vehicle: WorkshopEstimateSnapshot['vehicle'];
   order: WorkshopEstimateSnapshot['order'];
   lines: WorkshopEstimateLine[];
+  selection?: EstimateSnapshotSelection;
   totals: WorkshopEstimateSnapshot['totals'];
   hidePartsDiscount?: boolean;
   branding: InvoiceSnapshotV2Branding;
@@ -238,6 +242,7 @@ export function buildWorkshopEstimateSnapshot(
     vehicle: input.vehicle,
     order: input.order,
     lines: input.lines,
+    ...(input.selection ? { selection: input.selection } : {}),
     ...(input.hidePartsDiscount &&
     input.lines.some((line) => line.discount_percent)
       ? { hide_parts_discount: true as const }

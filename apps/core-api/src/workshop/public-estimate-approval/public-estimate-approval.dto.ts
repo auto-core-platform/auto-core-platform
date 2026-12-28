@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsOptional,
@@ -27,6 +29,18 @@ export class PublicEstimateDecisionDto {
   @MaxLength(120)
   typed_full_name?: string;
 
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Keys of the optional tasks the customer declines while approving the rest.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  @MaxLength(10, { each: true })
+  declined_task_keys?: string[];
+
   @ApiProperty({
     description:
       'The customer has read the legal blocks shown above the button. Must be true to approve.',
@@ -40,4 +54,14 @@ export class PublicEstimateDecisionDto {
   })
   @IsBoolean()
   b2c_declaration_accepted!: boolean;
+}
+
+/** A selection to price before the customer decides; it changes nothing. */
+export class PublicEstimateSelectionDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  @MaxLength(10, { each: true })
+  declined_task_keys!: string[];
 }

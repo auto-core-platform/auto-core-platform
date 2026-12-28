@@ -18294,6 +18294,53 @@
         ]
       }
     },
+    "/api/public/estimate-approvals/{token}/selection": {
+      "post": {
+        "description": "Read-only: returns net, VAT and gross without the declined optional tasks. It never consumes the token.",
+        "operationId": "PublicEstimateApprovalController_quote",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicEstimateSelectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The totals of the selection."
+          },
+          "404": {
+            "description": "The link is not valid."
+          },
+          "410": {
+            "description": "The link has expired or was used."
+          },
+          "422": {
+            "description": "The selection is not possible."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Price a selection of tasks of a sent estimate",
+        "tags": [
+          "public-estimate-approvals"
+        ]
+      }
+    },
     "/api/workshop/holidays": {
       "get": {
         "operationId": "WorkshopController_listHolidays",
@@ -22238,6 +22285,46 @@
         ]
       }
     },
+    "/api/workshop/estimates/{versionId}/selection-quote": {
+      "post": {
+        "operationId": "WorkshopEstimateController_quoteSelection",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkshopEstimateSelectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopEstimateSelectionQuoteDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/estimates/{versionId}/approve-advisor": {
       "post": {
         "operationId": "WorkshopEstimateController_recordAdvisorDecision",
@@ -22458,6 +22545,39 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/vehicles/{vehicleId}/declined-work": {
+      "get": {
+        "operationId": "WorkshopDeclinedWorkController_list",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkshopDeclinedWorkDto"
+                  }
                 }
               }
             }
@@ -79438,6 +79558,20 @@
           "lines"
         ]
       },
+      "PublicEstimateSelectionDto": {
+        "type": "object",
+        "properties": {
+          "declined_task_keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "declined_task_keys"
+        ]
+      },
       "PublicEstimateDecision": {
         "type": "string",
         "enum": [
@@ -79458,6 +79592,13 @@
           "typed_full_name": {
             "type": "string",
             "maxLength": 120
+          },
+          "declined_task_keys": {
+            "description": "Keys of the optional tasks the customer declines while approving the rest.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "legal_blocks_accepted": {
             "type": "boolean",
@@ -84133,6 +84274,16 @@
             "type": "boolean",
             "description": "AUT-3204: §57a inspection task, independent of the title."
           },
+          "is_mandatory": {
+            "type": "boolean",
+            "description": "AUT-3886: the customer cannot decline this task on its own in an estimate."
+          },
+          "customer_declined_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "AUT-3886: the customer declined this task in a partial approval."
+          },
           "has_pickerl_checklist": {
             "type": "boolean",
             "description": "Order detail and order-edit responses: the task carries the §57a preparation checklist."
@@ -86387,6 +86538,10 @@
             "nullable": true,
             "description": "The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite."
           },
+          "isMandatory": {
+            "type": "boolean",
+            "description": "AUT-3886: true makes the task mandatory on estimates sent from now on: the customer cannot decline it on its own."
+          },
           "costBearer": {
             "type": "string",
             "enum": [
@@ -87804,6 +87959,11 @@
             "type": "string",
             "nullable": true
           },
+          "approved_total_gross": {
+            "type": "string",
+            "nullable": true,
+            "description": "Gross of the approved part when tasks were declined."
+          },
           "snapshot_sha256": {
             "type": "string",
             "nullable": true
@@ -88161,6 +88321,32 @@
           "data"
         ]
       },
+      "WorkshopEstimateTaskChoiceDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Position of the task in the sent estimate."
+          },
+          "title": {
+            "type": "string"
+          },
+          "mandatory": {
+            "type": "boolean",
+            "description": "The customer cannot decline the task on its own."
+          },
+          "declined": {
+            "type": "boolean",
+            "description": "Declined in a partial approval."
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "mandatory",
+          "declined"
+        ]
+      },
       "WorkshopEstimateDocumentDto": {
         "type": "object",
         "properties": {
@@ -88458,6 +88644,11 @@
             "type": "string",
             "nullable": true
           },
+          "approved_total_gross": {
+            "type": "string",
+            "nullable": true,
+            "description": "Gross of the approved part when tasks were declined."
+          },
           "snapshot_sha256": {
             "type": "string",
             "nullable": true
@@ -88489,6 +88680,13 @@
                 "$ref": "#/components/schemas/WorkshopEstimateApprovalDto"
               }
             ]
+          },
+          "tasks": {
+            "description": "Tasks of the sent version; empty for drafts.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopEstimateTaskChoiceDto"
+            }
           },
           "estimate_id": {
             "type": "string"
@@ -88536,6 +88734,7 @@
           "pdf_generated_at",
           "pdf_generation_error",
           "approval",
+          "tasks",
           "estimate_id",
           "estimate_number",
           "workshop_order_id"
@@ -88983,6 +89182,42 @@
           "customerHasEmail"
         ]
       },
+      "WorkshopEstimateSelectionDto": {
+        "type": "object",
+        "properties": {
+          "declined_task_keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "declined_task_keys"
+        ]
+      },
+      "WorkshopEstimateSelectionQuoteDto": {
+        "type": "object",
+        "properties": {
+          "total_net": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "total_tax": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "total_gross": {
+            "type": "string",
+            "example": "120.00"
+          }
+        },
+        "required": [
+          "total_net",
+          "total_tax",
+          "total_gross"
+        ]
+      },
       "RecordWorkshopEstimateDecisionDto": {
         "type": "object",
         "properties": {
@@ -89002,10 +89237,17 @@
             ],
             "description": "How the customer answered the workshop. The customer link is not a channel here."
           },
+          "declined_task_keys": {
+            "description": "Keys of the optional tasks the customer declined while approving the rest. Only with APPROVED.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "amount_quoted_gross": {
             "type": "string",
             "example": "192.00",
-            "description": "Gross amount the customer was quoted. It must equal the gross total of the sent version."
+            "description": "Gross amount the customer was quoted. It must equal the gross total of the sent version, or of the selection when tasks are declined."
           },
           "note": {
             "type": "string",
@@ -89253,6 +89495,40 @@
         "required": [
           "mode",
           "total_gross"
+        ]
+      },
+      "WorkshopDeclinedWorkDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "declined_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "gross": {
+            "type": "string",
+            "example": "240.00",
+            "description": "Gross as recommended."
+          },
+          "estimate_number": {
+            "type": "string"
+          },
+          "workshop_order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "declined_at",
+          "gross",
+          "estimate_number",
+          "workshop_order_id",
+          "order_number"
         ]
       },
       "WorkshopResumeWaitingTasksResponseDto": {
