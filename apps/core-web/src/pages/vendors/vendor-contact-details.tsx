@@ -93,6 +93,10 @@ function ContactRowFields({ index, row, emailError, nameless, onChange, onRemove
   )
 }
 
+type RowErrors = { email: Record<number, string>; nameless: number[] }
+
+const NO_ROW_ERRORS: RowErrors = { email: {}, nameless: [] }
+
 function findContactErrors(email: string, rows: VendorContact[], invalid: string) {
   const isValid = (value: string) => vendorEmailSchema(invalid).safeParse(value).success
   const emailError = email.trim() === '' || isValid(email) ? null : invalid
@@ -102,7 +106,7 @@ function findContactErrors(email: string, rows: VendorContact[], invalid: string
   })
   const nameless = rowsWithoutNameOrRole(rows)
   const any = emailError !== null || Object.keys(rowErrors).length + nameless.length > 0
-  return { email: emailError, rows: rowErrors, nameless, any }
+  return { email: emailError, rows: { email: rowErrors, nameless }, any }
 }
 
 type ContactsInput = () => readonly [current: unknown, initial: unknown]
@@ -136,21 +140,15 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave, inputRef }: Fo
   const conflicts = useVendorConflict(vendor.id)
   const [saving, setSaving] = useState(false)
   const [emailError, setEmailError] = useState<string | null>(null)
-  const [rowEmailErrors, setRowEmailErrors] = useState<Record<number, string>>({})
-
-  const [namelessRows, setNamelessRows] = useState<number[]>([])
+  const [rowErrors, setRowErrors] = useState<RowErrors>(NO_ROW_ERRORS)
 
   const setRow = (index: number, patch: Partial<VendorContact>) =>
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)))
 
   /** Row errors are kept by index, so they are cleared whenever the rows move. */
-  const clearRowErrors = () => {
-    setRowEmailErrors({})
-    setNamelessRows([])
-  }
   const removeRow = (index: number) => {
     setRows((current) => current.filter((_, i) => i !== index))
-    clearRowErrors()
+    setRowErrors(NO_ROW_ERRORS)
   }
 
   /** After a conflict: keeps the input, adds what the other person saved and bases the next save on it. */
@@ -159,7 +157,7 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave, inputRef }: Fo
     setEmail((value) => (value === base.email ? fresh.email : value))
     setPhone((value) => (value === base.phone ? fresh.phone : value))
     setRows((mine) => mergeContactRows(base.rows, mine, fresh.rows))
-    clearRowErrors()
+    setRowErrors(NO_ROW_ERRORS)
     setBase(fresh)
   }
 
@@ -167,8 +165,7 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave, inputRef }: Fo
   const save = async () => {
     const found = findContactErrors(email, rows, invalid)
     setEmailError(found.email)
-    setRowEmailErrors(found.rows)
-    setNamelessRows(found.nameless)
+    setRowErrors(found.rows)
     if (found.any) return false
     const changes = diffVendorFields(
       buildContactsPayload(email, phone, rows),
@@ -222,8 +219,8 @@ function VendorContactsDialogForm({ vendor, onOpenChange, onSave, inputRef }: Fo
             key={index}
             index={index}
             row={row}
-            emailError={rowEmailErrors[index]}
-            nameless={namelessRows.includes(index)}
+            emailError={rowErrors.email[index]}
+            nameless={rowErrors.nameless.includes(index)}
             onChange={(patch) => setRow(index, patch)}
             onRemove={() => removeRow(index)}
           />
