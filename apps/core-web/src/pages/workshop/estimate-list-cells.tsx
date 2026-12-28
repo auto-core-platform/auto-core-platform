@@ -8,7 +8,7 @@ import { isEstimateFollowUpStatus, type EstimateListRow } from '@/features/actio
 import { formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
 import { formatDate, formatDateTime, formatLocalDateInZone } from '@/lib/format'
 import { daysUntil, viennaToday } from '@/lib/remaining-days'
-import { FollowUpStandCell } from '@/pages/vehicles/gewaehrleistung-follow-up'
+import { EstimateFollowUpSummary } from './EstimateFollowUpSummary'
 
 const EMPTY_CELL = '—'
 /** A sent estimate that runs out within this many days is highlighted. */
@@ -71,28 +71,31 @@ export function EstimateFollowUpCell({
   if (!isEstimateFollowUpStatus(row.status)) return null
   return (
     <div className="space-y-2">
-      <FollowUpStandCell followUp={row.follow_up} workOrder={null} />
+      {/* Stops the clicks of the popover and the button from opening the order (they bubble through React). */}
+      <div role="presentation" className="flex flex-wrap items-center gap-x-3 gap-y-1 md:flex-nowrap" onClick={(event) => event.stopPropagation()}>
+        <EstimateFollowUpSummary followUp={row.follow_up} />
+        {canFollowUp ? (
+          <div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              disabled={reason !== null}
+              aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+              data-action-id={ENTITY_ACTION_IDS.estimateFollowUp}
+              onClick={() => onFollowUp(row)}
+            >
+              {t('vehicles:followUp.action')}
+            </Button>
+            <DisabledReason id={reasonId} reason={reason} className="md:whitespace-nowrap" />
+          </div>
+        ) : null}
+      </div>
       {row.customer_questions?.map((question, index) => (
         <p key={index} className="max-w-64 break-words text-xs whitespace-normal" data-testid="estimate-list-question">
           {question}
         </p>
       ))}
-      {canFollowUp ? (
-        <div role="presentation" className="space-y-1" onClick={(event) => event.stopPropagation()}>
-          <Button
-            variant="outline"
-            size="sm"
-            className="max-sm:min-h-11"
-            disabled={reason !== null}
-            aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
-            data-action-id={ENTITY_ACTION_IDS.estimateFollowUp}
-            onClick={() => onFollowUp(row)}
-          >
-            {t('vehicles:followUp.action')}
-          </Button>
-          <DisabledReason id={reasonId} reason={reason} />
-        </div>
-      ) : null}
     </div>
   )
 }

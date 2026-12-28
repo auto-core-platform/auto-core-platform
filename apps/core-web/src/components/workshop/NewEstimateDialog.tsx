@@ -42,13 +42,13 @@ function NewEstimateDialogBody({ onOpenChange, prefill }: Omit<NewEstimateDialog
       <div className="space-y-4">
         <EstimateTargetFields form={form} />
         <VehicleHolderHint customerId={form.customerId} vehicleId={form.vehicleId} />
-        <div className="flex min-h-11 items-center gap-2 sm:min-h-0">
+        <div className="flex items-center gap-2">
           <Checkbox
             id="estimate-requested-by-customer"
             checked={requested}
             onCheckedChange={(checked) => setRequested(checked === true)}
           />
-          <Label htmlFor="estimate-requested-by-customer">{t('estimateQuote.requestedByCustomer')}</Label>
+          <Label htmlFor="estimate-requested-by-customer" className="flex min-h-11 flex-1 items-center">{t('estimateQuote.requestedByCustomer')}</Label>
         </div>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {target.hint}
