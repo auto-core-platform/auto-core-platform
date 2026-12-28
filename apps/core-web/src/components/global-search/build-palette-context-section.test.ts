@@ -1021,6 +1021,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
       {
         id: 'v1',
         approval: null,
+        revoked_approvals: [],
         version: 1,
         status: 'SENT',
         sent_at: '2026-10-10T08:05:00.000Z',

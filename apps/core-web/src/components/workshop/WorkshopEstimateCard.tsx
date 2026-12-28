@@ -15,11 +15,15 @@ import {
 import { EstimateCustomerFeedback } from '@/components/workshop/EstimateCustomerFeedback'
 import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDialog'
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
+import { EstimateVersionDraftActions } from '@/components/workshop/EstimateVersionDraftActions'
 import { EstimateSendDialog, PENDING_REVISION_ID } from '@/components/workshop/EstimateSendDialog'
+import { assertSentDespite } from '@/features/workshop/estimate-send-recovery'
 import { EstimateSentChangeAlert } from '@/components/workshop/EstimateSentChangeAlert'
 import { changedSentVersion } from '@/features/workshop/sent-estimate-change'
 import { EstimateSignatureSection } from '@/components/workshop/EstimateSignatureSection'
+import { ChangeEstimateDecisionDialog } from '@/components/workshop/ChangeEstimateDecisionDialog'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
+import { RevokedDecisions } from '@/components/workshop/RevokedDecisions'
 import { EstimateSendBlockedReason } from '@/components/workshop/EstimateSendBlockedReason'
 import { focusInvalidLineField, useHasInvalidLineField } from '@/features/workshop/invalid-line-fields'
 import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -516,8 +520,10 @@ function versionSubline(version: WorkshopEstimateVersionSummary, t: TFunction<'w
     return t('estimateCard.versionDraftSubline')
   }
   const values = { sent: formatEstimateDateTime(version.sent_at), validUntil: formatEstimateDateTime(version.valid_until) }
-  if (!version.sent_channel) return t('estimateCard.versionSentSubline', values)
-  return t('estimateCard.versionSentSublineChannel', {
+  // A withdrawn decision leaves the version without an end of validity.
+  const key = version.valid_until ? 'versionSentSubline' : 'versionSentSublineOpen'
+  if (!version.sent_channel) return t(`estimateCard.${key}`, values)
+  return t(`estimateCard.${key}Channel`, {
     ...values,
     channel: t(`estimateCard.sentChannel.${version.sent_channel}`),
   })
@@ -670,6 +676,17 @@ function DownloadVersionButton({
   )
 }
 
+const DECISION_ACTION_IDS = [
+  ENTITY_ACTION_IDS.workOrderRecordEstimateDecision,
+  ENTITY_ACTION_IDS.workOrderChangeEstimateDecision,
+]
+
+/** Opens the dialog that records, or changes, the customer's decision on a version. */
+interface DecisionHandlers {
+  record: (version: WorkshopEstimateVersionSummary) => void
+  change: (version: WorkshopEstimateVersionSummary) => void
+}
+
 interface VersionRowProps {
   version: WorkshopEstimateVersionSummary
   isLatest: boolean
@@ -685,7 +702,7 @@ interface VersionRowProps {
   runContext: WorkOrderEstimateActionContext
   access: Access
   onSend: () => void
-  onRecordDecision: () => void
+  decision: DecisionHandlers
   onDownload: () => void
 }
 
@@ -730,6 +747,7 @@ function VersionDetails({
         </p>
       )}
       <EstimateCustomerFeedback version={version} />
+      <RevokedDecisions approvals={version.revoked_approvals} />
       {version.pdf_generation_error && (
         <div className='flex flex-wrap items-center gap-2'>
           <p className='text-xs text-destructive' role='alert'>{t('estimateCard.pdfGenerationFailed')}</p>
@@ -763,7 +781,7 @@ function VersionRow({
   runContext,
   access,
   onSend,
-  onRecordDecision,
+  decision,
   onDownload,
 }: VersionRowProps) {
   const isDraft = version.status === 'DRAFT'
@@ -771,9 +789,13 @@ function VersionRow({
   const decisionContext = useMemo<WorkOrderEstimateActionContext>(
     () => ({
       ...runContext,
-      page: { ...runContext.page, recordEstimateDecision: onRecordDecision },
+      page: {
+        ...runContext.page,
+        recordEstimateDecision: () => decision.record(version),
+        changeEstimateDecision: () => decision.change(version),
+      },
     }),
-    [onRecordDecision, runContext],
+    [decision, runContext, version],
   )
 
   return (
@@ -801,20 +823,29 @@ function VersionRow({
           runContext={runContext}
           access={access}
         />
-        {isLatest && (
-          <RegistryActionByIdButton
-            definitions={actions}
-            actionId={ENTITY_ACTION_IDS.workOrderRecordEstimateDecision}
-            record={actionRecord}
-            runContext={decisionContext}
-            access={access}
-            size='sm'
-            variant='outline'
-            showIcon={false}
-            disabled={busy}
-            className={estimatePhoneButton}
-          />
-        )}
+        {isLatest &&
+          DECISION_ACTION_IDS.map((actionId) => (
+            <RegistryActionByIdButton
+              key={actionId}
+              definitions={actions}
+              actionId={actionId}
+              record={actionRecord}
+              runContext={decisionContext}
+              access={access}
+              size='sm'
+              variant='outline'
+              showIcon={false}
+              disabled={busy}
+              className={estimatePhoneButton}
+            />
+          ))}
+        <EstimateVersionDraftActions
+          version={version}
+          isLatest={isLatest}
+          record={actionRecord}
+          access={access}
+          className={estimatePhoneButton}
+        />
         {!isDraft && (
           <DownloadVersionButton
             isDownloading={isDownloading}
@@ -848,7 +879,7 @@ interface EstimateVersionsProps {
   actionRecord: WorkOrderEstimateActionRecord
   runContext: WorkOrderEstimateActionContext
   access: Access
-  onRecordDecision: (version: WorkshopEstimateVersionSummary) => void
+  decision: DecisionHandlers
   onSend: (version: WorkshopEstimateVersionSummary) => void
   onDownload: (version: WorkshopEstimateVersionSummary) => void
 }
@@ -943,7 +974,7 @@ function EstimateVersions({
   actionRecord,
   runContext,
   access,
-  onRecordDecision,
+  decision,
   onSend,
   onDownload,
 }: EstimateVersionsProps) {
@@ -973,7 +1004,7 @@ function EstimateVersions({
               canSend={canSendLatest && version.id === latest?.id}
               orderClosed={orderClosed}
               busy={busy}
-              onRecordDecision={() => onRecordDecision(version)}
+              decision={decision}
               isDownloading={downloadingVersionId === version.id}
               isDownloadBusy={downloadingVersionId !== null}
               actions={actions}
@@ -1007,6 +1038,7 @@ function useEstimateCardActionBinding({
   onReviseAndSend,
   onOpenSend,
   onOpenDecision,
+  onOpenChange,
   onPreview,
   onDownload,
 }: {
@@ -1026,6 +1058,7 @@ function useEstimateCardActionBinding({
   onReviseAndSend: () => void
   onOpenSend: (version: WorkshopEstimateVersionSummary) => void
   onOpenDecision: (version: WorkshopEstimateVersionSummary) => void
+  onOpenChange: (version: WorkshopEstimateVersionSummary) => void
   onPreview: (version: WorkshopEstimateVersionSummary) => void
   onDownload: (version: WorkshopEstimateVersionSummary) => void
 }) {
@@ -1053,6 +1086,9 @@ function useEstimateCardActionBinding({
         recordEstimateDecision: () => {
           if (latest?.status === 'SENT') onOpenDecision(latest)
         },
+        changeEstimateDecision: () => {
+          if (latest?.approval) onOpenChange(latest)
+        },
         previewEstimate: () => {
           if (latest?.status === 'DRAFT') onPreview(latest)
         },
@@ -1062,7 +1098,7 @@ function useEstimateCardActionBinding({
         },
       },
     }),
-    [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenDecision, onOpenSend, onPreview, onRevise, onReviseAndSend],
+    [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenChange, onOpenDecision, onOpenSend, onPreview, onRevise, onReviseAndSend],
   )
   useRegistryActionParam(actions, isLoading || draftLoading ? null : actionRecord, runContext, access)
   return { access, actions, actionRecord, runContext }
@@ -1156,6 +1192,19 @@ function useEstimateDraftActions(
   }
 }
 
+function announceSend(t: TFunction<'workshop'>, version: number, channel: EstimateSendChannel, alreadySent: boolean) {
+  if (alreadySent) {
+    toast.info(t('estimateCard.toast.alreadySent', { version }))
+    return
+  }
+  const key = {
+    AUTOSIGN: 'estimateCard.toast.sentWithSignature',
+    EMAIL: 'estimateCard.toast.sentWithEmail',
+    IN_PERSON: 'estimateCard.toast.sent',
+  } as const
+  toast.success(t(key[channel], { version }))
+}
+
 function useEstimateCardHandlers({
   orderId,
   estimate,
@@ -1173,6 +1222,7 @@ function useEstimateCardHandlers({
   const { downloadingVersionId, onDownloadSync } = useEstimatePdfDownload(estimate, t)
   const [sendTarget, setSendTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
   const [decisionTarget, setDecisionTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
+  const [changeTarget, setChangeTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
   const [previewTarget, setPreviewTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
   const [noticeOpen, setNoticeOpen] = useState(false)
   const recordDecision = useRecordWorkshopEstimateDecision()
@@ -1208,20 +1258,15 @@ function useEstimateCardHandlers({
     const target = version.id === PENDING_REVISION_ID ? createdRevision.current : version
     if (!target) return
     const expectedTotalGross = estimate?.live_total_gross
-    await sendVersion.mutateAsync({ orderId, versionId: target.id, notifyCustomerByEmail, signature, expectedTotalGross })
+    const alreadySent = await sendVersion
+      .mutateAsync({ orderId, versionId: target.id, notifyCustomerByEmail, signature, expectedTotalGross })
+      .then(() => false)
+      .catch((error: unknown) => assertSentDespite(error, orderId, target.id))
     createdRevision.current = null
     setSendTarget(null)
-    if (channel === 'AUTOSIGN') {
-      toast.success(t('estimateCard.toast.sentWithSignature', { version: version.version }))
-      return
-    }
-    toast.success(
-      notifyCustomerByEmail
-        ? t('estimateCard.toast.sentWithEmail', { version: version.version })
-        : t('estimateCard.toast.sent', { version: version.version }),
-    )
+    announceSend(t, version.version, channel, alreadySent)
     // Counter hand-over: the version is frozen now, so the PDF opens in the same step.
-    if (!notifyCustomerByEmail) onDownloadSync({ ...target, status: 'SENT' })
+    if (channel === 'IN_PERSON') onDownloadSync({ ...target, status: 'SENT' })
   }
 
   const onNotifySync = useCallback(() => setNoticeOpen(true), [])
@@ -1233,6 +1278,8 @@ function useEstimateCardHandlers({
     setSendTarget,
     decisionTarget,
     setDecisionTarget,
+    changeTarget,
+    setChangeTarget,
     previewTarget,
     setPreviewTarget,
     noticeOpen,
@@ -1297,6 +1344,8 @@ export function WorkshopEstimateCard({
     setSendTarget,
     decisionTarget,
     setDecisionTarget,
+    changeTarget,
+    setChangeTarget,
     previewTarget,
     setPreviewTarget,
     noticeOpen,
@@ -1333,6 +1382,7 @@ export function WorkshopEstimateCard({
     onReviseAndSend: onReviseAndSendSync,
     onOpenSend: setSendTarget,
     onOpenDecision: setDecisionTarget,
+    onOpenChange: setChangeTarget,
     onPreview: setPreviewTarget,
     onDownload: onDownloadSync,
   })
@@ -1410,7 +1460,7 @@ export function WorkshopEstimateCard({
           actionRecord={actionRecord}
           runContext={runContext}
           access={access}
-          onRecordDecision={setDecisionTarget}
+          decision={{ record: setDecisionTarget, change: setChangeTarget }}
           onSend={setSendTarget}
           onDownload={onDownloadSync}
         />
@@ -1430,6 +1480,8 @@ export function WorkshopEstimateCard({
         onSubmit={handleRecordDecision}
         onClose={() => setDecisionTarget(null)}
       />
+
+      <ChangeEstimateDecisionDialog orderId={orderId} version={changeTarget} onClose={() => setChangeTarget(null)} />
 
       <EstimatePreviewDialog version={previewTarget} onClose={() => setPreviewTarget(null)} />
 

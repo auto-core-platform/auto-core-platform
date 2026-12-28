@@ -455,6 +455,24 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopEstimateController.discardPreview': op(
+    'workshop.estimate.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopEstimateController.discard': op(
+    'workshop.estimate.revise',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopEstimateController.copy': op(
+    'workshop.estimate.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopEstimateController.listPage': op(
     'workshop.estimate.read',
     BACK_OFFICE,
@@ -516,6 +534,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopEstimateController.revokeDecision': op(
+    'workshop.estimate.decide',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopEstimateController.recordOverrunNotice': op(
     'workshop.overrun.notify',
     BACK_OFFICE,
@@ -565,6 +589,24 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopOrderReadyEmailController.recordPhoneInformed': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderCustomerContactController.load': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderCustomerContactController.record': op(
+    'workshop.ready_email.resend',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderCustomerContactController.sendEmail': op(
     'workshop.ready_email.resend',
     BACK_OFFICE,
     'site',

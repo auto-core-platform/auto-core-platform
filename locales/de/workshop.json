@@ -1812,6 +1812,7 @@
       "goToField": "Zum Feld"
     },
     "genericError": "Kostenvoranschlag konnte nicht gesendet werden.",
+    "noConnection": "Keine Verbindung. Vielleicht schon gesendet. Bitte neu laden.",
     "errors": {
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Die E-Mail-Adresse des Kunden ist noch nicht für die Auftragskommunikation bestätigt.",
       "ESTIMATE_CUSTOMER_EMAIL_MISSING": "Für den E-Mail-Versand fehlt die E-Mail-Adresse des Kunden.",
@@ -2109,6 +2110,7 @@
       "occupiedSince": "Belegt seit {{date}}",
       "hoursAppointment": "lt. Termin",
       "noLaborTime": "Keine Vorgabezeit",
+      "customerNotInformed": "Kunde nicht informiert",
       "done": "Fertig",
       "details": {
         "open": "Details zu {{order}}",
@@ -2149,6 +2151,9 @@
       "empty": "Kein freier Termin in den nächsten 8 Wochen.",
       "error": "Suche fehlgeschlagen.",
       "invalidHours": "{{min}} bis {{max}} Stunden eingeben.",
+      "span": "{{from}} bis {{to}}",
+      "longerThanDay": "Länger als ein Arbeitstag ({{hours}}).",
+      "planMultiDay": "Mehrtägigen Termin planen",
       "timeOfDay": "Tageszeit",
       "morning": "Vormittag",
       "afternoon": "Nachmittag",
@@ -2396,17 +2401,28 @@
       "SUPERSEDED": "Ersetzt"
     },
     "approval": {
-      "linkApproved": "Elektronisch bestätigt über den Kundenlink",
-      "linkDeclined": "Über den Kundenlink abgelehnt",
-      "channelPhrase": {
-        "PHONE": "telefonisch",
-        "IN_PERSON": "persönlich",
-        "EMAIL": "per E-Mail"
+      "headline": {
+        "LINK": {
+          "approved": "Online freigegeben am {{at}}",
+          "declined": "Online abgelehnt am {{at}}"
+        },
+        "PHONE": {
+          "approved": "Telefonisch freigegeben am {{at}}",
+          "declined": "Telefonisch abgelehnt am {{at}}"
+        },
+        "IN_PERSON": {
+          "approved": "Persönlich freigegeben am {{at}}",
+          "declined": "Persönlich abgelehnt am {{at}}"
+        },
+        "EMAIL": {
+          "approved": "Per E-Mail freigegeben am {{at}}",
+          "declined": "Per E-Mail abgelehnt am {{at}}"
+        }
       },
-      "advisorRecorded": {
-        "approved": "Vom Berater erfasst: Freigabe{{via}}",
-        "declined": "Vom Berater erfasst: Ablehnung{{via}}"
-      },
+      "byCustomer": "{{headline}} von {{name}}",
+      "recordedBy": "aufgenommen von {{name}}",
+      "recordedLater": "aufgenommen am {{at}}",
+      "recordedLaterBy": "aufgenommen am {{at}} von {{name}}",
       "autosign": "Freigegeben – elektronisch unterschrieben (autosign), {{at}}"
     },
     "errors": {
@@ -2433,6 +2449,13 @@
         "OVERRUN_AMOUNT_MISMATCH": "Der Betrag stimmt nicht mit dem aktuellen Auftragsbetrag überein.",
         "WORKSHOP_ORDER_CLOSED": "Ein abgerechneter Auftrag braucht keine Mitteilung mehr.",
         "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung."
+      },
+      "revoke": {
+        "ESTIMATE_CUSTOMER_REVOCATION_REQUIRED": "Der Kunde hat selbst über den Link freigegeben. Bitte „Widerruf durch Kunde“ ankreuzen.",
+        "ESTIMATE_DECISION_CHANGED": "Die Entscheidung wurde gerade von jemand anderem geändert. Bitte den Auftrag neu laden.",
+        "ESTIMATE_DECISION_NOT_LATEST": "Es gibt eine neuere Version dieses Kostenvoranschlags. Die alte Entscheidung kann nicht mehr geändert werden.",
+        "ESTIMATE_DECISION_ORDER_COMPLETED": "Der Auftrag ist abgeschlossen. Die Entscheidung kann nicht mehr geändert werden.",
+        "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung."
       }
     },
     "blocked": {
@@ -2441,10 +2464,11 @@
       "amount": "Betrag prüfen",
       "counter": "Name und Bestätigung ergänzen",
       "noteMissing": "Notiz ergänzen (mind. 3 Zeichen)",
-      "noteTooLong": "Notiz: höchstens 500 Zeichen"
+      "noteTooLong": "Notiz: höchstens 500 Zeichen",
+      "decision": "Entscheidung wählen"
     },
     "record": {
-      "title": "Bestätigung erfassen · Version {{version}} · {{total}}",
+      "title": "Entscheidung des Kunden erfassen · Version {{version}} · {{total}}",
       "decision": "Entscheidung",
       "decisionApproved": "Angenommen",
       "decisionDeclined": "Abgelehnt",
@@ -2465,7 +2489,8 @@
       "counterNamePlaceholder": "Vor- und Nachname",
       "noteOptional": "Notiz (optional)",
       "counterConfirmApproved": "Der Kunde stimmt dem Betrag zu und bestätigt hier",
-      "counterConfirmDeclined": "Der Kunde lehnt den Kostenvoranschlag ab und bestätigt hier"
+      "counterConfirmDeclined": "Der Kunde lehnt den Kostenvoranschlag ab und bestätigt hier",
+      "decisionPlaceholder": "Bitte wählen"
     },
     "overrun": {
       "title": "Kunden über Mehrbedarf informiert",
@@ -2482,6 +2507,23 @@
       "cancel": "Abbrechen",
       "submit": "Mitteilung speichern",
       "submitFailed": "Mitteilung an den Kunden konnte nicht erfasst werden."
+    },
+    "change": {
+      "title": "Entscheidung ändern · Version {{version}}",
+      "effect": "Die Version wartet danach wieder auf Freigabe.",
+      "hintLabel": "Hinweis zum Ändern",
+      "reason": "Grund (Pflicht)",
+      "byCustomer": "Widerruf durch Kunde",
+      "submit": "Zurücknehmen",
+      "cancel": "Abbrechen",
+      "submitFailed": "Entscheidung konnte nicht geändert werden.",
+      "blockedReason": "Grund eingeben",
+      "blockedCustomer": "„Widerruf durch Kunde“ ankreuzen"
+    },
+    "revoked": {
+      "line": "Zurückgenommen am {{at}}{{by}}: {{reason}}",
+      "by": " von {{name}}",
+      "byCustomer": " · Widerruf durch Kunde"
     }
   },
   "vehicleIdentity": {
@@ -2498,7 +2540,48 @@
     "reResolve": "Fahrzeugdaten neu ermitteln",
     "reResolveShort": "Erneut auflösen"
   },
+  "customerContact": {
+    "action": "Kunde informieren",
+    "notInformed": "Nicht informiert",
+    "informedAt": "Informiert {{time}}",
+    "call": "Anrufen: {{phone}}",
+    "noPhone": "Keine Telefonnummer",
+    "email": "E-Mail senden",
+    "emailDelay": "Neue Abholzeit mailen",
+    "noEmail": "Keine E-Mail: Adresse, Einwilligung oder Firmendaten fehlen",
+    "afterCall": "Nach dem Anruf",
+    "reached": "Erreicht",
+    "notReached": "Nicht erreicht",
+    "loading": "Kontaktdaten werden geladen …",
+    "loadError": "Kontaktdaten konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "recorded": "Anruf vermerkt",
+    "sent": "E-Mail wird versendet",
+    "failed": "Kontakt konnte nicht gespeichert werden",
+    "reportDelay": "Verzögerung melden",
+    "newPickup": "Neue Abholzeit",
+    "savePickup": "Abholzeit speichern",
+    "pickupReason": "Zeit in der Zukunft wählen",
+    "pickupSaved": "Neue Abholzeit gespeichert",
+    "pickupFailed": "Abholzeit konnte nicht gespeichert werden",
+    "cardMenu": "Weitere Aktionen zu {{orderNumber}}"
+  },
   "communicationTimeline": {
+    "customerReached": {
+      "by": "Kunde telefonisch erreicht (von {{actor}})",
+      "plain": "Kunde telefonisch erreicht"
+    },
+    "customerNotReached": {
+      "by": "Kunde telefonisch nicht erreicht (von {{actor}})",
+      "plain": "Kunde telefonisch nicht erreicht"
+    },
+    "pickupDelayEmail": {
+      "QUEUED": "Die neue Abholzeit wird per E-Mail versendet",
+      "SENT": "Die neue Abholzeit wurde per E-Mail gesendet",
+      "FAILED": "Die neue Abholzeit konnte nicht per E-Mail gesendet werden",
+      "SUPPRESSED": "Die neue Abholzeit wurde nicht per E-Mail gesendet",
+      "default": "Neue Abholzeit per E-Mail"
+    },
     "confirmationEmail": {
       "QUEUED": "Die Bestätigung zu {{dative}} wird per E-Mail versendet",
       "SENT": "Die Bestätigung zu {{dative}} wurde per E-Mail gesendet",
@@ -2538,7 +2621,9 @@
       "advisorApproved": "Die Freigabe {{genitive}} wurde vom Berater erfasst{{channel}}",
       "advisorDeclined": "Die Ablehnung {{genitive}} wurde vom Berater erfasst{{channel}}",
       "counterApproved": "Der Kunde {{name}} hat {{accusative}} am Gerät freigegeben",
-      "counterDeclined": "Der Kunde {{name}} hat {{accusative}} am Gerät abgelehnt"
+      "counterDeclined": "Der Kunde {{name}} hat {{accusative}} am Gerät abgelehnt",
+      "revoked": "Die Entscheidung zu {{dative}} wurde zurückgenommen",
+      "revokedBy": "{{actor}} hat die Entscheidung zu {{dative}} zurückgenommen"
     },
     "overrunDetected": "Mehrbedarf gegenüber {{dative}} festgestellt",
     "overrunNotice": "Der Kunde wurde über den Mehrbedarf gegenüber {{dative}} informiert{{channel}}",
@@ -3003,6 +3088,16 @@
     }
   },
   "taskList": {
+    "mechanic": {
+      "label": "Wer",
+      "aria": "Wer: {{name}}",
+      "likeOrder": "Wie Auftrag",
+      "action": "Mechaniker einer Aufgabe ändern",
+      "saved": "Mechaniker geändert",
+      "saveFailed": "Mechaniker nicht geändert",
+      "runningBody": "{{name}} arbeitet gerade daran. Zeit beenden und Mechaniker ändern?",
+      "runningConfirm": "Zeit beenden"
+    },
     "reportedIssue": "Gemeldetes Problem",
     "reportedIssuePlaceholder": "Vom Kunden gemeldetes Problem…",
     "reportedIssueEmpty": "Gemeldetes Problem hinzufügen",
@@ -3202,6 +3297,8 @@
       "total": "Auftrag seit dem Versand geändert: {{sent}} → {{current}}"
     },
     "versionDraftSubline": "Noch nicht gesendet",
+    "versionSentSublineOpen": "Gesendet {{sent}}",
+    "versionSentSublineOpenChannel": "Gesendet {{sent}} ({{channel}})",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
     "versionSentSublineChannel": "Gesendet {{sent}} ({{channel}}) · gültig bis {{validUntil}}",
     "sentChannel": {
@@ -3249,10 +3346,12 @@
       "decisionRecorded": "Bestätigung zu Version {{version}} erfasst",
       "noticeRecorded": "Mitteilung an den Kunden erfasst",
       "sentWithEmail": "Version {{version}} gesendet, die E-Mail an den Kunden wird versendet",
+      "alreadySent": "Version {{version}} ist bereits gesendet",
       "sent": "Version {{version}} festgeschrieben",
       "pdfDownloaded": "Kostenvoranschlag-PDF heruntergeladen",
       "pdfFailed": "PDF-Erstellung fehlgeschlagen",
-      "sentWithSignature": "Version {{version}} zur Unterschrift gesendet."
+      "sentWithSignature": "Version {{version}} zur Unterschrift gesendet.",
+      "decisionRevoked": "Entscheidung zurückgenommen, Version {{version}} wartet auf Freigabe"
     },
     "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
     "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
@@ -3265,7 +3364,8 @@
       "invoiced": "Auftrag abgerechnet – KVA nicht mehr versendbar",
       "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
     },
-    "declineReason": "Ablehnungsgrund: {{reason}}"
+    "declineReason": "Ablehnungsgrund: {{reason}}",
+    "changeDecision": "Entscheidung ändern"
   },
   "invoiceOverrun": {
     "title": "Rechnung weicht vom freigegebenen Kostenvoranschlag ab",
@@ -3932,6 +4032,8 @@
     "back": "Zurück",
     "validation422": "Bitte bestätigen Sie die Hinweise und geben Sie Ihren vollständigen Namen an.",
     "submitFailed": "Ihre Entscheidung konnte nicht gespeichert werden. Bitte versuchen Sie es später erneut.",
+    "noConnection": "Keine Verbindung. Ihre Antwort ist vielleicht schon angekommen. Bitte neu laden.",
+    "keptEarlier": "Ihre erste Antwort gilt und wurde nicht geändert.",
     "loading": "Kostenvoranschlag wird geladen…",
     "estimateTitle": "Kostenvoranschlag {{number}}",
     "version": "Version {{version}}",
@@ -4002,7 +4104,9 @@
     "actions": {
       "open": "Kostenvoranschlag öffnen",
       "followUp": "Nachfassen",
-      "noCalls": "Kunde will keine Anrufe"
+      "noCalls": "Kunde will keine Anrufe",
+      "copy": "Für anderes Fahrzeug kopieren",
+      "discard": "Entwurf verwerfen"
     },
     "rowAria": "Kostenvoranschlag {{number}} Version {{version}} öffnen",
     "empty": "Keine Kostenvoranschläge für diese Auswahl.",
@@ -4297,6 +4401,19 @@
     "acceptTitle": "Anfrage annehmen?",
     "candidatesHint": "Gleiche Telefonnummer, gleicher Name oder Halter:",
     "savePhone": "Neue Nummer beim Kunden speichern",
+    "newRecord": {
+      "firstName": "Vorname",
+      "lastName": "Nachname",
+      "companyName": "Firmenname",
+      "phone": "Telefon",
+      "email": "E-Mail",
+      "plate": "Kennzeichen",
+      "nameMissing": "Vorname oder Nachname fehlt",
+      "companyMissing": "Firmenname fehlt",
+      "emailInvalid": "E-Mail ungültig",
+      "phoneInvalid": "Telefonnummer ungültig",
+      "plateInvalid": "Kennzeichen ungültig"
+    },
     "newCustomerCompany": "Neukunde ist eine Firma",
     "candidateBlocked": "Gesperrt",
     "acceptConfirm": "Annehmen",
@@ -5055,5 +5172,27 @@
       "CLARIFICATION": "In Klärung",
       "RETURNING": "Geht zurück nach {{site}}"
     }
+  },
+  "estimateDiscard": {
+    "title": "{{number}} verwerfen?",
+    "cancelOrder": "Leeren Auftrag {{order}} auch stornieren",
+    "keep": "Behalten",
+    "confirm": "Entwurf verwerfen",
+    "done": "Entwurf {{number}} verworfen",
+    "doneWithOrder": "Entwurf {{number}} verworfen, Auftrag storniert",
+    "failed": "Entwurf konnte nicht verworfen werden.",
+    "infoLabel": "Was beim Verwerfen passiert",
+    "info": "Der Entwurf wird gelöscht. Die Nummer wird nicht neu vergeben."
+  },
+  "estimateCopy": {
+    "title": "{{number}} kopieren",
+    "submit": "Kopieren",
+    "hasEstimate": "Auftrag hat schon {{number}}",
+    "pricesChanged_one": "{{count}} Preis hat sich geändert",
+    "pricesChanged_other": "{{count}} Preise haben sich geändert",
+    "priceFromTo": "{{from}} → {{to}}",
+    "open": "{{number}} öffnen",
+    "failed": "Kostenvoranschlag konnte nicht kopiert werden.",
+    "pickTarget": "Kunde und Fahrzeug wählen"
   }
 }

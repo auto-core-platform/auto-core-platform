@@ -5,6 +5,7 @@ import type { BoardCompletedOrder } from '@/api/workshop'
 import { useAccess } from '@/access/use-access'
 import { BoardDoneSince } from '@/components/workshop/BoardDoneSince'
 import { useVehicleHandover } from '@/components/workshop/use-vehicle-handover'
+import { BoardInformCustomer } from '@/components/workshop/BoardInformCustomer'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createWorkOrderHandoverActions,
@@ -79,6 +80,7 @@ export function WorkshopBoardCompletedSection({
               </p>
               <BoardDoneSince completedAt={order.completedAt} nowMs={nowMs} className="block text-xs text-foreground mt-1" />
               <PickupPromise status="COMPLETED" pickupPromisedAt={order.pickupPromisedAt} />
+              <BoardInformCustomer order={order} nowMs={nowMs} />
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Link
                   to={`/workshop/orders/${order.id}`}

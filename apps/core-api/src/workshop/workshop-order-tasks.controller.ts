@@ -67,6 +67,7 @@ import {
 } from './dto/workshop-core-line.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { LaborCostRateWriteGuard } from '../labor/labor-cost-rate-write.guard.js';
+import { TaskMechanicWriteGuard } from './workshop-task-mechanic-write.guard.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
 
 @ApiTags('Workshop')
@@ -354,6 +355,7 @@ export class WorkshopOrderTasksController {
 
   @Patch('orders/:orderId/tasks/:taskId')
   @ApiOperation({ operationId: 'WorkshopController_updateTask' })
+  @UseGuards(TaskMechanicWriteGuard)
   @ApiWorkshopOrderOkResponse()
   updateTask(
     @Param('orderId') orderId: string,

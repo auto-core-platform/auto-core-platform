@@ -26,9 +26,15 @@ describe('WorkshopBoardService.getBoardActive', () => {
   function build(
     findMany: jest.Mock,
     laborFindMany: jest.Mock = jest.fn().mockResolvedValue([]),
+    auditFindMany: jest.Mock = jest.fn().mockResolvedValue([]),
+    outboxFindMany: jest.Mock = jest.fn().mockResolvedValue([]),
+    eventFindMany: jest.Mock = jest.fn().mockResolvedValue([]),
   ) {
     const prisma = {
       workshopOrder: { findMany },
+      auditLog: { findMany: auditFindMany },
+      notificationOutbox: { findMany: outboxFindMany },
+      domainEvent: { findMany: eventFindMany },
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
       laborEntry: { findMany: laborFindMany },
       inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
@@ -45,7 +51,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
       SETTINGS as never,
       SCHEDULE as never,
     );
-    return { service, findMany, laborFindMany };
+    return { service, findMany, laborFindMany, auditFindMany, outboxFindMany };
   }
 
   const baseOrder = {
@@ -237,6 +243,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
         invoiceState: 'DRAFT',
         completedAt: done,
         pickupPromisedAt: done,
+        informedAt: null,
       },
     ]);
     const where = findMany.mock.calls[1][0].where;
@@ -270,6 +277,94 @@ describe('WorkshopBoardService.getBoardActive', () => {
       null,
     ]);
   });
+
+  it('returns when the customer of a finished car was last informed (AUT-3756)', async () => {
+    const called = new Date('2026-12-07T12:00:00.000Z');
+    const mailed = new Date('2026-12-07T13:00:00.000Z');
+    const order = (id: string) => ({
+      ...baseOrder,
+      id,
+      status: 'COMPLETED',
+      pickup_promised_at: null,
+    });
+    const { service, auditFindMany, outboxFindMany } = build(
+      jest
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([order('a'), order('b'), order('c')]),
+      undefined,
+      jest.fn().mockResolvedValue([
+        { entity_id: 'a', occurred_at: called },
+        { entity_id: 'b', occurred_at: called },
+      ]),
+      jest
+        .fn()
+        .mockResolvedValue([{ workshop_order_id: 'b', createdAt: mailed }]),
+    );
+
+    const result = await service.getBoardActive();
+
+    expect(result.completed.map((o) => o.informedAt)).toEqual([
+      called,
+      mailed,
+      null,
+    ]);
+    expect(auditFindMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 'tenant-1',
+      source: 'workshop-order-ready-phone',
+    });
+    // A failed or suppressed mail told nobody.
+    expect(outboxFindMany.mock.calls[0][0].where.status).toEqual({
+      in: ['PENDING', 'SENDING', 'ACCEPTED'],
+    });
+  });
+
+  it.each([
+    ['reopened and finished again', 'IN_PROGRESS', 'COMPLETED', null],
+    ['back from invoiced to completed', 'INVOICED', 'COMPLETED', 'kept'],
+    ['reopened and not finished again', 'COMPLETED', 'IN_PROGRESS', 'kept'],
+  ])(
+    'counts a contact only for the latest completion: %s (AUT-3756)',
+    async (_label, from_status, to_status, expected) => {
+      const called = new Date('2026-12-07T10:00:00.000Z');
+      const eventFindMany = jest.fn().mockResolvedValue([
+        {
+          entity_id: 'a',
+          occurred_at: new Date('2026-12-07T15:00:00.000Z'),
+          payload: { from_status, to_status },
+        },
+      ]);
+      const { service } = build(
+        jest
+          .fn()
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([
+            {
+              ...baseOrder,
+              id: 'a',
+              status: 'COMPLETED',
+              pickup_promised_at: null,
+            },
+          ]),
+        undefined,
+        jest.fn().mockResolvedValue([{ entity_id: 'a', occurred_at: called }]),
+        undefined,
+        eventFindMany,
+      );
+
+      const result = await service.getBoardActive();
+
+      expect(result.completed[0]?.informedAt).toEqual(
+        expected === null ? null : called,
+      );
+      expect(eventFindMany.mock.calls[0][0].where).toMatchObject({
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+        entity_id: { in: ['a'] },
+        occurred_at: { gt: called },
+      });
+    },
+  );
 
   it('returns the order priority within the tenant and site scope (AUT-3740)', async () => {
     const findMany = jest.fn().mockResolvedValue([
@@ -465,6 +560,8 @@ describe('WorkshopBoardService.getBoardActive includeDone (AUT-1863)', () => {
   function build(findMany: jest.Mock) {
     const prisma = {
       workshopOrder: { findMany },
+      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+      notificationOutbox: { findMany: jest.fn().mockResolvedValue([]) },
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
       inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
       catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
@@ -707,6 +804,8 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
     const prisma = {
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
       laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
+      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+      notificationOutbox: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -979,6 +1078,8 @@ describe('WorkshopBoardService plannedLaborHoursOnDay (AUT-1867, capacity day ru
     ],
   ])('%s', async (_name, over, today, total, date) => {
     const prisma = {
+      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+      notificationOutbox: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: {
         findMany: jest.fn().mockResolvedValue([order('o1', over)]),
       },
@@ -1158,6 +1259,8 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
     const prisma = {
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
       laborEntry: { findMany: jest.fn().mockResolvedValue([]) },
+      auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+      notificationOutbox: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: {
         findMany: jest.fn().mockResolvedValue([
           {

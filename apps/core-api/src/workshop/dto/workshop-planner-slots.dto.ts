@@ -46,6 +46,15 @@ export class PlannerSlotsQueryDto {
   bayId?: string;
 
   @ApiPropertyOptional({
+    enum: ['true', 'false'],
+    description:
+      'Also propose windows over several working days when the duration exceeds the longest working day.',
+  })
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  multiDay?: 'true' | 'false';
+
+  @ApiPropertyOptional({
     minimum: 1,
     maximum: PLANNER_SLOTS_MAX_LIMIT,
     default: PLANNER_SLOTS_DEFAULT_LIMIT,
@@ -122,6 +131,12 @@ export class PlannerSlotsResponseDto {
     description: 'Searched length after rounding to the slot grid.',
   })
   durationMinutes!: number;
+
+  @ApiProperty({
+    description:
+      'Working minutes (without the break) of the longest day in the searched weeks; a longer duration fits no single day.',
+  })
+  workdayMinutes!: number;
 
   @ApiProperty({ type: [PlannerFreeSlotDto] })
   slots!: PlannerFreeSlotDto[];

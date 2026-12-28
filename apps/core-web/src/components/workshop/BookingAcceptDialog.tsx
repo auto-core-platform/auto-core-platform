@@ -34,20 +34,25 @@ import {
   vehicleOptions,
   type ChoiceCopy,
 } from '@/features/booking-requests/accept-options'
+import type { NewRecordIssue } from '@/features/booking-requests/new-record-fields'
 import type { OwnerConflictVehicle } from '@/features/booking-requests/owner-conflict'
 import { AttachForm } from '@/components/workshop/BookingRequestOpenOrder'
+import { useInitialFocus } from '@/features/booking-requests/use-initial-focus'
+import { useNewRecords } from '@/features/booking-requests/use-new-records'
 import { BookingAcceptChoice } from './BookingAcceptChoice'
+import { NewCustomerFields, NewVehicleFields } from './BookingNewRecordFields'
 import { BookingVehiclePicker } from './BookingVehiclePicker'
 
 type SectionProps = {
   match: BookingRequestMatch
   selection: AcceptSelection
   copy: ChoiceCopy
+  records: ReturnType<typeof useNewRecords>
   requester: BookingRequestItem
   onChange: (patch: Partial<AcceptSelection>) => void
 }
 
-function CustomerSection({ match, selection, copy, requester, onChange }: SectionProps) {
+function CustomerSection({ match, selection, copy, records, requester, onChange }: SectionProps) {
   const { t } = useTranslation('workshop')
   const options = customerOptions(match, selection, copy, requester)
   return (
@@ -76,6 +81,9 @@ function CustomerSection({ match, selection, copy, requester, onChange }: Sectio
           </Label>
         </div>
       ) : null}
+      {selection.customer?.kind === 'new' ? (
+        <NewCustomerFields company={selection.company === true} values={records.values} onEdit={records.onEdit} />
+      ) : null}
       <BillToCustomerPicker
         value={null}
         testId="booking-request-customer-search"
@@ -95,7 +103,7 @@ function CustomerSection({ match, selection, copy, requester, onChange }: Sectio
   )
 }
 
-function VehicleSection({ match, selection, copy, onChange }: SectionProps) {
+function VehicleSection({ match, selection, copy, records, onChange }: SectionProps) {
   const { t } = useTranslation('workshop')
   const options = vehicleOptions(match, selection, copy)
   return (
@@ -111,6 +119,7 @@ function VehicleSection({ match, selection, copy, onChange }: SectionProps) {
         }}
         testId="booking-request-vehicle"
       />
+      {selection.vehicle?.kind === 'new' ? <NewVehicleFields values={records.values} onEdit={records.onEdit} /> : null}
       <BookingVehiclePicker
         selectedId={selection.vehicle?.kind === 'existing' ? selection.vehicle.id : null}
         onPick={(vehicle) => onChange({ vehicle: { kind: 'existing', ...vehicle } })}
@@ -135,18 +144,67 @@ function SavePhoneOption({ phone, checked, onChange }: { phone: string; checked:
 
 type SlotProps = { request: BookingRequestItem; reschedule: boolean; slot: RescheduleSlot | null; onSlot: (slot: RescheduleSlot | null) => void }
 
+/** The one line under the confirm button: an open choice comes before an invalid new value. */
+function disabledReasonKey(selection: AcceptSelection, issue: NewRecordIssue | null) {
+  if (!isSelectionComplete(selection)) return 'bookingRequests.selectionMissing' as const
+  return issue ? (`bookingRequests.newRecord.${issue}` as const) : null
+}
+
+/** An open choice or an invalid new value disables the confirm button, which says why directly under it. */
+function AcceptFooter({
+  selection,
+  issue,
+  pending,
+  slotProps,
+  onCancel,
+  onConfirm,
+}: {
+  selection: AcceptSelection
+  issue: NewRecordIssue | null
+  pending: boolean
+  slotProps: SlotProps
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  const { reschedule } = slotProps
+  const reason = disabledReasonKey(selection, issue)
+  const blocked = pending || reason !== null || (reschedule && slotProps.slot === null)
+  return (
+    <DialogFooter className="gap-2">
+      <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
+        {t('bookingRequests.cancel')}
+      </Button>
+      <div className="flex flex-col gap-1">
+        <Button
+          data-accept-confirm=""
+          className="max-md:min-h-11"
+          disabled={blocked}
+          aria-describedby={disabledReasonDescribedBy('booking-accept-incomplete', reason)}
+          onClick={onConfirm}
+        >
+          {t(reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm')}
+        </Button>
+        <DisabledReason id="booking-accept-incomplete" reason={reason && t(reason)} />
+      </div>
+    </DialogFooter>
+  )
+}
+
 function SelectionForm({
   match,
   pending,
   slotProps,
   onCancel,
   onConfirm,
+  onEdited,
 }: {
   match: BookingRequestMatch
   pending: boolean
   slotProps: SlotProps
   onCancel: () => void
   onConfirm: (payload: AcceptBookingRequestPayload) => void
+  onEdited: () => void
 }) {
   const { t } = useTranslation('workshop')
   const [selection, setSelection] = useState<AcceptSelection>(() => initialSelection(match, slotProps.request))
@@ -160,18 +218,22 @@ function SelectionForm({
   const access = useAccess()
   const phone = slotProps.request.phone
   const phoneSaveOffered = can(access, 'customer.update') && offersPhoneSave(phone, match, selection)
+  const records = useNewRecords(slotProps.request, selection, onEdited)
+  const formRef = useInitialFocus<HTMLDivElement>()
   const section = {
     match,
     selection,
     copy,
+    records,
     requester: slotProps.request,
     // A tick belongs to the customer it was made for.
-    onChange: (patch: Partial<AcceptSelection>) =>
-      setSelection((prev) => ({ ...prev, ...(patch.customer ? { savePhone: false } : {}), ...patch })),
+    onChange: (patch: Partial<AcceptSelection>) => {
+      onEdited()
+      setSelection((prev) => ({ ...prev, ...(patch.customer ? { savePhone: false } : {}), ...patch }))
+    },
   }
-  const incomplete = isSelectionComplete(selection) ? null : t('bookingRequests.selectionMissing')
   return (
-    <>
+    <div ref={formRef} className="space-y-4">
       <div className="space-y-4">
         <CustomerSection {...section} />
         {phoneSaveOffered && phone ? (
@@ -187,23 +249,35 @@ function SelectionForm({
           />
         ) : null}
       </div>
+      <AcceptFooter
+        selection={selection}
+        issue={records.issue}
+        pending={pending}
+        slotProps={slotProps}
+        onCancel={onCancel}
+        onConfirm={() => onConfirm({ ...buildAcceptPayload(selection, match, phoneSaveOffered), ...records.payload })}
+      />
+    </div>
+  )
+}
+
+function MatchError({ onCancel, onRetry }: { onCancel: () => void; onRetry: () => void }) {
+  const { t } = useTranslation('workshop')
+  const ref = useInitialFocus<HTMLDivElement>()
+  return (
+    <div ref={ref} className="space-y-4">
+      <div role="alert" className="text-sm text-destructive">
+        {t('bookingRequests.matchFailed')}
+      </div>
       <DialogFooter className="gap-2">
         <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
           {t('bookingRequests.cancel')}
         </Button>
-        <div className="flex flex-col gap-1">
-          <Button
-            className="max-md:min-h-11"
-            disabled={pending || incomplete !== null || (slotProps.reschedule && slotProps.slot === null)}
-            aria-describedby={disabledReasonDescribedBy('booking-accept-incomplete', incomplete)}
-            onClick={() => onConfirm(buildAcceptPayload(selection, match, phoneSaveOffered))}
-          >
-            {t(slotProps.reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm')}
-          </Button>
-          <DisabledReason id="booking-accept-incomplete" reason={incomplete} />
-        </div>
+        <Button data-accept-confirm="" className="max-md:min-h-11" onClick={onRetry}>
+          {t('bookingRequests.retry')}
+        </Button>
       </DialogFooter>
-    </>
+    </div>
   )
 }
 
@@ -212,32 +286,18 @@ function MatchLoader({
   pending,
   onCancel,
   onConfirm,
+  onEdited,
 }: {
   slotProps: SlotProps
   pending: boolean
   onCancel: () => void
   onConfirm: (payload: AcceptBookingRequestPayload) => void
+  onEdited: () => void
 }) {
   const { t } = useTranslation('workshop')
   const match = useBookingRequestMatch(slotProps.request.id)
-  if (match.data) return <SelectionForm key={customerHitsKey(match.data)} match={match.data} pending={pending} slotProps={slotProps} onCancel={onCancel} onConfirm={onConfirm} />
-  if (match.isError) {
-    return (
-      <>
-        <div role="alert" className="text-sm text-destructive">
-          {t('bookingRequests.matchFailed')}
-        </div>
-        <DialogFooter className="gap-2">
-          <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
-            {t('bookingRequests.cancel')}
-          </Button>
-          <Button className="max-md:min-h-11" onClick={() => void match.refetch()}>
-            {t('bookingRequests.retry')}
-          </Button>
-        </DialogFooter>
-      </>
-    )
-  }
+  if (match.data) return <SelectionForm key={customerHitsKey(match.data)} match={match.data} pending={pending} slotProps={slotProps} onCancel={onCancel} onConfirm={onConfirm} onEdited={onEdited} />
+  if (match.isError) return <MatchError onCancel={onCancel} onRetry={() => void match.refetch()} />
   return <Skeleton className="h-32 w-full" aria-label={t('bookingRequests.matchLoading')} />
 }
 
@@ -270,6 +330,13 @@ function attachTarget(target: BookingRequestItem | undefined, ownAppointment: bo
   return ownAppointment ? null : (target?.openOrder ?? null)
 }
 
+/** AUT-3807: while the choices load, focus waits on the dialog instead of landing on a close button. */
+function focusDialogItself(event: Event) {
+  event.preventDefault()
+  const content = event.currentTarget as HTMLElement
+  content.focus()
+}
+
 export function BookingAcceptDialog({
   target,
   label,
@@ -280,6 +347,7 @@ export function BookingAcceptDialog({
   pending,
   ownerConflict,
   onUseVehicle,
+  onEdited,
   onCancel,
   onConfirm,
 }: {
@@ -293,6 +361,8 @@ export function BookingAcceptDialog({
   pending: boolean
   ownerConflict: OwnerConflictVehicle | null
   onUseVehicle: () => void
+  /** AUT-3807: a value or choice changed, so a stored retry no longer matches the screen. */
+  onEdited: () => void
   onCancel: () => void
   onConfirm: (payload: AcceptBookingRequestPayload) => void
 }) {
@@ -300,7 +370,11 @@ export function BookingAcceptDialog({
   const attachTo = attachTarget(target, reschedule || separate)
   return (
     <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto" aria-describedby="booking-accept-label">
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto"
+        aria-describedby="booking-accept-label"
+        onOpenAutoFocus={focusDialogItself}
+      >
         <DialogHeader>
           <DialogTitle>{t(dialogTitleKey(reschedule, attachTo))}</DialogTitle>
           <p id="booking-accept-label" className="text-sm font-medium">
@@ -308,9 +382,9 @@ export function BookingAcceptDialog({
           </p>
         </DialogHeader>
         {/* Keyed by request: the selection never carries over from another request. */}
-        {attachTo ? <AttachForm key={target?.id} order={attachTo} wishSlotStartAt={target?.slotStartAt ?? ''} requesterName={target?.customerName ?? ''} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
+        {target && attachTo ? <AttachForm key={target.id} order={attachTo} wishSlotStartAt={target.slotStartAt} requesterName={target.customerName} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
         {ownerConflict ? <OwnerConflictNotice vehicle={ownerConflict} pending={pending} onUse={onUseVehicle} /> : null}
-        {target && !attachTo ? <MatchLoader key={target.id} slotProps={{ request: target, reschedule, slot, onSlot }} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
+        {target && !attachTo ? <MatchLoader key={target.id} slotProps={{ request: target, reschedule, slot, onSlot }} pending={pending} onCancel={onCancel} onConfirm={onConfirm} onEdited={onEdited} /> : null}
       </DialogContent>
     </Dialog>
   )

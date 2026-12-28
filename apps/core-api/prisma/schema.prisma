@@ -541,6 +541,7 @@ model User {
   reversed_purchase_receipts PurchaseReceipt[] @relation("PurchaseReceiptReversedBy")
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
+  estimate_approvals_revoked WorkshopEstimateApproval[] @relation("WorkshopEstimateApprovalRevokedBy")
   workshopEstimateVersionsSent      WorkshopEstimateVersion[]    @relation("WorkshopEstimateVersionSentBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
   autosignConnectionsCreated        AutosignConnection[]           @relation("AutosignConnectionCreatedBy")
@@ -8252,9 +8253,9 @@ enum EstimateDeclineReason {
   ELSEWHERE
 }
 
-// Evidence for one decision on a sent estimate version (ADR-0025 §7). Append-only: the API never updates or
-// deletes a row. One decision per version, enforced by wea_tenant_version_uq. Expand-only: a new table, and no
-// existing row changes.
+// Evidence for one decision on a sent estimate version (ADR-0025 §7). The API never deletes a row and only ever
+// sets the revoked_* columns once (AUT-3892), so a changed decision stays visible. One decision that is not revoked
+// per version, enforced by the partial index wea_tenant_version_active_uq (migration only).
 model WorkshopEstimateApproval {
   id                               String                         @id @default(uuid())
   tenant_id                        String
@@ -8294,10 +8295,16 @@ model WorkshopEstimateApproval {
   signature_request                SignatureRequest?              @relation(fields: [tenant_id, signature_request_id], references: [tenant_id, id], onDelete: Restrict, map: "wea_signature_request_fkey")
   recorded_by_user_id              String?
   recorded_by_user                 User?                          @relation("WorkshopEstimateApprovalRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
+  /// AUT-3892 set together when staff withdraw the decision.
+  revoked_at                       DateTime?
+  revoked_by_user_id               String?
+  revoked_by_user                  User?                          @relation("WorkshopEstimateApprovalRevokedBy", fields: [revoked_by_user_id], references: [id], onDelete: SetNull)
+  revoke_reason                    String?                        @db.VarChar(500)
+  revoked_by_customer              Boolean                        @default(false)
   createdAt                        DateTime                       @default(now())
 
   @@unique([tenant_id, id], map: "wea_tenant_id_uq")
-  @@unique([tenant_id, workshop_estimate_version_id], map: "wea_tenant_version_uq")
+  @@index([tenant_id, workshop_estimate_version_id], map: "wea_tenant_version_idx")
   @@index([tenant_id])
   @@index([tenant_id, signature_request_id], map: "wea_signature_request_idx")
   @@map("workshop_estimate_approvals")
@@ -8368,6 +8375,7 @@ enum NotificationEventType {
   STOCK_TRANSFER_SHIPPED
   /// AUT-2078: the customer is told that the workshop appointment moved to another time.
   WORKSHOP_APPOINTMENT_RESCHEDULED
+  WORKSHOP_PICKUP_DELAYED
   /// AUT-2079: advisor confirms a scheduled workshop appointment to the customer.
   WORKSHOP_APPOINTMENT_CONFIRMATION
   /// AUT-3784: the customer of an online booking is told that the workshop cancelled the appointment.

@@ -223,6 +223,41 @@ describe('WorkshopEstimateList', () => {
     expect(document.querySelector('[data-action-id="estimate.open"]')).toBeNull()
   })
 
+  it('offers copy on every row and discard only on a draft (AUT-3893)', () => {
+    mockList([row({})])
+    renderList()
+    fireEvent.contextMenu(screen.getByText('W-123AB'))
+
+    expect(document.querySelector('[data-action-id="estimate.copy"]')).not.toBeNull()
+    const discard = document.querySelector('[data-action-id="estimate.discard"]')
+    expect(discard === null || discard.hasAttribute('data-disabled')).toBe(true)
+    cleanup()
+
+    mockList([row({ status: 'DRAFT', sent_at: null })])
+    renderList()
+    fireEvent.contextMenu(screen.getByText('W-123AB'))
+    fireEvent.click(document.querySelector('[data-action-id="estimate.discard"]')!)
+
+    expect(screen.getByRole('heading', { name: 'KV-2026-0001 verwerfen?' })).toBeInTheDocument()
+  })
+
+  it('opens the discard dialog from the command palette link (AUT-3893)', async () => {
+    mockList([row({ status: 'DRAFT' })])
+    renderList('/workshop/estimates?action=estimate.discard&version=ver-1&number=KV-2026-0001')
+
+    expect(await screen.findByRole('heading', { name: 'KV-2026-0001 verwerfen?' })).toBeInTheDocument()
+  })
+
+  it('offers neither copy nor discard to a role without estimate rights (AUT-3893)', () => {
+    authState.role = 'TECH'
+    mockList([row({ status: 'DRAFT' })])
+    renderList()
+    fireEvent.contextMenu(screen.getByText('W-123AB'))
+
+    expect(document.querySelector('[data-action-id="estimate.copy"]')).toBeNull()
+    expect(document.querySelector('[data-action-id="estimate.discard"]')).toBeNull()
+  })
+
   it('sends the chosen status, and SUPERSEDED once older versions are shown', () => {
     mockList([row({})])
     renderList()
