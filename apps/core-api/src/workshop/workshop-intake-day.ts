@@ -1,4 +1,4 @@
-import { WorkshopOrderStatus } from '@prisma/client';
+import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
 import { DOMAIN_EVENT_TYPES } from '../domain-event-store/domain-event.constants.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { IntakeDayOrderDto } from './dto/workshop-intake-day.dto.js';
@@ -43,9 +43,19 @@ async function appointmentAcceptances(
   );
 }
 
+function latestInRange(
+  { from, to }: PlannerRange,
+  times: (Date | null)[],
+): Date | undefined {
+  return times
+    .filter((time): time is Date => !!time && time >= from && time < to)
+    .sort((a, b) => b.getTime() - a.getTime())[0];
+}
+
 /**
  * AUT-3923: the orders accepted within the range, by the time of acceptance: an appointment when it left SCHEDULED
- * (whatever day it was booked for), any other order (walk-in) when it was created.
+ * (whatever day it was booked for), any other order (walk-in) when it was created. A car that comes back for a second
+ * visit (AUT-4621) counts again when its arrival was recorded. Internal stock preparation has no customer to accept.
  */
 export async function loadIntakeDay(
   prisma: PrismaService,
@@ -61,14 +71,23 @@ export async function loadIntakeDay(
     where: {
       tenant_id: tenantId,
       site_id: siteId,
+      purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
       status: { notIn: NOT_ACCEPTED },
-      OR: [{ id: { in: [...promoted.keys()] } }, { createdAt: inRange }],
+      OR: [
+        { id: { in: [...promoted.keys()] } },
+        { createdAt: inRange },
+        { visits: { some: { tenant_id: tenantId, returned_at: inRange } } },
+      ],
     },
     include: {
       customer: true,
       vehicle: true,
       check_in: { select: { status: true } },
       loaner_bookings: activeLoanerBookings(tenantId),
+      visits: {
+        where: { tenant_id: tenantId, returned_at: inRange },
+        select: { returned_at: true },
+      },
     },
   });
   // An order created today may have been accepted later than the range, so look without the time limit.
@@ -76,13 +95,13 @@ export async function loadIntakeDay(
     entity_id: { in: orders.map((order) => order.id) },
   });
   return orders
-    .map((order) => ({
-      order,
-      acceptedAt: acceptances.get(order.id) ?? order.createdAt,
-    }))
-    .filter(
-      ({ acceptedAt }) => acceptedAt >= range.from && acceptedAt < range.to,
-    )
+    .flatMap((order) => {
+      const acceptedAt = latestInRange(range, [
+        acceptances.get(order.id) ?? order.createdAt,
+        ...order.visits.map((visit) => visit.returned_at),
+      ]);
+      return acceptedAt ? [{ order, acceptedAt }] : [];
+    })
     .sort((a, b) => a.acceptedAt.getTime() - b.acceptedAt.getTime())
     .map(({ order, acceptedAt }) => ({
       orderId: order.id,

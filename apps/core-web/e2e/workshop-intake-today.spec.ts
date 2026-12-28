@@ -310,13 +310,40 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     await testInfo.attach('aut2836-intake-without-bay-accept-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN a walk-in was accepted THEN it is listed at once with concern, loaner car and a one-click check-in (AUT-3923)', async ({ page }, testInfo) => {
+  test('WHEN a walk-in is accepted THEN the day list shows it at once (AUT-3923)', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
+    const customer = { id: 'cus-3001', first_name: 'Lena', last_name: 'Laufkunde', block_level: 'NONE', address_street: 'Hauptstraße 1', address_zip: '1010', address_city: 'Wien', address_country: 'AT' }
+    const vehicle = { id: 'veh-3001', year: 2020, make: 'Skoda', model: 'Octavia', vin: 'TMBJJ7NE0L0003001', plate: 'W-3923L', customer }
     const walkIn = taken('3001', -HOUR / 2, 'Lena Laufkunde', 'W-3923L', { checkInOpen: true, loanerCar: true, reportedIssue: 'Bremsen quietschen' })
-    await open(page, [{ ...DAY[0], reportedIssue: 'Jahresservice', loanerCar: true }], { width: 375, height: 800 }, undefined, [], [...ACCEPTED, walkIn])
-    await expect(page.getByRole('heading', { name: /Heute angenommen \(2\)/ })).toBeVisible()
+    const accepted = [...ACCEPTED]
+    // Tall enough that the bottom navigation does not cover the rows.
+    await open(page, [{ ...DAY[0], reportedIssue: 'Jahresservice', loanerCar: true }], { width: 375, height: 1400 }, undefined, [], accepted)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => route.fulfill({ json: { data: { vehicles: [vehicle], customers: [] } } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-3001'), (route) => route.fulfill({ json: vehicle }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-3001/notices'), (route) => route.fulfill({ json: { data: [], open_count: 0 } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cus-3001'), (route) => route.fulfill({ json: { id: 'cus-3001', phone: null } }))
+    await mockEmptyLastOdometer(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } })
+      accepted.push(walkIn)
+      return route.fulfill({ status: 201, json: createMockWorkshopOrder({ id: '3001', order_number: 'WO-3001', status: 'INTAKE' }) })
+    })
+    await expect(page.getByRole('heading', { name: /Heute angenommen \(1\)/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /Anna Muster/ })).toContainText('Jahresservice')
     await expect(page.getByRole('button', { name: /Anna Muster/ })).toContainText('Ersatzwagen')
+
+    const search = page.getByPlaceholder('FIN, Kennzeichen, Kunde')
+    await search.fill('W-3923L')
+    await page.getByRole('button', { name: 'Annehmen', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Kilometerstand (km)', { exact: true }).fill('12000')
+    await dialog.getByLabel('Tankfüllung (%)', { exact: true }).fill('50')
+    // Stays on the intake page: the list has to refresh by itself.
+    await dialog.getByRole('button', { name: 'Später am Tablet', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await search.fill('')
+
+    await expect(page.getByRole('heading', { name: /Heute angenommen \(2\)/ })).toBeVisible()
     const row = page.getByRole('link', { name: /^\d{2}:\d{2} Lena Laufkunde/ })
     await expect(row).toContainText('Bremsen quietschen')
     await expect(row).toContainText('Ersatzwagen')

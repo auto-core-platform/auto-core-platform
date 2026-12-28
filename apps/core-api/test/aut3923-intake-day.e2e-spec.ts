@@ -139,7 +139,47 @@ describe('Intake day list (e2e, AUT-3923)', () => {
       scheduledEndAt: new Date(later.getTime() + HOUR).toISOString(),
     });
 
+    // Internal preparation of a stock car: nobody handed it over.
+    const stockOrder = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        order_number: `STOCK-${Date.now()}`,
+        purpose: 'STOCK_PREP',
+        status: 'INTAKE',
+        vehicle_id: await createVehicle('W-3923D'),
+      },
+    });
+    // Accepted days ago, taken along, and back today (second visit).
+    const returning = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        order_number: `BACK-${Date.now()}`,
+        status: 'IN_PROGRESS',
+        customer_id: customerId,
+        vehicle_id: await createVehicle('W-3923E'),
+        createdAt: new Date(Date.now() - 4 * 24 * HOUR),
+      },
+    });
+    await prisma.workshopOrderVisit.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        workshop_order_id: returning.id,
+        left_at: new Date(Date.now() - 2 * 24 * HOUR),
+        left_odometer: 100,
+        reason: 'PART_MISSING',
+        taken_by: 'Lena Laufkunde',
+        drivable: true,
+        confirmed_by_user_id: 'e2e-test-user',
+        returned_at: new Date(),
+      },
+    });
+
     const response = await intakeDay(token).expect(200);
+    expect(
+      response.body.orders.map((o: { orderId: string }) => o.orderId),
+    ).not.toContain(stockOrder.id);
     expect(response.body.orders).toEqual([
       expect.objectContaining({
         orderId: walkIn.body.id,
@@ -148,6 +188,7 @@ describe('Intake day list (e2e, AUT-3923)', () => {
         loanerCar: false,
       }),
       expect.objectContaining({ orderId: early.body.id, checkInOpen: true }),
+      expect.objectContaining({ orderId: returning.id }),
     ]);
 
     // An order created today but accepted outside the asked range does not count.
@@ -158,7 +199,7 @@ describe('Intake day list (e2e, AUT-3923)', () => {
     const moved = await intakeDay(token).expect(200);
     expect(
       moved.body.orders.map((o: { orderId: string }) => o.orderId),
-    ).toEqual([walkIn.body.id]);
+    ).toEqual([walkIn.body.id, returning.id]);
   });
 
   it('shows another tenant nothing', async () => {
