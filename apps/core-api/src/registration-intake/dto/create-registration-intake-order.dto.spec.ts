@@ -15,4 +15,19 @@ describe('CreateRegistrationIntakeOrderDto (AUT-4624)', () => {
       }),
     ).resolves.toMatchObject(body);
   });
+
+  it('WHEN the due §57a is ticked on the registration tab THEN the request is accepted (AUT-3922)', async () => {
+    const body = {
+      odometer: 12000,
+      fuelLevel: 40,
+      createPickerlTask: true,
+      pickerlWithIntake: true,
+    };
+    await expect(
+      createGlobalValidationPipe().transform(body, {
+        type: 'body',
+        metatype: CreateRegistrationIntakeOrderDto,
+      }),
+    ).resolves.toMatchObject(body);
+  });
 });

@@ -31229,6 +31229,10 @@ export interface components {
             intakeId?: string;
         };
         CreateRegistrationIntakeOrderDto: {
+            /** @description Adds the §57a Begutachtung task and the tenant preparation checklist. */
+            createPickerlTask?: boolean;
+            /** @description With createPickerlTask: the car is here (intake). Km and fuel stay required, no existing order is returned instead, and no task is added when an open order of the vehicle already has §57a. */
+            pickerlWithIntake?: boolean;
             /**
              * Format: uuid
              * @description Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to.

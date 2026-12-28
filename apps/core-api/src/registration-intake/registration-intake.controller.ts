@@ -18,6 +18,7 @@ import {
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
 import { RegistrationIntakeService } from './registration-intake.service.js';
 import { RegistrationIntakeUploadInterceptor } from './registration-intake-upload.interceptor.js';
 import {
@@ -84,6 +85,7 @@ export class RegistrationIntakeController {
 
   @Post(':id/order')
   @HttpCode(200)
+  @RequireCapability('pickerl57a', { bodyFlag: 'createPickerlTask' })
   order(
     @Param('id') id: string,
     @Body() dto: CreateRegistrationIntakeOrderDto,
