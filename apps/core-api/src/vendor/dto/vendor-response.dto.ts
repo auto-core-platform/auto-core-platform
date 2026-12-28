@@ -18,6 +18,17 @@ export class VendorContactResponseDto {
   email?: string | null;
 }
 
+export class VendorSearchMatchDto {
+  @ApiProperty({
+    enum: ['contact', 'phone', 'ownCustomerNumber', 'vatId', 'address', 'iban'],
+  })
+  field!:
+    'contact' | 'phone' | 'ownCustomerNumber' | 'vatId' | 'address' | 'iban';
+
+  @ApiProperty()
+  value!: string;
+}
+
 export class VendorResponseDto {
   @ApiProperty()
   id!: string;
@@ -106,6 +117,15 @@ export class VendorResponseDto {
       'Orders, bills, vehicle purchases and article mappings that block deleting the vendor',
   })
   linked_records_count?: number;
+
+  @ApiProperty({
+    type: VendorSearchMatchDto,
+    nullable: true,
+    required: false,
+    description:
+      'List search only: why the row matches when the name does not explain it',
+  })
+  search_match?: VendorSearchMatchDto | null;
 
   @ApiProperty({ type: [BrandResponseDto], required: false })
   supportedBrands?: BrandResponseDto[];

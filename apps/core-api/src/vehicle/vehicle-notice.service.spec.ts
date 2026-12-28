@@ -363,9 +363,16 @@ describe('VehicleNoticeService', () => {
     it('adds the newest open order of the active site per vehicle', async () => {
       const { service, prisma } = buildService();
       prisma.vehicleNotice.findMany.mockResolvedValue([
-        { ...noticeRow(), vehicle: { id: vehicleId, make: 'Skoda' } },
         {
-          ...noticeRow({ id: 'notice-2', vehicle_id: 'vehicle-2' }),
+          ...noticeRow({ follow_up_entries: [] }),
+          vehicle: { id: vehicleId, make: 'Skoda' },
+        },
+        {
+          ...noticeRow({
+            id: 'notice-2',
+            vehicle_id: 'vehicle-2',
+            follow_up_entries: [],
+          }),
           vehicle: { id: 'vehicle-2', make: 'Audi' },
         },
       ]);
@@ -405,7 +412,10 @@ describe('VehicleNoticeService', () => {
     it('skips the order lookup without an active site', async () => {
       const { service, prisma } = buildService();
       prisma.vehicleNotice.findMany.mockResolvedValue([
-        { ...noticeRow(), vehicle: { id: vehicleId } },
+        {
+          ...noticeRow({ follow_up_entries: [] }),
+          vehicle: { id: vehicleId },
+        },
       ]);
       prisma.vehicleNotice.count.mockResolvedValue(1);
 

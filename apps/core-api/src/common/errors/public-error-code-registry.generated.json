@@ -7448,6 +7448,14 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_NOTICE_FOLLOW_UP_MIXED_VEHICLES": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOTICE_FOLLOW_UP_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_NOTICE_NOT_EDITABLE": {
       "public": true,
       "params": []
@@ -8247,6 +8255,22 @@
       "params": []
     },
     "VEHICLE_STOCK_VENDOR_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TEST_DRIVE_LICENCE_UNCHECKED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TEST_DRIVE_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TEST_DRIVE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TEST_DRIVE_PERIOD_INVALID": {
       "public": true,
       "params": []
     },

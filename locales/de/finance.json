@@ -1446,7 +1446,23 @@
         "without": "Ohne Skonto zahlen",
         "with": "Mit Skonto zahlen"
       },
-      "cancelDate": "Stornodatum"
+      "cancelDate": "Stornodatum",
+      "payee": {
+        "title": "Überweisungsdaten",
+        "recipient": "Empfänger",
+        "iban": "IBAN",
+        "reference": "Verwendungszweck",
+        "copy": "{{field}} kopieren",
+        "copied": "{{field}} kopiert",
+        "copyFailed": "Kopieren nicht möglich",
+        "loading": "Bankdaten werden geladen …",
+        "loadFailed": "Bankdaten nicht geladen",
+        "historyFailed": "IBAN-Änderungen nicht prüfbar",
+        "noIban": "Keine IBAN hinterlegt",
+        "openVendor": "Zur Lieferantenakte",
+        "ibanChanged": "IBAN geändert am {{date}} von {{actor}} – telefonisch bestätigt?",
+        "ibanAdded": "IBAN hinterlegt am {{date}} von {{actor}} – telefonisch bestätigt?"
+      }
     },
     "taxCode": {
       "DOMESTIC": "Inland",
@@ -1611,6 +1627,14 @@
       "deleted": "Lieferant gelöscht",
       "deleteFailed": "Lieferant konnte nicht gelöscht werden",
       "showInactive": "Inaktive anzeigen",
+      "match": {
+        "contact": "Ansprechpartner",
+        "phone": "Telefon",
+        "ownCustomerNumber": "Unsere Kundennr.",
+        "vatId": "UID",
+        "address": "Adresse",
+        "iban": "IBAN"
+      },
       "statusInactive": "Inaktiv",
       "deactivateInstead": "Stattdessen deaktivieren",
       "deactivated": "Lieferant deaktiviert",
@@ -1622,6 +1646,13 @@
       "notFound": "Lieferant nicht gefunden (evtl. gelöscht).",
       "backToList": "Zur Lieferantenliste",
       "backAria": "Zurück zu Lieferanten",
+      "unsaved": {
+        "title": "Ungespeicherte Änderungen",
+        "save": "Speichern",
+        "discard": "Verwerfen",
+        "back": "Zurück",
+        "badge": "Nicht gespeichert"
+      },
       "header": {
         "account": "Kreditorennr. {{number}}",
         "noBrands": "Keine Marken zugeordnet (alle bestellbar)"

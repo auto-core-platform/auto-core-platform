@@ -381,6 +381,11 @@ export function canManageVehicleParties(access: Access | null | undefined): bool
   return can(access, 'vehicle.party.manage')
 }
 
+/** Who may record the contact result of a recall or campaign (AUT-3676). */
+export function canManageVehicleNotices(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.notice.manage')
+}
+
 /** Who may enter a recall or campaign by hand. */
 export function canCreateVehicleCampaign(access: Access | null | undefined): boolean {
   return can(access, 'vehicle.campaign.create')

@@ -29025,6 +29025,138 @@
         ]
       }
     },
+    "/api/vehicle-stock/test-drives/{id}": {
+      "get": {
+        "operationId": "VehicleTestDriveController_protocol",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleTestDriveProtocolDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Data of one test drive protocol",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/test-drives": {
+      "get": {
+        "operationId": "VehicleTestDriveController_list",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleTestDriveListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Test drives of a stock vehicle",
+        "tags": [
+          "vehicle-stock"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleTestDriveController_create",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleTestDriveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleTestDriveDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record a test drive",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/test-drives/driver-records": {
+      "get": {
+        "operationId": "VehicleTestDriveController_driverRecords",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleTestDriveDriverRecordListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Retained drivers of erased customers",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
       "post": {
         "operationId": "Autoscout24DmsPushController_push",
@@ -29300,7 +29432,8 @@
               "type": "string",
               "enum": [
                 "GEWAEHRLEISTUNG_SALE",
-                "ESTIMATE_VERSION"
+                "ESTIMATE_VERSION",
+                "VEHICLE_NOTICE"
               ]
             }
           }
@@ -29341,6 +29474,67 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
+        ]
+      }
+    },
+    "/api/follow-ups/vehicle-notices/{noticeId}": {
+      "get": {
+        "operationId": "FollowUpController_vehicleNoticeHistory",
+        "parameters": [
+          {
+            "name": "noticeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
+        ]
+      }
+    },
+    "/api/follow-ups/vehicle-notices": {
+      "post": {
+        "operationId": "FollowUpController_recordForVehicleNotices",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordVehicleNoticeFollowUpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpHistoryResponseDto"
                 }
               }
             }
@@ -35512,6 +35706,15 @@
             "description": "Exact campaign code of one action (summary row click).",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "contact",
+            "required": false,
+            "in": "query",
+            "description": "NOT_CONTACTED = no follow-up entry yet, RESUBMISSION_DUE = latest entry in progress with a resubmission day of today or earlier (Europe/Vienna).",
+            "schema": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeContactFilter"
             }
           },
           {
@@ -56089,6 +56292,29 @@
           "OTHER"
         ]
       },
+      "VendorSearchMatchDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "phone",
+              "ownCustomerNumber",
+              "vatId",
+              "address",
+              "iban"
+            ]
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "value"
+        ]
+      },
       "BrandResponseDto": {
         "type": "object",
         "properties": {
@@ -56223,6 +56449,16 @@
           "linked_records_count": {
             "type": "number",
             "description": "Orders, bills, vehicle purchases and article mappings that block deleting the vendor"
+          },
+          "search_match": {
+            "nullable": true,
+            "description": "List search only: why the row matches when the name does not explain it",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorSearchMatchDto"
+              }
+            ]
           },
           "supportedBrands": {
             "type": "array",
@@ -95611,6 +95847,338 @@
           "lines"
         ]
       },
+      "VehicleTestDriveOperatorDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "addressStreet",
+          "addressZip",
+          "addressCity",
+          "phone",
+          "email"
+        ]
+      },
+      "VehicleTestDriveProtocolDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "mileageOut": {
+            "type": "number",
+            "nullable": true
+          },
+          "knownDamages": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverCompanyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceChecked": {
+            "type": "boolean"
+          },
+          "licenceCheckedName": {
+            "type": "string",
+            "nullable": true
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "operator": {
+            "$ref": "#/components/schemas/VehicleTestDriveOperatorDto"
+          }
+        },
+        "required": [
+          "id",
+          "vehicleId",
+          "startsAt",
+          "endsAt",
+          "plate",
+          "mileageOut",
+          "knownDamages",
+          "driverName",
+          "driverCompanyName",
+          "driverAddress",
+          "driverPhone",
+          "licenceChecked",
+          "licenceCheckedName",
+          "make",
+          "model",
+          "vin",
+          "operator"
+        ]
+      },
+      "VehicleTestDriveDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "mileageOut": {
+            "type": "number",
+            "nullable": true
+          },
+          "knownDamages": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverCompanyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceChecked": {
+            "type": "boolean"
+          },
+          "licenceCheckedName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "vehicleId",
+          "startsAt",
+          "endsAt",
+          "plate",
+          "mileageOut",
+          "knownDamages",
+          "driverName",
+          "driverCompanyName",
+          "driverAddress",
+          "driverPhone",
+          "licenceChecked",
+          "licenceCheckedName"
+        ]
+      },
+      "VehicleTestDriveListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleTestDriveDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "VehicleTestDriveDriverRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "mileageOut": {
+            "type": "number",
+            "nullable": true
+          },
+          "knownDamages": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverCompanyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceChecked": {
+            "type": "boolean"
+          },
+          "licenceCheckedName": {
+            "type": "string",
+            "nullable": true
+          },
+          "retainUntil": {
+            "format": "date-time",
+            "type": "string",
+            "description": "The driver data is removed after this moment"
+          }
+        },
+        "required": [
+          "id",
+          "vehicleId",
+          "startsAt",
+          "endsAt",
+          "plate",
+          "mileageOut",
+          "knownDamages",
+          "driverName",
+          "driverCompanyName",
+          "driverAddress",
+          "driverPhone",
+          "licenceChecked",
+          "licenceCheckedName",
+          "retainUntil"
+        ]
+      },
+      "VehicleTestDriveDriverRecordListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleTestDriveDriverRecordDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateVehicleTestDriveDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "driverName": {
+            "type": "string",
+            "description": "The person at the wheel"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Planned return"
+          },
+          "plate": {
+            "type": "string",
+            "description": "Plate on the car, e.g. the dealer test plate"
+          },
+          "licenceChecked": {
+            "type": "boolean",
+            "description": "The driving licence was shown"
+          },
+          "knownDamages": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customerId",
+          "driverName",
+          "startsAt",
+          "endsAt",
+          "plate",
+          "licenceChecked"
+        ]
+      },
       "Autoscout24DmsPushActionDto": {
         "type": "string",
         "enum": [
@@ -95899,7 +96467,8 @@
             "type": "string",
             "enum": [
               "GEWAEHRLEISTUNG_SALE",
-              "ESTIMATE_VERSION"
+              "ESTIMATE_VERSION",
+              "VEHICLE_NOTICE"
             ]
           },
           "subject_id": {
@@ -95931,6 +96500,44 @@
           "subject_type",
           "subject_id",
           "outcome"
+        ]
+      },
+      "RecordVehicleNoticeFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "follow_up_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead."
+          },
+          "notice_ids": {
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "Open campaigns or recalls of the same vehicle.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "outcome",
+          "notice_ids"
         ]
       },
       "OpenLoanerFeeDto": {
@@ -104283,6 +104890,13 @@
           "DISMISSED"
         ]
       },
+      "OpenVehicleNoticeContactFilter": {
+        "type": "string",
+        "enum": [
+          "NOT_CONTACTED",
+          "RESUBMISSION_DUE"
+        ]
+      },
       "VehicleNoticeStatus": {
         "type": "string",
         "enum": [
@@ -104514,6 +105128,16 @@
                 "$ref": "#/components/schemas/OpenVehicleNoticeOrderDto"
               }
             ]
+          },
+          "follow_up": {
+            "nullable": true,
+            "description": "Latest follow-up entry of this case; null without contact.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+              }
+            ]
           }
         },
         "required": [
@@ -104536,7 +105160,8 @@
           "updatedAt",
           "vehicle",
           "customer",
-          "open_order"
+          "open_order",
+          "follow_up"
         ]
       },
       "OpenVehicleNoticeActionDto": {
@@ -122921,6 +123546,11 @@
           "lastName": {
             "type": "string"
           },
+          "companyName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Company name of a business customer."
+          },
           "email": {
             "type": "string",
             "nullable": true
@@ -122937,6 +123567,7 @@
           "id",
           "firstName",
           "lastName",
+          "companyName",
           "email",
           "phone",
           "blockLevel"

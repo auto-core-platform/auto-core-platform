@@ -199,7 +199,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
   }
 
   // AUT-659 scenario 5: the vehicle stock detail (token and PageHeader migration) keeps the phone layout.
-  test('WHEN the vehicle stock detail opens at 375px THEN there is no horizontal scroll and targets are at least 44px', async ({ page }) => {
+  test('WHEN the vehicle stock detail opens at 375px THEN there is no horizontal scroll and targets are at least 44px', async ({ page }, testInfo) => {
     const stock = createMockVehicleStockRow({ id: 'stock-phone-1' })
     await mockJson(page, `/api/vehicle-stock/${stock.id}`, {
       ...stock,
@@ -214,6 +214,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       sales: [],
       workshop_orders: [],
     })
+    await mockJson(page, `/api/vehicle-stock/${stock.id}/test-drives`, { data: [] })
     await page.setViewportSize({ width: 375, height: 844 })
     await page.goto(`/vehicle-stock/${stock.id}`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -224,6 +225,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       expect(box.height, name).toBeGreaterThanOrEqual(44)
     }
     await expectNoPageScroll(page)
+    await testInfo.attach('vehicle-stock-detail-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   // AUT-1065: WHEN the vehicle work-order tab renders at 375px THEN every status badge shows its full label.

@@ -39,6 +39,7 @@ type VendorRow = {
   supportedBrands: []
   createdAt: string
   updatedAt: string
+  search_match?: { field: 'contact'; value: string }
 }
 
 let vendors: VendorRow[]
@@ -109,6 +110,24 @@ beforeEach(() => {
       return http(200, { data: [], meta: { total: 0, page: 1, limit: 10, totalPages: 1 } })
     }
     return http(200, [])
+  })
+})
+
+describe('VendorList search reason (AUT-3706)', () => {
+  it('shows under the name why a row matches', async () => {
+    vendors = [{
+      id: 'vendor-1',
+      name: 'Nordteile',
+      email: 'nord@example.test',
+      account_number: 'K-88',
+      supportedBrands: [],
+      createdAt: '2026-11-08T00:00:00.000Z',
+      updatedAt: '2026-11-08T00:00:00.000Z',
+      search_match: { field: 'contact', value: 'Petra Huber' },
+    }]
+    renderList()
+
+    expect(await screen.findByText(`${copy.list.match.contact} Petra Huber`)).toBeInTheDocument()
   })
 })
 

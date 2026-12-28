@@ -14,6 +14,7 @@ export const UNDO_BLOCKED_REASONS = {
   DOWNSTREAM_VEHICLE_ORDER: 'DOWNSTREAM_VEHICLE_ORDER',
   DOWNSTREAM_VEHICLE_PURCHASE: 'DOWNSTREAM_VEHICLE_PURCHASE',
   DOWNSTREAM_LOANER_BOOKING: 'DOWNSTREAM_LOANER_BOOKING',
+  DOWNSTREAM_TEST_DRIVE: 'DOWNSTREAM_TEST_DRIVE',
   DOWNSTREAM_CUSTOMER_CONSENT: 'DOWNSTREAM_CUSTOMER_CONSENT',
   DOWNSTREAM_CUSTOMER_CONTACT_POINT: 'DOWNSTREAM_CUSTOMER_CONTACT_POINT',
   DOWNSTREAM_CUSTOMER_VEHICLE: 'DOWNSTREAM_CUSTOMER_VEHICLE',
@@ -64,6 +65,7 @@ export type UndoGuardPrismaClient = Pick<
   | 'vehicleOrder'
   | 'vehicleOrderCustomerChange'
   | 'vehicleSaleFinancing'
+  | 'vehicleTestDrive'
   | 'vehiclePurchase'
   | 'loanerBooking'
   | 'vehicleLedgerEntry'
@@ -88,6 +90,7 @@ export type UndoGuardPrismaClient = Pick<
   | 'vehicleValuationSnapshot'
   | 'tyreMeasurement'
   | 'vehicleInspectionRecord'
+  | 'followUpEntry'
 >;
 
 export interface UndoEntityRecord {

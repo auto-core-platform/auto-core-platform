@@ -203,6 +203,18 @@
     "public": true,
     "note": "AUT-2261: notice, notice-task and labor package gates."
   },
+  "VEHICLE_NOTICE_FOLLOW_UP_MIXED_VEHICLES": {
+    "en": "One follow-up covers the actions of one vehicle only.",
+    "de": "Ein Nachfassen gilt nur für Aktionen eines Fahrzeugs.",
+    "public": true,
+    "note": "AUT-3676: contact follow-up of campaigns and recalls."
+  },
+  "VEHICLE_NOTICE_FOLLOW_UP_NOT_FOUND": {
+    "en": "Campaign or recall not found.",
+    "de": "Kampagne oder Rückruf wurde nicht gefunden.",
+    "public": true,
+    "note": "AUT-3676: contact follow-up of campaigns and recalls."
+  },
   "VEHICLE_NOTICE_NOT_EDITABLE": {
     "en": "Only open remarks and warnings can be edited.",
     "de": "Nur offene Anmerkungen und Warnungen können bearbeitet werden.",
