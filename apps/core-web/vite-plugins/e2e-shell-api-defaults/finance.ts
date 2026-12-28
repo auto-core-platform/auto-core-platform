@@ -12,9 +12,6 @@ export const financeDefaults: Readonly<Record<string, unknown>> = {
 
   '/api/finance/dashboard-revenue': { siteCount: 1, current: NO_REVENUE, previous: NO_REVENUE },
 
-  // AUT-3911: the intake dialog, opened from many pages, asks whether invoicing is split: it is not.
-  '/api/finance/settings': { split_invoicing_enabled: false },
-
   // The same hint as `overdue-flags` for one picked customer (order dialog, planner, sales order).
   '/api/finance/legacy-open-items/customers/:id/overdue-flag': { customer_id: '', has_overdue: false, as_of: null },
 
@@ -28,6 +25,9 @@ export const financeDefaults: Readonly<Record<string, unknown>> = {
     referenceDate: '2026-01-01', totalOutstanding: '0.00', totalOverdue: '0.00', invoiceCount: 0,
     nonEurInvoiceCount: 0, totalCustomerCredit: '0.00', creditInvoiceCount: 0, buckets: [],
   },
+
+  // AUT-3911: the intake dialog, opened from many pages, asks whether invoicing is split: it is not.
+  '/api/finance/settings': { split_invoicing_enabled: false },
 
   // AUT-2925: an open invoice offers the customer's credit without an invoice; there is none.
   '/api/invoices/:id/customer-advances': { items: [] },

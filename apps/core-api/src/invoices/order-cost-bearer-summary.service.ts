@@ -25,11 +25,11 @@ type PlannedGroup = Pick<
   'costBearer' | 'payerMissing'
 > &
   Partial<Pick<Preview['groups'][number], 'payerCustomerId'>> & {
-  totals: Pick<
-    Preview['groups'][number]['totals'],
-    'totalNet' | 'totalTax' | 'totalGross'
-  >;
-};
+    totals: Pick<
+      Preview['groups'][number]['totals'],
+      'totalNet' | 'totalTax' | 'totalGross'
+    >;
+  };
 
 const BEARER_ORDER: CostBearer[] = [
   CostBearer.CUSTOMER,
