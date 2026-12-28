@@ -26,7 +26,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { generateInvoiceNumber } from '../sales/helpers/invoice-number.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { settleSalePartPayments } from '../vehicle-stock/vehicle-sale-deposit-settlement.js';
-import { requestedGross, splitByRate } from './down-payment-amount.js';
+import {
+  requestedGross,
+  splitByRate,
+  splitRest,
+  type DownPaymentPart,
+} from './down-payment-amount.js';
 import {
   loadDownPaymentOrder,
   type DownPaymentOrder,
@@ -70,7 +75,7 @@ function downPaymentGross(
   order: DownPaymentOrder,
   dto: CreateDownPaymentDto,
   alreadyAsked: Prisma.Decimal,
-): { gross: Prisma.Decimal; fromDeposit: boolean } {
+): { gross: Prisma.Decimal; fromDeposit: boolean; completes: boolean } {
   const total = sum(order.rates.map((part) => part.gross));
   const asked = requestedGross(dto, total);
   const gross = asked ?? order.deposit?.amount ?? null;
@@ -87,7 +92,34 @@ function downPaymentGross(
         'The down payments would be higher than the order. Add the order lines first or lower the amount.',
     });
   }
-  return { gross, fromDeposit: asked === null };
+  return {
+    gross,
+    fromDeposit: asked === null,
+    completes: alreadyAsked.add(gross).eq(total),
+  };
+}
+
+type AskedLine = {
+  tax_rate: Prisma.Decimal;
+  unit_price: Prisma.Decimal;
+  gross_unit_price: Prisma.Decimal | null;
+};
+
+/** What a down payment invoice already asked for, per line. */
+const askedPart = (line: AskedLine): DownPaymentPart => ({
+  rate: line.tax_rate,
+  gross: line.gross_unit_price ?? line.unit_price,
+  net: line.unit_price,
+});
+
+/** The one that completes the order takes what is left; `taken` names the earlier parts for it. */
+function partsOf(
+  order: DownPaymentOrder,
+  gross: Prisma.Decimal,
+  taken: DownPaymentPart[] | null,
+): DownPaymentPart[] {
+  const rest = taken && splitRest(order.rates, taken);
+  return rest ?? splitByRate(gross, order.rates);
 }
 
 /** The margin VAT contained in this part of the sale price (AT: 4,800 sold, 3,600 bought, 2,400 down: 100). */
@@ -106,11 +138,11 @@ function marginShare(order: DownPaymentOrder, gross: Prisma.Decimal) {
 function invoiceLines(
   tenantId: string,
   order: DownPaymentOrder,
-  gross: Prisma.Decimal,
+  parts: DownPaymentPart[],
   description: string,
 ) {
   const margin = order.taxMode === InvoiceTaxMode.MARGIN_SCHEME;
-  return splitByRate(gross, order.rates).map((part, position) => ({
+  return parts.map((part, position) => ({
     tenant_id: tenantId,
     description,
     quantity: new Prisma.Decimal(1),
@@ -209,9 +241,22 @@ export class DownPaymentsService {
       const order = await loadDownPaymentOrder(tx, tenantId, source, siteId);
       const open = await tx.invoiceDownPayment.findMany({
         where: openDownPaymentWhere(tenantId, source),
-        include: { invoice: { select: { total_gross: true } } },
+        include: {
+          invoice: {
+            select: {
+              total_gross: true,
+              items: {
+                select: {
+                  tax_rate: true,
+                  unit_price: true,
+                  gross_unit_price: true,
+                },
+              },
+            },
+          },
+        },
       });
-      const { gross, fromDeposit } = downPaymentGross(
+      const { gross, fromDeposit, completes } = downPaymentGross(
         order,
         dto,
         sum(open.map((row) => row.invoice.total_gross)),
@@ -235,7 +280,15 @@ export class DownPaymentsService {
         'invoice.downPaymentLine',
         { reference: order.reference },
       );
-      const lines = invoiceLines(tenantId, order, gross, description);
+      const taken = completes
+        ? open.flatMap((row) => row.invoice.items.map(askedPart))
+        : null;
+      const lines = invoiceLines(
+        tenantId,
+        order,
+        partsOf(order, gross, taken),
+        description,
+      );
       const margin = marginShare(order, gross);
       // A margin invoice shows no VAT, but its row carries the margin VAT like every margin sale.
       const tax = margin

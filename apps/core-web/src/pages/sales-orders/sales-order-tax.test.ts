@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { allowedRatesFor, summarizeTax } from './sales-order-tax'
 
 describe('summarizeTax', () => {
+  it('shows the invoice total the 100 % down payment takes, to the cent (AUT-4724)', () => {
+    const nets = [135.88, 200.11, 1676.4, 151.26, 73.5, 6.5]
+    expect(summarizeTax(nets.map((net) => ({ net, rate: 19 })))).toMatchObject({ net: 2243.65, tax: 426.29, gross: 2669.94 })
+  })
+
   it('turns net 99,00 at 20 % into gross 118,80 like the invoice draft', () => {
     const summary = summarizeTax([
       { net: 36, rate: 20 },

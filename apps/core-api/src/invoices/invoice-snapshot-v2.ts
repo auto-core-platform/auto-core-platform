@@ -412,6 +412,41 @@ export type StandardInvoiceTotals = {
   roundingAmount: Prisma.Decimal;
 };
 
+/**
+ * The rounding row of an invoice. With down payment deductions it is what keeps the total at the invoice's own
+ * total less the money already asked for, down to 0.00 (AUT-4724).
+ */
+function computeInvoiceRounding(
+  lines: readonly InvoiceBilledLineInput[],
+  netForLine: (id: string) => Prisma.Decimal | undefined,
+): Prisma.Decimal {
+  const deductions = lines.filter((line) => line.discountExempt);
+  if (deductions.length === 0) {
+    return computeGrossPriceRounding(lines, netForLine);
+  }
+  const billed = lines.filter((line) => !line.discountExempt);
+  const grossOf = (subset: readonly InvoiceBilledLineInput[]) =>
+    buildTaxBreakdown(
+      subset.map((line) => ({
+        taxRate: line.taxRate,
+        net: (netForLine(line.id) ?? new Prisma.Decimal(0)).toDecimalPlaces(
+          2,
+          Prisma.Decimal.ROUND_HALF_UP,
+        ),
+        coreTax: coreTax(line.coreValueNet, line.taxRate),
+      })),
+    ).reduce((sum, bucket) => sum.add(bucket.gross), new Prisma.Decimal(0));
+  const asked = deductions.reduce(
+    (sum, line) =>
+      sum.sub(line.quantity.mul(line.grossUnitPrice ?? line.unitPrice)),
+    new Prisma.Decimal(0),
+  );
+  return grossOf(billed)
+    .add(computeGrossPriceRounding(billed, netForLine))
+    .sub(asked)
+    .sub(grossOf(lines));
+}
+
 function computeGrossPriceRounding(
   lines: readonly InvoiceBilledLineInput[],
   netForLine: (id: string) => Prisma.Decimal | undefined,
@@ -564,7 +599,7 @@ export function computeStandardInvoiceTotals(
     totalNet = totalNet.add(toMoney(bucket.net));
     totalTax = totalTax.add(toMoney(bucket.tax));
   }
-  const roundingAmount = computeGrossPriceRounding(
+  const roundingAmount = computeInvoiceRounding(
     lines,
     (id) => amounts.get(id)?.net,
   );
@@ -802,7 +837,7 @@ function buildSnapshotAmounts(
     (sum, bucket) => sum.add(toMoney(bucket.tax)),
     new Prisma.Decimal(0),
   );
-  const roundingAmount = computeGrossPriceRounding(lineAllocations, (id) =>
+  const roundingAmount = computeInvoiceRounding(lineAllocations, (id) =>
     netByLine.get(id),
   );
   return {
@@ -932,11 +967,12 @@ export function buildInvoiceSnapshotV2(
   }
   const committedAt = input.committedAt ?? new Date();
   const deductions = new Set(input.downPayments?.map((part) => part.line_id));
+  const discountable = lineAllocations.map((line) => ({
+    ...line,
+    discountExempt: deductions.has(line.id),
+  }));
   const netByLine = allocateGlobalDiscount(
-    lineAllocations.map((line) => ({
-      ...line,
-      discountExempt: deductions.has(line.id),
-    })),
+    discountable,
     invoice.global_discount_type,
     invoice.global_discount_value,
   );
@@ -1030,7 +1066,7 @@ export function buildInvoiceSnapshotV2(
       ),
     },
     items: snapshotItems,
-    ...buildSnapshotAmounts(invoice, snapshotItems, lineAllocations, netByLine),
+    ...buildSnapshotAmounts(invoice, snapshotItems, discountable, netByLine),
     ...buildTaxTreatmentSnapshot(margin, input.taxCase),
     ...buildInKindOffsetSnapshot(input.inKindOffset),
     ...buildDepositPaidSnapshot(input.depositPaid),

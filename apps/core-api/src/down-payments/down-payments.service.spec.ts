@@ -49,8 +49,12 @@ describe('DownPaymentsService.create (AUT-3338)', () => {
             customer: { id: 'c-1', type: 'COMPANY', address_country: 'DE' },
             items: [
               {
-                total: new Prisma.Decimal(1000),
+                id: 'item-1',
+                quantity: new Prisma.Decimal(1),
+                unit_price: new Prisma.Decimal(1000),
                 tax_rate: new Prisma.Decimal(19),
+                line_discount_type: null,
+                line_discount_value: null,
               },
             ],
           }),

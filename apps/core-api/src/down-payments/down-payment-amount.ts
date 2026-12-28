@@ -1,6 +1,15 @@
 import { Prisma } from '@prisma/client';
+import {
+  computeStandardInvoiceTotals,
+  type InvoiceBilledLineInput,
+} from '../invoices/invoice-snapshot-v2.js';
 
-export type RateGross = { rate: Prisma.Decimal; gross: Prisma.Decimal };
+/** What the order has at one VAT rate. `net` is the invoice's net; a vehicle sale names none. */
+export type RateGross = {
+  rate: Prisma.Decimal;
+  gross: Prisma.Decimal;
+  net?: Prisma.Decimal;
+};
 
 export type DownPaymentPart = {
   rate: Prisma.Decimal;
@@ -54,15 +63,46 @@ export function splitByRate(
     .filter((part) => part.gross.gt(0));
 }
 
-/** Gross sum per VAT rate, lowest rate first. */
-export function grossByRate(
-  lines: readonly { rate: Prisma.Decimal; gross: Prisma.Decimal }[],
+/**
+ * AUT-4724: what the earlier down payments leave of each rate, for the one that completes the order. Splitting it
+ * in proportion again could miss the invoice by a cent. Null when the order changed so much that no such rest
+ * exists.
+ */
+export function splitRest(
+  order: readonly RateGross[],
+  taken: readonly DownPaymentPart[],
+): DownPaymentPart[] | null {
+  const rest = order.map(({ rate, gross, net }) => {
+    const earlier = taken.filter((part) => part.rate.eq(rate));
+    return {
+      rate,
+      gross: earlier.reduce((left, part) => left.sub(part.gross), gross),
+      net: net && earlier.reduce((left, part) => left.sub(part.net), net),
+    };
+  });
+  const fits = (part: (typeof rest)[number]): part is DownPaymentPart =>
+    part.net !== undefined && part.net.gte(0) && part.gross.gte(part.net);
+  const rated = taken.every((part) =>
+    order.some(({ rate }) => rate.eq(part.rate)),
+  );
+  return rated && rest.every(fits)
+    ? rest.filter((part) => part.gross.gt(0))
+    : null;
+}
+
+/** AUT-4724: net and gross per VAT rate as the invoice of these lines gets them, lowest rate first. */
+export function totalsByRate(
+  lines: readonly InvoiceBilledLineInput[],
 ): RateGross[] {
-  const byRate = new Map<string, RateGross>();
-  for (const line of lines) {
-    const key = line.rate.toFixed(2);
-    const gross = cents(line.gross).add(byRate.get(key)?.gross ?? 0);
-    byRate.set(key, { rate: line.rate, gross });
-  }
-  return [...byRate.values()].sort((a, b) => a.rate.comparedTo(b.rate));
+  const rates = new Map(
+    lines.map((line) => [line.taxRate.toFixed(2), line.taxRate]),
+  );
+  return [...rates.values()]
+    .sort((a, b) => a.comparedTo(b))
+    .map((rate) => {
+      const totals = computeStandardInvoiceTotals(
+        lines.filter((line) => line.taxRate.eq(rate)),
+      );
+      return { rate, gross: totals.totalGross, net: totals.totalNet };
+    });
 }

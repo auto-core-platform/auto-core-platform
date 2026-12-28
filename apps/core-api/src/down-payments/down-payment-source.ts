@@ -10,7 +10,26 @@ import {
   type Vehicle,
 } from '@prisma/client';
 import { assertNotSalesQuote } from '../sales/helpers/sales-quote.helpers.js';
-import { withoutLinesOfCancelledParts } from '../workshop/workshop-core-lines.js';
+import { withAltteilVatLines } from '../invoices/core-lines.js';
+import {
+  altteilContext,
+  billedInvoiceLines,
+  draftLineInputsFromOrder,
+  findWorkshopOrderForDraftInvoice,
+  sortedBillableLinesOfTask,
+} from '../invoices/invoice-creation.helpers.js';
+import {
+  isSplitInvoicingEnabled,
+  previewCostBearerTotals,
+  withoutCurrentRound,
+} from '../invoices/invoice-split-creation.helpers.js';
+import {
+  loadLineTaxContext,
+  withLineTaxRates,
+} from '../invoices/line-tax-rate.js';
+import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
+import { DOCUMENT_LINE_ORDER } from '../sales/helpers/document-line-order.js';
+import { salesOrderBilledLines } from '../sales/helpers/sales-order-invoice.helpers.js';
 import {
   loadDefaultRevenueGroups,
   revenueGroupColumns,
@@ -34,7 +53,7 @@ import {
   loadSalePurchaseTax,
 } from '../vehicle-stock/vehicle-sale-tax.js';
 import { loadSiteVatRate } from '../vehicle-stock/vehicle-sale-vat.js';
-import { grossByRate, type RateGross } from './down-payment-amount.js';
+import { totalsByRate, type RateGross } from './down-payment-amount.js';
 
 export const DOWN_PAYMENT_ORDER_CLOSED = 'DOWN_PAYMENT_ORDER_CLOSED';
 
@@ -61,9 +80,6 @@ function orderClosed() {
   });
 }
 
-const withTax = (net: Prisma.Decimal, rate: Prisma.Decimal) =>
-  net.mul(rate.div(100).add(1));
-
 async function salesOrder(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -73,7 +89,8 @@ async function salesOrder(
   const order = await tx.salesOrder.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },
     include: {
-      items: true,
+      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
+      loaner_fee_booking: { select: { fee_unit_price_cents: true } },
       customer: true,
       bill_to_customer: true,
       vehicle: true,
@@ -93,14 +110,58 @@ async function salesOrder(
     customer: orderPayerRecordOf(order),
     vehicle: order.vehicle,
     taxMode: InvoiceTaxMode.STANDARD,
-    rates: grossByRate(
-      order.items.map((item) => ({
-        rate: item.tax_rate,
-        gross: withTax(item.total, item.tax_rate),
-      })),
+    rates: totalsByRate(
+      salesOrderBilledLines(
+        order.items,
+        order.loaner_fee_booking?.fee_unit_price_cents,
+      ),
     ),
     deposit: null,
   };
+}
+
+/** AUT-4724: the lines the customer's invoice of this workshop order would get now. */
+async function workshopInvoiceLines(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string,
+  siteId: string,
+) {
+  const found = await findWorkshopOrderForDraftInvoice(
+    tx,
+    tenantId,
+    siteId,
+    id,
+  );
+  // A draft of this round must not hide the lines it carries.
+  const order = withoutCurrentRound(found!);
+  const [split, shopSupplies, tax] = await Promise.all([
+    isSplitInvoicingEnabled(tx, tenantId),
+    loadShopSuppliesSettings(tx, tenantId, siteId),
+    loadLineTaxContext(tx, tenantId, siteId),
+  ]);
+  if (split) {
+    const { groups } = await previewCostBearerTotals(tx, {
+      order,
+      tenantId,
+      orderSiteId: siteId,
+      shopSupplies,
+      tax,
+    });
+    return billedInvoiceLines(
+      groups.find((group) => group.costBearer === CostBearer.CUSTOMER)?.lines ??
+        [],
+    );
+  }
+  if (!order.tasks.some((task) => sortedBillableLinesOfTask(task).length > 0)) {
+    return [];
+  }
+  return billedInvoiceLines(
+    withAltteilVatLines(
+      withLineTaxRates(draftLineInputsFromOrder(order, shopSupplies), tax),
+      altteilContext(order, tax),
+    ),
+  );
 }
 
 async function workshopOrder(
@@ -115,7 +176,6 @@ async function workshopOrder(
       customer: true,
       bill_to_customer: true,
       vehicle: true,
-      tasks: { include: { line_items: true } },
     },
   });
   const payer = order && orderPayerRecordOf(order);
@@ -126,30 +186,13 @@ async function workshopOrder(
   ) {
     throw orderClosed();
   }
-  const lines = order.tasks.flatMap((task) =>
-    // AUT-644: a cancelled part's deposit is not billed, so it is no part of the base.
-    withoutLinesOfCancelledParts(task.line_items)
-      .filter(
-        (line) =>
-          (line.cost_bearer ?? task.cost_bearer) === CostBearer.CUSTOMER,
-      )
-      .map((line) => {
-        const rate = line.tax_rate ?? new Prisma.Decimal(0);
-        return {
-          rate,
-          gross: line.gross_unit_price
-            ? line.quantity.mul(line.gross_unit_price)
-            : withTax(line.quantity.mul(line.unit_price), rate),
-        };
-      }),
-  );
   return {
     source: { workshop_order_id: order.id },
     reference: order.order_number,
     customer: payer,
     vehicle: order.vehicle,
     taxMode: InvoiceTaxMode.STANDARD,
-    rates: grossByRate(lines),
+    rates: totalsByRate(await workshopInvoiceLines(tx, tenantId, id, siteId)),
     deposit: null,
   };
 }
