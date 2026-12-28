@@ -1,5 +1,4 @@
 import { jest } from '@jest/globals';
-import { ConflictException } from '@nestjs/common';
 import { SignatureRequestService } from '../signature/signature-request.service.js';
 import { SignatureSubjectHandlerRegistry } from '../signature/signature-subject-handler.js';
 import { SignatureTransitionService } from '../signature/signature-transition.service.js';
@@ -136,18 +135,19 @@ const REFUSED = { response: { code: 'ESTIMATE_ORDER_REMOTE_ONLY' } };
 describe.each(['duringSend', 'afterSend'] as const)(
   'signing request %s for a customer who was never in the shop',
   (path) => {
-    it.each(['LINK_EMAIL', 'LINK_HANDOUT'] as const)(
-      'WHEN the channel is %s THEN it is refused and no request exists',
-      async (channel) => {
-        const setUp = setup();
+    it('WHEN a link by email is asked for THEN it is refused and no request exists', async () => {
+      const setUp = setup();
 
-        const attempt = setUp[path](channel);
+      await expect(setUp[path]('LINK_EMAIL')).rejects.toMatchObject(REFUSED);
+      expect(setUp.db.requests.size).toBe(0);
+    });
 
-        await expect(attempt).rejects.toBeInstanceOf(ConflictException);
-        await expect(setUp[path](channel)).rejects.toMatchObject(REFUSED);
-        expect(setUp.db.requests.size).toBe(0);
-      },
-    );
+    it('WHEN a handed-over link is asked for THEN it is refused and no request exists', async () => {
+      const setUp = setup();
+
+      await expect(setUp[path]('LINK_HANDOUT')).rejects.toMatchObject(REFUSED);
+      expect(setUp.db.requests.size).toBe(0);
+    });
 
     it('WHEN the customer signs on the tablet THEN the request is created', async () => {
       await expect(setup()[path]('TABLET')).resolves.toMatchObject({

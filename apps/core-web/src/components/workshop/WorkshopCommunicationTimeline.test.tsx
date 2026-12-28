@@ -187,7 +187,7 @@ describe('describeCommunication', () => {
     ],
     [
       entry({ kind: 'ESTIMATE_APPROVAL', channel: 'ADVISOR_RECORDED', decision: 'APPROVED', status: null }),
-      'Der Auftrag zu dem Kostenvoranschlag (Version 1) wurde vom Berater erfasst',
+      'Die Beauftragung des Kostenvoranschlags (Version 1) wurde vom Berater erfasst',
     ],
     [
       entry({ kind: 'ESTIMATE_APPROVAL', channel: 'ADVISOR_RECORDED', decision: 'DECLINED', status: null }),
@@ -220,7 +220,7 @@ describe('describeCommunication for AUT-355 entries', () => {
           decision: 'APPROVED',
         }),
       ),
-    ).toBe('Der Auftrag zu dem Kostenvoranschlag (Version 2) wurde vom Berater erfasst (Telefon)')
+    ).toBe('Die Beauftragung des Kostenvoranschlags (Version 2) wurde vom Berater erfasst (Telefon)')
   })
 
   it('names the customer who confirmed on the device at the counter', () => {

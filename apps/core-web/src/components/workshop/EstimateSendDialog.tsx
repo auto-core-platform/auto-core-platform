@@ -345,6 +345,11 @@ function useDialogSendGate({
   }
 }
 
+/** Stored on the order, or just answered "Nein" in this dialog (AUT-3885). */
+function blocksRemoteLink(stored: boolean | undefined, answer: string | null | undefined): boolean {
+  return stored === true || answer === 'REMOTE_ONLY'
+}
+
 function EstimateSendDialogBody({
   version,
   customer,
@@ -399,7 +404,7 @@ function EstimateSendDialogBody({
         busy={busy}
         canEmail={canEmail}
         blockedReasonId={gate.reasonId}
-        remoteBlocked={remoteLinkBlocked || visit.answer === 'REMOTE_ONLY'}
+        remoteBlocked={blocksRemoteLink(remoteLinkBlocked, visit.answer)}
         onSend={handleSend}
         onClose={onClose}
       />

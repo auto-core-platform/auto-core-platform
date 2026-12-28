@@ -2541,7 +2541,7 @@
     "approval": {
       "linkApproved": "Der Kunde hat {{accusative}} über den Link beauftragt",
       "linkDeclined": "Der Kunde hat {{accusative}} über den Link abgelehnt",
-      "advisorApproved": "Der Auftrag zu {{dative}} wurde vom Berater erfasst{{channel}}",
+      "advisorApproved": "Die Beauftragung {{genitive}} wurde vom Berater erfasst{{channel}}",
       "advisorDeclined": "Die Ablehnung {{genitive}} wurde vom Berater erfasst{{channel}}",
       "counterApproved": "Der Kunde {{name}} hat {{accusative}} am Gerät beauftragt",
       "counterDeclined": "Der Kunde {{name}} hat {{accusative}} am Gerät abgelehnt"
