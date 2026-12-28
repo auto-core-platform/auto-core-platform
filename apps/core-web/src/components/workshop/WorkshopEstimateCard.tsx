@@ -1238,6 +1238,90 @@ function useEstimateCardHandlers({
   }
 }
 
+/** The order changed, so the estimate and its live total are read anew. */
+function useEstimateRefresh(orderRevision: WorkshopEstimateCardProps['orderRevision']) {
+  const queryClient = useQueryClient()
+  const lastOrderRevision = useRef(orderRevision)
+  useEffect(() => {
+    if (lastOrderRevision.current === orderRevision) return
+    lastOrderRevision.current = orderRevision
+    void queryClient.invalidateQueries({ queryKey: workshopEstimateKeys.all })
+  }, [orderRevision, queryClient])
+}
+
+type EstimateIntroProps = { estimate: WorkshopEstimate | null; error: Error | null; blocked: boolean } & Pick<ReturnType<typeof useEstimateCardHandlers>, 'block' | 'override'>
+
+/** First in the card: the number of the estimate, or what stands in the way of a first one. */
+function EstimateIntro({ estimate, error, ...create }: EstimateIntroProps) {
+  return (
+    <>
+      {estimate ? <p className='text-xs text-muted-foreground'>{estimate.estimate_number}</p> : <EstimateCreateOverride {...create} />}
+      {error ? <EstimateLoadError error={error} /> : null}
+    </>
+  )
+}
+
+/** A blocked customer gets a first estimate only when an owner overrides the block. */
+function EstimateCreateOverride({ blocked, block, override }: { blocked: boolean } & Pick<ReturnType<typeof useEstimateCardHandlers>, 'block' | 'override'>) {
+  if (!blocked) return null
+  return (
+    <CustomerBlockOverrideControl
+      idPrefix='estimate-create'
+      blockLevel={block.blockLevel}
+      blockReason={block.blockReason}
+      isOwner={override.isOwner}
+      overrideEnabled={override.overrideEnabled}
+      onOverrideEnabledChange={override.setOverrideEnabled}
+      overrideReason={override.overrideReason}
+      onOverrideReasonChange={override.setOverrideReason}
+    />
+  )
+}
+
+/** The dialogs of the card; each one is open while it has a version. */
+function EstimateDialogs({ orderId, customer, estimate, refreshing, overrun, handlers }: {
+  orderId: string
+  customer: NonNullable<WorkshopEstimateCardProps['customer']> | null
+  estimate: WorkshopEstimate | null
+  /** The live total is being read again. */
+  refreshing: boolean
+  overrun: ReturnType<typeof overrunOf>
+  handlers: ReturnType<typeof useEstimateCardHandlers>
+}) {
+  return (
+    <>
+      <RecordEstimateDecisionDialog
+        version={currentVersionOf(estimate, handlers.decisionTarget)}
+        onSubmit={handlers.handleRecordDecision}
+        onClose={() => handlers.setDecisionTarget(null)}
+      />
+
+      <ChangeEstimateDecisionDialog orderId={orderId} version={handlers.changeTarget} onClose={() => handlers.setChangeTarget(null)} />
+
+      <EstimatePreviewDialog version={handlers.previewTarget} onClose={() => handlers.setPreviewTarget(null)} />
+
+      <RecordOverrunNoticeDialog
+        warning={handlers.noticeOpen ? overrun : null}
+        onSubmit={handlers.handleRecordNotice}
+        onClose={() => handlers.setNoticeOpen(false)}
+      />
+
+      <EstimateSendDialog
+        version={handlers.sendTarget}
+        customer={customer}
+        workshopOrderId={orderId}
+        isSending={handlers.isSending}
+        totalGross={estimate?.live_total_gross}
+        totalRefreshing={refreshing}
+        intakeQuestionRequired={estimate?.intake_question_required}
+        remoteLinkBlocked={estimate?.remote_link_blocked}
+        onSend={handlers.handleSend}
+        onClose={() => handlers.setSendTarget(null)}
+      />
+    </>
+  )
+}
+
 /**
  * Advisor card for the Kostenvoranschlag on a workshop order. The page renders it
  * only for OWNER, ADMIN and SALES. The backend enforces the same roles, the open-order
@@ -1252,14 +1336,7 @@ export function WorkshopEstimateCard({
   vehicleId = null,
 }: WorkshopEstimateCardProps) {
   const { t } = useTranslation('workshop')
-  const queryClient = useQueryClient()
-  const lastOrderRevision = useRef(orderRevision)
-  useEffect(() => {
-    if (lastOrderRevision.current === orderRevision) return
-    lastOrderRevision.current = orderRevision
-    void queryClient.invalidateQueries({ queryKey: workshopEstimateKeys.all })
-  }, [orderRevision, queryClient])
-
+  useEstimateRefresh(orderRevision)
   const estimateQuery = useWorkshopOrderEstimate(orderId)
   const estimate = estimateQuery.data ?? null
   const {
@@ -1275,23 +1352,14 @@ export function WorkshopEstimateCard({
   )
   const { total: liveDraftTotal, hasNoLines: draftHasNoLines, isLoading: draftLoading } = useLiveDraft(latest)
   const overrun = overrunOf(estimate)
+  const handlers = useEstimateCardHandlers({ orderId, estimate, t, customer, latest })
   const {
     busy,
     downloadingVersionId,
-    sendTarget,
     setSendTarget,
-    decisionTarget,
     setDecisionTarget,
-    changeTarget,
     setChangeTarget,
-    previewTarget,
     setPreviewTarget,
-    noticeOpen,
-    setNoticeOpen,
-    isSending,
-    handleRecordDecision,
-    handleRecordNotice,
-    handleSend,
     onCreateSync,
     createBlocked,
     blockedForOrders,
@@ -1301,7 +1369,7 @@ export function WorkshopEstimateCard({
     onNotifySync,
     onReviseAndSendSync,
     onDownloadSync,
-  } = useEstimateCardHandlers({ orderId, estimate, t, customer, latest })
+  } = handlers
 
   const { access, actions: estimateActions, actionRecord, runContext } = useEstimateCardActionBinding({
     orderId,
@@ -1325,9 +1393,10 @@ export function WorkshopEstimateCard({
     onDownload: onDownloadSync,
   })
 
-  if (!estimate && !estimateQuery.isError && !(blockedForOrders && canEdit)) {
-    // A finished order can no longer get an estimate: without one there is nothing to say (product decision, AUT-4032).
-    if (!canEdit) return null
+  const empty = !estimate && !estimateQuery.isError
+  // A finished order can no longer get an estimate: without one there is nothing to say (product decision, AUT-4032).
+  if (empty && !canEdit) return null
+  if (empty && !blockedForOrders) {
     return (
       <Card className='min-w-0 max-w-full' data-testid='estimate-empty-state'>
         <EmptyEstimateHeader
@@ -1353,20 +1422,7 @@ export function WorkshopEstimateCard({
       />
 
       <CardContent className='space-y-2 px-4 pb-3'>
-        {blockedForOrders && estimate === null ? (
-          <CustomerBlockOverrideControl
-            idPrefix='estimate-create'
-            blockLevel={block.blockLevel}
-            blockReason={block.blockReason}
-            isOwner={override.isOwner}
-            overrideEnabled={override.overrideEnabled}
-            onOverrideEnabledChange={override.setOverrideEnabled}
-            overrideReason={override.overrideReason}
-            onOverrideReasonChange={override.setOverrideReason}
-          />
-        ) : null}
-        {estimate ? <p className='text-xs text-muted-foreground'>{estimate.estimate_number}</p> : null}
-        {estimateQuery.isError ? <EstimateLoadError error={estimateQuery.error} /> : null}
+        <EstimateIntro estimate={estimate} error={estimateQuery.error} blocked={blockedForOrders} block={block} override={override} />
 
         <EstimateCostFrame estimate={estimate} />
         <ApprovalLimitLine orderStatus={orderStatus} />
@@ -1421,34 +1477,7 @@ export function WorkshopEstimateCard({
         />
       </CardContent>
 
-      <RecordEstimateDecisionDialog
-        version={currentVersionOf(estimate, decisionTarget)}
-        onSubmit={handleRecordDecision}
-        onClose={() => setDecisionTarget(null)}
-      />
-
-      <ChangeEstimateDecisionDialog orderId={orderId} version={changeTarget} onClose={() => setChangeTarget(null)} />
-
-      <EstimatePreviewDialog version={previewTarget} onClose={() => setPreviewTarget(null)} />
-
-      <RecordOverrunNoticeDialog
-        warning={noticeOpen ? overrun : null}
-        onSubmit={handleRecordNotice}
-        onClose={() => setNoticeOpen(false)}
-      />
-
-      <EstimateSendDialog
-        version={sendTarget}
-        customer={customer}
-        workshopOrderId={orderId}
-        isSending={isSending}
-        totalGross={estimate?.live_total_gross}
-        totalRefreshing={estimateQuery.isFetching}
-        intakeQuestionRequired={estimate?.intake_question_required}
-        remoteLinkBlocked={estimate?.remote_link_blocked}
-        onSend={handleSend}
-        onClose={() => setSendTarget(null)}
-      />
+      <EstimateDialogs orderId={orderId} customer={customer} estimate={estimate} refreshing={estimateQuery.isFetching} overrun={overrun} handlers={handlers} />
     </Card>
   )
 }

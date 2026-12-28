@@ -945,6 +945,8 @@ test.describe('Vehicle notices (AUT-642)', () => {
       await expectOrderPageRendered(page, createdOrder.order_number)
       const message = deWorkshop.vehicleNotices.intakeTaskFailed.replace('{{actions}}', '')
       await expect(page.getByText(message.split(':')[0], { exact: false }).first()).toBeVisible()
+      // The action itself stands behind the notice line of the order.
+      await openOrderNotices(page)
       await expect(page.getByText(recall.external_ref, { exact: false }).first()).toBeVisible()
       await expectOrderPageRendered(page, createdOrder.order_number)
       await attach(page, testInfo, 'service-dialog-notice-task-failed-de-375')

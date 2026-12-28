@@ -51,6 +51,13 @@ function focusAndSelect(input: HTMLInputElement | null) {
   })
 }
 
+/** Without a query the text was typed just now and is not asked for yet. */
+function searchState(query: string, answered: boolean, failed: boolean): LineSearchState {
+  if (!query) return 'searching'
+  if (answered) return 'ready'
+  return failed ? 'failed' : 'searching'
+}
+
 /** The hits for the text in the field, and which one Enter takes. */
 function useLineSearch(text: string, workshopOrderId: string, active: boolean) {
   const [searched, setSearched] = useState('')
@@ -65,10 +72,11 @@ function useLineSearch(text: string, workshopOrderId: string, active: boolean) {
   const query = open && searched === text ? text : ''
   const { data, isError, isFetching, refetch } = useCatalogSearch(query, workshopOrderId)
   const fees = useStandardFeeSuggestions(query, true)
-  const state: LineSearchState = query && data ? 'ready' : query && isError && !isFetching ? 'failed' : 'searching'
+  const state = searchState(query, Boolean(data), isError && !isFetching)
   const hits = { labor: data?.labor ?? NO_LABOR, parts: data?.parts ?? NO_PARTS, fees }
-  const options = open && state === 'ready' ? lineOptions(hits, text) : []
-  const meant = state === 'ready' ? partMeant(text, hits) : null
+  const ready = state === 'ready'
+  const options = ready ? lineOptions(hits, text) : []
+  const meant = ready ? partMeant(text, hits) : null
   const activeIndex = activeOptionIndex(options, chosenKey, meant)
 
   function move(step: number) {

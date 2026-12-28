@@ -145,6 +145,17 @@ export interface EstimateSignatureSectionProps {
   estimate: WorkshopEstimate | null
 }
 
+/** Without a connection or a way to start a request, and without earlier ones, there is nothing to do: no dead buttons. */
+function hasSignatureWork(
+  actions: ReturnType<typeof createEstimateSignatureActions>,
+  record: ReturnType<typeof useSignatureRecord>['record'],
+  canRequest: boolean,
+  byVersion: ReturnType<typeof useSignatureRecord>['history']['byVersion'],
+): boolean {
+  if ([...byVersion.values()].some((requests) => requests.length > 0)) return true
+  return canRequest && actions.some((action) => CREATE_ACTIONS.some((id) => id === action.id) && action.isEnabled(record))
+}
+
 /**
  * "Unterschrift (autosign)" of the KVA card (AUT-2735): the status of the last sent version's request, the warning
  * banner, the registered actions with their reasons and the history of all requests. The status follows the
@@ -164,10 +175,7 @@ export function EstimateSignatureSection(props: EstimateSignatureSectionProps) {
   useRegistryActionParam(actions, ready && record.version ? record : null, context, access)
 
   const versions = props.estimate?.versions ?? []
-  const hasHistory = [...history.byVersion.values()].some((requests) => requests.length > 0)
-  // Without a connection or a way to start one there is nothing to do here, so no dead buttons either.
-  const canStart = canRequest && actions.some((action) => CREATE_ACTIONS.some((id) => id === action.id) && action.isEnabled(record))
-  if (!record.version || (!canStart && !hasHistory)) return null
+  if (!record.version || !hasSignatureWork(actions, record, canRequest, history.byVersion)) return null
   const buttonProps = { actions, record, context, access, busy: handlers.busy, reasonIdPrefix: 'signature-reason' }
 
   return (

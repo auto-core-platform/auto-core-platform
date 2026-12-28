@@ -150,7 +150,7 @@ export function LoanerCard({ order }: { order: WorkshopOrder }) {
   const actions = <OrderLoanerActions order={order} customerName={order.customer ? formatCustomerName(order.customer) : t('orderHeader.dealerStock')} />
   if (!loaner) return actions
   return (
-    <Card>
+    <Card data-testid="order-loaner-card">
       <SideCardHeader title={t('orderPage.side.loaner')} compact>
         <StatusBadge status={loaner.status} />
       </SideCardHeader>

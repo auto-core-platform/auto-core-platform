@@ -1,13 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { WorkshopPOM } from './pom/WorkshopPOM';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { DE_WORKSHOP } from './helpers/de-workshop';
 import { trackErrors } from './utils/track-errors';
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 
 const WORKSHOP_ORDER_ID = 'WS-LABOR-RESOLVE-001';
 const LABOR_ID = '6f1c1f0e-3f5a-4c1e-9d63-5a3c1f0e3f5a';
-const tle = DE_WORKSHOP.taskLineEditor;
+const tle = deWorkshop.taskLineEditor;
 
 const viewports = [
   { name: '375', width: 375, height: 800 },
@@ -33,27 +32,14 @@ for (const viewport of viewports) {
       await workshop.mockOrderDetails(WORKSHOP_ORDER_ID, vehicle, savedLineItems);
       let patchedItems: Array<Record<string, unknown>> = [];
       await page.route(
-        AutoCorePage.apiRouteMatcher(
-          `/api/workshop/orders/${WORKSHOP_ORDER_ID}/tasks/TASK-1/line-items`,
-        ),
+        AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${WORKSHOP_ORDER_ID}/tasks/TASK-1/line-items`),
         async (route) => {
           const body = route.request().postDataJSON() as {
             items: Array<Record<string, unknown>>;
           };
           patchedItems = body.items;
-          savedLineItems.splice(
-            0,
-            savedLineItems.length,
-            ...body.items.map((item, index) => ({
-              ...item,
-              id: `li-${index}`,
-            })),
-          );
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify(workshop.orderPayload(WORKSHOP_ORDER_ID, vehicle, savedLineItems)),
-          });
+          savedLineItems.splice(0, savedLineItems.length, ...body.items.map((item, index) => ({ ...item, id: `li-${index}` })));
+          await route.fulfill({ json: workshop.orderPayload(WORKSHOP_ORDER_ID, vehicle, savedLineItems) });
         },
       );
 
@@ -109,7 +95,8 @@ for (const viewport of viewports) {
       await expect(laborOption).not.toContainText(/\bAW\b/);
       await page.getByRole('combobox', { name: tle.searchPlaceholder }).evaluate((el) => {
         document.body.style.paddingBottom = '800px'; el.scrollIntoView({ block: 'start' });
-      });      await testInfo.attach(`labor-line-search-${scenario.key}-de-${viewport.name}`, {
+      });
+      await testInfo.attach(`labor-line-search-${scenario.key}-de-${viewport.name}`, {
         body: await page.getByRole('listbox').filter({ has: laborOption }).first().screenshot(),
         contentType: 'image/png',
       });
@@ -133,7 +120,7 @@ for (const viewport of viewports) {
       ]);
       // Planned time beside the worked hours of the line: "/ 1,50 Std.".
       const line = page.locator('[data-line-item-id="li-0"]');
-      await expect(line.getByText(deWorkshop.taskLineEditor.actualOf.replace('{{hours}}', scenario.soll), { exact: true })).toBeVisible();
+      await expect(line.getByText(tle.actualOf.replace('{{hours}}', scenario.soll), { exact: true })).toBeVisible();
       // Unmocked page-load endpoints answer 502 (no backend); every other console, page and flow network error counts.
       expect(
         errors.filter((entry) =>

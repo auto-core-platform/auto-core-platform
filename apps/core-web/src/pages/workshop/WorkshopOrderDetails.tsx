@@ -120,8 +120,8 @@ function orderCheckInHrefFor(order: WorkshopOrder, access: Access): string | nul
   return can(access, "workshop.check_in.read") ? orderCheckInHref(order) : null;
 }
 
-function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
-  const { t } = useTranslation("workshop");
+/** Data, rights and steps of the order page; the view below only lays them out. */
+function useWorkshopOrderPage(order: WorkshopOrder) {
   const isLocked = isWorkshopOrderLockedStatus(order.status);
   const access = useAccess();
   const taskWriteBlocked = isLocked || !canManageWorkshopTasks(access);
@@ -184,6 +184,19 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     requestAbort: abort.request,
     finishOrder: finish.run,
   });
+
+  return {
+    isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, checkout, pickerl, orderActions,
+    cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary,
+  };
+}
+
+function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
+  const { t } = useTranslation("workshop");
+  const {
+    isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, checkout, pickerl, orderActions,
+    cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary,
+  } = useWorkshopOrderPage(order);
 
   return (
     <>

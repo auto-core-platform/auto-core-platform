@@ -126,45 +126,31 @@ function issueBlockOf(draftBlockReason: DraftBlockReason | null | undefined, sum
     : summaryProps.issueBlocked
 }
 
+type FooterProps = CheckoutFooterProps & CheckoutActionBindingProps
+
 /** The expanded checkout: the summary with, below its title, the customer block and why a draft is blocked. */
-function CheckoutPanel({
-  onClose,
-  customerBlockLevel,
-  customerBlockReason,
-  onIssueOverrideChange,
-  overrideKey,
-  draftBlockReason,
-  summaryProps,
-}: Pick<
-  CheckoutFooterProps,
-  | 'onClose'
-  | 'customerBlockLevel'
-  | 'customerBlockReason'
-  | 'onIssueOverrideChange'
-  | 'overrideKey'
-  | 'draftBlockReason'
-> & { summaryProps: FooterSummaryProps }) {
+function CheckoutPanel(props: FooterProps) {
+  const { customerBlockLevel, onIssueOverrideChange, overrideKey } = props
   return (
     // Focus events bubble: leaving a discount field (the summary's only inputs) stores the discounts.
-    <div className="border-t px-4 pb-6 pt-4 md:px-6" onBlur={(event) => event.target.matches('[data-checkout-discount]') && summaryProps.onCommitDiscounts?.()}>
+    <div className="border-t px-4 pb-6 pt-4 md:px-6" onBlur={(event) => event.target.matches('[data-checkout-discount]') && props.onCommitDiscounts?.()}>
       <CheckoutSummary
-        {...summaryProps}
-        onClose={onClose}
+        {...props}
         notices={
           <>
             {onIssueOverrideChange ? (
               <InvoiceIssueBlockControl
                 key={overrideKey ?? customerBlockLevel ?? 'block'}
                 blockLevel={customerBlockLevel}
-                blockReason={customerBlockReason}
+                blockReason={props.customerBlockReason}
                 onChange={onIssueOverrideChange}
               />
             ) : null}
-            <PayerReferenceIssueControl key={overrideKey} {...summaryProps.payer} />
+            <PayerReferenceIssueControl key={overrideKey} {...props.payer} />
             <CheckoutDraftBlockReason
-              reason={draftBlockReason}
-              onOpenTask={summaryProps.onReopenTask}
-              actionBinding={summaryProps.actionBinding}
+              reason={props.draftBlockReason}
+              onOpenTask={props.onReopenTask}
+              actionBinding={props.actionBinding}
             />
           </>
         }
@@ -174,22 +160,12 @@ function CheckoutPanel({
 }
 
 /** What the amounts need to be read right: failed reads and what goes beyond the approval. */
-function FooterHints({
-  summaryProps,
-  fixedTotals,
-  onRetryVatRates,
-  shopSuppliesError,
-  onRetryShopSupplies,
-  hideOverrun,
-}: Pick<CheckoutFooterProps, 'fixedTotals' | 'onRetryVatRates' | 'shopSuppliesError' | 'onRetryShopSupplies'> & {
-  summaryProps: FooterSummaryProps
-  hideOverrun: boolean
-}) {
-  const record = summaryProps.actionBinding.record
+function FooterHints({ hideOverrun, ...props }: FooterProps & { hideOverrun: boolean }) {
+  const record = props.actionBinding.record
   return (
     <>
-      <CheckoutVatRatesError fixedTotals={fixedTotals} liveTax={summaryProps.totals.tax} onRetry={onRetryVatRates} />
-      <CheckoutShopSuppliesError failed={shopSuppliesError} onRetry={onRetryShopSupplies} />
+      <CheckoutVatRatesError fixedTotals={props.fixedTotals} liveTax={props.totals.tax} onRetry={props.onRetryVatRates} />
+      <CheckoutShopSuppliesError failed={props.shopSuppliesError} onRetry={props.onRetryShopSupplies} />
       {hideOverrun ? null : <CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />}
       <CheckoutApprovalLimitHint check={record.approvalLimit} orderStatus={record.status} />
     </>
@@ -197,33 +173,23 @@ function FooterHints({
 }
 
 /** The one main action: in the open billing the step of its invoice, else the given one, else the checkout. */
-function FooterMainAction({
-  isCheckoutOpen,
-  primaryAction,
-  primaryActionLabel,
-  onPrimaryAction,
-  draftBlockReason,
-  summaryProps,
-}: Pick<CheckoutFooterProps, 'isCheckoutOpen' | 'primaryActionLabel' | 'onPrimaryAction' | 'draftBlockReason'> & {
-  primaryAction?: ReactNode
-  summaryProps: FooterSummaryProps
-}) {
-  if (isCheckoutOpen && hasOpenInvoiceStep(summaryProps)) {
-    return <CheckoutInvoiceMainAction {...summaryProps} issueBlocked={issueBlockOf(draftBlockReason, summaryProps)} />
+function FooterMainAction({ primaryAction, ...props }: FooterProps & { primaryAction?: ReactNode }) {
+  const { isCheckoutOpen, actionBinding } = props
+  if (isCheckoutOpen && hasOpenInvoiceStep(props)) {
+    return <CheckoutInvoiceMainAction {...props} issueBlocked={issueBlockOf(props.draftBlockReason, props)} />
   }
   if (!isCheckoutOpen && primaryAction !== undefined) return primaryAction
-  const { actionBinding } = summaryProps
   return (
     <WorkOrderDetailActionButton
       binding={actionBinding}
       actionId={
         isWorkOrderInvoiceOpenable(actionBinding.record) ? ENTITY_ACTION_IDS.workOrderOpenInvoice : ENTITY_ACTION_IDS.workOrderCheckout
       }
-      page={{ toggleCheckout: onPrimaryAction }}
+      page={{ toggleCheckout: props.onPrimaryAction }}
       variant="default"
       size="lg"
       showIcon={false}
-      label={primaryActionLabel}
+      label={props.primaryActionLabel}
       className="max-md:min-h-11 max-md:px-4"
     />
   )
@@ -234,27 +200,7 @@ function FooterMainAction({
  * primary action of the page: the given one, else the checkout; while that is open, creating or issuing the invoice. Ctrl+Enter
  * presses it.
  */
-export function CheckoutFooter({
-  isCheckoutOpen,
-  primaryActionLabel,
-  onPrimaryAction,
-  onClose,
-  customerBlockLevel,
-  customerBlockReason,
-  onIssueOverrideChange,
-  overrideKey,
-  draftBlockReason,
-  fixedTotals,
-  onRetryVatRates,
-  shopSuppliesError,
-  onRetryShopSupplies,
-  primaryAction,
-  reason,
-  overApprovalInReason = false,
-  netStands,
-  outstanding = 'none',
-  ...summaryProps
-}: CheckoutFooterProps & CheckoutActionBindingProps & {
+export function CheckoutFooter({ primaryAction, reason, overApprovalInReason = false, netStands, outstanding = 'none', ...props }: FooterProps & {
   /** The main action of the order; undefined: the checkout. Null: nothing to do here, or not known yet. */
   primaryAction?: ReactNode
   /** What the order waits for, one short line below the main action. */
@@ -268,9 +214,9 @@ export function CheckoutFooter({
 }) {
   // The labels of the amounts are those of the sales order.
   const { t } = useTranslation(['workshop', 'sales'])
-  const record = summaryProps.actionBinding.record
-  const totals = footerTotalLines(t, summaryProps, fixedTotals)
-  const { due, state } = useAmountDue({ source: { workshopOrderId: record.id }, gross: customerGross(summaryProps, fixedTotals), outstanding })
+  const { isCheckoutOpen, fixedTotals } = props
+  const totals = footerTotalLines(t, props, fixedTotals)
+  const { due, state } = useAmountDue({ source: { workshopOrderId: props.actionBinding.record.id }, gross: customerGross(props, fixedTotals), outstanding })
   const mainRef = useMainActionShortcut()
 
   return (
@@ -287,40 +233,16 @@ export function CheckoutFooter({
       gross={state ? { ...totals.gross, badge: <StatusBadge status={state} /> } : totals.gross}
       due={due}
       hint={
-        <FooterHints
-          summaryProps={summaryProps}
-          fixedTotals={fixedTotals}
-          onRetryVatRates={onRetryVatRates}
-          shopSuppliesError={shopSuppliesError}
-          onRetryShopSupplies={onRetryShopSupplies}
-          hideOverrun={overApprovalInReason && !isCheckoutOpen}
-        />
+        <FooterHints {...props} hideOverrun={overApprovalInReason && !isCheckoutOpen} />
       }
       primaryAction={
         <div ref={mainRef} className="flex min-h-10 items-center md:justify-end" data-testid="workshop-order-main-action">
-          <FooterMainAction
-            isCheckoutOpen={isCheckoutOpen}
-            primaryAction={primaryAction}
-            primaryActionLabel={primaryActionLabel}
-            onPrimaryAction={onPrimaryAction}
-            draftBlockReason={draftBlockReason}
-            summaryProps={summaryProps}
-          />
+          <FooterMainAction {...props} primaryAction={primaryAction} />
         </div>
       }
       disabledReason={{ id: 'workshop-order-main-reason', text: isCheckoutOpen ? null : reason }}
     >
-      {isCheckoutOpen ? (
-        <CheckoutPanel
-          onClose={onClose}
-          customerBlockLevel={customerBlockLevel}
-          customerBlockReason={customerBlockReason}
-          onIssueOverrideChange={onIssueOverrideChange}
-          overrideKey={overrideKey}
-          draftBlockReason={draftBlockReason}
-          summaryProps={summaryProps}
-        />
-      ) : null}
+      {isCheckoutOpen ? <CheckoutPanel {...props} /> : null}
     </DocumentTotalsBar>
   );
 }

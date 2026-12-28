@@ -92,7 +92,7 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
       .getByRole('button', { name: EN_CHECKOUT.primaryAction, exact: true })
       .click()
     await expect(
-      page.getByRole('heading', { name: EN_CHECKOUT.title, exact: true }),
+      page.getByRole('heading', { level: 2, name: EN_WORKSHOP.checkoutSummary.title, exact: true }),
     ).toBeVisible()
 
     const vat = await readCheckoutAmount(page, 'vat', EN_WORKSHOP)

@@ -141,15 +141,8 @@ function FixAction({
   return null
 }
 
-export function WorkshopReadyEmailNotice({
-  orderId,
-  notice,
-  customer = null,
-}: {
-  orderId: string
-  notice: WorkshopReadyEmailNotice | null | undefined
-  customer?: ReadyEmailCustomer | null
-}) {
+/** Sends the ready notice again; afterwards the order and its messages are read anew. */
+function useReadyEmailResend(orderId: string) {
   const { t } = useTranslation('workshop')
   const queryClient = useQueryClient()
   const refresh = useCallback(async () => {
@@ -161,6 +154,7 @@ export function WorkshopReadyEmailNotice({
     })
   }, [queryClient, orderId])
   const resend = useMutation({
+    mutationKey: [...workshopKeys.order(orderId), 'ready-email-resend'],
     mutationFn: () => resendWorkshopReadyEmail(orderId),
     onSuccess: async () => {
       toast.success(t('readyEmail.resendSuccess'))
@@ -170,9 +164,24 @@ export function WorkshopReadyEmailNotice({
       toast.error(getErrorMessage(error, t('readyEmail.resendError')))
     },
   })
-  const { mutate: resendMutate } = resend
-  const { pending: phonePending, record: recordPhone } = useReadyPhoneInformed(orderId, refresh)
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  return { refresh, resend }
+}
+
+/** The steps of the notice as actions of the page, also through `?action=`. */
+function useReadyEmailActionParam({
+  orderId,
+  notice,
+  confirmEmail,
+  recordPhone,
+  resend,
+}: {
+  orderId: string
+  notice: WorkshopReadyEmailNotice | null | undefined
+  confirmEmail: () => void
+  recordPhone: ReturnType<typeof useReadyPhoneInformed>['record']
+  resend: () => void
+}) {
+  const { t } = useTranslation('workshop')
   const access = useAccess()
   const navigate = useNavigate()
   const actions = useMemo(() => createWorkOrderReadyEmailActions(t), [t])
@@ -184,14 +193,31 @@ export function WorkshopReadyEmailNotice({
     () => ({
       navigate,
       page: {
-        confirmEmail: () => setConfirmOpen(true),
+        confirmEmail,
         phoneInformed: () => void recordPhone(),
-        resend: () => void resendMutate(),
+        resend: () => void resend(),
       },
     }),
-    [navigate, recordPhone, resendMutate],
+    [navigate, confirmEmail, recordPhone, resend],
   )
   useRegistryActionParam(actions, actionRecord, runContext, access)
+}
+
+export function WorkshopReadyEmailNotice({
+  orderId,
+  notice,
+  customer = null,
+}: {
+  orderId: string
+  notice: WorkshopReadyEmailNotice | null | undefined
+  customer?: ReadyEmailCustomer | null
+}) {
+  const { t } = useTranslation('workshop')
+  const { refresh, resend } = useReadyEmailResend(orderId)
+  const { pending: phonePending, record: recordPhone } = useReadyPhoneInformed(orderId, refresh)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const confirmEmail = useCallback(() => setConfirmOpen(true), [])
+  useReadyEmailActionParam({ orderId, notice, confirmEmail, recordPhone, resend: resend.mutate })
 
   if (!notice || notice.code === 'NOT_APPLICABLE') {
     return null
@@ -214,7 +240,7 @@ export function WorkshopReadyEmailNotice({
             customer={customer}
             resendPending={resend.isPending}
             onResend={() => void resend.mutate()}
-            onConfirm={() => setConfirmOpen(true)}
+            onConfirm={confirmEmail}
           />
           <PhoneInformedButton code={notice.code} pending={phonePending} onClick={() => void recordPhone()} />
         </div>

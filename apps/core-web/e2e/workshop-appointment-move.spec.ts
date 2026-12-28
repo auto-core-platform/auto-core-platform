@@ -242,6 +242,7 @@ test.describe('AUT-4118: move an appointment to any day', () => {
   test('WHEN the order page moves the appointment to 02.02.2027 THEN the date is accepted and the customer notice follows', async ({ page }, testInfo) => {
     const { sent, errors } = await mockApi(page)
     await openOrderPage(page)
+    await openMoreDetails(page)
     await page.getByTestId('order-move-trigger').click()
     await fillDate(page, '02.02.2027')
     await expect(page.getByTestId('move-save')).toBeEnabled()

@@ -405,18 +405,38 @@ function useLineMenu({ item, readOnly, open, toggle, remove }: { item: TaskLineI
   return readOnly ? [details] : [details, removal]
 }
 
-/** One labor, part or fee of a task on the line grid of the documents: a table row, or a card in a narrow container. */
-export function TaskLineRow({ item, readOnly, orderId, taskId, lineError, updates, merged, mixedVat, taskDone }: TaskLineRowProps) {
-  const { t } = useTranslation('workshop')
-  const detailsId = useId()
-  const [open, setOpen] = useState(false)
-  const show = useCallback(() => setOpen(true), [])
-  const priceRef = useRef<HTMLDivElement>(null)
-  const enterPrice = () => {
-    const field = priceRef.current?.querySelector('input')
+/** The cell of the unit price, and the step that puts the cursor into its field. */
+function usePriceEntry() {
+  const ref = useRef<HTMLDivElement>(null)
+  const enter = () => {
+    const field = ref.current?.querySelector('input')
     field?.focus()
     field?.select()
   }
+  return [ref, enter] as const
+}
+
+/** Actual hours of labor, whereabouts of a part; a fee has neither. */
+function LineState({ onShowDetails, lineError, updates, ...line }: Pick<TaskLineRowProps, 'item' | 'readOnly' | 'orderId' | 'taskId' | 'taskDone' | 'lineError' | 'updates'> & { onShowDetails: () => void }) {
+  const { t } = useTranslation('workshop')
+  if (line.item.type === 'PART') return <PartState {...line} onShowDetails={onShowDetails} />
+  if (line.item.type !== 'LABOR') return null
+  return (
+    <>
+      <CardLabel>{t('taskList.columns.hours')}</CardLabel>
+      <LaborState item={line.item} readOnly={line.readOnly} lineError={lineError} updates={updates} />
+    </>
+  )
+}
+
+/** One labor, part or fee of a task on the line grid of the documents: a table row, or a card in a narrow container. */
+export function TaskLineRow({ merged, mixedVat, ...line }: TaskLineRowProps) {
+  const { t } = useTranslation('workshop')
+  const { item, readOnly, lineError, updates } = line
+  const detailsId = useId()
+  const [open, setOpen] = useState(false)
+  const show = useCallback(() => setOpen(true), [])
+  const [priceRef, enterPrice] = usePriceEntry()
   const menu = useLineMenu({ item, readOnly, open, toggle: () => setOpen((shown) => !shown), remove: () => updates.onRemove(item.id) })
   // Amount of a deduction is changed by removing and adding it again.
   const cell = { item, lineError, updates, readOnly: readOnly || Boolean(item.deductionReason) }
@@ -448,13 +468,7 @@ export function TaskLineRow({ item, readOnly, orderId, taskId, lineError, update
         <PriceCell {...cell} />
       </div>
       <div role="cell" className="order-1 col-span-3 min-w-0 empty:hidden @min-[30rem]:order-none @min-[30rem]:col-span-1 @min-[30rem]:self-end line-table:self-start line-table:pl-2 line-table:empty:block">
-        {item.type === 'LABOR' ? (
-          <>
-            <CardLabel>{t('taskList.columns.hours')}</CardLabel>
-            <LaborState item={item} readOnly={readOnly} lineError={lineError} updates={updates} />
-          </>
-        ) : null}
-        {item.type === 'PART' ? <PartState item={item} readOnly={readOnly} orderId={orderId} taskId={taskId} taskDone={taskDone} onShowDetails={show} /> : null}
+        <LineState {...line} onShowDetails={show} />
       </div>
       <div role="cell" className={cn(LINE_NUMBER, 'min-w-0 text-right')}>
         <CardLabel>{t('taskLineEditor.colTotal')}</CardLabel>
@@ -466,7 +480,7 @@ export function TaskLineRow({ item, readOnly, orderId, taskId, lineError, update
         <DocumentMoreMenu entries={menu} label={t('taskLineEditor.lineMenu', { name: lineName(item) })} triggerClassName={LINE_MENU_TRIGGER} />
       </div>
       <div id={detailsId} hidden={!open} className="order-2 col-span-full pb-2 line-table:order-none line-table:pl-7">
-        <LineDetails item={item} readOnly={readOnly} orderId={orderId} taskId={taskId} updates={updates} onOpen={show} />
+        <LineDetails {...line} onOpen={show} />
       </div>
     </div>
   )

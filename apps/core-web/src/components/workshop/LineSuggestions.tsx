@@ -134,21 +134,21 @@ export function LineSuggestions({ id, text, state, options, activeIndex, onPick,
               <div role="presentation" className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">{t(GROUPS[option.kind])}</div>
             )}
             {/* The entry field keeps the focus and handles the keys (aria-activedescendant). */}
-            {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events */}
-            <div
+            <button
+              type="button"
               id={suggestionId(id, option)}
               role="option"
               tabIndex={-1}
               aria-selected={index === activeIndex}
               className={cn(
-                'flex min-h-11 cursor-pointer items-center rounded-sm px-2 py-1 hover:bg-accent/60 pointer-fine:min-h-9',
+                'flex min-h-11 w-full cursor-pointer text-left items-center rounded-sm px-2 py-1 hover:bg-accent/60 pointer-fine:min-h-9',
                 index === activeIndex && 'bg-accent text-accent-foreground',
               )}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => onPick(option)}
             >
               {choiceOf(option, text, t)}
-            </div>
+            </button>
           </div>
         ))}
       </div>

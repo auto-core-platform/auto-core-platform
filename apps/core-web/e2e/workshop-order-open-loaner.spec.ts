@@ -124,8 +124,9 @@ async function openOrder(
 }
 
 async function fillReturn(page: Page) {
-  await page.getByLabel('Kilometerstand').fill('15100')
-  await page.getByRole('radio', { name: '¼' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Kilometerstand').fill('15100')
+  await dialog.getByRole('radio', { name: '¼' }).click()
 }
 
 test.describe('Workshop order with open loaner (AUT-2002)', () => {
@@ -182,16 +183,17 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
       await page.setViewportSize({ width, height: 900 })
       await openOrder(page, { status: 'COMPLETED', loaner: { ...loanerSummary, status: 'RESERVED' } })
       const actions = page.getByTestId('order-loaner-actions')
-      const fact = page.getByTestId('order-loaner-fact')
-      await expect(fact).toContainText('Reserviert')
+      // The state stands as a badge in the head of the loaner card.
+      const card = page.getByTestId('order-loaner-card')
+      await expect(card.getByText('Reserviert', { exact: true })).toBeVisible()
       await actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerHandOver }).click()
-      await page.getByLabel('Kilometerstand').fill('15000')
+      await page.getByRole('dialog').getByLabel('Kilometerstand').fill('15000')
       await page.getByRole('radio', { name: '¼' }).click()
       await page.getByLabel('Führerschein geprüft').check()
       await page.getByRole('button', { name: 'Übergabe speichern' }).click()
       await expect(page.getByRole('dialog')).toBeHidden()
-      await expect(fact).not.toContainText('Reserviert')
-      await expect(fact).toContainText('Übergeben')
+      await expect(card).not.toContainText('Reserviert')
+      await expect(card.getByText('Übergeben', { exact: true })).toBeVisible()
       await expect(actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerHandOver })).toHaveCount(0)
       await expect(actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerExtend })).toBeVisible()
       expect(errors).toEqual([])

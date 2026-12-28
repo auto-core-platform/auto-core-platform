@@ -33,24 +33,44 @@ function toggleText(open: boolean, others: number, detailsLabel: string): string
   return others > 0 ? `+${others}` : detailsLabel
 }
 
+function NoticesToggle({ open, others, listId, onToggle }: { open: boolean; others: number; listId: string; onToggle: () => void }) {
+  const { t } = useTranslation('common')
+  const closedName = others > 0 ? t('documentNotices.more', { count: others }) : t('documentNotices.details')
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="-my-1 h-7 shrink-0 px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+      data-action-exempt="ui-state"
+      aria-expanded={open}
+      aria-controls={listId}
+      aria-label={open ? t('documentNotices.less') : closedName}
+      onClick={onToggle}
+    >
+      {toggleText(open, others, t('documentNotices.details'))}
+    </Button>
+  )
+}
+
 /**
  * At most one line of notices under the facts of a document: the first one in the order given, the others behind "+n".
  * The caller passes only notices that apply; with none nothing renders.
  */
 export function DocumentNotices({ notices, className, details, detailsEmpty = false }: DocumentNoticesProps) {
-  const { t } = useTranslation('common')
   const [open, setOpen] = useState(false)
   const listId = useId()
-  if (notices.length === 0) return details ? <div hidden>{details}</div> : null
   const [first, ...others] = notices
+  // The details stay mounted: they own dialogs and Cmd+K actions.
+  if (!first) return <div hidden>{details}</div>
+  const tone = first.tone ?? 'danger'
   const expandable = others.length > 0 || (Boolean(details) && !detailsEmpty)
-  const closedName = others.length > 0 ? t('documentNotices.more', { count: others.length }) : t('documentNotices.details')
   return (
     <Alert
-      variant={(first.tone ?? 'danger') === 'danger' ? 'destructive' : 'default'}
+      variant={tone === 'danger' ? 'destructive' : 'default'}
       // Each notice says itself whether it is announced.
       role={undefined}
-      className={cn('py-2 text-foreground md:py-1.5', noticeTone[first.tone ?? 'danger'], className)}
+      className={cn('py-2 text-foreground md:py-1.5', noticeTone[tone], className)}
       data-testid="document-notices"
     >
       <div className="flex items-start gap-3 max-sm:flex-wrap">
@@ -59,21 +79,7 @@ export function DocumentNotices({ notices, className, details, detailsEmpty = fa
           {open && !details ? others.map(({ id, content }) => <div key={id}>{content}</div>) : null}
         </div>
         {first.action}
-        {expandable ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="-my-1 h-7 shrink-0 px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-            data-action-exempt="ui-state"
-            aria-expanded={open}
-            aria-controls={listId}
-            aria-label={open ? t('documentNotices.less') : closedName}
-            onClick={() => setOpen((shown) => !shown)}
-          >
-            {toggleText(open, others.length, t('documentNotices.details'))}
-          </Button>
-        ) : null}
+        {expandable ? <NoticesToggle open={open} others={others.length} listId={listId} onToggle={() => setOpen((shown) => !shown)} /> : null}
       </div>
       {details ? (
         <div id={listId} hidden={!open} className="mt-2 space-y-3 pb-1">

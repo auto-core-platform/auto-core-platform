@@ -141,6 +141,75 @@ function TyreRow({ latest, empty, mediaUrls, failure, action }: {
   )
 }
 
+/** The measurements of the order, the photos to them, and the dialog that adds one. */
+function useOrderTyres({ orderId, parent, editable, mediaUrls }: { orderId: string; parent: TyreMeasurementParent; editable: boolean; mediaUrls: Record<string, string> }) {
+  const [search] = useSearchParams()
+  const measurements = useTyreMeasurements(parent, true)
+  const create = useCreateTyreMeasurement(parent)
+  const { isModalOpen, closeModal } = useOrderModalAction(editable)
+  const media = useOrderTyreMedia(orderId, editable)
+  const latest = measurements.data?.data[0]
+  const suggested = useSuggestedSeason({ taskId: search.get('taskId'), lastMeasurement: latest })
+
+  const save = async (body: Parameters<typeof create.mutateAsync>[0]) => {
+    await create.mutateAsync(body)
+    closeModal()
+  }
+  return { measurements, latest, suggested, urls: { ...media.urls, ...mediaUrls }, uploadPhoto: media.uploadPhoto, save, isModalOpen, closeModal }
+}
+
+function useRecordTyresButton(orderId: string, access: Access) {
+  const { t } = useTranslation('workshop')
+  const navigate = useNavigate()
+  const [search] = useSearchParams()
+  const generatePdf = useGenerateWorkshopPdf()
+  const taskNavigate = keepTaskId(navigate, search.get('taskId'))
+  return { action: createWorkshopOrderTyreMeasurementAction(t), record: { id: orderId }, runContext: { navigate: taskNavigate, generatePdf, t }, access }
+}
+
+type RecordTyresButton = ReturnType<typeof useRecordTyresButton>
+
+/** The line of the order page. `button` is null while nothing may be recorded. */
+function OrderTyreRow({ tyres, button }: { tyres: ReturnType<typeof useOrderTyres>; button: RecordTyresButton | null }) {
+  const { t } = useTranslation('workshop')
+  const { measurements, latest, urls } = tyres
+  return (
+    <TyreRow
+      latest={latest}
+      empty={measurements.data ? t('orderMeasurements.notRecorded') : null}
+      mediaUrls={urls}
+      failure={measurements.isError ? <TyreMeasurementHistory measurements={measurements} mediaUrls={urls} /> : null}
+      action={
+        button ? (
+          <RegistryActionButton
+            {...button}
+            label={t(latest ? 'orderMeasurements.update' : 'orderMeasurements.record')}
+            aria-label={t('tyreReport.record')}
+            size="sm"
+            showIcon={false}
+            className={ROW_ACTION}
+          />
+        ) : null
+      }
+    />
+  )
+}
+
+function OrderTyreCard({ tyres, button }: { tyres: ReturnType<typeof useOrderTyres>; button: RecordTyresButton | null }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Card className="min-w-0">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3 sm:flex-row">
+        <CardTitle>{t('tyreReport.title')}</CardTitle>
+        {button && <RegistryActionButton {...button} className="min-h-11" />}
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <TyreMeasurementHistory measurements={tyres.measurements} mediaUrls={tyres.urls} />
+      </CardContent>
+    </Card>
+  )
+}
+
 function OrderTyreSection({
   orderId,
   parent,
@@ -161,68 +230,24 @@ function OrderTyreSection({
   onFormStateChange?: (state: TyreMeasurementFormState) => void
 }) {
   const { t } = useTranslation('workshop')
-  const navigate = useNavigate()
-  const [search] = useSearchParams()
-  const taskNavigate = keepTaskId(navigate, search.get('taskId'))
-  const generatePdf = useGenerateWorkshopPdf()
-  const measurements = useTyreMeasurements(parent, true)
-  const create = useCreateTyreMeasurement(parent)
-
-  const editable = !readOnly
-  const { isModalOpen, closeModal } = useOrderModalAction(editable)
-  const media = useOrderTyreMedia(orderId, editable)
-  const lastMeasurement = measurements.data?.data[0]
-  const suggested = useSuggestedSeason({ taskId: search.get('taskId'), lastMeasurement })
-  const urls = { ...media.urls, ...mediaUrls }
-
-  const handleSave = async (body: Parameters<typeof create.mutateAsync>[0]) => {
-    await create.mutateAsync(body)
-    closeModal()
-  }
-
-  const button = { action: createWorkshopOrderTyreMeasurementAction(t), record: { id: orderId }, runContext: { navigate: taskNavigate, generatePdf, t }, access }
-  const history = <TyreMeasurementHistory measurements={measurements} mediaUrls={urls} />
+  const tyres = useOrderTyres({ orderId, parent, editable: !readOnly, mediaUrls })
+  const recordButton = useRecordTyresButton(orderId, access)
+  const button = readOnly ? null : recordButton
+  const View = asRow ? OrderTyreRow : OrderTyreCard
 
   return (
     <>
-      {asRow ? (
-        <TyreRow
-          latest={lastMeasurement}
-          empty={measurements.data ? t('orderMeasurements.notRecorded') : null}
-          mediaUrls={urls}
-          failure={measurements.isError ? history : null}
-          action={
-            editable ? (
-              <RegistryActionButton
-                {...button}
-                label={t(lastMeasurement ? 'orderMeasurements.update' : 'orderMeasurements.record')}
-                aria-label={t('tyreReport.record')}
-                size="sm"
-                showIcon={false}
-                className={ROW_ACTION}
-              />
-            ) : null
-          }
-        />
-      ) : (
-        <Card className="min-w-0">
-          <CardHeader className="flex flex-wrap items-center justify-between gap-3 sm:flex-row">
-            <CardTitle>{t('tyreReport.title')}</CardTitle>
-            {editable && <RegistryActionButton {...button} className="min-h-11" />}
-          </CardHeader>
-          <CardContent className="space-y-4">{history}</CardContent>
-        </Card>
-      )}
-      <OrderMeasurementDialog open={isModalOpen} onClose={closeModal} title={t('tyreReport.record')}>
-        {editable && measurements.data && suggested.ready && (
+      <View tyres={tyres} button={button} />
+      <OrderMeasurementDialog open={tyres.isModalOpen} onClose={tyres.closeModal} title={t('tyreReport.record')}>
+        {button && tyres.measurements.data && tyres.suggested.ready && (
           <TyreMeasurementForm
             key={siteId ?? 'no-site'}
             onStateChange={onFormStateChange}
-            initial={lastMeasurement}
-            suggestedSeason={suggested.season}
-            mediaUrls={urls}
-            onPhoto={media.uploadPhoto}
-            onSave={handleSave}
+            initial={tyres.latest}
+            suggestedSeason={tyres.suggested.season}
+            mediaUrls={tyres.urls}
+            onPhoto={tyres.uploadPhoto}
+            onSave={tyres.save}
           />
         )}
       </OrderMeasurementDialog>
