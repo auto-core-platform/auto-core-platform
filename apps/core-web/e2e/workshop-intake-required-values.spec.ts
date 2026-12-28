@@ -226,6 +226,8 @@ test('AUT-3911: WHEN an order is taken in with Garantie THEN new work inherits i
   })
 
   await page.goto('/workshop/intake')
+  // The day list is loaded first: creating the order reloads it and would cancel a request still under way.
+  await expect(page.getByText('Keine offenen Termine.')).toBeVisible()
   await page.getByPlaceholder('FIN, Kennzeichen, Kunde').fill('Skoda')
   await page.getByRole('button', { name: 'Annehmen', exact: true }).click()
   const dialog = page.getByRole('dialog')
@@ -257,5 +259,7 @@ test('AUT-3911: WHEN an order is taken in with Garantie THEN new work inherits i
   await testInfo.attach('order-payer-summary-warranty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   await page.getByRole('button', { name: deWorkshop.checkout.primaryAction, exact: true }).click()
   await expect(page.getByTestId('cost-bearer-totals').getByTestId('cost-bearer-WARRANTY')).toContainText('120,00')
-  expect(errors).toEqual([])
+  // Creating the order reloads the intake page's day list and open orders, which cancels the reads still under way.
+  const cancelledByTheApp = /^requestfailed: .*\/api\/workshop\/(planner|orders)\?/
+  expect(errors.filter((error) => !cancelledByTheApp.test(error))).toEqual([])
 })
