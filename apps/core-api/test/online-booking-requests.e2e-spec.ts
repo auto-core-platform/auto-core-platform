@@ -911,9 +911,16 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
   });
 
   it('AUT-3807: WHEN staff accept with corrected values THEN the new customer and vehicle carry them in the tenant', async () => {
+    // Holds of the earlier cases stay open; keep the open-hold limit out of the way.
+    const openHolds = (max_open_holds: number) =>
+      prisma.workshopOnlineBookingSettings.updateMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+        data: { max_open_holds },
+      });
+    await openHolds(200);
     const id = await pendingRequest('typo@example.com', 'W 380 ZZ');
-    const reserved = await verify(id, slotAt(16, 10));
-    expect(reserved.body).not.toHaveProperty('code');
+    await verify(id, slotAt(16, 10)).expect(200);
+    await openHolds(20);
     const post = (body: object) =>
       request(app.getHttpServer())
         .post(`/api/online-booking/requests/${id}/accept`)
