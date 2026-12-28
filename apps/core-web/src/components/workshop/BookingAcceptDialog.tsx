@@ -33,6 +33,7 @@ import {
   vehicleOptions,
   type ChoiceCopy,
 } from '@/features/booking-requests/accept-options'
+import type { NewRecordIssue } from '@/features/booking-requests/new-record-fields'
 import type { OwnerConflictVehicle } from '@/features/booking-requests/owner-conflict'
 import { AttachForm } from '@/components/workshop/BookingRequestOpenOrder'
 import { useInitialFocus } from '@/features/booking-requests/use-initial-focus'
@@ -141,6 +142,43 @@ function SavePhoneOption({ phone, checked, onChange }: { phone: string; checked:
 
 type SlotProps = { request: BookingRequestItem; reschedule: boolean; slot: RescheduleSlot | null; onSlot: (slot: RescheduleSlot | null) => void }
 
+/** An invalid new value disables the confirm button and says why directly under it (AUT-3807). */
+function AcceptFooter({
+  reason: issue,
+  reschedule,
+  blocked,
+  onCancel,
+  onConfirm,
+}: {
+  reason: NewRecordIssue | null
+  reschedule: boolean
+  blocked: boolean
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  const reason = issue ? t(`bookingRequests.newRecord.${issue}`) : null
+  return (
+    <DialogFooter className="gap-2">
+      <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
+        {t('bookingRequests.cancel')}
+      </Button>
+      <div className="flex flex-col gap-1">
+        <Button
+          data-accept-confirm=""
+          className="max-md:min-h-11"
+          disabled={blocked || reason !== null}
+          aria-describedby={disabledReasonDescribedBy('booking-request-accept-reason', reason)}
+          onClick={onConfirm}
+        >
+          {t(reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm')}
+        </Button>
+        <DisabledReason id="booking-request-accept-reason" reason={reason} />
+      </div>
+    </DialogFooter>
+  )
+}
+
 function SelectionForm({
   match,
   pending,
@@ -166,7 +204,6 @@ function SelectionForm({
   const phoneSaveOffered = can(access, 'customer.update') && offersPhoneSave(phone, match, selection)
   const records = useNewRecords(slotProps.request, selection)
   const formRef = useInitialFocus<HTMLDivElement>()
-  const reason = records.issue ? t(`bookingRequests.newRecord.${records.issue}`) : null
   const section = {
     match,
     selection,
@@ -193,25 +230,13 @@ function SelectionForm({
           />
         ) : null}
       </div>
-      <DialogFooter className="gap-2">
-        <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
-          {t('bookingRequests.cancel')}
-        </Button>
-        <div className="flex flex-col gap-1">
-          <Button
-            data-accept-confirm=""
-            className="max-md:min-h-11"
-            disabled={
-              pending || reason !== null || !isSelectionComplete(selection) || (slotProps.reschedule && slotProps.slot === null)
-            }
-            aria-describedby={disabledReasonDescribedBy('booking-request-accept-reason', reason)}
-            onClick={() => onConfirm({ ...buildAcceptPayload(selection, phoneSaveOffered), ...records.payload })}
-          >
-            {t(slotProps.reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm')}
-          </Button>
-          <DisabledReason id="booking-request-accept-reason" reason={reason} />
-        </div>
-      </DialogFooter>
+      <AcceptFooter
+        reason={records.issue}
+        reschedule={slotProps.reschedule}
+        blocked={pending || !isSelectionComplete(selection) || (slotProps.reschedule && slotProps.slot === null)}
+        onCancel={onCancel}
+        onConfirm={() => onConfirm({ ...buildAcceptPayload(selection, phoneSaveOffered), ...records.payload })}
+      />
     </div>
   )
 }
