@@ -55,6 +55,16 @@ describe('WorkshopOrderFacts', () => {
     expect(screen.getByTestId('order-call-customer-link')).toHaveAttribute('href', 'tel:+436601234567')
   })
 
+  it('offers the callback number beside the customer only when it is another one', () => {
+    renderFacts({ callback_phone: '+43 699 11122233' })
+    expect(labels().slice(0, 2)).toEqual(['Kunde', 'Rückruf unter'])
+    expect(screen.getByRole('link', { name: '+43 699 11122233 anrufen' })).toHaveAttribute('href', 'tel:+4369911122233')
+    expect(screen.getByTestId('order-call-customer-link')).toHaveAttribute('href', 'tel:+436601234567')
+    cleanup()
+    renderFacts({ callback_phone: '0660 1234567' })
+    expect(screen.queryByTestId('order-fact-callback')).not.toBeInTheDocument()
+  })
+
   it('says dealer stock and offers no call without a customer', () => {
     renderFacts({ customer: null as never })
     expect(within(screen.getByTestId('order-fact-customer')).queryByRole('link')).not.toBeInTheDocument()

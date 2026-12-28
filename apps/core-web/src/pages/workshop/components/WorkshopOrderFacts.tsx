@@ -12,6 +12,7 @@ import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomp
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { cn } from '@/lib/utils'
+import { phoneDigits } from '@/pages/vehicles/gewaehrleistung-due-search'
 import type { useWorkshopTechAssignment } from '../hooks/useWorkshopTechAssignment'
 import { OrderIntakeValueField } from './OrderIntakeValueField'
 import { getOrderBillTo } from './OrderParties'
@@ -34,11 +35,11 @@ function RecordLink({ to, allowed, children }: { to: string; allowed: boolean; c
   return allowed ? <Link to={to} className={FACT_LINK}>{children}</Link> : <span>{children}</span>
 }
 
-function CallCustomer({ phone }: { phone: string }) {
+function CallCustomer({ phone, testId = 'order-call-customer-link' }: { phone: string; testId?: string }) {
   const { t } = useTranslation('workshop')
   return (
     <Button variant="outline" size="sm" className="h-7 gap-1.5 px-2 max-md:h-11 max-md:px-3 pointer-coarse:h-11" asChild>
-      <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} aria-label={t('orderPage.facts.call', { phone })} data-testid="order-call-customer-link">
+      <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} aria-label={t('orderPage.facts.call', { phone })} data-testid={testId}>
         <Phone className="size-3.5" aria-hidden="true" />
         {phone}
       </a>
@@ -60,6 +61,18 @@ function CustomerFact({ order }: { order: WorkshopOrder }) {
         t('orderHeader.dealerStock')
       )}
       {customer?.phone ? <CallCustomer phone={customer.phone} /> : null}
+    </Fact>
+  )
+}
+
+/** The number to call back for this order, when it is not the customer's own: it wins over that one. */
+function CallbackFact({ order }: { order: WorkshopOrder }) {
+  const { t } = useTranslation('workshop')
+  const phone = order.callback_phone?.trim()
+  if (!phone || phoneDigits(phone) === phoneDigits(order.customer?.phone ?? '')) return null
+  return (
+    <Fact label={t('orderPage.facts.callback')} testId="order-fact-callback">
+      <CallCustomer phone={phone} testId="order-callback-link" />
     </Fact>
   )
 }
@@ -151,6 +164,7 @@ export function WorkshopOrderFacts({ order, tech }: { order: WorkshopOrder; tech
     >
       <dl className="flex flex-wrap items-center gap-x-8">
         <CustomerFact order={order} />
+        <CallbackFact order={order} />
         <VehicleFact order={order} />
         <Fact label={t('orderPage.facts.odometer')}>
           <OrderIntakeValueField order={order} field="odometer" canEdit={editable} />

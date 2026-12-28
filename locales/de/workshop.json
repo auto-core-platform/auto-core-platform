@@ -5279,6 +5279,7 @@
     "warranty": "Garantie und Kulanz",
     "facts": {
       "customer": "Kunde",
+      "callback": "Rückruf unter",
       "vehicle": "Fahrzeug",
       "odometer": "km-Stand",
       "ready": "Fertig bis",

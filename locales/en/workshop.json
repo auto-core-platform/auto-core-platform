@@ -5279,6 +5279,7 @@
     "warranty": "Warranty and goodwill",
     "facts": {
       "customer": "Customer",
+      "callback": "Call back at",
       "vehicle": "Vehicle",
       "odometer": "Odometer",
       "ready": "Ready by",
