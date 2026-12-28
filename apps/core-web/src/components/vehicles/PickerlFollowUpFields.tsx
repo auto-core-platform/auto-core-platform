@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { FollowUpDayQuickPicks } from '@/components/follow-up/FollowUpDayQuickPicks'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
-import { followUpInDays, PICKERL_NOTE_MAX_LENGTH, type FollowUpDraft } from './pickerl-follow-up'
+import { PICKERL_NOTE_MAX_LENGTH, type FollowUpDraft } from './pickerl-follow-up'
 import { Textarea } from '@/components/ui/textarea'
 
 type PickerlFollowUpFieldsProps = { draft: FollowUpDraft }
