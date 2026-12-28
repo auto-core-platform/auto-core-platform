@@ -2386,6 +2386,14 @@
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
       }
     },
+    "blocked": {
+      "channel": "Choose a channel",
+      "reaction": "Choose a reaction",
+      "amount": "Check the amount",
+      "counter": "Add name and confirmation",
+      "noteMissing": "Add a note (min. 3 characters)",
+      "noteTooLong": "Note: 500 characters at most"
+    },
     "record": {
       "title": "Record confirmation · Version {{version}} · {{total}}",
       "decision": "Decision",
@@ -2394,6 +2402,7 @@
       "channel": "Channel",
       "channelPlaceholder": "Select channel",
       "amount": "Gross amount (EUR)",
+      "amountExpected": "The sent total is {{total}}.",
       "reaction": "Customer reaction (optional)",
       "reactionPlaceholder": "Not specified",
       "decidedAt": "Decision time (optional)",
@@ -2418,6 +2427,7 @@
       "reactionPlaceholder": "Select reaction",
       "amount": "Gross amount (EUR)",
       "amountHint": "Must match the current job total.",
+      "amountExpected": "The current total is {{total}}.",
       "note": "Note (required)",
       "notePlaceholder": "What the customer was told and how they reacted",
       "cancel": "Cancel",

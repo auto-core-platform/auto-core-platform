@@ -2386,6 +2386,14 @@
         "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung."
       }
     },
+    "blocked": {
+      "channel": "Kanal wählen",
+      "reaction": "Reaktion wählen",
+      "amount": "Betrag prüfen",
+      "counter": "Name und Bestätigung ergänzen",
+      "noteMissing": "Notiz ergänzen (mind. 3 Zeichen)",
+      "noteTooLong": "Notiz: höchstens 500 Zeichen"
+    },
     "record": {
       "title": "Bestätigung erfassen · Version {{version}} · {{total}}",
       "decision": "Entscheidung",
@@ -2394,6 +2402,7 @@
       "channel": "Kanal",
       "channelPlaceholder": "Kanal wählen",
       "amount": "Betrag brutto (EUR)",
+      "amountExpected": "Gesendet wurden {{total}}.",
       "reaction": "Reaktion des Kunden (optional)",
       "reactionPlaceholder": "Keine Angabe",
       "decidedAt": "Zeitpunkt der Entscheidung (optional)",
@@ -2418,6 +2427,7 @@
       "reactionPlaceholder": "Reaktion wählen",
       "amount": "Betrag brutto (EUR)",
       "amountHint": "Muss dem aktuellen Auftragsbetrag entsprechen.",
+      "amountExpected": "Aktuell sind es {{total}}.",
       "note": "Notiz (Pflicht)",
       "notePlaceholder": "Was dem Kunden mitgeteilt wurde und wie er reagiert hat",
       "cancel": "Abbrechen",
