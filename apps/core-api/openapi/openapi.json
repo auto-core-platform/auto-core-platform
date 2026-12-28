@@ -82571,6 +82571,10 @@
             "type": "string",
             "nullable": true
           },
+          "mechanicOverlap": {
+            "type": "boolean",
+            "description": "The mechanic has another appointment at the same time (AUT-3754)."
+          },
           "bayId": {
             "type": "string",
             "nullable": true
