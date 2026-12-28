@@ -72,7 +72,7 @@ import { useIntakeCreateError } from './use-intake-create-error'
 import { useSingleFlight } from './use-single-flight'
 import { IntakeCreateErrorAlert } from './IntakeCreateErrorAlert'
 import { PayerBlockNotice } from './PayerBlockNotice'
-import { useIntakeUndoToast } from '@/pages/workshop/hooks/useIntakeUndo'
+import { useCreatedOrderToast } from '@/pages/workshop/hooks/useCreatedOrderToast'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
@@ -97,16 +97,6 @@ function IntakeDialogTitle({ takesOver }: { takesOver: boolean }) {
 function IntakeDialogDescription({ pickerlMode }: { pickerlMode: boolean }) {
   const { t } = useTranslation('workshop')
   return pickerlMode ? <DialogDescription>{t('orderIntake.descriptionPickerl')}</DialogDescription> : null
-}
-
-type ToastButton = { label: string; onClick: () => void }
-
-/** The created order's toast: a link to it when the check-in waits, and "Rückgängig" after accepting (AUT-3915). */
-function toastCreatedOrder({ message, numbered, open, undo }: { message: string; numbered?: string; open: ToastButton; undo?: ToastButton }) {
-  const other = numbered ? open : undefined
-  if (undo) toast.success(numbered ?? message, { action: undo, cancel: other, duration: 10_000 })
-  else if (other) toast.success(numbered, { action: other })
-  else toast.success(message)
 }
 
 interface WorkshopOrderIntakeDialogProps {
@@ -280,19 +270,12 @@ export function WorkshopOrderIntakeDialog({
   const customers = (searchData as WorkshopSearchResponse | undefined)?.data?.customers ?? []
 
   const checkInLaterRef = useRef(false)
-  // AUT-3915: the created order is a taken-over appointment, so the toast offers to take that back.
-  const acceptedAppointmentRef = useRef(false)
-  const intakeUndoToast = useIntakeUndoToast()
+  const createdToast = useCreatedOrderToast(listCreateMode)
 
   function openCreatedOrder(orderId: string, message: string, orderNumber?: string) {
     const later = checkInOffered && checkInLaterRef.current
     const orderPath = `/workshop/orders/${orderId}`
-    toastCreatedOrder({
-      message: later ? t('orderIntake.successCheckInLaterNoNumber') : message,
-      numbered: later && orderNumber ? t('orderIntake.successCheckInLater', { orderNumber }) : undefined,
-      open: { label: t('orderIntake.openOrder'), onClick: () => navigate(orderPath) },
-      undo: acceptedAppointmentRef.current ? intakeUndoToast(orderId, listCreateMode) : undefined,
-    })
+    createdToast.show({ orderId, orderNumber, message, later })
     handleDialogOpenChange(false)
     if (listCreateMode) {
       onOrderCreated?.(orderId)
@@ -374,7 +357,7 @@ export function WorkshopOrderIntakeDialog({
           const create: (values: typeof payload) => Promise<{ id: string; order_number?: string }> =
             activeTab === 'registration-document' ? registration.createOrder : createOrder.mutateAsync
           order = await createOrderWithNoticeTasks(create, noticeTasks.attach)(payload)
-          acceptedAppointmentRef.current = 'intake_snapshot' in order && Boolean(order.intake_snapshot)
+          createdToast.remember(order)
         } catch (error) {
           decision.refetchOnDecisionRequired(error)
           throw error

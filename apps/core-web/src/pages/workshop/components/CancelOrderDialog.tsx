@@ -1,4 +1,5 @@
 import { useId, type ComponentProps } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { StorageLocation } from '@/api/locations'
 import type { CancelWorkshopOrderPreviewItem } from '@/api/workshop'
@@ -47,9 +48,10 @@ function resolveDisabledReasonKey(isLoadingPreview: boolean, previewError: boole
 
 const NOTHING_ON_ORDER: ComponentProps<typeof OnOrderParts> = { parts: [], wish: 'CANCEL', onWishChange: () => {} }
 
-function KeepAppointmentChoice({ choice, disabled }: { choice: NonNullable<CancelOrderDialogProps['keepAppointment']>; disabled: boolean }) {
+function KeepAppointmentChoice({ choice, disabled }: { choice: CancelOrderDialogProps['keepAppointment']; disabled: boolean }) {
   const { t } = useTranslation('workshop')
   const name = useId()
+  if (!choice) return null
   const option = (value: boolean, label: string) => (
     <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
       <input type="radio" name={name} className="size-4" checked={choice.checked === value} disabled={disabled} onChange={() => choice.onChange(value)} />
@@ -63,6 +65,56 @@ function KeepAppointmentChoice({ choice, disabled }: { choice: NonNullable<Cance
       {option(false, t('intakeUndo.keepNo'))}
     </fieldset>
   )
+}
+
+type CancelConsequencesProps = Pick<
+  CancelOrderDialogProps,
+  'hasStagedParts' | 'isLoadingPreview' | 'previewError' | 'stagedParts' | 'bins' | 'selectedLocations' | 'isCancelling' | 'onReturnLocationChange' | 'customerNotice' | 'onOrder'
+>
+
+/** What a real cancellation touches: staged parts, parts on order and the customer notice. */
+function CancelConsequences({ customerNotice = null, onOrder = NOTHING_ON_ORDER, isCancelling, ...parts }: CancelConsequencesProps) {
+  const { hasStagedParts = false, isLoadingPreview = false, previewError = false, stagedParts = [], bins = [], selectedLocations = {} } = parts
+  return (
+    <>
+      <StagedPartsReturnSection
+        hasStagedParts={hasStagedParts}
+        isLoadingPreview={isLoadingPreview}
+        previewError={previewError}
+        stagedParts={stagedParts}
+        bins={bins}
+        selectedLocations={selectedLocations}
+        isCancelling={isCancelling}
+        onReturnLocationChange={parts.onReturnLocationChange}
+      />
+      <OnOrderParts {...onOrder} />
+      <CancelOrderCustomerNotice notice={customerNotice} disabled={isCancelling} />
+    </>
+  )
+}
+
+type ConfirmState = {
+  keeping: boolean
+  isCancelling: boolean
+  isLoadingPreview: boolean
+  previewError: boolean
+  hasStagedParts: boolean
+  stagedParts: Parameters<typeof hasUnchosenBin>[1]
+  selectedLocations: Parameters<typeof hasUnchosenBin>[2]
+}
+
+/** Label of the confirm button and why it is blocked. */
+function resolveConfirmState(t: TFunction<'workshop'>, state: ConfirmState) {
+  // Keeping the appointment cancels nothing, so parts and the customer notice do not apply.
+  const missingBin = hasUnchosenBin(state.hasStagedParts && !state.isLoadingPreview && !state.previewError, state.stagedParts, state.selectedLocations)
+  const key = state.keeping ? null : resolveDisabledReasonKey(state.isLoadingPreview, state.previewError, missingBin)
+  const idleLabel = state.keeping ? t('intakeUndo.action') : t('statusMenu.dialog.confirm')
+  const disabledReason = key ? t(key) : null
+  return {
+    disabledReason,
+    confirmDisabled: state.isCancelling || Boolean(disabledReason),
+    confirmLabel: state.isCancelling ? t('statusMenu.dialog.cancelling') : idleLabel,
+  }
 }
 
 /** Confirmation before an order is cancelled (AUT-2499, AUT-3124); the server re-checks every rule. */
@@ -85,15 +137,16 @@ export function CancelOrderDialog({
   const { t } = useTranslation('workshop')
   const reasonId = useId()
 
-  const previewReady = hasStagedParts && !isLoadingPreview && !previewError
-  const missingBin = hasUnchosenBin(previewReady, stagedParts, selectedLocations)
   const keeping = keepAppointment?.checked === true
-  // Keeping the appointment cancels nothing, so parts and the customer notice do not apply.
-  const disabledReasonKey = keeping ? null : resolveDisabledReasonKey(isLoadingPreview, previewError, missingBin)
-  const disabledReason = disabledReasonKey ? t(disabledReasonKey) : null
-  const confirmDisabled = isCancelling || Boolean(disabledReason)
-  const idleLabel = keeping ? t('intakeUndo.action') : t('statusMenu.dialog.confirm')
-  const confirmLabel = isCancelling ? t('statusMenu.dialog.cancelling') : idleLabel
+  const { disabledReason, confirmDisabled, confirmLabel } = resolveConfirmState(t, {
+    keeping,
+    isCancelling,
+    hasStagedParts,
+    isLoadingPreview,
+    previewError,
+    stagedParts,
+    selectedLocations,
+  })
 
   const handleOpenChange = (next: boolean) => {
     if (!next) onClose()
@@ -107,26 +160,21 @@ export function CancelOrderDialog({
           <AlertDialogDescription>{t(keeping ? 'intakeUndo.keepBody' : 'statusMenu.dialog.body')}</AlertDialogDescription>
         </AlertDialogHeader>
 
-        {keepAppointment ? <KeepAppointmentChoice choice={keepAppointment} disabled={isCancelling} /> : null}
+        <KeepAppointmentChoice choice={keepAppointment} disabled={isCancelling} />
 
         {keeping ? null : (
-          <>
-
-        <StagedPartsReturnSection
-          hasStagedParts={hasStagedParts}
-          isLoadingPreview={isLoadingPreview}
-          previewError={previewError}
-          stagedParts={stagedParts}
-          bins={bins}
-          selectedLocations={selectedLocations}
-          isCancelling={isCancelling}
-          onReturnLocationChange={onReturnLocationChange}
-        />
-
-        <OnOrderParts {...onOrder} />
-
-        <CancelOrderCustomerNotice notice={customerNotice} disabled={isCancelling} />
-          </>
+          <CancelConsequences
+            hasStagedParts={hasStagedParts}
+            isLoadingPreview={isLoadingPreview}
+            previewError={previewError}
+            stagedParts={stagedParts}
+            bins={bins}
+            selectedLocations={selectedLocations}
+            isCancelling={isCancelling}
+            onReturnLocationChange={onReturnLocationChange}
+            customerNotice={customerNotice}
+            onOrder={onOrder}
+          />
         )}
 
         <AlertDialogFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-start sm:justify-end">
