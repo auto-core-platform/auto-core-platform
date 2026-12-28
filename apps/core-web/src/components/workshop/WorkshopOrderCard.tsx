@@ -30,6 +30,7 @@ import { BoardDoneSince } from './BoardDoneSince'
 import { useNowMinute } from '@/pages/workshop/useNowMinute'
 import { PickupPromise } from './PickupPromise'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
+import { OrderConcern, OrderMarks } from './WorkshopOrderSummary'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { EstimateStateBadge } from './EstimateStateBadge'
 import { PartsBorderText, PartsStatusBadge } from './PartsStatusBadge'
@@ -377,6 +378,7 @@ function OrderBadgesRow({
       <PartsStatusBadge order={order} />
       <EstimateStateBadge state={order.estimateState} orderId={order.id} />
       <CarWithCustomerBadge show={order.carWithCustomer === true} />
+      <OrderConcern order={order} />
       <QuickAssignMenu
         orderNumber={order.orderNumber}
         targets={readOnly ? [] : targets}
@@ -431,7 +433,7 @@ export function WorkshopOrderCardContent({
       />
 
       {/* Order number */}
-      <p className="text-xs font-mono mb-1">
+      <p className="flex flex-wrap items-center gap-x-1 pr-10 text-xs font-mono mb-1">
         <Link
           to={`/workshop/orders/${order.id}`}
           draggable={false}
@@ -441,6 +443,7 @@ export function WorkshopOrderCardContent({
         >
           {order.orderNumber}
         </Link>
+        <OrderMarks order={order} />
       </p>
 
       <OrderCustomerVehicle order={order} />

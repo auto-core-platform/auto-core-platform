@@ -57,6 +57,7 @@ import {
   NO_RUNNING_BOARD_WORK,
   WORKSHOP_BOARD_ERROR_CODES,
 } from './workshop-board-handover.helpers.js';
+import { isWarrantyOrder } from './workshop-board-warranty.js';
 import {
   boardInvoiceState,
   boardPickupWhere,
@@ -323,6 +324,7 @@ export class WorkshopBoardService {
         customer: true,
         vehicle: true,
         tasks: {
+          orderBy: { createdAt: 'asc' },
           include: {
             line_items: {
               include: {
@@ -457,6 +459,9 @@ export class WorkshopBoardService {
         id: order.id,
         orderNumber: order.order_number,
         status: order.status,
+        purpose: order.purpose,
+        reportedIssue: order.reported_issue,
+        isWarranty: isWarrantyOrder(order.tasks),
         customer: order.customer
           ? {
               id: order.customer.id,

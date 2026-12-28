@@ -82173,6 +82173,23 @@
               "CANCELLED"
             ]
           },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_REPAIR",
+              "STOCK_PREP"
+            ],
+            "description": "STOCK_PREP: internal preparation of an own car (AUT-3741)."
+          },
+          "reportedIssue": {
+            "type": "string",
+            "nullable": true,
+            "description": "Concern reported at intake (AUT-3741)."
+          },
+          "isWarranty": {
+            "type": "boolean",
+            "description": "A task or line is paid by the warranty (AUT-3741)."
+          },
           "customer": {
             "nullable": true,
             "type": "object",
