@@ -17,6 +17,8 @@ import { PickerlFollowUpFields } from './PickerlFollowUpFields'
 import { GrantConsentField, RevokeConsentField, grantConsentFields } from '@/components/customers/phone-consent-fields'
 import { useFollowUpDraft } from './pickerl-follow-up'
 import { Button } from '@/components/ui/button'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { CustomerContactHintBadges, type CustomerContactHint } from '@/components/customers/CustomerContactHintBadges'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
@@ -32,15 +34,25 @@ type Channel = RecordPickerlContactInput['channel']
 type Outcome = NonNullable<RecordPickerlContactInput['outcome']>
 type NoConsentReason = NonNullable<RecordPickerlContactInput['no_consent_reason']>
 
+const CONTACT_BAN_REASON_ID = 'pickerl-contact-ban-reason'
 
 function requiresConsentReason(channel: Channel, hasConsent: boolean): boolean {
   return channel === 'PHONE' && !hasConsent
+}
+
+/** What the form asks for; a contact ban rules out both the consent reason and a new consent. */
+function contactGate(p: { banned: boolean; channel: Channel; phoneConsentAllowed: boolean; grantConsent: boolean }) {
+  return {
+    needsConsentReason: !p.banned && requiresConsentReason(p.channel, p.phoneConsentAllowed || p.grantConsent),
+    offerGrant: !p.banned && !p.phoneConsentAllowed,
+  }
 }
 
 type RecordPickerlContactDialogProps = {
   vehicleId: string
   plate: string
   phoneConsentAllowed: boolean
+  customerHint?: CustomerContactHint | null
   /** Who is being contacted, shown above the fields. */
   summary?: React.ReactNode
   open: boolean
@@ -61,13 +73,22 @@ function contactChoiceFields(p: {
   }
 }
 
-function SaveButton({ pending }: { pending: boolean }) {
+/** A contact ban (`banReason`) disables saving and says why. */
+function SaveButton({ pending, banReason }: { pending: boolean; banReason: string | null }) {
   const { t } = useTranslation('common')
   return (
-    <Button type="submit" className="max-sm:min-h-11" disabled={pending}>
-      {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-      {pending ? t('documentSave.saving') : t('actions.save')}
-    </Button>
+    <div className="flex flex-col gap-1 sm:items-end">
+      <Button
+        type="submit"
+        className="max-sm:min-h-11"
+        disabled={pending || Boolean(banReason)}
+        aria-describedby={disabledReasonDescribedBy(CONTACT_BAN_REASON_ID, banReason)}
+      >
+        {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+        {pending ? t('documentSave.saving') : t('actions.save')}
+      </Button>
+      <DisabledReason id={CONTACT_BAN_REASON_ID} reason={banReason} />
+    </div>
   )
 }
 
@@ -75,6 +96,7 @@ export function RecordPickerlContactDialog({
   vehicleId,
   plate,
   phoneConsentAllowed,
+  customerHint,
   summary,
   open,
   onOpenChange,
@@ -90,11 +112,17 @@ export function RecordPickerlContactDialog({
   const required = useRequiredFields()
 
   const recordMutation = useRecordPickerlContact()
-  const needsConsentReason = requiresConsentReason(channel, phoneConsentAllowed || grantConsent)
+  const banReason = customerHint?.do_not_contact ? t('vehicles:pickerlDue.contactDialog.contactBanned') : null
+  const { needsConsentReason, offerGrant } = contactGate({
+    banned: Boolean(banReason),
+    channel,
+    phoneConsentAllowed,
+    grantConsent,
+  })
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (recordMutation.isPending) return
+    if (recordMutation.isPending || banReason) return
     const complete = required.check([
       { id: 'pickerl-contact-outcome', missing: !outcome },
       { id: 'pickerl-contact-no-consent-reason', missing: needsConsentReason && !noConsentReason },
@@ -130,6 +158,7 @@ export function RecordPickerlContactDialog({
 
           <div className="space-y-4">
             {summary}
+            <CustomerContactHintBadges hint={customerHint} />
             <div className="space-y-2">
               <Label htmlFor="pickerl-contact-channel">
                 {t('vehicles:pickerlDue.contactDialog.channel')}
@@ -166,7 +195,7 @@ export function RecordPickerlContactDialog({
             )}
 
             <GrantConsentField
-              visible={!phoneConsentAllowed}
+              visible={offerGrant}
               checked={grantConsent}
               onCheckedChange={setGrantConsent}
             />
@@ -190,7 +219,7 @@ export function RecordPickerlContactDialog({
             >
               {t('common:actions.cancel')}
             </Button>
-            <SaveButton pending={recordMutation.isPending} />
+            <SaveButton pending={recordMutation.isPending} banReason={banReason} />
           </DialogFooter>
         </form>
       </DialogContent>

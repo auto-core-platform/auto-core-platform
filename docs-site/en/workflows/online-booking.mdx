@@ -70,7 +70,7 @@ A different email does not silently create a second customer. When the phone mat
 If the plate already belongs to another customer, **Accept** stops: **This plate belongs to another customer. Check the holder in the vehicle record.** The request is not treated as a duplicate of that other customer.
 </Warning>
 
-After **Accept**, the customer receives **Appointment confirmation …** with time, type, address and phone, including *This confirms an appointment, not a repair order.* A rejection is **Your appointment request at …** with the reason.
+After **Accept**, the customer receives **Appointment confirmation …** with name, time, type, licence plate, address and phone, including *This confirms an appointment, not a repair order.* A rejection or an expired reservation is **Your appointment request at …** with name, requested time, type, licence plate and reason.
 
 When the hold expires, the customer receives **The reservation has expired.** The job that releases expired requests is listed under [Scheduled core API jobs](/en/operations/core-api-scheduled-jobs).
 

@@ -9,18 +9,22 @@ export type DueCaseSummaryProps = {
   phoneConsentAllowed: boolean
   /** Tells a customer who was never asked from one who objected (AUT-3688). */
   phoneContact: PhoneContact
+  /** The customer must not be contacted: the number stays readable but is not a call link. */
+  doNotContact?: boolean
   /** Plate and model; left out where the dialog heading already names them. */
   vehicle?: string
   deadlines: { label: string; value: string }[]
 }
 
-/** The number to call: a `tel:` link only with consent; a missing number or consent is named. */
+/** The number to call: a `tel:` link only with consent and without a contact ban; a missing number or consent is named. */
 function CasePhone({
   phone,
   phoneConsentAllowed,
   phoneContact,
-}: Pick<DueCaseSummaryProps, 'phone' | 'phoneConsentAllowed' | 'phoneContact'>) {
+  doNotContact,
+}: Pick<DueCaseSummaryProps, 'phone' | 'phoneConsentAllowed' | 'phoneContact' | 'doNotContact'>) {
   const { t } = useTranslation('vehicles')
+  if (doNotContact && phone) return <span>{phone}</span>
   if (phone && phoneConsentAllowed) {
     return (
       <a

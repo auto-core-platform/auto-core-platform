@@ -373,6 +373,7 @@ describe('Gewährleistung-due cursor list (AUT-963 e2e)', () => {
     expect(Object.keys(row).sort()).toEqual(
       [
         'customer',
+        'customer_hint',
         'customer_id',
         'follow_up',
         'garantie_months',

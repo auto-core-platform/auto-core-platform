@@ -12,6 +12,7 @@ export function PickerlCaseSummary({ row }: { row: PickerlDueRow }) {
       phone={row.phone}
       phoneConsentAllowed={row.phoneConsentAllowed}
       phoneContact={row.phoneContact}
+      doNotContact={row.customerHint?.do_not_contact}
       vehicle={`${row.plate} · ${row.vehicle}`}
       deadlines={[
         { label: t('pickerlDue.columns.dueMonth'), value: row.dueMonth },

@@ -6,6 +6,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { ExpiredAwareDate, RemainingDaysCell } from '@/components/status/RemainingDaysCell'
 import { CustomerEmailCell, CustomerNameLink } from '@/components/customers/customer-contact-cells'
+import { CustomerContactHintBadges } from '@/components/customers/CustomerContactHintBadges'
 import type { DueRow } from './gewaehrleistung-due-rows'
 import { buildFollowUpColumns } from './gewaehrleistung-follow-up'
 import { GewaehrleistungPhoneCell, type ReleasedCalls } from './gewaehrleistung-phone'
@@ -45,7 +46,12 @@ export function useDueColumns(
       accessorKey: 'customer',
       meta: { mobile: 'subtitle' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.customer')} />,
-      cell: ({ row }) => <CustomerNameLink customerId={row.original.customerId} name={row.original.customer} />,
+      cell: ({ row }) => (
+        <div className="space-y-1">
+          <CustomerNameLink customerId={row.original.customerId} name={row.original.customer} />
+          <CustomerContactHintBadges hint={row.original.customerHint} />
+        </div>
+      ),
     },
     ...(showSite
       ? [
@@ -76,7 +82,13 @@ export function useDueColumns(
       accessorKey: 'email',
       meta: { mobile: 'additional' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('gewaehrleistungDue.columns.email')} />,
-      cell: ({ row }) => <CustomerEmailCell email={row.original.email || null} emDash={emDash} />,
+      cell: ({ row }) => (
+        <CustomerEmailCell
+          email={row.original.email || null}
+          linked={!row.original.customerHint?.do_not_contact}
+          emDash={emDash}
+        />
+      ),
     },
     {
       accessorKey: 'saleNumber',

@@ -34,7 +34,9 @@ type PhoneCellProps = {
  */
 export function GewaehrleistungPhoneCell({ row, reason, canChooseReason, onChooseReason, emDash }: PhoneCellProps) {
   const { t } = useTranslation('vehicles')
-  if (!row.phone || row.phoneContact === 'GRANTED') {
+  // A contact ban (AUT-3681) is named next to the customer: no second badge, and a call only for a stored reason.
+  const banned = Boolean(row.customerHint?.do_not_contact)
+  if (!row.phone || (row.phoneContact === 'GRANTED' && !banned)) {
     return <CustomerPhoneCell phone={row.phone || null} phoneConsentAllowed emDash={emDash} />
   }
   return (
@@ -47,7 +49,7 @@ export function GewaehrleistungPhoneCell({ row, reason, canChooseReason, onChoos
       ) : (
         <div className="text-muted-foreground">{row.phone}</div>
       )}
-      <PhoneContactBadge state={row.phoneContact} />
+      {banned || row.phoneContact === 'GRANTED' ? null : <PhoneContactBadge state={row.phoneContact} />}
       {canChooseReason && !reason ? (
         <div role="presentation" onClick={(event) => event.stopPropagation()}>
           <Button

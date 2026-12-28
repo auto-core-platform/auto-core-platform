@@ -526,6 +526,41 @@ describe('row actions (AUT-1768)', () => {
     expect(screen.queryByRole('menuitem', { name: 'Anrufen' })).not.toBeInTheDocument()
   })
 
+  it('marks a blocked customer in the list and in the follow-up dialog (AUT-3681)', async () => {
+    vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
+      infinite: false,
+      rows: [
+        {
+          id: 'sale-1',
+          handed_over_at: '2026-08-01T00:00:00.000Z',
+          gewaehrleistung_ends_on: '2026-10-15',
+          presumption_ends_on: null,
+          phone_consent_allowed: false,
+          customer_hint: { block_level: 'ALL', block_reason: 'Zahlungsausfall', do_not_contact: true },
+          customer: { company_name: 'Example GmbH', phone: '+43660111', email: 'x@example.test' },
+          vehicle: { id: 'vehicle-1', plate: 'AB-1', make: 'Example', model: 'Car', year: 2020 },
+        },
+      ],
+      isLoading: false,
+      isError: false,
+    } as unknown as ReturnType<typeof dueListApi.useGewaehrleistungDueListState>)
+
+    render(
+      <MemoryRouter>
+        <GewaehrleistungDueList />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getAllByText('Zahlungsausfall').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Nicht kontaktieren').length).toBeGreaterThan(0)
+    expect(document.querySelector('a[href^="mailto:"], a[href^="tel:"]')).toBeNull()
+
+    fireEvent.click(screen.getAllByRole('button', { name: deVehicles.followUp.title })[0])
+    const dialog = await screen.findByRole('dialog')
+    within(dialog).getByText('Zahlungsausfall')
+    expect(document.querySelector('a[href^="tel:"]')).toBeNull()
+  })
+
   it('names customer, contact person, phone and deadline in the Nachfassen dialog (AUT-3693)', async () => {
     renderRows([row('a', { type: 'COMPANY', first_name: 'Anna', last_name: 'Alpin', phone: '+43 1 234' })])
     fireEvent.click((await screen.findAllByRole('button', { name: /Nachfassen/ }))[0])
@@ -541,7 +576,7 @@ describe('row actions (AUT-1768)', () => {
 
 describe('GewaehrleistungDueList calls without consent (AUT-3688)', () => {
   const PHONE = '+43 660 1234'
-  const show = (phoneContact: 'GRANTED' | 'UNKNOWN' | 'BLOCKED') => {
+  const show = (phoneContact: 'GRANTED' | 'UNKNOWN' | 'BLOCKED', banned = false) => {
     vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
       infinite: false,
       rows: [
@@ -549,6 +584,7 @@ describe('GewaehrleistungDueList calls without consent (AUT-3688)', () => {
           id: 'sale-1',
           phone_consent_allowed: phoneContact === 'GRANTED',
           phone_contact: phoneContact,
+          customer_hint: banned ? { block_level: 'NONE', block_reason: null, do_not_contact: true } : null,
           handed_over_at: '2026-08-01T00:00:00.000Z',
           gewaehrleistung_ends_on: '2027-01-15',
           presumption_ends_on: null,
@@ -595,6 +631,20 @@ describe('GewaehrleistungDueList calls without consent (AUT-3688)', () => {
     expect(callReason.mutateAsync).toHaveBeenCalledWith({ sale_id: 'sale-1', reason: 'SAFETY_RECALL' })
     expect(screen.getByText(deVehicles.callReason.reasons.SAFETY_RECALL)).toBeInTheDocument()
     expect(screen.getByTestId(testId)).toHaveTextContent(words)
+  })
+
+  it('links a banned customer only after a reason, without a second phone badge (AUT-3681)', async () => {
+    callReason.mutateAsync.mockResolvedValue({})
+    show('GRANTED', true)
+    expect(screen.getByText(deVehicles.customerContact.doNotContact)).toBeInTheDocument()
+    expect(link()).not.toBeInTheDocument()
+    expect(screen.queryByTestId('customer-no-call-badge')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('customer-no-consent-badge')).not.toBeInTheDocument()
+
+    await chooseReason(deVehicles.callReason.reasons.SAFETY_RECALL)
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => expect(link()).toHaveAttribute('href', `tel:${PHONE}`))
   })
 
   it('offers exactly the three allowed reasons and needs one before saving', async () => {

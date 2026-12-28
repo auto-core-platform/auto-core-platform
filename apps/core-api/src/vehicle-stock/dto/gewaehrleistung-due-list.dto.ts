@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { CustomerContactHintDto } from '../../customer-consent/dto/customer-contact-hint.dto.js';
 import { Type } from 'class-transformer';
 import { FollowUpEntryResponseDto } from '../../follow-up/follow-up.dto.js';
 import {
@@ -248,6 +249,9 @@ export class GewaehrleistungDueListItemDto {
       'UNKNOWN: never asked for phone consent. BLOCKED: objected, withdrawn or restricted.',
   })
   phone_contact!: PhoneContactState;
+
+  @ApiProperty({ type: () => CustomerContactHintDto, nullable: true })
+  customer_hint!: CustomerContactHintDto | null;
 }
 
 export class GewaehrleistungDueListResponseDto {

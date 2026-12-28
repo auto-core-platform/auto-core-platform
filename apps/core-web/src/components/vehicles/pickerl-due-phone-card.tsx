@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { PhoneContactBadge } from '@/components/customers/phone-contact-badge'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { CustomerContactHintBadges } from '@/components/customers/CustomerContactHintBadges'
 import { PickerlContactCell, PickerlPhoneCell } from './PickerlContactCell'
 import type { PickerlDueRow } from './pickerl-due-columns'
 
@@ -18,8 +19,13 @@ type PickerlPhoneCardProps = {
 function PickerlCardPhone({ row, emDash }: { row: PickerlDueRow; emDash: string }) {
   return (
     <div className="flex min-h-11 items-center" data-testid="pickerl-card-phone">
-      {row.phoneContact === 'GRANTED' ? (
-        <PickerlPhoneCell phone={row.phone} phoneContact="GRANTED" emDash={emDash} />
+      {row.customerHint?.do_not_contact || row.phoneContact === 'GRANTED' ? (
+        <PickerlPhoneCell
+          phone={row.phone}
+          phoneContact={row.phoneContact}
+          doNotContact={row.customerHint?.do_not_contact}
+          emDash={emDash}
+        />
       ) : (
         <PhoneContactBadge state={row.phoneContact} noConsentTestId="pickerl-no-consent-badge" tooltip={false} />
       )}
@@ -67,6 +73,7 @@ function PickerlPhoneCard({ emDash, ...props }: PickerlPhoneCardProps) {
   return (
     <div className="space-y-1 text-sm wrap-normal break-words" data-testid="pickerl-phone-card" data-pickerl-row={row.id}>
       <p className="font-medium">{row.customer}</p>
+      <CustomerContactHintBadges hint={row.customerHint} />
       <p>{row.vehicle}</p>
       <PickerlCardPhone row={row} emDash={emDash} />
       {row.lastContactedAt ? (
