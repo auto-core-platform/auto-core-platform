@@ -2501,6 +2501,7 @@
     },
     "change": {
       "title": "Entscheidung ändern · Version {{version}}",
+      "effectUnsent": "Die Version wird ersetzt und ein neuer Entwurf angelegt.",
       "effect": "Die Version wartet danach wieder auf Freigabe.",
       "hintLabel": "Hinweis zum Ändern",
       "reason": "Grund (Pflicht)",
@@ -3289,6 +3290,7 @@
       "total": "Auftrag seit dem Versand geändert: {{sent}} → {{current}}"
     },
     "versionDraftSubline": "Noch nicht gesendet",
+    "versionNotSentSubline": "Nicht versendet",
     "versionSentSublineOpen": "Gesendet {{sent}}",
     "versionSentSublineOpenChannel": "Gesendet {{sent}} ({{channel}})",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
@@ -3342,6 +3344,7 @@
       "pdfDownloaded": "Kostenvoranschlag-PDF heruntergeladen",
       "pdfFailed": "PDF-Erstellung fehlgeschlagen",
       "sentWithSignature": "Version {{version}} zur Unterschrift gesendet.",
+      "decisionRevokedUnsent": "Entscheidung zu Version {{version}} zurückgenommen, neuer Entwurf angelegt",
       "decisionRevoked": "Entscheidung zurückgenommen, Version {{version}} wartet auf Freigabe"
     },
     "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
@@ -5174,6 +5177,7 @@
     "declinedReason": "Telefonisch abgelehnt von {{name}} am {{at}}.",
     "callbackText": "Rückruf {{name}}: {{finding}}",
     "failed": "Antwort nicht gespeichert",
+    "linesChanged": "Positionen geändert. Nichts gespeichert. Neue Beträge prüfen.",
     "totalChanged": "Betrag geändert: jetzt {{total}} €. Nichts gespeichert.",
     "blocked": {
       "answer": "Antwort wählen",

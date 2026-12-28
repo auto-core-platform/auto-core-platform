@@ -517,6 +517,10 @@ function versionSubline(version: WorkshopEstimateVersionSummary, t: TFunction<'w
   if (version.status === 'DRAFT') {
     return t('estimateCard.versionDraftSubline')
   }
+  // AUT-4737: approved on the phone without ever being sent.
+  if (!version.sent_at) {
+    return t('estimateCard.versionNotSentSubline')
+  }
   const values = { sent: formatEstimateDateTime(version.sent_at), validUntil: formatEstimateDateTime(version.valid_until) }
   // A withdrawn decision leaves the version without an end of validity.
   const key = version.valid_until ? 'versionSentSubline' : 'versionSentSublineOpen'

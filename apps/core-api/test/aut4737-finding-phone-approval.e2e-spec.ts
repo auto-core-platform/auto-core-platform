@@ -103,6 +103,54 @@ describe('Finding approved on the phone (e2e, AUT-4737)', () => {
       });
   }
 
+  async function setLines(
+    finding: Awaited<ReturnType<typeof seedOrderWithFinding>>,
+    expectedLineItemsVersion: number,
+    items: Record<string, unknown>[],
+  ) {
+    await api()
+      .patch(
+        `/api/workshop/orders/${finding.orderId}/tasks/${finding.taskId}/line-items`,
+      )
+      .set(adminAuth())
+      .send({ expectedLineItemsVersion, items })
+      .expect(200);
+  }
+
+  async function withdraw(versionId: string) {
+    const approval = await prisma.workshopEstimateApproval.findFirstOrThrow({
+      where: { workshop_estimate_version_id: versionId },
+    });
+    await api()
+      .post(`/api/workshop/estimates/${versionId}/revoke-decision`)
+      .set(adminAuth())
+      .send({ approval_id: approval.id, reason: 'Falsch erfasst' })
+      .expect(201);
+  }
+
+  async function letPayerApprove(
+    orderId: string,
+    data: Record<string, unknown> = {},
+  ) {
+    const payer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        type: 'COMPANY',
+        first_name: '',
+        last_name: '',
+        company_name: 'Flotten GmbH',
+        address_street: 'Hauptplatz 1',
+        address_zip: '8010',
+        address_city: 'Graz',
+        address_country: 'AT',
+      },
+    });
+    await prisma.workshopOrder.updateMany({
+      where: { id: orderId },
+      data: { bill_to_customer_id: payer.id, approver_kind: 'PAYER', ...data },
+    });
+  }
+
   /** What a refused answer must leave behind: nothing. */
   async function expectUntouched(
     finding: Awaited<ReturnType<typeof seedOrderWithFinding>>,
@@ -327,7 +375,101 @@ describe('Finding approved on the phone (e2e, AUT-4737)', () => {
       .get(`/api/workshop/orders/${finding.orderId}/estimates`)
       .set(adminAuth())
       .expect(200);
-    expect(estimates.body.overrun ?? null).toBeNull();
+    expect(estimates.body.data).toHaveLength(1);
+    expect(estimates.body.data[0].overrun_warning).toBeNull();
+
+    // The same read does report extra work nobody agreed to, so the check above can fail.
+    const current = await prisma.workshopTask.findFirstOrThrow({
+      where: { id: finding.taskId },
+      include: { line_items: true },
+    });
+    await setLines(finding, current.line_items_version, [
+      ...current.line_items.map((line, index) => ({
+        ...PART,
+        id: line.id,
+        itemNo: `KEPT-${index}`,
+      })),
+      { ...PART, itemNo: 'BR-3', description: 'Sattel', unitPrice: 500 },
+    ]);
+    const overrun = await api()
+      .get(`/api/workshop/orders/${finding.orderId}/estimates`)
+      .set(adminAuth())
+      .expect(200);
+    expect(overrun.body.data[0].overrun_warning).not.toBeNull();
+  });
+
+  it('WHEN a line of the task changed since the dialog opened THEN nothing is saved and the new total can be read', async () => {
+    const finding = await seedOrderWithFinding();
+    await setLines(finding, finding.lines.line_items_version, [
+      { ...PART, itemNo: 'BR-9', description: 'Sattel', unitPrice: 30 },
+    ]);
+
+    const refused = await yes(finding).expect(409);
+
+    expect(refused.body.code).toBe('WORKSHOP_LINE_ITEMS_VERSION_CONFLICT');
+    expect(
+      await prisma.workshopEstimate.count({
+        where: { workshop_order_id: finding.orderId },
+      }),
+    ).toBe(0);
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { workshop_task_id: finding.taskId },
+    });
+    const fresh = await api()
+      .post(`${finding.url}/preview`)
+      .set(adminAuth())
+      .send({
+        line_items_version: finding.lines.line_items_version + 1,
+        line_items: [
+          { ...PART, itemNo: 'BR-9', unitPrice: 30, id: line.id },
+          PART,
+        ],
+      })
+      .expect(201);
+    expect(fresh.body.new_total_gross).toBe('156.00');
+  });
+
+  it('WHEN a phone approval is withdrawn THEN nothing counts as sent and a new draft replaces the version', async () => {
+    const finding = await seedOrderWithFinding();
+    const approved = await yes(finding).expect(201);
+
+    await withdraw(approved.body.version_id as string);
+
+    const versions = await prisma.workshopEstimateVersion.findMany({
+      where: { estimate: { workshop_order_id: finding.orderId } },
+      orderBy: { version: 'asc' },
+      select: { status: true, sent_at: true, is_latest: true },
+    });
+    expect(versions).toEqual([
+      { status: 'SUPERSEDED', sent_at: null, is_latest: false },
+      { status: 'DRAFT', sent_at: null, is_latest: true },
+    ]);
+  });
+
+  it('WHEN a payer phone approval is withdrawn THEN the earlier payer approval and its limit return', async () => {
+    const finding = await seedOrderWithFinding();
+    const earlier = {
+      payer_approval_number: 'FG-1',
+      payer_approval_name: 'Frau Alt',
+      payer_approval_limit_cents: 5000,
+      payer_approval_date: new Date('2026-01-15T00:00:00.000Z'),
+      payer_approval_recorded_at: new Date('2026-01-15T09:00:00.000Z'),
+    };
+    await letPayerApprove(finding.orderId, earlier);
+    const approved = await yes(finding, {
+      approval_number: 'FG-2',
+    }).expect(201);
+    const raised = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: finding.orderId },
+    });
+    expect(raised.payer_approval_limit_cents).toBe(12000);
+
+    await withdraw(approved.body.version_id as string);
+
+    const restored = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: finding.orderId },
+    });
+    expect(restored).toMatchObject(earlier);
   });
 
   it('WHEN the total changed since the dialog opened THEN the answer is refused with the new total and nothing is saved', async () => {
@@ -346,23 +488,7 @@ describe('Finding approved on the phone (e2e, AUT-4737)', () => {
 
   it('WHEN the payer approves THEN the approval number is required and kept on the order', async () => {
     const finding = await seedOrderWithFinding();
-    const payer = await prisma.customer.create({
-      data: {
-        tenant_id: tenantId,
-        type: 'COMPANY',
-        first_name: '',
-        last_name: '',
-        company_name: 'Flotten GmbH',
-        address_street: 'Hauptplatz 1',
-        address_zip: '8010',
-        address_city: 'Graz',
-        address_country: 'AT',
-      },
-    });
-    await prisma.workshopOrder.updateMany({
-      where: { id: finding.orderId },
-      data: { bill_to_customer_id: payer.id, approver_kind: 'PAYER' },
-    });
+    await letPayerApprove(finding.orderId);
 
     const refused = await yes(finding).expect(422);
     expect(refused.body.code).toBe('ESTIMATE_APPROVAL_NUMBER_REQUIRED');

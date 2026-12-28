@@ -21,6 +21,11 @@ import {
   type AdvisorDecisionChannel,
 } from './workshop-estimate-decision.helpers.js';
 import { assertOrderOpenForDecision } from './workshop-estimate-order-closed.js';
+import {
+  PAYER_APPROVAL_FIELDS,
+  toPayerBefore,
+  type PayerBefore,
+} from './workshop-estimate-phone-payer.js';
 import { createEstimateRevisionInTx } from './workshop-estimate-revision.command.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import { commitSendVersionInTx } from './workshop-estimate-send.transaction.js';
@@ -87,14 +92,14 @@ async function recordPayerApproval(
   scope: EstimateScope,
   input: PhoneApprovalInput,
   decidedAt: Date,
-): Promise<void> {
+): Promise<PayerBefore | undefined> {
   const order = await tx.workshopOrder.findFirst({
     where: {
       id: input.orderId,
       tenant_id: scope.tenantId,
       site_id: scope.siteId,
     },
-    select: { approver_kind: true, payer_approval_limit_cents: true },
+    select: { approver_kind: true, ...PAYER_APPROVAL_FIELDS },
   });
   if (order?.approver_kind !== WorkshopApproverKind.PAYER) return;
   if (!input.approvalNumber) {
@@ -105,6 +110,7 @@ async function recordPayerApproval(
   }
   const amountCents = new Prisma.Decimal(input.amountGross).times(100);
   const limit = order.payer_approval_limit_cents;
+  const recordedAt = new Date();
   await tx.workshopOrder.updateMany({
     where: {
       id: input.orderId,
@@ -115,12 +121,13 @@ async function recordPayerApproval(
       payer_approval_number: input.approvalNumber,
       payer_approval_name: input.customerName,
       payer_approval_date: decidedAt,
-      payer_approval_recorded_at: new Date(),
+      payer_approval_recorded_at: recordedAt,
       ...(limit !== null && amountCents.greaterThan(limit)
         ? { payer_approval_limit_cents: amountCents.toNumber() }
         : {}),
     },
   });
+  return toPayerBefore(order, recordedAt);
 }
 
 /**
@@ -173,7 +180,7 @@ export async function freezeAndApproveByPhoneInTx(
       expected_amount_gross: totalGross,
     });
   }
-  await recordPayerApproval(tx, scope, input, decidedAt);
+  const payerBefore = await recordPayerApproval(tx, scope, input, decidedAt);
 
   const decision = EstimateApprovalDecision.APPROVED;
   const approval = await tx.workshopEstimateApproval.create({
@@ -192,6 +199,7 @@ export async function freezeAndApproveByPhoneInTx(
         recordedByUserId: actorUserId,
       }),
       without_send: true,
+      payer_before: payerBefore,
     },
     select: { id: true },
   });

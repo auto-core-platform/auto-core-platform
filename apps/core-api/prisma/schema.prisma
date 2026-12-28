@@ -8286,6 +8286,8 @@ model WorkshopEstimateApproval {
   recorded_by_user                 User?                          @relation("WorkshopEstimateApprovalRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
   /// AUT-4737: agreed by phone (or in person) on a version that was never sent to the customer.
   without_send                     Boolean                        @default(false)
+  /// AUT-4737: the order's payer approval before this one overwrote it; restored when withdrawn.
+  payer_before                     Json?
   /// AUT-3892 set together when staff withdraw the decision.
   revoked_at                       DateTime?
   revoked_by_user_id               String?

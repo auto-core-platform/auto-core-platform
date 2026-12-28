@@ -2501,6 +2501,7 @@
     },
     "change": {
       "title": "Change decision · Version {{version}}",
+      "effectUnsent": "The version is replaced and a new draft is created.",
       "effect": "The version awaits approval again afterwards.",
       "hintLabel": "About changing the decision",
       "reason": "Reason (required)",
@@ -3289,6 +3290,7 @@
       "total": "Job changed since sending: {{sent}} → {{current}}"
     },
     "versionDraftSubline": "Not sent yet",
+    "versionNotSentSubline": "Not sent",
     "versionSentSublineOpen": "Sent {{sent}}",
     "versionSentSublineOpenChannel": "Sent {{sent}} ({{channel}})",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
@@ -3342,6 +3344,7 @@
       "pdfDownloaded": "Estimate PDF downloaded",
       "pdfFailed": "PDF generation failed",
       "sentWithSignature": "Version {{version}} sent for signature.",
+      "decisionRevokedUnsent": "Decision on version {{version}} withdrawn, new draft created",
       "decisionRevoked": "Decision withdrawn, version {{version}} awaits approval"
     },
     "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
@@ -5174,6 +5177,7 @@
     "declinedReason": "Declined by phone by {{name}} on {{at}}.",
     "callbackText": "Call back {{name}}: {{finding}}",
     "failed": "Answer not saved",
+    "linesChanged": "Lines changed. Nothing saved. Check the new amounts.",
     "totalChanged": "Amount changed: now €{{total}}. Nothing saved.",
     "blocked": {
       "answer": "Choose an answer",

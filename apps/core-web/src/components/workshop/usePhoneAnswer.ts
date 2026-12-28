@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -6,6 +7,7 @@ import { useRejectAgentProposal } from '@/api/agent-proposals'
 import { useCreateStaffTask } from '@/api/staff-tasks'
 import type { WorkshopTask } from '@/api/types'
 import { useApproveFindingByPhone, useFindingPhonePreview } from '@/api/workshop-finding-phone'
+import { workshopOrderDetailQueryOptions } from '@/api/workshop/orders'
 import type { WorkshopMechanicFinding } from '@/components/workshop/MechanicFindingAdvisorPanel'
 import {
   clipText,
@@ -39,8 +41,9 @@ const INITIAL = {
 export function usePhoneAnswer({ orderId, finding, task, onDone }: Params) {
   const { t } = useTranslation('workshop')
   const target = { orderId, proposalId: finding.proposal_id }
-  // The lines are fixed when the dialog opens: what the advisor was shown is what gets saved.
-  const [lines] = useState(() => phoneAnswerLines(task, finding.proposed_line_items))
+  const queryClient = useQueryClient()
+  // The lines are fixed while the dialog shows them: what the advisor was shown is what gets saved.
+  const [lines, setLines] = useState(() => phoneAnswerLines(task, finding.proposed_line_items))
   const preview = useFindingPhonePreview(target, lines)
   const approve = useApproveFindingByPhone(target)
   const rejection = useRejectAgentProposal()
@@ -89,6 +92,17 @@ export function usePhoneAnswer({ orderId, finding, task, onDone }: Params) {
     toast.success(t('phoneAnswer.callbackSaved'))
   }
 
+  /** The task's lines changed meanwhile: rebuild them from the stored order, which reads the amounts anew. */
+  const reloadLines = async () => {
+    const order = await queryClient.fetchQuery({ ...workshopOrderDetailQueryOptions(orderId), staleTime: 0 })
+    const next = phoneAnswerLines(
+      order.tasks?.find((entry) => entry.id === finding.workshop_task_id),
+      finding.proposed_line_items,
+    )
+    setLines(next)
+    if (next.line_items_version === lines.line_items_version) await preview.refetch()
+  }
+
   const submit = async () => {
     if (blocker !== null || busy) return
     setError(null)
@@ -98,16 +112,27 @@ export function usePhoneAnswer({ orderId, finding, task, onDone }: Params) {
       else await saveCallback()
       onDone()
     } catch (caught: unknown) {
-      if (getErrorCode(caught) !== 'ESTIMATE_TOTAL_CHANGED') {
-        setError(getErrorMessage(caught, t('phoneAnswer.failed')))
-        return
-      }
-      // Nothing was saved: the fresh total replaces the old one and the amount follows it.
-      setEdits(({ amount: _stale, ...current }) => current)
-      const total = String(getErrorBody(caught)?.current_total_gross ?? '')
-      setError(t('phoneAnswer.totalChanged', { total: formatGrossAmountInput(total) }))
-      await preview.refetch()
+      await recover(caught)
     }
+  }
+
+  /** A refusal saved nothing. A changed amount or changed lines are read again, so the new amount shows. */
+  const recover = async (caught: unknown) => {
+    const code = getErrorCode(caught)
+    const linesChanged = code === 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT'
+    if (!linesChanged && code !== 'ESTIMATE_TOTAL_CHANGED') {
+      setError(getErrorMessage(caught, t('phoneAnswer.failed')))
+      return
+    }
+    setEdits(({ amount: _stale, ...current }) => current)
+    if (linesChanged) {
+      setError(t('phoneAnswer.linesChanged'))
+      await reloadLines().catch((failure: unknown) => setError(getErrorMessage(failure, t('phoneAnswer.failed'))))
+      return
+    }
+    const total = String(getErrorBody(caught)?.current_total_gross ?? '')
+    setError(t('phoneAnswer.totalChanged', { total: formatGrossAmountInput(total) }))
+    await preview.refetch()
   }
 
   const previewError = preview.isError ? getErrorMessage(preview.error, t('phoneAnswer.failed')) : null

@@ -174,6 +174,24 @@ describe('PhoneAnswerDialog', () => {
     expect(mocks.toast.success).not.toHaveBeenCalled()
   })
 
+  it('reads the lines again and shows the new amount when the task changed meanwhile', async () => {
+    await openDialog()
+    choose('YES')
+    approveResponse = () => refused(409, { code: 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT', message: 'changed' })
+    previewBody = preview({ new_total_gross: '420.00', extra_gross: '180.00' })
+    const changed = { ...ORDER, tasks: [{ ...ORDER.tasks![0], lineItemsVersion: 3 }] }
+    const answer = mocks.fetchWithAuth.getMockImplementation()!
+    mocks.fetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) =>
+      url.endsWith('/api/workshop/orders/order-1') ? ok(changed) : answer(url, init),
+    )
+    save()
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.linesChanged)
+    await waitFor(() => expect(screen.getByLabelText(copy.amount)).toHaveValue('420,00'))
+    const previews = mocks.fetchWithAuth.mock.calls.filter(([url]) => (url as string).endsWith('/preview'))
+    expect(JSON.parse(previews.at(-1)![1].body as string)).toMatchObject({ line_items_version: 3 })
+    expect(mocks.toast.success).not.toHaveBeenCalled()
+  })
+
   it('rejects the finding on a no, with name and time as the reason, and adds no lines', async () => {
     await openDialog()
     choose('NO')

@@ -627,6 +627,35 @@ describe('WorkshopEstimateCard', () => {
     expect(row).not.toContain('gültig bis')
   })
 
+  it('never calls a version approved on the phone without sending it "sent" (AUT-4737)', () => {
+    store.versions = [
+      sentVersion('v1', 1, {
+        status: 'APPROVED',
+        sent_at: null,
+        sent_channel: null,
+        valid_until: SENT_AT,
+        approval: {
+          id: 'ap-1',
+          channel: 'PHONE',
+          decision: 'APPROVED',
+          decided_at: SENT_AT,
+          amount_quoted_gross: '216.00',
+          customer_reaction: 'AGREED',
+          note: null,
+          recorded_by_user_id: 'u1',
+          recorded_by_name: 'Berta Berater',
+          customer_name: 'Erika Musterfrau',
+          without_send: true,
+        },
+      }),
+    ]
+    renderCard()
+
+    const row = screen.getByTestId('estimate-version-1').textContent
+    expect(row).toContain('Nicht versendet')
+    expect(row).not.toContain('Gesendet')
+  })
+
   it('offers no change of a decision on a completed order (AUT-3892)', () => {
     store.versions = [
       sentVersion('v1', 1, {
