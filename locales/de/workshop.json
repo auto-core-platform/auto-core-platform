@@ -282,6 +282,24 @@
     "bayUnassigned": "Arbeitsplatzzuweisung entfernt",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Rückgängig",
+    "step": {
+      "menu": "Status",
+      "menuAria": "Status von {{orderNumber}} ändern",
+      "finish": "Fertigmelden",
+      "changed": "Auftrag wurde inzwischen geändert",
+      "loadFailed": "Auftrag konnte nicht geladen werden",
+      "blocked": {
+        "noReturn": "Kein Zurück",
+        "derived": "Folgt aus der Arbeit",
+        "automatic": "Folgt automatisch",
+        "acceptFirst": "Zuerst annehmen",
+        "openTasks_one": "{{count}} Aufgabe offen",
+        "openTasks_other": "{{count}} Aufgaben offen",
+        "noTasks": "Keine Aufgabe",
+        "carAway": "Auto ist beim Kunden",
+        "noPermission": "Keine Berechtigung"
+      }
+    },
     "a11y": {
       "orderFallback": "Werkstattauftrag",
       "unknownColumn": "eine unbekannte Spalte",
@@ -2130,7 +2148,21 @@
       "search": "Suchen",
       "empty": "Kein freier Termin in den nächsten 8 Wochen.",
       "error": "Suche fehlgeschlagen.",
-      "invalidHours": "{{min}} bis {{max}} Stunden eingeben."
+      "invalidHours": "{{min}} bis {{max}} Stunden eingeben.",
+      "timeOfDay": "Tageszeit",
+      "morning": "Vormittag",
+      "afternoon": "Nachmittag",
+      "weekdays": "Wochentage",
+      "weekday": {
+        "1": "Mo",
+        "2": "Di",
+        "3": "Mi",
+        "4": "Do",
+        "5": "Fr",
+        "6": "Sa",
+        "7": "So"
+      },
+      "more": "Weitere Termine"
     },
     "move": {
       "trigger": "{{number}} verschieben",
@@ -3860,6 +3892,9 @@
     }
   },
   "publicEstimateApproval": {
+    "languageSwitchAria": "Sprache",
+    "showGermanOriginal": "Deutsches Original (maßgeblich)",
+    "englishUnavailable": "Für diesen Rechtstext liegt keine freigegebene englische Übersetzung vor. Die deutsche Fassung ist beigefügt.",
     "nextStep": "Wir melden uns wegen des Termins.",
     "approvedAmount": "Betrag: {{amount}}",
     "call": "Anrufen: {{phone}}",
@@ -4320,6 +4355,10 @@
     "slotRequested": "Wunschtermin",
     "slotReleased": "Wunschtermin (freigegeben)",
     "attachTitle": "Zum Auftrag hinzufügen?",
+    "attachOtherPerson": "Auftrag von {{customer}}, angefragt von {{requester}}",
+    "attachNoCustomer": "Auftrag ohne Kunde, angefragt von {{requester}}",
+    "attachOtherConfirm": "Andere Person, trotzdem hinzufügen",
+    "attachOtherReason": "Bitte die andere Person bestätigen.",
     "attachConfirm": "Hinzufügen",
     "attached": "Zu Auftrag {{orderNumber}} hinzugefügt",
     "openOrderAction": "Auftrag öffnen",

@@ -29,6 +29,7 @@ import {
 } from './workshop-estimate.constants.js';
 import {
   buildWorkshopEstimateLegalBlock,
+  buildWorkshopEstimateLegalBlockEn,
   type WorkshopEstimateLegalBlock,
 } from './workshop-estimate-legal-text.js';
 import type { WorkshopEstimateLine } from './workshop-estimate-lines.helpers.js';
@@ -123,6 +124,8 @@ export type WorkshopEstimateSnapshot = {
   };
   branding: WorkshopEstimateBranding;
   legal: WorkshopEstimateLegalBlock;
+  /** AUT-3884: English translation of `legal`. Versions sent before it have none. */
+  legal_en?: WorkshopEstimateLegalBlock;
   tyre_report?: WorkshopEstimateTyreReportSnapshot | null;
 } & Partial<DocumentSnapshotLocaleFields>;
 
@@ -166,30 +169,35 @@ export type BuildWorkshopEstimateSnapshotInput = {
   tyreReport?: WorkshopEstimateTyreReportSnapshot | null;
 };
 
-/** Business-time date for the document ("24.10.2026"). */
-export function formatWorkshopEstimateDate(instant: Date): string {
-  return new Intl.DateTimeFormat('de-AT', {
+/** Business-time date: "24.10.2026", in English with the month written out ("24 October 2026"). */
+export function formatWorkshopEstimateDate(
+  instant: Date,
+  locale: DisplayLanguage = 'de',
+): string {
+  return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'de-AT', {
     timeZone: 'Europe/Vienna',
-    day: '2-digit',
-    month: '2-digit',
+    day: locale === 'en' ? 'numeric' : '2-digit',
+    month: locale === 'en' ? 'long' : '2-digit',
     year: 'numeric',
   }).format(instant);
 }
 
 /**
- * The exact expiry instant as printed ("24.10.2026, 10:00"). The stored
- * valid_until is the send minute plus 14 x 24 hours, so the printed cut-off must
+ * The exact expiry instant as printed ("24.10.2026, 10:00"; English "24 October 2026, 10:00 (Vienna
+ * time)"). The stored valid_until is the send minute plus 14 x 24 hours, so the printed cut-off must
  * carry the time too; a date alone would promise the whole day.
  */
-export function formatWorkshopEstimateValidUntil(instant: Date): string {
-  return new Intl.DateTimeFormat('de-AT', {
+export function formatWorkshopEstimateValidUntil(
+  instant: Date,
+  locale: DisplayLanguage = 'de',
+): string {
+  const time = new Intl.DateTimeFormat('de-AT', {
     timeZone: 'Europe/Vienna',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   }).format(instant);
+  const label = `${formatWorkshopEstimateDate(instant, locale)}, ${time}`;
+  return locale === 'en' ? `${label} (Vienna time)` : label;
 }
 
 /**
@@ -252,6 +260,10 @@ export function buildWorkshopEstimateSnapshot(
     legal: buildWorkshopEstimateLegalBlock({
       freeOfCharge: input.freeOfCharge,
       validUntilLabel: formatWorkshopEstimateValidUntil(input.validUntil),
+    }),
+    legal_en: buildWorkshopEstimateLegalBlockEn({
+      freeOfCharge: input.freeOfCharge,
+      validUntilLabel: formatWorkshopEstimateValidUntil(input.validUntil, 'en'),
     }),
     ...(input.tyreReport !== undefined
       ? { tyre_report: input.tyreReport }

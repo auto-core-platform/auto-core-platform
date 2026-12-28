@@ -38,7 +38,8 @@ export function useEstimateSelection(
   const [declinedKeys, setDeclinedKeys] = useState<string[]>(view.declined_task_keys ?? [])
   const [quote, setQuote] = useState<PublicEstimateSelection | null>(null)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // The failed call is kept, not its text, so the message follows a language switch.
+  const [failure, setFailure] = useState<{ cause: unknown } | null>(null)
   const latest = useRef(0)
   /** The last ticks whose amounts are known: what a failed quote goes back to. */
   const settled = useRef<{ keys: string[]; quote: PublicEstimateSelection | null }>({ keys: declinedKeys, quote: null })
@@ -48,7 +49,7 @@ export function useEstimateSelection(
     const next = included ? declinedKeys.filter((entry) => entry !== key) : [...declinedKeys, key]
     const request = ++latest.current
     setDeclinedKeys(next)
-    setError(null)
+    setFailure(null)
     const needsQuote = next.length > 0 && next.length < taskCount
     setPending(needsQuote)
     if (!needsQuote) {
@@ -63,12 +64,12 @@ export function useEstimateSelection(
         setQuote(result)
         setPending(false)
       },
-      (failure: unknown) => {
+      (cause: unknown) => {
         if (request !== latest.current) return
         setDeclinedKeys(settled.current.keys)
         setQuote(settled.current.quote)
         setPending(false)
-        setError(describeError(failure))
+        setFailure({ cause })
       },
     )
   }
@@ -80,7 +81,7 @@ export function useEstimateSelection(
     selectable: !view.decision && taskCount > 1,
     nothingSelected,
     pending,
-    error,
+    error: failure ? describeError(failure.cause) : null,
     toggle,
   }
 }

@@ -5,6 +5,7 @@ import {
 } from './workshop-order-abort.reopen.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { createPickerlInspection } from './workshop-pickerl.helpers.js';
+import { takeBackDeclinedTasks } from './workshop-declined-task.helpers.js';
 import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { assertPickerlChecklistComplete } from './workshop-inspection-completion.gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from './workshop-domain-event.helpers.js';
@@ -293,6 +294,8 @@ export async function recalculateAndApplyOrderStatus(
       workshop_order_id: orderId,
       tenant_id: tenantId,
       workshop_order: { site_id: siteId },
+      // AUT-3886: declined work is no finished work.
+      customer_declined_at: null,
     },
     select: { status: true },
   });
@@ -437,7 +440,10 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
     await createPickerlInspection(tx, { tenantId, orderId, taskId: task.id });
   }
 
-  const allTaskStatuses = [...order.tasks.map((t) => t.status), task.status];
+  const allTaskStatuses = [
+    ...order.tasks.filter((t) => !t.customer_declined_at).map((t) => t.status),
+    task.status,
+  ];
   const nextOrderStatus = deriveOrderStatus(allTaskStatuses, order.status);
 
   return { order, task, nextOrderStatus };
@@ -1121,6 +1127,9 @@ export async function executeTaskUpdateTransaction(params: {
   await (dto.costBearer === undefined
     ? update()
     : guardBilledLines(tx, tenantId, taskId, update));
+  if (dto.status !== undefined && dto.status !== WorkshopTaskStatus.DONE) {
+    await takeBackDeclinedTasks(tx, { tenantId, orderId, taskIds: [taskId] });
+  }
 
   await recalculateAndApplyOrderStatus({
     tx,

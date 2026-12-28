@@ -221,7 +221,7 @@ describe('TyreSetPrintTag QR (AUT-1136)', () => {
   it('prints a QR that decodes to the set URL and the 8-character code', async () => {
     const container = renderQrTag(true)
 
-    const svg = container.querySelector('svg[data-qr-url]')
+    const svg = container.querySelector('svg[data-qr-value]')
     if (!svg) throw new Error('QR not rendered')
     const decoded = await decodeRenderedQr(svg)
     expect(decoded).toBe(`${window.location.origin}/workshop/tyre-storage/${SET_ID}`)

@@ -216,6 +216,7 @@ export class WorkshopEstimateApprovalService {
       versionId,
       decidedAt,
       selection,
+      approved: decision === EstimateApprovalDecision.APPROVED,
       actorUserId,
     });
     await this.signatures?.cancelDecidedInTx(tx, {

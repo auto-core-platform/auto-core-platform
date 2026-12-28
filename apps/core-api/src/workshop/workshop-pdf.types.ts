@@ -45,6 +45,7 @@ export type WorkshopOrderForPdf = {
   };
   tasks: Array<{
     title: string;
+    customer_declined_at?: Date | null;
     mechanic_notes: string | null;
     line_items: Array<{
       type: string;

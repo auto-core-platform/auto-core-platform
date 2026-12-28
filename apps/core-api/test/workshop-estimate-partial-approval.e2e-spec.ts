@@ -467,6 +467,109 @@ describe('Partial estimate approval (e2e, AUT-3886)', () => {
     await approve(sent.rawToken, []).expect(200);
   });
 
+  const orderOf = (orderId: string) =>
+    prisma.workshopOrder.findFirstOrThrow({ where: { id: orderId } });
+
+  const taskOf = (taskId: string) =>
+    prisma.workshopTask.findFirstOrThrow({ where: { id: taskId } });
+
+  const patchTask = (orderId: string, taskId: string, body: object) =>
+    api()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${taskId}`)
+      .set(adminAuth())
+      .send(body)
+      .expect(200);
+
+  /** The declined oil change is offered again with a new price, sent and approved by phone. */
+  async function offerAgainAndApprove(orderId: string, oilId: string) {
+    const task = await taskOf(oilId);
+    await api()
+      .patch(`/api/workshop/orders/${orderId}/tasks/${oilId}/line-items`)
+      .set(adminAuth())
+      .send({
+        expectedLineItemsVersion: task.line_items_version,
+        items: [
+          {
+            type: 'LABOR',
+            itemNo: 'LAB',
+            description: 'Ölwechsel Arbeit',
+            qty: 1,
+            unitPrice: 80,
+          },
+        ],
+      })
+      .expect(200);
+    const created = await api()
+      .post(`/api/workshop/orders/${orderId}/estimates/revisions`)
+      .set(adminAuth())
+      .expect(201);
+    const versionId = created.body.id as string;
+    await api()
+      .post(`/api/workshop/estimates/${versionId}/send`)
+      .set(adminAuth())
+      .send({ notifyCustomerByEmail: true })
+      .expect(200);
+    await api()
+      .post(`/api/workshop/estimates/${versionId}/approve-advisor`)
+      .set(adminAuth())
+      .send({
+        decision: 'APPROVED',
+        channel: 'PHONE',
+        // Brakes 133.40 and the oil change's labour 80.00, plus 20 % VAT.
+        amount_quoted_gross: '256.08',
+        note: 'Doch gewünscht',
+      })
+      .expect(201);
+  }
+
+  it('WHEN work is declined before it starts and a task is edited THEN the order status stays', async () => {
+    const sent = await sentEstimate();
+    const before = (await orderOf(sent.orderId)).status;
+
+    await approve(sent.rawToken, ['2']).expect(200);
+    await patchTask(sent.orderId, sent.brakesId, { isMandatory: true });
+
+    expect((await orderOf(sent.orderId)).status).toBe(before);
+  });
+
+  it('WHEN only declined work was open THEN the order completes and can be invoiced', async () => {
+    const sent = await sentEstimate();
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { workshop_task_id: sent.brakesId, type: 'PART' },
+      data: { part_execution_status: 'CONSUMED' },
+    });
+    await prisma.partsReservation.updateMany({
+      where: { workshop_task_line_item: { workshop_task_id: sent.brakesId } },
+      data: { status: 'FULFILLED', quantity_consumed: 1 },
+    });
+    await patchTask(sent.orderId, sent.brakesId, {
+      status: 'DONE',
+      estimateOverrideReason: 'Telefonisch zugesagt',
+    });
+    expect((await orderOf(sent.orderId)).status).toBe('IN_PROGRESS');
+
+    await approve(sent.rawToken, ['2']).expect(200);
+
+    expect((await orderOf(sent.orderId)).status).toBe('COMPLETED');
+    await api()
+      .post('/api/invoices/drafts')
+      .set(adminAuth())
+      .send({ workshopOrderId: sent.orderId })
+      .expect(201);
+  });
+
+  it('WHEN declined work is offered again and approved THEN it is open work again', async () => {
+    const sent = await sentEstimate();
+    await approve(sent.rawToken, ['2']).expect(200);
+
+    await offerAgainAndApprove(sent.orderId, sent.oilId);
+
+    expect(await taskOf(sent.oilId)).toMatchObject({
+      status: 'NOT_STARTED',
+      customer_declined_at: null,
+    });
+  });
+
   it('WHEN a TECH session or another tenant asks THEN the selection and the declined work are refused', async () => {
     const sent = await sentEstimate();
     const firebaseUid = `part-tech-${randomUUID()}`;

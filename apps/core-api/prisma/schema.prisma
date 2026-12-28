@@ -8266,6 +8266,11 @@ model WorkshopEstimateApproval {
   pdf_sha256                       String?
   legal_text_version               String
   legal_text_sha256                String
+  /// AUT-3884: language version of the legal texts shown at the decision ("de"/"en"); null when unknown.
+  legal_language                   String?                        @db.VarChar(2)
+  /// AUT-3884: version and checksum of the English translation frozen next to the German text.
+  legal_translation_version        String?
+  legal_translation_sha256         String?
   recipient_email                  String?
   typed_full_name                  String?
   legal_blocks_accepted            Boolean                        @default(false)
