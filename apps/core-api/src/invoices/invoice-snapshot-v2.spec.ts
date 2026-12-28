@@ -14,6 +14,14 @@ import {
   computeStandardInvoiceTotals,
   coreTax,
 } from './invoice-snapshot-v2.js';
+import { allocateCreditLineAmounts } from '../credit-notes/credit-note-allocation.js';
+import { assertCreditWithinInvoiceTotals } from '../credit-notes/credit-note-limits.js';
+import {
+  applyOriginalLineSigns,
+  buildCreditNoteLineSnapshot,
+  computeCreditNoteTaxSummary,
+  extractOriginalLineSnapshots,
+} from '../credit-notes/credit-note-snapshot.js';
 import {
   downPaymentLines,
   splitByRate,
@@ -1027,7 +1035,6 @@ describe('down payments on the snapshot (AUT-3338)', () => {
     expect(snapshot.total_gross).toBe('2100.00');
   });
 
-  const zero = new Prisma.Decimal(0);
   const toAllocation = (
     line: {
       unit_price: Prisma.Decimal;
@@ -1064,6 +1071,7 @@ describe('down payments on the snapshot (AUT-3338)', () => {
   function finalInvoice(
     order: ReturnType<typeof buildLineAllocation>[],
     downPayments: ReturnType<typeof downPaymentLines>[],
+    totalGross = '0.00',
   ) {
     const deductions = downPayments.flat().map((line, index) => {
       const allocated = toAllocation(line, `dp-${index}`, -1);
@@ -1088,9 +1096,91 @@ describe('down payments on the snapshot (AUT-3338)', () => {
         })),
       },
       [...order, ...deductions],
-      buildInvoice({ total_gross: zero }),
+      buildInvoice({ total_gross: new Prisma.Decimal(totalGross) }),
     );
   }
+
+  /** DE: an exchange part for 500.00 net with an old part worth 50.00, so 604.50 gross. */
+  const exchangePartOrder = () =>
+    billedInvoiceLines(
+      withAltteilVatLines(
+        [
+          {
+            id: 'part',
+            line_kind: InvoiceLineKind.PART_EXCHANGE,
+            description: 'Lichtmaschine',
+            quantity: 1,
+            unit_price: 500,
+            tax_rate: new Prisma.Decimal(19),
+          },
+        ],
+        { country: 'DE', flatRateFarmer: false },
+      ),
+    );
+  const orderAllocations = (billed: ReturnType<typeof exchangePartOrder>) =>
+    billed.map((line) =>
+      buildLineAllocation({
+        ...line,
+        lineKind: line.coreValueNet
+          ? InvoiceLineKind.ALTTEIL_VAT
+          : InvoiceLineKind.PART_EXCHANGE,
+      }),
+    );
+
+  it.each([
+    ['100 %', '604.50', '0.00', '-9.50'],
+    ['30 %', '181.35', '423.15', '-2.85'],
+  ])(
+    'credits the final invoice of an exchange part in full after a down payment of %s (AUT-4724)',
+    (_name, asked, invoiced, deductedVat) => {
+      const billed = exchangePartOrder();
+      const parts = splitByRate(
+        new Prisma.Decimal(asked),
+        totalsByRate(billed),
+      );
+      const snapshot = finalInvoice(
+        orderAllocations(billed),
+        [downPaymentLines(parts, false)],
+        invoiced,
+      );
+      const originals = extractOriginalLineSnapshots(snapshot);
+      const credited = snapshot.items.map((item) =>
+        buildCreditNoteLineSnapshot({
+          originalItemId: item.id,
+          originalSnapshotItem: item,
+          ...applyOriginalLineSigns(
+            item,
+            allocateCreditLineAmounts({
+              original: originals.find((line) => line.id === item.id)!,
+              creditQuantity: new Prisma.Decimal(1),
+              priorCredits: [],
+            }),
+          ),
+        }),
+      );
+      const summary = computeCreditNoteTaxSummary({
+        originalSnapshot: snapshot,
+        lineSnapshots: credited,
+        isFullCredit: true,
+      });
+
+      expect(snapshot.total_gross).toBe(invoiced);
+      expect(credited.at(-1)?.tax).toBe(deductedVat);
+      expect([
+        summary.totalNet.toFixed(2),
+        summary.totalTax.toFixed(2),
+        summary.totalGross.toFixed(2),
+      ]).toEqual([snapshot.total_net, snapshot.total_tax, invoiced]);
+      expect(() =>
+        assertCreditWithinInvoiceTotals({
+          originalSnapshot: snapshot,
+          taxBreakdown: summary.taxBreakdown,
+          priorCreditTaxBuckets: [],
+          totals: { net: summary.totalNet, gross: summary.totalGross },
+        }),
+      ).not.toThrow();
+    },
+  );
 
   it.each([
     ['100 %', ['604.50'], [['500.00', '104.50']]],
@@ -1105,20 +1195,7 @@ describe('down payments on the snapshot (AUT-3338)', () => {
   ])(
     'DE order with an exchange part, down payment of %s: shows the VAT on the old part as VAT (AUT-4724)',
     (_name, asked, documents) => {
-      const lines = withAltteilVatLines(
-        [
-          {
-            id: 'part',
-            line_kind: InvoiceLineKind.PART_EXCHANGE,
-            description: 'Lichtmaschine',
-            quantity: 1,
-            unit_price: 500,
-            tax_rate: new Prisma.Decimal(19),
-          },
-        ],
-        { country: 'DE', flatRateFarmer: false },
-      );
-      const billed = billedInvoiceLines(lines);
+      const billed = exchangePartOrder();
       const rates = totalsByRate(billed);
       const taken: DownPaymentPart[] = [];
       const downPayments = asked.map((gross, index) => {
@@ -1144,9 +1221,7 @@ describe('down payments on the snapshot (AUT-3338)', () => {
           gross: asked[index],
         });
       });
-      const order = billed.map((line) =>
-        buildLineAllocation({ ...line, lineKind: null }),
-      );
+      const order = orderAllocations(billed);
       expect(amountsOf(finalInvoice(order, downPayments))).toEqual(nothingDue);
     },
   );

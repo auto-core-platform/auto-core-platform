@@ -84,20 +84,29 @@ function capTowardZero(
 const moneyString = (value: Prisma.Decimal): string => value.toFixed(2);
 const quantityString = (value: Prisma.Decimal): string => value.toFixed(3);
 
-/** Sign of a line's money and of its quantity; a negative line (discount, trade-in, deposit return) carries -1. */
-export function originalLineSigns(item: { net: string; quantity: string }): {
+/**
+ * Sign of a line's money and of its quantity; a negative line (discount, trade-in, deposit return) carries -1.
+ * A line without net, like the deducted VAT on an old part (AUT-4724), has its sign in the gross.
+ */
+export function originalLineSigns(item: {
+  net: string;
+  gross: string;
+  quantity: string;
+}): {
   money: 1 | -1;
   quantity: 1 | -1;
 } {
+  const net = new Prisma.Decimal(item.net);
+  const money = net.isZero() ? new Prisma.Decimal(item.gross) : net;
   return {
-    money: new Prisma.Decimal(item.net).lt(0) ? -1 : 1,
+    money: money.lt(0) ? -1 : 1,
     quantity: new Prisma.Decimal(item.quantity).lt(0) ? -1 : 1,
   };
 }
 
 /** Credit line amounts (magnitudes) with the sign of the original line applied, so a negative line is reversed as negative. */
 export function applyOriginalLineSigns(
-  item: { net: string; quantity: string },
+  item: { net: string; gross: string; quantity: string },
   amounts: {
     quantity: Prisma.Decimal;
     net: Prisma.Decimal;
