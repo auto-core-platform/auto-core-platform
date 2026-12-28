@@ -23,7 +23,7 @@ export function CapacityWeekGrid({ week }: CapacityWeekGridProps) {
     <div className="overflow-hidden rounded-xl border border-border bg-card">
       <Table fixed className="min-w-[980px] border-separate border-spacing-0">
         <TableCaption className="sr-only">{t('capacity.weekGrid.caption')}</TableCaption>
-        <CapacityGridHeader week={week} firstColumn={t('capacity.weekGrid.bay')} />
+        <CapacityGridHeader week={week} firstColumn={t('capacity.weekGrid.bay')} view="bay" />
         <TableBody>
           {hasUnassigned ? (
             <TableRow className="border-0 hover:bg-transparent" data-testid="capacity-unassigned-row">

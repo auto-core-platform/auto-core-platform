@@ -2008,6 +2008,14 @@
     "loadFailed": "Befunde nicht geprüft. Bitte neu laden."
   },
   "capacity": {
+    "conflicts": {
+      "mechanicsOverbooked_one": "{{count}} Mechaniker überbucht",
+      "mechanicsOverbooked_other": "{{count}} Mechaniker überbucht",
+      "mechanicsAway_one": "{{count}} Mechaniker abwesend mit Aufträgen",
+      "mechanicsAway_other": "{{count}} Mechaniker abwesend mit Aufträgen",
+      "baysOverbooked_one": "{{count}} Arbeitsplatz überbucht",
+      "baysOverbooked_other": "{{count}} Arbeitsplätze überbucht"
+    },
     "weekGrid": {
       "caption": "Geplante Arbeit pro Arbeitsplatz und Tag in der gewählten Woche",
       "bay": "Arbeitsplatz",
