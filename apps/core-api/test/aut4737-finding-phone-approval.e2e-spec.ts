@@ -448,12 +448,15 @@ describe('Finding approved on the phone (e2e, AUT-4737)', () => {
 
   it('WHEN a payer phone approval is withdrawn THEN the earlier payer approval and its limit return', async () => {
     const finding = await seedOrderWithFinding();
+    // A day well before this run; a date column keeps no time of day.
+    const earlierDay = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    earlierDay.setUTCHours(0, 0, 0, 0);
     const earlier = {
       payer_approval_number: 'FG-1',
       payer_approval_name: 'Frau Alt',
       payer_approval_limit_cents: 5000,
-      payer_approval_date: new Date('2026-01-15T00:00:00.000Z'),
-      payer_approval_recorded_at: new Date('2026-01-15T09:00:00.000Z'),
+      payer_approval_date: earlierDay,
+      payer_approval_recorded_at: earlierDay,
     };
     await letPayerApprove(finding.orderId, earlier);
     const approved = await yes(finding, {
