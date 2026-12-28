@@ -540,7 +540,7 @@ test.describe('Booking requests (AUT-1153)', () => {
       await attach(page, testInfo, `booking-requests-new-company-de-${width}`)
       await dialog.getByRole('button', { name: de.acceptConfirm }).click()
       await expect(page.getByText(de.empty)).toBeVisible()
-      expect(decisions[0]?.body).toEqual({ createCustomer: true, newCustomerCompany: true })
+      expect(decisions[0]?.body).toEqual({ newCustomerCompany: true })
     }
     expect(consoleErrors).toEqual([])
     expect(failedResponses).toEqual([])

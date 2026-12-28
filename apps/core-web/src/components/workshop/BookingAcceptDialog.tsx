@@ -21,6 +21,7 @@ import type { RescheduleSlot } from '@/features/workshop/booking-requests/resche
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   buildAcceptPayload,
+  customerHitsKey,
   initialSelection,
   isSelectionComplete,
   offersPhoneSave,
@@ -194,7 +195,7 @@ function SelectionForm({
             className="max-md:min-h-11"
             disabled={pending || incomplete !== null || (slotProps.reschedule && slotProps.slot === null)}
             aria-describedby={disabledReasonDescribedBy('booking-accept-incomplete', incomplete)}
-            onClick={() => onConfirm(buildAcceptPayload(selection, phoneSaveOffered))}
+            onClick={() => onConfirm(buildAcceptPayload(selection, match, phoneSaveOffered))}
           >
             {t(slotProps.reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm')}
           </Button>
@@ -218,7 +219,7 @@ function MatchLoader({
 }) {
   const { t } = useTranslation('workshop')
   const match = useBookingRequestMatch(slotProps.request.id)
-  if (match.data) return <SelectionForm match={match.data} pending={pending} slotProps={slotProps} onCancel={onCancel} onConfirm={onConfirm} />
+  if (match.data) return <SelectionForm key={customerHitsKey(match.data)} match={match.data} pending={pending} slotProps={slotProps} onCancel={onCancel} onConfirm={onConfirm} />
   if (match.isError) {
     return (
       <>

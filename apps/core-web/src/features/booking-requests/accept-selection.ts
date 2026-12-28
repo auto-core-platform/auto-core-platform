@@ -65,11 +65,23 @@ export function isSelectionComplete(selection: AcceptSelection): boolean {
   return selection.customer !== null && selection.vehicle !== null
 }
 
-/** The IDs staff chose land in the request; a new customer is only created on the explicit flag. */
-export function buildAcceptPayload(selection: AcceptSelection, phoneSaveOffered = false): AcceptBookingRequestPayload {
+/** Changes when the preview offers other customers, so a selection never outlives the hits it was made against. */
+export function customerHitsKey(match: BookingRequestMatch): string {
+  return [match.customerStatus, match.customer?.id, ...match.candidates.map((candidate) => candidate.id)].join('|')
+}
+
+/**
+ * The IDs staff chose land in the request. `createCustomer` overrides the server's matching, so it is sent only when
+ * staff picked "new" next to a hit. Without hits the server matches again, in case the preview is outdated.
+ */
+export function buildAcceptPayload(
+  selection: AcceptSelection,
+  match: BookingRequestMatch,
+  phoneSaveOffered = false,
+): AcceptBookingRequestPayload {
   const payload: AcceptBookingRequestPayload = {}
   if (selection.customer?.kind === 'existing') payload.customerId = selection.customer.id
-  if (selection.customer?.kind === 'new') payload.createCustomer = true
+  if (selection.customer?.kind === 'new' && match.customerStatus !== 'NEW') payload.createCustomer = true
   if (selection.customer?.kind === 'new' && selection.company) payload.newCustomerCompany = true
   if (selection.vehicle?.kind === 'existing') payload.vehicleId = selection.vehicle.id
   if (phoneSaveOffered && selection.savePhone) payload.savePhoneToCustomer = true

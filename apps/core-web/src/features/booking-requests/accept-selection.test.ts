@@ -15,18 +15,26 @@ describe('accept selection (AUT-1881)', () => {
   it('preselects an exact customer and a known vehicle and sends their ids', () => {
     const selection = initialSelection(match({ customerStatus: 'MATCHED', customer, vehicleStatus: 'KNOWN', vehicle }), requester)
     expect(isSelectionComplete(selection)).toBe(true)
-    expect(buildAcceptPayload(selection)).toEqual({ customerId: 'c-1', vehicleId: 'v-1' })
+    expect(buildAcceptPayload(selection, match({}))).toEqual({ customerId: 'c-1', vehicleId: 'v-1' })
   })
 
-  it('creates a new customer only with the explicit flag and no vehicle id', () => {
+  it('leaves the matching to the server when the preview found nobody', () => {
     const selection = initialSelection(match({}), requester)
-    expect(buildAcceptPayload(selection)).toEqual({ createCustomer: true })
+    expect(selection.customer).toEqual({ kind: 'new' })
+    expect(buildAcceptPayload(selection, match({}))).toEqual({})
+  })
+
+  it.each([
+    ['an e-mail match', match({ customerStatus: 'MATCHED', customer })],
+    ['candidates', match({ customerStatus: 'CANDIDATES', candidates: [customer] })],
+  ])('sends createCustomer when "new" is chosen next to %s', (_case, preview) => {
+    expect(buildAcceptPayload({ customer: { kind: 'new' }, vehicle: null }, preview)).toEqual({ createCustomer: true })
   })
 
   it('marks a new customer as company only when chosen', () => {
     const selection = initialSelection(match({}), requester)
-    expect(buildAcceptPayload({ ...selection, company: true })).toEqual({ createCustomer: true, newCustomerCompany: true })
-    expect(buildAcceptPayload({ ...initialSelection(match({ customerStatus: 'MATCHED', customer }), requester), company: true })).toEqual({ customerId: 'c-1' })
+    expect(buildAcceptPayload({ ...selection, company: true }, match({}))).toEqual({ newCustomerCompany: true })
+    expect(buildAcceptPayload({ ...initialSelection(match({ customerStatus: 'MATCHED', customer }), requester), company: true }, match({ customerStatus: 'MATCHED', customer }))).toEqual({ customerId: 'c-1' })
   })
 
   it('leaves candidates and a foreign-owner vehicle undecided', () => {
@@ -36,7 +44,7 @@ describe('accept selection (AUT-1881)', () => {
     )
     expect(selection).toEqual({ customer: null, vehicle: null })
     expect(isSelectionComplete(selection)).toBe(false)
-    expect(buildAcceptPayload(selection)).toEqual({})
+    expect(buildAcceptPayload(selection, match({}))).toEqual({})
   })
 })
 
@@ -55,9 +63,9 @@ describe('save the new number (AUT-3778)', () => {
   })
 
   it('sends the flag only when offered and ticked', () => {
-    expect(buildAcceptPayload(selection, true)).not.toHaveProperty('savePhoneToCustomer')
-    expect(buildAcceptPayload({ ...selection, savePhone: true }, true)).toMatchObject({ savePhoneToCustomer: true })
-    expect(buildAcceptPayload({ ...selection, savePhone: true }, false)).not.toHaveProperty('savePhoneToCustomer')
+    expect(buildAcceptPayload(selection, matched, true)).not.toHaveProperty('savePhoneToCustomer')
+    expect(buildAcceptPayload({ ...selection, savePhone: true }, matched, true)).toMatchObject({ savePhoneToCustomer: true })
+    expect(buildAcceptPayload({ ...selection, savePhone: true }, matched, false)).not.toHaveProperty('savePhoneToCustomer')
   })
 })
 
