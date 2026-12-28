@@ -3125,9 +3125,13 @@
       "CHOSEN": "Time: chosen"
     },
     "addNeedsTime": "Choose a time first",
-    "discount": "Discount %",
+    "discount": "Discount",
     "discountAria": "Discount percent for {{name}}",
-    "discountValue": "Discount {{percent}}%"
+    "discountValue": "Discount {{percent}}%",
+    "discountAmountAria": "Discount in EUR for {{name}}",
+    "discountModeAria": "Discount type for {{name}}",
+    "discountAmountValue": "Discount {{amount}}",
+    "discountMax": "At most {{max}}"
   },
   "estimateCard": {
     "title": "Estimate",
@@ -3879,7 +3883,9 @@
     "decidedAt": "Decided on {{date}}",
     "uid": "VAT ID {{vatId}}",
     "decidedApproved": "You approved this estimate on {{date}}.",
-    "decidedDeclined": "You declined this estimate on {{date}}."
+    "decidedDeclined": "You declined this estimate on {{date}}.",
+    "lineDiscountPercent": "Discount {{percent}}% −{{amount}}",
+    "lineDiscountAmount": "Discount −{{amount}}"
   },
   "estimateList": {
     "title": "Estimates",
@@ -4972,5 +4978,12 @@
       "CLARIFICATION": "Being clarified",
       "RETURNING": "Going back to {{site}}"
     }
+  },
+  "orderDiscount": {
+    "label": "Discount on all lines",
+    "mode": "Discount type",
+    "apply": "Apply",
+    "hintLabel": "About the discount on all lines",
+    "info": "Replaces the discounts of the lines. A net amount is split by each line's net value. Lines added later do not get it."
   }
 }

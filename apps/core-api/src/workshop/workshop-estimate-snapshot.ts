@@ -32,6 +32,7 @@ import {
   type WorkshopEstimateLegalBlock,
 } from './workshop-estimate-legal-text.js';
 import type { WorkshopEstimateLine } from './workshop-estimate-lines.helpers.js';
+import { hidesLineDiscount } from './workshop-estimate-lines.helpers.js';
 import type { DocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import { buildDocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import {
@@ -239,7 +240,7 @@ export function buildWorkshopEstimateSnapshot(
     order: input.order,
     lines: input.lines,
     ...(input.hidePartsDiscount &&
-    input.lines.some((line) => line.discount_percent)
+    input.lines.some((line) => hidesLineDiscount(line, true))
       ? { hide_parts_discount: true as const }
       : {}),
     totals: { ...input.totals, document_amounts: true },

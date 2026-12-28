@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import {
+  DiscountType,
   CostBearer,
   InvoiceStatus,
   Prisma,
@@ -184,7 +185,7 @@ async function loadTaskLines(
           line.catalog_item_id,
           Number(line.customer_share_pct ?? 0),
           line.tax_reason ?? '',
-          Number(line.line_discount_value ?? 0),
+          ...discountTerms(line),
         ].join('|'),
         taxRate: line.tax_rate == null ? null : Number(line.tax_rate),
         gross:
@@ -192,6 +193,15 @@ async function loadTaskLines(
       },
     ]),
   );
+}
+
+/** The discount of a line: value and, when there is one, whether it is percent or EUR (AUT-3889). */
+function discountTerms(line: {
+  line_discount_type: DiscountType | null;
+  line_discount_value: Prisma.Decimal | null;
+}) {
+  const value = Number(line.line_discount_value ?? 0);
+  return [value, value ? line.line_discount_type : ''];
 }
 
 type TaskLines = Awaited<ReturnType<typeof loadTaskLines>>;

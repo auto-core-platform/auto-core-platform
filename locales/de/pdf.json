@@ -131,6 +131,8 @@
     "taxNumberLine": "Steuernummer: {{value}}",
     "hoursUnit": "Std.",
     "lineDiscount": "{{percent}} % Rabatt",
+    "lineDiscountPercent": "Rabatt {{percent}} % −{{amount}}",
+    "lineDiscountAmount": "Rabatt −{{amount}}",
     "lineFixedPrice": "Festpreis",
     "lineFreeOfCharge": "kostenlos",
     "lineTypeLabor": "Arbeitsleistung",

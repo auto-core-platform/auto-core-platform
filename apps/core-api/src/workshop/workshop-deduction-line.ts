@@ -54,7 +54,8 @@ function assertDeductionShape(
     isStoredOther ||
     type !== WorkshopLineItemType.FEE ||
     !hasNegativePrice(item) ||
-    !!item.lineDiscountPercent
+    !!item.lineDiscountPercent ||
+    !!item.lineDiscountAmount
   ) {
     refuse(
       'Only a free-text deduction line may be negative, without a discount.',

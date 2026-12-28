@@ -12,7 +12,10 @@ import type {
   WorkshopEstimateSnapshot,
   WorkshopEstimateTyreReportSnapshot,
 } from '../workshop-estimate-snapshot.js';
-import { netUnitPrice } from '../workshop-estimate-lines.helpers.js';
+import {
+  netUnitPrice,
+  hidesLineDiscount,
+} from '../workshop-estimate-lines.helpers.js';
 
 export type PublicTyreWheelView = {
   position: TyreWheelPosition;
@@ -95,6 +98,8 @@ export type PublicEstimateView = {
     unit_price: string;
     /** AUT-4354: absent without a discount and for customers who do not get it shown. */
     discount_percent?: string;
+    /** AUT-3889: the discount as an amount in the display basis of the estimate. */
+    discount_amount?: string;
     /** AUT-4352: absent unless the line is a fixed price. */
     is_fixed_price?: boolean;
     tax_rate: string;
@@ -140,15 +145,20 @@ function projectTyreReport(
 
 function publicLinePrice(
   line: WorkshopEstimateSnapshot['lines'][number],
-  hideDiscount: boolean | undefined,
+  hidePartsDiscount: boolean | undefined,
+  grossDisplay: boolean,
 ) {
-  if (!line.discount_percent) return { unit_price: line.unit_price };
-  return hideDiscount
-    ? { unit_price: netUnitPrice(line) }
-    : {
-        unit_price: line.unit_price,
-        discount_percent: line.discount_percent,
-      };
+  if (hidesLineDiscount(line, hidePartsDiscount)) {
+    return { unit_price: netUnitPrice(line) };
+  }
+  const amount = grossDisplay ? line.discount_gross : line.discount_net;
+  return {
+    unit_price: line.unit_price,
+    ...(line.discount_percent
+      ? { discount_percent: line.discount_percent }
+      : {}),
+    ...(amount ? { discount_amount: amount } : {}),
+  };
 }
 
 export function projectPublicEstimate(
@@ -212,7 +222,11 @@ export function projectPublicEstimate(
       item_no: line.item_no,
       description: line.description,
       quantity: line.quantity,
-      ...publicLinePrice(line, snapshot.hide_parts_discount),
+      ...publicLinePrice(
+        line,
+        snapshot.hide_parts_discount,
+        document.price_display === 'GROSS',
+      ),
       ...(line.is_fixed_price ? { is_fixed_price: true } : {}),
       tax_rate: line.tax_rate,
       net: line.net,

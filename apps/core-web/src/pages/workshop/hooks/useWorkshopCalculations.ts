@@ -172,7 +172,8 @@ export function buildDiscountSeedFromInvoice(
 }
 
 /** The discount the task line already carries, e.g. from the customer's price group. */
-function taskLineDiscount({ lineDiscountPercent }: WorkshopTaskLineItem): DiscountState {
+function taskLineDiscount({ lineDiscountPercent, lineDiscountAmount }: WorkshopTaskLineItem): DiscountState {
+  if (lineDiscountAmount) return { type: 'FLAT_AMOUNT', value: String(lineDiscountAmount) }
   return lineDiscountPercent ? { type: 'PERCENTAGE', value: String(lineDiscountPercent) } : EMPTY_DISCOUNT_STATE
 }
 

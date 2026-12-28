@@ -40,6 +40,7 @@ function orderRevision(order: WorkshopOrder): string {
         line.qty,
         line.unitPrice,
         line.lineDiscountPercent,
+        line.lineDiscountAmount,
         line.partExecutionStatus,
       ]),
     ]),

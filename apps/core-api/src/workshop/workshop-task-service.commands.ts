@@ -20,6 +20,10 @@ import { wakeUpAfterCommit } from './workshop-estimate-email-queue.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
 import { assertOrderLineSumWithinCap } from './workshop-line-total-cap.js';
+import {
+  assertDiscountsWithinLines,
+  assertOneDiscountKind,
+} from './workshop-line-discount.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import {
   applyDerivedOrderStatusWithStockPrep,
@@ -233,6 +237,7 @@ export async function runWorkshopTaskLineItemReplacement(
     orderId,
     taskId,
   });
+  assertOneDiscountKind(dto.items);
   await validateLaborOperationIds(deps.prisma, tenantId, dto.items);
   await validateCatalogItemIds(deps.prisma, tenantId, dto.items);
   await assertLineTaxRatesAllowed(
@@ -265,6 +270,7 @@ export async function runWorkshopTaskLineItemReplacement(
             client,
           ),
       });
+      await assertDiscountsWithinLines(tx, tenantId, taskId);
       await syncStandardFees(tx, { tenantId, siteId, orderId });
     });
   } catch (error) {

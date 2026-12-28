@@ -12,7 +12,10 @@ import {
   type WorkshopEstimateSnapshot,
 } from './workshop-estimate-snapshot.js';
 import type { WorkshopEstimateLine } from './workshop-estimate-lines.helpers.js';
-import { netUnitPrice } from './workshop-estimate-lines.helpers.js';
+import {
+  hidesLineDiscount,
+  netUnitPrice,
+} from './workshop-estimate-lines.helpers.js';
 
 const LEGACY_LINE_TYPE_LABEL: Record<WorkshopLineItemType, string> = {
   LABOR: 'Arbeitsleistung',
@@ -262,11 +265,35 @@ const UNIT_PRICE_FORMAT = new Intl.NumberFormat('de-AT', {
   maximumFractionDigits: 4,
 });
 
-function discountNote(percent: string, t: TFunction | null): string {
-  const value = DECIMAL_FORMAT.format(Number(percent));
-  return t
-    ? t('estimate.lineDiscount', { percent: value })
-    : `${value} % Rabatt`;
+/** "Rabatt 10 % −32,39 €"; snapshots from before AUT-3889 have no amount and keep the old note. */
+function discountNote(
+  line: WorkshopEstimateLine,
+  grossDisplay: boolean,
+  t: TFunction | null,
+): string[] {
+  const amount = grossDisplay ? line.discount_gross : line.discount_net;
+  const percent = line.discount_percent
+    ? DECIMAL_FORMAT.format(Number(line.discount_percent))
+    : null;
+  if (!amount) {
+    if (!percent) return [];
+    return [
+      t ? t('estimate.lineDiscount', { percent }) : `${percent} % Rabatt`,
+    ];
+  }
+  const taken = formatEstimateMoney(amount);
+  if (percent) {
+    return [
+      t
+        ? t('estimate.lineDiscountPercent', { percent, amount: taken })
+        : `Rabatt ${percent} % −${taken}`,
+    ];
+  }
+  return [
+    t
+      ? t('estimate.lineDiscountAmount', { amount: taken })
+      : `Rabatt −${taken}`,
+  ];
 }
 
 function fixedPriceNote(
@@ -293,6 +320,7 @@ export function estimateLineValues(
       ? `${quantity} ${hours}`
       : quantity;
   const rate = formatEstimateRate(line.tax_rate);
+  const hidden = hidesLineDiscount(line, hideDiscount);
   return {
     itemNo: line.item_no,
     kind: t
@@ -301,15 +329,13 @@ export function estimateLineValues(
     description: [
       line.description,
       ...(line.is_fixed_price ? [fixedPriceNote(line, t)] : []),
-      ...(line.discount_percent && !hideDiscount
-        ? [discountNote(line.discount_percent, t)]
-        : []),
+      ...(hidden ? [] : discountNote(line, grossDisplay, t)),
     ].join('\n'),
     figures: grossDisplay
       ? [quantityText, rate, formatEstimateMoney(line.gross)]
       : [
           quantityText,
-          hideDiscount && line.discount_percent
+          hidden
             ? `${UNIT_PRICE_FORMAT.format(Number(netUnitPrice(line)))} €`
             : formatEstimateMoney(line.unit_price),
           rate,

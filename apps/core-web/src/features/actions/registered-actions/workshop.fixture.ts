@@ -4,7 +4,7 @@ import { createOrderBillToAction } from '../bill-to-actions'
 import { createBoardReassignAction } from '../workshop-board-actions'
 import { createBookingRequestActions } from '../booking-request-actions'
 import { createMechanicFindingAdoptAction, createMechanicFindingAnswerActions } from '../mechanic-finding-actions'
-import { createWorkOrderCreateAction } from '../page-control-actions'
+import { createWorkOrderCreateAction, createWorkshopDiscountAllAction } from '../page-control-actions'
 import { createPayerApprovalActions } from '../payer-approval-actions'
 import { createPlannerNavActions } from '../planner-nav-actions'
 import { createCoreLinesAction } from '../core-line-actions'
@@ -54,4 +54,5 @@ export const registeredWorkshopActions = () => [
   ...Object.values(createWorkshopKpiExportActions(tReports)),
   ...createWorkshopOrderRowActions(tWorkshop),
   createWorkshopOrderUndoNotesAction(tWorkshop),
+  createWorkshopDiscountAllAction(tWorkshop),
 ]

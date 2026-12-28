@@ -8922,6 +8922,14 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_LINE_DISCOUNT_AMBIGUOUS": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_LINE_DISCOUNT_TOO_HIGH": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_LINE_HAS_STAGED_PARTS": {
       "public": true,
       "params": []

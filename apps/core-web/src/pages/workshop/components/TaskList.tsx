@@ -21,6 +21,7 @@ import { formatCurrency } from '@/lib/utils'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { CoreLineSettingsContext, LineTaxRatesContext, TaskCoreLinesContext } from '@/components/workshop/line-tax-rates-context'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
+import { OrderDiscountAllLines } from './OrderDiscountAllLines'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
 import { TaskLineItemsFooter } from '@/components/workshop/TaskLineItemsFooter'
@@ -152,6 +153,12 @@ export function TaskList({
         onSavePriority={onSavePriority}
       />
       {estimate}
+      {!sections.isLocked && (
+        <OrderDiscountAllLines
+          tasks={sections.tasks.map((task) => ({ id: task.id, costBearer: task.cost_bearer, lines: toTaskLineItems(task) }))}
+          onTaskLineItemsChange={onTaskLineItemsChange}
+        />
+      )}
       <LineTaxRatesContext.Provider value={sections.order.allowedTaxRates}>
         <CoreLineSettingsContext.Provider value={sections.order.coreLineSettings}>
           <RepairTasksCard {...sections} actions={actions} />
@@ -677,6 +684,7 @@ export function toTaskLineItems(task: WorkshopTask): TaskLineItem[] {
     catalogItemId: item.catalogItemId ?? null,
     costBearer: item.costBearer,
     lineDiscountPercent: item.lineDiscountPercent,
+    lineDiscountAmount: item.lineDiscountAmount,
     standardFeeId: item.standardFeeId,
     standardFeeAuto: item.standardFeeAuto,
     deductionReason: item.deductionReason,

@@ -2042,6 +2042,8 @@
     "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": "Der Standort für diese Zielwerte wurde nicht gefunden.",
     "WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED": "Position steht auf einer Rechnung. Erst Gutschrift erstellen.",
     "WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE": "Entnahme zuerst zurücknehmen, bevor die Menge gesenkt oder die Position entfernt wird.",
+    "WORKSHOP_LINE_DISCOUNT_AMBIGUOUS": "Geben Sie den Rabatt entweder in Prozent oder in Euro an, nicht beides.",
+    "WORKSHOP_LINE_DISCOUNT_TOO_HIGH": "Der Rabatt ist höher als der Betrag der Position.",
     "WORKSHOP_LINE_HAS_STAGED_PARTS": "Teile sind bereitgelegt oder bestellt. Erst zurückbuchen oder stornieren, dann Menge senken oder Position entfernen.",
     "WORKSHOP_LINE_ITEMS_VERSION_CONFLICT": "Dieser Auftrag wurde von einer anderen Person geändert. Daten wurden aktualisiert — bitte prüfen und erneut versuchen.",
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": "Für diesen Hinweis ist bereits eine Aufgabe geplant.",

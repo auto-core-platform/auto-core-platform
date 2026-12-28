@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   CustomerType,
   EmployeeRole,
@@ -120,6 +120,9 @@ export class BoardLineItemDto {
     description: 'Line discount in percent (AUT-4354); absent without one.',
   })
   lineDiscountPercent?: number;
+
+  @ApiPropertyOptional({ type: Number })
+  lineDiscountAmount?: number;
 
   @ApiProperty({
     enum: WorkshopPartLineExecutionStatus,
