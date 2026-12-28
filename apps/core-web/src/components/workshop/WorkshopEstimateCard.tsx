@@ -15,6 +15,8 @@ import {
 import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDialog'
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateSendDialog, PENDING_REVISION_ID } from '@/components/workshop/EstimateSendDialog'
+import { EstimateSentChangeAlert } from '@/components/workshop/EstimateSentChangeAlert'
+import { changedSentVersion } from '@/features/workshop/sent-estimate-change'
 import { EstimateSignatureSection } from '@/components/workshop/EstimateSignatureSection'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
 import { EstimateSendBlockedReason } from '@/components/workshop/EstimateSendBlockedReason'
@@ -140,6 +142,15 @@ export interface WorkshopEstimateCardProps {
 export function latestVersionOf(estimate: WorkshopEstimate | null): WorkshopEstimateVersionSummary | null {
   const versions = estimate?.versions ?? []
   return versions.length > 0 ? versions[versions.length - 1] : null
+}
+
+/** The chosen version as last read, so an open dialog follows the order (AUT-3878). */
+function currentVersionOf(
+  estimate: WorkshopEstimate | null,
+  target: WorkshopEstimateVersionSummary | null,
+): WorkshopEstimateVersionSummary | null {
+  if (!target) return null
+  return estimate?.versions.find((version) => version.id === target.id) ?? target
 }
 
 /** The overrun warning of the estimate, or null while none is loaded or none is flagged. */
@@ -449,6 +460,52 @@ function EstimateOverrunBanner({
         </div>
       </AlertDescription>
     </Alert>
+  )
+}
+
+/** The overrun banner already offers the revised send, so the change notice does not repeat the button. */
+function overrunOffersRevision(estimate: WorkshopEstimate | null): boolean {
+  const overrun = overrunOf(estimate)
+  if (!overrun || describeEstimateOverrun(overrun).length === 0) return false
+  return overrunDisplay(overrun) === 'banner'
+}
+
+/** AUT-3878: the order changed while the customer still holds the sent version. */
+function EstimateSentChangeNotice({
+  estimate,
+  actions,
+  busy,
+  actionRecord,
+  runContext,
+  access,
+}: {
+  estimate: WorkshopEstimate | null
+  busy: boolean
+  actions: WorkOrderEstimateActionDefinition[]
+  actionRecord: WorkOrderEstimateActionRecord
+  runContext: WorkOrderEstimateActionContext
+  access: Access
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <EstimateSentChangeAlert version={changedSentVersion(estimate)}>
+      {!overrunOffersRevision(estimate) && (
+        <div className='mt-2 flex min-w-0 max-w-full flex-wrap gap-2'>
+          <RegistryActionByIdButton
+            definitions={actions}
+            actionId={ENTITY_ACTION_IDS.workOrderReviseAndSendEstimate}
+            record={actionRecord}
+            runContext={runContext}
+            access={access}
+            size='sm'
+            variant='outline'
+            className={estimatePhoneButton}
+            disabled={busy}
+            label={t('estimateCard.sentChange.sendNewVersion')}
+          />
+        </div>
+      )}
+    </EstimateSentChangeAlert>
   )
 }
 
@@ -1326,6 +1383,15 @@ export function WorkshopEstimateCard({
           access={access}
         />
 
+        <EstimateSentChangeNotice
+          estimate={estimate}
+          busy={busy}
+          actions={estimateActions}
+          actionRecord={actionRecord}
+          runContext={runContext}
+          access={access}
+        />
+
         <EstimateVersions
           versions={estimate?.versions ?? []}
           latest={latest}
@@ -1358,7 +1424,7 @@ export function WorkshopEstimateCard({
       </CardContent>
 
       <RecordEstimateDecisionDialog
-        version={decisionTarget}
+        version={currentVersionOf(estimate, decisionTarget)}
         onSubmit={handleRecordDecision}
         onClose={() => setDecisionTarget(null)}
       />

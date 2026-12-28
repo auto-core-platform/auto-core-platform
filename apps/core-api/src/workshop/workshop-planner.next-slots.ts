@@ -8,10 +8,9 @@ export function pickSlotProposals(
   slots: WorkshopSlotCandidate[],
   limit: number,
 ): WorkshopSlotCandidate[] {
+  // Stable: at the same start the engine's bay preference order stays (AUT-3842).
   const sorted = [...slots].sort(
-    (a, b) =>
-      a.startAt.getTime() - b.startAt.getTime() ||
-      a.bayId.localeCompare(b.bayId),
+    (a, b) => a.startAt.getTime() - b.startAt.getTime(),
   );
   const picked: WorkshopSlotCandidate[] = [];
   for (const slot of sorted) {

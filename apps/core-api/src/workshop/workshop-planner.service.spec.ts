@@ -651,6 +651,30 @@ describe('WorkshopPlannerService', () => {
       },
     );
 
+    it('asks only for unexpired, still open holds of this tenant and site (AUT-3812)', async () => {
+      mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([]);
+      mockSiteContext.getSiteId.mockResolvedValueOnce('site-1');
+      mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({
+        userId: 'u-1',
+        tenantId: TENANT_ID,
+        role: 'ADMIN',
+      });
+
+      await service.getPlanner(range);
+
+      // Accepted, rejected and expired requests leave HELD or pass hold_expires_at.
+      expect(mockPrisma.workshopBookingRequest.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: TENANT_ID,
+            site_id: 'site-1',
+            status: 'HELD',
+            hold_expires_at: { gt: expect.any(Date) },
+          }),
+        }),
+      );
+    });
+
     it('returns no online requests and skips the query without online_booking.request.read', async () => {
       mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([hold]);
       mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({

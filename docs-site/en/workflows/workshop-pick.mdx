@@ -5,7 +5,9 @@ description: "Pick open workshop orders, reserve stock, and confirm staged parts
 
 On **Workshop Orders**, top right, choose **Parts pick queue**. Tooltip: *Parts to pick for open workshop orders*. The queue lists only open orders that still have catalog parts to pick. Fully staged orders leave the list. Free-text parts (for example a mechanic’s **Request Part**) are not in the table but above it under **Open requests**. **Assign article** links a catalog item; after that the part can be picked. Top right, depending on rights: **Requests (…)**, **Shortages**, and **Containers**.
 
-Search: **Search parts pick queue...** Columns: **Order No.**, **Picking**, **Needed from**, **Plate**, **Mechanic**, **Open / lines**, **Customer**, **Vehicle**.
+Search: **Search parts pick queue...** Columns: **Order No.**, **Picking**, **Needed from**, **Plate**, **Mechanic**, **Open / lines**, **Approval**, **Customer**, **Vehicle**.
+
+While the estimate is not approved yet, **Approval** shows **Awaiting approval** (also as a filter). Picking stays possible; **Today** and **Tomorrow** leave these orders out unless you use the filter. After a decline the order leaves the list and cannot be picked. If parts were already staged, it stays with **Estimate declined** and **Return to stock**.
 
 <Steps>
   <Step title="Open the drawer">

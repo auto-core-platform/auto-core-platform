@@ -37,6 +37,7 @@ import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
 import { BoardHandoverDialog } from './BoardHandoverDialog'
 import { BoardBayRemovalDialog } from './BoardBayRemovalDialog'
 import { boardReassignAction } from './board-reassign-action'
+import { BoardNoShowProvider } from './BoardNoShowProvider'
 import { BoardStepContext } from './board-step-context'
 import { useWorkshopBoardDrag } from './useWorkshopBoardDrag'
 import { BoardAcceptDialog } from './BoardAcceptDialog'
@@ -180,50 +181,52 @@ export default function WorkshopBoard() {
 
           {showEmptyResources && <WorkshopBoardEmptyResources mode={viewMode} />}
 
-          <BoardStepContext.Provider value={nextStep.step}>
-            <DndContext
-              sensors={sensors}
-              accessibility={accessibility}
-              collisionDetection={workshopBoardCollisionDetection}
-              autoScroll={workshopBoardAutoScroll}
-              measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-              onDragStart={dragHandlers.onDragStart}
-              onDragEnd={dragHandlers.onDragEnd}
-              onDragCancel={dragHandlers.onDragCancel}
-            >
-              <HorizontalScrollArea
-                layout="workshop-board"
-                className={workshopBoardScrollerClassName(activeId !== null)}
-                contentClassName="gap-4"
-                ariaLabel={t('board.columnsAriaLabel')}
+          <BoardNoShowProvider>
+            <BoardStepContext.Provider value={nextStep.step}>
+              <DndContext
+                sensors={sensors}
+                accessibility={accessibility}
+                collisionDetection={workshopBoardCollisionDetection}
+                autoScroll={workshopBoardAutoScroll}
+                measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+                onDragStart={dragHandlers.onDragStart}
+                onDragEnd={dragHandlers.onDragEnd}
+                onDragCancel={dragHandlers.onDragCancel}
               >
-                {columns.map((col) => (
-                  <WorkshopBoardColumn
-                    key={col.id}
-                    column={col}
-                    activeId={activeId}
-                    matchingIds={matchingIds}
-                    quickAssignTargets={quickAssignTargets}
-                    assignmentHintKind={ASSIGNMENT_HINT_KIND[viewMode]}
-                    pendingMoves={pendingMoves}
-                    mechanicNameById={mechanicNameById}
-                    onQuickAssign={performBoardAssign}
-                    onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
-                    canAssign={lanesAssignable}
-                    targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
-                    loadOrders={mechanicLoadOrders(orders, col.id)}
-                    headerAction={boardReassignAction(col, lanesAssignable, boardDay.date)}
-                    blockedText={nextStep.dropBlockText(activeOrder, col.id)}
-                  />
-                ))}
-                <WorkshopBoardCompletedSection orders={visibleCompleted} filtered={matchCount !== null} />
-              </HorizontalScrollArea>
+                <HorizontalScrollArea
+                  layout="workshop-board"
+                  className={workshopBoardScrollerClassName(activeId !== null)}
+                  contentClassName="gap-4"
+                  ariaLabel={t('board.columnsAriaLabel')}
+                >
+                  {columns.map((col) => (
+                    <WorkshopBoardColumn
+                      key={col.id}
+                      column={col}
+                      activeId={activeId}
+                      matchingIds={matchingIds}
+                      quickAssignTargets={quickAssignTargets}
+                      assignmentHintKind={ASSIGNMENT_HINT_KIND[viewMode]}
+                      pendingMoves={pendingMoves}
+                      mechanicNameById={mechanicNameById}
+                      onQuickAssign={performBoardAssign}
+                      onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
+                      canAssign={lanesAssignable}
+                      targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
+                      loadOrders={mechanicLoadOrders(orders, col.id)}
+                      headerAction={boardReassignAction(col, lanesAssignable, boardDay.date)}
+                      blockedText={nextStep.dropBlockText(activeOrder, col.id)}
+                    />
+                  ))}
+                  <WorkshopBoardCompletedSection orders={visibleCompleted} filtered={matchCount !== null} />
+                </HorizontalScrollArea>
 
-              <DragOverlay dropAnimation={null}>
-                <WorkshopBoardDragPreview order={activeOrder} />
-              </DragOverlay>
-            </DndContext>
-          </BoardStepContext.Provider>
+                <DragOverlay dropAnimation={null}>
+                  <WorkshopBoardDragPreview order={activeOrder} />
+                </DragOverlay>
+              </DndContext>
+            </BoardStepContext.Provider>
+          </BoardNoShowProvider>
 
           <BoardAcceptDialog order={nextStep.accepting} onClose={nextStep.closeAccept} />
 
