@@ -51,6 +51,7 @@ function findGateEstimate(
           sent_at: true,
           updatedAt: true,
           approvals: {
+            where: { revoked_at: null },
             orderBy: { decided_at: 'desc' },
             take: 1,
             select: { decided_at: true },

@@ -104,14 +104,34 @@
     "public": true,
     "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
   },
+  "ESTIMATE_CUSTOMER_REVOCATION_REQUIRED": {
+    "en": "The customer approved this over a link. Mark it as withdrawn by the customer.",
+    "de": "Der Kunde hat selbst über den Link freigegeben. Bitte „Widerruf durch Kunde“ ankreuzen.",
+    "public": true
+  },
   "ESTIMATE_CUSTOMER_SEND_BLOCKED": {
     "en": "The estimate cannot be sent to the customer until zero-price and claimed-fitment lines are resolved.",
     "de": "Der Kostenvoranschlag kann erst gesendet werden, wenn Nullpreis- und Passform-Zeilen geklärt sind.",
     "public": true
   },
+  "ESTIMATE_DECISION_CHANGED": {
+    "en": "Someone else just changed this decision. Reload the order.",
+    "de": "Die Entscheidung wurde gerade von jemand anderem geändert. Bitte den Auftrag neu laden.",
+    "public": true
+  },
   "ESTIMATE_DECISION_CONFLICT": {
     "en": "The estimate changed just now. Reload and try again.",
     "de": "Der Kostenvoranschlag wurde gerade geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
+    "public": true
+  },
+  "ESTIMATE_DECISION_NOT_LATEST": {
+    "en": "There is a newer version of this estimate. The old decision can no longer be changed.",
+    "de": "Es gibt eine neuere Version dieses Kostenvoranschlags. Die alte Entscheidung kann nicht mehr geändert werden.",
+    "public": true
+  },
+  "ESTIMATE_DECISION_ORDER_COMPLETED": {
+    "en": "The order is completed. The decision can no longer be changed.",
+    "de": "Der Auftrag ist abgeschlossen. Die Entscheidung kann nicht mehr geändert werden.",
     "public": true
   },
   "ESTIMATE_DECISION_TIME_INVALID": {

@@ -7069,6 +7069,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/estimates/{versionId}/revoke-decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopEstimateController_revokeDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/overrun/notify": {
         parameters: {
             query?: never;
@@ -28132,6 +28148,20 @@ export interface components {
             /** @description The user who recorded an advisor decision. Null for a customer link decision. */
             recorded_by_user_id: string | null;
         };
+        WorkshopEstimateRevokedApprovalDto: {
+            id: string;
+            /** @enum {string} */
+            channel: "LINK" | "ADVISOR_RECORDED" | "PHONE" | "IN_PERSON" | "EMAIL" | "AUTOSIGN";
+            /** @enum {string} */
+            decision: "APPROVED" | "DECLINED";
+            /** Format: date-time */
+            decided_at: string;
+            /** Format: date-time */
+            revoked_at: string;
+            revoked_by_name: string | null;
+            revoke_reason: string;
+            revoked_by_customer: boolean;
+        };
         WorkshopEstimateSentChangeDto: {
             /** @description Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed. */
             current_total_gross: string;
@@ -28159,6 +28189,8 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            /** @description Withdrawn decisions, newest first. */
+            revoked_approvals: components["schemas"]["WorkshopEstimateRevokedApprovalDto"][];
             changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
         };
         WorkshopEstimateOverrunWarningDto: {
@@ -28217,7 +28249,7 @@ export interface components {
             /** @description Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice. */
             id: string;
             /** @enum {string} */
-            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "ESTIMATE_CONFIRMATION_EMAIL" | "ESTIMATE_CONFIRMATION_SKIPPED" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
+            kind: "ESTIMATE_EMAIL" | "ESTIMATE_HANDOVER" | "READY_EMAIL" | "READY_PHONE" | "RESCHEDULE_EMAIL" | "RESCHEDULE_PHONE" | "RESCHEDULE_NOT_NEEDED" | "APPOINTMENT_CONFIRMATION_EMAIL" | "ESTIMATE_APPROVAL" | "ESTIMATE_APPROVAL_REVOKED" | "ESTIMATE_CONFIRMATION_EMAIL" | "ESTIMATE_CONFIRMATION_SKIPPED" | "OVERRUN_DETECTED" | "OVERRUN_NOTIFICATION";
             /**
              * @description How the customer answered or was told. Null for an overrun detection.
              * @enum {string|null}
@@ -28337,6 +28369,8 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            /** @description Withdrawn decisions, newest first. */
+            revoked_approvals: components["schemas"]["WorkshopEstimateRevokedApprovalDto"][];
             changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
             estimate_id: string;
             estimate_number: string;
@@ -28503,6 +28537,13 @@ export interface components {
              * @description When the customer decided, for example the time of the call. Defaults to now. Must lie between sending and now.
              */
             decided_at?: string;
+        };
+        RevokeWorkshopEstimateDecisionDto: {
+            /** @description The decision that is withdrawn. A decision changed meanwhile is a conflict. */
+            approval_id: string;
+            reason: string;
+            /** @description The customer withdraws it. Required for an approval the customer gave over a link. */
+            revoked_by_customer?: boolean;
         };
         RecordWorkshopOverrunNoticeDto: {
             /**
@@ -53400,6 +53441,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RecordWorkshopEstimateDecisionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopEstimateVersionDetailDto"];
+                };
+            };
+        };
+    };
+    WorkshopEstimateController_revokeDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeWorkshopEstimateDecisionDto"];
             };
         };
         responses: {

@@ -1308,6 +1308,7 @@ VALUES
   ('workshop_estimate_approvals', 'signature_requests', 'tenant_id,signature_request_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_estimate_approvals', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_estimate_approvals', 'users', 'recorded_by_user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('workshop_estimate_approvals', 'users', 'revoked_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_estimate_approvals', 'workshop_estimate_approval_tokens', 'tenant_id,approval_token_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_estimate_approvals', 'workshop_estimate_versions', 'tenant_id,workshop_estimate_version_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_estimate_brand_asset_references', 'document_brand_assets', 'tenant_id,legal_entity_id,asset_id', 'tenant_id,legal_entity_id,id', 'RESTRICT', 'CASCADE'),
