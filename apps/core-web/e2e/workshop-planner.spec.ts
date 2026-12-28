@@ -2016,23 +2016,53 @@ test.describe('Blueprint: Workshop Planner', () => {
   }
 
   for (const width of [1280, 375]) {
-    test(`AUT-1895: WHEN an online request holds a bay THEN the planner marks the time as online request at ${width}px`, async ({ page }, testInfo) => {
+    test(`AUT-3812: WHEN an online request holds a bay THEN the day grid draws it at its bay and time at ${width}px`, async ({ page }, testInfo) => {
+      // Slots start on the half hour (opening at 07:30).
+      const slotAligned = { ...onlineRequest, start: '2026-08-21T06:30:00.000Z', end: '2026-08-21T08:30:00.000Z' }
       const problems = watchForErrors(page)
       await mockShellRoutes(page)
       await page.setViewportSize({ width, height: 812 })
-      await setupPlannerRoutes(page, { ...mockPlanner, onlineRequests: [onlineRequest] } as typeof mockPlanner)
+      await setupPlannerRoutes(page, { ...mockPlanner, onlineRequests: [slotAligned] } as typeof mockPlanner)
+      await page.addInitScript(() => window.localStorage.setItem('workshop-planner-view', 'day'))
       await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
 
-      const entry = page.getByTestId('planner-online-request-req-online-1')
-      await expect(entry).toContainText('Online-Anfrage (Klaus Kombi)')
-      await expect(entry).toContainText('Planner Bay 01')
-      await expect(entry).toContainText('08:00–10:00')
-      if (width < 768) expect((await entry.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      const block = page.getByTestId('planner-online-request-req-online-1')
+      await expect(block).toContainText('Online-Anfrage · Klaus Kombi')
+      await expect(block).toContainText('08:30–10:30')
+      // The block starts and ends with the 08:30 and 09:30 slots of its bay row.
+      const first = page.getByTestId(`planner-slot-${BAY_ID}__2026-08-21T06:30:00.000Z`)
+      const last = page.getByTestId(`planner-slot-${BAY_ID}__2026-08-21T07:30:00.000Z`)
+      await expect(async () => {
+        const [from, to, box] = await Promise.all([first.boundingBox(), last.boundingBox(), block.boundingBox()])
+        expect(Math.round(Math.abs(box!.x - from!.x))).toBeLessThanOrEqual(2)
+        expect(Math.round(Math.abs(box!.x + box!.width - (to!.x + to!.width)))).toBeLessThanOrEqual(2)
+        expect(Math.round(box!.height)).toBeGreaterThanOrEqual(44)
+      }).toPass()
       await expectNoPageScroll(page)
       expect(problems, 'console, page and network errors').toEqual([])
-      await testInfo.attach(`aut-1895-planner-online-request-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`aut-3812-planner-day-online-request-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
+
+  test('AUT-3812: WHEN the week view shows a held time THEN a click on it opens the request', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupPlannerRoutes(page, { ...mockPlanner, onlineRequests: [onlineRequest] } as typeof mockPlanner)
+    await page.addInitScript(() => window.localStorage.setItem('workshop-planner-view', 'week'))
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+
+    const cell = page.getByTestId(`planner-week-slot-${BAY_ID}__2026-08-21`)
+    const block = cell.getByTestId('planner-online-request-req-online-1')
+    await expect(block).toContainText('Online-Anfrage · Klaus Kombi')
+    await block.scrollIntoViewIfNeeded()
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-3812-planner-week-online-request-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    expect(problems, 'console, page and network errors').toEqual([])
+    await block.click()
+    await expect(page).toHaveURL(/\/workshop\/booking-requests\?action=.*reqonline1/)
+  })
 
   for (const width of [1280, 375]) {
     test(`AUT-1895: WHEN scheduling hits a held bay THEN the message is German, names the customer and links the request at ${width}px`, async ({ page }, testInfo) => {

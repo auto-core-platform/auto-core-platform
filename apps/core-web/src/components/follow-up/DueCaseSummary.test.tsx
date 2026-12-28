@@ -8,6 +8,7 @@ const base: DueCaseSummaryProps = {
   contactPerson: 'Anna Alpin',
   phone: '+43 (1) 234-5',
   phoneConsentAllowed: true,
+  phoneContact: 'GRANTED',
   deadlines: [],
 }
 
@@ -47,5 +48,11 @@ describe('DueCaseSummary (AUT-3693)', () => {
     expect(screen.getByText('+43 (1) 234-5')).toBeInTheDocument()
     expect(screen.getByText(deVehicles.pickerlDue.noConsentBadge)).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('tells an objection from a customer who was never asked (AUT-3688)', () => {
+    renderSummary({ phoneConsentAllowed: false, phoneContact: 'BLOCKED' })
+    expect(screen.getByText(deVehicles.customerContact.noCall)).toBeInTheDocument()
+    expect(screen.queryByText(deVehicles.pickerlDue.noConsentBadge)).not.toBeInTheDocument()
   })
 })

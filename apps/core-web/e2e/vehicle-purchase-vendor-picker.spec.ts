@@ -33,6 +33,7 @@ async function mockVendorSearch(page: Page, options: { createStatus?: number } =
     return route.fulfill({ json: createMockListResponse(rows) });
   });
   await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill({ json: createMockListResponse([]) }));
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/duplicates'), (route) => route.fulfill({ json: [] }));
   await page.route(/\/api\/vendors\/vendor-[\w-]+$/, (route) => {
     const id = route.request().url().split('/').pop();
     return route.fulfill({ json: vendors.find((vendor) => vendor.id === id) });
@@ -96,7 +97,7 @@ for (const viewport of [
       expect(errors).toEqual([]);
     });
 
-    test('WHEN creating the vendor is refused THEN an error toast shows and no vendor is selected', async ({ page }, testInfo) => {
+    test('WHEN creating the vendor is refused THEN a toast shows, the dialog returns with the entries and no vendor is selected', async ({ page }, testInfo) => {
       await mockPurchaseBase(page);
       await mockVendorSearch(page, { createStatus: 409 });
       const errors = trackErrors(page, { status: 409, urlSuffix: '/api/vendors' });
@@ -112,11 +113,16 @@ for (const viewport of [
       const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Lieferant konnte nicht angelegt werden' });
       await expect(toast).toBeVisible();
       await expect(toast).toHaveCSS('opacity', '1');
-      await expect(picker).toHaveText(copy.selectVendor);
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByLabel('Name')).toHaveValue('Autohaus Neu');
+      await expect(dialog.getByTestId('vendor-create-refused')).toBeVisible();
       await testInfo.attach(`purchase-vendor-create-failed-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(picker).toHaveText(copy.selectVendor);
       expect(errors).toEqual([]);
     });
   });

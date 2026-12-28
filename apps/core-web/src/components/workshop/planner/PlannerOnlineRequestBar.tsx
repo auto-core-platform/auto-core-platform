@@ -14,7 +14,7 @@ type PlannerOnlineRequestBarProps = {
   timezone: string
 }
 
-/** Bay times that a verified online request holds; the grid shows them as free otherwise (AUT-1895). */
+/** Held bay times that the grid cannot draw, listed above it (AUT-1895, AUT-3812). */
 export function PlannerOnlineRequestBar({ requests, bays, timezone }: PlannerOnlineRequestBarProps) {
   const { t } = useTranslation('workshop')
   if (requests.length === 0) return null

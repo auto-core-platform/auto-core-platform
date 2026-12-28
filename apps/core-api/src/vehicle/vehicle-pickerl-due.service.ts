@@ -229,12 +229,15 @@ export class VehiclePickerlDueService {
       customerId: vehicle.customer_id,
       siteId: byId.get(vehicle.id)?.site_id ?? scope.activeSiteId,
     }));
-    const [contactLogs, phoneAllowed, hints] = await Promise.all([
+    const [contactLogs, phoneStates, hints] = await Promise.all([
       this.persistence.findPickerlContactLogs(
         scope.tenantId,
         withDue.map((vehicle) => vehicle.id),
       ),
-      this.customerConsent.loadPhoneConsentBySite(scope.tenantId, contactRows),
+      this.customerConsent.loadPhoneContactStateBySite(
+        scope.tenantId,
+        contactRows,
+      ),
       this.contactHints.loadHints(scope.tenantId, contactRows),
     ]);
 
@@ -257,7 +260,8 @@ export class VehiclePickerlDueService {
             )
           : null,
         ...mapLatestContact(latestContact),
-        phone_consent_allowed: phoneAllowed[index],
+        phone_consent_allowed: phoneStates[index] === 'GRANTED',
+        phone_contact: phoneStates[index],
       };
     });
   }

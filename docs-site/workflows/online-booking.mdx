@@ -25,6 +25,9 @@ Nur Rollen mit der Einstellung **Online-Buchung** sehen den Bereich. **Buchungsa
   <Step title="Regeln setzen">
     Unter **Regeln**: **Vorlauf (Std.)**, **Horizont (Tage)**, **Max. Online-Termine/Tag**, **Kapazitätsanteil (%)**, **Reservierung (Std.)**. Hinweis: *Gelten sofort für Terminliste und Buchung. Bei Limit bitten wir Kunden, die Werkstatt anzurufen.* **Regeln speichern** (Toast **Regeln gespeichert**).
   </Step>
+  <Step title="Datenschutzerklärung verlinken">
+    Unter **Datenschutzerklärung (Link)** die Adresse Ihrer Datenschutzerklärung eintragen (`https://…`), **Link speichern** (Toast **Datenschutz-Link gespeichert**). Die Buchungsseite verlinkt sie im Datenschutzhinweis; leer bleibt der Hinweis ohne Link. Der Link gilt je Standort.
+  </Step>
 </Steps>
 
 <Warning>
@@ -33,7 +36,7 @@ Steht **E-Mail-Versand aus – Kunden erhalten keinen Code**, funktioniert die O
 
 ## Öffentliche Seite
 
-Kunden öffnen `/book/` und die Kennung. Seitentitel **Termin buchen**.
+Kunden öffnen `/book/` und die Kennung. Seitentitel **Termin buchen**. Seite und E-Mails nennen den Rechtsträger; Die Adresse kommt vom Standort, sonst vom Rechtsträger; die Telefonnummer vom Rechtsträger.
 
 <Steps>
   <Step title="Terminart und Zeit">
@@ -57,7 +60,7 @@ Seitenleiste → **Buchungsanfragen**. Hinweis: *Annehmen legt einen geplanten A
 
 <Steps>
   <Step title="Annehmen">
-    **Annehmen** öffnet **Anfrage annehmen?** Ohne Treffer bestätigen Sie mit **Annehmen** (Toast **Anfrage angenommen**). Gibt es passende Kunden, erscheint **Kunde auswählen** (*Gleiche Telefonnummer oder gleicher Name und Kennzeichen*) und **Weiter**. Ein gesperrter Treffer ist mit **Gesperrt** markiert.
+    **Annehmen** öffnet **Anfrage annehmen?** Ohne Treffer bestätigen Sie mit **Annehmen** (Toast **Anfrage angenommen**). Gibt es passende Kunden, erscheint **Kunde auswählen** (*Gleiche Telefonnummer, gleicher Name oder Halter*) und **Weiter**. Namen werden ohne Reihenfolge, Anrede, Groß-/Kleinschreibung und Umlaute verglichen, Firmen über den Firmennamen. Der Halter des Kennzeichens ist immer ein Treffer und steht mit Namen auf der Karte und beim Fahrzeug (**Halter von …**); zugeordnet wird er nie allein wegen des Kennzeichens. Ein gesperrter Treffer ist mit **Gesperrt** markiert.
   </Step>
   <Step title="Ablehnen">
     **Ablehnen** öffnet **Anfrage ablehnen?** mit **Grund**: **Keine Kapazität**, **Leistung nicht angeboten**, **Bitte anrufen** oder **Sonstiges**. Toast **Anfrage abgelehnt**.

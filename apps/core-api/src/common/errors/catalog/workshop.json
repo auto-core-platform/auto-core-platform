@@ -757,6 +757,11 @@
     "de": "Nur Katalogteile sind kommissionierbar.",
     "public": true
   },
+  "WORKSHOP_PICK_ESTIMATE_DECLINED": {
+    "en": "Estimate declined: do not pick.",
+    "de": "KVA abgelehnt: nicht kommissionieren.",
+    "public": true
+  },
   "WORKSHOP_PICK_ORDER_NOT_ELIGIBLE": {
     "en": "Order cannot be picked.",
     "de": "Auftrag nicht kommissionierbar.",

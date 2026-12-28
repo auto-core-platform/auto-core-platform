@@ -10,6 +10,8 @@ export const WORKSHOP_COMMUNICATION_KINDS = [
   'RESCHEDULE_NOT_NEEDED',
   'APPOINTMENT_CONFIRMATION_EMAIL',
   'ESTIMATE_APPROVAL',
+  'ESTIMATE_CONFIRMATION_EMAIL',
+  'ESTIMATE_CONFIRMATION_SKIPPED',
   'OVERRUN_DETECTED',
   'OVERRUN_NOTIFICATION',
   'CUSTOMER_REACHED',
@@ -50,7 +52,7 @@ export type WorkshopCommunicationDecision =
 export class WorkshopOrderCommunicationDto {
   @ApiProperty({
     description:
-      'Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice.',
+      'Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice.',
   })
   id!: string;
 
@@ -79,7 +81,7 @@ export class WorkshopOrderCommunicationDto {
     type: String,
     nullable: true,
     enum: WORKSHOP_COMMUNICATION_STATUSES,
-    description: 'Delivery state. Set for an estimate email only.',
+    description: 'Delivery state. Set for emails only.',
   })
   status!: WorkshopCommunicationStatus | null;
 

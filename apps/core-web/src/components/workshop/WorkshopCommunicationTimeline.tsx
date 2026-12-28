@@ -154,6 +154,28 @@ function describeOverrunNotice(
   })
 }
 
+function describeConfirmationEmail(
+  entry: WorkshopOrderCommunication,
+  wording: EstimateWording,
+  t: TFunction<'workshop'>,
+): string {
+  const status = entry.status
+  if (status === 'QUEUED' || status === 'SENT' || status === 'FAILED' || status === 'SUPPRESSED') {
+    return t(`communicationTimeline.confirmationEmail.${status}`, { dative: wording.dative })
+  }
+  return t('communicationTimeline.confirmationEmail.default', { dative: wording.dative })
+}
+
+function describeByActor(
+  entry: WorkshopOrderCommunication,
+  key: 'readyPhone' | 'customerReached' | 'customerNotReached' | 'reschedulePhone' | 'rescheduleNotNeeded',
+  t: TFunction<'workshop'>,
+): string {
+  return entry.actor_name
+    ? t(`communicationTimeline.${key}.by`, { actor: entry.actor_name })
+    : t(`communicationTimeline.${key}.plain`)
+}
+
 /** One line per timeline entry, in the advisor's voice. */
 export function describeCommunication(entry: WorkshopOrderCommunication): string {
   const t = i18n.getFixedT(i18n.language, 'workshop')
@@ -164,35 +186,29 @@ export function describeCommunication(entry: WorkshopOrderCommunication): string
     case 'APPOINTMENT_CONFIRMATION_EMAIL':
       return describeAppointmentEmail(entry, t)
     case 'READY_PHONE':
-      return entry.actor_name
-        ? t('communicationTimeline.readyPhone.by', { actor: entry.actor_name })
-        : t('communicationTimeline.readyPhone.plain')
+      return describeByActor(entry, 'readyPhone', t)
     case 'CUSTOMER_REACHED':
-      return entry.actor_name
-        ? t('communicationTimeline.customerReached.by', { actor: entry.actor_name })
-        : t('communicationTimeline.customerReached.plain')
+      return describeByActor(entry, 'customerReached', t)
     case 'CUSTOMER_NOT_REACHED':
-      return entry.actor_name
-        ? t('communicationTimeline.customerNotReached.by', { actor: entry.actor_name })
-        : t('communicationTimeline.customerNotReached.plain')
+      return describeByActor(entry, 'customerNotReached', t)
     case 'PICKUP_DELAY_EMAIL':
       return describePickupDelayEmail(entry, t)
     case 'RESCHEDULE_EMAIL':
       return describeRescheduleEmail(entry, t)
     case 'RESCHEDULE_PHONE':
-      return entry.actor_name
-        ? t('communicationTimeline.reschedulePhone.by', { actor: entry.actor_name })
-        : t('communicationTimeline.reschedulePhone.plain')
+      return describeByActor(entry, 'reschedulePhone', t)
     case 'RESCHEDULE_NOT_NEEDED':
-      return entry.actor_name
-        ? t('communicationTimeline.rescheduleNotNeeded.by', { actor: entry.actor_name })
-        : t('communicationTimeline.rescheduleNotNeeded.plain')
+      return describeByActor(entry, 'rescheduleNotNeeded', t)
     case 'ESTIMATE_EMAIL':
       return describeEstimateEmail(entry, wording, t)
     case 'ESTIMATE_HANDOVER':
       return describeHandover(entry, wording, t)
     case 'ESTIMATE_APPROVAL':
       return describeApprovalEntry(entry, wording, t)
+    case 'ESTIMATE_CONFIRMATION_EMAIL':
+      return describeConfirmationEmail(entry, wording, t)
+    case 'ESTIMATE_CONFIRMATION_SKIPPED':
+      return t('communicationTimeline.confirmationSkipped', { dative: wording.dative })
     case 'OVERRUN_DETECTED':
       return t('communicationTimeline.overrunDetected', { dative: wording.dative })
     case 'OVERRUN_NOTIFICATION':
@@ -215,6 +231,8 @@ const KIND_ICONS: Partial<Record<WorkshopOrderCommunication['kind'], { Icon: Luc
   READY_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
   APPOINTMENT_CONFIRMATION_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
   RESCHEDULE_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
+  ESTIMATE_CONFIRMATION_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
+  ESTIMATE_CONFIRMATION_SKIPPED: { Icon: AlertTriangle, className: 'mt-0.5 h-4 w-4 shrink-0 text-warning' },
   OVERRUN_DETECTED: { Icon: AlertTriangle, className: 'mt-0.5 h-4 w-4 shrink-0 text-warning' },
   OVERRUN_NOTIFICATION: { Icon: AlertTriangle, className: 'mt-0.5 h-4 w-4 shrink-0 text-warning' },
 }

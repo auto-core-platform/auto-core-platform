@@ -753,7 +753,8 @@
     },
     "followUp": {
       "loadFailed": "Nachfass-Verlauf konnte nicht geladen werden",
-      "recordFailed": "Nachfassen konnte nicht gespeichert werden"
+      "recordFailed": "Nachfassen konnte nicht gespeichert werden",
+      "callReasonFailed": "Anrufgrund konnte nicht gespeichert werden"
     }
   },
   "customFields": {
