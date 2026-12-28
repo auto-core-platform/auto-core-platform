@@ -40,14 +40,19 @@ import {
 import { loadPlannerTyreSets } from './workshop-planner.tyre-sets.js';
 import {
   addIsoDays,
-  formatLocalDate,
   eachLocalDate,
+  formatLocalDate,
   isValidIsoDate,
   isWithinWorkshopDateRange,
   parseLocalDate,
   zonedWallClockToUtc,
 } from './workshop-planner.time.js';
-import { pickSlotProposals } from './workshop-planner.next-slots.js';
+import {
+  collectSlotProposals,
+  matchesPreference,
+  pageSlotProposals,
+  SLOT_SEARCH_WEEKS,
+} from './workshop-planner.next-slots.js';
 import {
   findMultiDaySlots,
   longestWorkdayMinutes,
@@ -72,9 +77,6 @@ import { WorkshopSettingsService } from './workshop-settings.service.js';
 /** Most unassigned orders listed on the planner; the response carries the real total. */
 export const PLANNER_UNASSIGNED_LIMIT = 20;
 
-/** Weeks (7 days each) searched for free slots before giving up. */
-const SLOT_SEARCH_WEEKS = 8;
-
 type NextSlotSearch = {
   tenantId: string;
   siteId: string;
@@ -83,7 +85,7 @@ type NextSlotSearch = {
   fromDate: string;
   durationMinutes: number;
   limit: number;
-  bayId?: string;
+  query: PlannerSlotsQueryDto;
 };
 
 /** First day after the searched weeks. */
@@ -283,8 +285,7 @@ export class WorkshopPlannerService {
 
   /**
    * Next free slots for staff of the active site (phone booking). Same engine as the online booking: opening hours,
-   * holidays, booked bays and online holds. Searches week by week from `fromDate` and stops once `limit` proposals
-   * are found.
+   * holidays, booked bays and online holds. Searches week by week from `fromDate`, filtered by time of day and weekday.
    */
   async findNextSlots(
     query: PlannerSlotsQueryDto,
@@ -325,19 +326,18 @@ export class WorkshopPlannerService {
       fromDate,
       durationMinutes,
       limit,
-      bayId: query.bayId,
+      query,
     };
     const workdayMinutes = await this.longestWorkday(
       search,
       settings.openingHours,
     );
     const overOneDay = workdayMinutes > 0 && durationMinutes > workdayMinutes;
-    const found =
+    const { picked, hasMore } =
       overOneDay && query.multiDay === 'true'
         ? await this.searchMultiDay(search)
         : await this.searchWeekByWeek(search);
 
-    const picked = pickSlotProposals(found, limit);
     const bays = picked.length
       ? await this.prisma.bay.findMany({
           where: {
@@ -353,6 +353,7 @@ export class WorkshopPlannerService {
       timezone: timeZone,
       durationMinutes,
       workdayMinutes,
+      hasMore,
       slots: picked.map((slot) => ({
         bayId: slot.bayId,
         bayName: bayNames.get(slot.bayId) ?? '',
@@ -378,37 +379,33 @@ export class WorkshopPlannerService {
     return longestWorkdayMinutes(dates, { holidays, openingHours });
   }
 
-  private async searchWeekByWeek(
-    search: NextSlotSearch,
-  ): Promise<WorkshopSlotCandidate[]> {
-    const { tenantId, siteId, timeZone, now, durationMinutes } = search;
-    const found: WorkshopSlotCandidate[] = [];
-    let weekStart = search.fromDate;
-    for (let week = 0; week < SLOT_SEARCH_WEEKS; week += 1) {
-      const nextWeekStart = addIsoDays(weekStart, 7);
-      const windowStart = localMidnight(timeZone, weekStart);
-      const result = await this.listAvailableSlots({
-        tenantId,
-        siteId,
-        from: (windowStart > now ? windowStart : now).toISOString(),
-        to: localMidnight(timeZone, nextWeekStart).toISOString(),
-        durationMinutes,
-        bayId: search.bayId,
-      });
-      found.push(...result.slots);
-      weekStart = nextWeekStart;
-      if (pickSlotProposals(found, search.limit).length >= search.limit) {
-        break;
-      }
-    }
-    return found;
+  private searchWeekByWeek(search: NextSlotSearch) {
+    const { tenantId, siteId, timeZone, now, durationMinutes, query } = search;
+    return collectSlotProposals({
+      fromDate: search.fromDate,
+      timeZone,
+      limit: search.limit,
+      preference: query,
+      after: query.after ? new Date(query.after) : undefined,
+      loadWeek: async (weekStart, nextWeekStart) => {
+        const windowStart = localMidnight(timeZone, weekStart);
+        const result = await this.listAvailableSlots({
+          tenantId,
+          siteId,
+          from: (windowStart > now ? windowStart : now).toISOString(),
+          to: localMidnight(timeZone, nextWeekStart).toISOString(),
+          durationMinutes,
+          bayId: query.bayId,
+        });
+        return result.slots;
+      },
+    });
   }
 
   /** One load over all searched weeks: a window over several days does not fit the weekly ranges. */
-  private async searchMultiDay(
-    search: NextSlotSearch,
-  ): Promise<WorkshopSlotCandidate[]> {
-    const { tenantId, siteId, timeZone, now, bayId } = search;
+  private async searchMultiDay(search: NextSlotSearch) {
+    const { tenantId, siteId, timeZone, now, query } = search;
+    const { bayId } = query;
     const searchEnd = searchEndDate(search.fromDate);
     const from = localMidnight(timeZone, search.fromDate);
     const range = {
@@ -422,9 +419,17 @@ export class WorkshopPlannerService {
     if (bayId && data.bays.length === 0) {
       throw new NotFoundException(`Bay ${bayId} not found`);
     }
-    return findMultiDaySlots(
+    const found = findMultiDaySlots(
       { ...data, range, durationMinutes: search.durationMinutes },
       addIsoDays(searchEnd, -1),
+      (startAt) => matchesPreference(startAt, timeZone, query),
+    );
+    return pageSlotProposals(
+      found,
+      timeZone,
+      search.limit,
+      query,
+      query.after ? new Date(query.after) : undefined,
     );
   }
 

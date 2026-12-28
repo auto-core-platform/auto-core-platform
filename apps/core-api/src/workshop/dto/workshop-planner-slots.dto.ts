@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
+  IsISO8601,
   IsOptional,
   IsUUID,
   Matches,
@@ -14,6 +15,8 @@ export const PLANNER_SLOTS_MIN_DURATION_MINUTES = 15;
 export const PLANNER_SLOTS_MAX_DURATION_MINUTES = 12 * 60;
 export const PLANNER_SLOTS_DEFAULT_LIMIT = 5;
 export const PLANNER_SLOTS_MAX_LIMIT = 10;
+export const PLANNER_SLOTS_TIMES_OF_DAY = ['morning', 'afternoon'] as const;
+export type PlannerSlotsTimeOfDay = (typeof PLANNER_SLOTS_TIMES_OF_DAY)[number];
 
 export class PlannerSlotsQueryDto {
   @ApiProperty({
@@ -62,6 +65,48 @@ export class PlannerSlotsQueryDto {
   @Min(1)
   @Max(PLANNER_SLOTS_MAX_LIMIT)
   limit?: number;
+
+  @ApiPropertyOptional({
+    enum: PLANNER_SLOTS_TIMES_OF_DAY,
+    description: 'Start before (morning) or from (afternoon) 12:00 site time.',
+  })
+  @IsOptional()
+  @IsIn(PLANNER_SLOTS_TIMES_OF_DAY)
+  timeOfDay?: PlannerSlotsTimeOfDay;
+
+  @ApiPropertyOptional({
+    description:
+      'Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone).',
+    example: '3,5',
+  })
+  @IsOptional()
+  @Matches(/^[1-7](,[1-7])*$/, {
+    message: 'weekdays must be 1-7, comma separated',
+  })
+  weekdays?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    description: 'Only proposals that start after this one (next page).',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  // A calendar date-time only: week and ordinal dates are ISO 8601 too, but `Date` cannot read them.
+  @Matches(/^\d{4}-\d{2}-\d{2}T/, { message: 'after must be a date-time' })
+  after?: string;
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: PLANNER_SLOTS_MAX_LIMIT,
+    description: 'Most proposals per day. Without it a day is not capped.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(PLANNER_SLOTS_MAX_LIMIT)
+  maxPerDay?: number;
 }
 
 export class PlannerFreeSlotDto {
@@ -95,4 +140,7 @@ export class PlannerSlotsResponseDto {
 
   @ApiProperty({ type: [PlannerFreeSlotDto] })
   slots!: PlannerFreeSlotDto[];
+
+  @ApiProperty({ description: 'More proposals follow after the last one.' })
+  hasMore!: boolean;
 }

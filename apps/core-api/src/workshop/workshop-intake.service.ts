@@ -54,6 +54,10 @@ import {
   executePickList,
   type PickListParams,
 } from './workshop-pick-list.helpers.js';
+import {
+  loadPickApprovals,
+  type PickApproval,
+} from './workshop-pick-approval.js';
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 
 import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
@@ -243,12 +247,14 @@ export class WorkshopIntakeService {
       legacy_ids,
       approvalLimitCheck,
       block_exception_customer_ids,
+      pick_approval,
     } = await this.withDetailExtras(order);
     return {
       ...order,
       tasks,
       legacy_ids,
       approvalLimitCheck,
+      pick_approval,
       labor_summary: computeWorkshopLaborSummary(tasks),
       ready_email_notice,
       block_exception_customer_ids,
@@ -276,6 +282,7 @@ export class WorkshopIntakeService {
   ): Promise<
     Omit<T, 'tasks'> & {
       approvalLimitCheck: ApprovalLimitCheck | null;
+      pick_approval: PickApproval | null;
       legacy_ids: LegacyId[];
       block_exception_customer_ids: string[];
       tasks: Array<
@@ -314,9 +321,18 @@ export class WorkshopIntakeService {
       tenantId,
       order,
     );
+    const pickApprovals = order.site_id
+      ? await loadPickApprovals(
+          services.prisma,
+          tenantId,
+          order.site_id,
+          order.id,
+        )
+      : null;
     return {
       ...order,
       approvalLimitCheck,
+      pick_approval: pickApprovals?.get(order.id) ?? null,
       block_exception_customer_ids: await loadExceptedCustomerIds(
         services.prisma,
         tenantId,

@@ -107,6 +107,7 @@ function firstSlotOfDay(
   following: (OpenDay | null)[],
   occupancies: TimeWindow[],
   input: FindWorkshopSlotsInput,
+  wanted: (startAt: Date) => boolean,
 ): { startAt: Date; endAt: Date } | null {
   const stepMs = input.slotMinutes * 60_000;
   const earliest = new Date(
@@ -119,6 +120,7 @@ function firstSlotOfDay(
   );
   for (; cursor < day.opening.end.getTime(); cursor += stepMs) {
     const startAt = new Date(cursor);
+    if (!wanted(startAt)) continue;
     const endAt = multiDayEnd(startAt, day, following, input);
     if (
       endAt &&
@@ -134,12 +136,13 @@ function firstSlotOfDay(
 }
 
 /**
- * Proposals for work that is longer than a working day: per bay and open day the first free start. `range` must
- * reach `MULTI_DAY_SPILL_DAYS` beyond `lastStartDate` so that late starts can finish.
+ * Proposals for work that is longer than a working day: per bay and open day the first free start that `wanted`
+ * accepts. `range` must reach `MULTI_DAY_SPILL_DAYS` beyond `lastStartDate` so that late starts can finish.
  */
 export function findMultiDaySlots(
   input: FindWorkshopSlotsInput,
   lastStartDate: string,
+  wanted: (startAt: Date) => boolean = () => true,
 ): WorkshopSlotCandidate[] {
   if (input.durationMinutes <= 0 || input.slotMinutes <= 0) return [];
   const occupancies = bayOccupancies(input);
@@ -156,6 +159,7 @@ export function findMultiDaySlots(
         following,
         occupancies.get(bay.id) ?? [],
         input,
+        wanted,
       );
       if (slot) slots.push({ bayId: bay.id, ...slot });
     }

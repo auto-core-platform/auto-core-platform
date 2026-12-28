@@ -1120,7 +1120,8 @@
         "neededFrom": "Needed from",
         "mechanic": "Mechanic",
         "progress": "Open / lines",
-        "staging": "Picking"
+        "staging": "Picking",
+        "approval": "Approval"
       },
       "progress": {
         "quantity": "{{picked}} of {{required}} staged",
@@ -1145,6 +1146,10 @@
         "confirmReturnFor": "Put back: {{orderNo}}",
         "returned": "Box is free again",
         "returnFailed": "Confirmation failed"
+      },
+      "approval": {
+        "waiting": "Awaiting approval",
+        "declined": "Estimate declined"
       }
     },
     "drawer": {
@@ -1211,7 +1216,9 @@
       "reason": {
         "noStock": "no stock",
         "partialStock": "not enough stock"
-      }
+      },
+      "waitingApproval": "Estimate not approved yet.",
+      "declined": "Estimate declined: do not pick."
     },
     "requests": {
       "title": "Part requests",
@@ -2126,7 +2133,21 @@
       "invalidHours": "Enter {{min}} to {{max}} hours.",
       "span": "{{from}} to {{to}}",
       "longerThanDay": "Longer than one working day ({{hours}}).",
-      "planMultiDay": "Plan multi-day appointment"
+      "planMultiDay": "Plan multi-day appointment",
+      "timeOfDay": "Time of day",
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "weekdays": "Weekdays",
+      "weekday": {
+        "1": "Mon",
+        "2": "Tue",
+        "3": "Wed",
+        "4": "Thu",
+        "5": "Fri",
+        "6": "Sat",
+        "7": "Sun"
+      },
+      "more": "More slots"
     },
     "move": {
       "trigger": "Move {{number}}",
@@ -3160,6 +3181,11 @@
     "overrunBannerTitle": "Job exceeds approved estimate",
     "notifyCustomer": "Customer notified",
     "reviseAndSend": "Send revised estimate",
+    "sentChange": {
+      "sameTotal": "Lines changed since sending, total {{sent}}",
+      "sendNewVersion": "Send new version",
+      "total": "Job changed since sending: {{sent}} → {{current}}"
+    },
     "versionDraftSubline": "Not sent yet",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
     "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
@@ -3898,6 +3924,7 @@
     "decidedDeclined": "You declined this estimate on {{date}}."
   },
   "estimateList": {
+    "changedSinceSend": "Job changed",
     "title": "Estimates",
     "description": "All estimates of the site. A click opens the work order at that version.",
     "searchPlaceholder": "No., customer, plate",
