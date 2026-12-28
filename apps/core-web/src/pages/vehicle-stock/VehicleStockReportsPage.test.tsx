@@ -9,7 +9,8 @@ import { toast } from 'sonner'
 import VehicleStockReportsPage from './VehicleStockReportsPage'
 
 vi.mock('@/api/vehicle-stock')
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN'), useRetryAccess: vi.fn() }))
+const accessRole = vi.hoisted(() => ({ current: 'ADMIN' as 'ADMIN' | 'SALES' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(accessRole.current), useRetryAccess: vi.fn() }))
 const SELLER_ID = 'e1e1e1e1-0000-4000-8000-000000000001'
 vi.mock('@/api/employees', () => ({
   useEmployees: () => ({ data: { data: [
@@ -582,14 +583,16 @@ describe('VehicleStockReportsPage', () => {
 
   it('WHEN 30 vehicles span two pages THEN the age CSV has 30 data rows and the filters are passed on', async () => {
     const rows = Array.from({ length: 30 }, (_, i) => ({ ...exportAgeRow, id: `v-${i}`, plate: `W-${i}` }))
-    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows, capped: false })
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows, capped: false, costBasisTotal: '370368.00' })
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
 
     await waitFor(async () => {
       const [blob] = vi.mocked(triggerBlobDownload).mock.calls[0]!
       const lines = (await blob.text()).split('\r\n').filter((line) => line.length > 0)
-      expect(lines).toHaveLength(31)
+      // Header, 30 cars and the report's stock value.
+      expect(lines).toHaveLength(32)
+      expect(lines.at(-1)).toContain(';370368,00;')
     })
     expect(vehicleStockApi.fetchAllVehicleStockAgeRows).toHaveBeenCalledWith({ siteId: 'ALL' }, 2000)
     expect(toast.warning).not.toHaveBeenCalled()
@@ -613,12 +616,14 @@ describe('VehicleStockReportsPage', () => {
   })
 
   it('WHEN the export is capped THEN a limit notice is shown', async () => {
-    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows: [exportAgeRow], capped: true })
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows: [exportAgeRow], capped: true, costBasisTotal: '999999.00' })
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
 
     await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('Export auf 2.000 Zeilen begrenzt – Filter eingrenzen'))
     expect(triggerBlobDownload).toHaveBeenCalledTimes(1)
+    // The file does not list every car, so its total row states no stock value.
+    expect(await vi.mocked(triggerBlobDownload).mock.calls[0]![0].text()).not.toContain('999999,00')
   })
 
   it('WHEN loading the export fails THEN an error is shown and no file is written', async () => {
@@ -628,5 +633,178 @@ describe('VehicleStockReportsPage', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('CSV-Export fehlgeschlagen. Bitte erneut versuchen.'))
     expect(triggerBlobDownload).not.toHaveBeenCalled()
+  })
+})
+
+describe('VehicleStockReportsPage Stichtag (AUT-3608)', () => {
+  const report = () => ({
+    data: {
+      data: [exportAgeRow],
+      meta: { total: 1, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+      summary: { over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {}, page_calculated_profit_total: '0.00' },
+    },
+    isLoading: false,
+  }) as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>
+  const lastQuery = () => vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mock.lastCall!
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 2, 12) })
+    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue(report())
+    mockMarginReport([])
+  })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.clearAllMocks()
+  })
+
+  const renderAt = (url: string) => render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[url]}><VehicleStockReportsPage /></MemoryRouter>
+    </QueryClientProvider>,
+  )
+
+  it('is today by default and asks the API without a date', () => {
+    renderAt('/vehicle-stock/reports')
+    expect(screen.getByRole('textbox', { name: 'Stichtag' })).toHaveValue('02.01.2027')
+    expect(screen.getByText('Stichtag: 02.01.2027')).toBeInTheDocument()
+    expect(lastQuery()[0]).not.toHaveProperty('asOf')
+  })
+
+  it('takes the last year end and the last month end from the two buttons', () => {
+    renderAt('/vehicle-stock/reports')
+    fireEvent.click(screen.getByRole('button', { name: 'Letztes Jahresende' }))
+    expect(screen.getByText('Stichtag: 31.12.2026')).toBeInTheDocument()
+    expect(lastQuery()[0]).toMatchObject({ asOf: '2026-12-31', page: 1 })
+    expect(screen.queryByText(/Kalk. Rohertrag \(Seite\)/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Letztes Monatsende' }))
+    expect(lastQuery()[0]).toMatchObject({ asOf: '2026-12-31' })
+  })
+
+  it('names the Stichtag in the CSV file and its total row', async () => {
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows: [exportAgeRow], capped: false })
+    renderAt('/vehicle-stock/reports?as_of=2026-12-31')
+    fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
+    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalled())
+    const [blob, filename] = vi.mocked(triggerBlobDownload).mock.calls[0]!
+    expect(filename).toBe('fahrzeugbestand-standzeit-2026-12-31.csv')
+    expect(await blob.text()).toContain('Summe zum 31.12.2026;')
+    expect(vehicleStockApi.fetchAllVehicleStockAgeRows).toHaveBeenCalledWith({ siteId: 'ALL', asOf: '2026-12-31' }, 2000)
+  })
+
+  it('refuses a Stichtag in the future: message, no report and no export', () => {
+    renderAt('/vehicle-stock/reports?as_of=2027-01-03')
+    expect(screen.getByRole('alert')).toHaveTextContent('Stichtag liegt in der Zukunft')
+    expect(lastQuery()[1]).toEqual({ enabled: false })
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /CSV exportieren/i })).toBeDisabled()
+  })
+})
+
+describe('VehicleStockReportsPage missing cost basis (AUT-3620)', () => {
+  const innerWidth = window.innerWidth
+  afterEach(() => {
+    cleanup()
+    window.innerWidth = innerWidth
+    accessRole.current = 'ADMIN'
+  })
+
+  // Asking price and profit are set, so a dash can only come from the cost basis.
+  const row = { ...exportAgeRow, vin: 'VIN-1' }
+  const unrecorded = { ...row, id: 'no-cost', make: 'Skoda', cost_basis: null }
+  const free = { ...row, id: 'free', make: 'Seat', cost_basis: '0.00' }
+
+  function mockAge(missing: number | undefined, rows: unknown[] = [unrecorded, free]) {
+    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
+      data: {
+        data: rows,
+        meta: { total: 25, page: 1, limit: 25, pageSize: 25, totalPages: 1, pageCount: 1 },
+        summary: {
+          bucket_counts: {},
+          totals: { count: 25, cost_basis: '1000.00', missing_cost_count: missing, average_days_in_stock: null, over_90_count: 0 },
+        },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
+  }
+
+  const lastFilters = () => vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mock.calls.at(-1)![0]
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockMarginReport([])
+  })
+
+  it('shows an em dash for a missing cost basis and € 0,00 for a recorded 0 in the table', () => {
+    mockAge(1)
+    renderPage()
+
+    const [, missingRow, freeRow] = within(screen.getByRole('table')).getAllByRole('row')
+    const headers = within(screen.getByRole('table')).getAllByRole('columnheader')
+    const cost = headers.findIndex((header) => header.textContent?.includes('Kostenbasis'))
+    expect(within(missingRow).getAllByRole('cell')[cost]).toHaveTextContent(/^—$/)
+    expect(within(freeRow).getAllByRole('cell')[cost]).toHaveTextContent(/^€\s0,00$/)
+  })
+
+  it('shows an em dash for a missing cost basis and € 0,00 for a recorded 0 on the phone card', () => {
+    window.innerWidth = 375
+    mockAge(1)
+    renderPage()
+
+    const card = (name: RegExp) => screen.getByRole('button', { name })
+    expect(card(/^Skoda/)).toHaveTextContent('—')
+    expect(card(/^Skoda/)).not.toHaveTextContent(/€\s0,00/)
+    expect(card(/^Seat/)).toHaveTextContent(/€\s0,00/)
+  })
+
+  it('leaves the CSV cost field empty for a missing cost basis and writes 0,00 for a recorded 0', async () => {
+    mockAge(1)
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({ rows: [unrecorded, free], capped: false })
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
+    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalled())
+    const lines = (await vi.mocked(triggerBlobDownload).mock.calls[0]![0].text()).split(/\r?\n/)
+    expect(lines[1].split(';')[9]).toBe('')
+    expect(lines[2].split(';')[9]).toBe('0,00')
+  })
+
+  it('writes the report stock value into the CSV total row, later costs of a car without a price included', async () => {
+    mockAge(1)
+    // The car without a price has 500.00 of later costs: only the report total holds them.
+    vi.mocked(vehicleStockApi.fetchAllVehicleStockAgeRows).mockResolvedValue({
+      rows: [unrecorded, { ...row, cost_basis: '9000.00' }], capped: false, costBasisTotal: '9500.00',
+    })
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: /CSV exportieren/i }))
+    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalled())
+    const lines = (await vi.mocked(triggerBlobDownload).mock.calls[0]![0].text()).split(/\r?\n/)
+    expect(lines[3].split(';')[9]).toBe('9500,00')
+  })
+
+  it('shows the hint with the count, filters to those cars on click and clears the filter again', async () => {
+    mockAge(1)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: '1 von 25 Autos ohne Einstandswert' }))
+    await waitFor(() => expect(lastFilters()).toMatchObject({ missing_cost: 'true', page: 1 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Alle Autos zeigen' }))
+    await waitFor(() => expect(lastFilters()).not.toHaveProperty('missing_cost'))
+  })
+
+  it('shows no hint when every car has a cost basis', () => {
+    mockAge(0, [free])
+    renderPage()
+
+    expect(screen.queryByRole('button', { name: /ohne Einstandswert/ })).not.toBeInTheDocument()
+  })
+
+  it('shows no hint without the cost right', () => {
+    accessRole.current = 'SALES'
+    mockAge(undefined)
+    renderPage()
+
+    expect(screen.queryByRole('button', { name: /ohne Einstandswert|Alle Autos zeigen/ })).not.toBeInTheDocument()
   })
 })

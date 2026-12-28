@@ -32,6 +32,15 @@ const MAX_REPORT_PAGE = Math.floor(Number.MAX_SAFE_INTEGER / 100) + 1;
 
 export class VehicleStockAgeReportQueryDto {
   @ApiPropertyOptional({
+    format: 'date',
+    description:
+      'Report day (Europe/Vienna), not in the future. Default: today.',
+  })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  asOf?: string;
+
+  @ApiPropertyOptional({
     description:
       'Site UUID, or ALL for every authorized site. Default: active site.',
   })
@@ -91,6 +100,15 @@ export class VehicleStockAgeReportQueryDto {
   @IsOptional()
   @Matches(sortPattern(AGE_REPORT_SORT_FIELDS))
   sort?: string;
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'Only vehicles without a recorded purchase price. Ignored without vehicle_stock.cost.read or vehicle_stock.report.margin.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  missing_cost?: 'true';
 
   @ApiPropertyOptional({
     maxLength: 100,
@@ -209,7 +227,13 @@ export class VehicleStockAgeReportRowDto {
     nullable: true,
   })
   age_bucket!: VehicleStockAgeBucket | null;
-  @ApiProperty() cost_basis!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'null when no purchase price is recorded, also for an opening-balance car with later costs.',
+  })
+  cost_basis!: string | null;
   @ApiProperty({ type: String, nullable: true }) asking_price!: string | null;
   @ApiProperty({
     type: String,
@@ -292,6 +316,7 @@ export class VehicleStockMarginSellerTotalsDto {
 export class VehicleStockAgeReportTotalsDto {
   @ApiProperty() count!: number;
   @ApiProperty() cost_basis!: string;
+  @ApiProperty() missing_cost_count!: number;
   @ApiProperty({ type: Number, nullable: true }) average_days_in_stock!:
     number | null;
   @ApiProperty() over_90_count!: number;
@@ -325,6 +350,9 @@ export class VehicleStockAgeReportSummaryDto {
 }
 
 export class VehicleStockAgeReportResponseDto {
+  @ApiProperty({ format: 'date' })
+  as_of!: string;
+
   @ApiProperty({ type: [VehicleStockAgeReportRowDto] })
   data!: VehicleStockAgeReportRowDto[];
   @ApiProperty({ type: VehicleStockReportPaginationMetaDto })

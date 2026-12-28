@@ -9,7 +9,7 @@ type PickerlFollowUpFieldsProps = { draft: FollowUpDraft }
 
 /** Optional note and follow-up day with quick picks (AUT-1813). */
 export function PickerlFollowUpFields({ draft }: PickerlFollowUpFieldsProps) {
-  const { note, setNote: onNoteChange, followUpOn, setFollowUpOn: onFollowUpChange } = draft
+  const { note, setNote: onNoteChange, followUpOn, setFollowUpOn: onFollowUpChange, minFollowUpOn } = draft
   const { t } = useTranslation('vehicles')
   return (
     <>
@@ -32,7 +32,7 @@ export function PickerlFollowUpFields({ draft }: PickerlFollowUpFieldsProps) {
           id="pickerl-contact-follow-up"
           value={followUpOn}
           onChange={onFollowUpChange}
-          minDate={followUpInDays(0)}
+          minDate={minFollowUpOn}
         />
       </div>
     </>

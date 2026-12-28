@@ -33,9 +33,11 @@ import {
   daysInStock,
   stockDayStartAtOffset,
   pickAskingPrice,
+  reportIsoDay,
   averageDaysInStock,
   stockAgeBucket,
 } from './vehicle-stock-reports.math.js';
+import { stockAgeAsOf } from './vehicle-stock-reports.as-of.js';
 import {
   loadStockSearchValues,
   stockVehicleSearchWhere,
@@ -53,6 +55,10 @@ import {
   type ReportSort,
 } from './vehicle-stock-reports.sort.js';
 import {
+  knownCostBasis,
+  missingCostWhere,
+} from './vehicle-stock-reports.missing-cost.js';
+import {
   creditEntryMargin,
   marginCreditNoteSelect,
   sumCreditEntries,
@@ -66,6 +72,7 @@ import {
 import {
   ageTotalsByCompany,
   companyName,
+  companySiteIds,
   creditCompanyId,
   invoiceCompanyWhere,
   loadReportCompanies,
@@ -169,6 +176,30 @@ function stockDateFilter(bucket?: string): Prisma.VehicleWhereInput {
   return { stock_received_at: dateRange };
 }
 
+/** The requested report day; today when none is given. A day that has not come yet has no stock. */
+function reportAsOf(asOf: string | undefined): { day: string; past: boolean } {
+  const today = reportIsoDay(new Date());
+  if (asOf === undefined) return { day: today, past: false };
+  const date = new Date(`${asOf}T00:00:00.000Z`);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(asOf) ||
+    Number.isNaN(date.valueOf()) ||
+    date.toISOString().slice(0, 10) !== asOf
+  ) {
+    throw new BadRequestException({
+      code: 'VEHICLE_STOCK_AS_OF_INVALID',
+      message: 'asOf must be a valid ISO date',
+    });
+  }
+  if (asOf > today) {
+    throw new BadRequestException({
+      code: 'VEHICLE_STOCK_AS_OF_IN_FUTURE',
+      message: 'asOf must not be in the future',
+    });
+  }
+  return { day: asOf, past: asOf < today };
+}
+
 function validatePeriod(from: string, to: string) {
   const start = new Date(`${from}T00:00:00.000Z`);
   const end = new Date(`${to}T23:59:59.999Z`);
@@ -212,12 +243,6 @@ function ageOrderBy(
   sort?: ReportSort<AgeReportSortField>,
 ): Prisma.VehicleOrderByWithRelationInput[] {
   const tieBreak = { id: 'asc' as const };
-  if (sort?.field === 'cost_basis') {
-    return [
-      { stock_cost_basis: { sort: sort.direction, nulls: 'last' } },
-      tieBreak,
-    ];
-  }
   // Longer in stock means an earlier stock-in date, so the direction flips.
   const receivedDirection = sort?.direction === 'asc' ? 'desc' : 'asc';
   return [
@@ -354,6 +379,8 @@ function currentListingSelect(tenantId: string, siteId: SiteFilter) {
     take: 1,
     select: {
       tax_basis: true,
+      acquisition_kind: true,
+      purchase_price: true,
       listings: {
         where: {
           tenant_id: tenantId,
@@ -460,6 +487,51 @@ export class VehicleStockReportsService {
     );
   }
 
+  /** Page ids ordered by the known cost basis; vehicles without one sort last. */
+  private async costBasisPageIds(
+    where: Prisma.VehicleWhereInput,
+    siteId: SiteFilter,
+    sort: ReportSort<AgeReportSortField>,
+    skip: number,
+    limit: number,
+  ): Promise<string[]> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const vehicles = await this.prisma.vehicle.findMany({
+      where,
+      select: {
+        id: true,
+        stock_cost_basis: true,
+        purchases: currentListingSelect(tenantId, siteId),
+      },
+    });
+    return pageIdsByValue(
+      vehicles.map((vehicle) => ({
+        id: vehicle.id,
+        value: knownCostBasis(vehicle),
+      })),
+      sort.direction,
+      skip,
+      limit,
+    );
+  }
+
+  /** Ids of the requested page for the sorts the database cannot order by. */
+  private async computedSortPageIds(
+    where: Prisma.VehicleWhereInput,
+    siteId: SiteFilter,
+    sort: ReportSort<AgeReportSortField> | undefined,
+    skip: number,
+    limit: number,
+  ): Promise<string[] | undefined> {
+    if (sort?.field === 'asking_price') {
+      return this.askingPricePageIds(where, siteId, sort, skip, limit);
+    }
+    if (sort?.field === 'cost_basis') {
+      return this.costBasisPageIds(where, siteId, sort, skip, limit);
+    }
+    return undefined;
+  }
+
   /**
    * Row ids of one page over the sales and the credit minus rows, ordered by date or gross margin;
    * unknown values sort last. Sales use their sale id, credit rows their credit note id.
@@ -511,16 +583,57 @@ export class VehicleStockReportsService {
     );
   }
 
-  async stockAge(params: VehicleStockAgeReportParams) {
+  /** AUT-3608: the stock of a past day comes from the ledger, not from the vehicles' current state. */
+  private async pastStockAge(
+    params: VehicleStockAgeReportParams,
+    asOf: string,
+  ) {
+    const window = pageWindow(params.page, params.limit, params.offset);
     const tenantId = await this.tenantContext.getTenantId();
     const companies = await loadReportCompanies(this.prisma, tenantId);
     const reportSiteIds = await this.resolveReportSiteIds(params.siteId);
-    // Stock belongs to the company that holds its site today.
-    const siteIds = params.legalEntityId
-      ? reportSiteIds.filter(
-          (id) => companies.ofSite(id) === params.legalEntityId,
-        )
-      : reportSiteIds;
+    const { total, ...report } = await stockAgeAsOf(this.prisma, {
+      tenantId,
+      companies,
+      reportSiteIds,
+      legalEntityId: params.legalEntityId,
+      siteIds: companySiteIds(companies, reportSiteIds, params.legalEntityId),
+      authorizedSiteIds: await this.siteContext.listAuthorizedSiteIds(),
+      asOf,
+      dealerRoles: DEALER_ROLES,
+      inventory_role: params.inventory_role,
+      stock_status: params.stock_status,
+      bucket: params.bucket,
+      sort: params.sort,
+      q: params.q,
+      missing_cost: params.missing_cost,
+      window,
+    });
+    return {
+      ...report,
+      meta: paginationMeta(total, window.page, window.limit),
+    };
+  }
+
+  async stockAge(params: VehicleStockAgeReportParams) {
+    const reportDate = reportAsOf(params.asOf);
+    return reportDate.past
+      ? this.pastStockAge(params, reportDate.day)
+      : this.liveStockAge(params, reportDate.day);
+  }
+
+  private async liveStockAge(
+    params: VehicleStockAgeReportParams,
+    today: string,
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const companies = await loadReportCompanies(this.prisma, tenantId);
+    const reportSiteIds = await this.resolveReportSiteIds(params.siteId);
+    const siteIds = companySiteIds(
+      companies,
+      reportSiteIds,
+      params.legalEntityId,
+    );
     const siteId = siteFilter(siteIds);
     const { page, limit, skip } = pageWindow(
       params.page,
@@ -532,7 +645,7 @@ export class VehicleStockReportsService {
       site_id: siteId,
       inventory_role: { in: [...DEALER_ROLES] },
     });
-    const baseWhere: Prisma.VehicleWhereInput = {
+    const filterWhere: Prisma.VehicleWhereInput = {
       tenant_id: tenantId,
       site_id: siteId,
       inventory_role: { in: [...DEALER_ROLES] },
@@ -544,6 +657,11 @@ export class VehicleStockReportsService {
       ...stockReceivedWindow(params.stockReceivedFrom, params.stockReceivedTo),
       ...stockVehicleSearchWhere(params.q, searchValues),
     };
+    const missingCost = missingCostWhere(tenantId);
+    // Nested, not spread: the search has its own AND.
+    const baseWhere: Prisma.VehicleWhereInput = params.missing_cost
+      ? { tenant_id: tenantId, AND: [filterWhere, missingCost] }
+      : filterWhere;
     const where: Prisma.VehicleWhereInput = {
       ...baseWhere,
       ...stockDateFilter(params.bucket),
@@ -561,10 +679,13 @@ export class VehicleStockReportsService {
       'missing_date',
     ] as const;
     const sort = parseReportSort(params.sort, AGE_REPORT_SORT_FIELDS);
-    const pageIds =
-      sort?.field === 'asking_price'
-        ? await this.askingPricePageIds(where, siteId, sort, skip, limit)
-        : undefined;
+    const pageIds = await this.computedSortPageIds(
+      where,
+      siteId,
+      sort,
+      skip,
+      limit,
+    );
     const [
       foundVehicles,
       total,
@@ -573,6 +694,7 @@ export class VehicleStockReportsService {
       totalsAggregate,
       totalsOver90,
       totalsDates,
+      missingCostCount,
     ] = await Promise.all([
       this.prisma.vehicle.findMany({
         where: pageIds ? { AND: [where, { id: { in: pageIds } }] } : where,
@@ -631,6 +753,7 @@ export class VehicleStockReportsService {
           stock_cost_basis: true,
         },
       }),
+      this.prisma.vehicle.count({ where: { AND: [where, missingCost] } }),
     ]);
     const vehicles = pageIds
       ? reorderByIds(foundVehicles, pageIds)
@@ -646,8 +769,9 @@ export class VehicleStockReportsService {
     const siteCompanies = companies.list(reportSiteIds);
     const data = vehicles.map((vehicle) => {
       const age = daysInStock(vehicle.stock_received_at, asOf);
+      const costBasis = knownCostBasis(vehicle);
       const { asking, profit } = askingFigures(
-        vehicle,
+        { ...vehicle, stock_cost_basis: costBasis },
         vatRates.get(vehicle.site_id),
       );
       if (profit) profitTotal = profitTotal.add(profit);
@@ -664,7 +788,7 @@ export class VehicleStockReportsService {
         missing_stock_in_date: vehicle.stock_received_at === null,
         stock_in_date: vehicle.stock_received_at?.toISOString() ?? null,
         age_bucket: stockAgeBucket(age),
-        cost_basis: asDecimal(vehicle.stock_cost_basis).toFixed(2),
+        cost_basis: costBasis?.toFixed(2) ?? null,
         asking_price: asking?.price.toFixed(2) ?? null,
         asking_price_source: asking?.source ?? null,
         calculated_profit: profit?.toFixed(2) ?? null,
@@ -682,6 +806,7 @@ export class VehicleStockReportsService {
     const totalCount = totalsAggregate._count.id;
     const over90Count = totalsOver90._count.id;
     return {
+      as_of: today,
       data,
       meta: paginationMeta(total, page, limit),
       summary: {
@@ -694,6 +819,7 @@ export class VehicleStockReportsService {
           cost_basis: asDecimal(totalsAggregate._sum.stock_cost_basis).toFixed(
             2,
           ),
+          missing_cost_count: missingCostCount,
           average_days_in_stock: averageDaysInStock(
             totalsDates.map((row) => row.stock_received_at),
             asOf,

@@ -2,6 +2,7 @@ import {
   actorLabel,
   resolveAuditActors,
 } from '../audit/audit-actor.resolver.js';
+import { withStockPickerl } from './vehicle-stock-pickerl.js';
 import {
   BadRequestException,
   ConflictException,
@@ -15,6 +16,7 @@ import {
   VehicleInventoryRole,
   VehicleNoticeStatus,
   VehicleNoticeType,
+  VehicleSaleStatus,
   VehicleStockStatus,
 } from '@prisma/client';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
@@ -66,6 +68,10 @@ import {
 } from './vehicle-reservation.js';
 import { findSoldSale } from './vehicle-sold-sale.js';
 import {
+  openSaleDraftsSelect,
+  SALE_DRAFT_FILTER,
+} from './vehicle-sale-open-drafts.js';
+import {
   loadStockDraftSearchValues,
   loadStockSearchValues,
   stockDraftSearchWhere,
@@ -87,6 +93,15 @@ import { viennaIsoDay } from './gewaehrleistung/gewaehrleistung-status.js';
 import { toGewaehrleistungReadFields } from './vehicle-sale.warranty.js';
 import { ACTIVE_LOANER_BOOKING_STATUSES } from '../loaner-vehicles/loaner.constants.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
+import {
+  applyDraftListFilters,
+  applyVehicleListFilters,
+  LISTING_PRICE_SORT,
+  listFilterContext,
+  priceSortedIds,
+  type VehicleReader,
+  type VehicleStockListFilterParams,
+} from './vehicle-stock-list-filters.js';
 
 const STOCK_SORT_WHITELIST = [
   'make',
@@ -166,6 +181,14 @@ const VEHICLE_LIST_INCLUDE = {
   },
 } as const;
 
+/** The list row also names the car's newest open sale draft (AUT-3581). */
+function stockListInclude(tenantId: string, siteId: string) {
+  return {
+    ...VEHICLE_LIST_INCLUDE,
+    sales: { ...openSaleDraftsSelect(tenantId, siteId), take: 1 },
+  } as const;
+}
+
 function isVehicleStockStatus(value: string): value is VehicleStockStatus {
   return STOCK_STATUS_VALUES.has(value);
 }
@@ -173,6 +196,7 @@ function isVehicleStockStatus(value: string): value is VehicleStockStatus {
 function parseStockStatus(value?: string): VehicleStockStatus | undefined {
   if (!value || value === PURCHASE_DRAFT_FILTER) return undefined;
   if (value === RESERVATION_EXPIRED_FILTER) return VehicleStockStatus.RESERVED;
+  if (value === SALE_DRAFT_FILTER) return undefined;
   if (!isVehicleStockStatus(value)) {
     throw new BadRequestException({
       code: 'VEHICLE_STOCK_STATUS_INVALID',
@@ -225,13 +249,18 @@ function parseVehicleStockCursorLimit(limit?: number): number {
   );
 }
 
-function vehicleStockListFilterContext(params: {
+type VehicleStockFilterQuery = VehicleStockListFilterParams & {
   search?: string;
   stock_status?: string;
-}): Record<string, unknown> {
+};
+
+function vehicleStockListFilterContext(
+  params: VehicleStockFilterQuery,
+): Record<string, unknown> {
   return {
     search: params.search?.trim() ?? '',
     stock_status: params.stock_status ?? '',
+    ...listFilterContext(params),
   };
 }
 
@@ -287,7 +316,7 @@ export function buildVehicleListWhere(
   siteId: string,
   stockStatus?: VehicleStockStatus,
   search?: string,
-  reservationExpired = false,
+  listFilter?: string,
   searchValues: StockSearchValues = [],
 ): {
   vehicleWhere: Prisma.VehicleWhereInput;
@@ -299,7 +328,20 @@ export function buildVehicleListWhere(
     location: { site_id: siteId },
     inventory_role: { in: [...DEALER_INVENTORY_ROLES] },
     ...(stockStatus ? { stock_status: stockStatus } : {}),
-    ...(reservationExpired ? expiredReservationWhere() : {}),
+    ...(listFilter === RESERVATION_EXPIRED_FILTER
+      ? expiredReservationWhere()
+      : {}),
+    ...(listFilter === SALE_DRAFT_FILTER
+      ? {
+          sales: {
+            some: {
+              tenant_id: tenantId,
+              site_id: siteId,
+              status: VehicleSaleStatus.DRAFT,
+            },
+          },
+        }
+      : {}),
     ...stockVehicleSearchWhere(search, searchValues),
   };
   const draftWhere: Prisma.VehiclePurchaseWhereInput = {
@@ -310,7 +352,8 @@ export function buildVehicleListWhere(
 }
 
 function vehicleStockCursorWhere(
-  params: { search?: string; stock_status?: string },
+  db: VehicleReader,
+  params: VehicleStockFilterQuery,
   tenantId: string,
   siteId: string,
   searchValues: StockSearchValues,
@@ -319,14 +362,15 @@ function vehicleStockCursorWhere(
   if (isDraftFilter(params.stock_status)) {
     throw listCursorStockFilterRequiredException();
   }
-  return buildVehicleListWhere(
+  const { vehicleWhere } = buildVehicleListWhere(
     tenantId,
     siteId,
     stockStatus,
     params.search,
-    params.stock_status === RESERVATION_EXPIRED_FILTER,
+    params.stock_status,
     searchValues,
-  ).vehicleWhere;
+  );
+  return applyVehicleListFilters(db, vehicleWhere, params);
 }
 
 export function mapDraftVehiclePurchase(
@@ -368,13 +412,30 @@ function notDeliverableFlag(openChecks: readonly unknown[] | undefined) {
   return openChecks?.length ? { not_deliverable: true } : {};
 }
 
+function openSaleDraft(
+  sales: Prisma.VehicleGetPayload<{
+    include: ReturnType<typeof stockListInclude>;
+  }>['sales'],
+) {
+  const draft = sales?.[0];
+  if (!draft) return {};
+  return {
+    open_sale: {
+      id: draft.id,
+      sale_number: draft.sale_number,
+      customer_name: customerDisplayName(draft.customer),
+    },
+  };
+}
+
 export function mapStockVehicle(
   vehicle: Prisma.VehicleGetPayload<{
-    include: typeof VEHICLE_LIST_INCLUDE;
+    include: ReturnType<typeof stockListInclude>;
   }>,
 ) {
-  const { _count, listings, media, arrivalChecks, ...row } = vehicle;
+  const { _count, listings, media, arrivalChecks, sales, ...row } = vehicle;
   return {
+    ...openSaleDraft(sales),
     ...stripVehicleIdentityResolutionState(row),
     listing_price_gross_eur: listings[0]?.price_gross_eur ?? null,
     draft_purchase_id: null,
@@ -508,14 +569,16 @@ export class VehicleStockQueryService {
     private readonly auditService: AuditService,
   ) {}
 
-  async list(params: {
-    search?: string;
-    stock_status?: string;
-    page?: number;
-    limit?: number;
-    sortField?: string;
-    sortDirection?: 'asc' | 'desc';
-  }) {
+  async list(
+    params: VehicleStockListFilterParams & {
+      search?: string;
+      stock_status?: string;
+      page?: number;
+      limit?: number;
+      sortField?: string;
+      sortDirection?: 'asc' | 'desc';
+    },
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const { page, limit } = parsePagination(params);
@@ -525,12 +588,12 @@ export class VehicleStockQueryService {
       params.sortField,
       params.sortDirection,
     );
-    const { vehicleWhere, draftWhere } = buildVehicleListWhere(
+    const base = buildVehicleListWhere(
       tenantId,
       siteId,
       stockStatus,
       params.search,
-      params.stock_status === RESERVATION_EXPIRED_FILTER,
+      params.stock_status,
       // Only one of the two lists is read, so its own stored names are compared.
       includeDrafts
         ? await loadStockDraftSearchValues(
@@ -541,6 +604,17 @@ export class VehicleStockQueryService {
           )
         : await this.searchValues(this.prisma, params.search, tenantId, siteId),
     );
+    const vehicleWhere = await applyVehicleListFilters(
+      this.prisma,
+      base.vehicleWhere,
+      params,
+    );
+    const draftWhere = includeDrafts
+      ? await applyDraftListFilters(this.prisma, base.draftWhere, params, {
+          tenantId,
+          siteId,
+        })
+      : base.draftWhere;
 
     const [vehicleTotal, draftTotal] = await Promise.all([
       includeDrafts ? 0 : this.prisma.vehicle.count({ where: vehicleWhere }),
@@ -553,7 +627,19 @@ export class VehicleStockQueryService {
       this.fetchDrafts(includeDrafts, window.first, draftWhere, draftOrderBy),
       includeDrafts
         ? []
-        : this.fetchStockVehicles(window.second, vehicleWhere, vehicleOrderBy),
+        : params.sortField === LISTING_PRICE_SORT
+          ? this.fetchByPrice(
+              window.second,
+              vehicleWhere,
+              params.sortDirection ?? 'asc',
+              stockListInclude(tenantId, siteId),
+            )
+          : this.fetchStockVehicles(
+              window.second,
+              vehicleWhere,
+              vehicleOrderBy,
+              stockListInclude(tenantId, siteId),
+            ),
     ]);
 
     return {
@@ -566,7 +652,7 @@ export class VehicleStockQueryService {
   }
 
   listWithCursor(
-    params: {
+    params: VehicleStockListFilterParams & {
       search?: string;
       stock_status?: string;
       limit?: number;
@@ -580,7 +666,8 @@ export class VehicleStockQueryService {
       scopeContextHeader,
       { id: 'VehicleStockController.list' },
       async ({ tx, tenantId, siteId, scopeContextDigest }) => {
-        const baseWhere = vehicleStockCursorWhere(
+        const baseWhere = await vehicleStockCursorWhere(
+          tx,
           params,
           tenantId,
           siteId,
@@ -609,7 +696,7 @@ export class VehicleStockQueryService {
             findMany: (where, orderBy, take) =>
               tx.vehicle.findMany({
                 where,
-                include: VEHICLE_LIST_INCLUDE,
+                include: stockListInclude(tenantId, siteId),
                 orderBy,
                 take,
               }),
@@ -622,7 +709,7 @@ export class VehicleStockQueryService {
   }
 
   cappedListCount(
-    params: { search?: string; stock_status?: string },
+    params: VehicleStockFilterQuery,
     scopeContextHeader?: string,
   ) {
     return this.scopeContext.read(
@@ -631,7 +718,8 @@ export class VehicleStockQueryService {
       async ({ tx, tenantId, siteId }) =>
         cappedVehicleListCount(
           tx,
-          vehicleStockCursorWhere(
+          await vehicleStockCursorWhere(
+            tx,
             params,
             tenantId,
             siteId,
@@ -677,15 +765,32 @@ export class VehicleStockQueryService {
     });
   }
 
+  private async fetchByPrice(
+    window: { skip: number; take: number },
+    where: Prisma.VehicleWhereInput,
+    direction: 'asc' | 'desc',
+    include: ReturnType<typeof stockListInclude>,
+  ) {
+    if (window.take <= 0) return [];
+    const ids = await priceSortedIds(this.prisma, where, direction, window);
+    const vehicles = await this.prisma.vehicle.findMany({
+      where: { AND: [where, { id: { in: ids } }] },
+      include,
+    });
+    const byId = new Map(vehicles.map((vehicle) => [vehicle.id, vehicle]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
+  }
+
   private async fetchStockVehicles(
     window: { skip: number; take: number },
     where: Prisma.VehicleWhereInput,
     orderBy: Prisma.VehicleOrderByWithRelationInput[],
+    include: ReturnType<typeof stockListInclude>,
   ) {
     if (window.take <= 0) return [];
     return this.prisma.vehicle.findMany({
       where,
-      include: VEHICLE_LIST_INCLUDE,
+      include,
       orderBy,
       skip: window.skip,
       take: window.take,
@@ -717,6 +822,15 @@ export class VehicleStockQueryService {
         sales: {
           where: { tenant_id: tenantId, site_id: siteId },
           orderBy: { createdAt: 'desc' },
+          include: {
+            customer: {
+              select: {
+                first_name: true,
+                last_name: true,
+                company_name: true,
+              },
+            },
+          },
         },
         ledger_entries: { orderBy: { createdAt: 'asc' } },
         workshop_orders: {
@@ -725,6 +839,7 @@ export class VehicleStockQueryService {
           take: 10,
         },
         arrivalChecks: VEHICLE_LIST_INCLUDE.arrivalChecks,
+        inspection_records: { where: { tenant_id: tenantId } },
       },
     });
     if (!vehicle) {
@@ -784,7 +899,7 @@ export class VehicleStockQueryService {
       const name = customerDisplayName(customer);
       if (name) customerNames.set(customer.id, name);
     }
-    const { arrivalChecks, ...row } = vehicle;
+    const { arrivalChecks, ...row } = withStockPickerl(vehicle, new Date());
     return {
       ...stripVehicleIdentityResolutionState(row),
       ...notDeliverableFlag(arrivalChecks),

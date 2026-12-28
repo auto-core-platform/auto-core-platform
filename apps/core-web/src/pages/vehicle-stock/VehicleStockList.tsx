@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useVehicleStockListState } from '@/api/vehicle-stock-list'
 import {
   RESERVATION_EXPIRED_FILTER,
+  SALE_DRAFT_FILTER,
   VEHICLE_STOCK_STATUS_OPTIONS,
   useDeleteVehiclePurchase,
   vehiclePurchaseDetailQueryOptions,
@@ -46,6 +47,7 @@ import {
   type StandingTier,
 } from './vehicle-stock-list-format'
 import { NotDeliverableBadge } from './arrival/ArrivalBlockedBadge'
+import { VehicleStockFilterFields } from './VehicleStockFilterFields'
 
 function useVehicleStockDraftActions(rows: VehicleStockRow[], access: Access) {
   const { t } = useTranslation('vehicleStock')
@@ -114,6 +116,11 @@ function inventoryKindLabel(t: TFunction<'vehicleStock'>, role: string) {
   return labels[role] ?? labels.USED
 }
 
+function listFilterLabel(t: TFunction<'vehicleStock'>, status: string) {
+  if (status === RESERVATION_EXPIRED_FILTER) return t('stockList.reservationExpiredFilter')
+  return status === SALE_DRAFT_FILTER ? t('stockList.saleDraftFilter') : formatStatusLabel(status)
+}
+
 function stockRowPath(row: VehicleStockRow) {
   return row.draft_purchase_id
     ? `/vehicle-stock/purchases/${row.draft_purchase_id}`
@@ -134,12 +141,16 @@ export default function VehicleStockList() {
   const { rows, tableProps } = useVehicleStockListState(queryParams)
   const { contextActions: draftRowActions, deleteDraft, deleteContext } = useVehicleStockDraftActions(rows, access)
 
-  const handleStatusFilter = (value: string) => {
+  const { setPagination } = tableState
+  // Every filter change starts on page 1 again; an empty value removes the filter from the address.
+  const setFilter = useCallback((id: string, value: string) => {
+    setPagination((previous) => ({ ...previous, pageIndex: 0 }))
     setColumnFilters((previous) => {
-      const without = previous.filter((filter) => filter.id !== 'stock_status')
-      return value === '_all' ? without : [...without, { id: 'stock_status', value }]
+      const without = previous.filter((filter) => filter.id !== id)
+      return value === '' ? without : [...without, { id, value }]
     })
-  }
+  }, [setColumnFilters, setPagination])
+  const handleStatusFilter = (value: string) => setFilter('stock_status', value === '_all' ? '' : value)
   const [now] = useState(() => Date.now())
   const na = t('shared.notAvailable')
   const emDash = t('shared.emDash')
@@ -205,6 +216,15 @@ export default function VehicleStockList() {
               <StatusBadge status={row.original.stock_status} />
             ) : null}
             <ReservationListInfo row={row.original} />
+            {row.original.open_sale ? (
+              <Badge
+                variant="outline"
+                data-testid="stock-sale-draft-badge"
+                title={`${row.original.open_sale.sale_number} ${row.original.open_sale.customer_name ?? ''}`}
+              >
+                {t('stockList.saleDraftFilter')}
+              </Badge>
+            ) : null}
             {row.original.not_deliverable ? <NotDeliverableBadge /> : null}
             {(row.original.open_notice_count ?? 0) > 0 ? (
               <Badge variant="destructive" data-testid="stock-open-recall-badge">
@@ -227,11 +247,11 @@ export default function VehicleStockList() {
         accessorFn: (row) => row.listing_price_gross_eur ?? null,
         meta: { numeric: true, mobile: 'trailing' },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('stockList.columns.price')} />
+          // Compact: the column menu would push the price out of view on a 768 px tablet.
+          <DataTableColumnHeader column={column} title={t('stockList.columns.price')} compact />
         ),
         cell: ({ row }) =>
           row.original.listing_price_gross_eur == null ? emDash : formatCurrency(row.original.listing_price_gross_eur),
-        enableSorting: false,
       },
       {
         accessorKey: 'plate',
@@ -339,7 +359,7 @@ export default function VehicleStockList() {
         </div>
       </div>
 
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <Select value={statusFilter ?? '_all'} onValueChange={handleStatusFilter}>
           <SelectTrigger className="h-11 w-[220px] max-w-full md:h-8" aria-label={t('stockList.statusFilterAria')}>
             <SelectValue placeholder={t('stockList.allStatuses')} />
@@ -348,11 +368,12 @@ export default function VehicleStockList() {
             <SelectItem value="_all">{t('stockList.allStatuses')}</SelectItem>
             {VEHICLE_STOCK_STATUS_OPTIONS.map((status) => (
               <SelectItem key={status} value={status}>
-                {status === RESERVATION_EXPIRED_FILTER ? t('stockList.reservationExpiredFilter') : formatStatusLabel(status)}
+                {listFilterLabel(t, status)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+        <VehicleStockFilterFields values={queryParams.filters} onChange={setFilter} />
       </div>
 
       {/* Tablet: toolbar buttons wrap instead of squeezing the search field; tighter cells keep the key columns in view. */}

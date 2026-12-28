@@ -131,7 +131,7 @@ async function openAs(browser: Browser, server: Server, options: { frozen?: bool
   return { page, context, errors }
 }
 
-const description = (page: Page, row: number) => page.locator('input[id$="-description"]').nth(row)
+const description = (page: Page, row: number) => page.locator('textarea[id$="-description"]').nth(row)
 /** The price field of a line. */
 const price = (page: Page, row: number) => page.locator(`#line-${row}-price`)
 
@@ -289,7 +289,7 @@ test.describe('Two people in the same sales order (AUT-3355)', () => {
     await expect.poll(() => server.lines()).toEqual(['Bremsscheibe:100', 'BMW Filter:12'])
     await expect(anna.page.getByTestId('sales-order-conflict')).toHaveCount(0)
     await expect(description(anna.page, 1)).toHaveValue('BMW Filter')
-    await expect(anna.page.locator('input[id$="-description"]')).toHaveCount(2)
+    await expect(anna.page.locator('textarea[id$="-description"]')).toHaveCount(2)
     await anna.context.close()
   })
 })

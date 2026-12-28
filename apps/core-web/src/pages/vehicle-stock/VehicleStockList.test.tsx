@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -83,6 +83,22 @@ describe('VehicleStockList paging mode', () => {
   })
 
   afterAll(settleVirtualizerTimers)
+
+  it('flags a car with an open sale draft and offers the filter for it (AUT-3581)', async () => {
+    asMock(vehicleStockApi.useVehicleStock).mockReturnValue({
+      data: { data: [{ ...row, open_sale: { id: 'sale-1', sale_number: 'VS-2026-0007', customer_name: 'Max Mustermann' } }], meta: { total: 1, page: 1, limit: 10, pageCount: 1 } },
+      isLoading: false,
+    })
+    renderAt('/vehicle-stock')
+
+    expect(await screen.findByTestId('stock-sale-draft-badge')).toHaveTextContent(deVehicleStock.stockList.saleDraftFilter)
+    fireEvent.click(screen.getByRole('combobox', { name: deVehicleStock.stockList.statusFilterAria }))
+    fireEvent.click(await screen.findByRole('option', { name: deVehicleStock.stockList.saleDraftFilter }))
+    expect(asMock(vehicleStockApi.useVehicleStockCursorList)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filters: [{ field: 'stock_status', value: 'SALE_DRAFT' }] }),
+      true,
+    )
+  })
 
   // AUT-3591: a typo offers the stored name; two equal cars are one suggestion that searches the list.
   it('WHEN a search has no hit THEN "Meinten Sie" offers the similar stock car once and searches for it', async () => {
@@ -237,5 +253,63 @@ describe('VehicleStockList paging mode', () => {
     renderAt('/vehicle-stock?filter_stock_status=PURCHASE_DRAFT')
     expect(screen.queryByTestId('stock-draft-status')).not.toBeInTheDocument()
     expect(screen.getByText(deCommon.dataTable.noResults)).toBeInTheDocument()
+  })
+
+  const filterBox = (name: string) => screen.getByRole('textbox', { name })
+  const lastOffsetQuery = () => asMock(vehicleStockApi.useVehicleStock).mock.lastCall?.[0]
+
+  it('WHEN make, price and standing days are typed THEN the list is queried with all three combined', async () => {
+    renderAt('/vehicle-stock')
+
+    fireEvent.change(filterBox(deVehicleStock.stockList.filters.make), { target: { value: 'Audi' } })
+    fireEvent.change(filterBox(deVehicleStock.stockList.filters.priceMax), { target: { value: '15.000' } })
+    fireEvent.change(filterBox(deVehicleStock.stockList.filters.standingOver), { target: { value: '90' } })
+
+    await waitFor(() =>
+      expect(lastOffsetQuery()?.filters).toEqual([
+        { field: 'brand', value: 'Audi' },
+        { field: 'price_max', value: '15000' },
+        { field: 'standing_days_over', value: '90' },
+      ]),
+    )
+  })
+
+  it.each(['15.000,00', '15,000.00', '15000,5'])('WHEN %s is typed key by key as price THEN the cents are not part of the number', async (typed) => {
+    renderAt('/vehicle-stock')
+    const box = filterBox(deVehicleStock.stockList.filters.priceMax)
+
+    for (let length = 1; length <= typed.length; length += 1) {
+      const before = (box as HTMLInputElement).value
+      fireEvent.change(box, { target: { value: before + typed[length - 1] } })
+    }
+
+    expect(box).toHaveValue(typed)
+    await waitFor(() => expect(lastOffsetQuery()?.filters).toEqual([{ field: 'price_max', value: '15000' }]))
+  })
+
+  it('WHEN the address carries filters THEN the boxes show them again, and clearing one removes it', async () => {
+    renderAt('/vehicle-stock?filter_brand=Audi&filter_price_max=15000&filter_standing_days_over=90')
+
+    expect(filterBox(deVehicleStock.stockList.filters.make)).toHaveValue('Audi')
+    expect(filterBox(deVehicleStock.stockList.filters.priceMax)).toHaveValue('15000')
+    expect(filterBox(deVehicleStock.stockList.filters.standingOver)).toHaveValue('90')
+
+    fireEvent.change(filterBox(deVehicleStock.stockList.filters.priceMax), { target: { value: '' } })
+
+    await waitFor(() =>
+      expect(lastOffsetQuery()?.filters.map((filter: { field: string }) => filter.field)).toEqual([
+        'brand',
+        'standing_days_over',
+      ]),
+    )
+  })
+
+  it('WHEN the price header is clicked THEN the list is queried by price on offset paging', () => {
+    renderAt('/vehicle-stock?filter_stock_status=IN_STOCK')
+
+    fireEvent.click(screen.getByRole('button', { name: deVehicleStock.stockList.columns.price }))
+
+    expect(lastOffsetQuery()?.sortField).toBe('listing_price')
+    expect(asMock(vehicleStockApi.useVehicleStockCursorList)).toHaveBeenLastCalledWith(expect.anything(), false)
   })
 })

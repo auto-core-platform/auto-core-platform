@@ -1,6 +1,13 @@
 import { Prisma, VehicleInventoryRole } from '@prisma/client';
 import { escapeLike } from '../common/utils/like-escape.util.js';
-import { normalizePlate } from './vehicle-plate.util.js';
+import { normalizePhone } from '../customer/customer-phone.util.js';
+import { foldSearchText } from '../search/phonetic.js';
+import {
+  normalizePlate,
+  PLATE_SEPARATORS,
+  plateSearchKey,
+  unifyDashes,
+} from './vehicle-plate.util.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
 export interface VehiclePaginationParams {
@@ -57,10 +64,141 @@ export function vehicleKindWhere(
 }
 
 /** Common short forms typed at the counter that are no substring of the stored make. */
-const MAKE_SEARCH_ALIASES: Record<string, string> = { vw: 'Volkswagen' };
+const MAKE_SEARCH_ALIASES: Record<string, string> = {
+  vw: 'Volkswagen',
+  mb: 'Mercedes',
+};
 
 /** Bounds the query size: each word adds ~9 bind parameters (twice per request). */
 const MAX_SEARCH_WORDS = 5;
+/** Shorter input ("MB") would match random letters inside VINs. */
+const MIN_VIN_TERM_LENGTH = 3;
+const MIN_PHONE_SEARCH_DIGITS = 6;
+const PHONE_INPUT_RE = /^(\+|0)[\d\s/().-]*$/;
+const MODEL_YEAR_RE = /^(19|20)\d{2}$/;
+/** A VIN never contains O, I or Q: typed ones are read as the digits they look like. */
+const VIN_LOOKALIKES: Record<string, string> = { O: '0', I: '1', Q: '0' };
+const VIN_TYPO_RE = /^(?=.*\d)(?=.*[oiq])[a-z0-9]{6,17}$/i;
+
+export interface VehicleSearchOptions {
+  /** Match the owner's phone number; off for roles that may not probe contact data. */
+  includePhone?: boolean;
+}
+
+/** TECH rows may not be probed by contact data, as in the global customer search. */
+export function vehicleSearchOptionsFor(
+  role: string | undefined,
+): VehicleSearchOptions {
+  return { includePhone: role !== undefined && role !== 'TECH' };
+}
+
+/** Accents removed, nothing else folded: VIN and engine code are ASCII. */
+function stripAccents(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function vinFilters(term: string): Prisma.VehicleWhereInput[] {
+  const compact = stripAccents(term)
+    .replace(PLATE_SEPARATORS, '')
+    .toUpperCase();
+  if (compact.length < MIN_VIN_TERM_LENGTH) return [];
+  const variants = [compact];
+  if (VIN_TYPO_RE.test(compact)) {
+    variants.push(compact.replace(/[OIQ]/g, (char) => VIN_LOOKALIKES[char]));
+  }
+  return variants.map((variant) => ({
+    vin_search_key: { contains: escapeLike(variant) },
+  }));
+}
+
+/**
+ * Whether a `LIKE` on a folded key finds everything an `ILIKE` on the typed columns would. Not for a term that may
+ * start inside a folded pair ("emotion" in "Bluemotion", stored as "blumotion") or that keeps non-ASCII characters
+ * `unaccent` may map differently. An `ILIKE` costs a multiple of a `LIKE`, so it only runs when needed.
+ */
+function foldedKeyCovers(folded: string): boolean {
+  return /^(?!e)[\x20-\x7e]+$/.test(folded);
+}
+
+/** Everything one word (or the whole input) may stand for. */
+function termFilters(term: string): Prisma.VehicleWhereInput[] {
+  const contains = (value: string): Prisma.StringFilter => ({
+    contains: escapeLike(value),
+    mode: 'insensitive',
+  });
+  const folded = unifyDashes(foldSearchText(term));
+  const typed = !foldedKeyCovers(folded);
+  const keyFilter = folded
+    ? [{ search_key: { contains: escapeLike(folded) } }]
+    : [];
+  const plateNormalized = normalizePlate(term);
+  const plateKey = plateSearchKey(term);
+  const alias = MAKE_SEARCH_ALIASES[folded];
+  return [
+    ...(plateNormalized
+      ? [{ plate_normalized: { contains: escapeLike(plateNormalized) } }]
+      : []),
+    ...(plateKey
+      ? [{ plate_search_key: { contains: escapeLike(plateKey) } }]
+      : []),
+    ...keyFilter,
+    ...(alias ? [{ search_key: { contains: foldSearchText(alias) } }] : []),
+    ...(typed ? [{ make: contains(term) }, { model: contains(term) }] : []),
+    ...vinFilters(term),
+    { engine_code: contains(stripAccents(term)) },
+    ...(MODEL_YEAR_RE.test(term) ? [{ year: Number(term) }] : []),
+    {
+      customer: {
+        OR: [
+          ...keyFilter,
+          ...(typed
+            ? [
+                { first_name: contains(term) },
+                { last_name: contains(term) },
+                { company_name: contains(term) },
+              ]
+            : []),
+        ],
+      },
+    },
+  ];
+}
+
+function ownerPhoneFilters(search: string): Prisma.VehicleWhereInput[] {
+  const digits = PHONE_INPUT_RE.test(search) ? normalizePhone(search) : null;
+  return digits && digits.length >= MIN_PHONE_SEARCH_DIGITS
+    ? [{ customer: { phone_digits: { contains: digits } } }]
+    : [];
+}
+
+/**
+ * `OR` branches of the vehicle search, shared by the vehicle list and Strg+K (AUT-3640). The whole input matches one
+ * field, or every word matches some field (AUT-1744: "VW Golf", "Huber 2021").
+ */
+export function vehicleSearchFilters(
+  search: string,
+  { includePhone = false }: VehicleSearchOptions = {},
+): Prisma.VehicleWhereInput[] {
+  // The blocks of a phone number are no search words of their own.
+  const isPhone = PHONE_INPUT_RE.test(search.trim());
+  const seen = new Set<string>();
+  const words = search
+    .split(/\s+/)
+    .filter((word) => {
+      const key = word.toLowerCase();
+      if (!word || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, MAX_SEARCH_WORDS);
+  return [
+    ...termFilters(search),
+    ...(includePhone ? ownerPhoneFilters(search.trim()) : []),
+    ...(words.length > 1 && !isPhone
+      ? [{ AND: words.map((word) => ({ OR: termFilters(word) })) }]
+      : []),
+  ];
+}
 
 export class VehicleQueryBuilder {
   static readonly DEFAULT_PAGE = 1;
@@ -74,6 +212,7 @@ export class VehicleQueryBuilder {
     search?: string,
     kind?: VehicleKind,
     authorizedSiteIds: readonly string[] = [],
+    options: VehicleSearchOptions = {},
   ): Prisma.VehicleWhereInput {
     const kindConditions = vehicleKindWhere(kind, authorizedSiteIds);
     const kindWhere: Prisma.VehicleWhereInput = kindConditions.length
@@ -82,91 +221,11 @@ export class VehicleQueryBuilder {
     if (!search) {
       return { tenant_id: tenantId, ...kindWhere };
     }
-
-    // Same normalisation as the global search (AUT-662): "W 12345AB" / "w12345ab" find "W-12345AB",
-    // and a VIN typed with spaces or hyphens still matches.
-    const plateNormalized = normalizePlate(search);
-    const vinCompact = search.replace(/[\s-]+/g, '');
-    const normalizedFilters: Prisma.VehicleWhereInput[] = [];
-    if (plateNormalized) {
-      normalizedFilters.push({
-        plate_normalized: { contains: escapeLike(plateNormalized) },
-      });
-    }
-    if (vinCompact && vinCompact !== search) {
-      normalizedFilters.push({
-        vin: { contains: escapeLike(vinCompact), mode: 'insensitive' },
-      });
-    }
-
-    const wholeTermFilters = VehicleQueryBuilder.termFilters(search);
-    // AUT-1744: "VW Golf" / "Max Mustermann" – every word must hit some field (AND over words, OR over fields).
-    // Kept as one more OR branch, so the whole-string match above (plates with spaces, VIN) still works and a
-    // single word behaves exactly as before.
-    const seen = new Set<string>();
-    const words = search
-      .split(/\s+/)
-      .filter((word) => {
-        const key = word.toLowerCase();
-        if (!word || seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .slice(0, MAX_SEARCH_WORDS);
-    const perWordFilters: Prisma.VehicleWhereInput[] =
-      words.length > 1
-        ? [
-            {
-              AND: words.map((word) => ({
-                OR: VehicleQueryBuilder.termFilters(word, true),
-              })),
-            },
-          ]
-        : [];
-
     return {
       tenant_id: tenantId,
       ...kindWhere,
-      OR: [...normalizedFilters, ...wholeTermFilters, ...perWordFilters],
+      OR: vehicleSearchFilters(search, options),
     };
-  }
-
-  private static termFilters(
-    term: string,
-    withMakeAlias = false,
-  ): Prisma.VehicleWhereInput[] {
-    const alias = withMakeAlias
-      ? MAKE_SEARCH_ALIASES[term.toLowerCase()]
-      : undefined;
-    const plateNormalized = normalizePlate(term);
-    const plateFilters: Prisma.VehicleWhereInput[] =
-      withMakeAlias && plateNormalized
-        ? [{ plate_normalized: { contains: escapeLike(plateNormalized) } }]
-        : [];
-    const aliasFilters: Prisma.VehicleWhereInput[] = alias
-      ? [{ make: { contains: escapeLike(alias), mode: 'insensitive' } }]
-      : [];
-    const filters: Prisma.VehicleWhereInput[] = [
-      ...plateFilters,
-      { make: { contains: escapeLike(term), mode: 'insensitive' } },
-      ...aliasFilters,
-      { model: { contains: escapeLike(term), mode: 'insensitive' } },
-      { plate: { contains: escapeLike(term), mode: 'insensitive' } },
-      { vin: { contains: escapeLike(term), mode: 'insensitive' } },
-      { engine_code: { contains: escapeLike(term), mode: 'insensitive' } },
-      {
-        customer: {
-          OR: [
-            { first_name: { contains: escapeLike(term), mode: 'insensitive' } },
-            { last_name: { contains: escapeLike(term), mode: 'insensitive' } },
-            {
-              company_name: { contains: escapeLike(term), mode: 'insensitive' },
-            },
-          ],
-        },
-      },
-    ];
-    return filters;
   }
 
   static computeOrderBy(

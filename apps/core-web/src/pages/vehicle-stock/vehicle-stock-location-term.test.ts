@@ -20,7 +20,7 @@ const cases = [
 
 describe('AUT-1731 parking-spot term', () => {
   it.each(cases)('CSV header names the parking spot ($lang)', ({ bundle, term, forbidden }) => {
-    const csv = serializeStockAgeCsv([] as VehicleStockAgeReportRow[], translator(bundle))
+    const csv = serializeStockAgeCsv([] as VehicleStockAgeReportRow[], translator(bundle), '2026-12-31')
     const header = csv.split('\n')[0]
     expect(header).toContain(term)
     for (const word of forbidden) expect(header).not.toContain(word)

@@ -226,6 +226,31 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
     });
   });
 
+  it('shows the follow-up in the customer history of the buyer (AUT-3671)', async () => {
+    const sale = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).vehicleSale.findFirstOrThrow({
+      where: { id: saleIds[0], tenant_id: tenantId },
+      select: { customer_id: true },
+    });
+
+    const response = await request(app.getHttpServer())
+      .get(
+        `/api/customers/${sale.customer_id}/activity?types=warranty_follow_up`,
+      )
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+
+    expect(response.body.data).toEqual([
+      expect.objectContaining({
+        type: 'warranty_follow_up',
+        ref_link: `/vehicle-stock/sales/${saleIds[0]}`,
+      }),
+    ]);
+    expect(JSON.stringify(response.body.data)).toContain('Mailbox, try again');
+  });
+
   it('keeps the history and moves the stand on with the latest entry; done cases leave the active view', async () => {
     await record({
       subject_id: saleIds[0],

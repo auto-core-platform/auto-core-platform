@@ -138,7 +138,7 @@ describe('workshop audit columns', () => {
   }
 
   it('hides derived columns of other audited models', () => {
-    for (const field of ['plate_normalized', 'sku_search', 'search_key', 'oem_normalized', 'margin_vat_snapshot', 'text_snapshot', 'profile_snapshot', 'email_normalized', 'phone_digits']) {
+    for (const field of ['plate_normalized', 'sku_search', 'search_key', 'plate_search_key', 'vin_search_key', 'oem_normalized', 'margin_vat_snapshot', 'text_snapshot', 'profile_snapshot', 'email_normalized', 'phone_digits']) {
       expect(isTechnicalAuditField(field), field).toBe(true)
       expect(buildAuditDiffRows({ diff: { [field]: { before: 'a', after: 'b' } }, before: null, after: null, changedFields: [] }).technical, field).toEqual([])
     }

@@ -17,6 +17,11 @@
     "saveViewTitle": "Vehicle Stock",
     "searchPlaceholder": "VIN, plate, vehicle, customer",
     "statusFilterAria": "Filter by status",
+    "filters": {
+      "make": "Make",
+      "priceMax": "Price up to (€)",
+      "standingOver": "Days in stock over"
+    },
     "allStatuses": "All statuses",
     "deleteDraftTitle": "Delete draft purchase",
     "deleteDraftConfirm": "Delete this draft purchase?",
@@ -52,7 +57,24 @@
     "draftStale": "Clean up",
     "draftDelete": "Delete draft",
     "reservationExpiredFilter": "Reservation expired",
+    "saleDraftFilter": "Sale in progress",
     "tradeInPending": "Trade-in not booked in"
+  },
+  "moveSite": {
+    "action": "Change site",
+    "title": "Change site",
+    "site": "Site",
+    "lot": "Parking lot",
+    "choose": "Please choose",
+    "submit": "Move",
+    "submitWithDraft": "Move with draft",
+    "pickBoth": "Choose site and parking lot.",
+    "noLots": "This site has no vehicle lot.",
+    "noSites": "No other site available.",
+    "loadFailed": "Could not load sites.",
+    "failed": "Could not change the site.",
+    "done": "Site changed",
+    "invoiceAt": "Issue the invoice at {{site}}."
   },
   "stockDetail": {
     "sold": {
@@ -174,6 +196,10 @@
       "lateHint": "Counts towards the sale. Invoice and VAT stay.",
       "creditBooked": "Credit booked.",
       "kinds": { "COST": "Cost", "CREDIT": "Credit" }
+    },
+    "saleDraft": {
+      "link": "Sale draft {{saleNumber}} for {{customer}}",
+      "another": "Another draft"
     }
   },
   "purchase": {
@@ -312,7 +338,13 @@
       "priceSaved": "Purchase price saved",
       "priceFailed": "The purchase price could not be saved"
     },
-    "containedNova": "Contained NoVA (optional)"
+    "containedNova": "Contained NoVA (optional)",
+    "pickerl": {
+      "label": "§57a sticker until (MM/YYYY)",
+      "placeholder": "MM/YYYY",
+      "invalid": "Enter the month as MM/YYYY",
+      "onRecord": "On vehicle record: {{month}}"
+    }
   },
   "seller": {
     "label": "Salesperson",
@@ -339,18 +371,20 @@
       "handoverReason": "Handover recorded after invoice"
     },
     "cancel": {
-      "action": "Cancel sale",
-      "title": "Cancel sale {{saleNumber}}",
-      "hintLabel": "Effects of cancelling",
+      "action": "Discard draft",
+      "title": "Discard draft {{saleNumber}}",
+      "hintLabel": "What happens",
       "effect": "The buyer's reservation ends and the trade-in is removed. The contract and internal orders stay. This is final.",
       "reasonLabel": "Reason",
-      "finalizeBlocked": "Sale is cancelled",
+      "finalizeBlocked": "Draft is discarded",
       "reasonRequired": "Enter a reason",
       "back": "Back",
-      "submit": "Cancel sale",
-      "done": "Sale cancelled",
-      "failed": "Cancelling failed",
-      "notice": "Cancelled on {{date}}: {{reason}}"
+      "submit": "Discard",
+      "done": "Draft discarded",
+      "failed": "Discarding failed",
+      "notice": "Discarded on {{date}}: {{reason}}",
+      "soldElsewhere": "Vehicle sold with {{saleNumber}}",
+      "badge": "Discarded"
     },
     "lines": {
       "add": "Position",
@@ -677,6 +711,12 @@
         "tariff_outside_taxable_event_date": "Tariff is outside the taxable event date.",
         "tariff_outside_registration_date": "Tariff is outside the first registration date."
       }
+    },
+    "otherDraft": {
+      "title": "A draft already exists",
+      "existing": "{{saleNumber}} for {{customer}}",
+      "open": "Open draft",
+      "create": "Create new draft"
     }
   },
   "reports": {
@@ -746,7 +786,10 @@
       "over90": "Over 90 days",
       "over90Detail": "{{count}} · {{cost}} · {{share}}",
       "over90DetailNoCost": "{{count}} · {{share}}",
-      "aria": "Stock age totals"
+      "aria": "Stock age totals",
+      "missingCost_one": "{{missing}} of {{count}} car without cost basis",
+      "missingCost_other": "{{missing}} of {{count}} cars without cost basis",
+      "missingCostClear": "Show all cars"
     },
     "marginTotals": {
       "sales": "Sales",
@@ -786,7 +829,14 @@
     },
     "exportCapped": "Export limited to {{max}} rows – narrow your filter",
     "exportFailed": "CSV export failed. Please try again.",
-    "csvAgeFilename": "vehicle-stock-age.csv",
+    "csvAgeFilename": "vehicle-stock-age-{{date}}.csv",
+    "asOf": "Reporting date",
+    "asOfHeading": "As of {{date}}",
+    "asOfLastMonthEnd": "Last month end",
+    "asOfLastYearEnd": "Last year end",
+    "asOfFuture": "Date is in the future",
+    "asOfInvalid": "Pick a valid date",
+    "csvAgeTotal": "Total as of {{date}}",
     "csvMarginFilename": "vehicle-stock-margin.csv",
     "csvAge": {
       "make": "Make",
@@ -1596,5 +1646,11 @@
       "inMarginVat": "The margin VAT on the invoice depends on this value. To change it, credit the invoice and take the sale back.",
       "notChangeable": "The value can no longer be changed here."
     }
+  },
+  "pickerl": {
+    "until": "§57a sticker until",
+    "expiredValue": "{{month}} – expired",
+    "unknown": "Unknown",
+    "saleExpired": "§57a sticker expired (until {{month}})"
   }
 }

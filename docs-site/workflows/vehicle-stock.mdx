@@ -5,7 +5,7 @@ description: "Händlerfahrzeuge kaufen, halten und verkaufen — mit Standzeit u
 
 **Fahrzeugbestand** ist Ihr Vorplatz-Ledger: Einkauf, Standzeit, Marge, Fotos, Ausstattung und Übergabe in den Kaufvertrag.
 
-Vertrieb, Berater und Administratoren pflegen den Bestand täglich. Mechaniker können Fahrzeuge zu Aufträgen einsehen. Mit gesetztem **Status**-Filter lädt die Liste beim Scrollen weitere Fahrzeuge nach (bis höchstens **2.000** geladene Zeilen).
+Vertrieb, Berater und Administratoren pflegen den Bestand täglich. Mechaniker können Fahrzeuge zu Aufträgen einsehen. Mit gesetztem **Status**-Filter lädt die Liste beim Scrollen weitere Fahrzeuge nach (bis höchstens **2.000** geladene Zeilen). Neben dem Status filtern Sie nach **Marke**, **Preis bis** und **Standtage über**; die Filter bleiben in der Adresse und in Seitenleisten-Ansichten erhalten. Die Liste lässt sich nach **Preis** sortieren, Fahrzeuge ohne Preis stehen am Ende.
 
 <Steps>
   <Step title="Fahrzeugbestand öffnen">
@@ -13,6 +13,8 @@ Vertrieb, Berater und Administratoren pflegen den Bestand täglich. Mechaniker k
   </Step>
   <Step title="Einkauf erfassen">
     **Fahrzeugeinkauf** erfasst Verkäufer, Einkaufspreis, NoVA-Klasse und Erwerbsdatum.
+
+    In Österreich tragen Sie unter **Pickerl bis (MM/JJJJ)** den Monat der §57a-Plakette ein. Beim Einbuchen steht er in der Fahrzeugakte. Bestandsdetail und Verkauf zeigen ihn; ein abgelaufenes Pickerl ist ein Hinweis, der Verkauf bleibt möglich. Die Aufbereitung mit **§57a-Begutachtung** fragt nach Abschluss der Aufgabe die neue Plakette ab.
 
     Unter **Ankaufvertrag** tragen Sie Zahlungsart, offenen Kredit (mit Kreditgeber und Betrag), bekannte Unfallschäden und Mängel, Schlüssel und Papiere ein. **Vertrag erstellen** druckt den Vertrag für Österreich oder Deutschland. Nach einer Änderung entsteht eine neue Version; ältere Versionen bleiben abrufbar. Kontonummern und Ausweisnummern gehören nicht in den Vertrag. Die unterschriebene Kopie (PDF, JPG oder PNG) laden Sie unter **Unterschriebene Kopie** hoch. Fehlt sie beim Einbuchen, warnt die Seite, das Einbuchen bleibt möglich. Ein offener Kredit wird bei der Verbindlichkeit des Fahrzeugs angezeigt. Der Vertragstext ist noch nicht anwaltlich bestätigt: lassen Sie ihn vor der Verwendung prüfen.
 
@@ -22,6 +24,8 @@ Vertrieb, Berater und Administratoren pflegen den Bestand täglich. Mechaniker k
   </Step>
   <Step title="Fahrzeug verkaufen">
     **Verkaufen** startet Kaufvertrag-PDF, Inzahlungnahme-Zeilen und Gewährleistungsfrist für [Gewährleistung fällig](/workflows/statutory-warranty-due). Das **Übergabedatum** steht auf der Rechnung als Leistungsdatum, ohne Übergabedatum der Rechnungstag. Vor der Rechnung ist das Vertragsdatum Pflicht. Folgt die Übergabe später, erfassen Sie sie im Verkauf mit **Übergabe erfassen**; Änderungen machen Sie mit **Gewährleistung korrigieren** und einem Grund.
+
+    Ein offener Entwurf steht am Fahrzeug mit Nummer und Käufer; die Bestandsliste findet ihn mit dem Filter **Verkauf in Arbeit**. **Verkaufen** öffnet ihn. Ein zweiter Entwurf entsteht nur nach Rückfrage. **Entwurf verwerfen** beendet ihn mit einem Grund und entfernt die Inzahlungnahme. Mit der Rechnung werden die anderen Entwürfe des Fahrzeugs verworfen; Ein Entwurf mit offener Anzahlungsrechnung oder bereits eingegangener Inzahlungnahme bleibt offen.
 
     Nach der Rechnung buchen Sie das Altfahrzeug im Verkauf oder über die Meldung mit **einbuchen** ein. Bis dahin steht es im Bestand unter **Ankauf-Entwurf** als **Inzahlungnahme offen**. Wurde es schon vorher eingebucht, nimmt das Entfernen der Inzahlungnahme oder das Stornieren des Verkaufs das Auto wieder aus dem Bestand.
 
@@ -55,7 +59,12 @@ Vertrieb, Berater und Administratoren pflegen den Bestand täglich. Mechaniker k
   nach Standort filtern.
 </Tip>
 
+Im Reiter **Standzeit** zeigt **Stichtag** den Bestand eines früheren Tages, etwa zum Jahresende: Fahrzeuge, Standtage und Einstandswert, wie sie an diesem Tag waren. **CSV exportieren** nennt den Tag im Dateinamen und endet mit einer Summenzeile. Angebotspreis und kalkulierter Rohertrag gibt es nur für heute.
+
 <AccordionGroup>
+  <Accordion title="Fahrzeug in eine andere Filiale bringen">
+    Öffnen Sie im Fahrzeug **Standort wechseln** und wählen Filiale und Stellplatz. Die Aktion gibt es, wenn Sie in mehr als einer Filiale arbeiten; Ziel ist eine Filiale derselben Gesellschaft. Ein offener Verkaufsentwurf zieht nach Rückfrage mit um, die Rechnung stellen Sie dann in der neuen Filiale aus. Hat der Entwurf eine Inzahlungnahme, entfernen Sie diese zuerst. Eine laufende Aufbereitung schließen Sie vorher ab.
+  </Accordion>
   <Accordion title="Ankunftsprüfung und Transportschäden">
     Kommt ein Auto an, öffnen Sie **Ankunftsprüfung** (oder auf der Bestandsdetailseite **Fahrzeug prüfen**), wählen oder scannen die VIN und tippen **Alles in Ordnung**. Mit **Befund erfassen** halten Sie Kilometerstand, Schäden mit Stelle und Foto, fehlende Ausstattung, Schlüssel, Papiere und die Unterschrift des Fahrers fest. Das Einbuchen hängt nicht davon ab, die Prüfung geht auch später.
 

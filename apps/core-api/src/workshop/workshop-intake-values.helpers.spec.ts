@@ -27,6 +27,9 @@ function build() {
       findFirst: jest.fn().mockResolvedValue(null),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    vehicleMileageEntry: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
     vehicle: {
       findFirst: jest.fn().mockResolvedValue(null),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),

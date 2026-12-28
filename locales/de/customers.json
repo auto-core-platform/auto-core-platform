@@ -462,7 +462,8 @@
       "notes": "Notiz",
       "tasks": "Aufgaben",
       "dunning": "Mahnungen",
-      "audit": "Änderungsverlauf"
+      "audit": "Änderungsverlauf",
+      "contacts": "Kontakte"
     },
     "types": {
       "workshop_order": "Werkstattauftrag",
@@ -476,7 +477,9 @@
       "customer_note": "Notiz",
       "task": "Aufgabe",
       "dunning_notice": "Mahnung",
-      "audit": "Änderungsverlauf"
+      "audit": "Änderungsverlauf",
+      "pickerl_contact": "Pickerl-Kontakt",
+      "warranty_follow_up": "Gewährleistung"
     },
     "valueChange": "{{field}}: {{from}} → {{to}}"
   },

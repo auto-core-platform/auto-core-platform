@@ -685,7 +685,8 @@
       "recordPickerlFailed": "Failed to record Pickerl",
       "recordPickerlContactFailed": "Failed to record Pickerl contact",
       "hidePickerlFailed": "Failed to hide the Pickerl reminder",
-      "unhidePickerlFailed": "Failed to show the Pickerl reminder again"
+      "unhidePickerlFailed": "Failed to show the Pickerl reminder again",
+      "loadPickerlContactsFailed": "Failed to load Pickerl contacts"
     },
     "vendors": {
       "articlesLoadFailed": "Failed to load vendor articles",
@@ -994,5 +995,24 @@
   "partStatus": {
     "discontinued": "Discontinued",
     "inactive": "Inactive"
+  },
+  "vehicleType": {
+    "CAR": "Car",
+    "LIGHT_TRUCK": "Truck up to 3.5 t",
+    "MOTORCYCLE": "Motorcycle",
+    "TRAILER": "Trailer"
+  },
+  "fuelType": {
+    "PETROL": "Petrol",
+    "DIESEL": "Diesel",
+    "ELECTRIC": "Electric",
+    "HYBRID": "Hybrid",
+    "PHEV": "Plug-in hybrid",
+    "HYDROGEN": "Hydrogen",
+    "LPG": "LPG"
+  },
+  "powertrain": {
+    "electric": "Electric",
+    "hybrid": "Hybrid"
   }
 }

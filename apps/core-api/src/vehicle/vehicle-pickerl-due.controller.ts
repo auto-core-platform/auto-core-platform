@@ -21,6 +21,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import {
+  PickerlContactHistoryResponseDto,
   PickerlContactLogResponseDto,
   RecordPickerlContactDto,
 } from './dto/pickerl-contact.dto.js';
@@ -87,6 +88,16 @@ export class VehiclePickerlDueController {
       return;
     }
     return order;
+  }
+
+  @Get(':id/pickerl-contacts')
+  @ApiOperation({
+    operationId: 'VehicleController_findPickerlContacts',
+    summary: undefined,
+  })
+  @ApiOkResponse({ type: PickerlContactHistoryResponseDto })
+  findPickerlContacts(@Param('id', ResourceIdPipe) id: string) {
+    return this.vehicleService.findPickerlContacts(id);
   }
 
   @Post(':id/pickerl-contacts')

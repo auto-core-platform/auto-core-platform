@@ -4,6 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { removePurchasePickerl } from './vehicle-purchase.pickerl.js';
 import {
   AuditLogAction,
   Prisma,
@@ -454,6 +455,9 @@ export class VehiclePurchaseReversalService {
         purchaseId: purchase.id,
         userId: await findAuditActorId(tx, this.tenantContext, tenantId),
       });
+    }
+    if (purchase.pickerl_valid_until) {
+      await removePurchasePickerl({ tx, tenantId, purchaseId: purchase.id });
     }
     const plate = await planPlateRestore(tx, tenantId, purchase);
     const removed = await tx.vehicle.updateMany({
