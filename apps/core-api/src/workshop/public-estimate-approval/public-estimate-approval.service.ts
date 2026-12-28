@@ -171,11 +171,7 @@ export class PublicEstimateApprovalService {
       ESTIMATE_APPROVAL_TOKEN_READ_LIMIT,
       now,
     );
-    const row = await this.lookup.findByTokenHash(hashApprovalToken(rawToken));
-    if (!row) {
-      throw this.notFound();
-    }
-    this.tenantContext.setPublicEstimateApprovalTenant(row.tenant_id);
+    const row = await this.findLink(rawToken);
     const version = await this.prisma.workshopEstimateVersion.findFirst({
       where: {
         tenant_id: row.tenant_id,
@@ -587,6 +583,16 @@ export class PublicEstimateApprovalService {
     });
   }
 
+  /** The issued link of a token; from here on the request runs in its tenant. Unknown tokens answer 404. */
+  private async findLink(rawToken: string) {
+    const row = await this.lookup.findByTokenHash(hashApprovalToken(rawToken));
+    if (!row) {
+      throw this.notFound();
+    }
+    this.tenantContext.setPublicEstimateApprovalTenant(row.tenant_id);
+    return row;
+  }
+
   /**
    * Finds the token, sets the tenant for the rest of the request, and checks that the link can still be used.
    * Unknown tokens and tokens of a deactivated tenant answer 404. An expired version or token, a superseded version and a used or invalidated token
@@ -599,11 +605,7 @@ export class PublicEstimateApprovalService {
     now: Date,
     allowDecided = false,
   ): Promise<ResolvedApproval> {
-    const row = await this.lookup.findByTokenHash(hashApprovalToken(rawToken));
-    if (!row) {
-      throw this.notFound();
-    }
-    this.tenantContext.setPublicEstimateApprovalTenant(row.tenant_id);
+    const row = await this.findLink(rawToken);
 
     const version = await this.prisma.workshopEstimateVersion.findFirst({
       where: {
@@ -815,8 +817,18 @@ function decisionInput(dto: PublicEstimateDecisionDto): DecisionInput {
     approve,
     typedFullName,
     legalLanguage: dto.legal_language ?? null,
-    declineReason: approve ? null : (dto.decline_reason ?? null),
-    declineComment: approve ? null : dto.decline_comment?.trim() || null,
+    ...declineOf(dto, approve),
+  };
+}
+
+/** The optional reason and comment are only kept with a decline. */
+function declineOf(dto: PublicEstimateDecisionDto, approve: boolean) {
+  if (approve) {
+    return { declineReason: null, declineComment: null };
+  }
+  return {
+    declineReason: dto.decline_reason ?? null,
+    declineComment: dto.decline_comment?.trim() || null,
   };
 }
 
