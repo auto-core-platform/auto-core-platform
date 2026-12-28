@@ -427,7 +427,7 @@ describe('WorkshopEstimateCard', () => {
     store.versions = null
     renderCard('SCHEDULED')
 
-    expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeEnabled()
   })
 
   it.each(['COMPLETED', 'INVOICED'])('shows no card on a %s order that never had an estimate', (status) => {

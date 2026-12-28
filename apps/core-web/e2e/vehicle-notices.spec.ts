@@ -10,6 +10,7 @@ import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import { openOrderNotices } from './utils/workshop-order-page'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import { openVehicleServiceOrder } from './helpers/vehicle-detail-actions'
 
@@ -759,6 +760,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
     })
     await page.goto(`/workshop/orders/${order.id}`)
 
+    await openOrderNotices(page)
     const banner = page.getByTestId('vehicle-notice-banner')
     await expect(banner).toBeVisible()
     await expect(banner.getByText(campaign.title)).toBeVisible()

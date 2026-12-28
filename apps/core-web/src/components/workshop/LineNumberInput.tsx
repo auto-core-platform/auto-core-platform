@@ -44,6 +44,12 @@ function useFieldText(kind: LineNumberKind, value: number | null, refusedValue: 
   return [text, setText] as const
 }
 
+/** The columns fit usual amounts; a longer one gets the padding of the field, then smaller digits, so none is cut off. */
+function longTextClass(text: string): string | undefined {
+  if (text.length > 8) return 'px-0.5 text-xs tracking-tighter md:text-xs pointer-coarse:text-xs line-table:px-0.5'
+  return text.length === 8 ? 'px-1.5' : undefined
+}
+
 /** The translated reason of an invalid entry; a value above the column size names the limit. */
 function entryErrorText(kind: LineNumberKind, error: LineNumberError | null, t: TFunction<'workshop'>): string | null {
   if (!error) return null
@@ -83,7 +89,7 @@ export function LineNumberInput({ kind, value, ariaLabel, className, onCommit, s
         value={text}
         inputMode='decimal'
         enterKeyHint='done'
-        className={cn(LINE_FIELD, 'aria-[invalid=true]:border-destructive line-table:text-right', className)}
+        className={cn(LINE_FIELD, 'aria-[invalid=true]:border-destructive line-table:text-right', longTextClass(text), className)}
         onChange={(event) => {
           setText(event.target.value)
           if (error && validateLineNumber(kind, event.target.value).ok) setError(null)

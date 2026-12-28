@@ -2467,8 +2467,7 @@
       "decision": "Entscheidung wählen"
     },
     "record": {
-      "title": "Entscheidung des Kunden erfassen",
-      "subject": "Version {{version}} · {{total}}",
+      "title": "Entscheidung des Kunden erfassen · Version {{version}} · {{total}}",
       "decision": "Entscheidung",
       "decisionApproved": "Angenommen",
       "decisionDeclined": "Abgelehnt",
@@ -3167,7 +3166,7 @@
     },
     "hasMechanicNote": "Mechaniker-Notiz",
     "hoursOver": "Soll-Zeit erreicht: {{actual}} von {{standard}} Std.",
-    "deleteTaskInvoiced": "Rechnung ist ausgestellt",
+    "deleteTaskInvoiced": "Auftrag hat eine Rechnung",
     "partsState": {
       "untracked_one": "{{count}} Teil",
       "untracked_other": "{{count}} Teile",

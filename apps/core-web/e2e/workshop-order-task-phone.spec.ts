@@ -215,7 +215,7 @@ test.describe('Workshop order undo toast above sticky chrome (AUT-919)', () => {
     expect(boxes.undo.y + boxes.undo.height).toBeLessThanOrEqual(boxes.footer.y + 2)
 
     await mainAction.click()
-    const dialog = page.getByRole('dialog')
+    const dialog = page.getByRole('alertdialog')
     await expect(dialog).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)

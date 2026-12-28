@@ -2467,8 +2467,7 @@
       "decision": "Choose a decision"
     },
     "record": {
-      "title": "Record the customer's decision",
-      "subject": "Version {{version}} · {{total}}",
+      "title": "Record the customer's decision · Version {{version}} · {{total}}",
       "decision": "Decision",
       "decisionApproved": "Approved",
       "decisionDeclined": "Declined",
@@ -3167,7 +3166,7 @@
     },
     "hasMechanicNote": "Mechanic note",
     "hoursOver": "Planned time reached: {{actual}} of {{standard}} h",
-    "deleteTaskInvoiced": "Invoice is issued",
+    "deleteTaskInvoiced": "The order has an invoice",
     "partsState": {
       "untracked_one": "{{count}} part",
       "untracked_other": "{{count}} parts",

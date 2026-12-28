@@ -64,7 +64,7 @@ describe('RecordEstimateDecisionDialog counter confirmation (AUT-1931)', () => {
 
   it('preselects no decision and keeps saving locked until one is chosen (AUT-3892)', async () => {
     renderDialog()
-    expect(screen.getByRole('dialog', { name: 'Entscheidung des Kunden erfassen' }).textContent).toMatch(/Version 1 · .*216,00/)
+    expect(screen.getByRole('dialog', { name: /^Entscheidung des Kunden erfassen · Version 1 · .*216,00/ })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Entscheidung' }).textContent).toBe('Bitte wählen')
     await chooseChannel('Telefon')
     fireEvent.change(screen.getByLabelText('Notiz (Pflicht)'), { target: { value: 'Am Telefon' } })

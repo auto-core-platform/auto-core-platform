@@ -173,6 +173,62 @@ function CheckoutPanel({
   )
 }
 
+/** What the amounts need to be read right: failed reads and what goes beyond the approval. */
+function FooterHints({
+  summaryProps,
+  fixedTotals,
+  onRetryVatRates,
+  shopSuppliesError,
+  onRetryShopSupplies,
+  hideOverrun,
+}: Pick<CheckoutFooterProps, 'fixedTotals' | 'onRetryVatRates' | 'shopSuppliesError' | 'onRetryShopSupplies'> & {
+  summaryProps: FooterSummaryProps
+  hideOverrun: boolean
+}) {
+  const record = summaryProps.actionBinding.record
+  return (
+    <>
+      <CheckoutVatRatesError fixedTotals={fixedTotals} liveTax={summaryProps.totals.tax} onRetry={onRetryVatRates} />
+      <CheckoutShopSuppliesError failed={shopSuppliesError} onRetry={onRetryShopSupplies} />
+      {hideOverrun ? null : <CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />}
+      <CheckoutApprovalLimitHint check={record.approvalLimit} orderStatus={record.status} />
+    </>
+  )
+}
+
+/** The one main action: in the open billing the step of its invoice, else the given one, else the checkout. */
+function FooterMainAction({
+  isCheckoutOpen,
+  primaryAction,
+  primaryActionLabel,
+  onPrimaryAction,
+  draftBlockReason,
+  summaryProps,
+}: Pick<CheckoutFooterProps, 'isCheckoutOpen' | 'primaryActionLabel' | 'onPrimaryAction' | 'draftBlockReason'> & {
+  primaryAction?: ReactNode
+  summaryProps: FooterSummaryProps
+}) {
+  if (isCheckoutOpen && hasOpenInvoiceStep(summaryProps)) {
+    return <CheckoutInvoiceMainAction {...summaryProps} issueBlocked={issueBlockOf(draftBlockReason, summaryProps)} />
+  }
+  if (!isCheckoutOpen && primaryAction !== undefined) return primaryAction
+  const { actionBinding } = summaryProps
+  return (
+    <WorkOrderDetailActionButton
+      binding={actionBinding}
+      actionId={
+        isWorkOrderInvoiceOpenable(actionBinding.record) ? ENTITY_ACTION_IDS.workOrderOpenInvoice : ENTITY_ACTION_IDS.workOrderCheckout
+      }
+      page={{ toggleCheckout: onPrimaryAction }}
+      variant="default"
+      size="lg"
+      showIcon={false}
+      label={primaryActionLabel}
+      className="max-md:min-h-11 max-md:px-4"
+    />
+  )
+}
+
 /**
  * Sticky footer of the work order (`DocumentTotalsBar`): net, VAT per rate, gross, the over-approval hint and the ONE
  * primary action of the page: the given one, else the checkout; while that is open, creating or issuing the invoice. Ctrl+Enter
@@ -231,33 +287,25 @@ export function CheckoutFooter({
       gross={state ? { ...totals.gross, badge: <StatusBadge status={state} /> } : totals.gross}
       due={due}
       hint={
-        <>
-          <CheckoutVatRatesError fixedTotals={fixedTotals} liveTax={summaryProps.totals.tax} onRetry={onRetryVatRates} />
-          <CheckoutShopSuppliesError failed={shopSuppliesError} onRetry={onRetryShopSupplies} />
-          {overApprovalInReason && !isCheckoutOpen ? null : <CheckoutOverrunHint orderId={record.id} orderStatus={record.status} />}
-          <CheckoutApprovalLimitHint check={record.approvalLimit} orderStatus={record.status} />
-        </>
+        <FooterHints
+          summaryProps={summaryProps}
+          fixedTotals={fixedTotals}
+          onRetryVatRates={onRetryVatRates}
+          shopSuppliesError={shopSuppliesError}
+          onRetryShopSupplies={onRetryShopSupplies}
+          hideOverrun={overApprovalInReason && !isCheckoutOpen}
+        />
       }
       primaryAction={
         <div ref={mainRef} className="flex min-h-10 items-center md:justify-end" data-testid="workshop-order-main-action">
-          {isCheckoutOpen && hasOpenInvoiceStep(summaryProps) ? (
-            <CheckoutInvoiceMainAction {...summaryProps} issueBlocked={issueBlockOf(draftBlockReason, summaryProps)} />
-          ) : primaryAction !== undefined && !isCheckoutOpen ? primaryAction : (
-            <WorkOrderDetailActionButton
-              binding={summaryProps.actionBinding}
-              actionId={
-                isWorkOrderInvoiceOpenable(record)
-                  ? ENTITY_ACTION_IDS.workOrderOpenInvoice
-                  : ENTITY_ACTION_IDS.workOrderCheckout
-              }
-              page={{ toggleCheckout: onPrimaryAction }}
-              variant="default"
-              size="lg"
-              showIcon={false}
-              label={primaryActionLabel}
-              className="max-md:min-h-11 max-md:px-4"
-            />
-          )}
+          <FooterMainAction
+            isCheckoutOpen={isCheckoutOpen}
+            primaryAction={primaryAction}
+            primaryActionLabel={primaryActionLabel}
+            onPrimaryAction={onPrimaryAction}
+            draftBlockReason={draftBlockReason}
+            summaryProps={summaryProps}
+          />
         </div>
       }
       disabledReason={{ id: 'workshop-order-main-reason', text: isCheckoutOpen ? null : reason }}

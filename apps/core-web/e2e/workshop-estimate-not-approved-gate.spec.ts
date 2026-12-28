@@ -295,7 +295,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
   })
 
   for (const [name, width] of [['desktop', 1280], ['375', 375]] as const) {
-    test(`"Bestätigung erfassen" has no intro and no hint lines, version and total stand below the title (${name}, AUT-2534)`, async ({ page }, testInfo) => {
+    test(`"Bestätigung erfassen" has no intro and no hint lines, version and total stand in the title (${name}, AUT-2534)`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 800 })
       await mockOrder(page, 'COMPLETED', 'SENT')
       await mockDraftInvoice(page)
@@ -304,7 +304,7 @@ test.describe('Workshop order: estimate not approved gate (AUT-2023)', () => {
 
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByRole('heading', { name: 'Entscheidung des Kunden erfassen' })).toBeVisible()
-      await expect(dialog.getByText(/^Version \d+ · /)).toBeVisible()
+      await expect(dialog.getByRole('heading', { name: /^Entscheidung des Kunden erfassen · Version \d+ · € \d+,\d{2}$/ })).toBeVisible()
       await expect(dialog.getByText('Der Kunde hat dem Kostenvoranschlag')).toHaveCount(0)
       await expect(dialog.getByText('Muss dem Gesamtbetrag der Version entsprechen.')).toHaveCount(0)
       await expect(dialog.getByText('Leer lassen, wenn die Entscheidung gerade eben gefallen ist.')).toHaveCount(0)

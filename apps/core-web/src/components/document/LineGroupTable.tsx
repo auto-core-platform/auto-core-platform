@@ -104,13 +104,14 @@ export function LineGroupTable<Row>({
         className="block w-full text-sm @min-[44rem]/lines:table @min-[44rem]/lines:table-fixed"
       >
         <TableHeader className="sr-only @min-[44rem]/lines:not-sr-only @min-[44rem]/lines:table-header-group">
-          <TableRow className="bg-transparent hover:bg-transparent [&>th]:bg-muted/60">
+          {/* Stacked on cards: side by side the hidden headers would reach past a phone screen. */}
+          <TableRow className="block bg-transparent hover:bg-transparent [&>th]:bg-muted/60 @min-[44rem]/lines:table-row">
             {columns.map((column, index) => (
               <TableHead
                 key={column.id}
                 scope="col"
                 className={cn(
-                  'h-9 px-2 text-xs font-medium first:rounded-tl-xl first:pl-3 last:rounded-tr-xl last:pr-3',
+                  'block h-9 px-2 text-xs font-medium @min-[44rem]/lines:table-cell first:rounded-tl-xl first:pl-3 last:rounded-tr-xl last:pr-3',
                   column.align === 'end' && 'text-right',
                   index > 0 && column.className,
                 )}

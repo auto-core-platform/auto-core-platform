@@ -17,6 +17,7 @@ import {
 import { SIDE_ACTION } from '@/components/document/SideCardHeader'
 import { PriceNote } from '@/components/parts/PriceNote'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
+import { changedRowTone, efficiencyTone, missingValueTone, partStateTone } from '@/components/status/tones'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -28,6 +29,7 @@ import { partBlockerAction, partBlockerLabel } from '@/features/workshop/part-bl
 import { runUndoIssue } from '@/features/workshop/run-part-line-action'
 import { formatNumber } from '@/lib/format'
 import { useUnitLabel } from '@/lib/inventory-unit'
+import { motionDurationClass, motionDurationMs } from '@/lib/motion-tokens'
 import { stripLeadingNoBrand } from '@/lib/part-line-text'
 import { cn, formatCurrency } from '@/lib/utils'
 import { CoreLineControls } from './CoreLineControls'
@@ -168,7 +170,7 @@ function QuantityCell({ item, readOnly, lineError, updates, merged }: CellProps 
   return (
     <motion.div
       animate={merged ? { scale: [1, 1.2, 1] } : { scale: 1 }}
-      transition={{ duration: 0.24, ease: 'easeOut' }}
+      transition={{ duration: motionDurationMs.overlay / 1000, ease: 'easeOut' }}
       className="flex origin-center items-center gap-1"
     >
       <div className="min-w-0 flex-1">
@@ -198,7 +200,7 @@ function PriceCell({ item, readOnly, lineError, updates }: CellProps) {
       kind="price"
       value={item.unitPrice}
       ariaLabel={t('taskLineEditor.unitPriceAria', { name: lineName(item) })}
-      className={cn(hasNoPrice(item) && 'border-warning/50 bg-warning/10 line-quiet:border-warning/50 line-quiet:bg-warning/10')}
+      className={cn(hasNoPrice(item) && missingValueTone)}
       onCommit={(price) => price !== null && updates.onUnitPrice(item.id, price)}
       serverError={lineError.fieldError(item.id, 'unitPrice')}
       refusedValue={lineError.refusedValue(item.id, 'unitPrice')}
@@ -236,14 +238,6 @@ function LaborState({ item, readOnly, lineError, updates }: CellProps) {
   )
 }
 
-const PART_STATES = {
-  REQUESTED: 'text-warning',
-  PENDING_PICK: 'text-warning',
-  STAGED: 'text-info',
-  CONSUMED: 'text-success',
-  CANCELLED: 'text-muted-foreground',
-} as const
-
 /** An open part says why it is open, as far as the site knows. */
 function usePartSupplyWord(item: TaskLineItem): { text: string; look: string } | null {
   const { t } = useTranslation('workshop')
@@ -259,8 +253,8 @@ function StateDot() {
   return <span className="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
 }
 
-function isPartState(status: string | null | undefined): status is keyof typeof PART_STATES {
-  return Boolean(status) && status! in PART_STATES
+function isPartState(status: string | null | undefined): status is keyof typeof partStateTone {
+  return Boolean(status) && status! in partStateTone
 }
 
 /** Where the part is; a staged one is taken from here, for any other open step the word opens the details. */
@@ -269,11 +263,11 @@ function PartState({ item, readOnly, orderId, taskId, taskDone, onShowDetails }:
   const status = item.partExecutionStatus
   const word = usePartSupplyWord(item)
   if (!isPartState(status) && taskDone) {
-    return <span className={cn(LINE_TEXT, 'gap-1.5 font-medium', PART_STATES.CONSUMED)}><StateDot />{t('enums:status.CONSUMED')}</span>
+    return <span className={cn(LINE_TEXT, 'gap-1.5 font-medium', partStateTone.CONSUMED)}><StateDot />{t('enums:status.CONSUMED')}</span>
   }
   if (!isPartState(status)) return <span className={cn(LINE_TEXT, 'hidden text-muted-foreground line-table:flex')}>–</span>
   const label = word?.text ?? t(`enums:status.${status}`)
-  const look = cn('gap-1.5 text-left font-medium', word?.look ?? PART_STATES[status])
+  const look = cn('gap-1.5 text-left font-medium', word?.look ?? partStateTone[status])
   if (readOnly || !item.blocksCompletion) return <span className={cn(LINE_TEXT, look)}><StateDot />{label}</span>
   if (partBlockerAction(item) === 'ISSUE') {
     return (
@@ -346,7 +340,7 @@ function Efficiency({ item }: { item: TaskLineItem }) {
   if (standard == null || !item.actualHours) return null
   const ratio = standard / item.actualHours
   return (
-    <Badge variant="outline" className={cn('text-xs', ratio >= 1 ? 'border-success/30 bg-success/15 text-success' : 'border-warning/30 bg-warning/15 text-warning')}>
+    <Badge variant="outline" className={cn('text-xs', ratio >= 1 ? efficiencyTone.good : efficiencyTone.low)}>
       {t('taskLineEditor.efficiency', { ratio: formatNumber(ratio, HOURS_FORMAT) })}
     </Badge>
   )
@@ -431,7 +425,7 @@ export function TaskLineRow({ item, readOnly, orderId, taskId, lineError, update
       role="row"
       data-line-item-id={item.id}
       tabIndex={-1}
-      className={cn(LINE_ROW, TASK_LINE_COLUMNS, 'relative px-3 transition-colors duration-500 last:border-b-0 focus:outline-none', merged && 'bg-info/10')}
+      className={cn(LINE_ROW, TASK_LINE_COLUMNS, 'relative px-3 transition-colors last:border-b-0 focus:outline-none', motionDurationClass.overlay, merged && changedRowTone)}
     >
       <div role="cell" className={cn(LINE_TEXT, 'hidden line-table:flex')}>
         <TypeMark type={item.type} />

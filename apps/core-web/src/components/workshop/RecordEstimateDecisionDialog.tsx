@@ -129,6 +129,8 @@ function DecisionForm({
     )
   }
 
+  const title = t('estimateDecision.record.title', { version: version.version, total: formatEstimateMoney(version.total_gross) })
+
   return (
     <form
       className="space-y-4"
@@ -138,8 +140,8 @@ function DecisionForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>{t('estimateDecision.record.title')}</DialogTitle>
-        <DialogDescription>{t('estimateDecision.record.subject', { version: version.version, total: formatEstimateMoney(version.total_gross) })}</DialogDescription>
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription className="sr-only">{title}</DialogDescription>
       </DialogHeader>
 
       <EstimateSentChangeAlert version={version} />

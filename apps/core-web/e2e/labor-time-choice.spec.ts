@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { WorkshopPOM } from './pom/WorkshopPOM';
 import { AutoCorePage } from './pom/AutoCorePage';
+import { openLineDetails } from './utils/workshop-order-page';
 import { revealSettled } from './utils/reveal';
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 
@@ -131,6 +132,8 @@ for (const viewport of [
         await choice.getByRole('radio', { name: scenario.pick }).check();
         await page.getByRole('button', { name: tle.add }).click();
 
+        // The details of the line name where its time comes from.
+        await openLineDetails(page, 'Brake pad replacement');
         const badge = page.getByText(tle.timeSource.CHOSEN);
         await expect(badge).toBeVisible();
         expect(patched).toEqual([
@@ -164,6 +167,7 @@ for (const viewport of [
         await expect(page.getByTestId('labor-time-choice')).toHaveCount(0);
         await page.getByRole('button', { name: tle.add }).click();
 
+        await openLineDetails(page, 'Brake pad replacement');
         const badge = page.getByText(tle.timeSource[sure.source]);
         await expect(badge).toBeVisible();
         expect(patched).toEqual([expect.objectContaining({ standardTimeSource: sure.source })]);

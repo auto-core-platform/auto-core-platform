@@ -8,6 +8,7 @@ import { DE_WORKSHOP } from './helpers/de-workshop'
 import { heightOf } from './utils/height-of'
 import { expectReasonUnderButton } from './utils/reason-under-button'
 import { createMockBay, createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { openMoreDetails } from './utils/workshop-order-page'
 import { mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
 
 const P = DE_WORKSHOP.planner
@@ -426,7 +427,8 @@ test.describe('AUT-4118: move an appointment to any day', () => {
     const { errors } = await mockApi(page)
     await openOrderPage(page)
 
-    await expect(page.getByText(deWorkshop.orderHeader.promisedTime).first()).toBeVisible()
+    const details = await openMoreDetails(page)
+    await expect(details.getByText(deWorkshop.orderHeader.promisedTime)).toBeVisible()
     await expect(page.getByTestId('order-move-trigger')).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('aut-4118-accounting-no-move-de-1280', { body: await page.screenshot(), contentType: 'image/png' })

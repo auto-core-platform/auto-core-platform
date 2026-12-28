@@ -33,6 +33,27 @@ export const openTaskMenu = (page: Page, title: string, label = deWorkshop.taskL
 export const openEstimateVersionMenu = (page: Page, version: number, label = deWorkshop.estimateCard.versionMenu) =>
   openMenu(page, label.replace('{{version}}', String(version)))
 
+/** Opens the details of a line: discount, VAT, where its time comes from and the rarer steps of a part. */
+export async function openLineDetails(page: Page, lineName: string, copy = deWorkshop.taskLineEditor) {
+  const menu = await openMenu(page, copy.lineMenu.replace('{{name}}', lineName))
+  await menu.getByRole('menuitem', { name: copy.showDetails, exact: true }).click()
+}
+
+/** After issuing the billing closes: the invoice stands in its card and the main action opens it. */
+export async function expectIssuedInvoice(page: Page, invoice: { id: string; number: string }, copy: Pick<typeof deWorkshop, 'checkout' | 'costBearers'> = deWorkshop) {
+  const link = page.getByRole('link', { name: copy.costBearers.invoice.replace('{{number}}', invoice.number), exact: true })
+  await expect(link).toHaveAttribute('href', `/sales/invoices/${invoice.id}`)
+  await expect(page.getByTestId('workshop-order-main-action').getByRole('button', { name: copy.checkout.openInvoice, exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: copy.checkout.close, exact: true })).toHaveCount(0)
+  // The button that was pressed is gone with the panel: the keyboard goes on at a live element.
+  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(false)
+}
+
+/** Unfolds the notices under the facts of the order; closed they are one line. */
+export async function openOrderNotices(page: Page) {
+  await page.getByTestId('document-notices').getByRole('button', { expanded: false }).click()
+}
+
 /** Adds a note of the given kind in the notes card; its editor is open afterwards. */
 export async function addOrderNote(page: Page, kind: string) {
   const menu = await openMenu(page, deWorkshop.orderPage.side.addNote)

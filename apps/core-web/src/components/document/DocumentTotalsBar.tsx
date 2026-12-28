@@ -111,8 +111,9 @@ export function DocumentTotalsBar({
       data-testid="document-totals"
       className={cn(
         'sticky bottom-[var(--phone-nav-h)] z-20 -mx-4 md:-mx-6',
-        // On a wide screen the bar runs to both edges; its content stays in line with the columns.
-        'before:absolute before:inset-y-0 before:-inset-x-[100vw] before:-z-10 before:border-t before:border-border before:bg-card before:shadow-[0_-4px_16px_rgba(15,23,42,0.08)] before:content-[""]',
+        // On a wide screen the bar runs to both edges; its content stays in line with the columns. A border image is
+        // painted outside the box without making the page wider: 12px shadow, 1px line, then the surface.
+        '[border-image:linear-gradient(to_bottom,transparent,rgb(15_23_42/0.08)_12px,var(--border)_12px,var(--border)_13px,var(--card)_13px)_fill_0//12px_100vw_0]',
         expanded && 'max-md:max-h-[calc(100dvh-var(--phone-nav-h))] max-md:overflow-y-auto',
         className,
       )}

@@ -67,14 +67,18 @@ function CustomerFact({ order }: { order: WorkshopOrder }) {
 function VehicleFact({ order: { vehicle } }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
   const access = useAccess()
+  const label = formatVehicleLabel(vehicle)
+  const link = { to: APP_ROUTE_PATHS.vehicleDetail.replace(':id', vehicle.id), allowed: can(access, 'vehicle.read') }
+  const plate = (
+    <span className="whitespace-nowrap rounded border px-1.5 text-xs" data-testid="order-header-plate">
+      {vehicle.plate || t('orderHeader.noPlate')}
+    </span>
+  )
   return (
     <Fact label={t('orderPage.facts.vehicle')} testId="order-fact-vehicle">
-      <RecordLink to={APP_ROUTE_PATHS.vehicleDetail.replace(':id', vehicle.id)} allowed={can(access, 'vehicle.read')}>
-        {formatVehicleLabel(vehicle)}
-      </RecordLink>
-      <span className="whitespace-nowrap rounded border px-1.5 text-xs" data-testid="order-header-plate">
-        {vehicle.plate || t('orderHeader.noPlate')}
-      </span>
+      {label ? <RecordLink {...link}>{label}</RecordLink> : null}
+      {/* Without make and model the plate is what leads to the vehicle. */}
+      {label ? plate : <RecordLink {...link}>{plate}</RecordLink>}
     </Fact>
   )
 }
@@ -124,7 +128,7 @@ function WorkFacts({ order, tech, editable }: { order: WorkshopOrder; tech: Retu
       <div className="basis-full max-md:hidden" aria-hidden="true" />
       {shown.ready ? (
         <Fact label={t('orderPage.facts.ready')} stands testId="order-pickup-meta">
-          <OrderPickupField order={order} canEdit={editable} compact />
+          <OrderPickupField order={order} canEdit={editable} />
         </Fact>
       ) : null}
       {shown.bay ? <Fact label={t('orderPage.facts.bay')}>{tech.assignedBayName ?? t('orderPage.facts.none')}</Fact> : null}

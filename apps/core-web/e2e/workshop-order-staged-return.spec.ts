@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
-import { openTaskMenu } from './utils/workshop-order-page'
+import { openLineDetails, openTaskMenu } from './utils/workshop-order-page'
 
 /**
  * AUT-3125: Staged and consumed workshop parts return to stock.
@@ -157,6 +157,7 @@ for (const viewport of [
       const calls = await setupRoutes(page, 'STAGED')
       await openExpandedTask(page)
 
+      await openLineDetails(page, 'Bremsbelag vorne')
       await page.getByRole('button', { name: /Zurück ins Lager/ }).click()
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible()
@@ -219,6 +220,7 @@ test.describe('Workshop order: 1-step remove and consumed rejections (AUT-3125)'
     await setupRoutes(page, 'CONSUMED')
     await openExpandedTask(page)
 
+    await openLineDetails(page, 'Bremsbelag vorne')
     await expect(page.getByRole('button', { name: /Entnahme zurücknehmen/ })).toBeVisible()
     await removeLine(page)
 

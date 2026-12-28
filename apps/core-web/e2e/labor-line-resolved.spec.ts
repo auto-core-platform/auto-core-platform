@@ -3,6 +3,7 @@ import { WorkshopPOM } from './pom/WorkshopPOM';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_WORKSHOP } from './helpers/de-workshop';
 import { trackErrors } from './utils/track-errors';
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 
 const WORKSHOP_ORDER_ID = 'WS-LABOR-RESOLVE-001';
 const LABOR_ID = '6f1c1f0e-3f5a-4c1e-9d63-5a3c1f0e3f5a';
@@ -15,8 +16,8 @@ const viewports = [
 
 // Suggestion time (search) equals the adopted time (resolved): Audi A4 B9 has a fitment time, Golf VII keeps the standard time.
 const timeScenarios = [
-  { key: 'fitment', vehicle: { make: 'Audi', model: 'A4 B9' }, aw: 15, hours: 1.5, source: 'FITMENT', option: '1,50 Std.', qty: '1,5', soll: /Soll 1,50 Std\./ },
-  { key: 'standard', vehicle: { make: 'Volkswagen', model: 'Golf VII' }, aw: 10, hours: 1, source: 'OPERATION', option: '1,00 Std.', qty: '1', soll: /Soll 1,00 Std\./ },
+  { key: 'fitment', vehicle: { make: 'Audi', model: 'A4 B9' }, aw: 15, hours: 1.5, source: 'FITMENT', option: '1,50 Std.', qty: '1,5', soll: '1,50' },
+  { key: 'standard', vehicle: { make: 'Volkswagen', model: 'Golf VII' }, aw: 10, hours: 1, source: 'OPERATION', option: '1,00 Std.', qty: '1', soll: '1,00' },
 ] as const;
 
 for (const viewport of viewports) {
@@ -130,7 +131,9 @@ for (const viewport of viewports) {
           standardAw: scenario.hours,
         }),
       ]);
-      await expect(page.getByText(scenario.soll).first()).toBeVisible();
+      // Planned time beside the worked hours of the line: "/ 1,50 Std.".
+      const line = page.locator('[data-line-item-id="li-0"]');
+      await expect(line.getByText(deWorkshop.taskLineEditor.actualOf.replace('{{hours}}', scenario.soll), { exact: true })).toBeVisible();
       // Unmocked page-load endpoints answer 502 (no backend); every other console, page and flow network error counts.
       expect(
         errors.filter((entry) =>

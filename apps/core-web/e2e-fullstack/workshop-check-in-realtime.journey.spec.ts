@@ -147,9 +147,10 @@ test.describe('Full-stack check-in realtime (AUT-2718)', () => {
       try {
         const orderId = await createFreshOrder(advisorA, fixture)
         const draft = await createCheckInDraft(advisorA, orderId, fixture.ownerAuthToken)
-        // The tenant name in the shell is hidden at 375 px, so readiness is the check-in marker itself.
+        // The tenant name in the shell is hidden at 375 px, so readiness is the open check-in itself.
         await pageB.goto(`/workshop/orders/${orderId}`)
-        const marker = pageB.getByTestId('order-check-in-open')
+        // In the intake the open check-in is the main action of the order.
+        const marker = pageB.getByTestId('workshop-order-check-in-link')
         await expect(marker).toBeVisible()
         await pageB.evaluate(() => {
           ;(window as unknown as { __checkInNoReload?: boolean }).__checkInNoReload = true

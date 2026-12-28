@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
-import { setTaskStatus, taskStatusPicker } from './utils/workshop-order-page'
+import { openLineDetails, setTaskStatus, taskStatusPicker } from './utils/workshop-order-page'
 
 /**
  * AUT-2404 / AUT-2506: a task with open parts cannot be completed. The finish dialog offers no "Fertigmelden" while a
@@ -104,6 +104,9 @@ async function openOrder(page: Page) {
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
   await expect(taskStatusPicker(page)).toBeVisible()
 }
+
+/** "Entnehmen" stands in the line itself; the rarer steps of the part stand in its details. */
+const issueInLine = (page: Page) => page.locator('[data-line-item-id="l-1"]').getByRole('button', { name: /^Entnehmen:/ })
 
 for (const viewport of [
   { name: '1280', width: 1280, height: 800 },
@@ -217,9 +220,10 @@ test.describe('Workshop order line: part actions (AUT-2404)', () => {
 
     const row = page.getByTestId('part-blocker-l-1')
     await expect(row).toContainText('Bereitgelegt, nicht entnommen')
-    await row.getByRole('button', { name: /^Entnehmen:/ }).click()
+    await issueInLine(page).click()
 
     await expect(row).toHaveCount(0)
+    await expect(issueInLine(page)).toHaveCount(0)
     expect(calls.issues).toBe(1)
     expect(problems).toEqual([])
     await testInfo.attach('aut-2404-order-line-issued-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
@@ -232,6 +236,7 @@ test.describe('Workshop order line: part actions (AUT-2404)', () => {
     await page.getByText('Bremsen vorne', { exact: true }).first().click()
 
     const row = page.getByTestId('part-blocker-l-1')
+    await openLineDetails(page, 'Wischerblatt')
     await expect(row).toContainText('Anforderung offen: Wischerblatt × 2')
     await testInfo.attach('aut-2404-order-line-request-open-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await row.getByRole('button', { name: /^Anforderung stornieren:/ }).click()
@@ -256,7 +261,7 @@ for (const viewport of [
       await page.getByText('Bremsen vorne', { exact: true }).first().click()
 
       const row = page.getByTestId('part-blocker-l-1')
-      await row.getByRole('button', { name: /^Entnehmen:/ }).click()
+      await issueInLine(page).click()
 
       const undo = page.getByRole('button', { name: 'Rückgängig' })
       await expect(undo).toBeVisible()
@@ -267,6 +272,7 @@ for (const viewport of [
       await undo.click()
 
       await expect(page.getByTestId('part-blocker-l-1')).toContainText('Bereitgelegt, nicht entnommen')
+      await expect(issueInLine(page)).toBeVisible()
       expect(calls.undos).toBe(1)
       expect(problems).toEqual([])
       await testInfo.attach(`aut-2708-undo-restored-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -284,6 +290,7 @@ for (const viewport of [
       await openOrder(page)
       await page.getByText('Bremsen vorne', { exact: true }).first().click()
 
+      await openLineDetails(page, 'Bremsbelag vorne')
       await page.getByRole('button', { name: /^Entnahme zurücknehmen:/ }).click()
 
       await expect(page.getByText(deErrors.codes.WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED).first()).toBeVisible()

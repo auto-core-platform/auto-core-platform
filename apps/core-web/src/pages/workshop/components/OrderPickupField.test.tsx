@@ -97,10 +97,10 @@ describe('OrderPickupField (AUT-1962)', () => {
     )
   })
 
-  it('shows "not set" and no editor for a locked order', () => {
+  it('shows that nothing is promised and no editor for a locked order', () => {
     mockUpdate(vi.fn())
     render(<OrderPickupField order={order(null)} canEdit={false} />)
-    expect(screen.getByTestId('order-pickup-value')).toHaveTextContent(deWorkshop.orderHeader.notSet)
+    expect(screen.getByTestId('order-pickup-value')).toHaveTextContent(deWorkshop.orderPage.facts.none)
     expect(screen.queryByTestId('order-pickup-trigger')).toBeNull()
   })
 })

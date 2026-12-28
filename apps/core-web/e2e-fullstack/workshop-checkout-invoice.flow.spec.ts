@@ -4,14 +4,15 @@ import { loadE2eFullstackFixture } from './fixture.ts'
 import { gotoWithReadySession } from './harness.ts'
 import { DE_FULLSTACK_WORKSHOP } from './de-copy.ts'
 import {
-  EN_CHECKOUT_SUMMARY,
+  EN_WORKSHOP,
   apiBase,
   authHeaders,
   createCheckoutDraftInvoice,
   createCompletedWorkshopOrder,
   issueCheckoutDraftInvoice,
   openWorkshopCheckout,
-  readCheckoutSummaryAmount,
+  readCheckoutAmount,
+  readPhoneCheckoutTotal,
   switchToEnglishViaAccountMenu,
   EN_CHECKOUT,
 } from './workshop-checkout-invoice.flow.support.ts'
@@ -25,18 +26,9 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
     await gotoWithReadySession(page, '/dashboard')
     await openWorkshopCheckout(page, order.id)
 
-    const net = await readCheckoutSummaryAmount(
-      page,
-      DE_FULLSTACK_WORKSHOP.checkoutSummary.net,
-    )
-    const vat = await readCheckoutSummaryAmount(
-      page,
-      DE_FULLSTACK_WORKSHOP.checkoutSummary.vat,
-    )
-    const total = await readCheckoutSummaryAmount(
-      page,
-      DE_FULLSTACK_WORKSHOP.checkoutSummary.total,
-    )
+    const net = await readCheckoutAmount(page, 'net')
+    const vat = await readCheckoutAmount(page, 'vat')
+    const total = await readCheckoutAmount(page, 'gross')
 
     expect(net).toMatch(/90,00/)
     expect(vat).toMatch(/18,00/)
@@ -50,27 +42,15 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
     await gotoWithReadySession(page, '/dashboard')
     await openWorkshopCheckout(page, order.id)
 
-    const panelVatBefore = await readCheckoutSummaryAmount(
-      page,
-      DE_FULLSTACK_WORKSHOP.checkoutSummary.vat,
-    )
-    const panelTotalBefore = await readCheckoutSummaryAmount(
-      page,
-      DE_FULLSTACK_WORKSHOP.checkoutSummary.total,
-    )
+    const panelVatBefore = await readCheckoutAmount(page, 'vat')
+    const panelTotalBefore = await readCheckoutAmount(page, 'gross')
     expect(panelVatBefore).toMatch(/18,00/)
     expect(panelTotalBefore).toMatch(/108,00/)
 
     await createCheckoutDraftInvoice(page)
 
-    const panelVatAfterDraft = await readCheckoutSummaryAmount(
-      page,
-      DE_FULLSTACK_WORKSHOP.checkoutSummary.vat,
-    )
-    const panelTotalAfterDraft = await readCheckoutSummaryAmount(
-      page,
-      DE_FULLSTACK_WORKSHOP.checkoutSummary.total,
-    )
+    const panelVatAfterDraft = await readCheckoutAmount(page, 'vat')
+    const panelTotalAfterDraft = await readCheckoutAmount(page, 'gross')
     expect(panelVatAfterDraft).toMatch(/18,00/)
     expect(panelTotalAfterDraft).toMatch(/108,00/)
 
@@ -93,18 +73,13 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
     await expect(
       page.getByRole('heading', { level: 2, name: DE_FULLSTACK_WORKSHOP.checkout.title, exact: true }),
     ).toBeVisible()
-    await page.locator('div.w-full.max-w-md.rounded-xl.border').scrollIntoViewIfNeeded()
+    await page.getByTestId('checkout-summary-vat').first().scrollIntoViewIfNeeded()
 
-    const vat = await readCheckoutSummaryAmount(
-      page,
-      DE_FULLSTACK_WORKSHOP.checkoutSummary.vat,
-    )
-    const total = await readCheckoutSummaryAmount(
-      page,
-      DE_FULLSTACK_WORKSHOP.checkoutSummary.total,
-    )
+    const vat = await readCheckoutAmount(page, 'vat')
+    const total = await readCheckoutAmount(page, 'gross')
     expect(vat).toMatch(/18,00/)
     expect(total).toMatch(/108,00/)
+    expect(await readPhoneCheckoutTotal(page)).toMatch(/108,00/)
   })
 
   test('EN checkout labels show the same VAT and total amounts', async ({ page, request }) => {
@@ -120,9 +95,8 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
       page.getByRole('heading', { name: EN_CHECKOUT.title, exact: true }),
     ).toBeVisible()
 
-    await expect(page.getByText(EN_CHECKOUT_SUMMARY.vat, { exact: true })).toBeVisible()
-    const vat = await readCheckoutSummaryAmount(page, EN_CHECKOUT_SUMMARY.vat)
-    const total = await readCheckoutSummaryAmount(page, EN_CHECKOUT_SUMMARY.total)
+    const vat = await readCheckoutAmount(page, 'vat', EN_WORKSHOP)
+    const total = await readCheckoutAmount(page, 'gross', EN_WORKSHOP)
     expect(vat).toMatch(/18,00|18\.00/)
     expect(total).toMatch(/108,00|108\.00/)
   })
@@ -176,14 +150,8 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
     await gotoWithReadySession(page, '/dashboard')
     await openWorkshopCheckout(page, order.id)
 
-    const vat = await readCheckoutSummaryAmount(
-      page,
-      DE_FULLSTACK_WORKSHOP.checkoutSummary.vat,
-    )
-    const total = await readCheckoutSummaryAmount(
-      page,
-      DE_FULLSTACK_WORKSHOP.checkoutSummary.total,
-    )
+    const vat = await readCheckoutAmount(page, 'vat')
+    const total = await readCheckoutAmount(page, 'gross')
     expect(vat).toMatch(/20,00/)
     expect(total).toMatch(/120,00/)
   })
@@ -277,14 +245,8 @@ test.describe('Full-stack workshop checkout VAT (AUT-965)', () => {
     await gotoWithReadySession(page, '/dashboard')
     await openWorkshopCheckout(page, order.id)
 
-    const vat = await readCheckoutSummaryAmount(
-      page,
-      DE_FULLSTACK_WORKSHOP.checkoutSummary.vat,
-    )
-    const total = await readCheckoutSummaryAmount(
-      page,
-      DE_FULLSTACK_WORKSHOP.checkoutSummary.total,
-    )
+    const vat = await readCheckoutAmount(page, 'vat')
+    const total = await readCheckoutAmount(page, 'gross')
     const expectedNet = draft.items.reduce(
       (sum, item) => sum + Number(item.quantity) * Number(item.unit_price),
       0,

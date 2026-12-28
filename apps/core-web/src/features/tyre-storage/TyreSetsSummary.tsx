@@ -104,6 +104,35 @@ function SummaryDialogs({ createOpen, setCreateOpen, editSet, setEditSet, custom
   )
 }
 
+/** The sets as links, those in storage first. */
+function TyreSetChips({ sets, readOnly = false, nameOtherOwner = false, setEditSet }: Pick<Props, 'readOnly' | 'nameOtherOwner'> & { sets: TyreSet[]; setEditSet: ChipProps['setEditSet'] }) {
+  if (sets.length === 0) return null
+  return (
+    <div className="flex flex-wrap gap-2">
+      {[...sets]
+        .sort((a, b) => Number(b.status === 'IN_STORAGE') - Number(a.status === 'IN_STORAGE'))
+        .map((set) => (
+          <TyreSetChip key={set.id} set={set} readOnly={readOnly} setEditSet={setEditSet} nameOtherOwner={nameOtherOwner} />
+        ))}
+    </div>
+  )
+}
+
+/** One line of the order page; the sets are only looked at there. */
+function TyreSetsRow({ sets, swapOrder }: { sets: TyreSet[]; swapOrder?: SwapOrder }) {
+  const { t } = useTranslation('inventory')
+  return (
+    <DocumentRow
+      title={t('tyreStorage.summary.title')}
+      info={<TyreSetChips sets={sets} readOnly setEditSet={() => undefined} />}
+      action={<TyreSwapAction order={swapOrder} sets={sets} />}
+      testId="order-tyre-storage-row"
+    >
+      {swapOrder ? <TyreOutboundAssignment order={swapOrder} sets={sets} /> : null}
+    </DocumentRow>
+  )
+}
+
 /** Vehicle mode reads /tyre-sets/by-vehicle, customer mode /tyre-sets/by-customer: no request (and no card) without the read right. */
 function usePermittedTyreSets(vehicleId: string | undefined, customerId: string | undefined) {
   const access = useAccess()
@@ -131,39 +160,22 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, asRow
   const [createOpen, setCreateOpen] = useState(false)
   const [editSet, setEditSet] = useState<TyreSet | null>(null)
 
-  const resolvedCustomerId = customerId ?? sets[0]?.customerId
-
   if (!vehicleId && !customerId) return null
   if (hiddenWithoutRead) return null
-  if (asRow && (isLoading || sets.length === 0)) return null
+  if (asRow) return sets.length > 0 ? <TyreSetsRow sets={sets} swapOrder={swapOrder} /> : null
   if (isLoading) {
     return <p className="text-sm text-muted-foreground">{t('tyreStorage.summary.loading')}</p>
   }
 
-  const chips = sets.length > 0 ? (
-    <div className="flex flex-wrap gap-2">
-      {[...sets]
-        .sort((a, b) => Number(b.status === 'IN_STORAGE') - Number(a.status === 'IN_STORAGE'))
-        .map((set) => (
-          <TyreSetChip key={set.id} set={set} readOnly={readOnly} setEditSet={setEditSet} nameOtherOwner={nameOtherOwner} />
-        ))}
-    </div>
-  ) : null
-
-  if (asRow) {
-    return (
-      <DocumentRow title={t('tyreStorage.summary.title')} info={chips} action={<TyreSwapAction order={swapOrder} sets={sets} />} testId="order-tyre-storage-row">
-        {swapOrder ? <TyreOutboundAssignment order={swapOrder} sets={sets} /> : null}
-      </DocumentRow>
-    )
-  }
+  // Only set when the member may create one here.
+  const createFor = canCreate && !readOnly ? (customerId ?? sets[0]?.customerId) : undefined
 
   return (
     <div className="space-y-2 border-t pt-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium text-foreground">{t('tyreStorage.summary.title')}</h3>
         <TyreSwapAction order={swapOrder} sets={sets} />
-        {resolvedCustomerId && !readOnly && canCreate ? (
+        {createFor ? (
           <Button
             type="button"
             variant="outline"
@@ -177,10 +189,10 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, asRow
           </Button>
         ) : null}
       </div>
-      {chips}
+      <TyreSetChips sets={sets} readOnly={readOnly} setEditSet={setEditSet} nameOtherOwner={nameOtherOwner} />
       <TyreOutboundAssignment order={swapOrder} sets={sets} />
       <SummaryDialogs createOpen={createOpen} setCreateOpen={setCreateOpen} editSet={editSet} setEditSet={setEditSet}
-        customerId={canCreate && !readOnly ? resolvedCustomerId : undefined} vehicleId={vehicleId} readOnly={readOnly} />
+        customerId={createFor} vehicleId={vehicleId} readOnly={readOnly} />
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useQuery } from '@tanstack/react-query'
 import { ClipboardCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -36,25 +37,28 @@ function useCheckInOpen(order: WorkshopOrder, checkInHref: string | null): boole
   return asked && isSuccess && data?.status !== 'COMPLETED'
 }
 
-/** The notices that apply, the most serious first. */
-function useOrderNotices(order: WorkshopOrder, checkInHref: string | null): DocumentNotice[] {
-  const { t } = useTranslation('workshop')
-  const access = useAccess()
-  const findings = useOpenFindingCount(order.id)
-  const checkInOpen = useCheckInOpen(order, checkInHref)
-  const readiness = useWarrantyReadiness(can(access, 'warranty_claim.read') ? order.id : '')
-  const vehicleNotices = selectIntakeNotices(useVehicleNotices(order.vehicle.id, 'OPEN').data?.data ?? [])
-  const missingClaims = readiness.data?.data?.length ?? 0
-  const notices: DocumentNotice[] = (order.openSafetyDefects ?? []).map((defect) => ({
+type WorkshopT = TFunction<'workshop'>
+
+function safetyNotices(t: WorkshopT, order: WorkshopOrder): DocumentNotice[] {
+  return (order.openSafetyDefects ?? []).map((defect) => ({
     id: `safety-${defect.id}`,
     content: <span className="font-medium text-destructive">{t('orderPage.notice.safety', { text: defect.finding_text })}</span>,
   }))
-  if (order.aborted_at && STOPPED_STATUSES.includes(order.status)) {
-    notices.push({ id: 'aborted', tone: 'warning', content: t('orderPage.notice.aborted', { reason: order.abort_reason ?? '–' }) })
-  }
-  if (findings > 0) notices.push({ id: 'findings', tone: 'warning', content: t('orderPage.notice.findings', { count: findings }) })
-  if (checkInOpen && checkInHref) {
-    notices.push({
+}
+
+function abortNotice(t: WorkshopT, order: WorkshopOrder): DocumentNotice[] {
+  if (!order.aborted_at || !STOPPED_STATUSES.includes(order.status)) return []
+  return [{ id: 'aborted', tone: 'warning', content: t('orderPage.notice.aborted', { reason: order.abort_reason ?? '–' }) }]
+}
+
+function countNotice(id: string, count: number, text: (count: number) => string): DocumentNotice[] {
+  return count > 0 ? [{ id, tone: 'warning', content: text(count) }] : []
+}
+
+function checkInNotice(t: WorkshopT, href: string | null): DocumentNotice[] {
+  if (!href) return []
+  return [
+    {
       id: 'check-in',
       tone: 'warning',
       content: (
@@ -65,18 +69,34 @@ function useOrderNotices(order: WorkshopOrder, checkInHref: string | null): Docu
       ),
       action: (
         <Button asChild variant="outline" size="sm" className={SIDE_ACTION}>
-          <Link to={checkInHref}>{t('orderPage.notice.checkInAction')}</Link>
+          <Link to={href}>{t('orderPage.notice.checkInAction')}</Link>
         </Button>
       ),
-    })
-  }
-  if (hasOpenLoanerAtClosing(order)) {
-    const key = order.loanerBooking?.status === 'RESERVED' ? 'orderHeader.loanerReservedTitle' : 'orderHeader.loanerOpenTitle'
-    notices.push({ id: 'loaner', tone: 'warning', content: t(key) })
-  }
-  if (missingClaims > 0) notices.push({ id: 'warranty', tone: 'warning', content: t('orderPage.notice.warranty', { count: missingClaims }) })
+    },
+  ]
+}
+
+function loanerNotice(t: WorkshopT, order: WorkshopOrder): DocumentNotice[] {
+  if (!hasOpenLoanerAtClosing(order)) return []
+  const reserved = order.loanerBooking?.status === 'RESERVED'
+  return [{ id: 'loaner', tone: 'warning', content: t(reserved ? 'orderHeader.loanerReservedTitle' : 'orderHeader.loanerOpenTitle') }]
+}
+
+/** The notices that apply, the most serious first. */
+function useOrderNotices(order: WorkshopOrder, checkInHref: string | null): DocumentNotice[] {
+  const { t } = useTranslation('workshop')
+  const access = useAccess()
+  const findings = useOpenFindingCount(order.id)
+  const checkInOpen = useCheckInOpen(order, checkInHref)
+  const readiness = useWarrantyReadiness(can(access, 'warranty_claim.read') ? order.id : '')
+  const vehicleNotices = selectIntakeNotices(useVehicleNotices(order.vehicle.id, 'OPEN').data?.data ?? [])
   return [
-    ...notices,
+    ...safetyNotices(t, order),
+    ...abortNotice(t, order),
+    ...countNotice('findings', findings, (count) => t('orderPage.notice.findings', { count })),
+    ...checkInNotice(t, checkInOpen ? checkInHref : null),
+    ...loanerNotice(t, order),
+    ...countNotice('warranty', readiness.data?.data?.length ?? 0, (count) => t('orderPage.notice.warranty', { count })),
     ...vehicleNotices.map((notice) => ({
       id: notice.id,
       tone: 'warning' as const,

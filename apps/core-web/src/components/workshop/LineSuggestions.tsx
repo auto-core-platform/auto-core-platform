@@ -101,6 +101,10 @@ export function LineSuggestions({ id, text, state, options, activeIndex, onPick,
   const up = useOpensUp(boxRef)
   const active = options[activeIndex]
   const activeId = active ? suggestionId(id, active) : null
+  // The whole list stays above the totals bar, also when it grows with the hits.
+  useEffect(() => {
+    boxRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [up, state, options.length])
   useEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' })
   }, [activeId])

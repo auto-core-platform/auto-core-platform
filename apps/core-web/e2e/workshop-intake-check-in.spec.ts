@@ -72,7 +72,7 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
     await testInfo.attach('aut-1952-check-in-prefilled-de-768', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN Check-in später THEN the intake stays and the order marks the open check-in (phone)', async ({ page }, testInfo) => {
+  test('WHEN Check-in später THEN the intake stays and the order offers the open check-in as its main action (phone)', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width: 375, height: 800 })
     await mockWorkshop(page)
@@ -83,7 +83,9 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
     await testInfo.attach('aut-1952-check-in-later-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.goto(`/workshop/orders/${ORDER_ID}`)
-    await expect(page.getByTestId('order-check-in-open')).toHaveText(DE_WORKSHOP.orderPage.notice.checkIn)
+    const checkIn = page.getByTestId('workshop-order-main-action').getByTestId('workshop-order-check-in-link')
+    await expect(checkIn).toHaveText(DE_WORKSHOP.orderHeader.startCheckIn)
+    await expect(checkIn).toHaveAttribute('href', new RegExp(`/workshop/orders/${ORDER_ID}/check-in`))
     expect(errors).toEqual([])
     await testInfo.attach('aut-1952-order-check-in-open-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })

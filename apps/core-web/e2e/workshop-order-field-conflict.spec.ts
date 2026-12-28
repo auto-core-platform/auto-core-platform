@@ -170,7 +170,7 @@ test('WHEN a colleague changed the pickup time THEN the own input stays next to 
   const { stored } = await openOrder(page)
   await page.getByTestId('order-pickup-trigger').click()
   stored.pickup_promised_at = '2031-03-04T15:00:00.000Z'
-  const input = page.getByLabel(deWorkshop.orderHeader.pickup.label)
+  const input = page.getByLabel(deWorkshop.orderHeader.pickup.label, { exact: true })
   await input.fill('2031-03-05T09:30')
   await page.getByRole('button', { name: deWorkshop.orderHeader.pickup.save, exact: true }).click()
 

@@ -135,24 +135,16 @@ function Subtotals({ lines }: { lines: TaskLineItem[] }) {
   )
 }
 
-/** The labor, parts and fees of one task with the entry row at their end. */
-export function TaskLineItemEditor({
-  workshopOrderId,
-  laborContext,
+/** Adds a line to the task, or its quantity to the line that already has the same item. */
+function useAddLine({
   taskId,
   taskCostBearer,
   lineItems,
   readOnly,
-  taskDone,
   onLineItemsChange,
-  tools,
-}: TaskLineItemEditorProps) {
+  flash,
+}: Pick<TaskLineItemEditorProps, 'taskId' | 'taskCostBearer' | 'lineItems' | 'readOnly' | 'onLineItemsChange'> & { flash: (id: string) => void }) {
   const { t } = useTranslation('workshop')
-  const lineError = useLineItemFieldError(taskId)
-  const [mergedId, flash] = useMergeFlash()
-  useEffect(() => {
-    void ensureNamespaceLoaded('workshop')
-  }, [])
   // Scans finish after the render they were typed in: they add to the lines as they are then.
   const latest = useRef({ lineItems, readOnly, onLineItemsChange })
   useLayoutEffect(() => {
@@ -175,6 +167,34 @@ export function TaskLineItemEditor({
     toast.success(t('taskLineEditor.mergedQty', { qty: formatNumber(mergedQty) }))
   }
 
+  return { nextLineId, addLine }
+}
+
+/** The lines have more than one VAT rate, so each names its own. */
+function hasMixedVat(lines: TaskLineItem[]): boolean {
+  const rates = lines.map(({ taxRate }) => taxRate).filter((rate) => rate !== undefined)
+  return new Set(rates).size > 1
+}
+
+/** The labor, parts and fees of one task with the entry row at their end. */
+export function TaskLineItemEditor({
+  workshopOrderId,
+  laborContext,
+  taskId,
+  taskCostBearer,
+  lineItems,
+  readOnly,
+  taskDone,
+  onLineItemsChange,
+  tools,
+}: TaskLineItemEditorProps) {
+  const { t } = useTranslation('workshop')
+  const lineError = useLineItemFieldError(taskId)
+  const [mergedId, flash] = useMergeFlash()
+  useEffect(() => {
+    void ensureNamespaceLoaded('workshop')
+  }, [])
+  const { nextLineId, addLine } = useAddLine({ taskId, taskCostBearer, lineItems, readOnly, onLineItemsChange, flash })
   const edits = useLineItemUpdates({ lineItems, readOnly, onLineItemsChange })
   const { linePendingReturnRemove, closeReturnRemove, handleRemoveLineItem, confirmReturnRemove } = useStagedLineRemove(
     lineItems,
@@ -191,7 +211,7 @@ export function TaskLineItemEditor({
     onActualHours: edits.updateLaborActualHours,
   }
   const lines = withoutCancelledLineItems(lineItems)
-  const mixedVat = new Set(lines.flatMap(({ taxRate }) => (taxRate === undefined ? [] : [taxRate]))).size > 1
+  const mixedVat = hasMixedVat(lines)
 
   return (
     <div className="space-y-2" data-workshop-task-editor={taskId}>

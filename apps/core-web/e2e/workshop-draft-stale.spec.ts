@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { completedOrderWithLoaner, flowErrors, json } from './utils/stale-draft-world'
 import { pageOverflow } from './utils/phone-layout'
+import { expectIssuedInvoice } from './utils/workshop-order-page'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -57,6 +58,7 @@ async function mockOrderAndStaleDraft(page: Page, calls: Calls) {
         ...(state.regenerated ? withLoaner : created),
         status: state.issued ? 'INVOICED' : created.status,
         invoice: state.discarded ? null : { id: invoiceId },
+        invoices: state.issued ? [{ id: invoiceId, status: 'ISSUED', invoice_number: issuedInvoice.invoice_number }] : [],
       }),
     }),
   )
@@ -146,7 +148,7 @@ for (const width of [375, 1280]) {
       await expect(dialog).toBeVisible()
       await dialog.getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true }).click()
       await expect.poll(() => calls.issue).toEqual(['PATCH', 'PATCH'])
-      await expect(page.getByRole('heading', { level: 2, name: deWorkshop.checkoutSummary.titleIssued.replace('{{number}}', 'RE-2026-2422') })).toBeVisible()
+      await expectIssuedInvoice(page, { id: invoiceId, number: 'RE-2026-2422' })
       await expect(page.getByRole('button', { name: deWorkshop.checkoutSummary.regenerateDraft, exact: true })).toHaveCount(0)
       await expect(page.getByRole('button', { name: deWorkshop.checkoutSummary.discardDraft, exact: true })).toHaveCount(0)
       await expect(page.getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true })).toHaveCount(0)

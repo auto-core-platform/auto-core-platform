@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { ORDER_ID as SUPERVISION_ORDER_ID, agentProposal, openSupervision } from './helpers/agent-proposals'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
+import { openOrderNotices } from './utils/workshop-order-page'
 import { trackErrors } from './utils/track-errors'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -179,6 +180,9 @@ test('WHEN the order has an open finding THEN mechanic, time, task and the three
   const errors = trackErrors(page)
   await openOrder(page, { open: true, viewport: { width: 1440, height: 900 } })
 
+  // One line says it at the top of the order; opened, it shows the finding with its answers.
+  await expect(page.getByTestId('document-notices').getByText(deWorkshop.orderPage.notice.findings_one.replace('{{count}}', '1'))).toBeInViewport({ ratio: 1 })
+  await openOrderNotices(page)
   const finding = page.getByTestId('open-finding-p-lines')
   await expect(finding).toContainText('Lukas Hofer, 04.10.2026, 10:42, Fahrwerk prüfen')
   await expect(finding).toContainText(FINDING)
@@ -196,6 +200,7 @@ test('WHEN the advisor rejects the open finding on a phone THEN the dialog asks 
   const errors = trackErrors(page)
   await openOrder(page, { open: true, viewport: { width: 375, height: 812 } })
 
+  await openOrderNotices(page)
   const finding = page.getByTestId('open-finding-p-lines')
   for (const control of [finding.getByRole('button', { name: banner.accept }), finding.getByRole('link', { name: banner.call }), finding.getByRole('button', { name: banner.reject })]) {
     await expect.poll(async () => Math.round((await control.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
@@ -216,6 +221,7 @@ test('WHEN the advisor records a yes on the phone with the keyboard at 390 px TH
   await page.setViewportSize({ width: 390, height: 844 })
   const errors = trackErrors(page)
   await openOrder(page, { open: true, viewport: { width: 390, height: 844 } })
+  await openOrderNotices(page)
   const base = `/api/workshop/orders/${ORDER_ID}/findings/p-lines/phone-approval`
   await page.route(AutoCorePage.apiRouteMatcher(`${base}/preview`), (route) =>
     route.fulfill(

@@ -4,6 +4,7 @@ import { WorkshopPOM } from './pom/WorkshopPOM'
 import { checkoutTask } from './utils/checkout-abrechnung'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+import { openLineDetails } from './utils/workshop-order-page'
 import { revealSettled } from './utils/reveal'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -48,6 +49,8 @@ for (const width of [375, 1280]) {
 
     test(`WHEN the order opens THEN each line shows its rate and only country rates are offered (de ${width})`, async ({ page }, testInfo) => {
       await openLines(page)
+      await openLineDetails(page, part.description)
+      await openLineDetails(page, fee.description)
       const rate = page.getByRole('combobox', { name: named(tle.vatAria, part.description) })
       await expect(rate).toHaveValue('10')
       await expect(page.getByRole('combobox', { name: named(tle.vatAria, fee.description) })).toHaveValue('20')
@@ -59,6 +62,7 @@ for (const width of [375, 1280]) {
 
     test(`WHEN 0 % is chosen and a reason entered THEN both are saved (de ${width})`, async ({ page }, testInfo) => {
       const { saves } = await openLines(page)
+      await openLineDetails(page, fee.description)
       await page.getByRole('combobox', { name: named(tle.vatAria, fee.description) }).selectOption('0')
       await expect.poll(() => saves.length).toBe(1)
       const reason = page.getByRole('combobox', { name: named(tle.vatReasonAria, fee.description) })

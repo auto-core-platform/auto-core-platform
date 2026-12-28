@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert } from '@/components/ui/alert'
+import { noticeTone } from '@/components/status/tones'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -13,9 +14,6 @@ export interface DocumentNotice {
   /** The one step that settles it, at the end of the line while this notice is the first one. */
   action?: ReactNode
 }
-
-/** A red frame only for what blocks something. */
-const TONES = { danger: '', warning: 'border-warning/40 bg-warning/10', info: '' }
 
 interface DocumentNoticesProps {
   notices: readonly DocumentNotice[]
@@ -52,7 +50,7 @@ export function DocumentNotices({ notices, className, details, detailsEmpty = fa
       variant={(first.tone ?? 'danger') === 'danger' ? 'destructive' : 'default'}
       // Each notice says itself whether it is announced.
       role={undefined}
-      className={cn('py-2 text-foreground md:py-1.5', TONES[first.tone ?? 'danger'], className)}
+      className={cn('py-2 text-foreground md:py-1.5', noticeTone[first.tone ?? 'danger'], className)}
       data-testid="document-notices"
     >
       <div className="flex items-start gap-3 max-sm:flex-wrap">

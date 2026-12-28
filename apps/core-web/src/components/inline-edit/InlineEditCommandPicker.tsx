@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronDown, Loader2 } from 'lucide-react'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { isBehindModal } from '@/components/ui/focus-return'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -292,10 +293,18 @@ function DesktopCommandPicker({
   panel: React.ReactNode
   trigger: React.ReactNode
 }) {
+  const triggerRef = React.useRef<HTMLButtonElement>(null)
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent className="w-72 p-0" align="start">
+      <PopoverTrigger ref={triggerRef} asChild>{trigger}</PopoverTrigger>
+      <PopoverContent
+        className="w-72 p-0"
+        align="start"
+        // The choice may have opened a dialog; the closing list must not take the focus out of it.
+        onCloseAutoFocus={(event) => {
+          if (isBehindModal(triggerRef.current)) event.preventDefault()
+        }}
+      >
         {panel}
       </PopoverContent>
     </Popover>

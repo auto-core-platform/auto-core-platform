@@ -11,7 +11,7 @@ import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import enCommon from '../../../locales/en/common.json' with { type: 'json' }
-import { openBillingFromStatus, openTaskMenu } from './utils/workshop-order-page'
+import { expectIssuedInvoice, openBillingFromStatus, openTaskMenu } from './utils/workshop-order-page'
 
 const orderId = 'wo-aut-4051'
 const invoiceId = 'inv-aut-4051'
@@ -46,6 +46,7 @@ async function openCheckoutWithDraft(page: Page, language: 'de' | 'en', options:
       order_number: 'WO-2026-4051',
       status: state.issued ? 'INVOICED' : state.tasks.every((t) => t.status === 'DONE') ? 'COMPLETED' : 'IN_PROGRESS',
       invoice: { id: invoiceId },
+      ...(state.issued ? { invoices: [{ id: invoiceId, status: 'ISSUED', invoice_number: 'RE-2026-0001' }] } : {}),
       // The forgotten task has no positions yet, so the draft still matches the order.
       tasks: state.tasks.map((t) => ({
         ...checkoutTask(t.id, t.title, t.status),
@@ -148,10 +149,9 @@ test.describe('Abrechnung: task added after the draft (AUT-4051)', () => {
       })
       await issue.click()
       await page.getByRole('alertdialog').getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
-      await expect(page.getByRole('button', { name: copy.checkout.openInvoice, exact: true })).toBeVisible()
+      await expectIssuedInvoice(page, { id: invoiceId, number: 'RE-2026-0001' }, copy)
 
       // Issued: the task can no longer be deleted.
-      await page.getByRole('button', { name: copy.checkout.close, exact: true }).click()
       const billedTask = page.locator('[data-workshop-task-id="T1"]')
       await billedTask.getByText(BILLED, { exact: true }).click()
       await expect(billedTask.getByRole('button', { expanded: true })).toBeVisible()

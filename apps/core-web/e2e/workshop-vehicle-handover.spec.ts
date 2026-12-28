@@ -297,8 +297,8 @@ for (const viewport of VIEWPORTS) {
       // Verrechnet: the action must still be there.
       await expect(page.getByRole('alertdialog')).toHaveCount(0)
       await expect(page.getByText('Verrechnet').filter({ visible: true }).first()).toBeVisible()
-      // The billing panel covers the header: close it to see the action.
-      await page.getByRole('button', { name: deWorkshop.checkout.close, exact: true }).click()
+      // Issuing closes the billing panel, which covered the header.
+      await expect(page.getByRole('button', { name: deWorkshop.checkout.close, exact: true })).toHaveCount(0)
       await expect(await openHandoverEntry(page)).toBeVisible()
       await testInfo.attach(`vehicle-handover-after-issue-de-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 

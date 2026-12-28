@@ -230,6 +230,13 @@
     }
   }
 
+  /* On a phone the totals bar and the navigation below it cover the entry row of a document. */
+  @media (width < 48rem) {
+    html:has([data-sticky-entry]) {
+      scroll-padding-bottom: calc(var(--sticky-bottom-chrome-h) + var(--phone-nav-h) + 1rem);
+    }
+  }
+
   /* The supplier file's save bar (and the phone navigation below it) cover the bottom edge (AUT-3710). */
   html:has([data-vendor-save-bar]) {
     scroll-padding-bottom: calc(var(--sticky-bottom-chrome-h) + var(--phone-nav-h) + 1rem);

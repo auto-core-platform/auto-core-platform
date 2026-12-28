@@ -5,6 +5,9 @@ import { mockSettingsBootstrap } from './helpers/settings-bootstrap'
 import { createMockFinanceSettings, createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
 import { openTaskLineEditor } from './utils/workshop-line-editor'
+import { setTaskStatus } from './utils/workshop-order-page'
+import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
+import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
@@ -149,7 +152,7 @@ async function openOrder(page: Page, lang: 'de' | 'en', width: number) {
 }
 
 async function finishLastTask(page: Page, lang: 'de' | 'en') {
-  await page.getByRole('checkbox', { name: /Inspektion/ }).click()
+  await setTaskStatus(page, 'TASK-1', (lang === 'en' ? enEnums : deEnums).status.DONE)
   await page.getByRole('alertdialog').getByRole('button', { name: COPY[lang].orderDetail.finishOrder.confirm }).click()
 }
 
