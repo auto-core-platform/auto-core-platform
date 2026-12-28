@@ -2,7 +2,10 @@ import { LeaveDayPart, Prisma } from '@prisma/client';
 import { combinedDayPart } from '../hr/hr-attendance-leave.js';
 import { expectedMinutesForScheduleDay } from '../hr/hr-work-schedule.time.js';
 import type { WorkshopCapacityMechanicDto } from './dto/workshop-capacity.dto.js';
-import { hoursAheadUntil } from './workshop-capacity.ahead.js';
+import {
+  bookedHoursAhead,
+  hoursAheadUntil,
+} from './workshop-capacity.ahead.js';
 import {
   buildCapacityCell,
   compareOrders,
@@ -158,6 +161,20 @@ function mechanicHoursLeft(
   return Prisma.Decimal.max(Prisma.Decimal.min(left, unused), ZERO);
 }
 
+/** AUT-3837: the time left without the mechanic's work that is still ahead. */
+function mechanicFreeAhead(
+  mechanic: CapacityMechanicInput,
+  day: CapacityDayInput,
+  capacity: Prisma.Decimal,
+  dayPart: LeaveDayPart | null,
+  orders: CapacityOrderRow[],
+): Prisma.Decimal | undefined {
+  const left = mechanicHoursLeft(mechanic, day, capacity, dayPart);
+  if (!left || !day.ahead) return undefined;
+  const free = left.minus(bookedHoursAhead(day.ahead, orders));
+  return Prisma.Decimal.max(free, ZERO);
+}
+
 /**
  * Mechanics as rows, days as columns: booked hours against the hours the work
  * schedule offers, with booked leave as absence (zero capacity for full day,
@@ -180,18 +197,18 @@ export function buildCapacityMechanics(input: {
         input.siteId,
         dayPart,
       );
+      const orders = input.orders
+        .filter(
+          (order) =>
+            order.mechanicId === mechanic.id && order.localDate === day.date,
+        )
+        .sort(compareOrders);
       return {
         ...buildCapacityCell({
           date: day.date,
           capacity,
-          freeCap: mechanicHoursLeft(mechanic, day, capacity, dayPart),
-          orders: input.orders
-            .filter(
-              (order) =>
-                order.mechanicId === mechanic.id &&
-                order.localDate === day.date,
-            )
-            .sort(compareOrders),
+          freeCap: mechanicFreeAhead(mechanic, day, capacity, dayPart, orders),
+          orders,
         }),
         absence: dayPart !== null ? ('LEAVE' as const) : null,
         absenceDayPart: dayPart,

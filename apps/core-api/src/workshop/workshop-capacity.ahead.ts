@@ -49,15 +49,47 @@ export function unoccupiedHoursAhead(
   ahead: DayAhead,
   occupied: TimeWindow[],
 ): Prisma.Decimal {
-  const taken = ahead.windows.flatMap((left) =>
-    occupied
-      .map((window) => ({
-        start: window.start > left.start ? window.start : left.start,
-        end: window.end < left.end ? window.end : left.end,
-      }))
-      .filter((part) => part.start < part.end),
+  return occupiedHours(ahead.windows).minus(hoursWithinAhead(ahead, occupied));
+}
+
+function hoursWithinAhead(
+  ahead: DayAhead,
+  windows: TimeWindow[],
+): Prisma.Decimal {
+  return occupiedHours(
+    ahead.windows.flatMap((left) =>
+      windows
+        .map((window) => ({
+          start: window.start > left.start ? window.start : left.start,
+          end: window.end < left.end ? window.end : left.end,
+        }))
+        .filter((part) => part.start < part.end),
+    ),
   );
-  return occupiedHours(ahead.windows).minus(occupiedHours(taken));
+}
+
+/**
+ * Today's booked labor that is still ahead: each row's hours by the share of its
+ * standing time that lies ahead. A row without standing time counts in full, as
+ * nothing says that its work is done.
+ */
+export function bookedHoursAhead(
+  ahead: DayAhead,
+  rows: {
+    plannedLaborHours: Prisma.Decimal;
+    occupiedWindows?: TimeWindow[];
+  }[],
+): Prisma.Decimal {
+  return rows.reduce((sum, { plannedLaborHours, occupiedWindows = [] }) => {
+    const standing = occupiedHours(occupiedWindows);
+    return sum.plus(
+      standing.isZero()
+        ? plannedLaborHours
+        : plannedLaborHours
+            .mul(hoursWithinAhead(ahead, occupiedWindows))
+            .div(standing),
+    );
+  }, new Prisma.Decimal(0));
 }
 
 /** Hours ahead up to a shift end ("16:30", site time); all of them without one. */

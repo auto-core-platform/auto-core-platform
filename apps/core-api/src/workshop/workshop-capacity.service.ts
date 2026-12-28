@@ -296,7 +296,7 @@ export class WorkshopCapacityService {
       days: dayInputs,
       orders: orderRows,
     });
-    const poolDays = capDayFree(dayInputs, bayRows, staffing);
+    const poolDays = capDayFree(dayInputs, bayRows, totalRows, staffing);
 
     return {
       timezone,

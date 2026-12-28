@@ -682,7 +682,6 @@ describe('WorkshopCapacityPage', () => {
     expect(within(cells[1]).getByRole('link', { name: /im Planer planen/ })).toBeInTheDocument()
   })
 
-  // Regression: the meter label and value text were hard-coded English on the German page.
   it('AUT-3837: WHEN today has no time left for an empty bay THEN it says so and offers no planning', () => {
     const bays = buildBays()
     bays[0].days[0] = { ...bays[0].days[0], bookedHours: 0, freeHours: 0, orders: [] }
@@ -695,6 +694,7 @@ describe('WorkshopCapacityPage', () => {
     expect(within(cell).queryByRole('link', { name: /planen/i })).not.toBeInTheDocument()
   })
 
+  // Regression: the meter label and value text were hard-coded English on the German page.
   it('announces the booked hours of a cell in German', () => {
     renderPage()
 

@@ -12,6 +12,7 @@ import type {
   WorkshopCapacityTotalsDto,
 } from './dto/workshop-capacity.dto.js';
 import {
+  bookedHoursAhead,
   unoccupiedHoursAhead,
   type DayAhead,
 } from './workshop-capacity.ahead.js';
@@ -163,25 +164,34 @@ function dayAvailable(
 }
 
 /**
- * AUT-3837: caps today's site-wide free hours by what the active bays and the
- * mechanics have left from now.
+ * AUT-3837: caps today's site-wide free hours by what the active bays have left
+ * from now, and by the mechanics' time left minus the booked work still ahead
+ * (also work without a bay or mechanic).
  */
 export function capDayFree(
   days: CapacityDayInput[],
   bays: WorkshopCapacityBayDto[],
+  orders: CapacityOrderRow[],
   staffing?: CapacityStaffing,
 ): CapacityDayInput[] {
   return days.map((day) => {
-    if (!day.ahead) return day;
+    const { ahead } = day;
+    if (!ahead) return day;
     const bayHours = bays
       .filter((bay) => bay.isActive)
       .flatMap((bay) => bay.days.filter((cell) => cell.date === day.date))
       .reduce((sum, cell) => sum.plus(cell.freeHours), ZERO);
     const hoursLeft = staffing?.get(day.date)?.hoursLeft;
-    return {
-      ...day,
-      freeCap: hoursLeft ? Prisma.Decimal.min(bayHours, hoursLeft) : bayHours,
-    };
+    if (!hoursLeft) return { ...day, freeCap: bayHours };
+    const stillBooked = bookedHoursAhead(
+      ahead,
+      orders.filter((order) => order.localDate === day.date),
+    );
+    const mechanicHours = Prisma.Decimal.max(
+      hoursLeft.minus(stillBooked),
+      ZERO,
+    );
+    return { ...day, freeCap: Prisma.Decimal.min(bayHours, mechanicHours) };
   });
 }
 

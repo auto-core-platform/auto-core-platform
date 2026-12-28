@@ -91,14 +91,21 @@ function figures(
   days: CapacityDayInput[],
   orders: CapacityOrderRow[] = [],
   mechanics: CapacityMechanicInput[] = [mechanic()],
+  siteBays = [bay],
 ) {
   const staffing = buildCapacityStaffing({ mechanics, days, siteId: SITE });
-  const bays = buildCapacityBays({ bays: [bay], days, orders });
-  const pool = capDayFree(days, bays, staffing);
+  const bays = buildCapacityBays({ bays: siteBays, days, orders });
+  const pool = capDayFree(days, bays, orders, staffing);
   return {
     bay: bays[0].days,
-    days: buildCapacityDays(pool, orders, 1, staffing),
-    totals: buildCapacityTotals(pool, orders, 1, TODAY, staffing),
+    days: buildCapacityDays(pool, orders, siteBays.length, staffing),
+    totals: buildCapacityTotals(
+      pool,
+      orders,
+      siteBays.length,
+      TODAY,
+      staffing,
+    ),
     mechanics: buildCapacityMechanics({
       mechanics,
       days,
@@ -145,12 +152,60 @@ describe("AUT-3837: today's free hours start now", () => {
     // 5 h are left of the day, the morning booking takes none of them.
     expect(result.bay[1]).toMatchObject({ bookedHours: 2, freeHours: 5 });
     expect(result.days[1]).toMatchObject({ bookedHours: 2, freeHours: 5 });
+    expect(result.mechanics[0].days[1].freeHours).toBe(5);
     expect(result.totals.freeHours).toBe(14.5);
 
     const later = figures(week(at('12:00')), [booked('14:00', '16:00', 2)]);
     expect(later.bay[1].freeHours).toBe(3);
     expect(later.days[1].freeHours).toBe(3);
+    expect(later.mechanics[0].days[1].freeHours).toBe(3);
     expect(later.totals.freeHours).toBe(12.5);
+  });
+
+  it('counts only the part of a booking in progress that is still ahead', () => {
+    const result = figures(week(at('12:00')), [booked('11:00', '13:00', 2)]);
+
+    // 5 h left, one of the two booked hours is still ahead.
+    expect(result.bay[1].freeHours).toBe(4);
+    expect(result.mechanics[0].days[1].freeHours).toBe(4);
+    expect(result.days[1].freeHours).toBe(4);
+  });
+
+  it('WHEN the mechanic is booked until closing THEN neither cell nor day is free', () => {
+    const result = figures(week(at('14:00')), [booked('14:00', '17:00', 3)]);
+
+    expect(result.mechanics[0].days[1].freeHours).toBe(0);
+    expect(result.days[1].freeHours).toBe(0);
+    expect(result.totals.freeHours).toBe(9.5);
+  });
+
+  it.each([
+    ['on a bay', bay.id],
+    ['without a bay', null],
+  ])(
+    'WHEN mechanics are fewer than bays THEN work ahead %s takes their time',
+    (_, bayId) => {
+      const bays = ['bay-1', 'bay-2', 'bay-3'].map((id) => ({ ...bay, id }));
+      const order = {
+        ...booked('14:00', '17:00', 3),
+        bayId,
+        mechanicId: null,
+      };
+
+      const result = figures(week(at('14:00')), [order], [mechanic()], bays);
+
+      expect(result.days[1].freeHours).toBe(0);
+      // Only the next day: the one mechanic's 9.5 h.
+      expect(result.totals.freeHours).toBe(9.5);
+    },
+  );
+
+  it('counts booked work without standing time as still ahead', () => {
+    const order = { ...booked('08:00', '10:00', 2), occupiedWindows: [] };
+    const result = figures(week(at('12:00')), [order]);
+
+    expect(result.mechanics[0].days[1].freeHours).toBe(3);
+    expect(result.days[1].freeHours).toBe(3);
   });
 
   it('leaves out the passed part of the break', () => {
