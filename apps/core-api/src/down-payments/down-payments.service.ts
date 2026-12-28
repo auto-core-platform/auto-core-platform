@@ -21,12 +21,14 @@ import {
   receivedMoney,
   type DownPaymentSource,
 } from '../invoices/down-payment-settlement.js';
+import { coreTax } from '../invoices/invoice-snapshot-v2.js';
 import { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { generateInvoiceNumber } from '../sales/helpers/invoice-number.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { settleSalePartPayments } from '../vehicle-stock/vehicle-sale-deposit-settlement.js';
 import {
+  downPaymentLines,
   requestedGross,
   splitByRate,
   splitRest,
@@ -103,14 +105,19 @@ type AskedLine = {
   tax_rate: Prisma.Decimal;
   unit_price: Prisma.Decimal;
   gross_unit_price: Prisma.Decimal | null;
+  core_value_net: Prisma.Decimal | null;
 };
 
 /** What a down payment invoice already asked for, per line. */
-const askedPart = (line: AskedLine): DownPaymentPart => ({
-  rate: line.tax_rate,
-  gross: line.gross_unit_price ?? line.unit_price,
-  net: line.unit_price,
-});
+function askedPart(line: AskedLine): DownPaymentPart {
+  const core = coreTax(line.core_value_net, line.tax_rate);
+  return {
+    rate: line.tax_rate,
+    gross: (line.gross_unit_price ?? line.unit_price).add(core),
+    net: line.unit_price,
+    coreTax: core,
+  };
+}
 
 /** The one that completes the order takes what is left; `taken` names the earlier parts for it. */
 function partsOf(
@@ -142,16 +149,11 @@ function invoiceLines(
   description: string,
 ) {
   const margin = order.taxMode === InvoiceTaxMode.MARGIN_SCHEME;
-  return parts.map((part, position) => ({
+  return downPaymentLines(parts, margin).map((line) => ({
     tenant_id: tenantId,
     description,
     quantity: new Prisma.Decimal(1),
-    // A margin line carries its gross price and shows no VAT.
-    unit_price: margin ? part.gross : part.net,
-    gross_unit_price: margin ? null : part.gross,
-    line_total: margin ? part.gross : part.net,
-    tax_rate: part.rate,
-    position,
+    ...line,
     ...order.revenueGroup,
   }));
 }
@@ -250,6 +252,7 @@ export class DownPaymentsService {
                   tax_rate: true,
                   unit_price: true,
                   gross_unit_price: true,
+                  core_value_net: true,
                 },
               },
             },

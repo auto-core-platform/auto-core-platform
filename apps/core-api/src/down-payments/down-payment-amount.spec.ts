@@ -128,10 +128,15 @@ describe('down payment amounts (AUT-4724)', () => {
       discountExempt: true,
     };
 
+    const totals = computeStandardInvoiceTotals([...billed, deduction]);
+
     expect(
-      computeStandardInvoiceTotals([...billed, deduction]).totalGross.toFixed(
-        2,
-      ),
-    ).toBe('0.00');
+      [
+        totals.totalNet,
+        totals.totalTax,
+        totals.roundingAmount,
+        totals.totalGross,
+      ].map((value) => value.toFixed(2)),
+    ).toEqual(['0.00', '0.00', '0.00', '0.00']);
   });
 });

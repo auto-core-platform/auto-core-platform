@@ -73,6 +73,16 @@ export function lineNetAmount(item: SalesOrderItemForm) {
   return lineGrossAmount(item) - (hasInvalidDiscount(item) ? 0 : lineDiscountAmount(item))
 }
 
+type GrossPricedLine = { id: string; unit_price: string; tax_rate: number; gross_unit_price?: string | null }
+
+/** The gross price of a form line, while it still carries the stored price and rate that price belongs to. */
+export function lineAtGross(item: SalesOrderItemForm, stored: readonly GrossPricedLine[]) {
+  const line = stored.find((candidate) => candidate.id === item.order_item_id)
+  if (!line?.gross_unit_price) return undefined
+  if (Number(line.unit_price) !== Number(item.unit_price) || Number(line.tax_rate) !== Number(item.tax_rate)) return undefined
+  return { quantity: Number(item.quantity), unitPrice: Number(item.unit_price), grossUnitPrice: Number(line.gross_unit_price) }
+}
+
 /** The discount fields as sent to the API: both set, or both omitted when no value is entered. */
 export function lineDiscountPayload(item: SalesOrderItemForm) {
   const value = parseDiscountValue(item.line_discount_value)

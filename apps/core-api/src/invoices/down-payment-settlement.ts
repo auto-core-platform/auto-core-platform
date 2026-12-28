@@ -225,25 +225,6 @@ async function deductionWording(
 }
 
 /**
- * AUT-4724: with nothing left to pay, no net or VAT stays behind from the cent of a gross-price rounding.
- * Larger amounts are a real VAT difference and stay.
- */
-function settledTotals(
-  totals: AppliedDownPayments['totals'],
-  taxMode: InvoiceTaxMode,
-): AppliedDownPayments['totals'] {
-  const cent = (value: Prisma.Decimal) => value.abs().lte('0.02');
-  const rounding =
-    taxMode === InvoiceTaxMode.STANDARD &&
-    totals.total_gross.isZero() &&
-    cent(totals.total_net) &&
-    cent(totals.total_tax);
-  if (!rounding) return totals;
-  const zero = new Prisma.Decimal(0);
-  return { ...totals, total_net: zero, total_tax: zero };
-}
-
-/**
  * Puts one negative line per paid down payment on the invoice that bills the order, lowers its totals and links the
  * down payments to it. Runs inside the issuing transaction, before the snapshot; null when there is nothing to deduct.
  */
@@ -310,6 +291,8 @@ export async function applyDownPayments(
           unit_price: line.net.negated(),
           gross_unit_price: line.gross.negated(),
           line_total: line.net.negated(),
+          line_kind: source.line_kind,
+          core_value_net: source.core_value_net?.negated(),
           tax_rate: source.tax_rate,
           tax_reason: source.tax_reason,
           revenue_group_name: source.revenue_group_name,
@@ -350,10 +333,7 @@ export async function applyDownPayments(
         'The down payments are higher than the invoice. Cancel one and request the right amount.',
     });
   }
-  const totals = settledTotals(
-    { total_net, total_tax, total_gross },
-    invoice.tax_mode,
-  );
+  const totals = { total_net, total_tax, total_gross };
   await tx.invoice.updateMany({
     where: { id: invoice.id, tenant_id: tenantId },
     data: totals,

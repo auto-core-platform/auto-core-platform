@@ -1,6 +1,8 @@
+import { jest } from '@jest/globals';
 import {
   CustomerType,
   DiscountType,
+  InvoiceLineKind,
   InvoiceStatus,
   InvoiceTaxMode,
   LegalEntityCountry,
@@ -10,7 +12,18 @@ import {
 import {
   buildInvoiceSnapshotV2,
   computeStandardInvoiceTotals,
+  coreTax,
 } from './invoice-snapshot-v2.js';
+import {
+  downPaymentLines,
+  splitByRate,
+  splitRest,
+  totalsByRate,
+  type DownPaymentPart,
+} from '../down-payments/down-payment-amount.js';
+import { withAltteilVatLines } from './core-lines.js';
+import { billedInvoiceLines } from './invoice-creation.helpers.js';
+import { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
 import { resolveInvoicePdfCopy } from './invoice-pdf-copy.js';
 import { invoiceText } from './invoice-pdf.spec.support.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
@@ -1012,6 +1025,188 @@ describe('down payments on the snapshot (AUT-3338)', () => {
       '-1250.00',
     ]);
     expect(snapshot.total_gross).toBe('2100.00');
+  });
+
+  const zero = new Prisma.Decimal(0);
+  const toAllocation = (
+    line: {
+      unit_price: Prisma.Decimal;
+      gross_unit_price: Prisma.Decimal | null;
+      core_value_net: Prisma.Decimal | null;
+      line_kind: InvoiceLineKind | null;
+      tax_rate: Prisma.Decimal;
+    },
+    id: string,
+    sign: 1 | -1,
+  ) =>
+    buildLineAllocation({
+      id,
+      unitPrice: line.unit_price.mul(sign),
+      grossUnitPrice: line.gross_unit_price?.mul(sign) ?? null,
+      coreValueNet: line.core_value_net?.mul(sign) ?? null,
+      lineKind: line.line_kind,
+      taxRate: line.tax_rate,
+    });
+  const amountsOf = (snapshot: ReturnType<typeof build>) => ({
+    net: snapshot.total_net,
+    tax: snapshot.total_tax,
+    rounding: snapshot.rounding_amount ?? '0.00',
+    gross: snapshot.total_gross,
+  });
+  const nothingDue = {
+    net: '0.00',
+    tax: '0.00',
+    rounding: '0.00',
+    gross: '0.00',
+  };
+
+  /** A core line deducted on the final invoice carries its gross as a gross price. */
+  function finalInvoice(
+    order: ReturnType<typeof buildLineAllocation>[],
+    downPayments: ReturnType<typeof downPaymentLines>[],
+  ) {
+    const deductions = downPayments.flat().map((line, index) => {
+      const allocated = toAllocation(line, `dp-${index}`, -1);
+      return line.line_kind
+        ? {
+            ...allocated,
+            grossUnitPrice: coreTax(
+              line.core_value_net,
+              line.tax_rate,
+            ).negated(),
+          }
+        : allocated;
+    });
+    return build(
+      {
+        downPayments: deductions.map((line) => ({
+          line_id: line.id,
+          number: 'RE-1',
+          date: '2026-09-01',
+          net: '0.00',
+          tax: '0.00',
+        })),
+      },
+      [...order, ...deductions],
+      buildInvoice({ total_gross: zero }),
+    );
+  }
+
+  it.each([
+    ['100 %', ['604.50'], [['500.00', '104.50']]],
+    [
+      '30 % and the rest',
+      ['181.35', '423.15'],
+      [
+        ['150.00', '31.35'],
+        ['350.00', '73.15'],
+      ],
+    ],
+  ])(
+    'DE order with an exchange part, down payment of %s: shows the VAT on the old part as VAT (AUT-4724)',
+    (_name, asked, documents) => {
+      const lines = withAltteilVatLines(
+        [
+          {
+            id: 'part',
+            line_kind: InvoiceLineKind.PART_EXCHANGE,
+            description: 'Lichtmaschine',
+            quantity: 1,
+            unit_price: 500,
+            tax_rate: new Prisma.Decimal(19),
+          },
+        ],
+        { country: 'DE', flatRateFarmer: false },
+      );
+      const billed = billedInvoiceLines(lines);
+      const rates = totalsByRate(billed);
+      const taken: DownPaymentPart[] = [];
+      const downPayments = asked.map((gross, index) => {
+        const amount = new Prisma.Decimal(gross);
+        const last = index === asked.length - 1;
+        const parts = last
+          ? splitRest(rates, taken)!
+          : splitByRate(amount, rates);
+        taken.push(...parts);
+        return downPaymentLines(parts, false);
+      });
+
+      downPayments.forEach((downPayment, index) => {
+        const snapshot = build(
+          { downPaymentDocument: true },
+          downPayment.map((line, i) => toAllocation(line, `l-${i}`, 1)),
+          buildInvoice(),
+        );
+        expect(amountsOf(snapshot)).toEqual({
+          net: documents[index][0],
+          tax: documents[index][1],
+          rounding: '0.00',
+          gross: asked[index],
+        });
+      });
+      const order = billed.map((line) =>
+        buildLineAllocation({ ...line, lineKind: null }),
+      );
+      expect(amountsOf(finalInvoice(order, downPayments))).toEqual(nothingDue);
+    },
+  );
+
+  it('keeps no cent of net when an existing down payment differs by one, in snapshot and invoice row (AUT-4724)', async () => {
+    // Two lines of 10.00 gross: 16.66 net on the invoice, 16.67 net on a down payment over 20.00.
+    const order = ['a', 'b'].map((id) =>
+      buildLineAllocation({
+        id,
+        unitPrice: new Prisma.Decimal('8.33'),
+        grossUnitPrice: new Prisma.Decimal(10),
+      }),
+    );
+    const snapshot = finalInvoice(order, [
+      [
+        {
+          line_kind: null,
+          unit_price: new Prisma.Decimal('16.67'),
+          gross_unit_price: new Prisma.Decimal(20),
+          core_value_net: null,
+          tax_rate: new Prisma.Decimal(20),
+          line_total: new Prisma.Decimal('16.67'),
+          position: 0,
+        },
+      ],
+    ]);
+
+    expect(amountsOf(snapshot)).toEqual(nothingDue);
+    expect(snapshot.items.map((item) => item.net)).toEqual([
+      '8.33',
+      '8.33',
+      '-16.66',
+    ]);
+    expect(snapshot.tax_breakdown).toEqual([
+      expect.objectContaining({ net: '0.00', tax: '0.00', gross: '0.00' }),
+    ]);
+
+    const updateMany = jest.fn(async (_args: unknown) => ({ count: 1 }));
+    await new InvoiceSnapshotCommitService({} as never).persistV2Snapshot(
+      { invoice: { updateMany }, invoiceItem: { updateMany } } as never,
+      'tenant-1',
+      'inv-1',
+      {
+        snapshot,
+        ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
+        dueDate: new Date(),
+        supplyFrom: new Date(),
+        supplyTo: new Date(),
+        logoAssetId: null,
+        customerId: 'cust-1',
+      },
+    );
+    const row = updateMany.mock.calls[0][0] as {
+      data: Record<'total_net' | 'total_tax' | 'total_gross', Prisma.Decimal>;
+    };
+    expect([
+      row.data.total_net.toFixed(2),
+      row.data.total_tax.toFixed(2),
+      row.data.total_gross.toFixed(2),
+    ]).toEqual(['0.00', '0.00', '0.00']);
   });
 
   it.each([

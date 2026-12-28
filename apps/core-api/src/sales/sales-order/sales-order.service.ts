@@ -100,6 +100,7 @@ import {
   type DownPaymentResolution,
 } from '../../credit-notes/down-payment-cancellation.service.js';
 import { withSalesOrderSearch } from './sales-order-search-where.js';
+import { loanerFeeGrossUnitPrices } from '../helpers/sales-order-loaner-fee.helpers.js';
 
 /** Optional on purpose: an idempotent replay returns the stored order without it. */
 function priceChangedFlag(changed: boolean): { price_changed?: boolean } {
@@ -403,6 +404,7 @@ export class SalesOrderService {
         bill_to_customer: true,
         vehicle: true,
         invoice: SALES_ORDER_INVOICE_SELECT,
+        loaner_fee_booking: { select: { fee_unit_price_cents: true } },
         follow_up_of: SALES_ORDER_LINK_SELECT,
         follow_ups: {
           ...SALES_ORDER_LINK_SELECT,
@@ -411,7 +413,12 @@ export class SalesOrderService {
       },
     });
     if (!order) throw new NotFoundException(`Sales Order ${id} not found`);
-    const orderForResponse = mapNestedCatalogItemsForHttp(order);
+    const { loaner_fee_booking: loanerFee, ...stored } = order;
+    const orderForResponse = mapNestedCatalogItemsForHttp(stored);
+    const grossPrices = loanerFeeGrossUnitPrices(
+      order.items,
+      loanerFee?.fee_unit_price_cents,
+    );
     const itemIds = order.items.map((i) => i.id);
     const picked = await this.pickedQuantitiesByItem(itemIds);
     const reserved = await reservedQuantitiesByItem(this.prisma, itemIds);
@@ -419,6 +426,7 @@ export class SalesOrderService {
       ...orderForResponse,
       items: orderForResponse.items.map((item, index) => ({
         ...item,
+        gross_unit_price: grossPrices[index]?.toFixed(2) ?? null,
         // From the stored row: the mapper above turns the cost into a string.
         below_cost: flagBelowCost(order.items[index]).below_cost,
         picked_quantity: (

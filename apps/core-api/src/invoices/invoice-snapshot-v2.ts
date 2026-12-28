@@ -798,6 +798,34 @@ function buildOrderingCustomerSnapshot(customer: Customer | null | undefined): {
   };
 }
 
+/**
+ * AUT-4724: with nothing left to pay, no net stays behind from the cent by which a down payment's net can differ
+ * from the invoice's: the last deduction of the rate takes it, so lines, VAT, rounding and totals all read 0.00.
+ * Larger amounts are a real difference and stay.
+ */
+function withoutLeftoverCents(
+  lines: readonly InvoiceBilledLineInput[],
+  netByLine: ReadonlyMap<string, Prisma.Decimal>,
+): Map<string, Prisma.Decimal> {
+  const settled = new Map(netByLine);
+  const netOf = (line: InvoiceBilledLineInput) =>
+    toMoney(netByLine.get(line.id) ?? 0);
+  const last = new Map(
+    lines
+      .filter((line) => line.discountExempt && !netOf(line).isZero())
+      .map((line) => [moneyString(line.taxRate), line]),
+  );
+  for (const [rate, line] of last) {
+    const left = lines
+      .filter((other) => moneyString(other.taxRate) === rate)
+      .reduce((sum, other) => sum.add(netOf(other)), new Prisma.Decimal(0));
+    if (!left.isZero() && left.abs().lte('0.02')) {
+      settled.set(line.id, netOf(line).sub(left));
+    }
+  }
+  return settled;
+}
+
 function buildSnapshotAmounts(
   invoice: Pick<Invoice, 'tax_mode' | 'total_gross'>,
   items: InvoiceSnapshotV2Item[],
@@ -971,11 +999,15 @@ export function buildInvoiceSnapshotV2(
     ...line,
     discountExempt: deductions.has(line.id),
   }));
-  const netByLine = allocateGlobalDiscount(
+  const allocated = allocateGlobalDiscount(
     discountable,
     invoice.global_discount_type,
     invoice.global_discount_value,
   );
+  const netByLine =
+    !isMarginScheme && deductions.size > 0 && invoice.total_gross.isZero()
+      ? withoutLeftoverCents(discountable, allocated)
+      : allocated;
 
   const snapshotItems: InvoiceSnapshotV2Item[] = lineAllocations.map(
     (line, index) => {
