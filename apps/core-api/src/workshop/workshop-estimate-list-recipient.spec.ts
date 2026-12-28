@@ -120,6 +120,7 @@ describe('estimates list row by approver (AUT-4588)', () => {
           findMany: async () => [{ id: 'leasing', phone: '+43 316 1' }],
         },
         followUpEntry: { findMany: async () => [] },
+        staffTask: { findMany: async () => [] },
         workshopEstimateVersion: { findMany: async () => [] },
       } as never,
       {

@@ -4,6 +4,10 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { ensureMeta } from './ensure-meta'
+import { DeclineReasonFields, type DeclineReasonValue } from '@/components/public-estimate/DeclineReasonFields'
+import { QuestionForm } from '@/components/public-estimate/QuestionForm'
+import { useErrorPagePhone } from '@/components/public-estimate/use-error-page-phone'
+import { WorkshopCallButton } from '@/components/public-estimate/WorkshopCallButton'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -272,6 +276,7 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
   const [b2cAccepted, setB2cAccepted] = useState(false)
   const [name, setName] = useState('')
   const [confirmingDecline, setConfirmingDecline] = useState(false)
+  const [declineReason, setDeclineReason] = useState<DeclineReasonValue>({ reason: null, comment: '' })
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -294,7 +299,13 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
               legal_blocks_accepted: legalAccepted,
               b2c_declaration_accepted: b2cAccepted,
             }
-          : { decision, legal_blocks_accepted: false, b2c_declaration_accepted: false },
+          : {
+              decision,
+              legal_blocks_accepted: false,
+              b2c_declaration_accepted: false,
+              ...(declineReason.reason ? { decline_reason: declineReason.reason } : {}),
+              ...(declineReason.comment.trim() ? { decline_comment: declineReason.comment.trim() } : {}),
+            },
       )
       onDecided(result)
     } catch (submitError: unknown) {
@@ -374,11 +385,12 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
         {confirmingDecline ? (
           <div className='space-y-2 rounded-md border p-3'>
             <p className='text-sm'>{t('publicEstimateApproval.declineConfirm')}</p>
+            <DeclineReasonFields value={declineReason} disabled={submitting} onChange={setDeclineReason} />
             <div className='flex flex-col gap-2 sm:flex-row'>
-              <Button variant='destructive' disabled={submitting} onClick={() => void submit('DECLINE')}>
+              <Button variant='destructive' className='min-h-11' disabled={submitting} onClick={() => void submit('DECLINE')}>
                 {t('publicEstimateApproval.declineYes')}
               </Button>
-              <Button variant='outline' disabled={submitting} onClick={() => setConfirmingDecline(false)}>
+              <Button variant='outline' className='min-h-11' disabled={submitting} onClick={() => setConfirmingDecline(false)}>
                 {t('publicEstimateApproval.back')}
               </Button>
             </div>
@@ -413,6 +425,9 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
     i18n.hasResourceBundle(i18n.language, 'workshop'),
   )
   const [state, setState] = useState<PageState>({ kind: 'loading' })
+  // Undefined until a loaded estimate told it; only then does an error page have to ask for the number.
+  const [phone, setPhone] = useState<string | null>()
+  const errorPhone = useErrorPagePhone(token, state.kind === 'error' && phone === undefined)
 
   useEffect(() => {
     if (workshopLocaleReady) return
@@ -438,7 +453,9 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
     setState({ kind: 'loading' })
     fetchPublicEstimate(token, controller.signal).then(
       (view) => {
-        if (!controller.signal.aborted) setState({ kind: 'view', view })
+        if (controller.signal.aborted) return
+        setPhone(view.workshop_phone ?? null)
+        setState({ kind: 'view', view })
       },
       (error: unknown) => {
         if (!controller.signal.aborted) setState({ kind: 'error', message: describeError(error) })
@@ -462,9 +479,12 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
         )}
 
         {state.kind === 'error' && (
-          <Alert variant='destructive'>
-            <AlertDescription>{state.message}</AlertDescription>
-          </Alert>
+          <div className='space-y-3'>
+            <Alert variant='destructive'>
+              <AlertDescription>{state.message}</AlertDescription>
+            </Alert>
+            <WorkshopCallButton phone={phone === undefined ? errorPhone : phone} />
+          </div>
         )}
 
         {state.kind === 'view' && (
@@ -476,6 +496,7 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
               <p className='text-sm text-slate-500'>{t('publicEstimateApproval.version', { version: state.view.document.version })}</p>
             </CardHeader>
             <CardContent className='space-y-5'>
+              <WorkshopCallButton phone={phone} />
               {state.view.decision && <RecordedDecision decision={state.view.decision} />}
               <EstimateSummary token={token} view={state.view} />
               {!state.view.decision && (
@@ -485,6 +506,13 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
                     paragraphs={state.view.legal.paragraphs}
                     onDecided={(result) => setState({ kind: 'decided', result })}
                     onTerminalError={(message) => setState({ kind: 'error', message })}
+                  />
+                  <QuestionForm
+                    token={token}
+                    describeError={describeError}
+                    onTerminalError={(error) => {
+                      if (TERMINAL_STATUSES.has(error.status)) setState({ kind: 'error', message: describeError(error) })
+                    }}
                   />
                 </>
               )}
@@ -504,6 +532,7 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
                   ? t('publicEstimateApproval.approvedAt', { date: formatDateTime(state.result.decided_at) })
                   : t('publicEstimateApproval.decidedAt', { date: formatDateTime(state.result.decided_at) })}
               </p>
+              <WorkshopCallButton phone={phone} />
             </CardContent>
           </Card>
         )}

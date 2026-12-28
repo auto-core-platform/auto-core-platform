@@ -12,6 +12,7 @@ import {
   customerBlockOf,
   useCustomerBlockOverrideDraft,
 } from '@/components/customers/CustomerBlockOverrideControl'
+import { EstimateCustomerFeedback } from '@/components/workshop/EstimateCustomerFeedback'
 import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDialog'
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateSendDialog, PENDING_REVISION_ID } from '@/components/workshop/EstimateSendDialog'
@@ -671,6 +672,7 @@ function VersionDetails({
           {version.approval.note ? t('estimateCard.approvalNote', { note: version.approval.note }) : ''}
         </p>
       )}
+      <EstimateCustomerFeedback version={version} />
       {version.pdf_generation_error && (
         <div className='flex flex-wrap items-center gap-2'>
           <p className='text-xs text-destructive' role='alert'>{t('estimateCard.pdfGenerationFailed')}</p>

@@ -85,6 +85,7 @@ function versionRow(overrides: Record<string, unknown> = {}) {
       workshop_order_id: 'order-1',
       site_id: 'site-1',
       workshop_order: { status: 'INTAKE' },
+      site: { legal_entity: { phone: ' +43 1 234567 ' } },
     },
     valid_until: VALID_UNTIL,
     snapshot: snapshotFixture(),
@@ -151,7 +152,9 @@ function build() {
       .fn()
       .mockResolvedValue('https://storage.example.test/signed/fl.jpg'),
   };
-  const estimateRealtime = { emitVersion: jest.fn().mockResolvedValue(undefined) };
+  const estimateRealtime = {
+    emitVersion: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new PublicEstimateApprovalService(
     lookup as never,
     tenantContext as never,
@@ -479,6 +482,8 @@ describe('PublicEstimateApprovalService.decide', () => {
         user_agent: 'Mozilla/5.0 (test)',
         accept_language: 'de-AT,de;q=0.9',
         amount_quoted_gross: '192.00',
+        decline_reason: null,
+        decline_comment: null,
       },
       select: { id: true },
     });
@@ -850,7 +855,9 @@ describe('PublicEstimateApprovalService on a closed order (AUT-3873)', () => {
         closedVersion('SENT', orderStatus),
       );
 
-      const error = await failureOf(service.decide(TOKEN, approval(), REQUEST, NOW));
+      const error = await failureOf(
+        service.decide(TOKEN, approval(), REQUEST, NOW),
+      );
 
       expect(error).toBeInstanceOf(GoneException);
       expect((error as GoneException).getResponse()).toMatchObject({
@@ -862,14 +869,248 @@ describe('PublicEstimateApprovalService on a closed order (AUT-3873)', () => {
 
   it('refuses when the order closes between the link check and the transaction', async () => {
     const { service, tx } = build();
-    tx.workshopOrder.findFirstOrThrow.mockResolvedValue({ status: 'CANCELLED' });
+    tx.workshopOrder.findFirstOrThrow.mockResolvedValue({
+      status: 'CANCELLED',
+    });
 
-    const error = await failureOf(service.decide(TOKEN, approval(), REQUEST, NOW));
+    const error = await failureOf(
+      service.decide(TOKEN, approval(), REQUEST, NOW),
+    );
 
     expect((error as GoneException).getResponse()).toMatchObject({
       code: 'ESTIMATE_ORDER_CLOSED',
     });
     expect(tx.workshopEstimateApprovalToken.updateMany).not.toHaveBeenCalled();
     expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('PublicEstimateApprovalService workshop contact (AUT-3887)', () => {
+  it('adds the trimmed workshop phone to the estimate view', async () => {
+    const { service } = build();
+
+    await expect(service.read(TOKEN, NOW)).resolves.toMatchObject({
+      workshop_phone: '+43 1 234567',
+    });
+  });
+
+  it('gives no phone when the company has none', async () => {
+    const { service, prisma } = build();
+    prisma.workshopEstimateVersion.findFirst.mockResolvedValue({
+      estimate: { site: { legal_entity: { phone: '  ' } } },
+    });
+
+    await expect(service.contact(TOKEN, NOW)).resolves.toEqual({ phone: null });
+  });
+
+  it('answers the phone for a used and expired link, scoped to the tenant of the token', async () => {
+    const { service, lookup, prisma, tenantContext } = build();
+    lookup.findByTokenHash.mockResolvedValue(
+      tokenRow({ consumed_at: NOW, expires_at: new Date(0) }),
+    );
+
+    await expect(service.contact(TOKEN, NOW)).resolves.toEqual({
+      phone: '+43 1 234567',
+    });
+    expect(tenantContext.setPublicEstimateApprovalTenant).toHaveBeenCalledWith(
+      'tenant-1',
+    );
+    expect(prisma.workshopEstimateVersion.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 'tenant-1', id: 'version-1' },
+      }),
+    );
+  });
+
+  it('answers not found for an unknown link', async () => {
+    const { service, lookup } = build();
+    lookup.findByTokenHash.mockResolvedValue(null);
+
+    await expect(service.contact(TOKEN, NOW)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+});
+
+describe('PublicEstimateApprovalService.ask (AUT-3887)', () => {
+  function buildAsking({ asked = 0, sender = 'member-1' } = {}) {
+    const built = build();
+    const staffTask = {
+      count: jest.fn().mockResolvedValue(asked),
+      create: jest.fn().mockResolvedValue({
+        id: 'task-1',
+        status: 'OPEN',
+        kind: 'TASK',
+        priority: 'NORMAL',
+        due_on: new Date('2026-10-20T00:00:00.000Z'),
+      }),
+    };
+    Object.assign(built.tx, {
+      staffTask,
+      tenantMember: {
+        findFirst: jest.fn().mockResolvedValue(sender ? { id: sender } : null),
+      },
+      tenant: {
+        findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+        findUnique: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+      },
+    });
+    Object.assign(built.tx.workshopEstimateVersion, {
+      findFirstOrThrow: jest.fn().mockResolvedValue({
+        sent_by_user_id: 'user-1',
+        estimate: {
+          estimate_number: 'KV-2026-0001',
+          site_id: 'site-1',
+          site: { timezone: 'Europe/Vienna' },
+          workshop_order_id: 'order-1',
+          workshop_order: { customer_id: 'customer-1' },
+        },
+      }),
+    });
+    return { ...built, staffTask };
+  }
+
+  it('files a task for the sender and leaves token and version untouched', async () => {
+    const { service, staffTask, tx, audit, estimateRealtime } = buildAsking();
+
+    await service.ask(TOKEN, '  Kann das bis Freitag warten?  ', NOW);
+
+    expect(staffTask.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+        workshop_order_id: 'order-1',
+        workshop_estimate_version_id: 'version-1',
+        customer_id: 'customer-1',
+        text: 'Kundenfrage zu KV-2026-0001: Kann das bis Freitag warten?',
+        due_on: new Date('2026-10-20T00:00:00.000Z'),
+        assignee_member_id: 'member-1',
+        unread_member_ids: ['member-1'],
+      }),
+    });
+    expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
+    expect(tx.workshopEstimateApprovalToken.updateMany).not.toHaveBeenCalled();
+    expect(audit.recordTenantMutation).toHaveBeenCalledTimes(1);
+    expect(estimateRealtime.emitVersion).toHaveBeenCalledWith(
+      'tenant-1',
+      'version-1',
+    );
+  });
+
+  it('gives the task to the owners when the sender is gone', async () => {
+    const { service, staffTask } = buildAsking({ sender: null });
+
+    await service.ask(TOKEN, 'Frage', NOW);
+
+    expect(staffTask.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ assignee_role: 'OWNER' }),
+    });
+  });
+
+  it('refuses an empty question before any database read', async () => {
+    const { service, lookup, staffTask } = buildAsking();
+
+    const error = await failureOf(service.ask(TOKEN, '   ', NOW));
+
+    expect(error).toBeInstanceOf(UnprocessableEntityException);
+    expect(lookup.findByTokenHash).not.toHaveBeenCalled();
+    expect(staffTask.create).not.toHaveBeenCalled();
+  });
+
+  it('answers gone on a link that already decided', async () => {
+    const { service, lookup, staffTask } = buildAsking();
+    lookup.findByTokenHash.mockResolvedValue(tokenRow({ consumed_at: NOW }));
+
+    await expect(service.ask(TOKEN, 'Frage', NOW)).rejects.toBeInstanceOf(
+      GoneException,
+    );
+    expect(staffTask.create).not.toHaveBeenCalled();
+  });
+
+  it('allows five questions per link in the window, then answers 429', async () => {
+    const { service } = buildAsking();
+    for (let i = 0; i < 5; i += 1) await service.ask(TOKEN, `Frage ${i}`, NOW);
+
+    const error = await failureOf(service.ask(TOKEN, 'noch eine', NOW));
+
+    expect((error as HttpException).getStatus()).toBe(429);
+  });
+
+  it('stops at the cap of questions per version with its own code', async () => {
+    const { service, staffTask } = buildAsking({ asked: 20 });
+
+    const error = await failureOf(service.ask(TOKEN, 'Frage', NOW));
+
+    expect((error as HttpException).getResponse()).toMatchObject({
+      code: 'ESTIMATE_QUESTION_LIMIT_REACHED',
+    });
+    expect(staffTask.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('PublicEstimateApprovalService decline reason (AUT-3887)', () => {
+  const decline = {
+    decision: PublicEstimateDecision.DECLINE,
+    legal_blocks_accepted: false,
+    b2c_declaration_accepted: false,
+  } as PublicEstimateDecisionDto;
+
+  it('stores the optional reason and trimmed comment with the evidence', async () => {
+    const { service, tx } = build();
+
+    await service.decide(
+      TOKEN,
+      {
+        ...decline,
+        decline_reason: 'TOO_EXPENSIVE',
+        decline_comment: '  <b>zu viel</b>  ',
+      },
+      REQUEST,
+      NOW,
+    );
+
+    expect(tx.workshopEstimateApproval.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          decline_reason: 'TOO_EXPENSIVE',
+          decline_comment: '<b>zu viel</b>',
+        }),
+      }),
+    );
+  });
+
+  it('declines without a reason', async () => {
+    const { service, tx } = build();
+
+    await service.decide(TOKEN, decline, REQUEST, NOW);
+
+    expect(tx.workshopEstimateApproval.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          decline_reason: null,
+          decline_comment: null,
+        }),
+      }),
+    );
+  });
+
+  it('keeps no reason on an approval', async () => {
+    const { service, tx } = build();
+
+    await service.decide(
+      TOKEN,
+      approval({ decline_reason: 'LATER', decline_comment: 'x' }),
+      REQUEST,
+      NOW,
+    );
+
+    expect(tx.workshopEstimateApproval.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          decline_reason: null,
+          decline_comment: null,
+        }),
+      }),
+    );
   });
 });

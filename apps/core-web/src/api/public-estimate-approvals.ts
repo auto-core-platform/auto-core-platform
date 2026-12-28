@@ -86,7 +86,11 @@ export interface PublicEstimateView {
   tyre_report: PublicTyreReportView | null
   /** Null while the estimate can still be decided; otherwise the recorded answer of this link. */
   decision: PublicEstimateDecisionResult | null
+  /** The workshop's phone, or null; without it the page shows no call button. */
+  workshop_phone?: string | null
 }
+
+export type PublicEstimateDeclineReason = NonNullable<PublicEstimateDecisionRequest['decline_reason']>
 
 type TyreWheelDto = components['schemas']['TyreWheelResponseDto']
 type TyreMeasurementDto = components['schemas']['TyreMeasurementResponseDto']
@@ -153,10 +157,10 @@ export function publicTyrePhotoUrl(token: string, position: PublicTyreWheelView[
   )
 }
 
-async function request<T>(token: string, init: RequestInit): Promise<T> {
+async function request<T>(token: string, init: RequestInit, path = ''): Promise<T> {
   let response: Response
   try {
-    response = await fetch(approvalUrl(token), { ...NO_SIDE_CHANNEL_INIT, ...init })
+    response = await fetch(`${String(approvalUrl(token))}${path}`, { ...NO_SIDE_CHANNEL_INIT, ...init })
   } catch {
     throw new PublicEstimateApprovalError(0, null, 'Network error')
   }
@@ -168,11 +172,24 @@ async function request<T>(token: string, init: RequestInit): Promise<T> {
       '',
     )
   }
-  return (await response.json()) as T
+  return (response.status === 204 ? undefined : await response.json()) as T
 }
 
 export function fetchPublicEstimate(token: string, signal?: AbortSignal): Promise<PublicEstimateView> {
   return request<PublicEstimateView>(token, { method: 'GET', headers: { Accept: 'application/json' }, signal })
+}
+
+/** Works for expired and used links too, so the error page can still offer a call. */
+export function fetchPublicEstimateContact(token: string, signal?: AbortSignal): Promise<{ phone: string | null }> {
+  return request(token, { method: 'GET', headers: { Accept: 'application/json' }, signal }, '/contact')
+}
+
+export function askPublicEstimateQuestion(token: string, question: string): Promise<void> {
+  return request(
+    token,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) },
+    '/questions',
+  )
 }
 
 export function submitPublicEstimateDecision(

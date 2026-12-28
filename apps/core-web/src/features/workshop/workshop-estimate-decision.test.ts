@@ -28,6 +28,8 @@ const approval = (overrides: Partial<Parameters<typeof describeApproval>[0]>) =>
   customer_reaction: null,
   note: null,
   recorded_by_user_id: 'user-1',
+  decline_reason: null,
+  decline_comment: null,
   ...overrides,
 })
 

@@ -152,6 +152,14 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'public',
     'Customer estimate approval by signed token. Throttled.',
   ),
+  'PublicEstimateApprovalController.contact': classified(
+    'public',
+    'Workshop phone number behind a signed estimate token. Throttled.',
+  ),
+  'PublicEstimateApprovalController.ask': classified(
+    'public',
+    'Customer question on a signed estimate token. Throttled.',
+  ),
   'PublicEstimateApprovalController.decide': classified(
     'public',
     'Customer estimate approval by signed token. Throttled.',

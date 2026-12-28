@@ -72,6 +72,11 @@ export function EstimateFollowUpCell({
   return (
     <div className="space-y-2">
       <FollowUpStandCell followUp={row.follow_up} workOrder={null} />
+      {row.customer_questions?.map((question, index) => (
+        <p key={index} className="max-w-64 break-words text-xs whitespace-normal" data-testid="estimate-list-question">
+          {question}
+        </p>
+      ))}
       {canFollowUp ? (
         <div role="presentation" className="space-y-1" onClick={(event) => event.stopPropagation()}>
           <Button

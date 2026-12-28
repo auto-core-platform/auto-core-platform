@@ -25,6 +25,8 @@ export const WORKSHOP_ESTIMATE_APPROVAL_SELECT = {
   customer_reaction: true,
   note: true,
   recorded_by_user_id: true,
+  decline_reason: true,
+  decline_comment: true,
 } satisfies Prisma.WorkshopEstimateApprovalSelect;
 
 export const WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT = {
@@ -45,6 +47,10 @@ export const WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT = {
   pdf_generated_at: true,
   pdf_generation_error: true,
   approvals: { select: WORKSHOP_ESTIMATE_APPROVAL_SELECT, take: 1 },
+  customer_questions: {
+    select: { id: true, text: true, created_at: true },
+    orderBy: { created_at: 'asc' },
+  },
 } satisfies Prisma.WorkshopEstimateVersionSelect;
 
 export type WorkshopEstimateApprovalRow =
@@ -95,6 +101,8 @@ function toWorkshopEstimateApprovalDto(
     customer_reaction: approval.customer_reaction,
     note: approval.note,
     recorded_by_user_id: approval.recorded_by_user_id,
+    decline_reason: approval.decline_reason,
+    decline_comment: approval.decline_comment,
   };
 }
 
@@ -119,6 +127,11 @@ export function toWorkshopEstimateVersionSummaryDto(
     pdf_generated_at: toIso(row.pdf_generated_at),
     pdf_generation_error: row.pdf_generation_error,
     approval: toWorkshopEstimateApprovalDto(row.approvals[0], row.total_gross),
+    customer_questions: row.customer_questions.map((question) => ({
+      id: question.id,
+      text: question.text,
+      asked_at: question.created_at.toISOString(),
+    })),
   };
 }
 

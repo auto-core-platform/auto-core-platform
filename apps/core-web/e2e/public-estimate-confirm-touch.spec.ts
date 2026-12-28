@@ -41,3 +41,39 @@ test('approval confirmations are 44px tap rows and the hint lists what is missin
   await testInfo.attach('approval-confirm-ready-de-390', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors).toEqual([])
 })
+
+/** AUT-3887: WHEN a customer wants to call, ask or decline, THEN each is a 44px target that fits the phone. */
+test('call button, question and decline reason work on the approval page (390px)', async ({ page }, testInfo) => {
+  const errors = trackErrors(page)
+  const posted: unknown[] = []
+  await page.route('**/api/public/estimate-approvals/**', (route) => {
+    if (route.request().method() === 'POST') {
+      posted.push(route.request().postDataJSON())
+      return route.fulfill({ status: 204, body: '' })
+    }
+    const view = { ...createMockPublicEstimateView(), workshop_phone: '+43 1 234 56 78' }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(view) })
+  })
+  await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
+  await page.goto(`/approve/${TOKEN}`)
+
+  const call = page.getByRole('link', { name: /Werkstatt anrufen/ })
+  await expect(call).toHaveAttribute('href', 'tel:+4312345678')
+  expect((await call.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+
+  await page.getByRole('button', { name: 'Frage stellen' }).tap()
+  await page.getByLabel('Ihre Frage *').fill('Geht es auch günstiger?')
+  await page.getByRole('button', { name: 'Frage senden' }).tap()
+  await expect(page.getByText('Frage gesendet. Die Werkstatt meldet sich.')).toBeVisible()
+  expect(posted).toEqual([{ question: 'Geht es auch günstiger?' }])
+
+  await page.getByRole('button', { name: 'Ablehnen' }).tap()
+  const reason = page.getByRole('radio', { name: 'Zu teuer' })
+  await reason.tap()
+  await expect(reason).toBeChecked()
+  expect((await reason.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.getByRole('button', { name: 'Ja, ablehnen' }).scrollIntoViewIfNeeded()
+  await testInfo.attach('approval-call-question-decline-reason-de-390', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(errors).toEqual([])
+})

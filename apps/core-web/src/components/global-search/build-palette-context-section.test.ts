@@ -1036,6 +1036,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
         legal_hold: false,
         pdf_generated_at: '2026-10-10T08:05:00.000Z',
         pdf_generation_error: null,
+        customer_questions: [],
       },
     ],
     overrun_warning: null,

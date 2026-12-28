@@ -19,6 +19,7 @@ export type WorkshopEstimateListBaseRow = Omit<
   | 'requested_by_customer'
   | 'follow_up_call_block_reason'
   | 'follow_up'
+  | 'customer_questions'
 >;
 
 export class WorkshopEstimateListRowDto {
@@ -122,6 +123,10 @@ export class WorkshopEstimateListRowDto {
   /** Current follow-up entry (who, when, result, note); null while nobody has followed up. */
   @ApiProperty({ type: FollowUpEntryResponseDto, nullable: true })
   follow_up!: FollowUpEntryResponseDto | null;
+
+  /** AUT-3887: questions the customer asked on the approval link of this version, oldest first. */
+  @ApiProperty({ type: [String] })
+  customer_questions!: string[];
 }
 
 export class WorkshopEstimateListPageMetaDto {

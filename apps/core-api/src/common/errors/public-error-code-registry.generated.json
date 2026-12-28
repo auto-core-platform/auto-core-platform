@@ -1841,6 +1841,14 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_QUESTION_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_QUESTION_LIMIT_REACHED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_REACTION_MISMATCH": {
       "public": true,
       "params": []
