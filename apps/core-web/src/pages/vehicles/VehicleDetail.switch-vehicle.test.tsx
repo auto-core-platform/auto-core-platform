@@ -15,6 +15,7 @@ vi.mock('@/api/auth-session', async (original) => ({
   useAuthSession: () => ({ data: { effectiveCapabilities: {} } }),
 }))
 vi.mock('@/api/vehicles')
+vi.mock('@/api/vehicle-lifecycle', () => ({ useReactivateVehicle: () => ({ mutateAsync: vi.fn() }) }))
 vi.mock('@/components/online-booking/OpenBookingRequestsHint', () => ({ OpenBookingRequestsHint: () => null }))
 vi.mock('./VehicleInfoCard', () => ({ VehicleInfoCard: () => null }))
 vi.mock('./VehicleOrderTabs', () => ({ VehicleOrderTabs: () => null }))

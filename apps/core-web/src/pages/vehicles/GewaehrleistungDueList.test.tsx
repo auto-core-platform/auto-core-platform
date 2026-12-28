@@ -552,5 +552,18 @@ describe('row actions (AUT-1768)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: deVehicles.followUp.title })[0])
     const dialog = await screen.findByRole('dialog')
     within(dialog).getByText('Zahlungsausfall')
+    expect(document.querySelector('a[href^="tel:"]')).toBeNull()
+  })
+
+  it('names customer, contact person, phone and deadline in the Nachfassen dialog (AUT-3693)', async () => {
+    renderRows([row('a', { type: 'COMPANY', first_name: 'Anna', last_name: 'Alpin', phone: '+43 1 234' })])
+    fireEvent.click((await screen.findAllByRole('button', { name: /Nachfassen/ }))[0])
+    const summary = within(await screen.findByTestId('due-case-summary'))
+    expect(summary.getByText('Example GmbH')).toBeInTheDocument()
+    expect(summary.getByText('Anna Alpin')).toBeInTheDocument()
+    expect(summary.getByRole('link', { name: '+43 1 234' })).toHaveAttribute('href', 'tel:+431234')
+    expect(summary.getByText(deVehicles.gewaehrleistungDue.columns.warrantyEnds)).toBeInTheDocument()
+    expect(summary.getByText('16.12.2026')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: /W-a/ })).toBeInTheDocument()
   })
 })

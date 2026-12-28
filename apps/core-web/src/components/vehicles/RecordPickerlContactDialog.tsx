@@ -105,6 +105,8 @@ type RecordPickerlContactDialogProps = {
   plate: string
   phoneConsentAllowed: boolean
   customerHint?: CustomerContactHint | null
+  /** Who is being contacted, shown above the fields. */
+  summary?: React.ReactNode
   open: boolean
   /** A successful save closes the dialog and passes the chosen result along; cancelling passes none. */
   onOpenChange: (open: boolean, savedOutcome?: Outcome) => void
@@ -179,6 +181,7 @@ export function RecordPickerlContactDialog({
   plate,
   phoneConsentAllowed,
   customerHint,
+  summary,
   open,
   onOpenChange,
 }: RecordPickerlContactDialogProps) {
@@ -238,6 +241,7 @@ export function RecordPickerlContactDialog({
           </DialogHeader>
 
           <div className="space-y-4">
+            {summary}
             <CustomerContactHintBadges hint={customerHint} />
             <div className="space-y-2">
               <Label htmlFor="pickerl-contact-channel">

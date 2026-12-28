@@ -1,3 +1,4 @@
+import { ACTIVE_AGAIN } from '../vehicle/lifecycle/vehicle-active-again.js';
 import {
   ConflictException,
   Injectable,
@@ -185,6 +186,7 @@ export class VehicleSaleReversalService {
         inventory_role:
           sale.inventory_role_snapshot ?? VehicleInventoryRole.USED,
         stock_status: VehicleStockStatus.IN_STOCK,
+        ...ACTIVE_AGAIN,
         // Deliberate: the take-back is a new stock receipt, so Standzeit restarts.
         stock_received_at: takenBackAt,
         // The ADJUSTMENT row below adds the costs on top of the purchase price.

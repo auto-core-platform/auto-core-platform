@@ -603,6 +603,7 @@ export function buildVehicleSearchWhere(
   const plateNormalized = normalizePlate(query);
   return {
     tenant_id: tenantId,
+    decommissioned_at: null,
     OR: [
       { vin: { contains: query, mode: 'insensitive' } },
       { plate: { contains: query, mode: 'insensitive' } },
@@ -956,7 +957,7 @@ export async function executeSearchWorkshop(
     prisma.customer.findMany({
       where: customerWhere,
       include: {
-        vehicles: true,
+        vehicles: { where: { decommissioned_at: null } },
       },
       skip,
       take: limit,

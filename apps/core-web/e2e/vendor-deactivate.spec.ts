@@ -129,6 +129,36 @@ for (const width of [1280, 375]) {
       expect(errors).toEqual([])
     })
 
+    test('WHEN a deactivated vendor is searched, opened from the hint and left with Back THEN the list still shows it', async ({ page }, testInfo) => {
+      const errors = collectFlowErrors(page)
+      const rows = vendors()
+      rows[1].is_active = false
+      await mockVendorDetailApi(page, rows, { deleteMode: 'refuse', hideInactive: true })
+      // The empty list asks for "Meinten Sie"; no hit here.
+      await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) => route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }))
+      await new AutoCorePage(page, list.title).navigate('/vendors')
+      const search = page.getByPlaceholder(list.searchPlaceholder)
+      await search.fill('Ehemals')
+
+      const hint = page.getByRole('button', { name: list.inactiveMatches_one.replace('{{count}}', '1') })
+      await expect(hint).toBeVisible()
+      if (width < 768) await expect.poll(async () => Math.round((await hint.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      await hint.click()
+      await expect(page).toHaveURL(/includeInactive=true/)
+      // The table writes its search to the address after a short pause.
+      await expect(page).toHaveURL(/filter_name=Ehemals/)
+      await page.getByText('Ehemals Parts Direct').first().click()
+      await expect(page.getByTestId('vendor-inactive-badge')).toBeVisible()
+
+      await page.goBack()
+      await expect(search).toHaveValue('Ehemals')
+      await expect(page.getByLabel(list.showInactive)).toBeChecked()
+      await expect(page.getByText('Ehemals Parts Direct').first()).toBeVisible()
+      if (width < 768) expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
+      await attach(page, testInfo, `vendor-list-inactive-match-after-back-de-${width}`)
+      expect(errors).toEqual([])
+    })
+
     test('WHEN a vendor is inactive THEN the purchase order vendor picker does not offer it', async ({ page }, testInfo) => {
       const errors = collectFlowErrors(page)
       const rows = vendors()

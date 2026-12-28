@@ -129,7 +129,7 @@ function CaseDialog({ row, onClose }: { row: OpenCampaignRow; onClose: () => voi
         if (!next) onClose()
       }}
       alsoSubjectIds={selected}
-      notice={<CustomerContactHintBadges hint={row.customer_hint} />}
+      summary={<CustomerContactHintBadges hint={row.customer_hint} />}
       extra={<AlsoForNotices notices={others} selected={selected} onToggle={toggle} />}
     />
   )

@@ -52,6 +52,12 @@ export class SearchResultDto {
   })
   discontinued?: boolean;
 
+  @ApiProperty({
+    required: false,
+    description: 'Vendors only: deactivated vendor, after the active hits',
+  })
+  inactive?: boolean;
+
   @ApiPropertyOptional({
     type: String,
     nullable: true,

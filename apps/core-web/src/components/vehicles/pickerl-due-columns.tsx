@@ -18,7 +18,7 @@ import {
   type PickerlContactChannel,
   type PickerlContactOutcome,
 } from './PickerlContactCell'
-import { formatCustomerName } from '@/lib/format-customer-name'
+import { companyContactPerson, formatCustomerName } from '@/lib/format-customer-name'
 import { DEFAULT_OLDER_THAN_DAYS, WINDOW_ALL, type ContactedFilter } from './PickerlDueFilters'
 
 export type PickerlDueRow = {
@@ -27,6 +27,7 @@ export type PickerlDueRow = {
   vehicle: string
   customer: string
   customerHint?: CustomerContactHint | null
+  contactPerson: string | null
   dueMonth: string
   status: string
   /** Why the status is UNKNOWN (from `pickerl_due.warnings`); null for every other status. */
@@ -204,6 +205,7 @@ export function mapPickerlDueRow(
     vehicle: `${vehicle.make} ${vehicle.model}`,
     customer: formatCustomerName(vehicle.customer),
     customerHint: vehicle.customer_hint,
+    contactPerson: companyContactPerson(vehicle.customer),
     dueMonth: dueMonthRaw ? formatIsoMonth(String(dueMonthRaw)) : emDash,
     status,
     unknownReason: mapUnknownReason(status, pickerlDue.warnings),

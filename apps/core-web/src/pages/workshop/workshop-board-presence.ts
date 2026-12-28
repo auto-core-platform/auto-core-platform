@@ -2,6 +2,8 @@ import type { TFunction } from 'i18next'
 import type { WorkshopResourcesResponse } from '@/api/workshop'
 import { todayInputValue } from '@/lib/date-utils'
 import { formatIsoDateOnly, formatTimeInZone, resolvedSystemTimeZone } from '@/lib/format'
+import { formatLocalDateInZone } from '@/lib/format/timezone'
+import { BOARD_TIME_ZONE } from './useBoardDay'
 
 type Mechanic = WorkshopResourcesResponse['mechanics'][number]
 
@@ -39,13 +41,22 @@ export function boardPresenceText(t: TFunction<'workshop'>, presence: BoardPrese
   }
 }
 
+/** True when the appointment lies after the absence: the leave end, or today for someone not clocked in yet. */
+function isBackForAppointment(presence: BoardPresence, scheduledStartAt: string | null | undefined): boolean {
+  if (!scheduledStartAt) return false
+  const lastAbsentDay = presence.presenceStatus === 'ON_LEAVE' ? presence.leaveUntil : formatLocalDateInZone(new Date(), BOARD_TIME_ZONE)
+  return lastAbsentDay !== null && formatLocalDateInZone(new Date(scheduledStartAt), BOARD_TIME_ZONE) > lastAbsentDay
+}
+
 /** Warning shown after assigning to an absent mechanic; null when no hint applies. Shared by board and Cmd+K. */
 export function boardAbsentAssignedMessage(
   t: TFunction<'workshop'>,
   name: string,
   presence: BoardPresence | undefined,
+  /** The order's appointment, if it has one: no hint when the mechanic is back by then. */
+  order?: { scheduledStartAt?: string | null },
 ): string | null {
-  if (!presence || !isBoardPresenceAbsent(presence)) return null
+  if (!presence || !isBoardPresenceAbsent(presence) || isBackForAppointment(presence, order?.scheduledStartAt)) return null
   const key = presence.presenceStatus === 'ON_LEAVE' ? 'board.presence.leaveAssigned' : 'board.presence.absentAssigned'
   return t(key, { name, status: boardPresenceText(t, presence) })
 }
