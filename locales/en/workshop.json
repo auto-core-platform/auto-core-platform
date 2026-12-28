@@ -3003,6 +3003,16 @@
     }
   },
   "taskList": {
+    "mechanic": {
+      "label": "Who",
+      "aria": "Who: {{name}}",
+      "likeOrder": "Same as order",
+      "action": "Change mechanic of a task",
+      "saved": "Mechanic changed",
+      "saveFailed": "Mechanic not changed",
+      "runningBody": "{{name}} is working on it now. End the time and change the mechanic?",
+      "runningConfirm": "End time"
+    },
     "reportedIssue": "Reported issue",
     "reportedIssuePlaceholder": "Customer reported issue...",
     "reportedIssueEmpty": "Add reported issue",
