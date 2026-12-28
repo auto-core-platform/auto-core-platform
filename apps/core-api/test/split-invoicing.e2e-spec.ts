@@ -570,10 +570,26 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
 
     it("keeps a planned order's payer on takeover unless one is sent", async () => {
       await setFlag(true);
+      const site = await prisma.site.findFirstOrThrow({
+        where: { tenant_id: tenantId },
+      });
       const takeOver = async (sent: Record<string, unknown>) => {
+        // Its own bay per booking, so the two appointments never overlap.
+        const bay = await prisma.bay.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: site.id,
+            name: `Bühne ${randomUUID()}`,
+            is_active: true,
+            sort_order: 1,
+          },
+        });
+        const startAt = Date.now() + 86_400_000;
         const planned = await orderFor({
           status: 'SCHEDULED',
-          scheduledStartAt: new Date(Date.now() + 86_400_000).toISOString(),
+          bayId: bay.id,
+          scheduledStartAt: new Date(startAt).toISOString(),
+          scheduledEndAt: new Date(startAt + 3_600_000).toISOString(),
           defaultCostBearer: 'WARRANTY',
         });
         expect(planned.status).toBe(201);
