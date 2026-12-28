@@ -455,6 +455,24 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopEstimateController.discardPreview': op(
+    'workshop.estimate.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopEstimateController.discard': op(
+    'workshop.estimate.revise',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopEstimateController.copy': op(
+    'workshop.estimate.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopEstimateController.listPage': op(
     'workshop.estimate.read',
     BACK_OFFICE,

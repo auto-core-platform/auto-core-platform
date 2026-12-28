@@ -5,22 +5,28 @@ import { useNavigate } from 'react-router-dom'
 import { canOpenEstimate } from '@/features/actions/action-role-predicates'
 import {
   createEstimateRowActions,
-  type EstimateActionRecord,
   getEstimateRowHref,
   type EstimateListRow,
+  type EstimateRowActionContext,
 } from '@/features/actions/estimate-row-actions'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryRowBehaviour } from '@/features/actions/use-registry-row-behaviour'
 import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-shortcuts'
 
 /** Row click, link, context menu and `o` shortcut of the estimates list, all from the registry. */
-export function useEstimateListRowBehaviour(records: EstimateListRow[], onFollowUp: (row: EstimateActionRecord) => void) {
+export function useEstimateListRowBehaviour(
+  records: EstimateListRow[],
+  { onFollowUp, onDiscard, onCopy }: Pick<EstimateRowActionContext, 'onFollowUp' | 'onDiscard' | 'onCopy'>,
+) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
   const access = useActionAccess()
 
   const definitions = useMemo(() => createEstimateRowActions(t), [t])
-  const runContext = useMemo(() => ({ navigate, onFollowUp }), [navigate, onFollowUp])
+  const runContext = useMemo(
+    () => ({ navigate, onFollowUp, onDiscard, onCopy }),
+    [navigate, onFollowUp, onDiscard, onCopy],
+  )
 
   const tableBehaviour = useMemo(
     () => ({

@@ -210,4 +210,35 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
       }
     }
   })
+
+  test('discard and copy dialogs of a draft fit at 375px (AUT-3893)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/capped-count'), (route) =>
+      route.fulfill(json(e2eCappedCountBody(1))),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates'), (route) =>
+      route.fulfill(json(e2eCursorPageBody([estimate(1, { status: 'DRAFT', sent_at: null })], { limit: 50 }))),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/ver-1/discard'), (route) =>
+      route.fulfill(json({ orderCancellable: true, orderNumber: 'WO-2026-0001' })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, page_size: 25 } })),
+    )
+    const app = new AutoCorePage(page, '')
+
+    const openDialog = async (action: string, title: string, buttonName: string) => {
+      await app.navigate(`/workshop/estimates?action=${action}&version=ver-1&number=KV-2026-0001`)
+      const dialog = page.getByRole('dialog', { name: title })
+      await expect(dialog).toBeVisible()
+      const button = dialog.getByRole('button', { name: buttonName, exact: true })
+      await expect.poll(async () => (await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+    }
+
+    await openDialog('estimate.discard', 'KV-2026-0001 verwerfen?', 'Entwurf verwerfen')
+    await testInfo.attach('estimate-discard-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await openDialog('estimate.copy', 'KV-2026-0001 kopieren', 'Kopieren')
+    await testInfo.attach('estimate-copy-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 })

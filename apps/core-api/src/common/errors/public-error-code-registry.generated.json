@@ -1740,6 +1740,14 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_COPY_NO_LINES": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_COPY_TARGET_IN_USE": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_CUSTOMER_EMAIL_INVALID": {
       "public": true,
       "params": []
@@ -1822,6 +1830,10 @@
       "params": []
     },
     "ESTIMATE_NOT_DECIDABLE": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_NOT_DISCARDABLE": {
       "public": true,
       "params": []
     },

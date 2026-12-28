@@ -14,6 +14,7 @@ import {
 } from '@/components/customers/CustomerBlockOverrideControl'
 import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDialog'
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
+import { EstimateVersionDraftActions } from '@/components/workshop/EstimateVersionDraftActions'
 import { EstimateSendDialog, PENDING_REVISION_ID } from '@/components/workshop/EstimateSendDialog'
 import { EstimateSentChangeAlert } from '@/components/workshop/EstimateSentChangeAlert'
 import { changedSentVersion } from '@/features/workshop/sent-estimate-change'
@@ -835,6 +836,13 @@ function VersionRow({
               className={estimatePhoneButton}
             />
           ))}
+        <EstimateVersionDraftActions
+          version={version}
+          isLatest={isLatest}
+          record={actionRecord}
+          access={access}
+          className={estimatePhoneButton}
+        />
         {!isDraft && (
           <DownloadVersionButton
             isDownloading={isDownloading}
