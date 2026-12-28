@@ -22491,6 +22491,11 @@ export interface components {
              * @example 5000.00
              */
             received: string;
+            /**
+             * @description Settled money only, as in the open amount of the invoice; pending payments are left out.
+             * @example 5000.00
+             */
+            paid: string;
             /** @enum {string} */
             status: "OPEN" | "PAID" | "CANCELLED" | "DEDUCTED";
             deductedOnNumber: string | null;
@@ -25604,11 +25609,18 @@ export interface components {
         CounterStatusLineDto: {
             salesOrderItemId: string;
             description: string;
-            /** @enum {string|null} */
-            state: "ORDERED" | "READY" | "COLLECTED" | null;
+            /**
+             * @description PREPARED: on a supplier order that has not been sent to the supplier yet.
+             * @enum {string|null}
+             */
+            state: "PREPARED" | "ORDERED" | "READY" | "COLLECTED" | null;
             quantity: string;
             readyQuantity: string;
             missingQuantity: string;
+            /** @description Still expected from the supplier, prepared orders included. */
+            onOrderQuantity: string;
+            /** @description The supplier order that still has to be sent. */
+            preparedOrderId: string | null;
             storagePlace: string | null;
         };
         CounterCancellationDto: {

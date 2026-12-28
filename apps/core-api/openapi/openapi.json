@@ -69298,6 +69298,11 @@
             "example": "5000.00",
             "description": "Money on this down payment invoice, settled or still pending."
           },
+          "paid": {
+            "type": "string",
+            "example": "5000.00",
+            "description": "Settled money only, as in the open amount of the invoice; pending payments are left out."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -69321,6 +69326,7 @@
           "tax",
           "gross",
           "received",
+          "paid",
           "status",
           "deductedOnNumber"
         ]
@@ -79910,10 +79916,12 @@
             "type": "string",
             "nullable": true,
             "enum": [
+              "PREPARED",
               "ORDERED",
               "READY",
               "COLLECTED"
-            ]
+            ],
+            "description": "PREPARED: on a supplier order that has not been sent to the supplier yet."
           },
           "quantity": {
             "type": "string"
@@ -79923,6 +79931,15 @@
           },
           "missingQuantity": {
             "type": "string"
+          },
+          "onOrderQuantity": {
+            "type": "string",
+            "description": "Still expected from the supplier, prepared orders included."
+          },
+          "preparedOrderId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The supplier order that still has to be sent."
           },
           "storagePlace": {
             "type": "string",
@@ -79936,6 +79953,8 @@
           "quantity",
           "readyQuantity",
           "missingQuantity",
+          "onOrderQuantity",
+          "preparedOrderId",
           "storagePlace"
         ]
       },

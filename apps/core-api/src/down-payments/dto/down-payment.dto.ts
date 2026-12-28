@@ -51,6 +51,12 @@ export class DownPaymentDto {
       'Money on this down payment invoice, settled or still pending.',
   })
   received!: string;
+  @ApiProperty({
+    example: '5000.00',
+    description:
+      'Settled money only, as in the open amount of the invoice; pending payments are left out.',
+  })
+  paid!: string;
   @ApiProperty({ enum: ['OPEN', 'PAID', 'CANCELLED', 'DEDUCTED'] })
   status!: 'OPEN' | 'PAID' | 'CANCELLED' | 'DEDUCTED';
   @ApiProperty({ type: String, nullable: true })

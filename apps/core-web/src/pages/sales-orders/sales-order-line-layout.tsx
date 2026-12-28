@@ -4,20 +4,40 @@ import { cn } from '@/lib/utils'
 
 /**
  * One grid for the lines of a new, an open and a locked order (AUT-4718): #, description, quantity, unit price,
- * discount, ready, VAT, net total. A narrow container shows a card per line. The `line-*` variants are in `index.css`.
+ * discount, state, VAT (mixed rates only), net total. A narrow container shows a card per line. The `line-*` variants are in `index.css`.
  */
 export const LINE_ROW =
   'grid grid-cols-3 items-start gap-x-3 gap-y-3 border-b px-4 py-4 text-sm line-table:gap-x-2 line-table:gap-y-0 line-table:py-1'
 
-/** Column tracks. With the picked column or fields the discount takes a second row until `line-row`; the literals are for Tailwind. */
+/**
+ * Column tracks, with and without the VAT column (it only shows for mixed rates). With the state column or fields the
+ * discount takes a second row until `line-row`; the literals are for Tailwind.
+ */
 export const LINE_COLUMNS = {
-  editable:
-    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_3.75rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_3.75rem_5.5rem_2rem]',
-  editablePicked:
-    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_8.5rem_5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_7.25rem_3.75rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_7.5rem_3.75rem_5.5rem_2rem]',
-  locked: 'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_3.75rem_5.5rem]',
-  lockedPicked:
-    'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_7.25rem_3.75rem_5.5rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_7.5rem_3.75rem_5.5rem]',
+  editable: {
+    plain:
+      'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_5.5rem_2rem]',
+    withTax:
+      'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_3.75rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_3.75rem_5.5rem_2rem]',
+  },
+  editableState: {
+    plain:
+      'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.25rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_8.25rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_8.25rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_8.25rem_5.5rem_2rem]',
+    withTax:
+      'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.25rem_5rem_5.5rem_2.75rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem_8.5rem_8.25rem_5rem_5.5rem_2.75rem] line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_8.25rem_3.75rem_5.5rem_2rem] line-row:line-quiet:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_8.25rem_3.75rem_5.5rem_2rem]',
+  },
+  locked: {
+    plain:
+      'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_5.5rem]',
+    withTax:
+      'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_3.75rem_5.5rem]',
+  },
+  lockedState: {
+    plain:
+      'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_8.25rem_5.5rem_2rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_8.25rem_5.5rem_2rem]',
+    withTax:
+      'line-table:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_8.25rem_3.75rem_5.5rem_2rem] line-row:grid-cols-[1.25rem_minmax(0,1fr)_6rem_5.25rem_6rem_8.25rem_3.75rem_5.5rem_2rem]',
+  },
 } as const
 
 /** Classes that numbers share: right-aligned in the table, digits of equal width. */
@@ -37,9 +57,9 @@ export const LINE_TEXT = 'flex min-h-11 items-center line-table:pointer-fine:min
 export const LINE_DISCOUNT_BELOW =
   'order-2 line-table:order-1 line-table:col-span-3 line-table:col-start-2 line-table:flex line-table:flex-wrap line-table:items-center line-table:gap-x-2 line-table:pt-0.5 line-row:order-none line-row:col-span-1 line-row:col-start-auto line-row:block line-row:pt-0'
 
-/** On a card, "Bereit" needs two of the three columns for its buttons and "0 von 20"; the net total stands beside it. */
-export const LINE_PICKED = 'order-1 col-span-2 line-table:order-none line-table:col-span-1'
-export const LINE_TOTAL_BESIDE_PICKED = 'order-1 line-table:order-none'
+/** On a card, the state needs two of the three columns for its text and button; the net total stands beside it. */
+export const LINE_STATE = 'order-1 col-span-2 line-table:order-none line-table:col-span-1'
+export const LINE_TOTAL_BESIDE_STATE = 'order-1 line-table:order-none'
 
 /** The description is a field that grows with its text, so a long one is readable without a click. */
 export const LINE_DESCRIPTION =
@@ -49,26 +69,40 @@ export const LINE_DESCRIPTION =
 export const LINE_DISCOUNT_LABEL = 'line-table:mb-0 line-row:hidden'
 
 /** Column headers; they only show in the table layout. `columns` are the tracks of the rows below. */
-export function LineHeaderRow({ columns, picked, editable }: { columns: string; picked: boolean; editable: boolean }) {
+export function LineHeaderRow({
+  columns,
+  state,
+  tax,
+  editable,
+}: {
+  columns: string
+  /** With the column that says where the part stands. */
+  state: boolean
+  /** With the VAT column. */
+  tax: boolean
+  editable: boolean
+}) {
   const { t } = useTranslation('sales')
   return (
     <div
       role="row"
-      className={cn('hidden border-b px-4 py-2 text-xs font-medium text-muted-foreground line-table:grid line-table:gap-x-2', columns)}
+      className={cn('hidden border-b px-4 py-1.5 text-xs font-medium text-muted-foreground line-table:grid line-table:gap-x-2', columns)}
     >
       <span role="columnheader" className="text-center">{t('orders.create.rowNumber')}</span>
       <span role="columnheader" className={editable ? 'pl-[7px]' : undefined}>{t('orders.create.columns.description')}</span>
       <span role="columnheader" className="text-right">{t('orders.create.columns.qty')}</span>
       <span role="columnheader" className={cn('text-right', LINE_NUMBER_INSET)}>{t('orders.create.columns.price')}</span>
-      <span role="columnheader" className={cn('text-right', (editable || picked) && 'hidden line-row:block')}>
+      <span role="columnheader" className={cn('text-right', (editable || state) && 'hidden line-row:block')}>
         {t('orders.create.columns.discount')}
       </span>
-      {picked && <span role="columnheader" className="text-right">{t('orders.detail.columns.picked')}</span>}
-      <span role="columnheader" className={cn('text-right', editable ? 'pr-[27px] line-quiet:pr-[7px]' : LINE_NUMBER_INSET)}>
-        {t('orders.create.columns.tax')}
-      </span>
+      {state && <span role="columnheader">{t('orders.detail.columns.state')}</span>}
+      {tax && (
+        <span role="columnheader" className={cn('text-right', editable ? 'pr-[27px] line-quiet:pr-[7px]' : LINE_NUMBER_INSET)}>
+          {t('orders.create.columns.tax')}
+        </span>
+      )}
       <span role="columnheader" className="text-right">{t('orders.create.columns.total')}</span>
-      {editable && <span role="columnheader" aria-hidden="true" />}
+      {(editable || state) && <span role="columnheader" aria-hidden="true" />}
     </div>
   )
 }

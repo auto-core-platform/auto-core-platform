@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useDownPayments, type DownPayment, type DownPaymentSource } from '@/api/down-payments'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { SideCardContent, SideCardHeader } from '@/components/document/SideCardHeader'
+import { Card } from '@/components/ui/card'
 import { createDownPaymentRequestAction } from '@/features/actions/down-payment-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
@@ -16,6 +18,14 @@ import { formatCurrency } from '@/lib/utils'
 import { DownPaymentDialog } from './DownPaymentDialog'
 
 const NO_RECORD = {}
+const COMPACT_REQUEST = {
+  label: '',
+  icon: Plus,
+  iconClassName: 'mr-0',
+  variant: 'ghost',
+  size: 'icon',
+  className: 'size-8 shrink-0 pointer-coarse:size-11',
+} as const
 
 function DownPaymentRow({ payment }: { payment: DownPayment }) {
   const { t } = useTranslation('sales')
@@ -68,6 +78,8 @@ type DownPaymentsCardProps = {
   /** False where the order can no longer take one, or on the invoice draft that deducts them. */
   canRequest: boolean
   heldDeposit?: string | null
+  /** In a narrow side column: without down payments only the line that asks for one. */
+  compact?: boolean
 }
 
 /** AUT-3338: the down payment invoices of an order, and the button that asks for one. */
@@ -80,7 +92,7 @@ export function DownPaymentsCard(props: DownPaymentsCardProps) {
   )
 }
 
-function DownPaymentsContent({ source, canRequest, heldDeposit }: DownPaymentsCardProps) {
+function DownPaymentsContent({ source, canRequest, heldDeposit, compact = false }: DownPaymentsCardProps) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const allowed = can(access, 'invoice.read')
@@ -95,21 +107,20 @@ function DownPaymentsContent({ source, canRequest, heldDeposit }: DownPaymentsCa
 
   return (
     <Card data-testid="down-payments">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-        <CardTitle className="text-base">{t('downPayments.title')}</CardTitle>
+      <SideCardHeader title={t('downPayments.title')} compact={compact}>
         {canRequest ? (
           <RegistryActionButton
             action={action}
             record={NO_RECORD}
             runContext={context}
             access={access}
-            className="min-h-11"
+            {...(compact ? { ...COMPACT_REQUEST, 'aria-label': action.label, title: action.label } : { className: 'min-h-11' })}
           />
         ) : null}
-      </CardHeader>
-      <CardContent className="space-y-2">
+      </SideCardHeader>
+      <SideCardContent compact={compact} empty={data?.length === 0} className="space-y-2">
         <DownPaymentList payments={data} error={error} />
-      </CardContent>
+      </SideCardContent>
       <DownPaymentDialog
         open={open}
         onClose={() => setOpen(false)}

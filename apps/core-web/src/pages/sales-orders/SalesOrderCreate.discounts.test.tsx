@@ -149,8 +149,25 @@ describe('SalesOrderCreate customer discount (AUT-3381)', () => {
     await waitFor(() => expect([discountOf(1), discountOf(2)]).toEqual(['7,50', '7,50']))
   })
 
+  it('offers one discount for all lines only from two lines on', async () => {
+    await renderWithLine()
+    expect(screen.queryByLabelText(D.allLabel)).not.toBeInTheDocument()
+    await addLine(/AIR-1/)
+    expect(screen.getByLabelText(D.allLabel)).toBeInTheDocument()
+  })
+
+  it('marks the discount of a line only while it is not valid', async () => {
+    await renderWithLine()
+    const field = () => screen.getByRole('textbox', { name: deSales.orders.create.discountValueAria.replace('{{index}}', '1') })
+    expect(field()).not.toHaveAttribute('aria-invalid', 'true')
+    fireEvent.change(field(), { target: { value: '150' } })
+    await waitFor(() => expect(field()).toHaveAttribute('aria-invalid', 'true'))
+    expect(screen.getByRole('alert')).toHaveTextContent(deSales.orders.create.errors.discountInvalid)
+  })
+
   it('refuses more than 100 percent for all lines', async () => {
     await renderWithLine()
+    await addLine(/AIR-1/)
     fireEvent.change(screen.getByLabelText(D.allLabel), { target: { value: '101' } })
     expect(screen.getByRole('button', { name: D.apply })).toBeDisabled()
     expect(screen.getByText(deSales.orders.create.errors.discountInvalid)).toBeInTheDocument()
@@ -175,6 +192,7 @@ describe('SalesOrderCreate customer discount (AUT-3381)', () => {
 
   it('asks about discounts set for all lines too', async () => {
     await renderWithLine()
+    await addLine(/AIR-1/)
     fireEvent.change(screen.getByLabelText(D.allLabel), { target: { value: '20' } })
     fireEvent.click(screen.getByRole('button', { name: D.apply }))
     await autosaved()

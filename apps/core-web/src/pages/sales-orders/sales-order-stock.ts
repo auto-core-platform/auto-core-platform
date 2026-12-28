@@ -30,7 +30,8 @@ export interface PartStock {
 }
 
 const positive = (value: number | string | null | undefined) => Math.max(0, Number(value) || 0)
-const roundQuantity = (value: number) => Math.round(value * 1000) / 1000
+/** Quantities have three decimals; sums of them must not leave a rest like 0.0000001. */
+export const roundQuantity = (value: number) => Math.round(value * 1000) / 1000
 
 export const missingQuantity = ({ available, required }: PartStock) =>
   Math.max(0, roundQuantity(required - available))
@@ -61,6 +62,16 @@ export function partStocks(
   return stocks
 }
 
+export interface SalesOrderStock {
+  stocks: Map<string, PartStock>
+  loading: boolean
+  /** Parts just added: the others keep their figures, these have none until the request answers. */
+  pending: ReadonlySet<string>
+  /** No figures could be loaded. */
+  failed: boolean
+  retry: () => void
+}
+
 /** Stock of the lines' parts at the order's site, in one request for all lines. Needs `stock.read`. */
 function useSalesOrderStock(
   siteId: string | null | undefined,
@@ -68,21 +79,28 @@ function useSalesOrderStock(
   /** Known figures (e.g. from the part search) shown until the request answers. */
   fallback: Readonly<Record<string, number>> = {},
   orderId?: string,
-): Map<string, PartStock> {
+): SalesOrderStock {
   const access = useAccess()
   const ids = lines.flatMap((line) => (line.catalog_item_id ? [line.catalog_item_id] : []))
-  const { data: loaded = [] } = useInventoryStockAtSite(siteId ?? '', ids, can(access, 'stock.read'))
+  const { data, isLoading, isError, isPlaceholderData, refetch } = useInventoryStockAtSite(siteId ?? '', ids, can(access, 'stock.read'))
+  const loaded = data ?? []
   const openStock = new Map<string, number>(Object.entries(fallback))
   for (const row of loaded) openStock.set(row.catalog_item_id, Number(row.quantity_available))
   const holds = new Map(loaded.map((row) => [row.catalog_item_id, row.sales_holds]))
-  return partStocks(lines, openStock, holds, orderId)
+  return {
+    stocks: partStocks(lines, openStock, holds, orderId),
+    loading: isLoading,
+    pending: new Set(isPlaceholderData ? ids.filter((id) => !openStock.has(id)) : []),
+    failed: isError && !data,
+    retry: () => void refetch(),
+  }
 }
 
 /**
  * Stock of a stored order's lines. An invoiced or cancelled order has nothing left to supply (and an invoiced one has
  * its stock deducted already), so it gets no figures and therefore no shortage.
  */
-export function useOpenSalesOrderStock(order: SalesOrder): Map<string, PartStock> {
+export function useOpenSalesOrderStock(order: SalesOrder): SalesOrderStock {
   const closed = order.status === 'INVOICED' || order.status === 'CANCELLED'
   return useSalesOrderStock(order.site_id, closed ? [] : order.items, {}, order.id)
 }
@@ -96,7 +114,7 @@ export function useSalesOrderLineStocks(
 ) {
   const [searchStock, setSearchStock] = useState<Record<string, number>>({})
   const activeSiteId = useAuthSession().data?.activeSiteId
-  const stocks = useSalesOrderStock(
+  const { stocks } = useSalesOrderStock(
     siteId ?? activeSiteId,
     items.map((item) => ({
       catalog_item_id: item.catalog_item_id,

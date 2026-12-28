@@ -1,4 +1,4 @@
-import { Fragment, useRef } from 'react'
+import { Fragment, useRef, type ReactNode } from 'react'
 import { MoreHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Access } from '@/access/access'
@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { executeEntityAction, type EntityActionDefinition } from '@/features/actions/entity-action'
 
-type MenuEntry = {
+export type MenuEntry = {
   id: string
   label: string
   icon: EntityActionDefinition<never, never>['icon']
@@ -46,12 +46,30 @@ export function menuEntry<TRecord, TContext>(
   ]
 }
 
-/** "⋯" of the order header: every step but the next one; what ends the order stands last and in red. */
-export function SalesOrderMoreMenu({ entries }: { entries: MenuEntry[] }) {
+/** "⋯" of the order header or of a line: every step but the next one; what ends something stands last and in red. */
+export function SalesOrderMoreMenu({
+  entries,
+  label,
+  trigger: ownTrigger,
+  triggerClassName,
+  align = 'end',
+  children,
+}: {
+  entries: MenuEntry[]
+  /** Translated name of the button; "Weitere Aktionen" without it. */
+  label?: string
+  /** Look of the button instead of "⋯", e.g. the status. */
+  trigger?: ReactNode
+  triggerClassName?: string
+  align?: 'start' | 'end'
+  /** Choices above the entries. */
+  children?: ReactNode
+}) {
   const { t } = useTranslation('sales')
   const trigger = useRef<HTMLButtonElement>(null)
   const chosen = useRef<(() => void) | null>(null)
-  if (entries.length === 0) return null
+  if (entries.length === 0 && !children) return null
+  const name = label ?? t('orders.detail.moreActions')
   const firstDanger = entries.findIndex((entry) => entry.danger)
 
   /** Runs the step from the button, not from the closing menu: its dialog then gives the focus back to the button. */
@@ -69,17 +87,19 @@ export function SalesOrderMoreMenu({ entries }: { entries: MenuEntry[] }) {
       <DropdownMenuTrigger asChild>
         <Button
           ref={trigger}
-          variant="outline"
+          variant={triggerClassName ? 'ghost' : 'outline'}
           size="icon"
-          className="size-10 shrink-0 max-sm:size-11"
-          aria-label={t('orders.detail.moreActions')}
-          title={t('orders.detail.moreActions')}
+          className={triggerClassName ?? 'size-10 shrink-0 max-sm:size-11'}
+          aria-label={name}
+          title={name}
           data-action-exempt="ui-state"
         >
-          <MoreHorizontal aria-hidden="true" />
+          {ownTrigger ?? <MoreHorizontal aria-hidden="true" />}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" onCloseAutoFocus={runChosen}>
+      <DropdownMenuContent align={align} onCloseAutoFocus={runChosen}>
+        {children}
+        {children && entries.length > 0 ? <DropdownMenuSeparator /> : null}
         {entries.map(({ id, label, icon: Icon, disabled, danger, describedBy, run }, index) => (
           <Fragment key={id}>
             {index > 0 && index === firstDanger ? <DropdownMenuSeparator /> : null}

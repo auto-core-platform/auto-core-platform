@@ -9,7 +9,12 @@ import { useCurrentRecordActions } from '@/features/actions/use-current-record-a
 import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { deSales } from '@/test/de-sales'
+import { withCheckout, type SalesOrderMainActionKind } from './sales-order-main-action'
+import { summarizeTax } from './sales-order-tax'
+import { SalesOrderCheckoutDialog } from './SalesOrderCheckoutDialog'
 import { SalesOrderHeaderActions } from './SalesOrderHeaderActions'
+import { SalesOrderTotalsBar } from './SalesOrderTotalsBar'
+import { useSalesOrderCheckout } from './use-sales-order-checkout'
 
 const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'SALES' | 'ACCOUNTING' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
@@ -91,6 +96,7 @@ function answer(url: string, method: string): Response {
     server.invoice = { ...server.invoice!, status: 'PAID', outstanding_amount: '0.00' }
     return url.endsWith('/pay') ? json(registerPayment) : json({ payment: { status: 'SETTLED_EXTERNAL' } }, 201)
   }
+  if (url.includes('down-payments')) return json([])
   if (url.includes('/registers/')) return json({ id: 'mov-1', number: 7, tseAvailable: true })
   return json({})
 }
@@ -126,11 +132,32 @@ function Palette() {
   )
 }
 
-function renderHeader(order: object = baseOrder) {
+/** Header, bar and dialog as the page puts them together; without "Kassieren" the next step is `step`. */
+function Page({ order, step }: { order: SalesOrder; step: SalesOrderMainActionKind }) {
+  const checkout = useSalesOrderCheckout(order, false)
+  const next = withCheckout({ main: step, beside: null, reason: null }, checkout)
+  const invoicing = { onCreateInvoice: vi.fn(), onCreatePartialInvoice: vi.fn(), pending: false }
+  return (
+    <>
+      <SalesOrderHeaderActions order={order} next={next} checkout={checkout} {...invoicing} />
+      <SalesOrderTotalsBar
+        order={order}
+        totals={{ summary: summarizeTax([{ net: 36, rate: 20 }]), subtotal: 36, discount: 0 }}
+        actions={{
+          next, checkout, ...invoicing, supply: { kind: 'available' }, outstanding: 'none', preparedOrderId: null,
+          openDownPaymentId: null, confirming: false, onOrderParts: vi.fn(), onConfirmAndOrder: vi.fn(),
+        }}
+      />
+      <SalesOrderCheckoutDialog order={order} checkout={checkout} />
+    </>
+  )
+}
+
+function renderPage(order: object = baseOrder, step: SalesOrderMainActionKind = 'createInvoice') {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <SalesOrderHeaderActions order={order as SalesOrder} pending={false} onCreateInvoice={vi.fn()} />
+        <Page order={order as SalesOrder} step={step} />
         <Palette />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -154,18 +181,21 @@ const confirm = (dialog: HTMLElement) =>
 
 describe('Kassieren on the sales order (AUT-4731)', () => {
   it('is the main action for the walk-in customer and stands beside "Rechnung erstellen" for others', async () => {
-    renderHeader()
+    renderPage()
     expect((await checkoutButton()).className).toContain('bg-primary')
-    expect(invoiceButton().className).not.toContain('bg-primary')
+    // The invoice alone is still possible, from the menu.
+    expect(screen.queryByRole('button', { name: deSales.orders.detail.createInvoice })).toBeNull()
+    fireEvent.keyDown(screen.getByRole('button', { name: deSales.orders.detail.moreActions }), { key: 'Enter' })
+    expect(await screen.findByRole('menuitem', { name: deSales.orders.detail.createInvoice })).toBeTruthy()
     cleanup()
 
-    renderHeader({ ...baseOrder, customer: { ...baseOrder.customer, is_walk_in: false } })
+    renderPage({ ...baseOrder, customer: { ...baseOrder.customer, is_walk_in: false } })
     expect((await checkoutButton()).className).not.toContain('bg-primary')
     expect(invoiceButton().className).toContain('bg-primary')
   })
 
   it('invoices and takes the payment with one confirmation, in order and once', async () => {
-    renderHeader()
+    renderPage()
     const dialog = await openDialog()
     expect(within(dialog).getByText('Barverkauf')).toBeTruthy()
     expect(within(dialog).getByTestId('checkout-amount').textContent).toContain('43,20')
@@ -181,7 +211,7 @@ describe('Kassieren on the sales order (AUT-4731)', () => {
 
   it('shows the deducted down payment and takes only the rest', async () => {
     server.summary = { ...server.summary, gross: '43.20', downPayments: '10.00', amountToPay: '33.20' }
-    renderHeader()
+    renderPage()
     const dialog = await openDialog()
     expect(within(dialog).getByText(text.downPayments)).toBeTruthy()
     expect(within(dialog).getByText(/−.*10,00/)).toBeTruthy()
@@ -194,7 +224,7 @@ describe('Kassieren on the sales order (AUT-4731)', () => {
 
   it('says the invoice is issued when the payment fails and continues without a second invoice', async () => {
     server.failures = 1
-    renderHeader()
+    renderPage()
     const dialog = await openDialog()
     fillReceipt(dialog)
     confirm(dialog)
@@ -230,7 +260,7 @@ describe('Kassieren on the sales order (AUT-4731)', () => {
     { step: 'settlement' as const, status: 201, body: { payment: { status: 'REJECTED' } }, shown: text.rejected, draftLeft: false },
   ])('names why the $step step was refused', async ({ step, status, body, shown, draftLeft }) => {
     server.refusal = { step, status, body }
-    renderHeader()
+    renderPage()
     const dialog = await openDialog()
     fillReceipt(dialog)
     confirm(dialog)
@@ -242,7 +272,7 @@ describe('Kassieren on the sales order (AUT-4731)', () => {
   })
 
   it('books nothing twice on a double click', async () => {
-    renderHeader()
+    renderPage()
     const dialog = await openDialog()
     fillReceipt(dialog)
     const button = within(dialog).getByRole('button', { name: deFinance.register.take })
@@ -256,7 +286,7 @@ describe('Kassieren on the sales order (AUT-4731)', () => {
   it('continues an order whose invoice is already issued', async () => {
     issue()
     server.summary = { ...server.summary, invoice: { id: 'inv-1', number: 'RE-1', status: 'FINALIZED' } }
-    renderHeader({ ...baseOrder, status: 'INVOICED', invoice: { id: 'inv-1', status: 'FINALIZED', invoice_number: 'RE-1' } })
+    renderPage({ ...baseOrder, status: 'INVOICED', invoice: { id: 'inv-1', status: 'FINALIZED', invoice_number: 'RE-1' } }, 'recordPayment')
     const dialog = await openDialog()
     expect(within(dialog).getByText(text.issuedOpen.replace('{{number}}', 'RE-1'))).toBeTruthy()
     fillReceipt(dialog)
@@ -273,7 +303,7 @@ describe('Kassieren on the sales order (AUT-4731)', () => {
       paymentWay: 'REGISTER',
       registers: [{ id: 'reg-1', name: 'Theke', testEnvironment: false, tseDown: false, country: 'DE' }],
     }
-    renderHeader()
+    renderPage()
     const dialog = await openDialog()
     fireEvent.click(within(dialog).getByRole('radio', { name: deFinance.register.both }))
     fireEvent.change(within(dialog).getByLabelText(deFinance.register.cashPart), { target: { value: '20' } })
@@ -292,14 +322,16 @@ describe('Kassieren on the sales order (AUT-4731)', () => {
 
   it('is disabled with the reason while parts are missing', async () => {
     server.stock = 1
-    renderHeader()
+    renderPage()
     await waitFor(async () => expect(((await checkoutButton()) as HTMLButtonElement).disabled).toBe(true))
+    // What cannot run now does not push the invoice aside.
+    expect(invoiceButton().className).toContain('bg-primary')
     expect(screen.getByText(deSales.orders.detail.checkout.reason.parts)).toBeTruthy()
   })
 
   it('is disabled with the reason while a down payment is unpaid', async () => {
     server.summary = { ...server.summary, blocker: 'DOWN_PAYMENT_UNPAID' }
-    renderHeader()
+    renderPage()
     expect(await screen.findByText(deSales.orders.detail.checkout.reason.DOWN_PAYMENT_UNPAID)).toBeTruthy()
     expect(((await checkoutButton()) as HTMLButtonElement).disabled).toBe(true)
   })
@@ -312,13 +344,13 @@ describe('Kassieren on the sales order (AUT-4731)', () => {
   ])('is not offered %s', async (_case, role, summary) => {
     auth.role = role
     server.summary = { ...server.summary, ...summary }
-    renderHeader()
+    renderPage()
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(screen.queryByRole('button', { name: action })).toBeNull()
   })
 
   it('is offered in Cmd+K and opens the same dialog', async () => {
-    renderHeader()
+    renderPage()
     await checkoutButton()
     fireEvent.click(await screen.findByTestId('palette-salesOrder.checkout'))
     const dialog = await screen.findByRole('dialog')

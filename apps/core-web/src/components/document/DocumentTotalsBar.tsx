@@ -22,6 +22,12 @@ export interface DocumentTotalsBarProps {
   /** One line per VAT rate, or a single line. */
   vat: readonly DocumentTotalLine[]
   gross: DocumentTotalLine
+  /** Before net, e.g. the discount of all lines. */
+  leading?: readonly DocumentTotalLine[]
+  /** What was already paid and what is left; then the amount to pay is the large one, not gross. */
+  due?: { lines: readonly DocumentTotalLine[]; total: DocumentTotalLine }
+  /** Net stands out too, e.g. for a company that deducts the VAT. */
+  netStands?: boolean
   /** Short note next to the totals, e.g. the over-approval hint. */
   hint?: ReactNode
   /** The ONE primary action of the page. */
@@ -39,23 +45,46 @@ export interface DocumentTotalsBarProps {
   compactOnPhone?: boolean
 }
 
+/** Classes that differ on a phone with one row; empty where every line stays. */
+const LAYOUT = {
+  full: { inner: '', row: 'flex-wrap', lines: '', summary: '', action: '', reason: '', total: '' },
+  compact: {
+    inner: 'max-md:py-1',
+    row: 'flex-nowrap max-md:items-center max-md:gap-x-3',
+    lines: 'max-md:hidden',
+    summary: 'max-md:flex-1',
+    action: 'shrink-0 max-md:w-auto',
+    // A long reason must not push the amount aside.
+    reason: 'max-md:max-w-48',
+    // The label above the amount: beside a button there is no width for both.
+    total: 'max-md:flex-col max-md:gap-0',
+  },
+}
+type Layout = (typeof LAYOUT)[keyof typeof LAYOUT]
+
+type Amounts = Pick<DocumentTotalsBarProps, 'net' | 'vat' | 'gross' | 'leading' | 'due' | 'netStands'>
+
+/** The amounts in reading order; exactly one is large: what is left to pay, else gross. */
+function AmountList({ net, vat, gross, leading = [], due, netStands, layout }: Amounts & { layout: Layout }) {
+  const quiet = [...leading.map((line) => ({ line, className: layout.lines })),
+    { line: net, className: cn(layout.lines, netStands && '[&>dd]:font-semibold') },
+    ...[...vat, ...(due ? [gross, ...due.lines] : [])].map((line) => ({ line, className: layout.lines }))]
+  return (
+    <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+      {quiet.map(({ line, className }) => (
+        <Line key={line.id} line={line} className={className} />
+      ))}
+      <Line line={due?.total ?? gross} strong className={layout.total} />
+    </dl>
+  )
+}
+
 /**
  * Sticky bottom bar of a document: net, VAT per rate, gross, a hint slot and the one primary action. Publishes its
  * height (`useStickyBottomChromeHeight`, `data-sticky-bottom-chrome`) so toasts and the phone action bar stay clear.
  */
-const PHONE_COMPACT_CLASSES = {
-  inner: 'max-md:py-1',
-  row: 'max-md:flex-nowrap max-md:items-center max-md:gap-x-3',
-  lines: 'max-md:hidden',
-  summary: 'max-md:flex-1',
-  action: 'max-md:w-auto max-md:shrink-0',
-}
-
 export function DocumentTotalsBar({
   id,
-  net,
-  vat,
-  gross,
   hint,
   primaryAction,
   disabledReason,
@@ -64,8 +93,9 @@ export function DocumentTotalsBar({
   label,
   className,
   compactOnPhone = false,
+  ...amounts
 }: DocumentTotalsBarProps) {
-  const compact = compactOnPhone ? PHONE_COMPACT_CLASSES : undefined
+  const layout = LAYOUT[compactOnPhone ? 'compact' : 'full']
   const stickyChromeRef = useStickyBottomChromeHeight<HTMLDivElement>()
   return (
     <section
@@ -84,23 +114,17 @@ export function DocumentTotalsBar({
         data-sticky-bottom-chrome-measure=""
         className={cn(
           'border-t px-4 pt-3 pb-4 md:px-6 md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))]',
-          compact?.inner,
+          layout.inner,
         )}
       >
-        <div className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-3', compact?.row)}>
-          <div className={cn('min-w-0 space-y-1', compact?.summary)}>
-            <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-              <Line line={net} className={compact?.lines} />
-              {vat.map((line) => (
-                <Line key={line.id} line={line} className={compact?.lines} />
-              ))}
-              <Line line={gross} strong />
-            </dl>
+        <div className={cn('flex items-end justify-between gap-x-6 gap-y-3', layout.row)}>
+          <div className={cn('min-w-0 space-y-1', layout.summary)}>
+            <AmountList {...amounts} layout={layout} />
             {hint}
           </div>
-          <div className={cn('flex min-w-0 flex-col items-end gap-1 max-md:w-full max-md:items-stretch', compact?.action)}>
+          <div className={cn('flex min-w-0 flex-col items-end gap-1 max-md:w-full max-md:items-stretch', layout.action)}>
             {primaryAction}
-            {disabledReason ? <DisabledReason id={disabledReason.id} reason={disabledReason.text} className="text-right max-md:text-left" /> : null}
+            {disabledReason ? <DisabledReason id={disabledReason.id} reason={disabledReason.text} className={cn('text-right max-md:text-left', layout.reason)} /> : null}
           </div>
         </div>
       </div>

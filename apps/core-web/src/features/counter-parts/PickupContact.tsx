@@ -44,7 +44,6 @@ export function PickupContact({ orderId, status }: { orderId: string; status: Co
   return (
     <CounterActionButton
       createAction={createCounterPartPickupEmailAction}
-      variant="default"
       enabled={!sendEmail.isPending && !sendEmail.isSuccess}
       onRun={send}
     />
