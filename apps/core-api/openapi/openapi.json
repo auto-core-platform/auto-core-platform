@@ -7644,34 +7644,19 @@
       }
     },
     "/api/vendors/duplicates": {
-      "get": {
+      "post": {
         "operationId": "VendorController_findDuplicates",
-        "parameters": [
-          {
-            "name": "email",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "excludeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "name",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckVendorDuplicatesDto"
+              }
             }
           }
-        ],
+        },
         "responses": {
           "200": {
             "description": "",
@@ -7687,7 +7672,7 @@
             }
           }
         },
-        "summary": "Vendors of the tenant with the same name or email (AUT-1833)",
+        "summary": "Vendors of the tenant with a similar name or the same email, VAT ID or IBAN",
         "tags": [
           "Vendor"
         ]
@@ -27887,7 +27872,7 @@
             "name": "followUpStand",
             "required": false,
             "in": "query",
-            "description": "Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default).",
+            "description": "Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done, or the resubmission day is reached), FOLLOW_UP_DUE (resubmission day today or earlier, whatever the result; the period parameter is still required but not applied) or ALL (default).",
             "schema": {
               "type": "string",
               "enum": [
@@ -27895,7 +27880,8 @@
                 "ACTIVE",
                 "OPEN",
                 "IN_PROGRESS",
-                "DONE"
+                "DONE",
+                "FOLLOW_UP_DUE"
               ]
             }
           },
@@ -28040,7 +28026,7 @@
             "name": "followUpStand",
             "required": false,
             "in": "query",
-            "description": "Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default).",
+            "description": "Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done, or the resubmission day is reached), FOLLOW_UP_DUE (resubmission day today or earlier, whatever the result; the period parameter is still required but not applied) or ALL (default).",
             "schema": {
               "type": "string",
               "enum": [
@@ -28048,7 +28034,8 @@
                 "ACTIVE",
                 "OPEN",
                 "IN_PROGRESS",
-                "DONE"
+                "DONE",
+                "FOLLOW_UP_DUE"
               ]
             }
           },
@@ -29215,6 +29202,32 @@
         "responses": {
           "201": {
             "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "workshop"
+        ]
+      }
+    },
+    "/api/workshop/registration-intakes/availability": {
+      "get": {
+        "operationId": "RegistrationIntakeController_availability",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationIntakeAvailabilityDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -34798,6 +34811,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VehicleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicle"
+        ]
+      }
+    },
+    "/api/vehicles/identity-lookup": {
+      "get": {
+        "operationId": "VehicleController_identityLookup",
+        "parameters": [
+          {
+            "name": "vin",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleIdentityLookupResponseDto"
                 }
               }
             }
@@ -63648,6 +63691,10 @@
           "vendor_id"
         ]
       },
+      "CheckVendorDuplicatesDto": {
+        "type": "object",
+        "properties": {}
+      },
       "VendorDuplicateCandidateDto": {
         "type": "object",
         "properties": {
@@ -63667,7 +63714,10 @@
               "type": "string",
               "enum": [
                 "name",
-                "email"
+                "similarName",
+                "email",
+                "vatId",
+                "iban"
               ]
             }
           }
@@ -94265,7 +94315,7 @@
               "IN_PROGRESS",
               "DONE"
             ],
-            "description": "Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry, else IN_PROGRESS."
+            "description": "Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline without a resubmission day, else OPEN without an entry, else IN_PROGRESS."
           },
           "work_order": {
             "nullable": true,
@@ -96119,6 +96169,17 @@
           "last_sync_at",
           "last_sync_error_code",
           "idempotent_replay"
+        ]
+      },
+      "RegistrationIntakeAvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
         ]
       },
       "HolderDto": {
@@ -103782,6 +103843,43 @@
         "required": [
           "make",
           "model"
+        ]
+      },
+      "VehicleIdentitySuggestionDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "make",
+          "year"
+        ]
+      },
+      "VehicleIdentityLookupResponseDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "suggestion": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleIdentitySuggestionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "available",
+          "suggestion"
         ]
       },
       "VehicleValuationResponseDto": {

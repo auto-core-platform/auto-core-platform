@@ -24,6 +24,7 @@ vi.mock('@/api/vendors', () => ({
   useVendorArticles: vi.fn(),
   useVendorHistory: vi.fn(),
   useVendorOpenOrders: vi.fn(),
+  useVendorDuplicates: vi.fn(() => ({ data: [] })),
 }))
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 

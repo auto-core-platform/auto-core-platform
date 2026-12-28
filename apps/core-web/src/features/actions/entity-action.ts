@@ -55,6 +55,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleStartService: 'vehicle.startService',
   vehicleNewEstimate: 'vehicle.newEstimate',
   vehicleChangeCustomer: 'vehicle.changeCustomer',
+  vehicleFetchData: 'vehicle.fetchData',
   vehicleAddParty: 'vehicle.addParty',
   vehicleCampaignAdd: 'vehicle.campaignAdd',
   vehicleNoticeAdd: 'vehicle.noticeAdd',

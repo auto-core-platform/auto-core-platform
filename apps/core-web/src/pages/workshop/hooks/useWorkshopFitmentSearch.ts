@@ -9,6 +9,7 @@ import type { WorkshopOrder } from '@/api/types'
 import {
   createEmptyCatalogSearchSession,
   findOemConcernForMakeBrandId,
+  canResolveVehicleIdentity,
   isVehicleIdentityStale,
   type CatalogSearchSession,
   type CatalogSourceMetadata,
@@ -68,6 +69,7 @@ export function useWorkshopFitmentSearch(order: WorkshopOrder) {
         taskId: fitmentSearchTaskId,
         oemConcernCode,
         isIdentityStale: isVehicleIdentityStale(vehicleIdentity),
+        canResolveIdentity: !vehicleIdentity || canResolveVehicleIdentity(vehicleIdentity),
         onSearchSessionUpdate: handleCatalogSearchSessionUpdate,
         onRequestResolveIdentity: handleRequestResolveIdentity,
       }

@@ -92,8 +92,9 @@ describe('Vendor bank details permissions (AUT-1828 e2e)', () => {
 
   it('lets ACCOUNTING check for duplicates and create a vendor (AUT-3257)', async () => {
     await request(app.getHttpServer())
-      .get('/api/vendors/duplicates?name=Vermieter')
+      .post('/api/vendors/duplicates')
       .set('Authorization', bearers.ACCOUNTING)
+      .send({ name: 'Vermieter' })
       .expect(200);
     const created = await request(app.getHttpServer())
       .post('/api/vendors')

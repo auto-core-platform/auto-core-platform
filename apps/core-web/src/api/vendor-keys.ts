@@ -20,7 +20,7 @@ export const vendorKeys = {
     payablesByVendor: () => [...purchaseInvoiceKeys.all, 'vendor-payables-by-vendor'] as const,
     invoices: (vendorId: string, params: { page: number; pageSize: number; openOnly: boolean }) =>
         [...purchaseInvoiceKeys.all, 'vendor-invoices', vendorId, params] as const,
-    duplicates: (name: string, email: string) => [...vendorKeys.all, 'duplicates', name, email] as const,
+    duplicates: (probe: object) => [...vendorKeys.all, 'duplicates', probe] as const,
     articles: (vendorId: string) => [...vendorKeys.all, 'articles', vendorId] as const,
     openOrders: (vendorId: string, page: number, siteId: string | null, scope: 'open' | 'all') =>
         [...vendorKeys.all, 'open-orders', vendorId, page, siteId, scope] as const,

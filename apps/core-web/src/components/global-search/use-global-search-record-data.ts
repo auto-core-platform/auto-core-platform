@@ -5,10 +5,10 @@ import { useInvoice } from '@/api/sales'
 import { useSalesOrder } from '@/api/sales-orders'
 import { useTyreSet } from '@/api/tyre-storage'
 import { useCreditNote } from '@/api/useCreditNotes'
-import { useOpenPickerlWorkshopOrder, useVehicle, useVehicleParties } from '@/api/vehicles'
+import { useOpenPickerlWorkshopOrder, useVehicle, useVehicleIdentityLookup, useVehicleParties } from '@/api/vehicles'
 import { useInspectionSourceConnections } from '@/api/vehicle-inspection-imports'
 import { can, type Access } from '@/access/access'
-import { canEraseCustomerData, canManageCustomerNotes, canManageVehicleParties, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { canEraseCustomerData, canManageCustomerNotes, canManageVehicleParties, canOpenBackOfficeDetail, canResolveVehicleIdentity } from '@/features/actions/action-role-predicates'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { useWorkshopOrder } from '@/api/workshop'
 import { latestDownloadableEstimateVersion, latestEstimateVersion } from '@/features/actions/work-order-estimate-actions'
@@ -111,12 +111,14 @@ function useVehiclePaletteData(vehicleId: string, access: Access | null | undefi
   const vehicleQuery = useVehicle(vehicleId)
   const { parties: vehicleParties, notices: vehicleNotices } = useVehicleManagementPaletteData(vehicleId, access)
   const canInspectVehicle = inspectionEnabled && canRecordVehicleInspection(access) && Boolean(vehicleId)
+  const identityLookup = useVehicleIdentityLookup('', Boolean(vehicleId) && canResolveVehicleIdentity(access))
   const inspectionConnections = useInspectionSourceConnections(canInspectVehicle)
   const openInspectionOrder = useOpenPickerlWorkshopOrder(canInspectVehicle ? vehicleId : '')
   return {
     query: vehicleQuery,
     parties: vehicleParties,
     notices: vehicleNotices,
+    identityAvailable: identityLookup.data?.available === true,
     ...(canInspectVehicle ? {
       inspection: {
         connectionId: inspectionConnections.data?.data[0]?.id,
@@ -200,7 +202,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
   const loanerBookingQuery = useLoanerBooking(idOfEntity(recordRef, 'loaner_booking', enabled))
   const customerData = useCustomerPaletteData(idOfEntity(recordRef, 'customer', enabled), access)
   const vehicleId = idOfEntity(recordRef, 'vehicle', enabled)
-  const { query: vehicleQuery, parties: vehicleParties, notices: vehicleNotices, inspection } = useVehiclePaletteData(vehicleId, access, inspectionEnabled)
+  const { query: vehicleQuery, parties: vehicleParties, notices: vehicleNotices, identityAvailable, inspection } = useVehiclePaletteData(vehicleId, access, inspectionEnabled)
   const estimateQuery = useWorkshopEstimateVersion(idOfEntity(recordRef, 'estimate', enabled) || null)
   const tyreSetQuery = useTyreSet(idOfEntity(recordRef, 'tyre_set', enabled))
   const creditNoteQuery = useCreditNote(idOfEntity(recordRef, 'credit_note', enabled))
@@ -256,6 +258,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     vehicle: vehicleQuery.data,
     vehicleParties,
     vehicleNotices,
+    vehicleIdentityAvailable: identityAvailable,
     noticeTargets: orderData.noticeTargets,
     inspection,
     estimate: estimateQuery.data,

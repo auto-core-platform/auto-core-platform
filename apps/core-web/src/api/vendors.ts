@@ -251,22 +251,36 @@ export type VendorDuplicateCandidate = {
     id: string
     name: string
     accountNumber: string | null
-    matchedOn: Array<'name' | 'email'>
+    matchedOn: Array<'name' | 'similarName' | 'email' | 'vatId' | 'iban'>
 }
 
-/** Vendors of the tenant with the same name or email: a hint before saving, never a block (AUT-1833). */
-export function useVendorDuplicates(name: string, email: string) {
-    const trimmedName = name.trim()
-    const trimmedEmail = email.trim()
+export type VendorDuplicateProbe = {
+    name?: string
+    email?: string
+    vatId?: string
+    iban?: string
+    excludeId?: string
+}
+
+/** Vendors of the tenant that look like the probed one: a hint before saving, never a block (AUT-1833, AUT-3707). */
+export function useVendorDuplicates({ name, email, vatId, iban, excludeId }: VendorDuplicateProbe) {
+    const probe = {
+        name: name?.trim() || undefined,
+        email: email?.trim() || undefined,
+        vatId: vatId?.trim() || undefined,
+        iban: iban?.trim() || undefined,
+        excludeId,
+    }
     return useQuery<VendorDuplicateCandidate[]>({
-        queryKey: vendorKeys.duplicates(trimmedName, trimmedEmail),
-        enabled: trimmedName.length > 0 || trimmedEmail.length > 0,
+        queryKey: vendorKeys.duplicates(probe),
+        enabled: Boolean(probe.name || probe.email || probe.vatId || probe.iban),
         staleTime: 0,
         queryFn: async () => {
-            const params = new URLSearchParams()
-            if (trimmedName) params.set('name', trimmedName)
-            if (trimmedEmail) params.set('email', trimmedEmail)
-            const res = await fetchWithAuth(`${VENDORS_API}/duplicates?${params.toString()}`)
+            const res = await fetchWithAuth(`${VENDORS_API}/duplicates`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(probe),
+            })
             if (!res.ok) throw new Error('Failed to check vendor duplicates')
             return res.json()
         },
@@ -274,10 +288,11 @@ export function useVendorDuplicates(name: string, email: string) {
 }
 
 /** Who created the vendor and changed its master data (AUT-3726). IBAN and BIC come masked from the API. */
-export function useVendorHistory(vendorId: string | null | undefined) {
+export function useVendorHistory(vendorId: string | null | undefined, options?: { fresh?: boolean }) {
     return useQuery({
         queryKey: vendorKeys.history(vendorId ?? ''),
         enabled: Boolean(vendorId),
+        ...(options?.fresh ? { staleTime: 0, refetchOnMount: 'always' as const } : {}),
         queryFn: async () => {
             const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/bank-history`)
             if (!res.ok) {
