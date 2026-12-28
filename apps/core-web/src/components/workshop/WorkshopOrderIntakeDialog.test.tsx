@@ -414,7 +414,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
   }
 
-  const typePhone = (value: string) => fireEvent.change(screen.getByPlaceholderText(oi.phone), { target: { value } })
+  const typePhone = (value: string) => fireEvent.change(screen.getByLabelText(oi.phone), { target: { value } })
 
   it('lets the callback number follow the phone of a new customer and sends it (AUT-3928)', async () => {
     const register = vi.fn().mockResolvedValue({ id: 'vehicle-9', customer: { id: 'customer-9' } })
@@ -429,10 +429,10 @@ describe('WorkshopOrderIntakeDialog', () => {
     typePhone('+43 660 3333333')
     expect(screen.getByLabelText(ss.callbackPhone)).toHaveValue('+43 660 3333333')
 
-    fireEvent.change(screen.getByPlaceholderText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ6W000001' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'VW' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
-    fireEvent.change(screen.getByPlaceholderText(oi.yearPlaceholder), { target: { value: '2018' } })
+    fireEvent.change(screen.getByLabelText(oi.vinPlaceholder), { target: { value: 'WVWZZZ1KZ6W000001' } })
+    fireEvent.change(screen.getByLabelText(oi.makePlaceholder), { target: { value: 'VW' } })
+    fireEvent.change(screen.getByLabelText(oi.modelPlaceholder), { target: { value: 'Golf' } })
+    fireEvent.change(screen.getByLabelText(oi.yearPlaceholder), { target: { value: '2018' } })
     fillNewCustomer()
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
