@@ -4,10 +4,12 @@ import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
+  cleanupTestTenantGraph,
   cleanupTestUsers,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  resolveTestMainSiteId,
   seedTestTenantMember,
 } from './tenant-test-utils.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
@@ -144,26 +146,10 @@ describe('Discard and copy workshop estimates (AUT-3893, e2e)', () => {
 
   afterAll(async () => {
     restoreEstimateSend();
-    await prisma.workshopEstimateBrandAssetReference.deleteMany();
-    // Approval evidence and measurements reference the versions and orders (RESTRICT), so they go first.
-    await prisma.workshopEstimateApproval.deleteMany();
-    await prisma.workshopEstimateOverrun.deleteMany();
-    await prisma.tyreWheelReading.deleteMany();
-    await prisma.tyreMeasurement.deleteMany();
-    await prisma.notificationOutbox.deleteMany();
-    await prisma.workshopEstimateApprovalToken.deleteMany();
-    await prisma.workshopEstimateVersion.deleteMany();
-    await prisma.workshopEstimate.deleteMany();
-    await prisma.workshopEstimateSequence.deleteMany();
-    await prisma.workshopTaskLineItem.deleteMany();
-    await prisma.workshopTask.deleteMany();
-    await prisma.workshopOrder.deleteMany();
-    await prisma.vehicle.deleteMany();
-    await prisma.laborOperation.deleteMany();
-    await prisma.revenueGroup.deleteMany();
-    await prisma.customer.deleteMany();
+    await prisma.domainEventConsumerDelivery.deleteMany();
+    await cleanupTestTenantGraph(basePrisma, tenantId);
     await cleanupTestUsers(basePrisma, createdUserIds);
-    await teardownTestApp(app, prisma);
+    await teardownTestApp(app, basePrisma);
   });
 
   it('discards an empty draft, cancels its empty order on request and never reuses the number', async () => {
@@ -434,6 +420,110 @@ describe('Discard and copy workshop estimates (AUT-3893, e2e)', () => {
         },
       }),
     ).toBe(1);
+  });
+
+  it('copies a package estimate without its negative rounding line', async () => {
+    const source = await newQuote();
+    const taskId = await addLine(source.orderId, labor);
+    await prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: taskId,
+        type: 'FEE',
+        item_no: 'PACKAGE',
+        description: 'Rundung',
+        quantity: 1,
+        unit_price: -0.01,
+      },
+    });
+
+    const { body } = await copyTo(source.versionId);
+
+    const lines = await prisma.workshopTaskLineItem.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_task: { workshop_order_id: body.orderId },
+      },
+      select: { item_no: true },
+    });
+    expect(lines).toEqual([{ item_no: 'LAB-SVC' }]);
+  });
+
+  it('leaves no task and no reservation on an open order when a later task is refused', async () => {
+    const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const stamp = randomUUID().slice(0, 8);
+    const bin = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        code: `KVD-BIN-${stamp}`,
+        name: 'Copy bin',
+        type: 'bin',
+      },
+    });
+    const part = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: `KVD-SKU-${stamp}`,
+        name: 'Brake pad',
+        cost_price: 10,
+        retail_price: 100,
+      },
+    });
+    await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        catalog_item_id: part.id,
+        site_id: siteId,
+        location_id: bin.id,
+        quantity_on_hand: 5,
+        quantity_reserved: 0,
+      },
+    });
+    const source = await newQuote();
+    await addLine(source.orderId, {
+      type: 'PART',
+      itemNo: part.sku,
+      description: 'Brake pad',
+      qty: 1,
+      unitPrice: 100,
+      catalogItemId: part.id,
+    });
+    const refusedTaskId = await addLine(source.orderId, labor);
+    // A quantity of 0 is refused when the line is written again.
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { tenant_id: tenantId, workshop_task_id: refusedTaskId },
+      data: { quantity: 0 },
+    });
+    // Discarding without cancelling leaves an open order without tasks on the vehicle.
+    const vehicleId = await newVehicle();
+    const open = await newQuote(vehicleId);
+    await discard(open.versionId).expect(200);
+    const openOrderId = open.orderId;
+    const activeReservations = () =>
+      prisma.partsReservation.count({
+        where: { tenant_id: tenantId, status: { not: 'CANCELLED' } },
+      });
+    const reservedBefore = await activeReservations();
+
+    await api()
+      .post(`/api/workshop/estimates/${source.versionId}/copy`)
+      .set(auth())
+      .send({ customerId, vehicleId })
+      .expect(400);
+
+    expect(await activeReservations()).toBe(reservedBefore);
+    expect(
+      await prisma.workshopTask.count({
+        where: { tenant_id: tenantId, workshop_order_id: openOrderId },
+      }),
+    ).toBe(0);
+    expect(
+      await prisma.workshopEstimate.count({
+        where: { tenant_id: tenantId, workshop_order_id: openOrderId },
+      }),
+    ).toBe(0);
+    expect(await orderStatus(openOrderId)).toBe('INTAKE');
   });
 
   it('refuses a copy without positions or onto a vehicle that already has an estimate', async () => {

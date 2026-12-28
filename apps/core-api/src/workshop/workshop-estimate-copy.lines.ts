@@ -102,13 +102,15 @@ export function netAfterDiscount(
 
 /**
  * Core charges come back with their part and automatic fees with their trigger; deductions belong to the source
- * customer.
+ * customer. A package's negative rounding line cannot be entered again and is left out as well.
  */
 function isCopyable(line: CopySourceLine): boolean {
   return (
     line.linked_line_id === null &&
     line.deduction_reason === null &&
-    !line.standard_fee_auto
+    !line.standard_fee_auto &&
+    !line.unit_price.isNegative() &&
+    !line.gross_unit_price?.isNegative()
   );
 }
 

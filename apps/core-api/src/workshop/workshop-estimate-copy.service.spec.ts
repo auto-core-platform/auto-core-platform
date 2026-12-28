@@ -61,11 +61,9 @@ function setup(reused: boolean) {
     }),
   };
   const tasks = {
-    createTask: jest.fn().mockResolvedValue({ id: 'task' }),
-    replaceTaskLineItems: jest
+    createTasksWithLines: jest
       .fn()
       .mockRejectedValue(new BadRequestException('refused line')),
-    deleteTask: jest.fn(),
   };
   const discards = { discard: jest.fn() };
   const intake = { cancelOrder: jest.fn() };
@@ -83,12 +81,12 @@ function setup(reused: boolean) {
   );
   const copy = () =>
     service.copy('source-version', { customerId: 'c', vehicleId: 'v' });
-  return { copy, tasks, discards, intake };
+  return { copy, discards, intake };
 }
 
 describe('WorkshopEstimateCopyService (AUT-3893)', () => {
   it('discards the draft and cancels the new order when a line is refused', async () => {
-    const { copy, discards, intake, tasks } = setup(false);
+    const { copy, discards, intake } = setup(false);
 
     await expect(copy()).rejects.toThrow('refused line');
 
@@ -96,17 +94,14 @@ describe('WorkshopEstimateCopyService (AUT-3893)', () => {
     expect(discards.discard).toHaveBeenCalledWith('version');
     expect(intake.cancelOrder).toHaveBeenCalledTimes(1);
     expect(intake.cancelOrder).toHaveBeenCalledWith('order');
-    expect(tasks.deleteTask).not.toHaveBeenCalled();
   });
 
-  it('keeps an order that was already open and removes only the copied task', async () => {
-    const { copy, discards, intake, tasks } = setup(true);
+  it('keeps an order that was already open and only discards the draft', async () => {
+    const { copy, discards, intake } = setup(true);
 
     await expect(copy()).rejects.toThrow('refused line');
 
     expect(discards.discard).toHaveBeenCalledTimes(1);
-    expect(tasks.deleteTask).toHaveBeenCalledTimes(1);
-    expect(tasks.deleteTask).toHaveBeenCalledWith('order', 'task');
     expect(intake.cancelOrder).not.toHaveBeenCalled();
   });
 

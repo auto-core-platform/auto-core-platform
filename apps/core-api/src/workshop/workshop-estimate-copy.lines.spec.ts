@@ -236,4 +236,20 @@ describe('buildCopyTasks (AUT-3893)', () => {
     expect(copies[0].lines[0].item.itemNo).toBe('-');
     expect(buildCopyTasks([task([])], [removed], prices)).toEqual([]);
   });
+
+  it('leaves out the negative rounding line of a fixed-price package', () => {
+    const items = itemsOf([
+      line({ quantity: dec(3), unit_price: dec(16.67) }),
+      line({
+        id: 'line-2',
+        type: WorkshopLineItemType.FEE,
+        item_no: 'PACKAGE',
+        quantity: dec(1),
+        unit_price: dec(-0.01),
+        package_version_id: 'pkg',
+      }),
+    ]);
+
+    expect(items.map((item) => item.itemNo)).toEqual(['LAB']);
+  });
 });

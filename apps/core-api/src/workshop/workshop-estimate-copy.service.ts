@@ -67,42 +67,42 @@ export class WorkshopEstimateCopyService {
     );
     await this.assertTargetFree(scope, dto);
     const quote = await this.quotes.create(dto);
+    const taskIds = await this.writeTasks(quote, copyTasks);
     const priceChanges: WorkshopEstimatePriceChangeDto[] = [];
-    const taskIds: string[] = [];
-    try {
-      for (const task of copyTasks) {
-        const created = await this.tasks.createTask(quote.orderId, {
-          title: task.title,
-        });
-        taskIds.push(created.id);
-        priceChanges.push(
-          ...(await this.writeLines(scope, quote.orderId, created.id, task)),
-        );
-      }
-    } catch (error) {
-      await this.undoCopy(quote, taskIds);
-      throw error;
+    for (const [index, task] of copyTasks.entries()) {
+      priceChanges.push(
+        ...(await this.priceChangesOf(scope, taskIds[index], task)),
+      );
     }
     return { ...quote, priceChanges };
   }
 
-  /**
-   * A refused line write leaves no draft behind: a new order is cancelled (which also returns reserved parts),
-   * an order that was already open only loses the copied tasks.
-   */
-  private async undoCopy(
+  /** All tasks are written at once; when a line is refused, the new draft and a new order go again. */
+  private async writeTasks(
     quote: WorkshopEstimateQuoteResponseDto,
-    taskIds: string[],
+    copyTasks: CopyTask[],
+  ): Promise<string[]> {
+    try {
+      return await this.tasks.createTasksWithLines(
+        quote.orderId,
+        copyTasks.map((task) => ({
+          title: task.title,
+          items: task.lines.map((line) => line.item),
+        })),
+      );
+    } catch (error) {
+      await this.undoQuote(quote);
+      throw error;
+    }
+  }
+
+  /** Cancelling the new order keeps it from blocking the vehicle; an order that was already open stays. */
+  private async undoQuote(
+    quote: WorkshopEstimateQuoteResponseDto,
   ): Promise<void> {
     try {
       if (quote.estimateCreated) await this.discards.discard(quote.versionId);
-      if (!quote.reused) {
-        await this.intake.cancelOrder(quote.orderId);
-        return;
-      }
-      for (const taskId of taskIds) {
-        await this.tasks.deleteTask(quote.orderId, taskId);
-      }
+      if (!quote.reused) await this.intake.cancelOrder(quote.orderId);
     } catch (error) {
       // The reason the copy failed is what the advisor needs to see.
       this.logger.error(
@@ -189,16 +189,11 @@ export class WorkshopEstimateCopyService {
     }
   }
 
-  private async writeLines(
+  private async priceChangesOf(
     scope: EstimateScope,
-    orderId: string,
     taskId: string,
     task: CopyTask,
   ): Promise<WorkshopEstimatePriceChangeDto[]> {
-    await this.tasks.replaceTaskLineItems(orderId, taskId, {
-      expectedLineItemsVersion: 0,
-      items: task.lines.map((line) => line.item),
-    });
     const written = await this.prisma.workshopTaskLineItem.findMany({
       where: {
         tenant_id: scope.tenantId,
