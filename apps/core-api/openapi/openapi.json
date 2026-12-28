@@ -8602,6 +8602,79 @@
         ]
       }
     },
+    "/api/invoices/payer-availability": {
+      "get": {
+        "operationId": "InvoicesController_getPayerAvailability",
+        "parameters": [
+          {
+            "name": "cost_bearer",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WARRANTY",
+                "GOODWILL"
+              ]
+            }
+          },
+          {
+            "name": "vehicle_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayerAvailabilityDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
+    "/api/invoices/workshop-orders/{orderId}/close-internal": {
+      "post": {
+        "operationId": "InvoicesController_closeInternalOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalOrderCloseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
     "/api/invoices/drafts": {
       "post": {
         "operationId": "InvoicesController_createDraft",
@@ -67345,6 +67418,13 @@
           "payer_missing": {
             "type": "boolean",
             "description": "No payer is configured for a draft yet."
+          },
+          "payer_names": {
+            "description": "Who is billed for this cost bearer, as far as known.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -67352,7 +67432,8 @@
           "total_net",
           "total_tax",
           "total_gross",
-          "payer_missing"
+          "payer_missing",
+          "payer_names"
         ]
       },
       "OrderCostBearerSummaryDto": {
@@ -67493,6 +67574,41 @@
           "task_proposals",
           "task_payers",
           "possible_payers"
+        ]
+      },
+      "PayerAvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "MISSING",
+              "AMBIGUOUS"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "InternalOrderCloseDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "INVOICED"
+            ]
+          }
+        },
+        "required": [
+          "orderId",
+          "status"
         ]
       },
       "CreateDraftInvoiceDto": {
@@ -83670,6 +83786,14 @@
             "nullable": true,
             "description": "Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to."
           },
+          "defaultCostBearer": {
+            "description": "Who pays new tasks of the order. Other than CUSTOMER needs split invoicing.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
           "vehicleId": {
             "type": "string",
             "format": "uuid"
@@ -97565,6 +97689,14 @@
             "format": "uuid",
             "nullable": true,
             "description": "Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to."
+          },
+          "defaultCostBearer": {
+            "description": "Who pays new tasks of the order. Other than CUSTOMER needs split invoicing.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
           },
           "scheduledStartAt": {
             "type": "string"

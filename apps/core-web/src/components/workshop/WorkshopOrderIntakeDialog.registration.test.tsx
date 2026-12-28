@@ -16,6 +16,11 @@ vi.mock('@/components/customers/OverdueInvoicesHint', () => ({
 }))
 vi.mock('@/api/workshop')
 vi.mock('@/api/vehicles')
+// AUT-3911: "Wer zahlt?" is covered in IntakeWhoPays.test.tsx; off here.
+vi.mock('@/api/useFinance', () => ({ useFinanceSettings: () => ({ data: undefined }) }))
+vi.mock('@/api/payer-availability', () => ({ usePayerAvailability: () => ({ data: undefined }) }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => ({ permissions: new Set<string>() }) }))
+vi.mock('./IntakeWhoPays', () => ({ IntakeWhoPays: () => null }))
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
 vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => ({
   ...(await importActual<typeof import('@/features/workshop/use-intake-notice-tasks')>()),

@@ -18,7 +18,11 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
+import {
+  CostBearer,
+  WorkshopOrderPurpose,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 
 /** Generous: the stored texts these are compared with have no limit of their own. */
 const EXPECTED_TEXT_MAX_LENGTH = 100_000;
@@ -67,6 +71,16 @@ export class CreateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsOptional()
   @IsUUID()
   billToCustomerId?: string | null;
+
+  @ApiPropertyOptional({
+    enum: CostBearer,
+    enumName: 'CostBearer',
+    description:
+      'Who pays new tasks of the order. Other than CUSTOMER needs split invoicing.',
+  })
+  @IsOptional()
+  @IsEnum(CostBearer)
+  defaultCostBearer?: CostBearer;
 
   @ApiProperty({ format: 'uuid' })
   @IsUUID()

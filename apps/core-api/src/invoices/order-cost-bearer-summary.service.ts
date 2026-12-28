@@ -9,6 +9,8 @@ import {
   isSplitInvoicingEnabled,
   previewCostBearerTotals,
 } from './invoice-split-creation.helpers.js';
+import { formatCustomerName } from '../agent-proposal/agent-proposal-order-summary.js';
+import { orderPayerOf } from './payer/order-payer.js';
 import { countWarrantyLinesWithoutClaim } from './invoice-claim-links.js';
 import { findRecallTasksWithoutPayer } from './recall-billing.helpers.js';
 import { loadShopSuppliesSettings } from './shop-supplies.helpers.js';
@@ -21,7 +23,8 @@ type Preview = Awaited<ReturnType<typeof previewCostBearerTotals>>;
 type PlannedGroup = Pick<
   Preview['groups'][number],
   'costBearer' | 'payerMissing'
-> & {
+> &
+  Partial<Pick<Preview['groups'][number], 'payerCustomerId'>> & {
   totals: Pick<
     Preview['groups'][number]['totals'],
     'totalNet' | 'totalTax' | 'totalGross'
@@ -42,7 +45,56 @@ type InvoiceRow = {
   total_net: Prisma.Decimal;
   total_tax: Prisma.Decimal;
   total_gross: Prisma.Decimal;
+  customer_id?: string;
 };
+
+/** Names by customer id; `customerId` is who pays the customer side. */
+type PayerNames = { byId: Map<string, string>; customerId: string | null };
+
+/** The customer side has one payer, the order's; other bearers take theirs from the plan and the invoices. */
+function payerNamesOf(
+  bearer: CostBearer,
+  open: PlannedGroup[],
+  own: InvoiceRow[],
+  payers: PayerNames,
+): string[] {
+  const ids =
+    bearer === CostBearer.CUSTOMER
+      ? [payers.customerId]
+      : [
+          ...own
+            .filter((invoice) => invoice.status !== InvoiceStatus.CANCELLED)
+            .map((invoice) => invoice.customer_id),
+          ...open.map((group) => group.payerCustomerId),
+        ];
+  return [...new Set(ids.flatMap((id) => payers.byId.get(id ?? '') ?? []))];
+}
+
+async function loadPayerNames(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  order: Parameters<typeof orderPayerOf>[0],
+  ids: Array<string | null | undefined>,
+): Promise<PayerNames> {
+  const customerId = orderPayerOf(order).customerId;
+  const rows = await tx.customer.findMany({
+    where: {
+      tenant_id: tenantId,
+      id: { in: [customerId, ...ids].flatMap((id) => id ?? []) },
+    },
+    select: {
+      id: true,
+      type: true,
+      company_name: true,
+      first_name: true,
+      last_name: true,
+    },
+  });
+  const byId = new Map(
+    rows.map((row) => [row.id, formatCustomerName(row) ?? row.id]),
+  );
+  return { byId, customerId: customerId ?? null };
+}
 
 function sumMoney(values: Prisma.Decimal[]): string {
   return values
@@ -70,6 +122,7 @@ export function buildCostBearerGroups(
   preview: PlannedGroup[],
   invoices: InvoiceRow[],
   billingRound = 0,
+  payers: PayerNames = { byId: new Map(), customerId: null },
 ): OrderCostBearerGroupDto[] {
   const counting = invoices.filter((i) => countsNow(i, billingRound));
   return BEARER_ORDER.flatMap((bearer) => {
@@ -91,6 +144,7 @@ export function buildCostBearerGroups(
         total_tax: sumMoney(amounts.map((a) => a.total_tax)),
         total_gross: sumMoney(amounts.map((a) => a.total_gross)),
         payer_missing: open.some((group) => group.payerMissing),
+        payer_names: payerNamesOf(bearer, open, own, payers),
       },
     ];
   });
@@ -140,6 +194,7 @@ export class OrderCostBearerSummaryService {
           total_gross: true,
           billing_round: true,
           fully_credited_at: true,
+          customer_id: true,
         },
       });
       const splitInvoicing = await isSplitInvoicingEnabled(tx, tenantId);
@@ -157,13 +212,19 @@ export class OrderCostBearerSummaryService {
             tax: await loadLineTaxContext(tx, tenantId, order.site_id),
           })
         : { groups: [], internal: null };
+      const payers = await loadPayerNames(tx, tenantId, order, [
+        ...preview.groups.map((group) => group.payerCustomerId),
+        ...invoices.map((invoice) => invoice.customer_id),
+      ]);
+      const groups = buildCostBearerGroups(
+        preview.groups,
+        invoices,
+        order.billing_round,
+        payers,
+      );
       return {
         split_invoicing: splitInvoicing,
-        groups: buildCostBearerGroups(
-          preview.groups,
-          invoices,
-          order.billing_round,
-        ),
+        groups,
         internal_net: preview.internal?.totalNet ?? null,
         warranty_lines_without_claim: await countWarrantyLinesWithoutClaim(
           tx,

@@ -32,6 +32,7 @@ import { CheckInProtocolCard } from "@/features/workshop/check-in/CheckInProtoco
 import { OrderAdvisorSidePanels, OrderEstimatePanel, OrderOpenFindings, OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
 import { OrderMeasurementsGroup } from "./components/OrderMeasurementsGroup";
 import { OrderBillingNotice } from "./components/OrderBillingNotice";
+import { OrderPayerSummary } from "./components/OrderPayerSummary";
 import { OrderOpenLoanerNotice } from "./components/OrderOpenLoanerNotice";
 import { OrderStockTransfers } from "./components/OrderStockTransfers";
 import { OrderLoading, OrderUnavailable } from "./components/OrderLoadStates";
@@ -167,7 +168,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     pickerl,
   });
 
-  const { actionBinding, newTaskInputRef, supplementary } = useWorkOrderDetailActionBinding({
+  const { actionBinding, newTaskInputRef, supplementary, internalClose } = useWorkOrderDetailActionBinding({
     order,
     access,
     checkout,
@@ -208,6 +209,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
               <WarrantyReadinessNotice orderId={order.id} />
               <CheckInProtocolCard order={order} />
               <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
+              <OrderPayerSummary order={order} actionBinding={actionBinding} close={internalClose} />
               <OrderOpenLoanerNotice order={order} />
               <OrderStockTransfers orderId={order.id} />
               <OrderPartLinePalette order={order} isLocked={isLocked} />

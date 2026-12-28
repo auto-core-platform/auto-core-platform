@@ -33,6 +33,7 @@ import {
   vehicleHasActiveOrderConflict,
 } from './workshop-intake-scheduled.helpers.js';
 import { createPickerlTaskAndInspection } from './workshop-pickerl.helpers.js';
+import { assertSplitInvoicingAllowedFor } from './workshop-cost-bearer.helpers.js';
 import { createAppointmentTypeTask } from '../online-booking/online-booking-accept-task.helpers.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import {
@@ -100,6 +101,13 @@ export async function assertNoLiveOrderForVehicle(
   if (live) {
     throw vehicleHasActiveOrderConflict(live);
   }
+}
+
+/** AUT-3911: only a sent choice is written, so a taken-over appointment keeps its own. */
+function defaultBearerData(dto: CreateWorkshopOrderDto) {
+  return dto.defaultCostBearer
+    ? { default_cost_bearer: dto.defaultCostBearer }
+    : {};
 }
 
 /** AUT-1962: pickup promise, callback number and approval limit given at intake; only sent values are written. */
@@ -175,6 +183,7 @@ export async function tryPromoteScheduledOrder(
       notes: dto.notes,
       ...intakeCommitmentData(dto),
       ...payerChange,
+      ...defaultBearerData(dto),
     },
   });
 
@@ -357,6 +366,7 @@ export async function insertWorkshopOrder(
         ? { bill_to_customer_id: params.billToCustomerId }
         : {}),
       vehicle_id: dto.vehicleId,
+      ...defaultBearerData(dto),
       odometer: dto.odometer ?? null,
       fuel_level: dto.fuelLevel ?? null,
       reported_issue: dto.reportedIssue,
@@ -438,6 +448,7 @@ export async function executeCreateOrder(
   } = params;
 
   await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+  await assertSplitInvoicingAllowedFor(tx, tenantId, [dto.defaultCostBearer]);
 
   if (!isScheduled) {
     await assertAssignableBoardResources({

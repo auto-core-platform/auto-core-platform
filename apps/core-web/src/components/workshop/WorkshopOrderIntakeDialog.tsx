@@ -71,6 +71,8 @@ import { useIntakeCreateError } from './use-intake-create-error'
 import { useSingleFlight } from './use-single-flight'
 import { IntakeCreateErrorAlert } from './IntakeCreateErrorAlert'
 import { PayerBlockNotice } from './PayerBlockNotice'
+import { IntakeWhoPays } from './IntakeWhoPays'
+import { useIntakeWhoPays } from '@/features/workshop/use-intake-who-pays'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
@@ -249,6 +251,7 @@ export function WorkshopOrderIntakeDialog({
     noticeTasks.reset()
     loaner.setRequested(false)
     payer.reset()
+    whoPays.reset()
     commitments.reset()
     openOrders.reset()
     clearCreateError()
@@ -294,8 +297,11 @@ export function WorkshopOrderIntakeDialog({
 
   const payer = useIntakeOrderPayer(activeTab, decision.takesOver, orderVehicle, blockOverride.payer.otherPayer)
 
+  const whoPays = useIntakeWhoPays(orderVehicle?.id, { open, hidden: pickerlMode })
+
   const orderPayload = {
     ...payer.payload,
+    ...whoPays.payload,
     ...buildIntakeValuesPayload(odometer, fuelLevel, pickerlMode),
     ...plannedOrderPayload(planned),
     ...texts.payload,
@@ -487,7 +493,9 @@ export function WorkshopOrderIntakeDialog({
 
           <IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />
 
-          <OrderPayerChoice state={payer} />
+          {whoPays.recipient ? null : <OrderPayerChoice state={payer} />}
+
+          <IntakeWhoPays state={whoPays} customerId={orderVehicle?.customer?.id} />
 
           <IntakeOrderFields
             t={t}

@@ -1903,6 +1903,13 @@
       "serverConfirmedReason": "The server queues the customer email after the consent check or writes the audit entry; the planner must not clear the open-case marker before it confirms."
     },
     {
+      "operationId": "workshop.order.close-internal",
+      "owningHook": "useCloseInternalOrder",
+      "sourceFile": "api/internal-order-close.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks under a lock that only internal work is on the order and no invoice exists before it closes it."
+    },
+    {
       "operationId": "workshop.order.vehicleHandover",
       "owningHook": "useVehicleHandover",
       "sourceFile": "components/workshop/use-vehicle-handover.ts",

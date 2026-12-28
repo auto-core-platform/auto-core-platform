@@ -229,6 +229,18 @@
     ],
     "note": "AUT-2407: the status the order is in when an invoice draft is refused."
   },
+  "WORKSHOP_ORDER_ONLY_INTERNAL_WORK": {
+    "en": "Only internal work: there is no invoice. Close the order without one.",
+    "de": "Nur interne Arbeit: es gibt keine Rechnung. Schließen Sie den Auftrag ohne Rechnung ab.",
+    "public": true,
+    "note": "AUT-3911"
+  },
+  "WORKSHOP_ORDER_NOT_ONLY_INTERNAL_WORK": {
+    "en": "This order has work to invoice. It cannot be closed without an invoice.",
+    "de": "Dieser Auftrag hat Arbeit zum Verrechnen. Er kann nicht ohne Rechnung abgeschlossen werden.",
+    "public": true,
+    "note": "AUT-3911"
+  },
   "INVOICE_PAYMENT_TERMS_MISSING": {
     "en": "No payment term is set for the customer or the business. Please add a payment term.",
     "de": "Für den Kunden oder den Betrieb ist kein Zahlungsziel hinterlegt. Bitte ergänzen Sie die Zahlungsfrist.",

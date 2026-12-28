@@ -33,6 +33,10 @@ vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => (
   }),
 }))
 vi.mock('@/api/vehicles')
+// AUT-3911: "Wer zahlt?" is covered in IntakeWhoPays.test.tsx; off here.
+vi.mock('@/api/useFinance', () => ({ useFinanceSettings: () => ({ data: undefined }) }))
+vi.mock('@/api/payer-availability', () => ({ usePayerAvailability: () => ({ data: undefined }) }))
+vi.mock('./IntakeWhoPays', () => ({ IntakeWhoPays: () => null }))
 // The assign dialog needs access and query providers; its own flow is covered in the intake dashboard tests.
 vi.mock('@/pages/workshop/IntakeAssignOwner', () => ({
   useCanAssignIntakeOwner: () => true,

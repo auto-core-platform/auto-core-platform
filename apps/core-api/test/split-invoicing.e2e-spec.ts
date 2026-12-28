@@ -190,6 +190,15 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
       .get('/api/finance/cost-bearer-payers')
       .set('Authorization', tech)
       .expect(403);
+    // AUT-3911: the payer check at intake and closing without an invoice.
+    await api()
+      .get('/api/invoices/payer-availability?cost_bearer=WARRANTY')
+      .set('Authorization', tech)
+      .expect(403);
+    await api()
+      .post(`/api/invoices/workshop-orders/${anyId}/close-internal`)
+      .set('Authorization', tech)
+      .expect(403);
     for (const bearer of [tech, sales]) {
       await api()
         .put('/api/finance/cost-bearer-payers')
@@ -499,6 +508,159 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
 
     expect(after.hours - before.hours).toBeCloseTo(2, 2);
     expect(after.labor - before.labor).toBeCloseTo(100, 2);
+  });
+
+  describe('"Wer zahlt?" at intake (AUT-3911)', () => {
+    async function orderFor(body: Record<string, unknown>) {
+      const vehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          vin: `WVW${randomUUID().replace(/-/g, '').slice(0, 14).toUpperCase()}`,
+          make: 'VW',
+          model: 'Golf',
+          year: 2022,
+          customer_id: ordererId,
+        },
+      });
+      return asAdmin(api().post('/api/workshop/orders')).send({
+        customerId: ordererId,
+        vehicleId: vehicle.id,
+        odometer: 1000,
+        fuelLevel: 50,
+        ...body,
+      });
+    }
+
+    const addTask = (orderId: string) =>
+      asAdmin(api().post(`/api/workshop/orders/${orderId}/tasks`))
+        .send({ title: 'Turbolader' })
+        .expect(201);
+
+    const storedTask = (id: string) =>
+      prisma.workshopTask.findFirstOrThrow({ where: { id } });
+
+    const availability = (bearer: string) =>
+      asAdmin(
+        api().get(`/api/invoices/payer-availability?cost_bearer=${bearer}`),
+      ).expect(200);
+
+    it('gives new tasks the chosen payer and keeps each task changeable', async () => {
+      await setFlag(true);
+      const order = await orderFor({ defaultCostBearer: 'WARRANTY' });
+      expect(order.status).toBe(201);
+      const task = await addTask(order.body.id);
+      expect((await storedTask(task.body.id)).cost_bearer).toBe('WARRANTY');
+
+      await asAdmin(
+        api().patch(
+          `/api/workshop/orders/${order.body.id}/tasks/${task.body.id}`,
+        ),
+      )
+        .send({ costBearer: 'CUSTOMER' })
+        .expect(200);
+      expect((await storedTask(task.body.id)).cost_bearer).toBe('CUSTOMER');
+    });
+
+    it('keeps the customer as payer when nothing is chosen', async () => {
+      await setFlag(true);
+      const order = await orderFor({});
+      const task = await addTask(order.body.id);
+      expect((await storedTask(task.body.id)).cost_bearer).toBe('CUSTOMER');
+    });
+
+    it('refuses another payer while split invoicing is off', async () => {
+      await setFlag(false);
+      const order = await orderFor({ defaultCostBearer: 'WARRANTY' });
+      expect(order.status).toBe(409);
+      expect(order.body.code).toBe('SPLIT_INVOICING_DISABLED');
+    });
+
+    it('refuses an insurer as cost bearer', async () => {
+      await setFlag(true);
+      const order = await orderFor({ defaultCostBearer: 'INSURANCE' });
+      expect(order.status).toBe(400);
+    });
+
+    it('says whether a payer is on file', async () => {
+      await setFlag(true);
+      await prisma.costBearerPayer.deleteMany({
+        where: { cost_bearer: 'GOODWILL' },
+      });
+      expect((await availability('GOODWILL')).body).toEqual({
+        status: 'MISSING',
+      });
+      await asAdmin(api().put('/api/finance/cost-bearer-payers'))
+        .send({ cost_bearer: 'GOODWILL', payer_customer_id: importerId })
+        .expect(200);
+      expect((await availability('GOODWILL')).body).toEqual({ status: 'OK' });
+      await asAdmin(
+        api().get('/api/invoices/payer-availability?cost_bearer=INTERNAL'),
+      ).expect(400);
+    });
+
+    const importerPaysWarranty = async () => {
+      await setFlag(true);
+      await asAdmin(api().put('/api/finance/cost-bearer-payers'))
+        .send({ cost_bearer: 'WARRANTY', payer_customer_id: importerId })
+        .expect(200);
+    };
+
+    it('names the payers in the order summary', async () => {
+      await importerPaysWarranty();
+      const orderId = await completedOrder([
+        { unitPrice: 100 },
+        { costBearer: 'WARRANTY', unitPrice: 60 },
+      ]);
+      const res = await asAdmin(
+        api().get(`/api/invoices/workshop-orders/${orderId}/cost-bearers`),
+      ).expect(200);
+      expect(
+        res.body.groups.map(
+          (group: { cost_bearer: string; payer_names: string[] }) => [
+            group.cost_bearer,
+            group.payer_names,
+          ],
+        ),
+      ).toEqual([
+        ['CUSTOMER', [expect.any(String)]],
+        ['WARRANTY', ['Synthetic Importer GmbH']],
+      ]);
+    });
+
+    const closeInternal = (orderId: string) =>
+      asAdmin(
+        api().post(`/api/invoices/workshop-orders/${orderId}/close-internal`),
+      );
+
+    it('answers an internal-only draft with its own code and closes the order without an invoice', async () => {
+      await setFlag(true);
+      const orderId = await completedOrder([
+        { costBearer: 'INTERNAL', unitPrice: 40 },
+      ]);
+      const draft = await createDraft(orderId).expect(400);
+      expect(draft.body.code).toBe('WORKSHOP_ORDER_ONLY_INTERNAL_WORK');
+
+      const closed = await closeInternal(orderId).expect(201);
+      expect(closed.body).toEqual({ orderId, status: 'INVOICED' });
+      const order = await prisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId },
+      });
+      expect(order.status).toBe('INVOICED');
+      expect(
+        await prisma.invoice.count({ where: { workshop_order_id: orderId } }),
+      ).toBe(0);
+      await closeInternal(orderId).expect(400);
+    });
+
+    it('does not close an order that has work to invoice', async () => {
+      await setFlag(true);
+      const orderId = await completedOrder([
+        { unitPrice: 100 },
+        { costBearer: 'INTERNAL', unitPrice: 40 },
+      ]);
+      const res = await closeInternal(orderId).expect(409);
+      expect(res.body.code).toBe('WORKSHOP_ORDER_NOT_ONLY_INTERNAL_WORK');
+    });
   });
 
   describe('payer per task (AUT-4587)', () => {

@@ -197,6 +197,17 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'InvoicesController.getPayerAvailability': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'InvoicesController.closeInternalOrder': op(
+    'invoice.draft.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'InvoicesController.getPreview': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

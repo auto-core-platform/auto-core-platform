@@ -12,6 +12,7 @@ import { InvoicePdfRenderer } from './invoice-pdf.renderer.js';
 import { InvoiceSnapshotCommitService } from './invoice-snapshot-commit.service.js';
 import { DocumentBrandingModule } from '../document-branding/document-branding.module.js';
 import { InvoiceWorkshopDraftProposeService } from './invoice-workshop-draft-propose.service.js';
+import { InternalOrderCloseService } from './internal-order-close.service.js';
 import { OrderCostBearerSummaryService } from './order-cost-bearer-summary.service.js';
 import { InvoiceTaxCaseService } from './tax-case/invoice-tax-case.service.js';
 import { WarrantyPayerOptionsService } from './warranty-payer-options.service.js';
@@ -41,6 +42,7 @@ import { EInvoiceValidator } from '../e-invoice/e-invoice-validator.js';
     InvoicePreviewThrottlerGuard,
     OrderCostBearerSummaryService,
     WarrantyPayerOptionsService,
+    InternalOrderCloseService,
     InvoiceSnapshotCommitService,
     InvoiceWorkshopDraftProposeService,
     InvoiceTaxCaseService,

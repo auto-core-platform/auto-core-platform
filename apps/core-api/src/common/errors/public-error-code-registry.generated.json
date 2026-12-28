@@ -9032,6 +9032,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_NOT_ONLY_INTERNAL_WORK": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_NOT_OPEN": {
       "public": true,
       "params": []
@@ -9045,6 +9049,10 @@
       "params": [
         "lastOdometer"
       ]
+    },
+    "WORKSHOP_ORDER_ONLY_INTERNAL_WORK": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
       "public": true,
