@@ -1,7 +1,8 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockSalesOrder } from './utils/mock-factories'
 import { elementsPastTheScreen, pageOverflow } from './utils/phone-layout'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 
@@ -28,6 +29,8 @@ async function mockOrder(
   page: Page,
   items: unknown[] = [],
 ) {
+  await mockScopeContextHandshake(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), (route) =>
     route.fulfill({
       json: {

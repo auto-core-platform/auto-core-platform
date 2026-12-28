@@ -53,6 +53,33 @@ function LoadingRow({ label }: { label: string }) {
   )
 }
 
+function ClearButton({ label, onClear }: { label?: string; onClear: () => void }) {
+  return (
+    <Button
+      // Not a submit: the picker also sits inside forms (AUT-4624).
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-9"
+      aria-label={label}
+      onClick={onClear}
+    >
+      <X className="h-4 w-4" />
+    </Button>
+  )
+}
+
+/** Suggestions until something is typed, then all customers. */
+function usePickerOptions(open: boolean, excludeId: string | undefined, suggestions: ReadonlyArray<{ id: string; name: string }>) {
+  const { input, setInput, customers, isLoading } = useCustomerPickerSearch(open, excludeId)
+  const untouched = input.trim() === ''
+  const options =
+    untouched && suggestions.length > 0
+      ? suggestions
+      : customers.map((customer) => ({ id: customer.id, name: getCustomerListRowLabel(customer) }))
+  return { input, setInput, isLoading, untouched, options }
+}
+
 /** Searches the tenant's customers while typing and picks one as payer; the pick can be cleared again. */
 export function BillToCustomerPicker({
   value,
@@ -67,16 +94,13 @@ export function BillToCustomerPicker({
   onChange,
 }: BillToCustomerPickerProps) {
   const [open, setOpen] = useState(false)
-  const { input, setInput, customers, isLoading } = useCustomerPickerSearch(open, excludeId)
-  const offersNone = noneInList && input.trim() === ''
+  const { input, setInput, isLoading, untouched, options } = usePickerOptions(open, excludeId, suggestions)
+  const offersNone = noneInList && untouched
+  const canClear = value && clearable && !noneInList && !disabled
   const pick = (next: { id: string; name: string } | null) => {
     onChange(next)
     setOpen(false)
   }
-  const options =
-    input.trim() === '' && suggestions.length > 0
-      ? suggestions
-      : customers.map((customer) => ({ id: customer.id, name: getCustomerListRowLabel(customer) }))
 
   return (
     <div className="flex min-w-0 items-center gap-1" data-testid={testId}>
@@ -117,19 +141,7 @@ export function BillToCustomerPicker({
           </Command>
         </PopoverContent>
       </Popover>
-      {value && clearable && !noneInList && !disabled ? (
-        <Button
-          // Not a submit: the picker also sits inside forms (AUT-4624).
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="min-h-11 min-w-11 shrink-0 sm:min-h-9 sm:min-w-9"
-          aria-label={labels.clear}
-          onClick={() => onChange(null)}
-        >
-          <X className="h-4 w-4" />
-        </Button>
-      ) : null}
+      {canClear && <ClearButton label={labels.clear} onClear={() => onChange(null)} />}
     </div>
   )
 }
