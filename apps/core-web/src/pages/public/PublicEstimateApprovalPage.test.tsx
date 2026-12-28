@@ -646,7 +646,8 @@ describe('PublicEstimateApprovalPage contact, question and decline reason (AUT-3
     try {
       asMock(publicApi.fetchPublicEstimate).mockResolvedValue({ ...VIEW, workshop_phone: '01 234' })
       render(<PublicEstimateApprovalPage token='tok-1' />)
-      await screen.findByRole('link', { name: 'Call the workshop: 01 234' })
+      const call = await screen.findByRole('link', { name: 'Call the workshop: 01 234' })
+      expect(call.getAttribute('href')).toBe('tel:01234')
       expect(screen.getByRole('button', { name: 'Ask a question' })).toBeTruthy()
       fireEvent.click(screen.getByRole('button', { name: 'Decline' }))
       expect(screen.getByRole('radio', { name: 'Too expensive' })).toBeTruthy()
