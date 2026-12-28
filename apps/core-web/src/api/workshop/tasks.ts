@@ -114,9 +114,7 @@ export const useUpdateWorkshopTask = () => {
       if (variables.mechanicId !== undefined) {
         // AUT-4739: the save is done once the reloaded order shows it; ended time changes the clocked entries too.
         void queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
-        void queryClient.invalidateQueries({
-          queryKey: [...workshopKeys.all, 'taskLaborEntries', variables.orderId, variables.taskId],
-        })
+        void queryClient.invalidateQueries({ queryKey: workshopKeys.taskLaborEntries(variables.orderId, variables.taskId) })
         return queryClient.invalidateQueries({ queryKey: workshopKeys.detail(variables.orderId) })
       }
       if (variables.costBearer !== undefined || variables.payerCustomerId !== undefined) {
