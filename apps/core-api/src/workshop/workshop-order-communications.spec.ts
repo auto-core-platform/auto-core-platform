@@ -567,3 +567,43 @@ describe('buildWorkshopOrderCommunications for appointment confirmations', () =>
     });
   });
 });
+
+describe('buildWorkshopOrderCommunications approval confirmations (AUT-3882)', () => {
+  it('lists the confirmation mail and the skipped one with their version', () => {
+    const entries = buildWorkshopOrderCommunications({
+      emails: [],
+      readyEmails: [],
+      approvals: [],
+      confirmations: [
+        {
+          id: 'outbox-1',
+          status: 'ACCEPTED',
+          occurred_at: new Date('2026-10-20T10:00:00.000Z'),
+          version_id: 'version-1',
+        },
+        {
+          id: 'audit-1',
+          status: null,
+          occurred_at: new Date('2026-10-19T10:00:00.000Z'),
+          version_id: null,
+        },
+      ],
+      versionNumbers: new Map([['version-1', 2]]),
+    });
+
+    expect(entries).toEqual([
+      expect.objectContaining({
+        kind: 'ESTIMATE_CONFIRMATION_EMAIL',
+        channel: 'EMAIL',
+        status: 'SENT',
+        version: 2,
+      }),
+      expect.objectContaining({
+        kind: 'ESTIMATE_CONFIRMATION_SKIPPED',
+        channel: null,
+        status: null,
+        version: null,
+      }),
+    ]);
+  });
+});

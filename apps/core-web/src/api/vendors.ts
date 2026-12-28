@@ -96,6 +96,8 @@ export function useCreateVendor() {
             email?: string | null;
             account_number?: string | null;
             brandIds: number[];
+            /** AUT-3710: the optional entries of the create dialog, already in request casing. */
+            details?: object;
         }) => {
             const res = await fetchWithAuth(VENDORS_API, {
                 method: 'POST',
@@ -104,7 +106,8 @@ export function useCreateVendor() {
                     name: data.name,
                     email: data.email ?? null,
                     accountNumber: data.account_number ?? null,
-                    brandIds: data.brandIds
+                    brandIds: data.brandIds,
+                    ...data.details,
                 }),
             })
             if (!res.ok) await throwApiResponseError(res, 'Failed to create vendor')

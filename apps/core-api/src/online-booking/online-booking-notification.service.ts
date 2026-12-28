@@ -19,6 +19,7 @@ import {
   type AttachedOrderTimes,
   type OnlineBookingRejectionReason,
 } from './online-booking-emails.js';
+import { bookingAddressLine } from './online-booking-address.js';
 
 type SkipReason =
   | 'FLAG_OFF'
@@ -69,13 +70,6 @@ type RequestRow = Prisma.WorkshopBookingRequestGetPayload<{
   select: typeof REQUEST_SELECT;
 }>;
 
-export function joinAddress(parts: Array<string | null>): string | null {
-  const [street, zip, city] = parts.map((part) => part?.trim() ?? '');
-  const place = [zip, city].filter(Boolean).join(' ');
-  const line = [street, place].filter(Boolean).join(', ');
-  return line === '' ? null : line;
-}
-
 function requesterFacts(row: RequestRow) {
   return { name: row.customer_name, plate: row.plate };
 }
@@ -85,13 +79,7 @@ function workshopFacts(row: RequestRow) {
   const entity = site.legal_entity;
   return {
     name: entity.name,
-    address:
-      joinAddress([site.address_street, site.address_zip, site.address_city]) ??
-      joinAddress([
-        entity.address_street,
-        entity.address_zip,
-        entity.address_city,
-      ]),
+    address: bookingAddressLine(site),
     phone: entity.phone,
     replyToEmail: entity.email,
   };

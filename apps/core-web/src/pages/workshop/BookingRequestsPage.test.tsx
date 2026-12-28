@@ -58,7 +58,7 @@ const request: BookingRequestItem = {
   holdExpiresAt: '2026-12-09T09:00:00.000Z',
   customerStatus: 'MATCHED',
   vehicleStatus: 'KNOWN',
-  openOrder: null,
+  openOrder: null, plateHolderName: null,
 }
 
 const openOrder = { id: 'order-9', orderNumber: 'WO-2026-0010', scheduledStartAt: '2026-12-07T09:00:00.000Z', separateAllowed: false }
@@ -68,7 +68,7 @@ const exactMatch: BookingRequestMatch = {
   customer: { id: 'c-1', firstName: 'Erika', lastName: 'Muster', companyName: null, email: 'erika@example.com', phone: null, blockLevel: 'NONE' },
   candidates: [],
   vehicleStatus: 'KNOWN',
-  vehicle: { id: 'v-1', plate: 'W 123 AB', label: 'VW Golf', customerId: 'c-1' },
+  vehicle: { id: 'v-1', plate: 'W 123 AB', label: 'VW Golf', customerId: 'c-1', ownerName: null },
 }
 const newMatch: BookingRequestMatch = {
   customerStatus: 'NEW',
@@ -84,7 +84,7 @@ const candidateMatch: BookingRequestMatch = {
     { id: 'c-2', firstName: 'Susi', lastName: 'Sorglos', companyName: null, email: 'susi@sorglos.at', phone: '+43 676 9876543', blockLevel: 'NONE' },
   ],
   vehicleStatus: 'OTHER_OWNER',
-  vehicle: { id: 'v-2', plate: 'W 123 AB', label: 'VW Golf', customerId: 'c-9' },
+  vehicle: { id: 'v-2', plate: 'W 123 AB', label: 'VW Golf', customerId: 'c-9', ownerName: null },
 }
 
 function mockMatch(match: BookingRequestMatch | 'loading' | 'error' = exactMatch) {
@@ -277,6 +277,21 @@ describe('BookingRequestsPage', () => {
     const badges = screen.getByTestId('booking-request-match-badges')
     expect(badges.textContent).toContain(copy.match.customer.NEW)
     expect(badges.textContent).toContain(copy.match.vehicle.NEW)
+  })
+
+  it('AUT-3780: names the holder of the plate on the card and in the dialog, with nothing preselected', () => {
+    const holder = copy.plateHolder.replace('{{plate}}', 'W 123 AB').replace('{{owner}}', 'Max Mustermann')
+    mockMatch({ ...candidateMatch, vehicle: { ...candidateMatch.vehicle!, ownerName: 'Max Mustermann' } })
+    mockList({ data: [{ ...request, customerStatus: 'CANDIDATES', vehicleStatus: 'OTHER_OWNER', plateHolderName: 'Max Mustermann' }] })
+    mockMutations()
+    renderPage()
+    const badges = screen.getByTestId('booking-request-match-badges')
+    expect(badges.textContent).toContain(copy.match.customer.CANDIDATES)
+    expect(badges.textContent).toContain(holder)
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByTestId('booking-request-vehicle').textContent).toContain(holder)
+    expect(within(dialog).getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)).toEqual([])
   })
 
   it('accepts the preselected customer and vehicle after the confirm dialog and reports success', async () => {

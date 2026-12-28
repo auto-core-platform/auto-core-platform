@@ -8,6 +8,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUrl,
   Max,
   MaxLength,
   Min,
@@ -15,12 +16,17 @@ import {
 import {
   MAX_APPOINTMENT_TYPE_DURATION_MINUTES,
   MAX_APPOINTMENT_TYPE_NAME_LENGTH,
+  MAX_PRIVACY_NOTICE_URL_LENGTH,
   MIN_APPOINTMENT_TYPE_DURATION_MINUTES,
   ONLINE_BOOKING_RULE_LIMITS as LIMITS,
 } from '../online-booking.constants.js';
 
 function trimString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
+}
+
+function trimToNull(value: unknown): unknown {
+  return typeof value === 'string' ? value.trim() || null : value;
 }
 
 export class OnlineBookingSiteStatusDto {
@@ -101,6 +107,13 @@ export class OnlineBookingSettingsResponseDto {
       'Booking rules of the site; null while online booking is off or the site has no settings row',
   })
   rules!: OnlineBookingRulesDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Privacy notice link of the booking page of the active site',
+  })
+  privacyNoticeUrl!: string | null;
 }
 
 export class UpdateOnlineBookingSettingsDto {
@@ -121,6 +134,23 @@ export class UpdateOnlineBookingSettingsDto {
   @IsOptional()
   @IsBoolean()
   createLink?: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    maxLength: MAX_PRIVACY_NOTICE_URL_LENGTH,
+    description:
+      'http(s) link to the privacy notice of the active site; empty or null removes it',
+  })
+  @IsOptional()
+  @Transform(({ value }) => trimToNull(value))
+  @IsUrl({
+    protocols: ['http', 'https'],
+    require_protocol: true,
+    disallow_auth: true,
+  })
+  @MaxLength(MAX_PRIVACY_NOTICE_URL_LENGTH)
+  privacyNoticeUrl?: string | null;
 
   @ApiPropertyOptional({
     minimum: LIMITS.minLeadHours.min,

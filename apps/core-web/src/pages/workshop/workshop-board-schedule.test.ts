@@ -41,12 +41,27 @@ describe('workshop-board-schedule', () => {
     expect(delay).toEqual({ kind: 'startMissed' })
   })
 
-  it('does not flag start missed for a planned (SCHEDULED) order whose start has passed', () => {
-    const delay = getBoardScheduleDelay(
-      { status: 'SCHEDULED', scheduledStartAt: '2026-12-07T09:00:00.000Z', scheduledEndAt: '2026-12-07T15:00:00.000Z' },
-      NOW,
-    )
-    expect(delay).toBeNull()
+  // AUT-3766: a planned appointment is never overdue, whatever its end or promise say.
+  it.each([
+    ['29 minutes after the start', '2026-12-07T09:01:00.000Z', { kind: 'startMissed' }],
+    ['30 minutes after the start', '2026-12-07T09:00:00.000Z', { kind: 'noShow' }],
+    ['the next day', '2026-12-06T07:00:00.000Z', { kind: 'noShow' }],
+    ['before the start', '2026-12-07T10:00:00.000Z', null],
+  ])('planned order %s', (_label, scheduledStartAt, expected) => {
+    const order = {
+      status: 'SCHEDULED' as const,
+      scheduledStartAt,
+      scheduledEndAt: new Date(Date.parse(scheduledStartAt) + 15 * 60_000).toISOString(),
+      pickupPromisedAt: scheduledStartAt,
+    }
+    expect(getBoardScheduleDelay(order, NOW)).toEqual(expected)
+    expect(getBoardPromiseDelay(order, NOW)).toBeNull()
+    expect(isBoardOrderLate(order, NOW)).toBe(expected !== null)
+  })
+
+  it('counts overdue work in days from one full day on', () => {
+    expect(splitOverdueDuration(1439)).toEqual({ unit: 'hours', count: 23 })
+    expect(splitOverdueDuration(1440)).toEqual({ unit: 'days', count: 1 })
   })
 
   it('shows no delay for in-progress orders within window and unplanned orders', () => {

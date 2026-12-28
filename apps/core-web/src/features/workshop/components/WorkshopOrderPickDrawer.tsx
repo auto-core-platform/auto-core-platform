@@ -149,17 +149,33 @@ function getOccupyingOrder(error: unknown): string {
   return typeof orderNumber === 'string' ? orderNumber : ''
 }
 
+function PickDrawerApprovalNotice({ order }: { order: WorkshopOrderPickDrawerBodyProps['order'] }) {
+  const { t } = useTranslation('workshop')
+  const approval = order?.pick_approval
+  if (!approval) return null
+  return (
+    <div
+      role='status'
+      data-testid='pick-approval-notice'
+      className='rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning'
+    >
+      {t(approval === 'DECLINED' ? 'pick.drawer.declined' : 'pick.drawer.waitingApproval')}
+    </div>
+  )
+}
+
 function PickDrawerNotEligibleNotice({
   isOrderLoading,
-  hasOrder,
+  order,
   isPickEligible,
 }: {
   isOrderLoading: boolean
-  hasOrder: boolean
+  order: WorkshopOrderPickDrawerBodyProps['order']
   isPickEligible: boolean
 }) {
   const { t } = useTranslation('workshop')
-  if (isOrderLoading || !hasOrder || isPickEligible) {
+  // A declined KVA has its own notice (AUT-3875).
+  if (isOrderLoading || !order || order.pick_approval === 'DECLINED' || isPickEligible) {
     return null
   }
   return (
@@ -716,6 +732,8 @@ function WorkshopOrderPickDrawerBody({
       </SheetHeader>
 
       <div className='px-4 sm:px-6 py-4 flex-1 min-h-0 flex flex-col gap-4'>
+        <PickDrawerApprovalNotice order={order} />
+
         <PickToteField
           assignedId={assignedStagingLocationId}
           selectedId={selectedStagingLocationId}
@@ -868,7 +886,7 @@ function WorkshopOrderPickDrawerBody({
 
         <PickDrawerNotEligibleNotice
           isOrderLoading={isOrderLoading}
-          hasOrder={Boolean(order)}
+          order={order}
           isPickEligible={isPickEligible}
         />
 

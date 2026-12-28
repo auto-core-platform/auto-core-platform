@@ -20,7 +20,7 @@ export function VendorConflictNotice({ actor, loadFailed, values = [], hint }: P
     ref.current?.scrollIntoView?.({ block: 'nearest' })
   }, [])
   return (
-    <div ref={ref} role='alert' data-testid='vendor-conflict' className='grid gap-1 break-words rounded-md border border-destructive p-3 text-sm'>
+    <div ref={ref} role='alert' data-testid='vendor-conflict' data-vendor-conflict='' className='grid gap-1 break-words rounded-md border border-destructive p-3 text-sm'>
       <p className='font-medium text-destructive'>
         {t('vendors.detail.conflict.title', { actor: actor ?? t('vendors.detail.conflict.unknownActor') })}
       </p>
