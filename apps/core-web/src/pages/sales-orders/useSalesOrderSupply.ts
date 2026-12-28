@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useCounterStatus, type CounterOrderStatus } from '@/api/counter-parts'
@@ -23,14 +22,18 @@ export interface SalesOrderSupply {
   retry: (() => void) | null
 }
 
-function supplyLines(status: CounterOrderStatus | undefined, items: SalesOrder['items'], known: boolean): SalesOrderSupplyLines {
-  if (!status) return { ...NO_SUPPLY, known }
+function supplyLines(
+  status: CounterOrderStatus | undefined,
+  items: SalesOrder['items'],
+  stock: Pick<SalesOrderSupplyLines, 'known' | 'pending'>,
+): SalesOrderSupplyLines {
+  if (!status) return { ...NO_SUPPLY, ...stock }
   const counter = new Map(status.lines.map((line) => [line.salesOrderItemId, line]))
   const onOrder = new Map<string, number>()
   for (const { id, catalog_item_id: article } of items) {
     if (article) onOrder.set(article, (onOrder.get(article) ?? 0) + Number(counter.get(id)?.onOrderQuantity ?? 0))
   }
-  return { counter, onOrder, known }
+  return { counter, onOrder, ...stock }
 }
 
 function missingParts(items: SalesOrder['items'], states: readonly LineState[], stocks: ReadonlyMap<string, PartStock>) {
@@ -57,14 +60,14 @@ function useSupplyData(order: SalesOrder) {
     if (statusFailed) void refetch()
     if (stock.failed) stock.retry()
   }
-  return { open, status, stocks: stock.stocks, known, retry: failed ? retry : null }
+  return { open, status, stocks: stock.stocks, pending: stock.pending, known, retry: failed ? retry : null }
 }
 
 /** Where the parts of a stored order stand: one answer for the rows, the notice and the main action (AUT-4741). */
 export function useSalesOrderSupply(order: SalesOrder): SalesOrderSupply {
-  const { open, status, stocks, known, retry } = useSupplyData(order)
+  const { open, status, stocks, pending, known, retry } = useSupplyData(order)
   const deliveries = usePartSupplyState()
-  const lines = useMemo(() => supplyLines(status, order.items, known), [status, order.items, known])
+  const lines = supplyLines(status, order.items, { known, pending })
   const states = order.items.map((item) =>
     stateOfLine(
       {

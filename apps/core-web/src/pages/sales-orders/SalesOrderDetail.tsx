@@ -337,7 +337,7 @@ export default function SalesOrderDetail() {
   }
   return (
     <PartSupplyProvider kind="sales" orderId={order.id}>
-      <SalesOrderDetailBody order={order} />
+      <SalesOrderDetailBody key={order.id} order={order} />
     </PartSupplyProvider>
   )
 }

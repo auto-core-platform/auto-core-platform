@@ -31,14 +31,14 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
   const createOrder = useCreateCounterOrder()
   const otherBrand = useOtherBrandConfirm()
   const [showCosts, setShowCosts] = useState(false)
-  const [costs, setCosts] = useState<Record<string, string>>(() =>
-    Object.fromEntries(lines.map((line) => [line.salesOrderItemId, line.suggestedUnitCost?.replace('.', ',') ?? ''])),
-  )
-  const invalidCost = lines.some((line) => readCost(costs[line.salesOrderItemId] ?? '') === null)
+  const [typedCosts, setTypedCosts] = useState<Record<string, string>>({})
+  // Read on every render: a line can still arrive while the dialog is open, and its hidden price must not get lost.
+  const costOf = (line: CounterDemandLine) => typedCosts[line.salesOrderItemId] ?? line.suggestedUnitCost?.replace('.', ',') ?? ''
+  const invalidCost = lines.some((line) => readCost(costOf(line)) === null)
   // A price that cannot be read has to be corrected, so it cannot stay hidden.
   const costsShown = showCosts || invalidCost
   const vendorId = supplier.vendor?.id
-  const tooPrecise = lines.some((line) => hasTooManyPriceDecimals(costs[line.salesOrderItemId] ?? ''))
+  const tooPrecise = lines.some((line) => hasTooManyPriceDecimals(costOf(line)))
   const costReason = tooPrecise ? tCommon('inputErrors.unitPriceDecimals') : t('counterParts.invalidCost')
   const reason = !vendorId ? t('counterParts.chooseVendor') : invalidCost ? costReason : null
 
@@ -50,7 +50,7 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
         confirmOtherBrands,
         lines: lines.map((line) => ({
           salesOrderItemId: line.salesOrderItemId,
-          unitCost: readCost(costs[line.salesOrderItemId] ?? '') ?? undefined,
+          unitCost: readCost(costOf(line)) ?? undefined,
         })),
       },
       {
@@ -82,9 +82,9 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
               className="min-h-11 text-right"
               aria-label={t('counterParts.unitCostFor', { part: line.name })}
               placeholder={t('counterParts.unitCost')}
-              aria-invalid={readCost(costs[line.salesOrderItemId] ?? '') === null || undefined}
-              value={costs[line.salesOrderItemId] ?? ''}
-              onChange={(event) => setCosts((previous) => ({ ...previous, [line.salesOrderItemId]: event.target.value }))}
+              aria-invalid={readCost(costOf(line)) === null || undefined}
+              value={costOf(line)}
+              onChange={(event) => setTypedCosts((previous) => ({ ...previous, [line.salesOrderItemId]: event.target.value }))}
             /> : null}
           </li>
         ))}

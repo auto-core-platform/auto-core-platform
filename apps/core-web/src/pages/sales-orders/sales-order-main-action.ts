@@ -127,7 +127,7 @@ export interface AmountDue {
 /** What the customer still has to pay; an issued invoice knows it better than the order. */
 export function salesOrderAmountDue(
   gross: number,
-  payments: ReadonlyArray<{ status: string; gross: number | string; paid: number | string }>,
+  payments: ReadonlyArray<{ status: string; gross: number | string; paid?: number | string }>,
   outstanding: Outstanding,
 ): AmountDue {
   const round = (value: number) => Math.round(value * 100) / 100
@@ -136,7 +136,7 @@ export function salesOrderAmountDue(
   for (const payment of payments) {
     if (payment.status === 'CANCELLED') continue
     // A settled down payment counts in full, also when a small rest was written off.
-    const received = Number(payment.status === 'OPEN' ? payment.paid : payment.gross)
+    const received = Number(payment.status === 'OPEN' ? (payment.paid ?? 0) : payment.gross)
     paid += received
     requested += Number(payment.gross) - received
   }

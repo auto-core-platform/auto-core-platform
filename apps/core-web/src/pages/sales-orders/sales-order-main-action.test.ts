@@ -132,6 +132,10 @@ describe('salesOrderAmountDue (AUT-4741)', () => {
     expect(salesOrderAmountDue(1000, payments, 'none')).toEqual({ paid: 200, requested: 300, due: 800 })
   })
 
+  it('WHEN an older server does not name the money received THEN an open down payment lowers nothing', () => {
+    expect(salesOrderAmountDue(1000, [{ status: 'OPEN', gross: '500.00' }], 'none')).toEqual({ paid: 0, requested: 500, due: 1000 })
+  })
+
   it.each(['unknown', 'failed'] as const)('WHEN the open amount of the invoice is %s THEN no amount is claimed', (outstanding) => {
     expect(salesOrderAmountDue(1000, [{ status: 'DEDUCTED', gross: '500.00', paid: '500.00' }], outstanding).due).toBeNull()
   })

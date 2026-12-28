@@ -65,6 +65,8 @@ export function partStocks(
 export interface SalesOrderStock {
   stocks: Map<string, PartStock>
   loading: boolean
+  /** Parts just added: the others keep their figures, these have none until the request answers. */
+  pending: ReadonlySet<string>
   /** No figures could be loaded. */
   failed: boolean
   retry: () => void
@@ -80,7 +82,7 @@ function useSalesOrderStock(
 ): SalesOrderStock {
   const access = useAccess()
   const ids = lines.flatMap((line) => (line.catalog_item_id ? [line.catalog_item_id] : []))
-  const { data, isLoading, isError, refetch } = useInventoryStockAtSite(siteId ?? '', ids, can(access, 'stock.read'))
+  const { data, isLoading, isError, isPlaceholderData, refetch } = useInventoryStockAtSite(siteId ?? '', ids, can(access, 'stock.read'))
   const loaded = data ?? []
   const openStock = new Map<string, number>(Object.entries(fallback))
   for (const row of loaded) openStock.set(row.catalog_item_id, Number(row.quantity_available))
@@ -88,6 +90,7 @@ function useSalesOrderStock(
   return {
     stocks: partStocks(lines, openStock, holds, orderId),
     loading: isLoading,
+    pending: new Set(isPlaceholderData ? ids.filter((id) => !openStock.has(id)) : []),
     failed: isError && !data,
     retry: () => void refetch(),
   }

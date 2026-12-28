@@ -7,6 +7,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { LineJobTarget } from '@/pages/purchase-orders/JobReservationLink'
 import type { CounterDemandLine, CounterOrderStatus, CounterPickup } from '@/api/counter-parts'
 import { CounterDemandSection, CounterPickupSection } from './CounterDemandSections'
+import { CounterOrderDialog } from './CounterOrderDialog'
 import { PickupLabels } from './PickupLabels'
 import { SalesOrderCounterParts } from './SalesOrderCounterParts'
 import { useCounterOrdering } from './use-counter-ordering'
@@ -233,6 +234,21 @@ describe('counter demand and pickups (AUT-4512)', () => {
       },
       expect.anything(),
     )
+  })
+
+  it('WHEN a line arrives while the dialog is open THEN its hidden cost price is ordered with it (AUT-4741)', () => {
+    const late = { ...demandLine, salesOrderItemId: 'line-2', name: 'Filter', suggestedUnitCost: '3.2' } as CounterDemandLine
+    const dialog = (lines: CounterDemandLine[]) => (
+      <MemoryRouter>
+        <CounterOrderDialog lines={lines} open onOpenChange={vi.fn()} />
+      </MemoryRouter>
+    )
+    const { rerender } = render(dialog([demandLine]))
+    rerender(dialog([demandLine, late]))
+    fireEvent.click(screen.getByRole('button', { name: 'Bestellung anlegen' }))
+    expect(state.createOrder.mock.lastCall?.[0]).toMatchObject({
+      lines: [{ unitCost: 8.5 }, { salesOrderItemId: 'line-2', unitCost: 3.2 }],
+    })
   })
 
   it('WHEN a part is of another brand THEN the warning is confirmed before the order is created (AUT-4351)', () => {
