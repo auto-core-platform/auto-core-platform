@@ -67,6 +67,49 @@ describe('workshop part line price and discount', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('100,00')
   })
 
+  it('WHEN the discount changes outside after a switch to EUR THEN the field shows the stored percent', () => {
+    const onCommit = vi.fn()
+    const field = (percent: number, amount: number) => (
+      <LineDiscountField percent={percent} amount={amount} lineAmount={100} lineName="Filter" onCommit={onCommit} />
+    )
+    const { rerender } = render(field(10, 0))
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'FLAT_AMOUNT' } })
+    type(screen.getByRole('textbox'), '32,39')
+
+    rerender(field(0, 32.39))
+    rerender(field(10, 0))
+
+    expect(screen.getByRole('combobox')).toHaveValue('PERCENTAGE')
+    expect(screen.getByRole('textbox')).toHaveValue('10')
+  })
+
+  it('WHEN the type is switched and the row is left without a value THEN the stored discount is shown again', () => {
+    const { onCommit, input } = renderField()
+    const select = screen.getByRole('combobox')
+
+    fireEvent.change(select, { target: { value: 'FLAT_AMOUNT' } })
+    fireEvent.blur(select)
+
+    expect(onCommit).not.toHaveBeenCalled()
+    expect(select).toHaveValue('PERCENTAGE')
+    expect(input).toHaveValue('10')
+  })
+
+  it('WHEN 0 is typed in the other type THEN the stored discount is removed', () => {
+    const { onCommit, input } = renderField()
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'FLAT_AMOUNT' } })
+    type(input, '0')
+
+    expect(onCommit).toHaveBeenCalledWith({ lineDiscountPercent: 0, lineDiscountAmount: undefined })
+  })
+
+  it('sends a EUR discount of a line as amount', () => {
+    const [payload] = buildApiLineItemsPayload([{ ...part, lineDiscountPercent: undefined, lineDiscountAmount: 5 }])
+
+    expect(payload).toMatchObject({ lineDiscountAmount: 5 })
+  })
+
   it('reads an empty field as no discount and refuses text and a third decimal', () => {
     expect(parseDiscount(' ')).toBe(0)
     expect(parseDiscount('abc')).toBeNull()

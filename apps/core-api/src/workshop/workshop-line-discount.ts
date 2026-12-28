@@ -84,8 +84,11 @@ export async function assertDiscountsWithinLines(
       line_discount_value: true,
     },
   });
+  // To the cent, as the field checks it: 0,5 × 33,33 takes 16,67 €.
   const over = lines.find((line) =>
-    line.line_discount_value?.gt(line.quantity.mul(line.unit_price)),
+    line.line_discount_value?.gt(
+      line.quantity.mul(line.unit_price).toDecimalPlaces(2),
+    ),
   );
   if (over) {
     throw new UnprocessableEntityException({
