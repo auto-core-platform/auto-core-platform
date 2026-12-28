@@ -92,7 +92,7 @@ Post-send order edits do **not** mutate the snapshot and do **not** by themselve
 | Customer link approval/decline             | Customer holder of valid token | POST only consumes token                                                                 |
 | Override or delete approval evidence       | —                              | Forbidden                                                                                |
 
-**Amendment (AUT-3892, 2026-12-20 decision):** Until the order is completed, `OWNER`, `ADMIN` and `SALES` may withdraw a recorded decision with a required reason. The evidence row is kept and only gets the `revoked_*` columns; the version returns to `SENT` and takes a new decision. An approval the customer gave over a link or signature can only be withdrawn when marked as withdrawn by the customer. Evidence is still never deleted or overwritten.
+**Amendment (AUT-3892, 2026-12-20 decision):** Until the order is completed, `OWNER`, `ADMIN` and `SALES` may withdraw a recorded decision with a required reason. The evidence row is kept and only gets the `revoked_*` columns; the version returns to `SENT` and takes a new decision. Its `valid_until` is cleared (the old value is in the audit row), so a correction stays possible after the validity has passed; a customer link still ends at its own `expires_at`. An approval the customer gave over a link or signature can only be withdrawn when marked as withdrawn by the customer. Evidence is still never deleted or overwritten.
 
 ### 6. Notification bus and supersession of ADR-0014 customer wording
 

@@ -517,8 +517,10 @@ function versionSubline(version: WorkshopEstimateVersionSummary, t: TFunction<'w
     return t('estimateCard.versionDraftSubline')
   }
   const values = { sent: formatEstimateDateTime(version.sent_at), validUntil: formatEstimateDateTime(version.valid_until) }
-  if (!version.sent_channel) return t('estimateCard.versionSentSubline', values)
-  return t('estimateCard.versionSentSublineChannel', {
+  // A withdrawn decision leaves the version without an end of validity.
+  const key = version.valid_until ? 'versionSentSubline' : 'versionSentSublineOpen'
+  if (!version.sent_channel) return t(`estimateCard.${key}`, values)
+  return t(`estimateCard.${key}Channel`, {
     ...values,
     channel: t(`estimateCard.sentChannel.${version.sent_channel}`),
   })

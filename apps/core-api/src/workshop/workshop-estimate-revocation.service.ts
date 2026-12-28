@@ -96,7 +96,11 @@ export class WorkshopEstimateRevocationService {
     actorUserId: string,
   ): Promise<void> {
     const { tenantId } = scope;
-    await this.assertVersionChangeable(tx, scope, versionId);
+    const { validUntil } = await this.assertVersionChangeable(
+      tx,
+      scope,
+      versionId,
+    );
     const approval = await tx.workshopEstimateApproval.findFirst({
       where: {
         tenant_id: tenantId,
@@ -131,7 +135,9 @@ export class WorkshopEstimateRevocationService {
           ],
         },
       },
-      data: { status: WorkshopEstimateStatus.SENT },
+      // No expiry while it waits again: a version past its validity would turn EXPIRED at once and
+      // could never take the corrected decision. The customer link keeps its own end (`expires_at`).
+      data: { status: WorkshopEstimateStatus.SENT, valid_until: null },
     });
     if (revoked.count !== 1 || reopened.count !== 1) {
       throw decisionChanged();
@@ -157,6 +163,7 @@ export class WorkshopEstimateRevocationService {
           workshop_estimate_version_id: versionId,
           decision: approval.decision,
           channel: approval.channel,
+          valid_until: validUntil?.toISOString() ?? null,
         },
         after: {
           revoked_at: revokedAt.toISOString(),
@@ -174,7 +181,7 @@ export class WorkshopEstimateRevocationService {
     tx: Prisma.TransactionClient,
     scope: EstimateScope,
     versionId: string,
-  ): Promise<void> {
+  ): Promise<{ validUntil: Date | null }> {
     const version = await tx.workshopEstimateVersion.findFirst({
       where: {
         id: versionId,
@@ -202,7 +209,7 @@ export class WorkshopEstimateRevocationService {
     // Read after the lock: a newer version may have been created while waiting.
     const current = await tx.workshopEstimateVersion.findFirst({
       where: { id: versionId, tenant_id: scope.tenantId },
-      select: { is_latest: true },
+      select: { is_latest: true, valid_until: true },
     });
     if (!current?.is_latest) {
       throw new ConflictException({
@@ -211,6 +218,7 @@ export class WorkshopEstimateRevocationService {
           'There is a newer version of this estimate. Only its decision can be changed.',
       });
     }
+    return { validUntil: current.valid_until };
   }
 }
 

@@ -603,6 +603,15 @@ describe('WorkshopEstimateCard', () => {
     expect(within(dialog).getByRole('heading', { name: 'Entscheidung ändern · Version 1' })).toBeTruthy()
   })
 
+  it('names no end of validity for a version that waits again after a withdrawal (AUT-3892)', () => {
+    store.versions = [sentVersion('v1', 1, { valid_until: null })]
+    renderCard()
+
+    const row = screen.getByTestId('estimate-version-1').textContent
+    expect(row).toContain('Gesendet')
+    expect(row).not.toContain('gültig bis')
+  })
+
   it('offers no change of a decision on a completed order (AUT-3892)', () => {
     store.versions = [
       sentVersion('v1', 1, {

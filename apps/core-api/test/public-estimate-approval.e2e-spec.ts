@@ -904,6 +904,25 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
       expect(kinds.filter((k) => k === 'ESTIMATE_APPROVAL')).toHaveLength(2);
     });
 
+    it('WHEN the validity has passed THEN a withdrawn version still waits and takes a new decision', async () => {
+      const { versionId, approval } = await declinedByAdvisor();
+      await prisma.workshopEstimateVersion.update({
+        where: { id: versionId },
+        data: { valid_until: new Date('2020-01-01T00:00:00.000Z') },
+      });
+
+      const changed = await revoke(versionId, {
+        approval_id: approval.id,
+        reason: 'Falsch erfasst',
+      }).expect(201);
+      expect(changed.body.status).toBe('SENT');
+      expect(changed.body.valid_until).toBeNull();
+
+      const second = await advisorDecide(versionId, 'APPROVED');
+      expect(second.status).toBe(201);
+      expect(second.body.status).toBe('APPROVED');
+    });
+
     it('WHEN the reason is missing THEN the change is refused', async () => {
       const { versionId, approval } = await declinedByAdvisor();
       await revoke(versionId, { approval_id: approval.id, reason: '   ' }).expect(

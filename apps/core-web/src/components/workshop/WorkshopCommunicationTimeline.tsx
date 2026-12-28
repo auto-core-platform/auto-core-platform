@@ -185,8 +185,8 @@ export function describeCommunication(entry: WorkshopOrderCommunication): string
       return describeApprovalEntry(entry, wording, t)
     case 'ESTIMATE_APPROVAL_REVOKED':
       return entry.actor_name
-        ? t('communicationTimeline.approval.revokedBy', { genitive: wording.genitive, actor: entry.actor_name })
-        : t('communicationTimeline.approval.revoked', { genitive: wording.genitive })
+        ? t('communicationTimeline.approval.revokedBy', { dative: wording.dative, actor: entry.actor_name })
+        : t('communicationTimeline.approval.revoked', { dative: wording.dative })
     case 'ESTIMATE_CONFIRMATION_EMAIL':
       return describeConfirmationEmail(entry, wording, t)
     case 'ESTIMATE_CONFIRMATION_SKIPPED':

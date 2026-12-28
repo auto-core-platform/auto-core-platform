@@ -2533,8 +2533,8 @@
       "advisorDeclined": "Die Ablehnung {{genitive}} wurde vom Berater erfasst{{channel}}",
       "counterApproved": "Der Kunde {{name}} hat {{accusative}} am Gerät freigegeben",
       "counterDeclined": "Der Kunde {{name}} hat {{accusative}} am Gerät abgelehnt",
-      "revoked": "Die Entscheidung zu {{genitive}} wurde zurückgenommen",
-      "revokedBy": "{{actor}} hat die Entscheidung zu {{genitive}} zurückgenommen"
+      "revoked": "Die Entscheidung zu {{dative}} wurde zurückgenommen",
+      "revokedBy": "{{actor}} hat die Entscheidung zu {{dative}} zurückgenommen"
     },
     "overrunDetected": "Mehrbedarf gegenüber {{dative}} festgestellt",
     "overrunNotice": "Der Kunde wurde über den Mehrbedarf gegenüber {{dative}} informiert{{channel}}",
@@ -3198,6 +3198,8 @@
       "total": "Auftrag seit dem Versand geändert: {{sent}} → {{current}}"
     },
     "versionDraftSubline": "Noch nicht gesendet",
+    "versionSentSublineOpen": "Gesendet {{sent}}",
+    "versionSentSublineOpenChannel": "Gesendet {{sent}} ({{channel}})",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
     "versionSentSublineChannel": "Gesendet {{sent}} ({{channel}}) · gültig bis {{validUntil}}",
     "sentChannel": {

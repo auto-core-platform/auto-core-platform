@@ -2533,8 +2533,8 @@
       "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}",
       "counterApproved": "Customer {{name}} approved {{accusative}} on device",
       "counterDeclined": "Customer {{name}} declined {{accusative}} on device",
-      "revoked": "The decision on {{genitive}} was withdrawn",
-      "revokedBy": "{{actor}} withdrew the decision on {{genitive}}"
+      "revoked": "The decision on {{dative}} was withdrawn",
+      "revokedBy": "{{actor}} withdrew the decision on {{dative}}"
     },
     "overrunDetected": "Overrun vs {{dative}} detected",
     "overrunNotice": "Customer notified about overrun vs {{dative}}{{channel}}",
@@ -3198,6 +3198,8 @@
       "total": "Job changed since sending: {{sent}} → {{current}}"
     },
     "versionDraftSubline": "Not sent yet",
+    "versionSentSublineOpen": "Sent {{sent}}",
+    "versionSentSublineOpenChannel": "Sent {{sent}} ({{channel}})",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
     "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
     "sentChannel": {
