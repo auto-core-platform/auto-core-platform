@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { purgeExpiredLoanerDriverRecords } from '../loaner-vehicles/loaner-driver-record-purge.js';
+import { purgeExpiredTestDriveDrivers } from '../vehicle-stock/test-drive/vehicle-test-drive.data.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { purgeExpiredConsentProofRows } from './customer-consent-retention-purge.helpers.js';
@@ -53,19 +54,24 @@ export class CustomerConsentRetentionService {
   }
 
   async purgeForTenant(tenantId: string, now: Date): Promise<number> {
-    const [consentPurged, tokenResult, driverRecords] = await Promise.all([
-      purgeExpiredConsentProofRows(this.prisma, tenantId, now),
-      this.prisma.customerConsentUnsubscribeToken.deleteMany({
-        where: {
-          tenant_id: tenantId,
-          retain_until: { lt: now },
-        },
-      }),
-      // AUT-3987: same daily retention job, so no new scheduler entry is needed.
-      purgeExpiredLoanerDriverRecords(this.prisma, tenantId, now),
-    ]);
+    const [consentPurged, tokenResult, driverRecords, testDrives] =
+      await Promise.all([
+        purgeExpiredConsentProofRows(this.prisma, tenantId, now),
+        this.prisma.customerConsentUnsubscribeToken.deleteMany({
+          where: {
+            tenant_id: tenantId,
+            retain_until: { lt: now },
+          },
+        }),
+        // AUT-3987: same daily retention job, so no new scheduler entry is needed.
+        purgeExpiredLoanerDriverRecords(this.prisma, tenantId, now),
+        purgeExpiredTestDriveDrivers(this.prisma, tenantId, now),
+      ]);
     if (driverRecords > 0) {
       this.logger.log(`Anonymised ${driverRecords} loaner driver records`);
+    }
+    if (testDrives > 0) {
+      this.logger.log(`Anonymised ${testDrives} test drive drivers`);
     }
     const total = consentPurged + tokenResult.count;
     if (total > 0) {

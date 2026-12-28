@@ -61,6 +61,8 @@ const BLOCKED_REASON_KEY_MAP = {
     "dataImport.undo.blockedSection.reasons.DOWNSTREAM_VEHICLE_SALE",
   DOWNSTREAM_VEHICLE_PURCHASE:
     "dataImport.undo.blockedSection.reasons.DOWNSTREAM_VEHICLE_PURCHASE",
+  DOWNSTREAM_TEST_DRIVE:
+    "dataImport.undo.blockedSection.reasons.DOWNSTREAM_TEST_DRIVE",
   DOWNSTREAM_LOANER_BOOKING:
     "dataImport.undo.blockedSection.reasons.DOWNSTREAM_LOANER_BOOKING",
   DOWNSTREAM_CUSTOMER_CONSENT:
