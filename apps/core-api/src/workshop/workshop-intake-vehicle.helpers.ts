@@ -1,7 +1,4 @@
 import { assertNotWalkInCustomer } from '../customer/walk-in-customer.js';
-import { assertCustomerNamePresent } from '../customer/customer-name.validation.js';
-import { customerCountry } from '../customer/customer-company-country.js';
-import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { DEALER_INVENTORY_ROLES } from '../site/site.constants.js';
 import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
 import { UNKNOWN_VEHICLE_YEAR } from '../vehicle/vehicle-incomplete.util.js';
@@ -25,10 +22,13 @@ import {
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { normalizeMatchVatId } from '../customer/customer-match.util.js';
 import {
+  findCompanyIdentityMatch,
   findIntakeCustomerMatch,
   intakeCustomerName,
 } from './workshop-intake-customer-match.helpers.js';
+import { createIntakeCustomer } from './workshop-intake-customer-create.helpers.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import { lockRegisterIntake } from './workshop-register-lock.js';
 import {
@@ -249,6 +249,17 @@ interface EmailMatchCandidate {
   last_name: string;
   company_name: string | null;
   phone: string | null;
+  email?: string | null;
+  vat_id?: string | null;
+}
+
+/** A typed UID that differs from the stored one must never be dropped silently (AUT-3925). */
+function keepsTypedVatId(
+  customer: EmailMatchCandidate,
+  dto: RegisterIntakeDto,
+): boolean {
+  const typed = normalizeMatchVatId(dto.vatId);
+  return typed === null || typed === normalizeMatchVatId(customer.vat_id);
 }
 
 function sameText(a: string | null | undefined, b: string | null | undefined) {
@@ -259,6 +270,14 @@ function isSameCustomerName(
   customer: EmailMatchCandidate,
   dto: RegisterIntakeDto,
 ): boolean {
+  // AUT-3925: a company is only itself; the driver's own private record with this email is not it.
+  if (dto.customerType === 'COMPANY') {
+    return (
+      customer.type === 'COMPANY' &&
+      sameText(customer.company_name, dto.companyName) &&
+      keepsTypedVatId(customer, dto)
+    );
+  }
   return (
     sameText(customer.first_name, dto.firstName) &&
     sameText(customer.last_name, dto.lastName)
@@ -308,6 +327,30 @@ async function resolveEmailOwner(
   return undefined;
 }
 
+/**
+ * AUT-3925: a company that exists by UID or name is named before whoever holds the typed email. It is reused without
+ * asking only when it holds that email itself and name and UID agree.
+ */
+async function resolveCompanyOwner(
+  prisma: PrismaService | Prisma.TransactionClient,
+  tenantId: string,
+  dto: RegisterIntakeDto,
+): Promise<string | undefined> {
+  if (dto.customerType !== 'COMPANY' || dto.createNewCustomer) {
+    return undefined;
+  }
+  const match = await findCompanyIdentityMatch(prisma, tenantId, dto);
+  if (!match) {
+    return undefined;
+  }
+  const holdsEmail =
+    Boolean(dto.email) && sameText(match.email, dto.email ?? '');
+  if (holdsEmail && isSameCustomerName(match, dto)) {
+    return match.id;
+  }
+  throw matchConflict(match, holdsEmail);
+}
+
 export async function computeCustomerId(
   prisma: PrismaService | Prisma.TransactionClient,
   tenantId: string,
@@ -325,12 +368,12 @@ export async function computeCustomerId(
     return dto.customerId;
   }
 
-  const emailOwnerId = await resolveEmailOwner(prisma, tenantId, dto);
-  if (emailOwnerId) {
-    return emailOwnerId;
+  const existingId =
+    (await resolveCompanyOwner(prisma, tenantId, dto)) ??
+    (await resolveEmailOwner(prisma, tenantId, dto));
+  if (existingId) {
+    return existingId;
   }
-  const email = dto.email;
-
   if (!dto.createNewCustomer) {
     const match = await findIntakeCustomerMatch(prisma, tenantId, dto);
     if (match) {
@@ -338,32 +381,7 @@ export async function computeCustomerId(
     }
   }
 
-  const firstName = (dto.firstName ?? '').trim();
-  const lastName = (dto.lastName ?? '').trim();
-  assertCustomerNamePresent({
-    type: 'PRIVATE',
-    first_name: firstName,
-    last_name: lastName,
-  });
-  const customer = await prisma.customer.create({
-    data: withPhoneDigits({
-      tenant_id: tenantId,
-      first_name: firstName,
-      last_name: lastName,
-      email,
-      phone: dto.phone,
-      type: 'PRIVATE',
-      address_street: (dto.addressStreet ?? '').trim(),
-      address_zip: (dto.addressZip ?? '').trim(),
-      address_city: (dto.addressCity ?? '').trim(),
-      address_country: await customerCountry(
-        prisma,
-        tenantId,
-        dto.addressCountry,
-      ),
-    }),
-  });
-  return customer.id;
+  return createIntakeCustomer(prisma, tenantId, dto);
 }
 
 /** Same owner and same (or no) plate: nothing would change, so there is nothing to confirm. */

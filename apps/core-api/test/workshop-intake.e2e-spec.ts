@@ -1241,6 +1241,58 @@ describe('Workshop Intake Module (e2e)', () => {
     const used = await post({ customerId: owner.id }).expect(201);
     expect(used.body.customer.id).toBe(owner.id);
   });
+
+  it('/api/workshop/register (POST) - AUT-3925: a company gets vehicle and order; same UID or name names it', async () => {
+    const body = {
+      vin: 'AUT3925VXN0000001',
+      plate: 'W-3925',
+      make: 'Fiat',
+      model: 'Ducato',
+      customerType: 'COMPANY',
+      companyName: 'Quickfirma Bau GmbH',
+      vatId: 'ATU39250001',
+      addressStreet: 'Teststraße 1',
+      addressZip: '1010',
+      addressCity: 'Wien',
+    };
+    const post = registerPoster(body);
+
+    const created = await post({}).expect(201);
+    expect(created.body.customer).toMatchObject({
+      tenant_id: tenantId,
+      type: 'COMPANY',
+      company_name: 'Quickfirma Bau GmbH',
+      vat_id: 'ATU39250001',
+      first_name: '',
+    });
+    const order = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId: created.body.customer.id,
+        vehicleId: created.body.id,
+        odometer: 1000,
+        fuelLevel: 50,
+      })
+      .expect(201);
+    expect(order.body.customer.company_name).toBe('Quickfirma Bau GmbH');
+
+    for (const twin of [
+      { companyName: 'Anderer Name GmbH' },
+      { vatId: undefined, companyName: 'quickfirma bau gmbh' },
+    ]) {
+      const conflict = await post({
+        vin: 'AUT3925VXN0000002',
+        plate: 'W-3926',
+        ...twin,
+      }).expect(409);
+      expect(conflict.body).toMatchObject({
+        code: 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+        candidateCustomerId: created.body.customer.id,
+        candidateName: 'Quickfirma Bau GmbH',
+      });
+    }
+  });
 });
 
 describe('Workshop intake — registration document (AUT-537)', () => {

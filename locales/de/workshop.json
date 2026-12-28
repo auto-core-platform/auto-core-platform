@@ -3617,7 +3617,8 @@
       "fuelRange": "Tankfüllung 0–100 %",
       "fuel": "Tankfüllung (%) eingeben",
       "override": "Kundensperre: Begründung eingeben",
-      "creating": "Wird angelegt…"
+      "creating": "Wird angelegt…",
+      "companyName": "Firmenname ergänzen"
     },
     "notesLabel": "Beschreibung des Problems",
     "internalNote": "Interne Notiz (optional)",
@@ -3670,7 +3671,13 @@
     "unreadable": "Nicht ablesbar",
     "unreadableOdometer": "Kilometerstand nicht ablesbar",
     "unreadableFuel": "Tankfüllung nicht ablesbar",
-    "odometerZero": "0 km – stimmt das?"
+    "odometerZero": "0 km – stimmt das?",
+    "customerType": "Kundenart",
+    "typePrivate": "Privat",
+    "typeCompany": "Firma",
+    "companyName": "Firmenname",
+    "vatId": "UID (optional)",
+    "contactPerson": "Ansprechpartner (optional)"
   },
   "registrationIntake": {
     "frontLabel": "Vorderseite (Pflicht)",

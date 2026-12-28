@@ -3617,7 +3617,8 @@
       "fuelRange": "Fuel level 0–100 %",
       "fuel": "Enter the fuel level (%)",
       "override": "Customer block: enter a reason",
-      "creating": "Creating…"
+      "creating": "Creating…",
+      "companyName": "Enter company name"
     },
     "notesLabel": "Problem description",
     "internalNote": "Internal note (optional)",
@@ -3670,7 +3671,13 @@
     "unreadable": "Not readable",
     "unreadableOdometer": "Odometer not readable",
     "unreadableFuel": "Fuel level not readable",
-    "odometerZero": "0 km – is that right?"
+    "odometerZero": "0 km – is that right?",
+    "customerType": "Customer type",
+    "typePrivate": "Private",
+    "typeCompany": "Company",
+    "companyName": "Company name",
+    "vatId": "VAT ID (optional)",
+    "contactPerson": "Contact person (optional)"
   },
   "registrationIntake": {
     "frontLabel": "Front (required)",

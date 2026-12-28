@@ -82180,8 +82180,24 @@
           "createNewCustomer": {
             "type": "boolean"
           },
+          "customerType": {
+            "type": "string",
+            "enum": [
+              "PRIVATE",
+              "COMPANY"
+            ]
+          },
+          "companyName": {
+            "type": "string",
+            "description": "Required for a new company customer"
+          },
+          "vatId": {
+            "type": "string",
+            "maxLength": 32
+          },
           "firstName": {
-            "type": "string"
+            "type": "string",
+            "description": "Required for a private customer; a company’s contact person"
           },
           "lastName": {
             "type": "string"

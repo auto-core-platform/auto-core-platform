@@ -755,6 +755,62 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
   })
 
+  async function openNewCompany() {
+    fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
+    fireEvent.change(await screen.findByPlaceholderText(oi.platePlaceholder), { target: { value: 'W-1' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.makePlaceholder), { target: { value: 'VW' } })
+    fireEvent.change(screen.getByPlaceholderText(oi.modelPlaceholder), { target: { value: 'Golf' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createNew }))
+    fireEvent.click(screen.getByRole('button', { name: oi.typeCompany }))
+    fireEvent.change(screen.getByLabelText(oi.street), { target: { value: 'Werkstraße 1' } })
+    fireEvent.change(screen.getByLabelText(oi.zip), { target: { value: '1010' } })
+    fireEvent.change(screen.getByLabelText(oi.city), { target: { value: 'Wien' } })
+    fillIntakeValues()
+  }
+
+  it('registers a new company with its name, UID and optional contact person (AUT-3925)', async () => {
+    const register = vi.fn().mockResolvedValue({ id: 'vehicle-2', customer: { id: 'customer-9' } })
+    const createOrder = vi.fn().mockResolvedValue({ id: 'order-1' })
+    vi.mocked(workshopApi.useRegisterIntake).mockReturnValue({ mutateAsync: register, isPending: false } as never)
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    await openNewCompany()
+
+    expect(screen.getByRole('button', { name: oi.typeCompany })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText(oi.companyName)).toHaveAttribute('aria-required', 'true')
+    expect(screen.getByLabelText(oi.firstName)).not.toHaveAttribute('aria-required')
+    expect(screen.getByRole('button', { name: oi.createOrder })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deCustomers.dialog.companyName)
+
+    fireEvent.change(screen.getByLabelText(oi.companyName), { target: { value: ' Muster Bau GmbH ' } })
+    fireEvent.change(screen.getByLabelText(oi.vatId), { target: { value: 'ATU12345678' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    await waitFor(() => expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ customerId: 'customer-9' })))
+    const [payload] = register.mock.calls[0]
+    expect(payload).toMatchObject({ customerType: 'COMPANY', companyName: 'Muster Bau GmbH', vatId: 'ATU12345678' })
+    expect(payload).not.toHaveProperty('firstName')
+    expect(payload).not.toHaveProperty('lastName')
+  })
+
+  it('names the existing company for the same UID or name and creates no order (AUT-3925)', async () => {
+    const register = vi.fn().mockRejectedValue(
+      createHttpError('x', 409, { code: 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH', candidateCustomerId: 'c-firm', candidateName: 'Muster Bau GmbH' }),
+    )
+    const createOrder = vi.fn()
+    vi.mocked(workshopApi.useRegisterIntake).mockReturnValue({ mutateAsync: register, isPending: false } as never)
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    await openNewCompany()
+    fireEvent.change(screen.getByLabelText(oi.companyName), { target: { value: 'Muster Bau GmbH' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+
+    const match = await screen.findByTestId('customer-match')
+    expect(match).toHaveTextContent('Muster Bau GmbH')
+    expect(within(match).getByRole('button', { name: deWorkshop.quickRegister.match.useExisting })).toBeEnabled()
+    expect(createOrder).not.toHaveBeenCalled()
+  })
+
   it('names the missing customer under the button and offers "Kunde zuordnen" for a vehicle without owner (AUT-2480)', async () => {
     const search = vi.mocked(workshopApi.useWorkshopSearch) as unknown as ReturnType<typeof vi.fn>
     const data = (search as unknown as () => { data: { data: { vehicles: Array<Record<string, unknown>> } } })().data
