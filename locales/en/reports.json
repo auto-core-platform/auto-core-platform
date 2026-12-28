@@ -212,7 +212,7 @@
       "off": "Per-person evaluation is off.",
       "hidden": "Hidden: fewer than 3 people.",
       "hintLabel": "Explain empty fields",
-      "hint": "Performance figures appear only from 3 people per week, so no one is assessed individually. Total revenue and orders stay visible.",
+      "info": "Performance figures appear only from 3 people per week, so no one is assessed individually. Total revenue and orders stay visible.",
       "settings": "Open setting"
     }
   }

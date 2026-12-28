@@ -212,7 +212,7 @@
       "off": "Auswertung je Person ist aus.",
       "hidden": "Ausgeblendet: weniger als 3 Personen.",
       "hintLabel": "Leere Felder erklären",
-      "hint": "Leistungswerte erscheinen erst ab 3 Personen je Woche, damit niemand einzeln bewertet wird. Gesamtumsatz und Aufträge bleiben sichtbar.",
+      "info": "Leistungswerte erscheinen erst ab 3 Personen je Woche, damit niemand einzeln bewertet wird. Gesamtumsatz und Aufträge bleiben sichtbar.",
       "settings": "Zur Einstellung"
     }
   }

@@ -16,7 +16,7 @@ export function KpiPersonNotice({ report, disabled }: { report: WorkshopKpiRepor
     <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground" data-testid="kpi-person-notice">
       {disabled && <span role="status">{t('workshopKpi.personFigures.off')}</span>}
       {hidden && <span role="status">{t('workshopKpi.personFigures.hidden')}</span>}
-      <InfoHint label={t('workshopKpi.personFigures.hintLabel')}>{t('workshopKpi.personFigures.hint')}</InfoHint>
+      <InfoHint label={t('workshopKpi.personFigures.hintLabel')}>{t('workshopKpi.personFigures.info')}</InfoHint>
       {disabled && canManage && (
         <Link to={PERSON_REPORT_SETTINGS_PATH} className="inline-flex min-h-11 items-center text-primary underline">
           {t('workshopKpi.personFigures.settings')}

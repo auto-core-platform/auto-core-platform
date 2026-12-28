@@ -1,4 +1,14 @@
-import { reportPeriodKey } from './workshop-kpi-reports.math.js';
+import type { Prisma } from '@prisma/client';
+import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import { callerHoldsPermission } from '../permissions/customer-read-access.js';
+import type { PermissionResolver } from '../permissions/permission-resolver.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import { orderWeights } from './workshop-kpi-labor-allocation.js';
+import {
+  enumerateDates,
+  localDateForInstant,
+  reportPeriodKey,
+} from './workshop-kpi-reports.math.js';
 import type { WorkshopKpiReportRowDto } from './dto/workshop-kpi-reports.dto.js';
 
 /** AUT-3975: performance figures need at least this many people behind them. */
@@ -30,6 +40,72 @@ export function addPerson(
     people.set(key, slice);
   }
   slice[basis].add(employeeId);
+}
+
+type PeopleBuckets = {
+  people: PeopleBySlice;
+  timezone: string;
+  mechanics: ReadonlyMap<string, unknown>;
+};
+
+/** Every local day a clocked interval touches counts its employee as having worked. */
+export function addWorkedPerson(
+  buckets: PeopleBuckets,
+  employeeId: string,
+  start: Date,
+  end: Date,
+): void {
+  const first = localDateForInstant(start, buckets.timezone);
+  const last = localDateForInstant(
+    new Date(end.getTime() - 1),
+    buckets.timezone,
+  );
+  for (const date of enumerateDates(first, last)) {
+    addPerson(buckets.people, 'worked', date, employeeId);
+  }
+}
+
+/** Records who stands behind the labor time and labor revenue of an invoice or credit note. */
+export function addSoldPeople(
+  buckets: PeopleBuckets,
+  order: {
+    tasks: ReadonlyArray<{
+      labor_entries: Parameters<typeof orderWeights>[1][number][];
+    }>;
+  },
+  laborByMechanic: Map<string, Prisma.Decimal>,
+  amounts: { soldHours: Prisma.Decimal; laborRevenue: Prisma.Decimal },
+  isoDate: string,
+): void {
+  if (amounts.soldHours.isZero() && amounts.laborRevenue.isZero()) return;
+  const { weights } = orderWeights(
+    laborByMechanic,
+    order.tasks.flatMap((task) => task.labor_entries),
+    (employeeId) => buckets.mechanics.has(employeeId),
+  );
+  for (const [employeeId] of weights) {
+    addPerson(buckets.people, 'sold', isoDate, employeeId);
+  }
+}
+
+/** Per-person figures need the right AND the tenant's opt-in (AUT-3975). */
+export async function mayEvaluatePeople(
+  prisma: PrismaService,
+  tenantContext: TenantContextService,
+  permissionResolver: PermissionResolver | undefined,
+  tenantId: string,
+): Promise<boolean> {
+  const holdsRight = await callerHoldsPermission(
+    tenantContext,
+    permissionResolver,
+    'report.workshop_kpi.mechanic.read',
+  );
+  if (!holdsRight) return false;
+  const tenant = await prisma.tenant.findFirst({
+    where: { id: tenantId },
+    select: { person_report_enabled_at: true },
+  });
+  return tenant?.person_report_enabled_at != null;
 }
 
 /**

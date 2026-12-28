@@ -13,10 +13,12 @@ import {
 } from '@prisma/client';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { canReadPurchasePrices } from '../permissions/purchase-price-visibility.js';
-import { callerHoldsPermission } from '../permissions/customer-read-access.js';
 import {
   addPerson,
+  addSoldPeople,
+  addWorkedPerson,
   enoughPeople,
+  mayEvaluatePeople,
   withoutPersonFigures,
   type PeopleBySlice,
 } from './workshop-kpi-person-figures.js';
@@ -524,13 +526,7 @@ function addClockedHours(
     );
     if (clippedEnd <= clippedStart) continue;
     const day = localDateForInstant(clippedStart, buckets.timezone);
-    const lastDay = localDateForInstant(
-      new Date(clippedEnd.getTime() - 1),
-      buckets.timezone,
-    );
-    for (const date of enumerateDates(day, lastDay)) {
-      addPerson(buckets.people, 'worked', date, entry.employee_id);
-    }
+    addWorkedPerson(buckets, entry.employee_id, clippedStart, clippedEnd);
     const productive =
       (stateOn(buckets, entry.employee_id, day)?.productive_percent ?? 0) > 0;
     for (const split of clockedSplits(buckets, clippedStart, clippedEnd)) {
@@ -735,25 +731,6 @@ function addToBuckets(
   const accumulator = buckets.periods.get(period);
   if (accumulator)
     addInvoiceAmounts(accumulator, amounts, totalNet, orderDelta);
-}
-
-/** Records who stands behind the labor time and revenue of a document. */
-function addSoldPeople(
-  buckets: ReportBuckets,
-  order: ReportOrder,
-  laborByMechanic: Map<string, Prisma.Decimal>,
-  amounts: InvoiceAmounts,
-  isoDate: string,
-): void {
-  if (amounts.soldHours.isZero() && amounts.laborRevenue.isZero()) return;
-  const { weights } = orderWeights(
-    laborByMechanic,
-    order.tasks.flatMap((task) => task.labor_entries),
-    (employeeId) => buckets.mechanics.has(employeeId),
-  );
-  for (const [employeeId] of weights) {
-    addPerson(buckets.people, 'sold', isoDate, employeeId);
-  }
 }
 
 function addInvoices(
@@ -1101,7 +1078,12 @@ export class WorkshopKpiReportsService {
     addCreditNotes(buckets, data.creditNotes, invoiceTotals, splitHours);
     const entries = reportEntries(buckets);
     // AUT-3975: per-person figures need the right AND the tenant's opt-in; without both, the 3-person rule applies.
-    const personDetail = await this.mayEvaluatePeople(tenantId);
+    const personDetail = await mayEvaluatePeople(
+      this.prisma,
+      this.tenantContext,
+      this.permissionResolver,
+      tenantId,
+    );
     const perPersonRows = options.mechanicDetail && personDetail;
     const hidesPeriod = (period?: string) =>
       !personDetail &&
@@ -1170,20 +1152,6 @@ export class WorkshopKpiReportsService {
         : unbilledWork,
       open_labor_entries: perPersonRows ? openLaborEntries : [],
     };
-  }
-
-  private async mayEvaluatePeople(tenantId: string): Promise<boolean> {
-    const holdsRight = await callerHoldsPermission(
-      this.tenantContext,
-      this.permissionResolver,
-      'report.workshop_kpi.mechanic.read',
-    );
-    if (!holdsRight) return false;
-    const tenant = await this.prisma.tenant.findFirst({
-      where: { id: tenantId },
-      select: { person_report_enabled_at: true },
-    });
-    return tenant?.person_report_enabled_at != null;
   }
 
   private async authorizeReportSite(query: WorkshopKpiReportQueryDto) {
