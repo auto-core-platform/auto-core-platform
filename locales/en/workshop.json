@@ -199,6 +199,7 @@
       "today": "Today",
       "next": "Next day"
     },
+    "connectionLost": "As of {{time}}, connection lost",
     "columnsAriaLabel": "Workshop board columns",
     "viewMode": {
       "byMechanic": "By Mechanic",
@@ -244,6 +245,9 @@
     "assignError": "Failed to assign order. Please try again.",
     "bayAssigned": "Bay assigned",
     "bayBookedFrom": "{{bay}} is booked from {{time}}",
+    "overlapOrder": "{{orderNumber}} ({{window}})",
+    "overlapHint": "Overlaps with {{orders}}",
+    "overlapBadge": "Double-booked",
     "bayUnassigned": "Bay unassigned",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Undo",
@@ -303,8 +307,12 @@
     "search": {
       "label": "Search board",
       "placeholder": "Plate, customer, order",
-      "partsWaiting": "Parts waiting",
-      "overdue": "Overdue",
+      "dueToday": "Due today",
+      "customerWaiting": "Customer",
+      "mechanic": "Mechanic",
+      "allMechanics": "All mechanics",
+      "partsWaiting": "Parts",
+      "overdue": "Late",
       "clear": "Reset search",
       "noMatches": "No matches for search or filter",
       "matches_one": "{{count}} match",
@@ -4114,11 +4122,12 @@
       "default": "That did not work. Please try again."
     },
     "done": {
-      "title": "Appointment reserved",
+      "title": "Request received – not yet confirmed",
       "slot": "{{slot}} · {{type}}",
+      "plate": "Licence plate: {{plate}}",
       "pending": "The workshop confirms by email.",
-      "holdUntil": "Held until {{date}}.",
-      "thanks": "Thank you for booking with {{name}}."
+      "hearBy": "You will hear from us by {{date}}.",
+      "thanks": "Thank you for your request to {{name}}."
     }
   },
   "taskPackage": {
@@ -4214,6 +4223,8 @@
     "customerSection": "Customer",
     "vehicleSection": "Vehicle",
     "createNew": "Create new",
+    "nameDiffers": "Name differs: {{name}}",
+    "selectionMissing": "Choose customer and vehicle",
     "open": "Open",
     "customerSearch": "Search other customer",
     "customerSearchPlaceholder": "Name, email, phone",

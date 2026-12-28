@@ -42,6 +42,11 @@
     "de": "Keine Begutachtung vorhanden — bitte die letzte Plakette erfassen.",
     "public": false
   },
+  "PICKERL_CONTACT_BLOCKED": {
+    "en": "No contact: processing is restricted or the customer objected.",
+    "de": "Nicht kontaktieren: Verarbeitung eingeschränkt oder Kunde hat widersprochen.",
+    "public": true
+  },
   "PICKERL_CONSENT_BLOCKED": {
     "en": "Consent cannot be recorded: processing is restricted or the customer objected.",
     "de": "Die Einwilligung kann nicht erfasst werden: Verarbeitung eingeschränkt oder Kunde hat widersprochen.",

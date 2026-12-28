@@ -1612,7 +1612,7 @@ async function resolveGrantControllerId(
   });
 }
 
-async function findSiteLegalEntityId(
+export async function findSiteLegalEntityId(
   tx: Pick<Prisma.TransactionClient, 'site'>,
   tenantId: string,
   siteId: string | null,

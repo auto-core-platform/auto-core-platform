@@ -14,7 +14,7 @@ import type { StockScope } from './supplier-return-stock.service.js';
 type Db = Prisma.TransactionClient;
 
 export const RETURN_INCLUDE = {
-  vendor: { select: { name: true, email: true } },
+  vendor: { select: { name: true, email: true, extra_addresses: true } },
   lines: {
     orderBy: { line_no: 'asc' },
     include: {

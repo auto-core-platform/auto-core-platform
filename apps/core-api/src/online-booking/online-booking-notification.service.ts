@@ -14,6 +14,7 @@ import type { EmailDraft } from '../notifications/notification-outbox.email-colu
 import {
   renderOnlineBookingAcceptedEmail,
   renderOnlineBookingCancelledEmail,
+  renderOnlineBookingReceivedEmail,
   renderOnlineBookingRejectedEmail,
   type AttachedOrderTimes,
   type OnlineBookingRejectionReason,
@@ -42,6 +43,7 @@ const REQUEST_SELECT = {
   locale: true,
   scheduled_start_at: true,
   requested_start_at: true,
+  hold_expires_at: true,
   appointment_type: { select: { name: true } },
   site: {
     select: {
@@ -84,8 +86,8 @@ function workshopFacts(row: RequestRow) {
 }
 
 /**
- * Confirmation and rejection mail of an online booking request (ADR-0041 §8, AUT-1155). The accept, reject and expiry
- * paths (N1-3b) call these inside the transaction of their guarded status change, so the outbox row exists if and only
+ * Customer mails of an online booking request (ADR-0041 §8, AUT-1155). The verify, accept, reject and expiry paths
+ * call these inside the transaction of their guarded status change, so the outbox row exists if and only
  * if the change committed, and wake the worker after the commit with {@link wakeUp}. One row per request and event:
  * a retried accept finds the first row. Email only, no marketing; the recipient key carries no personal data.
  */
@@ -99,6 +101,30 @@ export class OnlineBookingNotificationService {
     @Inject(NotificationCloudTasksService)
     private readonly wakeUps: NotificationCloudTasksService,
   ) {}
+
+  /** AUT-3803: the request is `HELD`, so the code was just verified and the workshop has not answered yet. */
+  async enqueueReceivedInTx(
+    tx: Prisma.TransactionClient,
+    input: { tenantId: string; siteId: string; requestId: string },
+  ): Promise<OnlineBookingEmailResult> {
+    return this.enqueueInTx(tx, input, {
+      eventType: NotificationEventType.ONLINE_BOOKING_RECEIVED,
+      statuses: [WorkshopBookingRequestStatus.HELD],
+      render: (row, locale, recipient) =>
+        row.scheduled_start_at && row.hold_expires_at
+          ? renderOnlineBookingReceivedEmail({
+              recipientEmail: recipient,
+              locale,
+              workshop: workshopFacts(row),
+              customer: requesterFacts(row),
+              appointmentTypeName: row.appointment_type.name,
+              requestedAt: row.scheduled_start_at,
+              answerBy: row.hold_expires_at,
+              timeZone: row.site.timezone,
+            })
+          : null,
+    });
+  }
 
   /** The request is `ACCEPTED` and was verified by OTP; its time is the one staff finally confirmed. */
   async enqueueAcceptedInTx(

@@ -126,6 +126,11 @@
       "code": "{{code}}",
       "validity": "The code is valid for {{minutes}} minutes.",
       "ignore": "If you did not request an appointment, ignore this email."
+    },
+    "received": {
+      "subject": "Request received – not yet confirmed: {{when}}",
+      "intro": "We have received your appointment request at {{workshop}}. It is not confirmed yet.",
+      "hearBy": "You will hear from us by {{when}}."
     }
   }
 }

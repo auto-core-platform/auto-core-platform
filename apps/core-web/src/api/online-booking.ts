@@ -171,6 +171,9 @@ export function useBookingRequestMatch(id: string, options?: { enabled?: boolean
   return useQuery<BookingRequestMatch>({
     queryKey: bookingRequestKeys.match(id),
     enabled: options?.enabled ?? true,
+    // Customers may have been created since: every opening of the dialog loads the preview anew.
+    staleTime: 0,
+    gcTime: 0,
     queryFn: ({ signal }) =>
       fetchJsonWithAuth<BookingRequestMatch>(
         `/api/online-booking/requests/${id}/match`,

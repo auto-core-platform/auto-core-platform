@@ -13,6 +13,7 @@ import {
   ValidateNested,
   ArrayMaxSize,
   IsObject,
+  Matches,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { PurchaseCostType } from '@prisma/client';
@@ -24,7 +25,14 @@ import {
   VENDOR_NAME_MAX_LENGTH,
   VENDOR_TEXT_ERROR_CODES,
   VendorContactDto,
+  VendorExtraAddressDto,
 } from './create-vendor.dto.js';
+import {
+  ORDER_CUTOFF_PATTERN,
+  PORTAL_URL_PATTERN,
+  VENDOR_MAX_EXTRA_ADDRESSES,
+  VENDOR_MAX_LEAD_DAYS,
+} from '../vendor-delivery.js';
 
 export class VendorBankConfirmationDto {
   @IsString()
@@ -86,6 +94,27 @@ class VendorExpectedDto {
   @MaxLength(EXPECTED_VALUE_MAX_LENGTH)
   @IsOptional()
   phone?: string | null;
+
+  @IsInt()
+  @Max(VENDOR_MAX_LEAD_DAYS)
+  @IsOptional()
+  deliveryLeadDays?: number | null;
+
+  @IsString()
+  @MaxLength(EXPECTED_VALUE_MAX_LENGTH)
+  @IsOptional()
+  orderCutoffTime?: string | null;
+
+  @IsString()
+  @MaxLength(EXPECTED_VALUE_MAX_LENGTH)
+  @IsOptional()
+  orderPortalUrl?: string | null;
+
+  @ApiProperty({ type: 'array', items: { type: 'object' }, required: false })
+  @IsArray()
+  @IsObject({ each: true })
+  @IsOptional()
+  extraAddresses?: VendorExtraAddressDto[];
 
   // Stored entries are only compared, never written: no per-entry rules, so old data stays comparable.
   @ApiProperty({ type: 'array', items: { type: 'object' }, required: false })
@@ -203,6 +232,31 @@ export class UpdateVendorDto {
   @Type(() => VendorBankConfirmationDto)
   @IsOptional()
   bankConfirmation?: VendorBankConfirmationDto;
+
+  @IsInt()
+  @Min(0)
+  @Max(VENDOR_MAX_LEAD_DAYS)
+  @IsOptional()
+  deliveryLeadDays?: number | null;
+
+  @IsString()
+  @Matches(ORDER_CUTOFF_PATTERN)
+  @IsOptional()
+  orderCutoffTime?: string | null;
+
+  @IsString()
+  @MaxLength(500)
+  @Matches(PORTAL_URL_PATTERN)
+  @IsOptional()
+  orderPortalUrl?: string | null;
+
+  @ApiProperty({ type: () => [VendorExtraAddressDto], required: false })
+  @IsArray()
+  @ArrayMaxSize(VENDOR_MAX_EXTRA_ADDRESSES)
+  @ValidateNested({ each: true })
+  @Type(() => VendorExtraAddressDto)
+  @IsOptional()
+  extraAddresses?: VendorExtraAddressDto[];
 
   @IsBoolean()
   @IsOptional()
