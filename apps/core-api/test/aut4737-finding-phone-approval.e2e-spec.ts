@@ -230,6 +230,44 @@ describe('Finding approved on the phone (e2e, AUT-4737)', () => {
       where: { id: finding.taskId },
     });
     expect(task.status).toBe('PAUSED');
+    const history = await api()
+      .get(`/api/workshop/orders/${finding.orderId}/communications`)
+      .set(adminAuth())
+      .expect(200);
+    expect(history.body.data).toContainEqual(
+      expect.objectContaining({
+        kind: 'ESTIMATE_APPROVAL',
+        channel: 'PHONE',
+        customer_name: 'Erika Musterfrau',
+        without_send: true,
+      }),
+    );
+  });
+
+  it('WHEN the customer says no THEN the finding stays on the order as declined and nothing is billed', async () => {
+    const finding = await seedOrderWithFinding();
+
+    await api()
+      .post(`/api/agent-proposals/${finding.proposalId}/reject`)
+      .set(adminAuth())
+      .send({ reason: 'Telefonisch abgelehnt' })
+      .expect(200);
+
+    const listed = await api()
+      .get(`/api/workshop/orders/${finding.orderId}/mechanic-findings`)
+      .set(adminAuth())
+      .expect(200);
+    expect(listed.body.data).toContainEqual(
+      expect.objectContaining({
+        proposal_id: finding.proposalId,
+        status: 'REJECTED',
+      }),
+    );
+    expect(
+      await prisma.workshopTaskLineItem.count({
+        where: { workshop_task_id: finding.taskId },
+      }),
+    ).toBe(0);
   });
 
   it('WHEN the order already has an approved estimate THEN the yes approves a new version at the new total', async () => {

@@ -50,6 +50,28 @@ describe('WorkshopCommunicationTimeline', () => {
     cleanup()
   })
 
+  it('says who agreed on the phone and that the estimate was not sent', () => {
+    useCommunications.mockReturnValue(
+      queryState({
+        data: [
+          entry({
+            id: 'approval-phone',
+            kind: 'ESTIMATE_APPROVAL',
+            channel: 'PHONE',
+            status: null,
+            decision: 'APPROVED',
+            customer_name: 'Erika Musterfrau',
+            without_send: true,
+          }),
+        ],
+      }),
+    )
+
+    render(<WorkshopCommunicationTimeline orderId="order-1" />)
+
+    expect(screen.getByRole('listitem')).toHaveTextContent(/Erika Musterfrau hat .*zugestimmt, ohne Versand/)
+  })
+
   it('says the timeline is loading while the first read is pending', () => {
     useCommunications.mockReturnValue(queryState({ isPending: true }))
 
