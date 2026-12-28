@@ -266,6 +266,15 @@ function OtherAssignmentHint({
   )
 }
 
+function AssignTargetText({ target }: { target: BoardAssignmentTarget }) {
+  return (
+    <span className="flex flex-col">
+      {target.label}
+      {target.detail && <span className="text-xs text-muted-foreground">{target.detail}</span>}
+    </span>
+  )
+}
+
 function QuickAssignMenu({
   orderNumber,
   targets,
@@ -330,7 +339,7 @@ function QuickAssignMenu({
                       if (!isCurrentAssignment(target, currentIds)) onQuickAssign?.(target)
                     }}
                   >
-                    {target.label}
+                    <AssignTargetText target={target} />
                   </DropdownMenuCheckboxItem>
                 ))}
               </div>
