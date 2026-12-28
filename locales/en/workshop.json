@@ -3893,7 +3893,9 @@
       "removeRejectedPhotos": "Remove photo",
       "removeRejectedPhotosPalette": "Remove unreadable photos",
       "retryUploadsPalette": "Retry photo upload",
-      "addDamageMarker": "Add damage"
+      "addDamageMarker": "Add damage",
+      "retryPhotoSelection": "Add again",
+      "retryPhotoSelectionPalette": "Add photo selection again"
     },
     "media": {
       "loadError": "Could not load photos.",
@@ -3913,7 +3915,11 @@
       "pending": "Processing…",
       "removeAction": "Remove photo",
       "removeOption": "Remove photo {{index}}",
-      "unassigned": "Not linked to damage yet"
+      "unassigned": "Not linked to damage yet",
+      "gallery": "From gallery",
+      "progress": "{{done}} of {{total}} uploaded",
+      "uploadFailed": "Upload failed",
+      "notAdded": "Not added: {{names}}"
     },
     "protocol": {
       "title": "Check-in record",

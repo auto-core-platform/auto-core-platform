@@ -3893,7 +3893,9 @@
       "removeRejectedPhotos": "Foto entfernen",
       "removeRejectedPhotosPalette": "Nicht lesbare Fotos entfernen",
       "retryUploadsPalette": "Foto-Upload erneut versuchen",
-      "addDamageMarker": "Schaden hinzufügen"
+      "addDamageMarker": "Schaden hinzufügen",
+      "retryPhotoSelection": "Erneut übernehmen",
+      "retryPhotoSelectionPalette": "Fotoauswahl erneut übernehmen"
     },
     "media": {
       "loadError": "Fotos konnten nicht geladen werden.",
@@ -3913,7 +3915,11 @@
       "pending": "Wird verarbeitet…",
       "removeAction": "Foto entfernen",
       "removeOption": "Foto {{index}} entfernen",
-      "unassigned": "Noch keinem Schaden zugeordnet"
+      "unassigned": "Noch keinem Schaden zugeordnet",
+      "gallery": "Aus Galerie",
+      "progress": "{{done}} von {{total}} hochgeladen",
+      "uploadFailed": "Upload fehlgeschlagen",
+      "notAdded": "Nicht übernommen: {{names}}"
     },
     "protocol": {
       "title": "Annahmeprotokoll",

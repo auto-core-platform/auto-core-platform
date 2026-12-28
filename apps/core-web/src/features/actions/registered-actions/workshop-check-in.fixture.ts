@@ -9,6 +9,7 @@ import {
   createRemoveRejectedCheckInPhotosAction,
   createRetryCheckInCreateAction,
   createRetryCheckInUploadsAction,
+  createRetryCheckInPhotoSelectionAction,
 } from '../page-control-actions'
 
 const t = ((key: string) => key) as TFunction<'workshop'>
@@ -22,4 +23,5 @@ export const registeredWorkshopCheckInActions = () => [
   createRemoveRejectedCheckInPhotosAction(t),
   createRetryCheckInCreateAction(t),
   createRetryCheckInUploadsAction(t),
+  createRetryCheckInPhotoSelectionAction(t),
 ]

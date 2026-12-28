@@ -26,6 +26,9 @@ async function mockCheckIn(page: Page, mode: UploadMode) {
     refusedSaves: 0,
     /** While set, an accepted upload is answered only once this resolves: a slow mobile network. */
     uploadGate: undefined as Promise<void> | undefined,
+    /** The gate holds only the upload that arrives after this many; unset: every upload. */
+    gateAfter: undefined as number | undefined,
+    staleUploads: 0,
   }
   // Only this flow's requests: the app shell's own unmocked calls answer 502 in the preview server.
   page.on('console', (message) => {
@@ -105,8 +108,14 @@ async function mockCheckIn(page: Page, mode: UploadMode) {
       await route.fulfill(json(422, { code: 'CHECK_IN_MEDIA_INVALID' }))
       return
     }
-    await state.uploadGate
+    if (state.gateAfter === undefined || state.media.length === state.gateAfter) await state.uploadGate
     const body = request.postDataBuffer() ?? Buffer.alloc(0)
+    // Like the real API: an upload from a stale revision is refused.
+    if (Number(/name="expected_revision"\r\n\r\n(\d+)/.exec(body.toString('latin1'))?.[1]) !== state.revision) {
+      state.staleUploads += 1
+      await route.fulfill(json(409, { code: 'CHECK_IN_CONFLICT' }))
+      return
+    }
     // JPEG start-of-frame marker: 0xFFC0, length, precision, height, width.
     const frame = body.indexOf(Buffer.from([0xff, 0xc0]))
     state.uploadedSizes.push([body.readUInt16BE(frame + 7), body.readUInt16BE(frame + 5)])
@@ -284,5 +293,48 @@ test.describe('AUT-3902: large phone photos on check-in', () => {
     await expect(page.getByRole('img', { name: deWorkshop.checkIn.review.photoAlt })).toBeVisible()
     expect(state.errors).toEqual([])
     await attach(page, testInfo, 'check-in-photo-linked-after-slow-upload-de-375')
+  })
+
+  test('WHEN eight gallery pictures are picked at once THEN all arrive one by one and the draft can still change', async ({ page }, testInfo) => {
+    const state = await openCheckIn(page, 'accept')
+    let finishUpload = () => {}
+    state.gateAfter = 3
+    state.uploadGate = new Promise<void>((resolve) => {
+      finishUpload = resolve
+    })
+    await openConditionStep(page)
+    const base64 = await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 800
+      canvas.height = 600
+      canvas.getContext('2d')!.fillRect(0, 0, 400, 600)
+      return canvas.toDataURL('image/jpeg', 0.9).split(',')[1]
+    })
+    const gallery = page.getByTestId('check-in-gallery-input')
+    await expect(gallery).not.toHaveAttribute('capture')
+    await gallery.setInputFiles(
+      Array.from({ length: 8 }, (_, index) => ({
+        name: `IMG_000${index + 1}.jpg`,
+        mimeType: 'image/jpeg',
+        buffer: Buffer.from(base64, 'base64'),
+      })),
+    )
+
+    const progress = page.getByTestId('check-in-photo-progress')
+    await expect(progress).toHaveText(deWorkshop.checkIn.media.progress.replace('{{done}}', '3').replace('{{total}}', '8'))
+    // The fourth upload is still running: the damage list is not held back.
+    await addDamage(page, 'Kratzer')
+    const button = page.getByRole('button', { name: deWorkshop.checkIn.media.gallery })
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await attach(page, testInfo, 'check-in-gallery-series-progress-de-375')
+    finishUpload()
+
+    await expect.poll(() => state.media.length).toBe(8)
+    await expect(progress).toHaveCount(0)
+    await expect.poll(() => state.markers).toHaveLength(1)
+    await expect(page.getByLabel(deWorkshop.checkIn.media.galleryAria).locator('img')).toHaveCount(8)
+    expect(state.staleUploads).toBe(0)
+    expect(state.errors).toEqual([])
+    await attach(page, testInfo, 'check-in-gallery-series-arrived-de-375')
   })
 })
