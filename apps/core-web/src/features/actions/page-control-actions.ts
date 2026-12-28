@@ -245,6 +245,19 @@ export function createSalesOrderDiscountAllAction(
   )
 }
 
+/** `workshopOrder.discountAllLines`: the typed discount on every line of the order (AUT-3889). */
+export function createWorkshopDiscountAllAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return createFormAction(
+    ENTITY_ACTION_IDS.workshopOrderDiscountAll,
+    t('orderDiscount.apply'),
+    Percent,
+    (access) => can(access, 'workshop.task.lines.edit'),
+    t('orderDiscount.label'),
+  )
+}
+
 /** `salesOrder.changeCustomer`: opens the customer search of a stored order without an invoice. */
 export function createSalesOrderChangeCustomerAction(
   t: TFunction<'sales'>,

@@ -252,4 +252,22 @@ describe('buildCopyTasks (AUT-3893)', () => {
 
     expect(items.map((item) => item.itemNo)).toEqual(['LAB']);
   });
+
+  it('takes a EUR discount per unit off the price it compares (AUT-3889)', () => {
+    const copies = buildCopyTasks(
+      [
+        task([
+          line({
+            line_discount_type: 'FLAT_AMOUNT',
+            line_discount_value: dec(50),
+          }),
+        ]),
+      ],
+      null,
+      prices,
+    );
+
+    // 2 x 80 - 50 = 55 per unit
+    expect(copies[0].lines[0].previous.toFixed(2)).toBe('55.00');
+  });
 });

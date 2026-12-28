@@ -3273,9 +3273,13 @@
       "CHOSEN": "Zeit: gewählt"
     },
     "addNeedsTime": "Erst eine Zeit wählen",
-    "discount": "Rabatt %",
+    "discount": "Rabatt",
     "discountAria": "Rabatt in Prozent für {{name}}",
-    "discountValue": "Rabatt {{percent}} %"
+    "discountValue": "Rabatt {{percent}} %",
+    "discountAmountAria": "Rabatt in Euro für {{name}}",
+    "discountModeAria": "Rabattart für {{name}}",
+    "discountAmountValue": "Rabatt {{amount}}",
+    "discountMax": "Höchstens {{max}}"
   },
   "estimateCard": {
     "title": "Kostenvoranschlag",
@@ -4055,7 +4059,9 @@
     "orderPrice": "Voraussichtlicher Gesamtpreis: {{amount}} inkl. USt. Der Kostenvoranschlag ist unverbindlich, siehe Hinweise.",
     "remoteOnly": "Möchten Sie das machen lassen? Dann rufen Sie uns an oder bringen Sie das Fahrzeug: {{contact}}. Den Auftrag schließen wir bei der Übergabe ab.",
     "thankYouOrdered": "Danke, Ihr Auftrag ist bei uns.",
-    "confirmationSent": "Eine Bestätigung haben wir an {{email}} geschickt."
+    "confirmationSent": "Eine Bestätigung haben wir an {{email}} geschickt.",
+    "lineDiscountPercent": "Rabatt {{percent}} % −{{amount}}",
+    "lineDiscountAmount": "Rabatt −{{amount}}"
   },
   "estimateList": {
     "changedSinceSend": "Auftrag geändert",
@@ -5170,6 +5176,13 @@
       "CLARIFICATION": "In Klärung",
       "RETURNING": "Geht zurück nach {{site}}"
     }
+  },
+  "orderDiscount": {
+    "label": "Rabatt auf alle Positionen",
+    "mode": "Rabattart",
+    "apply": "Anwenden",
+    "hintLabel": "Hinweis zum Gesamtrabatt",
+    "info": "Ersetzt die Rabatte der Positionen. Ein Betrag (netto) wird nach dem Nettowert verteilt. Später hinzugefügte Positionen bekommen ihn nicht."
   },
   "estimateDiscard": {
     "title": "{{number}} verwerfen?",

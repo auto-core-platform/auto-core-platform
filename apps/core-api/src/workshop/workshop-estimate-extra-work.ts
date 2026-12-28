@@ -103,6 +103,9 @@ function fingerprintOf(lines: WorkshopEstimateLine[]): string {
         line.unit_price,
         line.gross_unit_price ?? '',
         ...(line.discount_percent ? [`-${line.discount_percent}%`] : []),
+        ...(!line.discount_percent && line.discount_net
+          ? [`-${line.discount_net}EUR`]
+          : []),
         // Left out at the default rate, so answers recorded before line rates keep counting.
         ...(line.tax_rate === PRE_LINE_RATE ? [] : [line.tax_rate]),
       ].join(':'),

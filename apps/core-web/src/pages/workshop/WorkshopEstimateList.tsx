@@ -55,10 +55,11 @@ export default function WorkshopEstimateList() {
     () =>
       createEstimateListColumns(t, {
         hideStatusColumn,
+        showDeviationOnTablet: view.deviating,
         canFollowUp,
         onFollowUp: openFollowUp,
       }),
-    [hideStatusColumn, canFollowUp, openFollowUp, t],
+    [hideStatusColumn, view.deviating, canFollowUp, openFollowUp, t],
   )
 
   return (

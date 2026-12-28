@@ -106,6 +106,18 @@ function toPublicTyreReportProps(
   }
 }
 
+function PublicLineDiscount({ percent, amount }: { percent?: string; amount?: string }) {
+  const { t } = useTranslation('workshop')
+  if (!amount) return null
+  return (
+    <p className='text-xs font-medium text-emerald-700'>
+      {percent
+        ? t('publicEstimateApproval.lineDiscountPercent', { percent: formatQuantity(percent), amount: formatMoney(amount) })
+        : t('publicEstimateApproval.lineDiscountAmount', { amount: formatMoney(amount) })}
+    </p>
+  )
+}
+
 function EstimateSummary({ token, view }: { token: string; view: PublicEstimateView }) {
   // While the decision form is open, its legal text already states "kostenlos" and "Gültig bis" (AUT-1935).
   const { t } = useTranslation('workshop')
@@ -177,6 +189,7 @@ function EstimateSummary({ token, view }: { token: string; view: PublicEstimateV
                   ? lineQuantity(line)
                   : `${lineQuantity(line)} × ${formatMoney(line.unit_price)} ${t('publicEstimateApproval.net')}`}
               </p>
+              <PublicLineDiscount percent={line.discount_percent} amount={line.discount_amount} />
             </div>
             <span className='shrink-0 tabular-nums'>{formatMoney(showGross ? line.gross : line.net)}</span>
           </li>

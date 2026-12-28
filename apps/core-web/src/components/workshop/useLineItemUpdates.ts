@@ -1,4 +1,5 @@
 import type { LineVat } from './LineVatField'
+import type { LineDiscountPatch } from './line-discount'
 import { patchLineItem } from './task-line-item-edits'
 import type { TaskLineItem } from './TaskLineItemEditor'
 
@@ -32,11 +33,11 @@ export function useLineItemUpdates({
     onLineItemsChange(patchLineItem(lineItems, lineItemId, { unitPrice: nextUnitPrice, ...manual }))
   }
 
-  function updateLineItemDiscount(lineItemId: string, percent: number) {
+  function updateLineItemDiscount(lineItemId: string, patch: LineDiscountPatch) {
     if (readOnly) return
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     const manual = target?.priceSource ? { priceSource: 'MANUAL' as const } : {}
-    onLineItemsChange(patchLineItem(lineItems, lineItemId, { lineDiscountPercent: percent, ...manual }))
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, { ...patch, ...manual }))
   }
 
   function updateLineItemVat(lineItemId: string, vat: LineVat) {

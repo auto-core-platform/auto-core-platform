@@ -3273,9 +3273,13 @@
       "CHOSEN": "Time: chosen"
     },
     "addNeedsTime": "Choose a time first",
-    "discount": "Discount %",
+    "discount": "Discount",
     "discountAria": "Discount percent for {{name}}",
-    "discountValue": "Discount {{percent}}%"
+    "discountValue": "Discount {{percent}}%",
+    "discountAmountAria": "Discount in EUR for {{name}}",
+    "discountModeAria": "Discount type for {{name}}",
+    "discountAmountValue": "Discount {{amount}}",
+    "discountMax": "At most {{max}}"
   },
   "estimateCard": {
     "title": "Estimate",
@@ -4055,7 +4059,9 @@
     "orderPrice": "Estimated total price: {{amount}} incl. VAT. The estimate is non-binding, see the notices.",
     "remoteOnly": "Would you like to have this done? Then call us or bring the vehicle in: {{contact}}. We will conclude the order at handover.",
     "thankYouOrdered": "Thank you, we have your order.",
-    "confirmationSent": "We sent a confirmation to {{email}}."
+    "confirmationSent": "We sent a confirmation to {{email}}.",
+    "lineDiscountPercent": "Discount {{percent}}% −{{amount}}",
+    "lineDiscountAmount": "Discount −{{amount}}"
   },
   "estimateList": {
     "changedSinceSend": "Job changed",
@@ -5170,6 +5176,13 @@
       "CLARIFICATION": "Being clarified",
       "RETURNING": "Going back to {{site}}"
     }
+  },
+  "orderDiscount": {
+    "label": "Discount on all lines",
+    "mode": "Discount type",
+    "apply": "Apply",
+    "hintLabel": "About the discount on all lines",
+    "info": "Replaces the discounts of the lines. A net amount is split by each line's net value. Lines added later do not get it."
   },
   "estimateDiscard": {
     "title": "Discard {{number}}?",

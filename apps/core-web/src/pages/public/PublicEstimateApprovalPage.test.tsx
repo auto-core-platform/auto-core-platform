@@ -657,6 +657,25 @@ describe('fixed-price line on the public estimate (AUT-4352)', () => {
   })
 })
 
+describe('PublicEstimateApprovalPage discounts (AUT-3889)', () => {
+  it('WHEN a line has a discount THEN percent and amount are shown under it', async () => {
+    await ensureNamespaceLoaded('workshop')
+    await i18n.changeLanguage('de')
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...VIEW,
+      lines: [
+        { ...VIEW.lines[0]!, discount_percent: '10.00', discount_amount: '32.39' },
+        { ...VIEW.lines[0]!, item_no: 'A2', discount_amount: '5.00' },
+      ],
+    })
+
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+
+    expect(await screen.findByText(/^Rabatt 10 % −€\s32,39$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Rabatt −€\s5,00$/)).toBeInTheDocument()
+  })
+})
+
 describe('PublicEstimateApprovalPage in the customer language (AUT-3884)', () => {
   const ENGLISH_VIEW: PublicEstimateView = {
     ...VIEW,

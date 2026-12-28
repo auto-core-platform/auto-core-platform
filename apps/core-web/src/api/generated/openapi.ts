@@ -26631,6 +26631,7 @@ export interface components {
             unitPrice: number;
             /** @description Line discount in percent (AUT-4354); absent without one. */
             lineDiscountPercent?: number;
+            lineDiscountAmount?: number;
             /** @enum {string|null} */
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             catalogItemId?: string | null;
@@ -26997,6 +26998,7 @@ export interface components {
             unitPrice: number;
             /** @description Line discount in percent (AUT-4354); absent without one. */
             lineDiscountPercent?: number;
+            lineDiscountAmount?: number;
             priceSource?: components["schemas"]["PriceSource"];
             /** @description Code of the parts price group that set the price. */
             priceGroupCode?: string | null;
@@ -27882,6 +27884,8 @@ export interface components {
             grossUnitPrice?: number | null;
             /** @description Line discount in percent; 0 or null removes it, omit to keep it. */
             lineDiscountPercent?: number | null;
+            /** @description Line discount as a net EUR amount, at most the line amount; 0 or null removes it, omit to keep it. */
+            lineDiscountAmount?: number | null;
             /** @description Where the price of a new part line came from. Missing or MANUAL keeps it; anything else is priced by the server. */
             priceSource?: components["schemas"]["PriceSource"];
             /** @description VAT rate of the line in percent; only rates of the site country. Omit to keep it (new lines: prefilled). */

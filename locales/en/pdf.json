@@ -132,6 +132,8 @@
     "taxNumberLine": "Tax number: {{value}}",
     "hoursUnit": "h",
     "lineDiscount": "{{percent}}% discount",
+    "lineDiscountPercent": "Discount {{percent}}% −{{amount}}",
+    "lineDiscountAmount": "Discount −{{amount}}",
     "lineFixedPrice": "Fixed price",
     "lineFreeOfCharge": "free of charge",
     "lineTypeLabor": "Labour",

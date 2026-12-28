@@ -201,12 +201,17 @@ export class WorkshopEstimateCopyService {
         linked_line_id: null,
       },
       orderBy: WORKSHOP_LINE_ITEM_ORDER,
-      select: { unit_price: true, line_discount_value: true },
+      select: {
+        unit_price: true,
+        quantity: true,
+        line_discount_type: true,
+        line_discount_value: true,
+      },
     });
     return task.lines.flatMap((line, index) => {
       const row = written[index];
       if (!row) return [];
-      const price = netAfterDiscount(row.unit_price, row.line_discount_value);
+      const price = netAfterDiscount(row.unit_price, row);
       return price.equals(line.previous)
         ? []
         : [
