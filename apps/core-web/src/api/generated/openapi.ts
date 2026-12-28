@@ -26783,6 +26783,10 @@ export interface components {
             approvalLimitCents?: number;
             odometer?: number;
             fuelLevel?: number;
+            /** @description The odometer cannot be read; no number is then required. */
+            odometerUnreadable?: boolean;
+            /** @description The fuel level cannot be read; no number is then required. */
+            fuelLevelUnreadable?: boolean;
             /**
              * Format: uuid
              * @description Active appointment type of the tenant (scheduled orders only). Adds its task (§57a type: inspection task and checklist).
@@ -27130,6 +27134,8 @@ export interface components {
             vehicle_id: string;
             odometer: number | null;
             fuel_level: number | null;
+            odometer_unreadable?: boolean;
+            fuel_level_unreadable?: boolean;
             reported_issue?: string | null;
             reportedIssue?: string | null;
             priority?: components["schemas"]["WorkshopOrderPriority"] | null;
@@ -28727,6 +28733,8 @@ export interface components {
             warning_lights: string[];
             odometer: number | null;
             fuel_level: number | null;
+            odometer_unreadable: boolean;
+            fuel_level_unreadable: boolean;
             /** Format: uuid */
             inspection_id?: string | null;
             content_sha256?: string | null;
@@ -28766,6 +28774,10 @@ export interface components {
             warning_lights?: string[];
             odometer?: number;
             fuel_level?: number;
+            /** @description The odometer cannot be read; clears the number. */
+            odometer_unreadable?: boolean;
+            /** @description The fuel level cannot be read; clears the number. */
+            fuel_level_unreadable?: boolean;
         };
         UpdateWorkshopCheckInInspectionDto: {
             items: components["schemas"]["UpdateWorkshopInspectionItemDto"][];
@@ -30853,6 +30865,10 @@ export interface components {
             approvalLimitCents?: number;
             odometer?: number;
             fuelLevel?: number;
+            /** @description The odometer cannot be read; no number is then required. */
+            odometerUnreadable?: boolean;
+            /** @description The fuel level cannot be read; no number is then required. */
+            fuelLevelUnreadable?: boolean;
             reportedIssue?: string;
             notes?: string;
             /** @description Intake take-over only: the reported issue the client prefilled from the appointment. If the appointment carries another text by now, the create answers 409 SCHEDULED_ORDER_TEXT_CHANGED. */

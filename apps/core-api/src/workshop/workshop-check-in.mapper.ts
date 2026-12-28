@@ -17,6 +17,8 @@ export function toWorkshopCheckInResponse(
     warning_lights: row.warning_lights,
     odometer: row.odometer,
     fuel_level: row.fuel_level,
+    odometer_unreadable: row.odometer_unreadable,
+    fuel_level_unreadable: row.fuel_level_unreadable,
     inspection_id: row.inspection_id,
     content_sha256: row.content_sha256,
     completed_at: row.completed_at?.toISOString() ?? null,

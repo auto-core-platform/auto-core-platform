@@ -7957,6 +7957,9 @@ model WorkshopOrder {
   /// AUT-3636: when `odometer` was last read; set by a DB trigger on every write path, never by the app.
   odometer_recorded_at            DateTime?
   fuel_level                      Int? // 0-100
+  /// AUT-3912: ticked "not readable" at intake (dead battery); only meaningful while the value is null.
+  odometer_unreadable             Boolean              @default(false)
+  fuel_level_unreadable           Boolean              @default(false)
   reported_issue                  String?
   /// AUT-1938: null = nobody set a priority (no badge).
   priority                        WorkshopOrderPriority?
@@ -9647,6 +9650,9 @@ model WorkshopCheckIn {
   /// AUT-1815: null until the Annahme records it; completing requires both.
   odometer                Int?
   fuel_level              Int?
+  /// AUT-3912: the value was not readable, so the Annahme completes without it.
+  odometer_unreadable     Boolean               @default(false)
+  fuel_level_unreadable   Boolean               @default(false)
   snapshot_json           Json?
   content_sha256          String?               @db.Char(64)
   completed_at            DateTime?

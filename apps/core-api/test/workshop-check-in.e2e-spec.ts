@@ -882,6 +882,85 @@ describe('Workshop check-in (e2e)', () => {
     expect(stored.fuel_level).toBe(25);
   });
 
+  it('AUT-3912: WHEN km and fuel are not readable THEN intake and signature pass without numbers and km can be added later', async () => {
+    const first = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId },
+      select: { customer_id: true },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Superb',
+        year: 2019,
+        vin: `VIN-AUT3912-${Date.now()}`,
+        customer_id: first.customer_id,
+        mileage: 90000,
+      },
+    });
+    const auth = { Authorization: `Bearer ${authToken}` };
+    const created = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set(auth)
+      .send({
+        customerId: first.customer_id,
+        vehicleId: vehicle.id,
+        odometerUnreadable: true,
+        fuelLevelUnreadable: true,
+      })
+      .expect(201);
+    expect(created.body).toMatchObject({
+      odometer: null,
+      fuel_level: null,
+      odometer_unreadable: true,
+      fuel_level_unreadable: true,
+    });
+
+    const base = `/api/workshop/orders/${created.body.id}/check-in`;
+    const draft = await request(app.getHttpServer())
+      .post(base)
+      .set(auth)
+      .send({ id: '51500000-0000-4000-8000-000000003912' })
+      .expect(201);
+    expect(draft.body).toMatchObject({
+      odometer_unreadable: true,
+      fuel_level_unreadable: true,
+    });
+    await signDraft(
+      base,
+      draft.body.revision,
+      '51500000-0000-4000-8000-000000003913',
+    );
+
+    const signed = await request(app.getHttpServer())
+      .get(base)
+      .set(auth)
+      .expect(200);
+    expect(signed.body).toMatchObject({
+      status: 'COMPLETED',
+      odometer: null,
+      fuel_level: null,
+    });
+    const row = await prisma.workshopCheckIn.findFirstOrThrow({
+      where: { tenant_id: tenantId, workshop_order_id: created.body.id },
+    });
+    expect(row.snapshot_json).toMatchObject({
+      odometer: null,
+      fuel_level: null,
+    });
+    const stored = await prisma.vehicle.findFirstOrThrow({
+      where: { id: vehicle.id, tenant_id: tenantId },
+    });
+    expect(stored.mileage).toBe(90000);
+
+    const added = await request(app.getHttpServer())
+      .patch(`/api/workshop/orders/${created.body.id}`)
+      .set(auth)
+      .send({ odometer: 91000 })
+      .expect(200);
+    expect(added.body.odometer).toBe(91000);
+  });
+
   /** Uploads the signature and completes the Annahme draft at `base`. */
   async function signDraft(
     base: string,

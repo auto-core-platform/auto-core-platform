@@ -119,7 +119,7 @@ export function createRetryCheckInCreateAction(
   }
 }
 
-/** `workOrder.confirmCheckInOdometer`: saves an odometer reading that is lower than the last one. */
+/** `workOrder.confirmCheckInOdometer`: saves an odometer reading that is 0 or lower than the last one. */
 export function createConfirmCheckInOdometerAction(
   t: TFunction<'workshop'>,
 ): EntityActionDefinition<PageControlRecord, RunContext> {

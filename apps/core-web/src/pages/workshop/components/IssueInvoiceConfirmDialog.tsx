@@ -14,6 +14,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { missingReading } from '@/features/workshop/intake-values'
 import { useZeroTotalConfirm } from '../hooks/useZeroTotalConfirm'
 import { UnpricedLinesNote } from './UnpricedLinesNote'
 import { unpricedInvoiceLines } from './unpriced-lines'
@@ -47,6 +48,8 @@ interface IssueInvoiceConfirmDialogProps {
   loanerStatus?: string
   /** The order's tasks, to tell its package text lines from lines without a price. */
   orderTasks?: WorkshopTask[]
+  /** The order's km and fuel, to remind of values ticked "not readable" (AUT-3912). */
+  readings?: Parameters<typeof missingReading>[0]
   onCancel: () => void
   onConfirm: () => void
 }
@@ -79,6 +82,21 @@ function ZeroTotalConfirm({ confirmed, onChange }: { confirmed: boolean; onChang
       />
       {t('issueConfirm.zeroTotal')}
     </label>
+  )
+}
+
+function MissingReadingsNote({ readings }: { readings: IssueInvoiceConfirmDialogProps['readings'] }) {
+  const { t } = useTranslation('workshop')
+  if (!readings) return null
+  const texts = [
+    missingReading(readings, 'odometer') && t('orderHeader.intakeValues.missingOdometer'),
+    missingReading(readings, 'fuelLevel') && t('orderHeader.intakeValues.missingFuel'),
+  ].filter(Boolean)
+  if (texts.length === 0) return null
+  return (
+    <Alert data-testid='issue-confirm-missing-readings'>
+      {t('issueConfirm.readingsMissing', { values: texts.join(', ') })}
+    </Alert>
   )
 }
 
@@ -134,6 +152,7 @@ export function IssueInvoiceConfirmDialog({
   numberTaken,
   loanerStatus,
   orderTasks,
+  readings,
   onCancel,
   onConfirm,
 }: IssueInvoiceConfirmDialogProps) {
@@ -161,6 +180,7 @@ export function IssueInvoiceConfirmDialog({
         {loanerStatus === 'HANDED_OVER' && (
           <Alert data-testid='issue-confirm-loaner-out'>{t('workshop:issueConfirm.loanerOut')}</Alert>
         )}
+        <MissingReadingsNote readings={readings} />
         <IssueFailureNotes missingFields={missingFields} customerId={invoice?.customer?.id} numberTaken={numberTaken} />
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isIssuing} className='max-sm:min-h-11'>

@@ -16,6 +16,7 @@ import { useSearchHitKeys } from '@/components/ui/use-search-hits'
 import { Textarea } from '@/components/ui/textarea'
 import { RequiredField } from './IntakeRequiredField'
 import { IntakeFuelQuickPick } from './IntakeFuelQuickPick'
+import { UnreadableCheckbox } from './UnreadableCheckbox'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
@@ -325,7 +326,9 @@ function fuelFieldError(t: TFunction<'workshop'>, fuelLevel: string): string | u
   return t(problem === 'whole' ? 'orderIntake.fuelWhole' : 'orderIntake.fuelRange')
 }
 
-function IntakeFuelField({ t, fuelLevel, fuelError, onChange, required }: {
+function IntakeFuelField({ t, fuelLevel, fuelError, onChange, required, unreadable, onUnreadableChange }: {
+  unreadable: boolean
+  onUnreadableChange: (unreadable: boolean) => void
   t: TFunction<'workshop'>
   required: boolean
   fuelLevel: string
@@ -336,9 +339,10 @@ function IntakeFuelField({ t, fuelLevel, fuelError, onChange, required }: {
   const shownError = fuelError ?? fuelFieldError(t, fuelLevel)
   return (
     <div className="space-y-1.5">
-      <Label htmlFor="order-intake-fuel" className={required ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.fuelPlaceholder')}</Label>
-      <Input id="order-intake-fuel" aria-required={required} aria-invalid={shownError ? true : undefined} aria-describedby={shownError ? 'order-intake-fuel-error' : undefined} type="number" inputMode="numeric" min={0} max={100} value={fuelLevel} onChange={(event) => onChange(event.target.value)} />
-      <IntakeFuelQuickPick value={fuelLevel} onChange={onChange} />
+      <Label htmlFor="order-intake-fuel" className={required && !unreadable ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.fuelPlaceholder')}</Label>
+      <Input id="order-intake-fuel" aria-required={required && !unreadable} disabled={unreadable} aria-invalid={shownError ? true : undefined} aria-describedby={shownError ? 'order-intake-fuel-error' : undefined} type="number" inputMode="numeric" min={0} max={100} value={fuelLevel} onChange={(event) => onChange(event.target.value)} />
+      {unreadable ? null : <IntakeFuelQuickPick value={fuelLevel} onChange={onChange} />}
+      <UnreadableCheckbox name="fuel" checked={unreadable} onChange={onUnreadableChange} />
       {shownError ? <span id="order-intake-fuel-error" role="alert" className="text-destructive text-xs">{shownError}</span> : null}
     </div>
   )
@@ -356,7 +360,11 @@ export function IntakeOrderFields({
   onNotesChange,
   showIntakeValues = true,
   valuesRequired = true,
+  fuelUnreadable,
+  onFuelUnreadableChange,
 }: {
+  fuelUnreadable: boolean
+  onFuelUnreadableChange: (unreadable: boolean) => void
   t: TFunction<'workshop'>
   odometerField: ReactNode
   fuelLevel: string
@@ -377,7 +385,7 @@ export function IntakeOrderFields({
       <div className="text-sm font-medium">{t('orderIntake.orderIntakeSection')}</div>
       {showIntakeValues ? <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {odometerField}
-        <IntakeFuelField t={t} required={valuesRequired} fuelLevel={fuelLevel} fuelError={fuelError} onChange={onFuelLevelChange} />
+        <IntakeFuelField t={t} required={valuesRequired} fuelLevel={fuelLevel} fuelError={fuelError} onChange={onFuelLevelChange} unreadable={fuelUnreadable} onUnreadableChange={onFuelUnreadableChange} />
       </div> : null}
       <div className="space-y-1.5">
         <Label htmlFor="order-intake-notes">{t('orderIntake.notesLabel')}</Label>

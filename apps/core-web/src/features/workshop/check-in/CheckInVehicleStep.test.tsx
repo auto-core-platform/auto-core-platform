@@ -45,3 +45,45 @@ describe('CheckInVehicleStep km (AUT-3903)', () => {
     expect(saved).toHaveBeenLastCalledWith(125000)
   })
 })
+
+describe('CheckInVehicleStep not readable and 0 km (AUT-3912)', () => {
+  function renderStep(start: CheckInDraftSnapshot) {
+    const onPatch = vi.fn()
+    function Harness() {
+      const [draft, setDraft] = useState(start)
+      return (
+        <CheckInVehicleStep
+          orderId="order-1"
+          vehicleId="vehicle-1"
+          draft={draft}
+          readOnly={false}
+          showChecklistErrors={false}
+          onPatch={(patch) => { onPatch(patch); setDraft((current) => ({ ...current, ...patch })) }}
+          onPatchCondition={() => {}}
+          onOdometerPendingChange={() => {}}
+        />
+      )
+    }
+    render(<Harness />)
+    return onPatch
+  }
+  const byTestId = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement
+
+  it('WHEN ticked THEN the numbers are dropped and the fields locked', () => {
+    const onPatch = renderStep({ ...initial, odometer: 1000 })
+    fireEvent.click(byTestId('unreadable-odometer'))
+    fireEvent.click(byTestId('unreadable-fuel'))
+    expect(onPatch).toHaveBeenCalledWith({ odometer_unreadable: true, odometer: null })
+    expect(onPatch).toHaveBeenCalledWith({ fuel_level_unreadable: true, fuel_level: null })
+    expect(document.getElementById('check-in-odometer')).toBeDisabled()
+    expect(document.getElementById('check-in-fuel')).toBeDisabled()
+  })
+
+  it('WHEN 0 km is typed THEN it is saved only after the confirmation', () => {
+    const onPatch = renderStep(initial)
+    fireEvent.change(document.getElementById('check-in-odometer') as HTMLInputElement, { target: { value: '0' } })
+    expect(onPatch).not.toHaveBeenCalledWith({ odometer: 0 })
+    fireEvent.click(document.querySelector('[data-action-id="workOrder.confirmCheckInOdometer"]') as HTMLElement)
+    expect(onPatch).toHaveBeenLastCalledWith({ odometer: 0 })
+  })
+})

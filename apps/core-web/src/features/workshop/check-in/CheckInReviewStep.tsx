@@ -45,12 +45,12 @@ function VehicleFacts({ draft }: { draft: CheckInDraftSnapshot }) {
     <dl className="mt-4 grid gap-3 sm:grid-cols-2">
       <div>
         <dt className="text-sm text-muted-foreground">{t('checkIn.fields.odometer')}</dt>
-        <dd className="text-base font-medium">{formatOdometerKm(draft.odometer)}</dd>
+        <dd className="text-base font-medium">{draft.odometer_unreadable ? t('checkIn.fields.unreadable') : formatOdometerKm(draft.odometer)}</dd>
       </div>
       <div>
         <dt className="text-sm text-muted-foreground">{t('checkIn.fields.fuelLevel')}</dt>
         <dd className="text-base font-medium">
-          {formatPercent(draft.fuel_level)}
+          {draft.fuel_level_unreadable ? t('checkIn.fields.unreadable') : formatPercent(draft.fuel_level)}
         </dd>
       </div>
       <div className="sm:col-span-2">
