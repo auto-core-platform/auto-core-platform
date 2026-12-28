@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 import {
   cappedWorkshopOrderListCount,
@@ -9,6 +10,7 @@ import {
   buildWorkshopOrderListWhere,
   mapWorkshopOrderListRow,
 } from './workshop-intake-query.helpers.js';
+import { withMissingPartLineIds } from './workshop-missing-parts.js';
 import {
   WORKSHOP_ORDER_CURSOR_ENDPOINT,
   assertNoOffsetParams,
@@ -26,17 +28,22 @@ import { resolveWorkshopDayWindow } from './workshop-order-day-filter.js';
  */
 @Injectable()
 export class WorkshopOrderListService {
-  constructor(private readonly scopeContext: ScopeContextSnapshotService) {}
+  constructor(
+    private readonly scopeContext: ScopeContextSnapshotService,
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+  ) {}
 
   async findAllWithCursor(
     query: WorkshopOrderCursorQuery,
     scopeContextHeader: string | undefined,
   ) {
-    return this.scopeContext.read(
+    let scope = { tenantId: '', siteId: '' };
+    const page = await this.scopeContext.read(
       scopeContextHeader,
       { id: 'WorkshopOrdersController.findAll' },
       async ({ tx, siteId, tenantId, scopeContextDigest }) => {
         assertNoOffsetParams(query);
+        scope = { tenantId, siteId };
         const { field, direction, config } = resolveWorkshopOrderCursorSort(
           query.sortField,
           query.sortDirection,
@@ -80,14 +87,21 @@ export class WorkshopOrderListService {
                 orderBy,
                 take,
               }),
-            mapRow: (order) =>
-              mapWorkshopOrderListRow(order as WorkshopOrderWithRelations),
+            // Mapped below: the blocker needs stock, which the snapshot reader does not offer.
+            mapRow: (order) => order as WorkshopOrderWithRelations,
             readSortValue: (order, prismaField) =>
               order[prismaField as keyof typeof order],
           },
         );
       },
     );
+    const rows = await withMissingPartLineIds(
+      this.prisma,
+      scope.tenantId,
+      scope.siteId,
+      page.data,
+    );
+    return { ...page, data: rows.map((row) => mapWorkshopOrderListRow(row)) };
   }
 
   /** Same resolver as the list, no keyset and no sort (ADR-0035 §5). */

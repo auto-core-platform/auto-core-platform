@@ -25,11 +25,14 @@ async function checkClosedLink(page: Page, message: string, approveLabel: string
   const errors = trackErrors(page, CLOSED)
   await open375(page)
   await page.route('**/api/public/estimate-approvals/**', (route) =>
-    route.fulfill({ status: 410, contentType: 'application/json', body: closedBody }),
+    route.request().url().endsWith('/contact')
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ phone: '+43 1 234 56 78' }) })
+      : route.fulfill({ status: 410, contentType: 'application/json', body: closedBody }),
   )
   await page.goto(`/approve/${TOKEN}`)
   await expect(page.getByRole('alert')).toContainText(message)
   await expect(page.getByRole('button', { name: approveLabel })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /\+43 1 234 56 78/ })).toHaveAttribute('href', 'tel:+4312345678')
   expect(errors).toEqual([])
 }
 

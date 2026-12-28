@@ -32,6 +32,8 @@ export interface CustomerEstimateEmailInput {
   validUntil: Date;
   /** Set when this version replaces an earlier sent one. */
   revision?: EstimateRevision | null;
+  /** The phone of the company that sends the estimate, if it has one. */
+  workshopPhone?: string | null;
 }
 
 export interface CustomerEstimateEmail {
@@ -135,6 +137,7 @@ export function buildCustomerEstimateEmail(
       approvalUrl: buildApprovalUrl(input.approvalBaseUrl, input.approvalToken),
       validUntil: input.validUntil,
       revision: input.revision ?? null,
+      workshopPhone: input.workshopPhone,
       documentLocale,
       greeting: buildEmailGreeting(input.customer, documentLocale),
     });

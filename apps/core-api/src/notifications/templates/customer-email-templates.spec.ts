@@ -33,6 +33,32 @@ const APPROVED_AT = new Date('2026-10-13T22:30:00Z');
 const INFORMAL_FORM = /\b(du|dich|dir|dein\w*|euch|euer\w*)\b/i;
 
 describe('customer email templates (AUT-356 phase 3)', () => {
+  it.each([
+    ['de', ' +43 1 234567 ', 'Werkstatt anrufen: +43 1 234567'],
+    ['en', '+43 1 234567', 'Call the workshop: +43 1 234567'],
+    ['de', null, null],
+    ['de', '   ', null],
+  ] as const)(
+    'adds the call line of the estimate email only with a phone (AUT-3887, %s %s)',
+    (documentLocale, workshopPhone, line) => {
+      const draft = renderEstimateSentEmail({
+        ...RECIPIENT,
+        estimateNumber: 'KV-2026-0005',
+        vehicleLabel: 'VW Golf VII',
+        approvalUrl: APPROVAL_URL,
+        validUntil: VALID_UNTIL,
+        documentLocale,
+        workshopPhone,
+      });
+
+      if (line) {
+        expect(draft.text).toContain(line);
+      } else {
+        expect(draft.text).not.toMatch(/anrufen|Call the workshop/);
+      }
+    },
+  );
+
   it('renders a revised estimate with version, replaced version, date and new amount (AUT-1930, DE)', () => {
     const draft = renderEstimateSentEmail({
       ...RECIPIENT,

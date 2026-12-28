@@ -16,6 +16,7 @@ const ARCHIVE = {
   pdf_sha256: 'a'.repeat(64),
   pdf_generated_at: new Date('2026-12-01T10:00:00Z'),
   pdf_generation_error: null,
+  customer_questions: [],
 };
 
 function create(version: Record<string, unknown> | null) {

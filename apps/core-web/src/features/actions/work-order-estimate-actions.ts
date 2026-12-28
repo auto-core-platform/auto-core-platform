@@ -19,6 +19,7 @@ import type {
 } from '@/api/workshop-estimates'
 import { changedSentVersion } from '@/features/workshop/sent-estimate-change'
 import { isWorkshopEstimateOrderOpen } from '@/features/workshop/workshop-estimate-permissions'
+import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { canOpenEstimate } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
@@ -152,7 +153,7 @@ export function createWorkOrderEstimateActions(
       kind: 'run',
       label: t('resumeWaitingTasks.button'),
       icon: PlayCircle,
-      isAllowed: canOpenEstimate,
+      isAllowed: canManageWorkshopEstimates,
       isEnabled: (record) =>
         record.waitingCustomerTaskCount > 0 && isWorkshopEstimateOrderOpen(record.orderStatus),
       run: pageOrLink(
@@ -165,7 +166,7 @@ export function createWorkOrderEstimateActions(
       kind: 'run',
       label: t('estimateCard.create'),
       icon: Plus,
-      isAllowed: canOpenEstimate,
+      isAllowed: canManageWorkshopEstimates,
       isEnabled: (record) => canEditEstimate(record) && record.estimate === null,
       run: pageOrLink(
         ENTITY_ACTION_IDS.workOrderCreateEstimate,
@@ -177,7 +178,7 @@ export function createWorkOrderEstimateActions(
       kind: 'run',
       label: t('estimateCard.newVersion'),
       icon: Plus,
-      isAllowed: canOpenEstimate,
+      isAllowed: canManageWorkshopEstimates,
       isEnabled: canReviseEstimate,
       run: pageOrLink(
         ENTITY_ACTION_IDS.workOrderReviseEstimate,
@@ -189,7 +190,7 @@ export function createWorkOrderEstimateActions(
       kind: 'dialog',
       label: t('estimateCard.notifyCustomer'),
       icon: AlertTriangle,
-      isAllowed: canOpenEstimate,
+      isAllowed: canManageWorkshopEstimates,
       isEnabled: canNotifyEstimateOverrun,
       run: pageOrLink(
         ENTITY_ACTION_IDS.workOrderNotifyEstimateOverrun,
@@ -201,7 +202,7 @@ export function createWorkOrderEstimateActions(
       kind: 'dialog',
       label: t('estimateCard.reviseAndSend'),
       icon: Send,
-      isAllowed: canOpenEstimate,
+      isAllowed: canManageWorkshopEstimates,
       isEnabled: (record) =>
         needsRevisedSend(record.estimate) &&
         canReviseEstimate(record) &&
@@ -216,7 +217,7 @@ export function createWorkOrderEstimateActions(
       kind: 'dialog',
       label: t('estimateCard.sendToCustomer'),
       icon: Send,
-      isAllowed: canOpenEstimate,
+      isAllowed: canManageWorkshopEstimates,
       isEnabled: (record) =>
         canEditEstimate(record) &&
         latestEstimateVersion(record.estimate)?.status === 'DRAFT' &&
@@ -232,7 +233,7 @@ export function createWorkOrderEstimateActions(
       kind: 'dialog',
       label: t('estimateCard.recordDecision'),
       icon: ClipboardCheck,
-      isAllowed: canOpenEstimate,
+      isAllowed: canManageWorkshopEstimates,
       isEnabled: (record) =>
         canEditEstimate(record) &&
         latestEstimateVersion(record.estimate)?.status === 'SENT',
@@ -246,7 +247,7 @@ export function createWorkOrderEstimateActions(
       kind: 'dialog',
       label: t('estimateCard.changeDecision'),
       icon: Undo2,
-      isAllowed: canOpenEstimate,
+      isAllowed: canManageWorkshopEstimates,
       isEnabled: (record) =>
         canEditEstimate(record) && Boolean(latestEstimateVersion(record.estimate)?.approval),
       run: pageOrLink(
@@ -259,7 +260,7 @@ export function createWorkOrderEstimateActions(
       kind: 'dialog',
       label: t('estimateCard.previewAction'),
       icon: Eye,
-      isAllowed: canOpenEstimate,
+      isAllowed: canManageWorkshopEstimates,
       isEnabled: (record) => latestEstimateVersion(record.estimate)?.status === 'DRAFT',
       run: pageOrLink(
         ENTITY_ACTION_IDS.workOrderPreviewEstimate,
@@ -271,7 +272,7 @@ export function createWorkOrderEstimateActions(
       kind: 'navigate',
       label: t('estimateCard.nextSteps.planAppointment'),
       icon: CalendarPlus,
-      isAllowed: canOpenEstimate,
+      isAllowed: canManageWorkshopEstimates,
       isEnabled: (record) =>
         canEditEstimate(record) &&
         record.orderStatus === 'INTAKE' &&

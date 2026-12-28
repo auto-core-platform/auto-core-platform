@@ -174,7 +174,6 @@ VALUES
   ('scanner_request_logs'),
   ('scanner_writes'),
   ('site_memberships'),
-  ('staff_tasks'),
   ('storage_locations'),
   ('supplier_return_lines'),
   ('tenant_inspection_catalogue_activations'),
@@ -293,6 +292,7 @@ VALUES
   ('putaway_lines'),
   ('scanner_receipts'),
   ('signature_requests'),
+  ('staff_tasks'),
   ('vehicle_listing_channel_dms_syncs'),
   ('workshop_estimate_approval_tokens'),
   ('workshop_estimate_brand_asset_references'),
@@ -1029,6 +1029,7 @@ VALUES
   ('staff_tasks', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('staff_tasks', 'tenant_members', 'tenant_id,assignee_member_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('staff_tasks', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('staff_tasks', 'workshop_estimate_versions', 'tenant_id,workshop_estimate_version_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('standard_fee_dismissals', 'standard_fees', 'tenant_id,standard_fee_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('standard_fee_dismissals', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('standard_fee_dismissals', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
@@ -1711,6 +1712,8 @@ DELETE FROM public."workshop_estimate_approval_tokens"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_listing_channel_dms_syncs"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."staff_tasks"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."signature_requests"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_receipts"
@@ -1946,8 +1949,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."supplier_return_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."storage_locations"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."staff_tasks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."site_memberships"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

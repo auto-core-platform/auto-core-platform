@@ -141,6 +141,18 @@ async function checkInPayerData(
     : payerUpdateData({ billToCustomerId });
 }
 
+/** AUT-3912: "not readable" is stored only where no number came with it. */
+function unreadableColumns(dto: CreateWorkshopOrderDto) {
+  return {
+    ...(dto.odometerUnreadable && dto.odometer === undefined
+      ? { odometer_unreadable: true }
+      : {}),
+    ...(dto.fuelLevelUnreadable && dto.fuelLevel === undefined
+      ? { fuel_level_unreadable: true }
+      : {}),
+  };
+}
+
 export async function tryPromoteScheduledOrder(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -171,6 +183,7 @@ export async function tryPromoteScheduledOrder(
       reschedule_notice_from_start_at: null,
       odometer: dto.odometer ?? null,
       fuel_level: dto.fuelLevel ?? null,
+      ...unreadableColumns(dto),
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
       ...intakeCommitmentData(dto),
@@ -359,6 +372,7 @@ export async function insertWorkshopOrder(
       vehicle_id: dto.vehicleId,
       odometer: dto.odometer ?? null,
       fuel_level: dto.fuelLevel ?? null,
+      ...unreadableColumns(dto),
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
       ...intakeCommitmentData(dto),

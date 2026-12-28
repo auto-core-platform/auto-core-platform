@@ -39,6 +39,18 @@
     "public": true,
     "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
   },
+  "ESTIMATE_QUESTION_EMPTY": {
+    "en": "Please write your question.",
+    "de": "Bitte schreiben Sie Ihre Frage.",
+    "public": true,
+    "note": "Public estimate approval link (AUT-3887). The page maps these codes to German copy."
+  },
+  "ESTIMATE_QUESTION_LIMIT_REACHED": {
+    "en": "Many questions were already asked about this estimate. Please call the workshop.",
+    "de": "Zu diesem Kostenvoranschlag wurden schon viele Fragen gestellt. Bitte rufen Sie die Werkstatt an.",
+    "public": true,
+    "note": "Public estimate approval link (AUT-3887). The page maps these codes to German copy."
+  },
   "ESTIMATE_APPROVAL_SUPERSEDED": {
     "en": "This estimate was replaced by a new version. Please use the link in the new email.",
     "de": "Dieser Kostenvoranschlag wurde durch eine neue Version ersetzt. Bitte verwenden Sie den Link in der neuen E-Mail.",

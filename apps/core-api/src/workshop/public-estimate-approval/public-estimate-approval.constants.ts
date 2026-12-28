@@ -41,6 +41,7 @@ export const ESTIMATE_APPROVAL_THROTTLER_OPTIONS: ThrottlerOptions = {
 /** Per-token limits, applied per process (see the limiter). Windows are ten minutes. */
 export const ESTIMATE_APPROVAL_TOKEN_READ_LIMIT = 60;
 export const ESTIMATE_APPROVAL_TOKEN_DECISION_LIMIT = 10;
+export const ESTIMATE_APPROVAL_TOKEN_QUESTION_LIMIT = 5;
 export const ESTIMATE_APPROVAL_TOKEN_WINDOW_MS = 10 * 60_000;
 
 /** Generic answers: the page never says whether a link was unknown, expired or used. German, Sie-form. */
@@ -85,5 +86,14 @@ export const ESTIMATE_APPROVAL_ERRORS = {
   rateLimited: {
     code: 'ESTIMATE_APPROVAL_RATE_LIMITED',
     message: 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.',
+  },
+  questionLimit: {
+    code: 'ESTIMATE_QUESTION_LIMIT_REACHED',
+    message:
+      'Zu diesem Kostenvoranschlag wurden schon viele Fragen gestellt. Bitte rufen Sie die Werkstatt an.',
+  },
+  questionEmpty: {
+    code: 'ESTIMATE_QUESTION_EMPTY',
+    message: 'Bitte schreiben Sie Ihre Frage.',
   },
 } as const;

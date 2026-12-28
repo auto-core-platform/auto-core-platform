@@ -22,6 +22,8 @@ export function RevokedDecisions({ approvals }: { approvals: WorkshopEstimateVer
               recorded_by_name: null,
               recorded_at: approval.decided_at,
               customer_name: null,
+              decline_reason: null,
+              decline_comment: null,
             })}
           </s>
           <span className="block">

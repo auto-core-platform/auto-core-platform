@@ -10,6 +10,7 @@ export type WorkshopCheckInPdfCopy = {
   itemsLeftLabel: string;
   keyCountLabel: string;
   odometerLabel: string;
+  notReadable: string;
   fuelLevelLabel: string;
   warningLightsLabel: string;
   damageMarkersTitle: string;
@@ -127,6 +128,7 @@ const WORKSHOP_CHECK_IN_PDF_COPY: Record<
     itemsLeftLabel: 'Gegenstände im Fahrzeug',
     keyCountLabel: 'Schlüsselanzahl',
     odometerLabel: 'Kilometerstand',
+    notReadable: 'nicht ablesbar',
     fuelLevelLabel: 'Tankfüllung',
     warningLightsLabel: 'Warnleuchten',
     damageMarkersTitle: 'Schäden',
@@ -159,6 +161,7 @@ const WORKSHOP_CHECK_IN_PDF_COPY: Record<
     itemsLeftLabel: 'Items in vehicle',
     keyCountLabel: 'Number of keys',
     odometerLabel: 'Odometer',
+    notReadable: 'not readable',
     fuelLevelLabel: 'Fuel level',
     warningLightsLabel: 'Warning lights',
     damageMarkersTitle: 'Damage markers',

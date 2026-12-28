@@ -5,6 +5,10 @@ import type { TFunction } from 'i18next'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import type { UiLanguage } from '@/lib/i18n/constants'
 import { ensureMeta } from './ensure-meta'
+import { DeclineReasonFields, type DeclineReasonValue } from '@/components/public-estimate/DeclineReasonFields'
+import { QuestionForm } from '@/components/public-estimate/QuestionForm'
+import { LinkError } from '@/components/public-estimate/LinkError'
+import { WorkshopCallButton } from '@/components/public-estimate/WorkshopCallButton'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -31,6 +35,7 @@ import { useEstimateDecision } from './use-estimate-decision'
 import { LanguageSwitch, showPageLanguage } from './public-estimate-language'
 import { PublicEstimateLegalText } from './PublicEstimateLegalText'
 import { EstimateApprovedNextSteps } from './EstimateApprovedNextSteps'
+import { isTerminal } from './public-estimate-recovery'
 
 function loadErrorFallback() {
   return i18n.t('workshop:publicEstimateApproval.loadFailed')
@@ -372,15 +377,19 @@ function OrderForm({
   )
 }
 
-/** Declining takes a second, confirming click. */
+/** Declining takes a second, confirming click, with an optional reason (AUT-3887). */
 function DeclineControls({
   confirming,
   submitting,
+  reason,
+  onReason,
   onConfirming,
   onDecline,
 }: {
   confirming: boolean
   submitting: boolean
+  reason: DeclineReasonValue
+  onReason: (reason: DeclineReasonValue) => void
   onConfirming: (confirming: boolean) => void
   onDecline: () => void
 }) {
@@ -395,6 +404,7 @@ function DeclineControls({
   return (
     <div className='space-y-2 rounded-md border p-3'>
       <p className='text-sm'>{t('publicEstimateApproval.declineConfirm')}</p>
+      <DeclineReasonFields value={reason} disabled={submitting} onChange={onReason} />
       <div className='flex flex-col gap-2 sm:flex-row'>
         <Button variant='destructive' className='min-h-11' disabled={submitting} onClick={onDecline}>
           {t('publicEstimateApproval.declineYes')}
@@ -407,10 +417,17 @@ function DeclineControls({
   )
 }
 
+/** Only what the customer filled in is sent. */
+function declineFields({ reason, comment }: DeclineReasonValue) {
+  const text = comment.trim()
+  return { ...(reason ? { decline_reason: reason } : {}), ...(text ? { decline_comment: text } : {}) }
+}
+
 function DecisionForm({ token, view, onDecided, onTerminalError, onRecorded }: DecisionFormProps) {
   const { t, i18n: instance } = useTranslation('workshop')
   const legalLanguage = instance.language === 'en' ? 'en' : 'de'
   const [confirmingDecline, setConfirmingDecline] = useState(false)
+  const [declineReason, setDeclineReason] = useState<DeclineReasonValue>({ reason: null, comment: '' })
   const { submit, submitting, error, refusedRemote } = useEstimateDecision({
     token,
     describeStatus: (failure) => errorMessageForStatus((failure as PublicEstimateApprovalError).status),
@@ -439,6 +456,7 @@ function DecisionForm({ token, view, onDecided, onTerminalError, onRecorded }: D
       legal_blocks_accepted: false,
       b2c_declaration_accepted: false,
       legal_language: legalLanguage,
+      ...declineFields(declineReason),
     })
 
   return (
@@ -463,6 +481,8 @@ function DecisionForm({ token, view, onDecided, onTerminalError, onRecorded }: D
       <DeclineControls
         confirming={confirmingDecline}
         submitting={submitting}
+        reason={declineReason}
+        onReason={setDeclineReason}
         onConfirming={setConfirmingDecline}
         onDecline={decline}
       />
@@ -502,7 +522,11 @@ function DecidedCard({
             {t('publicEstimateApproval.confirmationSent', { email: result.confirmation_email })}
           </p>
         )}
-        {ordered && <EstimateApprovedNextSteps token={token} view={view} />}
+        {ordered ? (
+          <EstimateApprovedNextSteps token={token} view={view} />
+        ) : (
+          <WorkshopCallButton phone={view.workshop_phone ?? null} />
+        )}
       </CardContent>
     </Card>
   )
@@ -547,6 +571,55 @@ function useEstimatePageState(token: string, errorLanguage: UiLanguage | undefin
 function recordedState(view: PublicEstimateView, attempted: 'APPROVE' | 'DECLINE'): PageState {
   const tapped = attempted === 'APPROVE' ? 'APPROVED' : 'DECLINED'
   return { kind: 'view', view, keptEarlier: view.decision?.decision !== tapped }
+}
+
+/** The estimate behind a readable link: the recorded answer, or the decision and question forms. */
+function OpenEstimateCard({
+  token,
+  view,
+  keptEarlier,
+  onDecided,
+  onTerminalError,
+  onRecorded,
+}: Pick<DecisionFormProps, 'token' | 'view' | 'onDecided' | 'onTerminalError' | 'onRecorded'> & {
+  keptEarlier?: boolean
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Card>
+      <CardHeader className='space-y-1'>
+        <CardTitle className='text-xl break-words'>
+          {t('publicEstimateApproval.estimateTitle', { number: view.document.estimate_number })}
+        </CardTitle>
+        <p className='text-sm text-slate-500'>{t('publicEstimateApproval.version', { version: view.document.version })}</p>
+      </CardHeader>
+      <CardContent className='space-y-5'>
+        {/* An approved estimate has its own call link in the next steps (AUT-3882). */}
+        {view.decision?.decision !== 'APPROVED' && <WorkshopCallButton phone={view.workshop_phone ?? null} />}
+        {view.decision && <RecordedDecision decision={view.decision} keptEarlier={keptEarlier} />}
+        {view.decision?.decision === 'APPROVED' && <EstimateApprovedNextSteps token={token} view={view} />}
+        <EstimateSummary token={token} view={view} />
+        {!view.decision && (
+          <>
+            <DecisionForm
+              token={token}
+              view={view}
+              onDecided={onDecided}
+              onTerminalError={onTerminalError}
+              onRecorded={onRecorded}
+            />
+            <QuestionForm
+              token={token}
+              describeError={describeError}
+              onTerminalError={(error) => {
+                if (isTerminal(error)) onTerminalError(error)
+              }}
+            />
+          </>
+        )}
+      </CardContent>
+    </Card>
+  )
 }
 
 /**
@@ -594,38 +667,18 @@ export function PublicEstimateApprovalPage({ token, errorLanguage }: PublicEstim
         )}
 
         {state.kind === 'error' && (
-          <Alert variant='destructive'>
-            <AlertDescription>{describeError(state.error)}</AlertDescription>
-          </Alert>
+          <LinkError token={token} message={describeError(state.error)} />
         )}
 
         {state.kind === 'view' && (
-          <Card>
-            <CardHeader className='space-y-1'>
-              <CardTitle className='text-xl break-words'>
-                {t('publicEstimateApproval.estimateTitle', { number: state.view.document.estimate_number })}
-              </CardTitle>
-              <p className='text-sm text-slate-500'>{t('publicEstimateApproval.version', { version: state.view.document.version })}</p>
-            </CardHeader>
-            <CardContent className='space-y-5'>
-              {state.view.decision && <RecordedDecision decision={state.view.decision} keptEarlier={state.keptEarlier} />}
-              {state.view.decision?.decision === 'APPROVED' && (
-                <EstimateApprovedNextSteps token={token} view={state.view} />
-              )}
-              <EstimateSummary token={token} view={state.view} />
-              {!state.view.decision && (
-                <>
-                  <DecisionForm
-                    token={token}
-                    view={state.view}
-                    onDecided={(result) => setState({ kind: 'decided', result, view: state.view })}
-                    onTerminalError={(error) => setState({ kind: 'error', error })}
-                    onRecorded={(view, attempted) => setState(recordedState(view, attempted))}
-                  />
-                </>
-              )}
-            </CardContent>
-          </Card>
+          <OpenEstimateCard
+            token={token}
+            view={state.view}
+            keptEarlier={state.keptEarlier}
+            onDecided={(result) => setState({ kind: 'decided', result, view: state.view })}
+            onTerminalError={(error) => setState({ kind: 'error', error })}
+            onRecorded={(view, attempted) => setState(recordedState(view, attempted))}
+          />
         )}
 
         {state.kind === 'decided' && <DecidedCard token={token} view={state.view} result={state.result} />}

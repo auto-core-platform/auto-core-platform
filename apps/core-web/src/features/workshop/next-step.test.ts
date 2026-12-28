@@ -62,17 +62,56 @@ describe('deriveNextStep (AUT-2720)', () => {
     expect(derive('IN_PROGRESS', [], { estimate: both })).toMatchObject({ kind: 'AWAITING_APPROVAL', estimateVersion: 2 })
   })
 
-  it('4: counts open part lines of tasks that are not done', () => {
-    const tasks = [
-      task('IN_PROGRESS', [
-        { type: 'PART', partExecutionStatus: 'REQUESTED' },
-        { type: 'PART', partExecutionStatus: 'PENDING_PICK' },
-        { type: 'PART', partExecutionStatus: 'STAGED' },
-        { type: 'LABOR', partExecutionStatus: 'REQUESTED' },
-      ]),
-      task('DONE', [{ type: 'PART', partExecutionStatus: 'REQUESTED' }]),
-    ]
-    expect(derive('IN_PROGRESS', tasks)).toEqual({ kind: 'PARTS_MISSING', count: 2 })
+  const part = (id: string, partExecutionStatus: string, type = 'PART') => ({ id, type, partExecutionStatus })
+  const partTasks = [
+    task('IN_PROGRESS', [part('a', 'REQUESTED'), part('b', 'PENDING_PICK'), part('c', 'STAGED'), part('d', 'REQUESTED', 'LABOR')]),
+    task('DONE', [part('e', 'REQUESTED')]),
+  ]
+
+  it.each([
+    ['missing', ['a', 'e'], { kind: 'PARTS_MISSING', count: 1 }],
+    ['all on the shelf', [], { kind: 'PARTS_TO_PICK', count: 2 }],
+    ['unknown supply', null, { kind: 'PARTS_OPEN', count: 2 }],
+  ])('parts %s', (_name, missing, expected) => {
+    expect(derive('IN_PROGRESS', partTasks, { missingPartLineIds: missing && new Set(missing) })).toEqual(expected)
+  })
+
+  it('waits for the customer since the longest waiting task', () => {
+    const waiting = (status_changed_at?: string) => ({ status: 'WAITING_CUSTOMER', status_changed_at })
+    const tasks = [waiting('2026-12-20T10:00:00.000Z'), waiting('2026-12-19T10:00:00.000Z'), waiting()]
+    expect(deriveNextStep({ order: { status: 'IN_PROGRESS', tasks }, checkInOpen: false })).toEqual({
+      kind: 'WAITING_CUSTOMER',
+      since: new Date('2026-12-19T10:00:00.000Z'),
+    })
+  })
+
+  // Each row adds one cause in front of the ones below it: the order of the steps.
+  const everything = {
+    checkInOpen: true,
+    openFindings: 1,
+    estimate: estimate([approved, { ...sent, version: 2 }], '336.00'),
+    missing: ['a'],
+    waiting: true,
+  }
+  it.each([
+    ['CHECK_IN_OPEN', {}],
+    ['OPEN_FINDING', { checkInOpen: false }],
+    ['AWAITING_APPROVAL', { checkInOpen: false, openFindings: 0 }],
+    ['OVER_APPROVAL', { checkInOpen: false, openFindings: 0, estimate: estimate([approved], '336.00') }],
+    ['WAITING_CUSTOMER', { checkInOpen: false, openFindings: 0, estimate: null }],
+    ['PARTS_MISSING', { checkInOpen: false, openFindings: 0, estimate: null, waiting: false }],
+    ['PARTS_TO_PICK', { checkInOpen: false, openFindings: 0, estimate: null, waiting: false, missing: [] }],
+  ])('order of the steps: %s', (kind, change) => {
+    const { waiting, missing, ...input } = { ...everything, ...change }
+    const tasks = [...partTasks, ...(waiting ? [task('WAITING_CUSTOMER')] : [])]
+    expect(derive('IN_PROGRESS', tasks, { ...input, missingPartLineIds: new Set(missing) })?.kind).toBe(kind)
+  })
+
+  it.each([
+    ['WORK_RUNNING', [task('IN_PROGRESS')]],
+    ['READY_FOR_BILLING', [task('DONE')]],
+  ])('order of the steps without any wait: %s', (kind, tasks) => {
+    expect(derive('IN_PROGRESS', tasks, { missingPartLineIds: new Set<string>() })?.kind).toBe(kind)
   })
 
   it('5: ready for billing when every task is done, or the order is completed', () => {
@@ -102,5 +141,19 @@ describe('deriveNextStep with the car at the customer (AUT-4621)', () => {
   it('only names the absent car once a visit is planned', () => {
     const planned = { ...away, scheduledStartAt: new Date().toISOString() }
     expect(deriveNextStep({ order: planned, checkInOpen: false })).toEqual({ kind: 'CAR_WITH_CUSTOMER', call: false })
+  })
+})
+
+describe('deriveNextStep with parts and the car at the customer (AUT-4742)', () => {
+  const lineItems = [{ id: 'a', type: 'PART', partExecutionStatus: 'PENDING_PICK' }]
+  const away = { status: 'IN_PROGRESS', car_with_customer_since: new Date().toISOString(), tasks: [{ status: 'IN_PROGRESS', lineItems }] }
+
+  it.each([
+    [[], true],
+    [['a'], false],
+    [null, false],
+  ])('missing %o: call the customer %s', (missing, call) => {
+    const step = deriveNextStep({ order: away, checkInOpen: false, missingPartLineIds: missing && new Set(missing) })
+    expect(step).toEqual({ kind: 'CAR_WITH_CUSTOMER', call })
   })
 })

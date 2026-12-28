@@ -70,25 +70,32 @@ export function EstimateFollowUpCell({
   // Follow-up exists only for a sent estimate; a draft carries no "Stand" and no button (AUT-2534).
   if (!isEstimateFollowUpStatus(row.status)) return null
   return (
-    // Stops the clicks of the popover and the button from opening the order (they bubble through React).
-    <div role="presentation" className="flex flex-wrap items-center gap-x-3 gap-y-1 md:flex-nowrap" onClick={(event) => event.stopPropagation()}>
-      <EstimateFollowUpSummary followUp={row.follow_up} />
-      {canFollowUp ? (
-        <div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="min-h-11"
-            disabled={reason !== null}
-            aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
-            data-action-id={ENTITY_ACTION_IDS.estimateFollowUp}
-            onClick={() => onFollowUp(row)}
-          >
-            {t('vehicles:followUp.action')}
-          </Button>
-          <DisabledReason id={reasonId} reason={reason} className="md:whitespace-nowrap" />
-        </div>
-      ) : null}
+    <div className="space-y-2">
+      {/* Stops the clicks of the popover and the button from opening the order (they bubble through React). */}
+      <div role="presentation" className="flex flex-wrap items-center gap-x-3 gap-y-1 md:flex-nowrap" onClick={(event) => event.stopPropagation()}>
+        <EstimateFollowUpSummary followUp={row.follow_up} />
+        {canFollowUp ? (
+          <div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              disabled={reason !== null}
+              aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
+              data-action-id={ENTITY_ACTION_IDS.estimateFollowUp}
+              onClick={() => onFollowUp(row)}
+            >
+              {t('vehicles:followUp.action')}
+            </Button>
+            <DisabledReason id={reasonId} reason={reason} className="md:whitespace-nowrap" />
+          </div>
+        ) : null}
+      </div>
+      {row.customer_questions?.map((question, index) => (
+        <p key={index} className="max-w-64 break-words text-xs whitespace-normal" data-testid="estimate-list-question">
+          {question}
+        </p>
+      ))}
     </div>
   )
 }

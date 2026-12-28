@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, type To } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
+import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useWorkshopCheckIn } from '@/api/workshop-check-in'
 import { useWorkshopOrderEstimate } from '@/api/workshop-estimates'
@@ -9,6 +10,7 @@ import type { WorkshopEstimate } from '@/api/workshop-estimates'
 import type { WorkshopOrder } from '@/api/types'
 import { DocumentNextStep } from '@/components/document/DocumentNextStep'
 import { CHECKOUT_FOOTER_ID, focusCheckout } from '@/components/workshop/EstimateNextSteps'
+import { useOrderMechanicFindings } from '@/components/workshop/MechanicFindingAdvisorPanel'
 import { Button } from '@/components/ui/button'
 import { deriveNextStep, type NextStep } from '@/features/workshop/next-step'
 import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
@@ -118,7 +120,11 @@ const LINES: { [K in NextStep['kind']]: (t: Translate, step: StepOf<K>, context:
     action: estimateAction(t, step.estimateVersion),
   }),
   CAR_WITH_CUSTOMER: (t, step) => ({ text: t(step.call ? 'carAway.callCustomer' : 'carAway.markShort') }),
+  OPEN_FINDING: (t, step) => ({ text: t('nextStep.openFinding', { count: step.count }) }),
+  WAITING_CUSTOMER: (t, step) => ({ text: t('nextStep.waitingForCustomer'), since: step.since }),
   PARTS_MISSING: (t, step, context) => partsMissingLine(t, step.count, context),
+  PARTS_TO_PICK: (t, step) => ({ text: t('nextStep.partsToPick', { count: step.count }) }),
+  PARTS_OPEN: (t, step) => ({ text: t('nextStep.partsOpen', { count: step.count }) }),
   // Without checkout in the footer (e.g. mechanics) the line has no jump, there is nothing to land on.
   READY_FOR_BILLING: (t, _step, { canCheckout }) => ({ text: t('nextStep.readyForBilling'), action: canCheckout ? billingAction(t) : null }),
   WORK_RUNNING: (t, step) => ({ text: t('nextStep.workRunning', { done: step.done, total: step.total }) }),
@@ -145,12 +151,17 @@ function NextStepLine({
   const { t, i18n } = useTranslation('workshop')
   const access = useAccess()
   const supplyState = usePartSupplyState()
-  const step = deriveNextStep({ order, estimate, checkInOpen })
-  if (!step) return null
+  const missingPartLineIds = supplyState?.missingLineIds ?? null
+  // Without the right to read findings nothing is requested; a failed read shows no finding step.
+  const findings = useOrderMechanicFindings(can(access, 'workshop.finding.read') ? order.id : null)
+  const openFindings = (findings.data ?? []).filter((finding) => finding.status === 'PENDING').length
+  const step = deriveNextStep({ order, estimate, checkInOpen, openFindings, missingPartLineIds })
+  // Waits for the findings so the line does not jump.
+  if (findings.isLoading || !step) return null
   const line = lineOf(t, step, {
     checkInHref,
     canCheckout: canOpenBackOfficeDetail(access),
-    supply: supplyState ? supplyHeadline(order.tasks ?? [], supplyState.lines) : null,
+    supply: supplyState && missingPartLineIds ? supplyHeadline(missingPartLineIds, supplyState.lines) : null,
     language: i18n.language,
   })
   return <DocumentNextStep label={t('nextStep.label')} data-testid="order-next-step" {...line} />

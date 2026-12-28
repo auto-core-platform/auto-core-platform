@@ -57,6 +57,14 @@ describe('InvoiceOverrunWarning', () => {
     expect(screen.getByText(/Die Rechnung kann trotzdem ausgestellt werden/)).toBeInTheDocument()
   })
 
+  it('warns accounting too, which reads estimates but does not manage them (AUT-3896)', () => {
+    accessMock.mockReturnValue(accessForRole('ACCOUNTING'))
+
+    render(<InvoiceOverrunWarning orderId="order-1" canIssueInvoice />)
+
+    expect(screen.getByTestId('invoice-overrun-warning')).toBeInTheDocument()
+  })
+
   it('stays hidden for a role that cannot read estimates, and does not request the estimate', () => {
     accessMock.mockReturnValue(accessForRole('TECH'))
 

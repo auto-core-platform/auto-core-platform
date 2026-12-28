@@ -1079,6 +1079,10 @@ test.describe('Checkbox touch hit area on tablet (AUT-2341)', () => {
     expect(hit.position).toBe('absolute')
     expect(hit.width, 'task checkbox hit width at 768px').toBeGreaterThanOrEqual(44)
     expect(hit.height, 'task checkbox hit height at 768px').toBeGreaterThanOrEqual(44)
+    // The tap goes to screen coordinates: wait for the header line that pushes the table down, then keep the checkbox
+    // clear of the sticky footer.
+    await expect(page.getByTestId('order-next-step')).toBeVisible()
+    await checkbox.evaluate((element) => element.scrollIntoView({ block: 'center' }))
     const visual = await box(checkbox)
     expect(Math.round(visual.width), 'visual task checkbox stays 16px').toBeLessThanOrEqual(16)
     // A real tap 18px off the centre of the 16px box, i.e. on the extra area only.
