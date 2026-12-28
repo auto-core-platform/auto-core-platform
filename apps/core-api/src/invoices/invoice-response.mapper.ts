@@ -5,6 +5,7 @@ import {
   InvoiceTaxMode,
   Prisma,
 } from '@prisma/client';
+import { omitIntakeSnapshot } from '../common/omit-intake-snapshot.js';
 import {
   computeInvoiceBalance,
   computeInvoiceCredit,
@@ -338,6 +339,12 @@ function resolveVatPresentation(
   };
 }
 
+/** The order row an invoice answer carries along, without its private snapshot (AUT-3915). */
+function workshopOrderPart(invoice: object) {
+  if (!('workshop_order' in invoice)) return {};
+  return { workshop_order: omitIntakeSnapshot(invoice.workshop_order) };
+}
+
 export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
   invoice: T,
 ): OmittedInvoiceSnapshot<T> {
@@ -403,6 +410,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
 
   const result = {
     ...response,
+    ...workshopOrderPart(response),
     ...immediateDraftDueDate(invoice),
     ...itemsWithNet,
     ...(marginSchemeLegalNote

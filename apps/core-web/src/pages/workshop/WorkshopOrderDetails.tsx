@@ -46,6 +46,7 @@ import { OrderAcceptAction } from "./components/OrderAcceptAction";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { AbortOrderDialog } from "./components/AbortOrderDialog";
 import { OrderCancelDialog } from "./components/OrderCancelDialog";
+import { IntakeSlotDialog } from "./components/IntakeSlotDialog";
 import { OrderAbortNotice } from "./components/OrderAbortNotice";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
@@ -61,6 +62,7 @@ import { WarrantyReadinessNotice } from "@/components/warranty/WarrantyReadiness
 import { CheckoutDiscountLeaveDialog } from "./components/CheckoutDiscountLeaveDialog";
 import { useWorkshopFitmentSearch } from "./hooks/useWorkshopFitmentSearch";
 import type { useWorkshopOrderCancel } from "./hooks/useWorkshopOrderCancel";
+import type { useIntakeUndo } from "./hooks/useIntakeUndo";
 import { useWorkshopOrderEnd } from "./hooks/useWorkshopOrderEnd";
 import { useWorkshopOrderActions } from "./hooks/useWorkshopOrderActions";
 import { useWorkshopPickerlPrompt } from "./hooks/useWorkshopPickerlPrompt";
@@ -153,7 +155,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   });
   const pickerl = useWorkshopPickerlPrompt(order, checkout.tasks);
   const orderActions = useWorkshopOrderActions(order, isLocked);
-  const { cancel, abort } = useWorkshopOrderEnd(order);
+  const { cancel, abort, intakeUndo } = useWorkshopOrderEnd(order);
   const tech = useWorkshopTechAssignment(order);
   const schedule = useWorkshopOrderSchedule(order);
   const fitment = useWorkshopFitmentSearch(order);
@@ -183,6 +185,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     },
     requestDeleteTask: taskActions.requestDeleteTask,
     requestCancel: cancel.request,
+    requestIntakeUndo: () => void intakeUndo.undo(),
     requestAbort: abort.request,
   });
 
@@ -198,6 +201,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
               checkInHref={checkInHref}
               onRequestCancel={cancel.request}
               onRequestAbort={abort.request}
+              onRequestIntakeUndo={() => void intakeUndo.undo()}
             />
           }
           facts={<OrderFactsBar order={order} />}
@@ -274,7 +278,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         />
       </div>
 
-      <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} />
+      <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} intakeUndo={intakeUndo} />
       <AbortOrderDialog abort={abort} />
     </div>
   );
@@ -363,6 +367,7 @@ function OrderDialogs({
   checkout,
   taskActions,
   cancel,
+  intakeUndo,
 }: {
   order: WorkshopOrder;
   fitment: ReturnType<typeof useWorkshopFitmentSearch>;
@@ -370,6 +375,7 @@ function OrderDialogs({
   checkout: ReturnType<typeof useWorkshopCheckout>;
   taskActions: ReturnType<typeof useWorkshopTaskActions>;
   cancel: ReturnType<typeof useWorkshopOrderCancel>;
+  intakeUndo: ReturnType<typeof useIntakeUndo>;
 }) {
   return (
     <>
@@ -384,6 +390,8 @@ function OrderDialogs({
         <CheckoutDiscountLeaveDialog {...checkout.discountLeaveDialogProps} />
 
         <OrderCancelDialog cancel={cancel} />
+
+        <IntakeSlotDialog undo={intakeUndo} start={order.scheduled_start_at} end={order.scheduled_end_at} />
 
         <DeleteTaskDialog
           task={taskActions.taskPendingDelete}

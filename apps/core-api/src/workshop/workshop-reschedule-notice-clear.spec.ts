@@ -9,6 +9,8 @@ describe('open reschedule notice is cleared when the order leaves SCHEDULED (AUT
   it('clears the marker when a scheduled order is taken over', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const tx = {
+      vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: 100 }) },
+      workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: {
         updateMany,
         findMany: jest

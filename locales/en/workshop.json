@@ -4754,6 +4754,21 @@
     "resolvedBody": "All parts done. “{{title}}” can be checked off now.",
     "close": "Close"
   },
+  "intakeUndo": {
+    "action": "Undo check-in",
+    "undoShort": "Undo",
+    "done": "Check-in undone",
+    "failed": "Undo failed",
+    "slotTitle": "Pick a new time",
+    "slotTaken": "The old slot is booked by now.",
+    "slotsLoading": "Looking for free times …",
+    "slotsError": "Free times could not be loaded.",
+    "slotsEmpty": "No free time found.",
+    "keepQuestion": "Keep the appointment?",
+    "keepYes": "Yes, keep it",
+    "keepNo": "No, cancel it",
+    "keepBody": "The order goes back to the planner as an appointment."
+  },
   "statusMenu": {
     "trigger": "Change status",
     "billing": "Go to billing",
@@ -4762,6 +4777,7 @@
       "WORK_STARTED": "Work has started",
       "INVOICED": "Already invoiced",
       "STOCK_PREP": "Stock preparation",
+      "SIGNED": "Already signed",
       "WORK_STARTED_ABORT": "Started: use “Stop work”"
     },
     "dialog": {

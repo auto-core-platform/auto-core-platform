@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "workshop.order.intake-undo",
+      "owningHook": "useUndoIntake",
+      "sourceFile": "api/workshop-intake-undo.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Restoring the appointment checks started work, signatures and whether the bay is still free; the server decides."
+    },
+    {
       "operationId": "supplier-return.manage",
       "owningHook": "useReturnMutation",
       "sourceFile": "api/supplier-returns.ts",

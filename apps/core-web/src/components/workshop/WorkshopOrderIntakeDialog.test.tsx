@@ -18,6 +18,8 @@ const mockNavigate = vi.fn()
 vi.mock('@/components/customers/OverdueInvoicesHint', () => ({ IntakePaymentHint: () => null }))
 const company = vi.hoisted(() => ({ countryIso: 'AT' }))
 vi.mock('@/api/workshop')
+const undoIntake = vi.hoisted(() => vi.fn())
+vi.mock('@/api/workshop-intake-undo', () => ({ useUndoIntake: () => ({ mutateAsync: undoIntake, isPending: false }) }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
   return { useAccess: () => accessForRole('ADMIN') }
@@ -1172,6 +1174,20 @@ describe('WorkshopOrderIntakeDialog', () => {
       await waitFor(() =>
         expect(toast.success).toHaveBeenCalledWith(oi.toastOrderTaken.replace('{{orderNumber}}', 'WO-2026-0001')),
       )
+    })
+
+    it('WHEN an appointment is accepted THEN the toast takes it back with one click (AUT-3915)', async () => {
+      mockScheduledOrders([scheduledOrder(2 * DAY_MS)])
+      const mutateAsync = create().mockResolvedValue({ id: 'wo-1', order_number: 'WO-2026-0001', intakeUndoOffered: true })
+      undoIntake.mockResolvedValue(undefined)
+      pickVehicle()
+      fireEvent.click(screen.getByRole('radio', { name: oi.scheduled.take }))
+      fireEvent.click(screen.getByRole('button', { name: oi.takeOrder }))
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ action: expect.anything() })))
+      const options = vi.mocked(toast.success).mock.calls[0]?.[1] as { action: { label: string; onClick: () => void } }
+      options.action.onClick()
+      await waitFor(() => expect(undoIntake).toHaveBeenCalledWith({ orderId: 'wo-1', slot: undefined }))
     })
 
     it('WHEN the take-over is refused for an open order THEN only the link is offered, no second order (AUT-4395)', async () => {

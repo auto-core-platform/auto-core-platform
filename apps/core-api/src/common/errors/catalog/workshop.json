@@ -418,6 +418,21 @@
     "de": "Kostenträger ist verrechnet. Keine neuen Positionen.",
     "public": true
   },
+  "WORKSHOP_INTAKE_UNDO_SIGNED": {
+    "en": "Something is signed. The intake cannot be taken back.",
+    "de": "Bereits unterschrieben. Annahme bleibt bestehen.",
+    "public": true
+  },
+  "WORKSHOP_INTAKE_UNDO_UNAVAILABLE": {
+    "en": "This order has no accepted appointment to restore.",
+    "de": "Kein angenommener Termin zum Zurücknehmen.",
+    "public": true
+  },
+  "WORKSHOP_INTAKE_UNDO_WORK_STARTED": {
+    "en": "Work has started. The intake cannot be taken back.",
+    "de": "Arbeit begonnen. Annahme bleibt bestehen.",
+    "public": true
+  },
   "WORKSHOP_LINE_DISCOUNT_AMBIGUOUS": {
     "en": "Enter the discount either in percent or in EUR, not both.",
     "de": "Geben Sie den Rabatt entweder in Prozent oder in Euro an, nicht beides.",

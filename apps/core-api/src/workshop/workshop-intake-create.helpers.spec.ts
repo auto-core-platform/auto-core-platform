@@ -509,7 +509,11 @@ describe('executeCreateWorkshopOrder taking over an appointment (AUT-4623)', () 
       $queryRaw: jest
         .fn()
         .mockResolvedValue([{ id: 'site-1', is_active: true }]),
-      vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      vehicle: {
+        findFirst: jest.fn().mockResolvedValue({ mileage: 100 }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
       customer: { findFirst: jest.fn().mockResolvedValue(null) },
       workshopOrder: {
         findMany: jest.fn().mockResolvedValue([{ id: 'wo-7' }]),

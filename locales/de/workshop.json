@@ -4754,6 +4754,21 @@
     "resolvedBody": "Alle Teile erledigt. „{{title}}“ kann jetzt abgehakt werden.",
     "close": "Schließen"
   },
+  "intakeUndo": {
+    "action": "Annahme zurücknehmen",
+    "undoShort": "Rückgängig",
+    "done": "Annahme zurückgenommen",
+    "failed": "Zurücknehmen fehlgeschlagen",
+    "slotTitle": "Neue Zeit wählen",
+    "slotTaken": "Der alte Termin ist inzwischen belegt.",
+    "slotsLoading": "Freie Zeiten werden gesucht …",
+    "slotsError": "Freie Zeiten konnten nicht geladen werden.",
+    "slotsEmpty": "Keine freie Zeit gefunden.",
+    "keepQuestion": "Termin bestehen lassen?",
+    "keepYes": "Ja, Termin behalten",
+    "keepNo": "Nein, Termin absagen",
+    "keepBody": "Der Auftrag steht wieder als Termin im Planer."
+  },
   "statusMenu": {
     "trigger": "Status ändern",
     "billing": "Zur Abrechnung",
@@ -4762,6 +4777,7 @@
       "WORK_STARTED": "Arbeit hat begonnen",
       "INVOICED": "Bereits abgerechnet",
       "STOCK_PREP": "Lagervorbereitung",
+      "SIGNED": "Bereits unterschrieben",
       "WORK_STARTED_ABORT": "Begonnen: „Arbeit abbrechen“"
     },
     "dialog": {
