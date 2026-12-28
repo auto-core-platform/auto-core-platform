@@ -22840,6 +22840,90 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/customer-contact": {
+      "get": {
+        "operationId": "WorkshopOrderCustomerContactController_load",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCustomerContactDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopOrderCustomerContactController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCustomerContactDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Call outcome recorded."
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/customer-contact/email": {
+      "post": {
+        "operationId": "WorkshopOrderCustomerContactController_sendEmail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Email queued."
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/handover": {
       "post": {
         "operationId": "WorkshopController_handOverVehicle",
@@ -83538,6 +83622,12 @@
             "type": "string",
             "nullable": true,
             "description": "Pickup time promised to the customer (AUT-3739)."
+          },
+          "informedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "When the customer was last told that the car is ready (AUT-3756); null while not informed."
           }
         },
         "required": [
@@ -83546,7 +83636,8 @@
           "vehicle",
           "status",
           "invoiceState",
-          "completedAt"
+          "completedAt",
+          "informedAt"
         ]
       },
       "BoardActiveResponseDto": {
@@ -88293,6 +88384,21 @@
             "type": "string",
             "nullable": true,
             "description": "The user who recorded an advisor decision. Null for a customer link decision."
+          },
+          "recorded_by_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the user who recorded an advisor decision (AUT-3895)."
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the decision was stored. Differs from decided_at when it was entered later."
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name the customer entered on the link, the signature or at the counter."
           }
         },
         "required": [
@@ -88303,7 +88409,10 @@
           "amount_quoted_gross",
           "customer_reaction",
           "note",
-          "recorded_by_user_id"
+          "recorded_by_user_id",
+          "recorded_by_name",
+          "recorded_at",
+          "customer_name"
         ]
       },
       "WorkshopEstimateRevokedApprovalDto": {
@@ -88732,7 +88841,10 @@
               "ESTIMATE_CONFIRMATION_EMAIL",
               "ESTIMATE_CONFIRMATION_SKIPPED",
               "OVERRUN_DETECTED",
-              "OVERRUN_NOTIFICATION"
+              "OVERRUN_NOTIFICATION",
+              "CUSTOMER_REACHED",
+              "CUSTOMER_NOT_REACHED",
+              "PICKUP_DELAY_EMAIL"
             ]
           },
           "channel": {
@@ -89976,6 +90088,49 @@
         },
         "required": [
           "resumed_task_ids"
+        ]
+      },
+      "WorkshopCustomerContactDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The confirmed address, only when an email may be sent right now."
+          },
+          "emailKind": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "READY",
+              "PICKUP_DELAY"
+            ],
+            "description": "Which email would be sent; null when none is offered."
+          }
+        },
+        "required": [
+          "phone",
+          "email",
+          "emailKind"
+        ]
+      },
+      "RecordCustomerContactDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NOT_REACHED"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
         ]
       },
       "HandOverVehicleDto": {

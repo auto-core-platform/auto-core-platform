@@ -27,6 +27,9 @@ type MockVersion = {
     customer_reaction: 'AGREED' | null
     note: string | null
     recorded_by_user_id: string | null
+    recorded_by_name: string | null
+    recorded_at: string
+    customer_name: string | null
   }
   revoked?: Array<Record<string, unknown>>
 }
@@ -157,6 +160,9 @@ async function mockApprovalFlow(
               customer_reaction: body.customer_reaction ?? null,
               note: body.note ?? null,
               recorded_by_user_id: 'user-advisor',
+              recorded_by_name: 'Anna Berger',
+              recorded_at: '2026-10-12T09:00:00.000Z',
+              customer_name: null,
             },
           }
         : version,
@@ -282,7 +288,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await dialog.getByRole('button', { name: 'Bestätigung speichern' }).click()
 
     await expect(page.getByTestId('estimate-derived-badge')).toContainText('Beauftragt')
-    await expect(page.getByTestId('estimate-approval-1')).toContainText('Vom Berater erfasst: Auftrag telefonisch')
+    await expect(page.getByTestId('estimate-approval-1')).toContainText(/Telefonisch beauftragt am .+ · aufgenommen von Anna Berger/)
     await expect(page.getByText('Die Beauftragung des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (Telefon)')).toBeVisible()
 
     const planButton = page.getByTestId('estimate-next-steps').getByRole('button', { name: 'Termin planen' })

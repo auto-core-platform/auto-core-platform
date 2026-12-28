@@ -56,3 +56,31 @@ export async function loadCompletionDays(
       ]),
   );
 }
+
+/** When each order was last finished, for those finished after `after`. */
+export async function loadLastCompletions(
+  prisma: Pick<PrismaService, 'domainEvent'>,
+  input: {
+    tenantId: string;
+    siteId: string;
+    orderIds: string[];
+    after: Date;
+  },
+): Promise<Map<string, Date>> {
+  const events = await prisma.domainEvent.findMany({
+    where: {
+      tenant_id: input.tenantId,
+      site_id: input.siteId,
+      entity_id: { in: input.orderIds },
+      event_type: DOMAIN_EVENT_TYPES.workshopOrderStatusChangedV1,
+      occurred_at: { gt: input.after },
+    },
+    orderBy: { sequence: 'asc' },
+    select: { entity_id: true, occurred_at: true, payload: true },
+  });
+  return new Map(
+    events
+      .filter((event) => finishesWork(event.payload))
+      .map((event) => [event.entity_id, event.occurred_at]),
+  );
+}

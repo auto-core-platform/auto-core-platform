@@ -71,4 +71,38 @@ test.describe('Approval link after the decision (AUT-1924)', () => {
       contentType: 'image/png',
     })
   })
+
+  // AUT-3899: the server stores the approval, the response never reaches the phone.
+  test('approve with a lost response: the page reads the link again and shows the stored decision', async ({ page }, testInfo) => {
+    await open375(page)
+    // A common phone height: the tap happens far below the place where the result appears.
+    await page.setViewportSize({ width: 375, height: 667 })
+    let decided = false
+    await page.route('**/api/public/estimate-approvals/**', async (route) => {
+      if (route.request().method() === 'POST') {
+        decided = true
+        return route.abort()
+      }
+      const view = createMockPublicEstimateView(
+        decided ? { decision: { decision: 'APPROVED', decided_at: DECIDED_AT } } : {},
+      )
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(view) })
+    })
+
+    await page.goto(`/approve/${TOKEN}`)
+    await page.getByRole('checkbox', { name: /Hinweise gelesen/ }).click()
+    await page.getByRole('checkbox', { name: /unverbindliche Erklärung/ }).click()
+    await page.getByLabel('Vorname').fill('Max')
+    await page.getByLabel('Nachname').fill('Mustermann')
+    await page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' }).click()
+
+    await expect(page.getByTestId('recorded-decision')).toContainText('beauftragt')
+    await expect(page.getByTestId('recorded-decision')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByText(/konnte nicht geladen werden/)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' })).toHaveCount(0)
+    await testInfo.attach('approval-lost-response-recovered-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })

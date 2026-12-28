@@ -3,6 +3,7 @@ import type { WorkshopOrder } from '@/api/types'
 import { MechanicFindingAdvisorPanel } from '@/components/workshop/MechanicFindingAdvisorPanel'
 import { OpenFindingsBanner, ORDER_ESTIMATE_ANCHOR_ID } from '@/components/workshop/OpenFindingsBanner'
 import { ResumeWaitingTasksPanel } from '@/components/workshop/ResumeWaitingTasksPanel'
+import { OrderCustomerContactHost } from '@/components/workshop/OrderCustomerContactHost'
 import { WorkshopCommunicationTimeline } from '@/components/workshop/WorkshopCommunicationTimeline'
 import { VehicleHolderHint } from '@/components/workshop/VehicleHolderHint'
 import { WorkshopEstimateCard } from '@/components/workshop/WorkshopEstimateCard'
@@ -82,6 +83,7 @@ export function OrderAdvisorSidePanels({ order }: { order: WorkshopOrder }) {
         customer={order.customer ?? null}
       />
       <WorkshopRescheduleNoticeHost order={order} />
+      <OrderCustomerContactHost order={order} />
       <WorkshopCommunicationTimeline orderId={order.id} />
     </>
   )

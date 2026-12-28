@@ -8371,6 +8371,7 @@ enum NotificationEventType {
   STOCK_TRANSFER_SHIPPED
   /// AUT-2078: the customer is told that the workshop appointment moved to another time.
   WORKSHOP_APPOINTMENT_RESCHEDULED
+  WORKSHOP_PICKUP_DELAYED
   /// AUT-2079: advisor confirms a scheduled workshop appointment to the customer.
   WORKSHOP_APPOINTMENT_CONFIRMATION
   /// AUT-3784: the customer of an online booking is told that the workshop cancelled the appointment.

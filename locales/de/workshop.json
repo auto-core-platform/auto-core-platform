@@ -1812,6 +1812,7 @@
       "goToField": "Zum Feld"
     },
     "genericError": "Kostenvoranschlag konnte nicht gesendet werden.",
+    "noConnection": "Keine Verbindung. Vielleicht schon gesendet. Bitte neu laden.",
     "errors": {
       "ESTIMATE_ORDER_REMOTE_ONLY": "Kein Link: Der Kunde war nicht im Betrieb.",
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Die E-Mail-Adresse des Kunden ist noch nicht für die Auftragskommunikation bestätigt.",
@@ -2406,17 +2407,28 @@
       "SUPERSEDED": "Ersetzt"
     },
     "approval": {
-      "linkApproved": "Elektronisch beauftragt über den Kundenlink",
-      "linkDeclined": "Über den Kundenlink abgelehnt",
-      "channelPhrase": {
-        "PHONE": "telefonisch",
-        "IN_PERSON": "persönlich",
-        "EMAIL": "per E-Mail"
+      "headline": {
+        "LINK": {
+          "approved": "Online beauftragt am {{at}}",
+          "declined": "Online abgelehnt am {{at}}"
+        },
+        "PHONE": {
+          "approved": "Telefonisch beauftragt am {{at}}",
+          "declined": "Telefonisch abgelehnt am {{at}}"
+        },
+        "IN_PERSON": {
+          "approved": "Persönlich beauftragt am {{at}}",
+          "declined": "Persönlich abgelehnt am {{at}}"
+        },
+        "EMAIL": {
+          "approved": "Per E-Mail beauftragt am {{at}}",
+          "declined": "Per E-Mail abgelehnt am {{at}}"
+        }
       },
-      "advisorRecorded": {
-        "approved": "Vom Berater erfasst: Auftrag{{via}}",
-        "declined": "Vom Berater erfasst: Ablehnung{{via}}"
-      },
+      "byCustomer": "{{headline}} von {{name}}",
+      "recordedBy": "aufgenommen von {{name}}",
+      "recordedLater": "aufgenommen am {{at}}",
+      "recordedLaterBy": "aufgenommen am {{at}} von {{name}}",
       "autosign": "Beauftragt – elektronisch unterschrieben (autosign), {{at}}"
     },
     "errors": {
@@ -2534,7 +2546,48 @@
     "reResolve": "Fahrzeugdaten neu ermitteln",
     "reResolveShort": "Erneut auflösen"
   },
+  "customerContact": {
+    "action": "Kunde informieren",
+    "notInformed": "Nicht informiert",
+    "informedAt": "Informiert {{time}}",
+    "call": "Anrufen: {{phone}}",
+    "noPhone": "Keine Telefonnummer",
+    "email": "E-Mail senden",
+    "emailDelay": "Neue Abholzeit mailen",
+    "noEmail": "Keine E-Mail: Adresse, Einwilligung oder Firmendaten fehlen",
+    "afterCall": "Nach dem Anruf",
+    "reached": "Erreicht",
+    "notReached": "Nicht erreicht",
+    "loading": "Kontaktdaten werden geladen …",
+    "loadError": "Kontaktdaten konnten nicht geladen werden.",
+    "retry": "Erneut versuchen",
+    "recorded": "Anruf vermerkt",
+    "sent": "E-Mail wird versendet",
+    "failed": "Kontakt konnte nicht gespeichert werden",
+    "reportDelay": "Verzögerung melden",
+    "newPickup": "Neue Abholzeit",
+    "savePickup": "Abholzeit speichern",
+    "pickupReason": "Zeit in der Zukunft wählen",
+    "pickupSaved": "Neue Abholzeit gespeichert",
+    "pickupFailed": "Abholzeit konnte nicht gespeichert werden",
+    "cardMenu": "Weitere Aktionen zu {{orderNumber}}"
+  },
   "communicationTimeline": {
+    "customerReached": {
+      "by": "Kunde telefonisch erreicht (von {{actor}})",
+      "plain": "Kunde telefonisch erreicht"
+    },
+    "customerNotReached": {
+      "by": "Kunde telefonisch nicht erreicht (von {{actor}})",
+      "plain": "Kunde telefonisch nicht erreicht"
+    },
+    "pickupDelayEmail": {
+      "QUEUED": "Die neue Abholzeit wird per E-Mail versendet",
+      "SENT": "Die neue Abholzeit wurde per E-Mail gesendet",
+      "FAILED": "Die neue Abholzeit konnte nicht per E-Mail gesendet werden",
+      "SUPPRESSED": "Die neue Abholzeit wurde nicht per E-Mail gesendet",
+      "default": "Neue Abholzeit per E-Mail"
+    },
     "confirmationEmail": {
       "QUEUED": "Die Bestätigung zu {{dative}} wird per E-Mail versendet",
       "SENT": "Die Bestätigung zu {{dative}} wurde per E-Mail gesendet",
@@ -3299,6 +3352,7 @@
       "decisionRecorded": "Bestätigung zu Version {{version}} erfasst",
       "noticeRecorded": "Mitteilung an den Kunden erfasst",
       "sentWithEmail": "Version {{version}} gesendet, die E-Mail an den Kunden wird versendet",
+      "alreadySent": "Version {{version}} ist bereits gesendet",
       "sent": "Version {{version}} festgeschrieben",
       "pdfDownloaded": "Kostenvoranschlag-PDF heruntergeladen",
       "pdfFailed": "PDF-Erstellung fehlgeschlagen",
@@ -3981,6 +4035,8 @@
     "back": "Zurück",
     "validation422": "Bitte bestätigen Sie die Hinweise und geben Sie Vor- und Nachnamen an.",
     "submitFailed": "Ihre Entscheidung konnte nicht gespeichert werden. Bitte versuchen Sie es später erneut.",
+    "noConnection": "Keine Verbindung. Ihre Antwort ist vielleicht schon angekommen. Bitte neu laden.",
+    "keptEarlier": "Ihre erste Antwort gilt und wurde nicht geändert.",
     "loading": "Kostenvoranschlag wird geladen…",
     "estimateTitle": "Kostenvoranschlag {{number}}",
     "version": "Version {{version}}",

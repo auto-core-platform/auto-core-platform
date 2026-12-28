@@ -570,6 +570,19 @@ describe('Workshop estimates (e2e)', () => {
     });
     wakeUp.mockRestore();
 
+    // A repeated send (the first response was lost) is refused and queues no second mail (AUT-3899).
+    const again = await api()
+      .post(`/api/workshop/estimates/${versionId}/send`)
+      .set(adminAuth())
+      .send({ notifyCustomerByEmail: true })
+      .expect(409);
+    expect(again.body.code).toBe('ESTIMATE_NOT_DRAFT');
+    expect(
+      await prisma.notificationOutbox.count({
+        where: { source_entity_id: versionId },
+      }),
+    ).toBe(1);
+
     const rawToken = /\/approve\/([A-Za-z0-9_-]{43})/.exec(row.body ?? '')?.[1];
     expect(rawToken).toBeDefined();
     const token = await prisma.workshopEstimateApprovalToken.findFirstOrThrow({

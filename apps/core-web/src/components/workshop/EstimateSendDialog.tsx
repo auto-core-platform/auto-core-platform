@@ -37,6 +37,7 @@ import { i18n } from '@/lib/i18n'
 import { EstimateSendBlockedReason } from '@/components/workshop/EstimateSendBlockedReason'
 import { focusInvalidLineField } from '@/features/workshop/invalid-line-fields'
 import { useEstimateSendGate } from '@/features/workshop/useEstimateSendGate'
+import { SendOutcomeUnknownError } from '@/features/workshop/estimate-send-recovery'
 import { formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
 import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import {
@@ -55,6 +56,7 @@ export const PENDING_REVISION_ID = 'pending-revision'
 export type EstimateSendCustomer = components['schemas']['WorkshopCustomerSummaryDto']
 
 export function describeSendError(error: unknown): string {
+  if (error instanceof SendOutcomeUnknownError) return i18n.t('estimateSend.noConnection', { ns: 'workshop' })
   const body = getErrorBody(error)
   const code = body?.code
   if (code) {
