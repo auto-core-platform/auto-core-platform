@@ -1,7 +1,7 @@
 import { csvEscape } from '../common/utils/csv-export.util.js';
 
 export const PICKERL_DUE_CSV_HEADER =
-  'plate,vehicle,customer,due_month,status,last_inspected_on,phone,email,latest_valid_until';
+  'plate,vehicle,customer,due_month,status,last_inspected_on,phone,email,latest_valid_until,customer_block,do_not_contact';
 
 export interface PickerlDueCsvRow {
   plate: string | null;
@@ -20,6 +20,7 @@ export interface PickerlDueCsvRow {
     last_inspected_on?: string | null;
     latest_valid_until?: string | null;
   };
+  customer_hint?: { block_level: string; do_not_contact: boolean } | null;
 }
 
 export function buildPickerlDueCsv(rows: readonly PickerlDueCsvRow[]): string {
@@ -38,7 +39,13 @@ function toPickerlDueCsvLine(row: PickerlDueCsvRow): string {
     csvEscape(row.customer?.phone),
     csvEscape(row.customer?.email),
     csvEscape(row.pickerl_due.latest_valid_until ?? ''),
+    csvEscape(toBlockColumn(row.customer_hint?.block_level)),
+    csvEscape(row.customer_hint?.do_not_contact ? 'DO_NOT_CONTACT' : ''),
   ].join(',');
+}
+
+function toBlockColumn(level: string | undefined): string {
+  return level && level !== 'NONE' ? `BLOCKED_${level}` : '';
 }
 
 function toCustomerName(customer: PickerlDueCsvRow['customer']): string {
