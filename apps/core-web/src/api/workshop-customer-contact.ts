@@ -8,10 +8,14 @@ export type CustomerContactOutcome = components['schemas']['RecordCustomerContac
 
 const contactPath = (orderId: string) => `/api/workshop/orders/${orderId}/customer-contact`
 
+const customerContactKeys = {
+  order: (orderId: string) => ['workshop', 'customer-contact', orderId] as const,
+}
+
 /** Phone number and email availability; loaded only while the contact dialog is open (AUT-3756). */
 export function useWorkshopCustomerContact(orderId: string) {
   return useQuery({
-    queryKey: ['workshop', 'customer-contact', orderId],
+    queryKey: customerContactKeys.order(orderId),
     queryFn: async (): Promise<WorkshopCustomerContact> => {
       const response = await fetchWithAuth(contactPath(orderId))
       if (!response.ok) await throwApiResponseError(response, 'Loading the customer contact failed')

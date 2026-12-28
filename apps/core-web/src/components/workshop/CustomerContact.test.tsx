@@ -244,7 +244,7 @@ describe('order page (AUT-3756)', () => {
   ])('opens the dialog for ?action=%s', async (action, title) => {
     renderWithApp(<OrderCustomerContactHost order={order} />, `/?action=${action}`)
 
-    expect(await screen.findByRole('dialog', { name: title })).toHaveTextContent('WO-2')
+    expect(await screen.findByRole('dialog', { name: new RegExp(title) })).toHaveTextContent('WO-2')
   })
 })
 

@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import { boardKeys, useUpdateWorkshopOrder } from '@/api/workshop'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -80,10 +80,12 @@ export function CustomerContactDialog({ request, onClose }: { request: CustomerC
   const title = request.mode === 'delay' ? 'customerContact.reportDelay' : 'customerContact.action'
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="max-w-sm" aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>{t(title)}</DialogTitle>
-          <DialogDescription>{request.orderNumber}</DialogDescription>
+          <DialogTitle>
+            {t(title)}
+            <span className="block text-sm font-normal text-muted-foreground">{request.orderNumber}</span>
+          </DialogTitle>
         </DialogHeader>
         {askPickup ? (
           <NewPickupForm request={request} onSaved={() => (mayContact ? setPickupSaved(true) : onClose())} />
