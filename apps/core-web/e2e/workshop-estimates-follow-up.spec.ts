@@ -209,9 +209,17 @@ test.describe('Kostenvoranschläge: Liste auf Tablet, Desktop und Telefon (AUT-3
     created_at: '2026-12-20T09:00:00.000Z',
     is_current: true,
   }
+  // No blocked customer at first: its "Nicht anrufen" line would widen the column and hide a tall long name.
   const rows = () => [
-    ...baseRows(),
-    estimate(4, { customer_name: 'Autohaus Oberösterreich Nutzfahrzeuge GmbH', follow_up: entry, follow_up_call_block_reason: 'WINDOW_PASSED' }),
+    ...baseRows().map((row) => (row.phone_contact === 'BLOCKED' ? { ...row, customer_phone: null, phone_contact: 'UNKNOWN' } : row)),
+    estimate(4, {
+      customer_name: 'Autohaus Oberösterreich Nutzfahrzeuge GmbH',
+      customer_phone: '+43 660 4444444',
+      phone_contact: 'GRANTED',
+      phone_consent_allowed: true,
+      follow_up: entry,
+      follow_up_call_block_reason: 'WINDOW_PASSED',
+    }),
     estimate(5, { status: 'DRAFT', sent_at: null, valid_until: null, draft_line_count: 0, total_gross: null }),
   ]
 
@@ -232,23 +240,35 @@ test.describe('Kostenvoranschläge: Liste auf Tablet, Desktop und Telefon (AUT-3
     test.describe(`${viewport.width}px`, () => {
       test.use({ viewport: { width: viewport.width, height: viewport.height }, hasTouch: viewport.touch })
       test(`shows the main columns without swiping, with 44px targets (${viewport.width}px)`, async ({ page }, testInfo) => {
-        await mockEstimates(page, { rows: rows() })
+        const data = rows()
+        await mockEstimates(page, { rows: data })
         const errors = collectBrowserErrors(page)
         await new AutoCorePage(page, deWorkshop.estimateList.title).navigate(PATH)
         const list = rowLocator(page, viewport.width)
         await expect(list).toHaveCount(5)
 
-        await expect(async () => {
-          for (const target of await rowTargets(page)) expect(Math.round(target.height), target.name).toBeGreaterThanOrEqual(44)
-          if (viewport.width < 768) return
-          const scroller = (await page.locator('table').locator('..').boundingBox())!
-          for (const column of ['estimate_number', 'customer_name', 'status', 'total_gross']) {
-            const box = (await list.first().locator(`td[data-column-id="${column}"]`).boundingBox())!
-            expect(Math.round(box.x + box.width), `${column} right edge`).toBeLessThanOrEqual(Math.round(scroller.x + scroller.width))
-          }
-          for (const row of await list.all()) expect(Math.round((await row.boundingBox())!.height)).toBeLessThan(90)
-        }).toPass()
-        await expectNoPageScroll(page)
+        const expectLayout = async () => {
+          await expect(async () => {
+            for (const target of await rowTargets(page)) expect(Math.round(target.height), target.name).toBeGreaterThanOrEqual(44)
+            if (viewport.width < 768) return
+            const scroller = (await page.locator('table').locator('..').boundingBox())!
+            for (const column of ['estimate_number', 'customer_name', 'status', 'total_gross']) {
+              const box = (await list.first().locator(`td[data-column-id="${column}"]`).boundingBox())!
+              expect(Math.round(box.x + box.width), `${column} right edge`).toBeLessThanOrEqual(Math.round(scroller.x + scroller.width))
+            }
+            for (const row of await list.all()) expect(Math.round((await row.boundingBox())!.height)).toBeLessThan(90)
+          }).toPass()
+          await expectNoPageScroll(page)
+        }
+
+        await test.step('list without a blocked customer', expectLayout)
+        await test.step('list with a blocked customer', async () => {
+          Object.assign(data[1]!, { customer_phone: '+43 660 2222222', phone_contact: 'BLOCKED' })
+          await page.reload()
+          await expect(list).toHaveCount(5)
+          await expect(page.getByTestId('customer-no-call-badge').filter({ visible: true })).toHaveCount(1)
+          await expectLayout()
+        })
 
         await attach(testInfo, `estimates-list-columns-de-${viewport.width}`, page)
         await page.getByRole('button', { name: deWorkshop.estimateList.newEstimate }).click()

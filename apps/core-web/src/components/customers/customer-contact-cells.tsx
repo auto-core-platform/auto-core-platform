@@ -8,8 +8,26 @@ const LINK_CLASS =
   'inline-flex min-h-11 items-center gap-1.5 text-primary underline-offset-4 hover:underline md:min-h-0'
 
 /** Customer name as a real link to the customer (new tab with Ctrl+click); plain text without an id. */
-export function CustomerNameLink({ customerId, name, className }: { customerId: string | null; name: string; className?: string }) {
-  if (!customerId) return <span>{name}</span>
+export function CustomerNameLink({
+  customerId,
+  name,
+  className,
+  nameClassName,
+}: {
+  customerId: string | null
+  name: string
+  className?: string
+  /** Styles the name text itself, e.g. a line limit; the full name then also shows as `title`. */
+  nameClassName?: string
+}) {
+  const text = nameClassName ? (
+    <span className={nameClassName} title={name}>
+      {name}
+    </span>
+  ) : (
+    name
+  )
+  if (!customerId) return <span>{text}</span>
   return (
     <Link
       to={`/customers/${customerId}`}
@@ -17,7 +35,7 @@ export function CustomerNameLink({ customerId, name, className }: { customerId: 
       data-testid="customer-name-link"
       onClick={(event) => event.stopPropagation()}
     >
-      {name}
+      {text}
     </Link>
   )
 }

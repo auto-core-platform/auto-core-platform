@@ -571,6 +571,45 @@ describe('WorkshopEstimateList', () => {
       expect(screen.queryByRole('heading', { name: 'Work order' })).toBeNull()
     })
 
+    it.each(['Enter', ' ', 'ArrowDown'])(
+      'WHEN "%s" is pressed in the open follow-up details THEN the order does not open (AUT-3900)',
+      (key) => {
+        mockList([
+          row({
+            follow_up: {
+              id: 'f1',
+              outcome: 'NO_ANSWER',
+              status: 'IN_PROGRESS',
+              note: null,
+              follow_up_on: null,
+              actor_name: 'Max Muster',
+              created_at: '2026-12-09T10:00:00.000Z',
+              is_current: true,
+            },
+          }),
+        ])
+        renderList()
+        fireEvent.click(screen.getByRole('button', { name: `${deVehicles.followUp.outcomes.NO_ANSWER} · 09.12.` }))
+        const details = screen.getByRole('dialog', { name: deVehicles.followUp.title })
+
+        fireEvent.keyDown(details, { key })
+
+        expect(screen.queryByRole('heading', { name: 'Work order' })).toBeNull()
+        expect(details).toBeInTheDocument()
+        fireEvent.keyDown(details, { key: 'Escape' })
+        expect(screen.queryByRole('dialog')).toBeNull()
+      },
+    )
+
+    it('WHEN a customer name is long THEN the table limits it to two lines and keeps the full name (AUT-3900)', () => {
+      const name = 'Autohaus Oberösterreich Nutzfahrzeuge GmbH'
+      mockList([row({ customer_name: name, customer_phone: '+43 660 1234567', phone_consent_allowed: true })])
+      renderList()
+
+      const link = within(customerCells()[0]!).getByRole('link', { name })
+      expect(within(link).getByTitle(name)).toHaveClass('line-clamp-2')
+    })
+
     it('WHEN the list renders THEN number, customer, status, total and follow-up come first (AUT-3900)', () => {
       mockList([row({})])
       renderList()

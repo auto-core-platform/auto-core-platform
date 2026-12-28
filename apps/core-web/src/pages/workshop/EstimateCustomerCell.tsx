@@ -15,14 +15,22 @@ export function EstimateCustomerCell({ row, showPhone }: { row: EstimateListRow;
   const { t } = useTranslation('vehicles')
   const phone = showPhone && !isMobile ? row.customer_phone : null
   const name = row.customer_name ? (
-    <CustomerNameLink customerId={row.customer_id} name={row.customer_name} className="md:min-h-11" />
+    <CustomerNameLink
+      customerId={row.customer_id}
+      name={row.customer_name}
+      className="md:min-h-11"
+      // Two lines at most, so a long name never makes the table row taller than 90 px.
+      nameClassName={isMobile ? undefined : 'line-clamp-2 break-words'}
+    />
   ) : (
     '—'
   )
-  if (!phone) return name
+  if (isMobile) return name
+  // The minimum width keeps a long name readable when the table squeezes its columns.
+  if (!phone) return <div className="min-w-40">{name}</div>
   return (
     <div className="flex items-center gap-2">
-      <div className="min-w-0">
+      <div className="min-w-40">
         <div>{name}</div>
         <div className="flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
           {phone}
