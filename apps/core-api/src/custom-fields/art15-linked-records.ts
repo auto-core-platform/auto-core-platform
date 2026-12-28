@@ -464,6 +464,26 @@ function fetchLoanerBookings({ prisma, tenantId, customerId }: Scope) {
   });
 }
 
+function fetchTestDrives({ prisma, tenantId, customerId }: Scope) {
+  return prisma.vehicleTestDrive.findMany({
+    where: { tenant_id: tenantId, customer_id: customerId },
+    select: {
+      id: true,
+      starts_at: true,
+      ends_at: true,
+      plate: true,
+      mileage_out: true,
+      known_damages: true,
+      driver_name: true,
+      driver_company_name: true,
+      driver_address: true,
+      driver_phone: true,
+      licence_checked: true,
+    },
+    orderBy: { starts_at: 'asc' },
+  });
+}
+
 /** Orders of someone else that name this customer: the link only, not the other person's order texts. */
 function fetchLinkedOrders(
   { prisma, tenantId, siteIds }: Scope,
@@ -695,6 +715,7 @@ export async function fetchArt15LinkedRecords(
     vehicleOrders,
     estimates,
     loanerBookings,
+    testDrives,
     ordersBilledTo,
     ordersApprovedBy,
     salesOrdersBilledTo,
@@ -718,6 +739,7 @@ export async function fetchArt15LinkedRecords(
     fetchArt15VehicleOrders(scope),
     fetchEstimates(scope),
     fetchLoanerBookings(scope),
+    fetchTestDrives(scope),
     fetchLinkedOrders(scope, { bill_to_customer_id: scope.customerId }),
     fetchLinkedOrders(scope, { approver_customer_id: scope.customerId }),
     fetchBilledSalesOrders(scope),
@@ -753,6 +775,7 @@ export async function fetchArt15LinkedRecords(
     vehicle_orders: vehicleOrders,
     estimates,
     loaner_bookings: loanerBookings,
+    test_drives: testDrives,
     workshop_orders_billed_to: ordersBilledTo,
     workshop_orders_approved_by: ordersApprovedBy,
     sales_orders_billed_to: salesOrdersBilledTo,

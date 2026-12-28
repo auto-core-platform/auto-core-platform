@@ -30,8 +30,8 @@ async function mockJson(page: Page, path: string, body: unknown) {
   })
 }
 
-async function openVehicle(page: Page) {
-  await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
+async function openVehicle(page: Page, record: typeof vehicle = vehicle) {
+  await mockJson(page, `/api/vehicles/${vehicle.id}`, record)
   await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [], suggested_bill_to: null })
   await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [])
   await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)
@@ -84,6 +84,23 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
     expect(await controlsOutsideTheirCard(section.locator('xpath=ancestor::div[contains(@class,"rounded")][1]'))).toEqual([])
     expect(await controlsShorterThan44(section)).toEqual([])
     await expectNoPageScroll(page)
+  })
+
+  test('AUT-3644 WHEN "Fahrzeugdaten abrufen" is tapped at 375px THEN the confirmation dialog opens', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 844 })
+    await ensureDefaultScopeContextHandshake(page)
+    for (const path of ['/api/me/sites', '/api/saved-views', `/api/vehicles/${vehicle.id}/notices`, `/api/tyre-sets/by-vehicle/${vehicle.id}`, `/api/tyre-sets/by-customer/${vehicle.customer.id}`]) {
+      await mockJson(page, path, [])
+    }
+    await mockJson(page, '/api/vehicles/identity-lookup', { available: true, suggestion: null })
+    await openVehicle(page, { ...vehicle, vin: 'VF1AUT23100000009' })
+
+    await page.getByRole('button', { name: deVehicles.detail.fetchData }).click()
+
+    await expect(page.getByRole('alertdialog', { name: deVehicles.detail.fetchDataTitle })).toBeVisible()
+    await testInfo.attach('aut3644-vehicle-fetch-data-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 
   // AUT-1818: the sticker action uses the same verb wording in the vehicle detail, in its dialog and in Strg+K.
@@ -199,7 +216,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
   }
 
   // AUT-659 scenario 5: the vehicle stock detail (token and PageHeader migration) keeps the phone layout.
-  test('WHEN the vehicle stock detail opens at 375px THEN there is no horizontal scroll and targets are at least 44px', async ({ page }) => {
+  test('WHEN the vehicle stock detail opens at 375px THEN there is no horizontal scroll and targets are at least 44px', async ({ page }, testInfo) => {
     const stock = createMockVehicleStockRow({ id: 'stock-phone-1' })
     await mockJson(page, `/api/vehicle-stock/${stock.id}`, {
       ...stock,
@@ -214,6 +231,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       sales: [],
       workshop_orders: [],
     })
+    await mockJson(page, `/api/vehicle-stock/${stock.id}/test-drives`, { data: [] })
     await page.setViewportSize({ width: 375, height: 844 })
     await page.goto(`/vehicle-stock/${stock.id}`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
@@ -224,6 +242,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       expect(box.height, name).toBeGreaterThanOrEqual(44)
     }
     await expectNoPageScroll(page)
+    await testInfo.attach('vehicle-stock-detail-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   // AUT-1065: WHEN the vehicle work-order tab renders at 375px THEN every status badge shows its full label.

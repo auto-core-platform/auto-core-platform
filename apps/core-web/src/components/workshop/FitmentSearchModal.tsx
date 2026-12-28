@@ -57,6 +57,8 @@ export interface FitmentSearchModalProps {
   taskId: string
   oemConcernCode?: CatalogProviderOemConcern['code'] | null
   isIdentityStale: boolean
+  /** False for a VIN that is not 17 characters: no data provider can resolve it (AUT-3647). */
+  canResolveIdentity?: boolean
   onSearchSessionUpdate: (metadata: CatalogSourceMetadata) => void
   onRequestResolveIdentity: () => void
 }
@@ -83,6 +85,22 @@ function isPartsItem(
   return 'articleNumber' in item
 }
 
+/** Why the external search is blocked; the resolve action only where it can succeed. */
+function IdentityNotice({ canResolve, onRequestResolve }: { canResolve: boolean; onRequestResolve: () => void }) {
+  const { t } = useTranslation('workshop')
+  if (!canResolve) {
+    return <div className='border-b px-6 py-3 text-sm text-muted-foreground'>{t('vehicleIdentity.vinNot17')}</div>
+  }
+  return (
+    <div className='border-b bg-warning/10 px-6 py-3 text-sm text-warning'>
+      {t('catalog.fitmentModal.identityStale')}
+      <Button type='button' variant='link' className='h-auto px-2 text-warning' onClick={onRequestResolve}>
+        {t('catalog.fitmentModal.reResolve')}
+      </Button>
+    </div>
+  )
+}
+
 export function FitmentSearchModal({
   open,
   onOpenChange,
@@ -90,6 +108,7 @@ export function FitmentSearchModal({
   taskId,
   oemConcernCode,
   isIdentityStale,
+  canResolveIdentity = true,
   onSearchSessionUpdate,
   onRequestResolveIdentity,
 }: FitmentSearchModalProps) {
@@ -297,17 +316,7 @@ export function FitmentSearchModal({
           </DialogHeader>
 
           {(isIdentityStale || identityConflict) && (
-            <div className='border-b bg-warning/10 px-6 py-3 text-sm text-warning'>
-              {t('catalog.fitmentModal.identityStale')}
-              <Button
-                type='button'
-                variant='link'
-                className='h-auto px-2 text-warning'
-                onClick={onRequestResolveIdentity}
-              >
-                {t('catalog.fitmentModal.reResolve')}
-              </Button>
-            </div>
+            <IdentityNotice canResolve={canResolveIdentity} onRequestResolve={onRequestResolveIdentity} />
           )}
 
           <Tabs

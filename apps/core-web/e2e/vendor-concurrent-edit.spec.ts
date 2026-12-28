@@ -42,6 +42,7 @@ async function openSession(page: Page, server: Server) {
   })
   const route = (path: string, body: unknown) =>
     page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}${path}`), (r) => r.fulfill(json(body)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendors/duplicates'), (r) => r.fulfill(json([])))
   await route('/bank-history', [])
   await route('/articles', [])
   await route('/payables', { open_amount: '0.00', overdue_amount: '0.00', open_count: 0, overdue_count: 0 })

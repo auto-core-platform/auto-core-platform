@@ -159,6 +159,25 @@ describe('vehicle-propose (AUT-614)', () => {
   });
 
   describe('VIN validation and plate normalization', () => {
+    it('proposes a short VIN for a vehicle built before 1981 with a check hint (AUT-3647)', async () => {
+      const prisma = createMockPrisma();
+      const payload = await enrichVehicleCreateProposal(
+        { prisma: prisma as never, tenantId: TENANT_ID },
+        {
+          make: 'Porsche',
+          model: '911',
+          year: 1968,
+          vin: '8113456',
+          idempotency_key: 'k-oldtimer',
+        },
+      );
+
+      expect(payload.fields.vin).toBe('8113456');
+      expect(payload.warnings).toEqual([
+        'Short chassis number; verify it manually',
+      ]);
+    });
+
     it('rejects an invalid 17-char VIN format', async () => {
       const prisma = createMockPrisma();
       await expect(
@@ -396,6 +415,34 @@ describe('vehicle-propose (AUT-614)', () => {
           },
         ),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('judges a proposed VIN by the stored build year (AUT-3647)', async () => {
+      const prisma = createMockPrisma();
+      prisma.vehicle.findFirst.mockResolvedValue({
+        id: VEHICLE_ID,
+        tenant_id: TENANT_ID,
+        make: 'Porsche',
+        model: '911',
+        year: 1968,
+        vin: null,
+        plate: null,
+        plate_normalized: null,
+        customer_id: null,
+        mileage: null,
+        first_registration_date: null,
+      });
+
+      const payload = await enrichVehicleUpdateProposal(
+        { prisma: prisma as never, tenantId: TENANT_ID },
+        {
+          vehicle_id: VEHICLE_ID,
+          changes: { vin: '8113456' },
+          idempotency_key: 'k-short-update',
+        },
+      );
+
+      expect(payload.changes.vin).toBe('8113456');
     });
 
     it('flags mileage decrease as a warning in diff when reason is provided', async () => {

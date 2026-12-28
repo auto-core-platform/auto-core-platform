@@ -586,9 +586,10 @@ describe("PickerlDueList", () => {
     expect(
       await screen.findByText(deVehicles.pickerlDue.contactDialog.noConsentReason),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: deCommon.actions.save }));
     expect(
-      screen.getByRole("button", { name: deCommon.actions.save }),
-    ).toBeDisabled();
+      screen.getByText(deVehicles.pickerlDue.contactDialog.noConsentReasonRequired),
+    ).toBeInTheDocument();
   });
 
   // Regression guard (AUT-1111): explanatory subtitle under the page title violates Kompakte Texte.

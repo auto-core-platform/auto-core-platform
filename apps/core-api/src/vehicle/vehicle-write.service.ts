@@ -61,7 +61,7 @@ export class VehicleWriteService {
     const normalizedDto = normalizeVehicleRegulatoryFields(dto);
     assertVehicleRegulatoryFields(normalizedDto);
     assertVehicleYear(dto.year);
-    assertVehicleVin(dto.vin);
+    assertVehicleVin(dto.vin, dto.year);
 
     const makeBrandId = await this.persistence.findMakeBrandId(
       tenantId,
@@ -90,7 +90,7 @@ export class VehicleWriteService {
       dto.vin !== undefined &&
       normalizeVehicleVin(dto.vin) !== normalizeVehicleVin(existingVehicle.vin)
     ) {
-      assertVehicleVin(dto.vin);
+      assertVehicleVin(dto.vin, dto.year ?? existingVehicle.year);
     }
 
     const payload = buildVehicleUpdatePayload(existingVehicle, normalizedDto);

@@ -15,7 +15,14 @@ import {
   type GewaehrleistungDueCursorQuery,
 } from './gewaehrleistung-due-cursor.js';
 import { attachFollowUpState } from './gewaehrleistung-due-follow-up.js';
-import { resolveGewaehrleistungStandWhere } from './gewaehrleistung-due-stand.js';
+import {
+  resolveGewaehrleistungStandWhere,
+  resubmissionLaterWhere,
+} from './gewaehrleistung-due-stand.js';
+import {
+  fetchResubmissionOrderedPage,
+  type DuePageRequest,
+} from './gewaehrleistung-due-resubmission-page.js';
 import { GewaehrleistungDueContactService } from './gewaehrleistung-due-contact.service.js';
 import { resolveGewaehrleistungDueSiteIds } from './gewaehrleistung-due-sites.js';
 import { gewaehrleistungDueRowSelect } from './gewaehrleistung-due.select.js';
@@ -67,44 +74,59 @@ export class GewaehrleistungDueCursorListService {
           query.followUpStand,
           now,
         );
-        const page = await fetchKeysetListPage(
-          {
-            endpoint: GEWAEHRLEISTUNG_DUE_CURSOR_ENDPOINT,
-            tenantId,
-            siteId,
-            scopeContextDigest,
-            filterHashInput: gewaehrleistungDueFilterContext(query, siteIds),
-            sortField: field,
-            sortDirection: direction,
-            sortConfig: config,
-            cursor: query.cursor,
-            limit: resolveGewaehrleistungDueCursorLimit(query.limit),
-            baseWhere: buildGewaehrleistungDueCursorWhere(
-              tenantId,
-              siteIds,
-              query,
-              now,
-              standWhere,
-            ),
-          },
-          {
-            findMany: (where, orderBy, take) =>
-              tx.vehicleSale.findMany({
-                where: {
-                  AND: [
-                    where,
-                    { tenant_id: tenantId, site_id: { in: siteIds } },
-                  ],
-                },
-                select: gewaehrleistungDueRowSelect,
-                orderBy,
-                take,
-              }),
-            mapRow: (row) => row,
-            readSortValue: (row, prismaField) =>
-              row[prismaField as keyof typeof row],
-          },
+        const baseWhere = buildGewaehrleistungDueCursorWhere(
+          tenantId,
+          siteIds,
+          query,
+          now,
+          standWhere,
+          query.followUpStand,
         );
+        const fetchPage = ({ where, cursor, limit, segment }: DuePageRequest) =>
+          fetchKeysetListPage(
+            {
+              endpoint: GEWAEHRLEISTUNG_DUE_CURSOR_ENDPOINT,
+              tenantId,
+              siteId,
+              scopeContextDigest,
+              filterHashInput: {
+                ...gewaehrleistungDueFilterContext(query, siteIds),
+                ...(segment ? { segment } : {}),
+              },
+              sortField: field,
+              sortDirection: direction,
+              sortConfig: config,
+              cursor,
+              limit,
+              baseWhere: where,
+            },
+            {
+              findMany: (where, orderBy, take) =>
+                tx.vehicleSale.findMany({
+                  where: {
+                    AND: [
+                      where,
+                      { tenant_id: tenantId, site_id: { in: siteIds } },
+                    ],
+                  },
+                  select: gewaehrleistungDueRowSelect,
+                  orderBy,
+                  take,
+                }),
+              mapRow: (row) => row,
+              readSortValue: (row, prismaField) =>
+                row[prismaField as keyof typeof row],
+            },
+          );
+        const page = await fetchResubmissionOrderedPage(fetchPage, {
+          baseWhere,
+          laterWhere:
+            direction === 'asc'
+              ? resubmissionLaterWhere(tenantId, now)
+              : undefined,
+          cursor: query.cursor,
+          limit: resolveGewaehrleistungDueCursorLimit(query.limit),
+        });
         return {
           ...page,
           data: await attachFollowUpState(
@@ -152,6 +174,7 @@ export class GewaehrleistungDueCursorListService {
             query,
             now,
             standWhere,
+            query.followUpStand,
           ),
         );
       },
