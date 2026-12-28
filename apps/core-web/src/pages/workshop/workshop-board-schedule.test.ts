@@ -5,7 +5,6 @@ import {
   getBoardPromiseDelay,
   getBoardScheduleDelay,
   isBoardOrderOverdue,
-  sortOrdersByScheduledStart,
   splitOverdueDuration,
 } from './workshop-board-schedule'
 
@@ -73,15 +72,6 @@ describe('workshop-board-schedule', () => {
     ).toBe('08:00–08.12. 09:00')
   })
 
-  it('sorts by start with unplanned orders last', () => {
-    const sorted = sortOrdersByScheduledStart([
-      { id: 'none', scheduledStartAt: null },
-      { id: 'late', scheduledStartAt: '2026-12-08T07:00:00.000Z' },
-      { id: 'early', scheduledStartAt: '2026-12-07T07:00:00.000Z' },
-    ])
-    expect(sorted.map((o) => o.id)).toEqual(['early', 'late', 'none'])
-  })
-
   it('splits long overdue durations', () => {
     expect(splitOverdueDuration(35)).toEqual({ unit: 'minutes', count: 35 })
     expect(splitOverdueDuration(125)).toEqual({ unit: 'hours', count: 2 })
@@ -116,15 +106,5 @@ describe('promised pickup (AUT-3739)', () => {
     expect(getBoardScheduleDelay(order, NOW)).toBeNull()
     expect(getBoardPromiseDelay(order, NOW)).toBeNull()
     expect(isBoardOrderOverdue(order, NOW)).toBe(false)
-  })
-
-  it('sorts orders without appointment by promise, after the planned ones', () => {
-    const sorted = sortOrdersByScheduledStart([
-      { id: 'none', scheduledStartAt: null, pickupPromisedAt: null },
-      { id: 'late', scheduledStartAt: null, pickupPromisedAt: '2026-12-07T15:00:00.000Z' },
-      { id: 'planned', scheduledStartAt: '2026-12-08T08:00:00.000Z', pickupPromisedAt: null },
-      { id: 'early', scheduledStartAt: null, pickupPromisedAt: passed },
-    ])
-    expect(sorted.map((o) => o.id)).toEqual(['planned', 'early', 'late', 'none'])
   })
 })

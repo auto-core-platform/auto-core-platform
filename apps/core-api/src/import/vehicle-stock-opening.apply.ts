@@ -1,3 +1,4 @@
+import { ACTIVE_AGAIN } from '../vehicle/lifecycle/vehicle-active-again.js';
 import {
   AuditLogAction,
   ImportEntityType,
@@ -177,6 +178,7 @@ export async function applyOpeningRow(
       location_id: payload.location_id,
       inventory_role: payload.inventory_role,
       stock_status: VehicleStockStatus.IN_STOCK,
+      ...ACTIVE_AGAIN,
       stock_received_at: receivedAt,
       stock_cost_basis: price,
       tax_scheme: purchaseTaxScheme(payload.inventory_role, payload.tax_basis),

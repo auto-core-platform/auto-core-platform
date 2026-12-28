@@ -10,13 +10,17 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { VendorService } from './vendor.service.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { AuditService } from '../audit/audit.service.js';
 
 describe('VendorService', () => {
   let service: VendorService;
 
   const mockResolver = { resolve: jest.fn() };
 
+  const mockAudit = { recordTenantMutation: jest.fn() };
+
   const mockPrisma = {
+    $transaction: jest.fn(),
     vendorBankConfirmation: {
       findMany: jest.fn(),
     },
@@ -67,6 +71,7 @@ describe('VendorService', () => {
       providers: [
         VendorService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: AuditService, useValue: mockAudit },
         {
           provide: TenantContextService,
           useValue: {
@@ -90,6 +95,9 @@ describe('VendorService', () => {
 
     service = module.get<VendorService>(VendorService);
     jest.clearAllMocks();
+    mockPrisma.$transaction.mockImplementation(
+      (work: (tx: unknown) => unknown) => work(mockPrisma),
+    );
     mockPrisma.vendor.findMany.mockResolvedValue([]);
     mockResolver.resolve.mockResolvedValue({
       permissions: new Set(['vendor.bank.manage']),
@@ -338,44 +346,80 @@ describe('VendorService', () => {
       expect('bic' in data).toBe(false);
     });
 
-    it('returns masked bank changes from the tenant audit log', async () => {
+    it('returns masked bank changes from the tenant audit log with the actor name', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({ id: 'v-1' });
-      mockPrisma.auditLog.findMany.mockResolvedValue([
+      mockPrisma.auditLog.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            action: 'CREATE',
+            before: null,
+            after: { iban: 'AT61************3201' },
+            changed_fields: null,
+            actor_user_id: 'uid-1',
+            occurred_at: new Date('2026-01-01T10:00:00Z'),
+          },
+        ]);
+      mockPrisma.tenantMember.findMany.mockResolvedValueOnce([
         {
-          before: { iban: null },
-          after: { iban: 'AT611904300234573201' },
-          actor_user_id: 'uid-1',
-          occurred_at: new Date('2026-01-01T10:00:00Z'),
+          user: {
+            id: 'user-1',
+            firebaseUid: 'uid-1',
+            email: 'buchhaltung@example.test',
+            firstName: 'Berta',
+            lastName: 'Buch',
+            employees: [],
+          },
         },
       ]);
 
-      mockPrisma.tenantMember.findMany.mockResolvedValue([
-        { user: { firebaseUid: 'uid-1', email: 'buchhaltung@example.test' } },
-      ]);
+      const history = await service.getHistory('v-1');
 
-      const history = await service.getBankHistory('v-1');
-
-      expect(mockPrisma.auditLog.findMany.mock.calls[0][0].where).toMatchObject(
-        {
+      for (const call of mockPrisma.auditLog.findMany.mock.calls) {
+        expect(call[0].where).toMatchObject({
           tenant_id: 'tenant-1',
           entity_type: 'Vendor',
           entity_id: 'v-1',
-        },
-      );
+        });
+      }
       expect(history).toEqual([
         expect.objectContaining({
-          field: 'iban',
-          oldValue: null,
-          newValue: 'AT61************3201',
+          action: 'CREATE',
+          actorName: 'Berta Buch',
           actorEmail: 'buchhaltung@example.test',
+          changes: [
+            expect.objectContaining({
+              field: 'iban',
+              newValue: 'AT61************3201',
+            }),
+          ],
         }),
       ]);
+    });
+
+    it('writes the creation to the audit log in the same transaction', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({
+        id: 'v-1',
+        name: 'Neu',
+        iban: null,
+      });
+
+      await service.create({ name: 'Neu' });
+
+      expect(mockAudit.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityType: 'Vendor',
+          entityId: 'v-1',
+          action: 'CREATE',
+        }),
+        mockPrisma,
+      );
     });
 
     it('answers 404 for the history of an unknown vendor', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue(null);
 
-      await expect(service.getBankHistory('nope')).rejects.toBeInstanceOf(
+      await expect(service.getHistory('nope')).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });
@@ -1102,6 +1146,19 @@ describe('VendorService', () => {
       expect(arg.data.phone).toBe('+43 1 234567');
       expect(arg.data.contacts).toEqual([
         { name: 'Huber', role: 'Außendienst', phone: null, email: 'h@b.at' },
+      ]);
+    });
+
+    it('stores a contact with only a role with an empty name (AUT-3713)', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({
+        ...base,
+        contacts: [{ role: ' Bestellannahme ', phone: '+43 1 555' }],
+      });
+
+      expect(mockPrisma.vendor.create.mock.calls[0][0].data.contacts).toEqual([
+        { name: '', role: 'Bestellannahme', phone: '+43 1 555', email: null },
       ]);
     });
 

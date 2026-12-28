@@ -73,7 +73,7 @@ export function DataImportSettingsTab() {
               onRetrySources={model.retrySources}
               selectedVendorId={model.wizard.selectedVendorId}
               onVendorChange={model.handleVendorChange}
-              vendors={model.vendors}
+              vendorName={model.selectedVendor?.name}
               templateFields={model.template?.fields}
               onDownloadTemplate={() => void model.downloads.downloadTemplate()}
               onContinue={() => model.wizard.setStep(2)}
@@ -104,10 +104,7 @@ export function DataImportSettingsTab() {
               previewRows={model.wizard.previewRows}
               skippedColumns={model.wizard.skippedColumns}
               options={model.wizard.options}
-              supplierBrands={
-                model.vendors.find((vendor) => vendor.id === model.wizard.selectedVendorId)
-                  ?.supportedBrands
-              }
+              supplierBrands={model.selectedVendor?.supportedBrands}
               missingRequired={model.wizard.missingRequired}
               profiles={model.profiles.profiles}
               profileName={model.profiles.profileName}

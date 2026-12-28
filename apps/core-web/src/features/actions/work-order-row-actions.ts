@@ -110,6 +110,8 @@ export type WorkshopOrderRowActionContext = {
     orderId: string,
     mechanicId: string | null,
     currentMechanicId: string | null,
+    /** The order's appointment decides whether an absent mechanic is still a problem. */
+    order?: Pick<WorkshopOrderListRow, 'scheduledStartAt'>,
   ) => void | Promise<void>
   updateTaskStatus?: (
     orderId: string,
@@ -339,7 +341,7 @@ function buildAssignMechanicChildren(
       isEnabled: (record: WorkshopOrderListRow) =>
         isWorkshopTechAssignableStatus(record.status) && record.mechanicId !== mechanic.id,
       run: async (record: WorkshopOrderListRow, ctx: WorkshopOrderRowActionContext) => {
-        await ctx.assignMechanic?.(record.id, mechanic.id, record.mechanicId ?? null)
+        await ctx.assignMechanic?.(record.id, mechanic.id, record.mechanicId ?? null, record)
       },
     })),
   ]

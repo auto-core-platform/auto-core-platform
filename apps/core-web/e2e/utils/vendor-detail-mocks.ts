@@ -9,10 +9,17 @@ type VendorRow = { id: string; is_active?: boolean } & Record<string, unknown>
 type VendorDetailApiOptions = {
   /** `refuse`: DELETE answers VENDOR_HAS_LINKED_RECORDS (400); `remove`: DELETE drops the row. */
   deleteMode: 'refuse' | 'remove'
-  /** Hides inactive vendors from the list unless `includeInactive=true`. */
+  /** Hides inactive vendors from the list unless `includeInactive=true`; `onlyInactive=true` lists only them. Both apply a name `search`. */
   hideInactive?: boolean
   /** Sent as `linked_records_count` on the vendor detail. */
   linkedRecordsCount?: number
+}
+
+function filterVendors(rows: VendorRow[], params: URLSearchParams) {
+  const search = params.get('search')?.toLowerCase() ?? ''
+  const found = rows.filter((row) => String(row.name).toLowerCase().includes(search))
+  if (params.get('onlyInactive') === 'true') return found.filter((row) => !row.is_active)
+  return params.get('includeInactive') === 'true' ? found : found.filter((row) => row.is_active)
 }
 
 /** Stateful vendor list + detail API (detail sub-resources empty); PUT flips `is_active`. */
@@ -23,9 +30,7 @@ export async function mockVendorDetailApi(page: Page, rows: VendorRow[], options
   await mockCursorList(page, {
     path: '/api/vendors',
     rows,
-    filterRows: options.hideInactive
-      ? (all, params) => (params.get('includeInactive') === 'true' ? all : all.filter((row) => row.is_active))
-      : undefined,
+    filterRows: options.hideInactive ? filterVendors : undefined,
   })
   await page.route(/\/api\/vendors\/vendor-[a-z]+$/, async (route) => {
     const id = route.request().url().split('/').pop()

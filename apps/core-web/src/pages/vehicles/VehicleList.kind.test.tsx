@@ -82,6 +82,15 @@ afterEach(async () => {
 
 // Scenario flows (default, switch, URL restore, empty) live in e2e/vehicles-kind-filter.spec.ts; this file keeps role and error cases.
 describe('VehicleList kind filter (AUT-1758)', () => {
+  it('asks the API for retired vehicles under the decommissioned filter (AUT-3642)', async () => {
+    renderList('/vehicles?kind=decommissioned')
+
+    await screen.findByRole('radio', { name: kinds.decommissioned })
+    await vi.waitFor(() => expect(requests.some((url) => url.includes('vehicleKind=decommissioned'))).toBe(true))
+    expect(screen.getByRole('radio', { name: kinds.decommissioned })).toHaveAttribute('aria-checked', 'true')
+    expect(parseVehicleKind('decommissioned')).toBe('decommissioned')
+  })
+
   it('shows the stock badge without a link when the user may not open vehicle stock', async () => {
     access.role = 'TECH'
     renderList('/vehicles?kind=all')

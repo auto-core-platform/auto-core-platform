@@ -367,7 +367,6 @@
   "vehicle/listing/dto/vehicle-listing.dto.ts#PatchVehicleListingDto.expected_revision:number-max",
   "vehicle/listing/dto/vehicle-listing.dto.ts#PatchVehicleListingDto.title:name-not-empty",
   "vendor/dto/create-vendor.dto.ts#CreateVendorDto.brandIds:number-max",
-  "vendor/dto/create-vendor.dto.ts#VendorContactDto.name:name-not-empty",
   "vendor/dto/update-vendor.dto.ts#UpdateVendorDto.brandIds:number-max",
   "voice-translation/dto/voice-translation-settings.dto.ts#UpdateVoiceTranslationSettingsDto.googleServiceAccountJson:string-max-length",
   "workshop/dto/add-workshop-task-line-from-catalog.dto.ts#AddWorkshopTaskLineFromCatalogDto.hitToken:string-max-length",

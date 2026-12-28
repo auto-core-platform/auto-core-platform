@@ -142,6 +142,7 @@ describe('VehicleNoticeService', () => {
         tenant_id: tenantId,
         status: VehicleNoticeStatus.OPEN,
         type: { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
+        vehicle: { decommissioned_at: null },
       });
       expect(args.where).toEqual({
         tenant_id: tenantId,
@@ -149,9 +150,14 @@ describe('VehicleNoticeService', () => {
         type: { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
         external_ref: { contains: 'camp', mode: 'insensitive' },
         vehicle: {
-          OR: [
-            { make_brand_id: { in: [] } },
-            { make_brand_id: null, make: { in: ['Skoda', 'Škoda'] } },
+          AND: [
+            { decommissioned_at: null },
+            {
+              OR: [
+                { make_brand_id: { in: [] } },
+                { make_brand_id: null, make: { in: ['Skoda', 'Škoda'] } },
+              ],
+            },
           ],
         },
       });
@@ -210,9 +216,14 @@ describe('VehicleNoticeService', () => {
       expect(
         prisma.vehicleNotice.findMany.mock.calls[1][0].where.vehicle,
       ).toEqual({
-        OR: [
-          { make_brand_id: { in: [7] } },
-          { make_brand_id: null, make: { in: [] } },
+        AND: [
+          { decommissioned_at: null },
+          {
+            OR: [
+              { make_brand_id: { in: [7] } },
+              { make_brand_id: null, make: { in: [] } },
+            ],
+          },
         ],
       });
     });
@@ -253,6 +264,7 @@ describe('VehicleNoticeService', () => {
       const where = prisma.vehicleNotice.findMany.mock.calls[1][0].where;
       expect(where.tenant_id).toBe(tenantId);
       expect(where.vehicle.AND).toEqual([
+        { decommissioned_at: null },
         {
           OR: [
             { make_brand_id: { in: [] } },
@@ -277,7 +289,9 @@ describe('VehicleNoticeService', () => {
 
         const args = prisma.vehicleNotice.findMany.mock.calls[0][0];
         expect(args.where.tenant_id).toBe(tenantId);
-        expect(args.where.vehicle).toEqual({ inventory_role: role });
+        expect(args.where.vehicle).toEqual({
+          AND: [{ decommissioned_at: null }, { inventory_role: role }],
+        });
         expect(args.include.vehicle.select).toMatchObject({
           inventory_role: true,
           customer_id: true,
@@ -297,7 +311,7 @@ describe('VehicleNoticeService', () => {
       await service.listOpen({ search });
 
       const where = prisma.vehicleNotice.findMany.mock.calls[0][0].where;
-      expect(where.vehicle.OR).toContainEqual(branch);
+      expect(where.vehicle.AND[1].OR).toContainEqual(branch);
     });
 
     it.each([
@@ -318,7 +332,7 @@ describe('VehicleNoticeService', () => {
           contains: word,
           mode: 'insensitive',
         });
-        expect(where.vehicle.OR).toContainEqual({
+        expect(where.vehicle.AND[1].OR).toContainEqual({
           customer: {
             AND: words.map((word) => ({
               OR: [
@@ -444,6 +458,10 @@ describe('VehicleNoticeService', () => {
         ...base,
         external_ref: 'UIA-30X1',
         ...expected,
+        // Unresolved cases leave retired vehicles out, the history keeps them (AUT-3642).
+        ...(state === 'DONE' || state === 'DISMISSED'
+          ? {}
+          : { vehicle: { decommissioned_at: null } }),
       });
       expect(prisma.vehicleNotice.count.mock.calls[0][0].where).toEqual(
         args.where,
@@ -504,9 +522,14 @@ describe('VehicleNoticeService', () => {
         expect(call[0].where).toMatchObject({
           tenant_id: tenantId,
           vehicle: {
-            OR: [
-              { make_brand_id: { in: [] } },
-              { make_brand_id: null, make: { in: [] } },
+            AND: [
+              { decommissioned_at: null },
+              {
+                OR: [
+                  { make_brand_id: { in: [] } },
+                  { make_brand_id: null, make: { in: [] } },
+                ],
+              },
             ],
           },
         });
