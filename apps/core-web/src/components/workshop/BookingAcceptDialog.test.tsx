@@ -25,6 +25,7 @@ function acceptAs(customerName: string, toggle = false) {
       pending={false}
       ownerConflict={null}
       onUseVehicle={vi.fn()}
+      onEdited={vi.fn()}
       onCancel={vi.fn()}
       onConfirm={onConfirm}
     />,

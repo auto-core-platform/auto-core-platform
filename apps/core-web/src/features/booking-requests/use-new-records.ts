@@ -12,7 +12,7 @@ import {
 } from './new-record-fields'
 
 /** Edit state of the values a new customer and vehicle are created with (AUT-3807). */
-export function useNewRecords(request: BookingRequestItem, selection: AcceptSelection) {
+export function useNewRecords(request: BookingRequestItem, selection: AcceptSelection, onEdited: () => void) {
   const [edits, setEdits] = useState<NewRecordEdits>({})
   const requested = requestedValues(request)
   const values = { ...requested, ...edits }
@@ -23,7 +23,10 @@ export function useNewRecords(request: BookingRequestItem, selection: AcceptSele
   }
   return {
     values,
-    onEdit: (field: keyof NewRecordValues, value: string) => setEdits((prev) => ({ ...prev, [field]: value })),
+    onEdit: (field: keyof NewRecordValues, value: string) => {
+      onEdited()
+      setEdits((prev) => ({ ...prev, [field]: value }))
+    },
     issue:
       (create.customer ? customerIssue(values, edits, create.company) : null) ??
       (create.vehicle ? vehicleIssue(edits) : null),

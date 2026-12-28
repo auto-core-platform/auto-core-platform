@@ -185,12 +185,14 @@ function SelectionForm({
   slotProps,
   onCancel,
   onConfirm,
+  onEdited,
 }: {
   match: BookingRequestMatch
   pending: boolean
   slotProps: SlotProps
   onCancel: () => void
   onConfirm: (payload: AcceptBookingRequestPayload) => void
+  onEdited: () => void
 }) {
   const { t } = useTranslation('workshop')
   const [selection, setSelection] = useState<AcceptSelection>(() => initialSelection(match, slotProps.request))
@@ -204,7 +206,7 @@ function SelectionForm({
   const access = useAccess()
   const phone = slotProps.request.phone
   const phoneSaveOffered = can(access, 'customer.update') && offersPhoneSave(phone, match, selection)
-  const records = useNewRecords(slotProps.request, selection)
+  const records = useNewRecords(slotProps.request, selection, onEdited)
   const formRef = useInitialFocus<HTMLDivElement>()
   const section = {
     match,
@@ -213,8 +215,10 @@ function SelectionForm({
     records,
     requester: slotProps.request,
     // A tick belongs to the customer it was made for.
-    onChange: (patch: Partial<AcceptSelection>) =>
-      setSelection((prev) => ({ ...prev, ...(patch.customer ? { savePhone: false } : {}), ...patch })),
+    onChange: (patch: Partial<AcceptSelection>) => {
+      onEdited()
+      setSelection((prev) => ({ ...prev, ...(patch.customer ? { savePhone: false } : {}), ...patch }))
+    },
   }
   const incomplete = isSelectionComplete(selection) ? null : t('bookingRequests.selectionMissing')
   return (
@@ -270,15 +274,17 @@ function MatchLoader({
   pending,
   onCancel,
   onConfirm,
+  onEdited,
 }: {
   slotProps: SlotProps
   pending: boolean
   onCancel: () => void
   onConfirm: (payload: AcceptBookingRequestPayload) => void
+  onEdited: () => void
 }) {
   const { t } = useTranslation('workshop')
   const match = useBookingRequestMatch(slotProps.request.id)
-  if (match.data) return <SelectionForm key={customerHitsKey(match.data)} match={match.data} pending={pending} slotProps={slotProps} onCancel={onCancel} onConfirm={onConfirm} />
+  if (match.data) return <SelectionForm key={customerHitsKey(match.data)} match={match.data} pending={pending} slotProps={slotProps} onCancel={onCancel} onConfirm={onConfirm} onEdited={onEdited} />
   if (match.isError) return <MatchError onCancel={onCancel} onRetry={() => void match.refetch()} />
   return <Skeleton className="h-32 w-full" aria-label={t('bookingRequests.matchLoading')} />
 }
@@ -329,6 +335,7 @@ export function BookingAcceptDialog({
   pending,
   ownerConflict,
   onUseVehicle,
+  onEdited,
   onCancel,
   onConfirm,
 }: {
@@ -342,6 +349,8 @@ export function BookingAcceptDialog({
   pending: boolean
   ownerConflict: OwnerConflictVehicle | null
   onUseVehicle: () => void
+  /** AUT-3807: a value or choice changed, so a stored retry no longer matches the screen. */
+  onEdited: () => void
   onCancel: () => void
   onConfirm: (payload: AcceptBookingRequestPayload) => void
 }) {
@@ -363,7 +372,7 @@ export function BookingAcceptDialog({
         {/* Keyed by request: the selection never carries over from another request. */}
         {attachTo ? <AttachForm order={attachTo} wishSlotStartAt={target?.slotStartAt ?? ''} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
         {ownerConflict ? <OwnerConflictNotice vehicle={ownerConflict} pending={pending} onUse={onUseVehicle} /> : null}
-        {target && !attachTo ? <MatchLoader key={target.id} slotProps={{ request: target, reschedule, slot, onSlot }} pending={pending} onCancel={onCancel} onConfirm={onConfirm} /> : null}
+        {target && !attachTo ? <MatchLoader key={target.id} slotProps={{ request: target, reschedule, slot, onSlot }} pending={pending} onCancel={onCancel} onConfirm={onConfirm} onEdited={onEdited} /> : null}
       </DialogContent>
     </Dialog>
   )

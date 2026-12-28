@@ -486,6 +486,56 @@ describe('BookingRequestsPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  it('AUT-2330/AUT-3807: an edit after the owner conflict drops the stored retry, so the corrected values are sent', async () => {
+    const mismatch = {
+      response: {
+        status: 409,
+        data: {
+          code: 'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH',
+          vehicle: { id: 'v-9', plate: 'G 1 XY', label: 'VW Golf', ownerName: 'Max Mustermann' },
+        },
+      },
+    }
+    mockMatch(newMatch)
+    mockList({ data: [{ ...request, customerName: 'Erika Mustr' }] })
+    const { accept } = mockMutations(
+      vi.fn().mockRejectedValueOnce(mismatch).mockRejectedValueOnce(mismatch).mockResolvedValue({ orderId: 'order-1', orderNumber: 'WO-2026-0010' }),
+    )
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.plate), { target: { value: 'G 1 XY' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    await screen.findByTestId('booking-request-owner-conflict')
+
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.lastName), { target: { value: 'Muster' } })
+    expect(screen.queryByTestId('booking-request-owner-conflict')).toBeNull()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    const notice = await screen.findByTestId('booking-request-owner-conflict')
+    fireEvent.click(within(notice).getByRole('button', { name: copy.useVehicle }))
+    await waitFor(() =>
+      expect(accept).toHaveBeenLastCalledWith({
+        id: 'req-1',
+        data: { newCustomer: { lastName: 'Muster' }, newVehicle: { plate: 'G 1 XY' }, vehicleId: 'v-9' },
+      }),
+    )
+  })
+
+  it('AUT-3807: a new choice after the owner conflict also drops the stored retry', async () => {
+    const mismatch = { response: { status: 409, data: { code: 'ONLINE_BOOKING_VEHICLE_OWNER_MISMATCH', vehicle: { id: 'v-9', plate: 'W 123 AB' } } } }
+    mockMatch(newMatch)
+    mockList({ data: [request] })
+    mockMutations(vi.fn().mockRejectedValue(mismatch))
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    await screen.findByTestId('booking-request-owner-conflict')
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: copy.newCustomerCompany }))
+    expect(screen.queryByTestId('booking-request-owner-conflict')).toBeNull()
+  })
+
   it('shows a retry when the match preview fails and blocks accepting', () => {
     mockMatch('error')
     mockList({ data: [request] })

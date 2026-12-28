@@ -120,6 +120,8 @@ export function useAcceptFlow() {
     pending: accept.isPending,
     ownerConflict: ownerConflict?.vehicle ?? null,
     useConflictVehicle,
+    // AUT-3807: the conflict holds the payload of the failed accept; after an edit only "accept" may send.
+    clearOwnerConflict: () => setOwnerConflict(null),
     setSlot,
     openAccept: (id: string) => open(id),
     openSeparate: (id: string) => open(id, { separate: true }),
