@@ -421,7 +421,8 @@ function computeInvoiceRounding(
   netForLine: (id: string) => Prisma.Decimal | undefined,
 ): Prisma.Decimal {
   const deductions = lines.filter((line) => line.discountExempt);
-  if (deductions.length === 0) {
+  // Without the gross a deduction asked for there is nothing to settle against.
+  if (!deductions.length || deductions.some((line) => !line.grossUnitPrice)) {
     return computeGrossPriceRounding(lines, netForLine);
   }
   const billed = lines.filter((line) => !line.discountExempt);
@@ -437,8 +438,7 @@ function computeInvoiceRounding(
       })),
     ).reduce((sum, bucket) => sum.add(bucket.gross), new Prisma.Decimal(0));
   const asked = deductions.reduce(
-    (sum, line) =>
-      sum.sub(line.quantity.mul(line.grossUnitPrice ?? line.unitPrice)),
+    (sum, line) => sum.sub(line.quantity.mul(line.grossUnitPrice!)),
     new Prisma.Decimal(0),
   );
   return grossOf(billed)
