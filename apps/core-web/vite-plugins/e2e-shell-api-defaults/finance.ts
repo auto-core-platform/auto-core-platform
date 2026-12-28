@@ -27,7 +27,11 @@ export const financeDefaults: Readonly<Record<string, unknown>> = {
   },
 
   // AUT-3911: the intake dialog, opened from many pages, asks whether invoicing is split: it is not.
-  '/api/finance/settings': { split_invoicing_enabled: false },
+  // Whole record: the finance settings page reads this default too and breaks on a partial one.
+  '/api/finance/settings': {
+    id: 1, fiscal_year_start_month: 1, legal_entity_id: null, lock_date: null,
+    invoice_prefix: 'INV-', next_invoice_number: 1000, split_invoicing_enabled: false,
+  },
 
   // AUT-2925: an open invoice offers the customer's credit without an invoice; there is none.
   '/api/invoices/:id/customer-advances': { items: [] },
