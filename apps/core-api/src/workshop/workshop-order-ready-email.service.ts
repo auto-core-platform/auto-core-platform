@@ -25,6 +25,7 @@ import type { ContactPermissionReason } from '../customer-consent/customer-conse
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { computeSellerReadiness } from '../site/legal-entity-readiness.js';
+import { boardPickupWhere } from './workshop-board-pickup.helpers.js';
 import { appendWorkshopOrderReadyDomainEvent } from './workshop-domain-event.helpers.js';
 import {
   assertBackOfficeRole,
@@ -216,7 +217,18 @@ export class WorkshopOrderReadyEmailService {
         if (!order) {
           throw new NotFoundException('Workshop order not found');
         }
-        if (order.status !== WorkshopOrderStatus.COMPLETED) {
+        // An invoiced car that still waits for pickup is as ready as a completed one (AUT-3756).
+        if (
+          order.status !== WorkshopOrderStatus.COMPLETED &&
+          (await tx.workshopOrder.count({
+            where: {
+              id: orderId,
+              tenant_id: scope.tenantId,
+              site_id: scope.siteId,
+              ...boardPickupWhere(),
+            },
+          })) === 0
+        ) {
           throw new ConflictException({
             code: 'WORKSHOP_ORDER_NOT_COMPLETED',
             message:
