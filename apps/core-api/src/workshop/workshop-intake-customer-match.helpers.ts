@@ -1,9 +1,14 @@
 import type { Prisma } from '@prisma/client';
-import { buildPhoneCandidateWhere } from '../customer/customer-duplicate-check.where.js';
+import {
+  buildPhoneCandidateWhere,
+  buildVatIdCandidateWhere,
+} from '../customer/customer-duplicate-check.where.js';
 import {
   buildNameVariants,
+  foldMatchName,
   isSameCustomerName,
   normalizeMatchPhone,
+  normalizeMatchVatId,
 } from '../customer/customer-match.util.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
@@ -46,6 +51,9 @@ export function intakeCustomerName(customer: {
 }
 
 interface MatchProbe {
+  customerType?: string;
+  companyName?: string;
+  vatId?: string;
   firstName?: string;
   lastName?: string;
   phone?: string;
@@ -104,15 +112,67 @@ async function findNameMatch(
   );
 }
 
+async function findVatIdMatch(
+  prisma: PrismaService | Prisma.TransactionClient,
+  tenantId: string,
+  vatId: string | undefined,
+): Promise<IntakeCustomerMatch | null> {
+  const where = buildVatIdCandidateWhere(tenantId, vatId);
+  if (!where) {
+    return null;
+  }
+  const rows = await prisma.customer.findMany({
+    where,
+    take: PROBE_LIMIT,
+    orderBy: { createdAt: 'asc' },
+    select: { ...MATCH_SELECT, vat_id: true },
+  });
+  const normalized = normalizeMatchVatId(vatId);
+  return (
+    rows.find((row) => normalizeMatchVatId(row.vat_id) === normalized) ?? null
+  );
+}
+
+async function findCompanyNameMatch(
+  prisma: PrismaService | Prisma.TransactionClient,
+  tenantId: string,
+  companyName: string | undefined,
+): Promise<IntakeCustomerMatch | null> {
+  const variants = buildNameVariants(companyName);
+  if (variants.length === 0) {
+    return null;
+  }
+  const rows = await prisma.customer.findMany({
+    where: {
+      tenant_id: tenantId,
+      type: 'COMPANY',
+      company_name: { in: variants, mode: 'insensitive' },
+    },
+    take: PROBE_LIMIT,
+    orderBy: { createdAt: 'asc' },
+    select: MATCH_SELECT,
+  });
+  const folded = foldMatchName(companyName);
+  return rows.find((row) => foldMatchName(row.company_name) === folded) ?? null;
+}
+
 /**
  * The tenant customer a quick registration may already exist as (AUT-1945):
  * the same phone number in any spelling (+43 664… / 0664…) wins, then the same name.
+ * A company (AUT-3925) is matched by UID, then company name, then phone; its contact person does not identify it.
  */
 export async function findIntakeCustomerMatch(
   prisma: PrismaService | Prisma.TransactionClient,
   tenantId: string,
   probe: MatchProbe,
 ): Promise<IntakeCustomerMatch | null> {
+  if (probe.customerType === 'COMPANY') {
+    return (
+      (await findVatIdMatch(prisma, tenantId, probe.vatId)) ??
+      (await findCompanyNameMatch(prisma, tenantId, probe.companyName)) ??
+      (await findPhoneMatch(prisma, tenantId, probe.phone))
+    );
+  }
   return (
     (await findPhoneMatch(prisma, tenantId, probe.phone)) ??
     (await findNameMatch(prisma, tenantId, probe))

@@ -26318,6 +26318,12 @@ export interface components {
             year?: number;
             customerId?: string;
             createNewCustomer?: boolean;
+            /** @enum {string} */
+            customerType?: "PRIVATE" | "COMPANY";
+            /** @description Required for a new company customer */
+            companyName?: string;
+            vatId?: string;
+            /** @description Required for a private customer; a company’s contact person */
             firstName?: string;
             lastName?: string;
             addressStreet?: string;

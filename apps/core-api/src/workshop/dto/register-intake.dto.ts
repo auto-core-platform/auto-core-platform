@@ -5,6 +5,7 @@ import {
   ValidateIf,
   IsEmail,
   IsBoolean,
+  IsIn,
   MaxLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
@@ -23,8 +24,11 @@ export const REGISTER_INTAKE_ERROR_CODES = {
 
 const TEXT_MAX_LENGTH = 200;
 
+export const INTAKE_CUSTOMER_TYPES = ['PRIVATE', 'COMPANY'] as const;
+
 type RegisterIntakeContext = {
   customerId?: string;
+  customerType?: string;
   vin?: unknown;
   plate?: unknown;
 };
@@ -36,6 +40,12 @@ const isBlank = (value: unknown): boolean =>
 // A present non-string (e.g. a number) must still reach @IsString.
 const isPresent = (value: unknown): boolean =>
   value !== undefined && value !== null && value !== '';
+const isNewPrivate = (o: RegisterIntakeContext) =>
+  !o.customerId && o.customerType !== 'COMPANY';
+const isNewCompany = (o: RegisterIntakeContext) =>
+  !o.customerId && o.customerType === 'COMPANY';
+const optionalText = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() || undefined : value;
 const vinNeedsCheck = (o: RegisterIntakeContext) =>
   isPresent(o.vin) || isBlank(o.plate);
 const plateNeedsCheck = (o: RegisterIntakeContext) =>
@@ -78,13 +88,47 @@ export class RegisterIntakeDto {
   @IsOptional()
   createNewCustomer?: boolean;
 
-  @ApiPropertyOptional()
-  @ValidateIf((o: RegisterIntakeContext) => !o.customerId)
+  /** AUT-3925: a new customer is a private person unless this says company. */
+  @ApiPropertyOptional({ enum: INTAKE_CUSTOMER_TYPES })
+  @IsOptional()
+  @IsIn(INTAKE_CUSTOMER_TYPES)
+  customerType?: (typeof INTAKE_CUSTOMER_TYPES)[number];
+
+  @ApiPropertyOptional({ description: 'Required for a new company customer' })
+  @ValidateIf(isNewCompany)
+  @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
+  companyName?: string;
+
+  @ApiPropertyOptional({ maxLength: 32 })
+  @Transform(optionalText)
+  @IsString()
+  @MaxLength(32)
+  @IsOptional()
+  vatId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Required for a private customer; a company’s contact person',
+  })
+  @Transform(
+    ({ value, obj }: { value: unknown; obj: RegisterIntakeContext }) =>
+      obj.customerType === 'COMPANY' ? optionalText({ value }) : value,
+  )
+  @ValidateIf(
+    (o: RegisterIntakeContext & { firstName?: unknown }) =>
+      isNewPrivate(o) || (isNewCompany(o) && o.firstName !== undefined),
+  )
   @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   firstName?: string;
 
   @ApiPropertyOptional()
-  @ValidateIf((o: RegisterIntakeContext) => !o.customerId)
+  @Transform(
+    ({ value, obj }: { value: unknown; obj: RegisterIntakeContext }) =>
+      obj.customerType === 'COMPANY' ? optionalText({ value }) : value,
+  )
+  @ValidateIf(
+    (o: RegisterIntakeContext & { lastName?: unknown }) =>
+      isNewPrivate(o) || (isNewCompany(o) && o.lastName !== undefined),
+  )
   @TrimmedNonEmptyString(TEXT_MAX_LENGTH, REGISTER_INTAKE_ERROR_CODES)
   lastName?: string;
 

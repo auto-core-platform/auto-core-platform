@@ -1,7 +1,4 @@
 import { assertNotWalkInCustomer } from '../customer/walk-in-customer.js';
-import { assertCustomerNamePresent } from '../customer/customer-name.validation.js';
-import { customerCountry } from '../customer/customer-company-country.js';
-import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { DEALER_INVENTORY_ROLES } from '../site/site.constants.js';
 import { resolveVehicleMakeBrandId } from '../vehicle/vehicle-make-brand.js';
 import { UNKNOWN_VEHICLE_YEAR } from '../vehicle/vehicle-incomplete.util.js';
@@ -29,6 +26,7 @@ import {
   findIntakeCustomerMatch,
   intakeCustomerName,
 } from './workshop-intake-customer-match.helpers.js';
+import { createIntakeCustomer } from './workshop-intake-customer-create.helpers.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import { lockRegisterIntake } from './workshop-register-lock.js';
 import {
@@ -259,6 +257,13 @@ function isSameCustomerName(
   customer: EmailMatchCandidate,
   dto: RegisterIntakeDto,
 ): boolean {
+  // AUT-3925: a company is only itself; the driver's own private record with this email is not it.
+  if (dto.customerType === 'COMPANY') {
+    return (
+      customer.type === 'COMPANY' &&
+      sameText(customer.company_name, dto.companyName)
+    );
+  }
   return (
     sameText(customer.first_name, dto.firstName) &&
     sameText(customer.last_name, dto.lastName)
@@ -329,8 +334,6 @@ export async function computeCustomerId(
   if (emailOwnerId) {
     return emailOwnerId;
   }
-  const email = dto.email;
-
   if (!dto.createNewCustomer) {
     const match = await findIntakeCustomerMatch(prisma, tenantId, dto);
     if (match) {
@@ -338,32 +341,7 @@ export async function computeCustomerId(
     }
   }
 
-  const firstName = (dto.firstName ?? '').trim();
-  const lastName = (dto.lastName ?? '').trim();
-  assertCustomerNamePresent({
-    type: 'PRIVATE',
-    first_name: firstName,
-    last_name: lastName,
-  });
-  const customer = await prisma.customer.create({
-    data: withPhoneDigits({
-      tenant_id: tenantId,
-      first_name: firstName,
-      last_name: lastName,
-      email,
-      phone: dto.phone,
-      type: 'PRIVATE',
-      address_street: (dto.addressStreet ?? '').trim(),
-      address_zip: (dto.addressZip ?? '').trim(),
-      address_city: (dto.addressCity ?? '').trim(),
-      address_country: await customerCountry(
-        prisma,
-        tenantId,
-        dto.addressCountry,
-      ),
-    }),
-  });
-  return customer.id;
+  return createIntakeCustomer(prisma, tenantId, dto);
 }
 
 /** Same owner and same (or no) plate: nothing would change, so there is nothing to confirm. */
