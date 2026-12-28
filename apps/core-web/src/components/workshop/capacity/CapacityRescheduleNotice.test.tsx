@@ -102,6 +102,22 @@ describe('Capacity move and "Kunde informieren" (AUT-3844)', () => {
     expect(screen.getByTestId('planner-reschedule-notice-EMAIL')).toBeVisible()
   })
 
+  it('WHEN "Ich rufe an" is chosen THEN the notice is recorded and the capacity week is loaded again', async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
+    mockApi()
+    await moveToOtherDay()
+    invalidate.mockClear()
+
+    fireEvent.click(screen.getByTestId('planner-reschedule-notice-PHONE'))
+
+    await waitFor(() => expect(screen.queryByTestId('planner-reschedule-notice-dialog')).not.toBeInTheDocument())
+    const posted = vi.mocked(fetchWithAuth).mock.calls.find(([, init]) => init?.method === 'POST')!
+    expect(posted[0]).toBe('/api/workshop/orders/order-1/reschedule-notice')
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['workshop', 'capacity'] })
+    expect(undoFromMessage().label).toBe('Rückgängig')
+    invalidate.mockRestore()
+  })
+
   it('WHEN the dialog is closed with "Später" THEN the message offers "Rückgängig" and it restores bay, day and time', async () => {
     mockApi()
     await moveToOtherDay()
