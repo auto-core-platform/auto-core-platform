@@ -37,7 +37,7 @@ export function useWorkshopFreeSlots(search: FreeSlotSearch | null) {
 /** The same search in pages: each next page starts after the last slot shown. */
 export function useWorkshopFreeSlotPages(search: FreeSlotSearch) {
   return useInfiniteQuery({
-    queryKey: [...workshopKeys.freeSlots(search), 'pages'],
+    queryKey: workshopKeys.freeSlotPages(search),
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => fetchFreeSlots(search, pageParam),
     getNextPageParam: (last) => (last.hasMore ? last.slots.at(-1)?.startAt : undefined),
