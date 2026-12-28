@@ -50,6 +50,8 @@ export const workshopKeys = {
     from && to
       ? [...workshopKeys.all, 'planner', from, to, bayId ?? 'all'] as const
       : ([...workshopKeys.all, 'planner'] as const),
+  /** AUT-3923: under the planner key, so whatever refreshes the planner refreshes it. */
+  intakeDay: (from: string, to: string) => [...workshopKeys.all, 'planner', 'intake-day', from, to] as const,
   capacity: (weekStart?: string, siteId?: string) =>
     [...workshopKeys.all, 'capacity', weekStart ?? 'current', siteId ?? 'active'] as const,
   freeSlots: (search: unknown) => [...workshopKeys.all, 'free-slots', search] as const,

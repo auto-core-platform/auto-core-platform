@@ -40,10 +40,10 @@ async function fetchWorkshopIntakeDay(from: string, to: string): Promise<IntakeD
   return response.json()
 }
 
-/** AUT-3923: orders accepted within the range. Under the planner key, so whatever refreshes the planner refreshes it. */
+/** AUT-3923: orders accepted within the range. */
 export function useWorkshopIntakeDay(from: string, to: string) {
   return useQuery<IntakeDayResponse>({
-    queryKey: [...workshopKeys.planner(), 'intake-day', from, to],
+    queryKey: workshopKeys.intakeDay(from, to),
     queryFn: () => fetchWorkshopIntakeDay(from, to),
     // Walk-ins are accepted by colleagues too; look again while the page is open.
     refetchOnMount: 'always',
