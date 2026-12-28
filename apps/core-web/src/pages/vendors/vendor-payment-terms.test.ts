@@ -41,3 +41,16 @@ describe('paymentTermsChanged (AUT-3710)', () => {
     expect(paymentTermsChanged({ netDays: 'x', skontoDays: '', skontoPercent: '' }, { netDays: '', skontoDays: '', skontoPercent: '' })).toBe(true)
   })
 })
+
+describe('parsePaymentTerms API limits (AUT-3710)', () => {
+  const draft = { netDays: '365', skontoDays: '10', skontoPercent: '2,55' }
+
+  it.each([
+    [{ netDays: '366' }, 'netDays', 'number'],
+    [{ skontoDays: '400' }, 'skontoDays', 'number'],
+    [{ skontoPercent: '2,555' }, 'skontoPercent', 'percent'],
+  ])('refuses %o at its field', (change, field, error) => {
+    expect(parsePaymentTerms(draft).ok).toBe(true)
+    expect(parsePaymentTerms({ ...draft, ...change })).toEqual({ ok: false, field, error })
+  })
+})

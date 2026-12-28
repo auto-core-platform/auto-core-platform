@@ -18,6 +18,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { VendorDuplicateHint, parseAccountNumberTaken } from './vendor-duplicate'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH } from './vendor-fields'
 import { useVendorCreateDetails } from './useVendorCreateDetails'
+import { useRevealInvalid } from './useRevealInvalid'
 import { MoreDetailsToggle, VendorEmailField, VendorLetterheadFields, VendorTermsFields } from './VendorDialogFields'
 import { useAccess } from '@/access/use-access'
 import { canManageVendorBank } from '@/features/actions/action-role-predicates'
@@ -118,7 +119,8 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
 
     const [name, setName] = useState('')
     const [email, setEmail] = useState('')
-    const details = useVendorCreateDetails()
+    const { formRef, revealInvalid } = useRevealInvalid()
+    const details = useVendorCreateDetails(revealInvalid)
     const { restore } = details
     const canEditBank = canManageVendorBank(useAccess())
     const [accountNumber, setAccountNumber] = useState('')
@@ -150,6 +152,7 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
         if (submitted.current) return
         if (!name.trim()) {
             setShowErrors(true)
+            revealInvalid()
             return
         }
         if (!details.validate()) return
@@ -190,7 +193,7 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
                 <DialogHeader>
                     <DialogTitle>{t('vendors.dialog.title')}</DialogTitle>
                 </DialogHeader>
-                <form onSubmit={handleSubmit} className="grid gap-4 py-4">
+                <form ref={formRef} onSubmit={handleSubmit} className="grid gap-4 py-4">
                     <VendorTextField
                         id="name"
                         label={t('columns.name')}

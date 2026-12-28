@@ -103,5 +103,8 @@ export function createErrorsFromRefusal(error: unknown): VendorCreateErrors {
   const fields = (normalizeApiError(error)?.violations ?? []).map((violation) => violation.field)
   if (fields.includes('iban')) return { iban: 'errors:codes.VENDOR_IBAN_INVALID' }
   if (fields.includes('phone')) return { phone: 'vendors.dialog.errors.phoneInvalid' }
+  if (fields.includes('paymentTermDays')) return { netDays: 'vendors.detail.paymentTerms.errors.number' }
+  if (fields.includes('skontoDays')) return { skontoDays: 'vendors.detail.paymentTerms.errors.number' }
+  if (fields.includes('skontoPercent')) return { skontoPercent: 'vendors.detail.paymentTerms.errors.percent' }
   return {}
 }

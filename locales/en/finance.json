@@ -1698,8 +1698,8 @@
         "saved": "Payment terms saved",
         "saveFailed": "Payment terms not saved",
         "errors": {
-          "number": "Enter a whole number from 0",
-          "percent": "Enter a percent from 0 to 100",
+          "number": "Enter a whole number from 0 to 365",
+          "percent": "0 to 100 %, at most 2 decimals",
           "skontoPair": "Skonto days and % go together",
           "skontoWindow": "Skonto days must be below net days"
         }

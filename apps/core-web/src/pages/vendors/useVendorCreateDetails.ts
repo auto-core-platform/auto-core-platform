@@ -12,7 +12,7 @@ import {
 } from './vendor-create-details'
 
 /** State of the "Weitere Angaben" part of the create dialog. */
-export function useVendorCreateDetails() {
+export function useVendorCreateDetails(revealInvalid: () => void) {
   const [draft, setDraft] = useState(EMPTY_DETAILS)
   const [errors, setErrors] = useState<VendorCreateErrors>({})
   const [expanded, setExpanded] = useState(false)
@@ -32,6 +32,7 @@ export function useVendorCreateDetails() {
     setErrors(found)
     if (Object.keys(found).length === 0) return true
     setExpanded(true)
+    revealInvalid()
     return false
   }
 
@@ -41,8 +42,9 @@ export function useVendorCreateDetails() {
     setDraft(toDetailsDraft(details))
     setErrors(found)
     setExpanded(Boolean(details && Object.keys(details).length > 0) || Object.keys(found).length > 0)
+    revealInvalid()
     return Object.keys(found).length > 0
-  }, [])
+  }, [revealInvalid])
 
   const reset = () => {
     setDraft(EMPTY_DETAILS)

@@ -89,6 +89,19 @@ async function expectFitsViewport(page: Page, width: number) {
   expect(box.x + box.width).toBeLessThanOrEqual(width)
 }
 
+/** The notice is on screen and the save bar (with the phone navigation below it) does not cover it. */
+async function expectClearOfSaveBar(page: Page) {
+  const notice = page.getByTestId('vendor-conflict')
+  await expect(notice).toBeInViewport({ ratio: 1 })
+  await expect
+    .poll(async () => {
+      const box = (await notice.boundingBox())!
+      const bar = (await page.getByTestId('vendor-save-bar').boundingBox())!
+      return box.y + box.height - bar.y
+    })
+    .toBeLessThanOrEqual(0)
+}
+
 for (const width of [375, 1280]) {
   test.describe(`Vendor concurrent edits at ${width}px (AUT-3701)`, () => {
     test.use({ viewport: { width, height: 900 } })
@@ -130,6 +143,7 @@ for (const width of [375, 1280]) {
       await expect(page.getByLabel(DE.bank.iban, { exact: true })).toHaveValue('GB82 WEST 1234 5698 7654 32')
       expect(server.iban).toBe(NEW_IBAN)
       await expectFitsViewport(page, width)
+      await expectClearOfSaveBar(page)
       await shot(page, testInfo, `vendor-concurrent-iban-conflict-de-${width}`)
 
       await saveButton(page).click()
@@ -154,6 +168,7 @@ for (const width of [375, 1280]) {
       await expect(addressForm(page).getByLabel(DE.address.city, { exact: true })).toHaveValue('Linz')
       expect(server.address_city).toBe('Graz')
       await expectFitsViewport(page, width)
+      await expectClearOfSaveBar(page)
       await shot(page, testInfo, `vendor-concurrent-address-conflict-de-${width}`)
 
       await saveButton(page).click()
@@ -212,6 +227,7 @@ test.describe('Vendor concurrent edits in English (AUT-3701)', () => {
 
     await expect(page.getByTestId('vendor-conflict')).toContainText(`Changed meanwhile by ${ACTOR}`)
     await expectFitsViewport(page, 375)
+    await expectClearOfSaveBar(page)
     await shot(page, testInfo, 'vendor-concurrent-iban-conflict-en-375')
     await expectNoErrorPage(page)
     expect(errors).toEqual([])

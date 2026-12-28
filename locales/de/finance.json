@@ -1698,8 +1698,8 @@
         "saved": "Zahlungsbedingungen gespeichert",
         "saveFailed": "Zahlungsbedingungen nicht gespeichert",
         "errors": {
-          "number": "Ganze Zahl ab 0 eingeben",
-          "percent": "Prozent von 0 bis 100 eingeben",
+          "number": "Ganze Zahl von 0 bis 365 eingeben",
+          "percent": "0 bis 100 %, höchstens 2 Nachkommastellen",
           "skontoPair": "Skontotage und Skonto % zusammen",
           "skontoWindow": "Skontotage kürzer als Zahlungsziel"
         }

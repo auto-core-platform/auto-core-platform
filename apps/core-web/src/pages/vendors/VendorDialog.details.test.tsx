@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
@@ -96,7 +96,7 @@ describe('VendorDialog more details (AUT-3710)', () => {
     })
   })
 
-  it('WHEN entries are wrong THEN each error stands at its field, also after collapsing, and nothing is sent', () => {
+  it('WHEN entries are wrong THEN each error stands at its field, the first gets the focus and nothing is sent', async () => {
     renderDialog()
     fireEvent.click(more())
     fill(deFinance.columns.name, 'Bosch')
@@ -110,6 +110,7 @@ describe('VendorDialog more details (AUT-3710)', () => {
     expect(screen.getByLabelText(detail.address.country)).toHaveAccessibleDescription(deErrors.codes.VENDOR_COUNTRY_INVALID)
     expect(screen.getByLabelText(detail.bank.iban)).toHaveAccessibleDescription(deErrors.codes.VENDOR_IBAN_INVALID)
     expect(screen.getByLabelText(detail.paymentTerms.skontoPercent)).toHaveAccessibleDescription(detail.paymentTerms.errors.skontoPair)
+    await waitFor(() => expect(screen.getByLabelText(detail.address.country)).toHaveFocus())
   })
 
   it('WHEN the role may not manage bank details THEN no IBAN is asked for', () => {
@@ -125,6 +126,9 @@ describe('VendorDialog more details (AUT-3710)', () => {
     ['VAT ID', { code: 'VENDOR_VAT_ID_INVALID' }, () => detail.address.vatId, deErrors.codes.VENDOR_VAT_ID_INVALID],
     ['phone', { code: 'VALIDATION_FAILED', field_issues: [{ field: 'phone', code: 'invalid_format' }] }, () => detail.contacts.phone, dialog.errors.phoneInvalid],
     ['e-mail', { code: 'VALIDATION_FAILED', field_issues: [{ field: 'email', code: 'invalid_format' }] }, () => deFinance.columns.email, detail.emailInvalid],
+    ['payment term', { code: 'VALIDATION_FAILED', field_issues: [{ field: 'paymentTermDays', code: 'max' }] }, () => detail.paymentTerms.netDays, detail.paymentTerms.errors.number],
+    ['Skonto days', { code: 'VALIDATION_FAILED', field_issues: [{ field: 'skontoDays', code: 'max' }] }, () => detail.paymentTerms.skontoDays, detail.paymentTerms.errors.number],
+    ['Skonto percent', { code: 'VALIDATION_FAILED', field_issues: [{ field: 'skontoPercent', code: 'invalid' }] }, () => detail.paymentTerms.skontoPercent, detail.paymentTerms.errors.percent],
   ])('WHEN the server refused the %s and the create is edited again THEN the entries and the error are at the field', (_name, data, label, text) => {
     renderDialog({
       payload: { name: 'Bosch', email: 'a@b.at', account_number: null, brandIds: [], details: { addressCity: 'Wien', skontoPercent: 2 } },

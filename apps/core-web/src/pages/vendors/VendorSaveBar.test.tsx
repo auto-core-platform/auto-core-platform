@@ -60,6 +60,17 @@ describe('VendorSaveBar (AUT-3710)', () => {
     expect(saveButtons()).toHaveLength(0)
   })
 
+  it('WHEN the bar is shown THEN its height is published for toasts and scrolling, and removed with it', () => {
+    renderCards()
+    const height = () => document.documentElement.style.getPropertyValue('--sticky-bottom-chrome-h')
+    expect(height()).toBe('')
+    fill(detail.address.city, 'Graz')
+    expect(screen.getByTestId('vendor-save-bar')).toHaveAttribute('data-sticky-bottom-chrome')
+    expect(height()).not.toBe('')
+    fill(detail.address.city, '')
+    expect(height()).toBe('')
+  })
+
   it('WHEN three cards are changed THEN one button saves all of them', async () => {
     renderCards()
     fill(detail.address.city, 'Graz')

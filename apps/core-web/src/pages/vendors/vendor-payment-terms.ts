@@ -29,7 +29,13 @@ export function paymentTermsChanged(draft: PaymentTermsDraft, stored: PaymentTer
   return values(draft) !== values(stored)
 }
 
-const isWholeDays = (value: number | null) => value === null || (Number.isInteger(value) && value >= 0)
+/** Same limits as the API (`create-vendor.dto.ts`). */
+const MAX_DAYS = 365
+
+const isWholeDays = (value: number | null) => value === null || (Number.isInteger(value) && value >= 0 && value <= MAX_DAYS)
+
+/** 0 to 100 with at most two decimals. */
+const isPercent = (value: number | null) => value === null || (value >= 0 && value <= 100 && Math.round(value * 100) / 100 === value)
 
 /** Parses the form draft; names the field and the reason when the draft cannot be saved. */
 export function parsePaymentTerms(draft: PaymentTermsDraft): PaymentTermsResult {
@@ -38,7 +44,7 @@ export function parsePaymentTerms(draft: PaymentTermsDraft): PaymentTermsResult 
   const skontoPercent = toNumberOrNull(draft.skontoPercent)
   if (!isWholeDays(paymentTermDays)) return fail('netDays', 'number')
   if (!isWholeDays(skontoDays)) return fail('skontoDays', 'number')
-  if (skontoPercent !== null && !(skontoPercent >= 0 && skontoPercent <= 100)) return fail('skontoPercent', 'percent')
+  if (!isPercent(skontoPercent)) return fail('skontoPercent', 'percent')
   if ((skontoDays === null) !== (skontoPercent === null)) {
     return fail(skontoDays === null ? 'skontoDays' : 'skontoPercent', 'skontoPair')
   }
