@@ -89,7 +89,7 @@ export function SalesOrderItemSearch({
           {...opening.triggerProps}
         >
           <Plus className="mr-2 h-4 w-4 shrink-0" /> {t('orders.create.addLine')}
-          <span aria-hidden="true" className="ml-3 truncate font-normal text-muted-foreground">
+          <span aria-hidden="true" className="ml-3 truncate font-normal text-muted-foreground max-sm:hidden">
             {t('orders.create.addLineHint')}
           </span>
         </Button>

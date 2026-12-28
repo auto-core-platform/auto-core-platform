@@ -25,6 +25,11 @@ vi.mock('@/api/part-cancellations', async (importOriginal) => ({
   useOnOrderParts: () => ({ data: onOrderParts }),
   useSendCancellationWish: () => ({ mutateAsync: vi.fn() }),
 }))
+vi.mock('@/api/counter-parts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/counter-parts')>()),
+  useCounterStatus: () => ({ data: undefined, isLoading: false, isError: false }),
+  useCounterDemand: () => ({ data: [], refetch: vi.fn() }),
+}))
 vi.mock('@/api/sales-orders')
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }))
@@ -320,10 +325,15 @@ describe('SalesOrderDetail removing a line (AUT-3384)', () => {
 
   const descriptions = () =>
     Array.from(document.querySelectorAll<HTMLTextAreaElement>('textarea[id$="-description"]'), (input) => input.value)
-  const removeLine = (index: number) =>
-    fireEvent.click(
-      screen.getByRole('button', { name: new RegExp(`${descriptions()[index]}.*entfernen|Position ${index + 1}`) }),
-    )
+  /** "Position entfernen" stands in "⋯" of the line; it runs once the menu has closed. */
+  const removeLine = async (index: number) => {
+    const menu = deSales.orders.detail.lineMenu.replace('{{label}}', `${descriptions()[index]} (Position ${index + 1})`)
+    fireEvent.keyDown(screen.getByRole('button', { name: menu }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('menuitem', { name: deSales.orders.create.removeLineAction }))
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+    // The focus goes back to the button in a task of its own, and the step runs with it.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
+  }
   const undoOf = (call: number) => {
     const options = asMock(toast.success).mock.calls[call][1] as { action: { label: string; onClick: () => void } }
     expect(options.action.label).toBe(deSales.orders.detail.undoRemove)
@@ -333,7 +343,7 @@ describe('SalesOrderDetail removing a line (AUT-3384)', () => {
 
   it('WHEN a line is removed THEN it says so without asking and "Undo" restores it before the save', async () => {
     const update = renderDetail(three(), answering())
-    removeLine(0)
+    await removeLine(0)
 
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(descriptions()).toEqual(['Bremsbelag', 'Wischer'])
@@ -347,7 +357,7 @@ describe('SalesOrderDetail removing a line (AUT-3384)', () => {
 
   it('WHEN "Undo" follows the autosave THEN part, quantity, price, discount and position are saved again', async () => {
     const update = renderDetail(three({ catalog_item_id: 'part-9' }), answering())
-    removeLine(0)
+    await removeLine(0)
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1), wait)
 
     undoOf(0)
@@ -370,10 +380,10 @@ describe('SalesOrderDetail removing a line (AUT-3384)', () => {
     expect(sent[0]).not.toHaveProperty('id')
   })
 
-  it('WHEN two removals are undone in the order they happened THEN the old order is back', () => {
+  it('WHEN two removals are undone in the order they happened THEN the old order is back', async () => {
     renderDetail(three(), answering())
-    removeLine(0)
-    removeLine(0)
+    await removeLine(0)
+    await removeLine(0)
     expect(descriptions()).toEqual(['Wischer'])
 
     undoOf(0)
@@ -382,9 +392,9 @@ describe('SalesOrderDetail removing a line (AUT-3384)', () => {
     expect(descriptions()).toEqual(['Bremsscheibe', 'Bremsbelag', 'Wischer'])
   })
 
-  it('WHEN "Undo" is pressed twice THEN the line comes back once', () => {
+  it('WHEN "Undo" is pressed twice THEN the line comes back once', async () => {
     renderDetail(three(), answering())
-    removeLine(1)
+    await removeLine(1)
     undoOf(0)
     undoOf(0)
     expect(descriptions()).toEqual(['Bremsscheibe', 'Bremsbelag', 'Wischer'])
@@ -392,7 +402,7 @@ describe('SalesOrderDetail removing a line (AUT-3384)', () => {
 
   it('WHEN a picked line is removed THEN it asks first that the parts go back to the bin', async () => {
     const update = renderDetail(three({ picked_quantity: '2' }), answering())
-    removeLine(0)
+    await removeLine(0)
 
     const hint = deSales.orders.detail.removePickedHint.replace('{{quantity}}', '2')
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(hint)
@@ -402,7 +412,7 @@ describe('SalesOrderDetail removing a line (AUT-3384)', () => {
     expect(descriptions()).toHaveLength(3)
     expect(toast.success).not.toHaveBeenCalled()
 
-    removeLine(0)
+    await removeLine(0)
     fireEvent.click(await screen.findByRole('button', { name: deSales.orders.detail.removePickedConfirm }))
     expect(descriptions()).toEqual(['Bremsbelag', 'Wischer'])
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1), wait)
@@ -426,7 +436,7 @@ describe('SalesOrderDetail removing a line (AUT-3384)', () => {
       },
     ]
     renderDetail(three(), answering())
-    removeLine(0)
+    await removeLine(0)
 
     fireEvent.click(await screen.findByRole('button', { name: deFinance.partCancellation.removeLine }))
     expect(descriptions()).toEqual(['Bremsbelag', 'Wischer'])

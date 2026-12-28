@@ -9,6 +9,8 @@ import {
   createMockVehicle,
 } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { heightOf } from './utils/height-of'
+import { settledBoxes } from './utils/settled-boxes'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
@@ -48,9 +50,9 @@ async function mockShell(page: Page) {
 
 async function expectFieldsUsable(page: Page, ids: string[], minWidth: number) {
   for (const id of ids) {
-    const box = (await page.locator(id).boundingBox())!
-    expect(box.width, `${id} width`).toBeGreaterThanOrEqual(minWidth)
-    expect(box.height, `${id} height`).toBeGreaterThanOrEqual(44)
+    const field = page.locator(id)
+    await expect.poll(async () => (await field.boundingBox())?.width ?? 0, `${id} width`).toBeGreaterThanOrEqual(minWidth)
+    await expect.poll(heightOf(field), `${id} height`).toBeGreaterThanOrEqual(44)
   }
 }
 
@@ -76,9 +78,8 @@ test.describe('Sales order lines layout (AUT-1634)', () => {
       await expect(page.getByText('OF-1007-MAH', { exact: true })).toHaveCount(1)
       await expectFieldsUsable(page, ['#line-0-description', '#line-0-quantity', '#line-0-price'], 80)
       if (width < 600) await expect(page.getByRole('columnheader', { name: deSales.orders.create.columns.price })).toBeHidden()
-      const remove = (await page.getByRole('button', { name: /entfernen|Remove/i }).boundingBox())!
-      expect(remove.width).toBeGreaterThanOrEqual(44)
-      expect(remove.height).toBeGreaterThanOrEqual(44)
+      const lineMenu = page.getByRole('button', { name: /Ölfilter Mahle Modell 7.*weitere Aktionen/ })
+      await expect.poll(heightOf(lineMenu)).toBeGreaterThanOrEqual(width < 600 ? 44 : 32)
       await expectNoPageScroll(page)
       expect(problems).toEqual([])
       await testInfo.attach(`sales-order-create-line-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -92,7 +93,7 @@ test.describe('Sales order lines layout (AUT-1634)', () => {
 
       await page.goto(`/sales-orders/${order.id}`)
       await expect(page.getByText('Ölfilter Mahle Modell 7')).toBeVisible()
-      await expect(page.getByTestId('sales-order-picked-l1')).toBeVisible()
+      await expect(page.getByTestId('sales-order-line-state-l1')).toBeVisible()
       await expect(page.getByText('OF-1007-MAH')).toHaveCount(1)
       if (width < 600) await expect(page.getByRole('columnheader', { name: deSales.orders.detail.columns.price })).toBeHidden()
       await expect(page.getByRole('table', { name: deSales.orders.detail.tableAria })).toContainText('67,00')
@@ -169,6 +170,14 @@ async function openEditableOrder(page: Page, width: number, height: number, stor
   await expect(page.locator('#line-5-price')).toHaveValue('67,00')
 }
 
+/** The totals stick to the end of the screen: a field in use ends above them. */
+async function expectAboveTotals(page: Page, field: string) {
+  await expect(async () => {
+    const boxes = await settledBoxes(page, { field: page.locator(field), totals: page.getByTestId('document-totals') })
+    expect(boxes.totals.y - boxes.field.y - boxes.field.height).toBeGreaterThanOrEqual(0)
+  }).toPass({ timeout: 10_000 })
+}
+
 /** Space between the page header and the block below it. */
 const gapBelowHeader = (page: Page) =>
   page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).last().evaluate((header) => {
@@ -228,10 +237,7 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
     await expect(page.locator('#line-5-discount')).toBeInViewport({ ratio: 1 })
     await expect(page.getByTestId('order-total-gross')).toBeInViewport({ ratio: 1 })
     // The totals are sticky: the last line has to end above them, not merely inside the screen.
-    await expect.poll(async () => {
-      const [line, totals] = await Promise.all([page.locator('#line-5-discount').boundingBox(), page.getByTestId('order-totals').boundingBox()])
-      return (totals?.y ?? 0) - ((line?.y ?? 9999) + (line?.height ?? 0))
-    }).toBeGreaterThanOrEqual(0)
+    await expectAboveTotals(page, '#line-5-discount')
     await expect(page.locator('#line-0-discount')).toHaveValue('100,00')
     await expect.poll(() => page.locator('#line-0-discount').evaluate((input) => input.scrollWidth - input.clientWidth)).toBeLessThanOrEqual(0)
     // Discount sits in the row of its line.
@@ -239,7 +245,7 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
       const [price, discount] = await Promise.all([page.locator('#line-0-price').boundingBox(), page.locator('#line-0-discount').boundingBox()])
       return Math.abs((price?.y ?? 0) - (discount?.y ?? 999))
     }).toBeLessThan(4)
-    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(16)
+    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(12)
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
     await testInfo.attach('sales-order-detail-table-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
@@ -275,12 +281,9 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
     await expect.poll(() => partiesOverflow(page)).toBeLessThanOrEqual(0)
     // A field reached by keyboard is not left behind the sticky totals.
     await page.locator('#line-1-price').focus()
-    await expect.poll(async () => {
-      const [field, totals] = await Promise.all([page.locator('#line-1-price').boundingBox(), page.getByTestId('order-totals').boundingBox()])
-      return (totals?.y ?? 0) - ((field?.y ?? 9999) + (field?.height ?? 0))
-    }).toBeGreaterThanOrEqual(0)
+    await expectAboveTotals(page, '#line-1-price')
     await page.evaluate(() => window.scrollTo(0, 0))
-    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(16)
+    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(12)
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
     await testInfo.attach('sales-order-detail-table-de-768', { body: await page.screenshot(), contentType: 'image/png' })

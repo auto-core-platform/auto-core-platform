@@ -11,6 +11,7 @@ import { useCurrentRecordActions } from '@/features/actions/use-current-record-a
 import { createHttpError } from '@/lib/error-utils'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { deSales } from '@/test/de-sales'
+import { SalesOrderNotices } from './SalesOrderNotices'
 import { SalesOrderParties } from './SalesOrderParties'
 
 vi.mock('@/api/customers')
@@ -18,6 +19,7 @@ vi.mock('@/api/sales-orders')
 const authState = vi.hoisted(() => ({ role: 'ADMIN' as string }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(authState.role as FixtureRole) }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: authState.role, companyCountryIso: 'AT' } }) }))
+vi.mock('@/api/useLegacyOpenItems', () => ({ useLegacyOpenItemOverdueFlag: () => ({ data: undefined }) }))
 vi.mock('@/components/customers/OverdueInvoicesHint', () => ({ OverdueInvoicesHint: () => null }))
 vi.mock('@/components/sales/CustomerSearch', () => ({ CustomerSearch: () => null }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -189,7 +191,12 @@ describe('sales order invoice recipient (AUT-3337)', () => {
   })
 
   it('WHEN the recipient is blocked for invoicing THEN the order warns', () => {
-    card(order({ ...withFirm, bill_to_customer: { ...FIRM, block_level: 'INVOICING', block_reason: 'Mahnstufe 3' } }))
+    const blocked = order({ ...withFirm, bill_to_customer: { ...FIRM, block_level: 'INVOICING', block_reason: 'Mahnstufe 3' } })
+    render(
+      <MemoryRouter>
+        <SalesOrderNotices order={blocked} missing={[]} />
+      </MemoryRouter>,
+    )
 
     expect(screen.getByRole('alert')).toHaveTextContent(`${billTo.blocked}: Mahnstufe 3`)
   })

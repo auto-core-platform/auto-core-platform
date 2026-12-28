@@ -1,10 +1,30 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import deSales from '../../../../locales/de/sales.json' with { type: 'json' }
 
-type SalesCopy = { orders: { detail: { moreActions: string } } }
+type SalesCopy = {
+  orders: { detail: { moreActions: string; changeStatus: string; lineMenu: string }; create: { removeLineAction: string } }
+}
 
-/** Opens "⋯" of the order header (AUT-4719) and returns the menu with every step but the next one. */
-export async function openOrderMenu(page: Page, sales: SalesCopy = deSales) {
-  await page.getByRole('button', { name: sales.orders.detail.moreActions, exact: true }).click()
-  return page.getByRole('menu')
+async function openMenu(page: Page, name: string | RegExp) {
+  await page.getByRole('button', { name, exact: typeof name === 'string' }).click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  return menu
+}
+
+/** Opens "⋯" of the order header (AUT-4719): every step that is neither the main action of the page nor a status. */
+export const openOrderMenu = (page: Page, sales: SalesCopy = deSales) => openMenu(page, sales.orders.detail.moreActions)
+
+/** Opens the menu at the status badge (AUT-4741): the next status and cancelling. */
+export const openStatusMenu = (page: Page, sales: SalesCopy = deSales) => openMenu(page, sales.orders.detail.changeStatus)
+
+/** Opens "⋯" of the line with this description (AUT-4741): VAT rate, putting parts back, removing it. */
+export function openLineMenu(page: Page, description: string, sales: SalesCopy = deSales) {
+  const [, suffix] = sales.orders.detail.lineMenu.split('{{label}}')
+  return openMenu(page, new RegExp(`${description}.*${suffix}`))
+}
+
+export async function removeLine(page: Page, description: string, sales: SalesCopy = deSales) {
+  const menu = await openLineMenu(page, description, sales)
+  await menu.getByRole('menuitem', { name: sales.orders.create.removeLineAction, exact: true }).click()
 }

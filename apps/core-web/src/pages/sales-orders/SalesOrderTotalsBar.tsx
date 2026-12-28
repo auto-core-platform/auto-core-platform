@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ComponentProps, type ComponentType, type ReactNode } from 'react'
 import { useIsMutating } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
@@ -57,7 +57,7 @@ export interface SalesOrderBarActions {
 
 type ButtonProps = { order: SalesOrder; actions: SalesOrderBarActions; describedBy?: string }
 
-const MAIN = { variant: 'default', size: 'lg', className: 'gap-2 max-md:min-h-11' } as const
+const MAIN = { variant: 'default', size: 'lg', className: 'gap-2 max-md:min-h-11 max-md:px-4' } as const
 
 function InvoiceButton({ order, actions, describedBy }: ButtonProps) {
   const { t } = useTranslation('sales')
@@ -134,54 +134,50 @@ function PartialInvoiceButton({ order, actions }: ButtonProps) {
 
 function LinkButton({ to, label, describedBy }: { to: string; label: string; describedBy?: string }) {
   return (
-    <Button asChild size="lg" className="max-md:min-h-11">
+    <Button asChild size="lg" className="max-md:min-h-11 max-md:px-4">
       <Link to={to} aria-describedby={describedBy}>{label}</Link>
     </Button>
   )
 }
 
-const CONFIRM_AND_ORDER = { ...MAIN, createAction: createCounterPartConfirmAndOrderAction }
-const ORDER_PARTS = { ...MAIN, createAction: createCounterPartOrderAction }
+function CounterButton({ createAction, actions, onRun }: Pick<ButtonProps, 'actions'> & Pick<ComponentProps<typeof CounterActionButton>, 'createAction' | 'onRun'>) {
+  return <CounterActionButton {...MAIN} createAction={createAction} enabled={!actions.pending} onRun={onRun} />
+}
+
+/** Leads to the invoice that is to be paid. */
+function InvoiceLink({ invoiceId, label, describedBy }: { invoiceId?: string | null; label: string; describedBy?: string }) {
+  return <LinkButton to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', invoiceId ?? '')} label={label} describedBy={describedBy} />
+}
+
+function SupplierOrderLink({ actions, describedBy }: ButtonProps) {
+  const { t } = useTranslation('sales')
+  const to = APP_ROUTE_PATHS.purchaseOrderDetail.replace(':id', actions.preparedOrderId ?? '')
+  return <LinkButton to={to} label={t('orders.detail.next.openSupplierOrder')} describedBy={describedBy} />
+}
+
+function DownPaymentLink({ actions, describedBy }: ButtonProps) {
+  const { t } = useTranslation('sales')
+  return <InvoiceLink invoiceId={actions.openDownPaymentId} label={t('orders.detail.next.openDownPayment')} describedBy={describedBy} />
+}
+
+function PaymentLink({ order, describedBy }: ButtonProps) {
+  const { t } = useTranslation('sales')
+  return <InvoiceLink invoiceId={order.invoice?.id} label={t('orders.detail.next.recordPayment')} describedBy={describedBy} />
+}
 
 /** The button of each main action; which one it is, `salesOrderMainAction` decides. */
-function MainButton({ kind, ...props }: ButtonProps & { kind: SalesOrderMainActionKind }) {
-  const { t } = useTranslation('sales')
-  const { order, actions, describedBy } = props
-  switch (kind) {
-    case 'convertQuote':
-      return <ConvertButton {...props} />
-    case 'advance':
-      return <AdvanceButton order={order} main />
-    case 'confirmAndOrder':
-      return <CounterActionButton {...CONFIRM_AND_ORDER} enabled={!actions.pending} onRun={actions.onConfirmAndOrder} />
-    case 'orderParts':
-      return <CounterActionButton {...ORDER_PARTS} enabled={!actions.pending} onRun={actions.onOrderParts} />
-    case 'openSupplierOrder':
-      return (
-        <LinkButton
-          to={APP_ROUTE_PATHS.purchaseOrderDetail.replace(':id', actions.preparedOrderId ?? '')}
-          label={t('orders.detail.next.openSupplierOrder')}
-          describedBy={describedBy}
-        />
-      )
-    case 'openDownPayment':
-      return (
-        <LinkButton
-          to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', actions.openDownPaymentId ?? '')}
-          label={t('orders.detail.next.openDownPayment')}
-          describedBy={describedBy}
-        />
-      )
-    case 'recordPayment':
-      return (
-        <LinkButton
-          to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', order.invoice?.id ?? '')}
-          label={t('orders.detail.next.recordPayment')}
-        />
-      )
-    default:
-      return <InvoiceButton {...props} />
-  }
+const MAIN_BUTTONS: Record<SalesOrderMainActionKind, ComponentType<ButtonProps>> = {
+  convertQuote: ConvertButton,
+  advance: ({ order }) => <AdvanceButton order={order} main />,
+  confirmAndOrder: ({ actions }) => (
+    <CounterButton createAction={createCounterPartConfirmAndOrderAction} actions={actions} onRun={actions.onConfirmAndOrder} />
+  ),
+  orderParts: ({ actions }) => <CounterButton createAction={createCounterPartOrderAction} actions={actions} onRun={actions.onOrderParts} />,
+  openSupplierOrder: SupplierOrderLink,
+  openDownPayment: DownPaymentLink,
+  createInvoice: InvoiceButton,
+  openInvoiceDraft: InvoiceButton,
+  recordPayment: PaymentLink,
 }
 
 /** Ctrl+Enter presses the main action from anywhere on the page, but not through an open dialog or menu. */
@@ -251,13 +247,14 @@ function useDue(order: SalesOrder, gross: number | null, outstanding: number | n
 function MainArea({ order, actions, describedBy }: ButtonProps): ReactNode {
   const { next } = actions
   const ref = useMainActionShortcut()
+  const MainButton = next.main && MAIN_BUTTONS[next.main]
   if (order.status === 'CANCELLED') return null
   return (
     <div className="flex min-h-10 flex-wrap items-center gap-2 md:justify-end">
       {next.beside === 'partialInvoice' ? <PartialInvoiceButton order={order} actions={actions} /> : null}
       {next.beside === 'advance' ? <AdvanceButton order={order} /> : null}
       <div ref={ref} className="contents" data-testid="sales-order-main-action">
-        {next.main ? <MainButton kind={next.main} order={order} actions={actions} describedBy={describedBy} /> : null}
+        {MainButton ? <MainButton order={order} actions={actions} describedBy={describedBy} /> : null}
       </div>
     </div>
   )

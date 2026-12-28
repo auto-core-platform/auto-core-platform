@@ -251,7 +251,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
       <DocumentPageLayout
         wideMain
         // Flush with the end of the window, so the bar stays at the same place with one line and with twenty.
-        className="-mb-4 gap-3 md:-mb-6 md:min-h-[calc(100svh-6.75rem)]"
+        className="-mb-4 md:-mb-6 md:gap-3 md:min-h-[calc(100svh-6.75rem)]"
         header={
           <SalesOrderHeader
             order={order}

@@ -6,14 +6,15 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useDownPayments, type DownPayment, type DownPaymentSource } from '@/api/down-payments'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { SideCardContent, SideCardHeader } from '@/components/document/SideCardHeader'
+import { Card } from '@/components/ui/card'
 import { createDownPaymentRequestAction } from '@/features/actions/down-payment-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
-import { cn, formatCurrency } from '@/lib/utils'
+import { formatCurrency } from '@/lib/utils'
 import { DownPaymentDialog } from './DownPaymentDialog'
 
 const NO_RECORD = {}
@@ -106,23 +107,20 @@ function DownPaymentsContent({ source, canRequest, heldDeposit, compact = false 
 
   return (
     <Card data-testid="down-payments">
-      <CardHeader className={cn('flex flex-row flex-wrap items-center justify-between gap-2 space-y-0', compact && 'flex-nowrap px-4 py-2')}>
-        <CardTitle className={compact ? 'text-sm font-semibold' : 'text-base'}>{t('downPayments.title')}</CardTitle>
+      <SideCardHeader title={t('downPayments.title')} compact={compact}>
         {canRequest ? (
           <RegistryActionButton
             action={action}
             record={NO_RECORD}
             runContext={context}
             access={access}
-            {...(compact ? COMPACT_REQUEST : { className: 'min-h-11' })}
-            aria-label={compact ? action.label : undefined}
-            title={compact ? action.label : undefined}
+            {...(compact ? { ...COMPACT_REQUEST, 'aria-label': action.label, title: action.label } : { className: 'min-h-11' })}
           />
         ) : null}
-      </CardHeader>
-      <CardContent className={cn('space-y-2', compact && 'px-4 pb-3', compact && data?.length === 0 && 'hidden')}>
+      </SideCardHeader>
+      <SideCardContent compact={compact} empty={data?.length === 0} className="space-y-2">
         <DownPaymentList payments={data} error={error} />
-      </CardContent>
+      </SideCardContent>
       <DownPaymentDialog
         open={open}
         onClose={() => setOpen(false)}

@@ -11,6 +11,7 @@ import { createSalesOrderBillToAction } from '@/features/actions/bill-to-actions
 import { createSalesOrderChangeCustomerAction } from '@/features/actions/page-control-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions, usePublishPageActions } from '@/features/actions/use-current-record-actions'
+import { cn } from '@/lib/utils'
 import { useStableRun } from '@/features/actions/use-stable-run'
 import { formatCountryName } from '@/pages/customers/customer-country'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
@@ -142,11 +143,11 @@ function EditableParties({ order, facts }: { order: SalesOrder; facts: DocumentF
     <>
       <DocumentFactsBar
         facts={facts}
-        className={BAR}
+        className={cn(BAR, 'md:py-1.5')}
         label={t('orders.detail.partiesAria')}
         action={
           field ? (
-            <Button variant="outline" size="sm" className="min-h-11 sm:pointer-fine:min-h-9" data-action-exempt="ui-state" onClick={close}>
+            <Button variant="outline" size="sm" className="min-h-11 sm:pointer-fine:h-8 sm:pointer-fine:min-h-8" data-action-exempt="ui-state" onClick={close}>
               {t('orders.detail.partiesClose')}
             </Button>
           ) : (
@@ -155,7 +156,7 @@ function EditableParties({ order, facts }: { order: SalesOrder; facts: DocumentF
               {...change}
               size="sm"
               showIcon={false}
-              className="min-h-11 sm:pointer-fine:min-h-9"
+              className="min-h-11 sm:pointer-fine:h-8 sm:pointer-fine:min-h-8"
               aria-label={t('orders.detail.partiesChange')}
             />
           )

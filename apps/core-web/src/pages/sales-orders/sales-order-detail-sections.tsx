@@ -33,11 +33,6 @@ import { formatLineDecimal } from '@/lib/line-decimal'
 import { useUnitLabel } from '@/lib/inventory-unit'
 import { useOpenSalesOrderStock, type PartStock } from './sales-order-stock'
 
-/** The order is part of a partial delivery: a follow-up order, or one that has them. */
-export function hasLinkedOrders({ follow_up_of: origin, follow_ups: followUps }: SalesOrder): boolean {
-  return Boolean(origin) || (followUps ?? []).length > 0
-}
-
 /** AUT-3373: the order a follow-up came from, and the follow-ups of an order. */
 export function SalesOrderLinkedOrdersCard({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
@@ -252,7 +247,7 @@ export function SalesOrderItemsCard({
 
   return (
     <Card>
-      <CardHeader className="flex min-h-13 flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4 py-2">
+      <CardHeader className="flex min-h-13 flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4 py-2 md:min-h-11 md:py-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <CardTitle className="text-base font-semibold">{t('orders.detail.orderItems')}</CardTitle>
           {titleHint}

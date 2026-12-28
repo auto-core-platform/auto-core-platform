@@ -3,8 +3,12 @@ import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
+import { heightOf } from './utils/height-of'
+import { openOrderMenu } from './utils/sales-order-more-menu'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 import { mockPartPrices } from './utils/mock-part-prices'
@@ -74,9 +78,9 @@ async function attach(page: Page, testInfo: import('@playwright/test').TestInfo,
   await testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 }
 
-for (const [language, sales, shortText, partLine] of [
-  ['de', deSales, '22 verfügbar, 78 fehlen', 'OF-1025-VAL · Oil filter: 100 benötigt, 22 verfügbar'],
-  ['en', enSales, '22 available, 78 short', 'OF-1025-VAL · Oil filter: 100 needed, 22 available'],
+for (const [language, sales, common, partLine] of [
+  ['de', deSales, deCommon, 'OF-1025-VAL · Oil filter: 100 benötigt, 22 verfügbar'],
+  ['en', enSales, enCommon, 'OF-1025-VAL · Oil filter: 100 needed, 22 available'],
 ] as const) {
   test(`WHEN two lines of one part need more than the site holds THEN the ${language} detail page marks both and names the part`, async ({ page }, testInfo) => {
     await page.setViewportSize(PHONE)
@@ -87,12 +91,19 @@ for (const [language, sales, shortText, partLine] of [
     await mockOrder(page, [filter('a', 60), filter('b', 40), pads('c', 1)])
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await expect(page.locator('[data-stock-state="short"]', { hasText: shortText })).toHaveCount(2)
-    await expect(page.locator('[data-stock-state="short"]')).toHaveCount(3)
-    const alert = page.getByTestId('sales-order-shortage')
-    await expect(alert).toContainText(sales.orders.detail.shortage.title)
-    await expect(alert.getByRole('listitem')).toHaveCount(2)
-    await expect(alert).toContainText(partLine)
+    // 78 are missing for both lines together, never more than a line needs.
+    const { missing_one: one, missing_other: other } = sales.orders.detail.lineState
+    for (const [id, text] of [['a', other.replace('{{quantity}}', '60')], ['b', other.replace('{{quantity}}', '40')], ['c', one.replace('{{quantity}}', '1')]]) {
+      await expect(page.getByTestId(`sales-order-line-state-${id}`)).toHaveText(text)
+    }
+    // One line of notices; the second part stands behind "+1".
+    const missing = page.getByTestId('sales-order-shortage')
+    await expect(missing).toHaveCount(1)
+    await expect(missing).toContainText(sales.orders.detail.shortage.title)
+    await expect(missing).toContainText(partLine)
+    await page.getByRole('button', { name: common.documentNotices.more_one.replace('{{count}}', '1') }).click()
+    await expect(missing).toHaveCount(2)
+    await expect(missing.last()).toContainText('BP-1008-MAN')
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     // One request for all lines, bound to the order's site; no request per line.
     expect(requests.map((url) => url.searchParams.get('siteId'))).toEqual(['site-of-order'])
@@ -116,9 +127,9 @@ test('WHEN one part is missing THEN the phone view offers to invoice the rest an
   await mockJson(page, '/api/sales/invoices/capped-count', { count: 0, isCapped: false })
 
   await page.goto(`/sales-orders/${ORDER_ID}`)
-  const partial = page.getByRole('button', { name: deSales.orders.detail.partial.action })
-  await expect(partial).toBeVisible()
-  await expect.poll(async () => Math.round((await partial.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  // The bar has room for one button on a phone: this one stands in "⋯".
+  const partial = (await openOrderMenu(page)).getByRole('menuitem', { name: deSales.orders.detail.partial.action })
+  await expect.poll(heightOf(partial)).toBeGreaterThanOrEqual(44)
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
   await attach(page, testInfo, 'sales-order-partial-delivery-action-de-375')
 
@@ -137,7 +148,7 @@ test('WHEN the order has an invoice draft THEN the read-only lines still show th
 
   await page.goto(`/sales-orders/${ORDER_ID}`)
   await expect(page.getByTestId('sales-order-locked-notice')).toBeVisible()
-  await expect(page.locator('[data-stock-state="short"]')).toHaveText('22 verfügbar, 78 fehlen')
+  await expect(page.getByTestId('sales-order-line-state-a')).toHaveText('78 fehlen')
   await expect(page.getByTestId('sales-order-shortage')).toBeVisible()
   expect(problems).toEqual([])
   await attach(page, testInfo, 'sales-order-stock-short-locked-de')
@@ -151,7 +162,8 @@ test('WHEN the stock covers every line THEN the lines stay grey and no shortage 
   await mockOrder(page, [filter('a', 22)])
 
   await page.goto(`/sales-orders/${ORDER_ID}`)
-  await expect(page.locator('[data-stock-state="in-stock"]')).toHaveText('22 verfügbar')
+  await expect(page.getByTestId('sales-order-line-state-a')).toHaveText(deSales.orders.detail.lineState.waiting)
+  await expect(page.getByTestId('sales-order-line-state-a')).toHaveClass(/text-muted-foreground/)
   await expect(page.getByTestId('sales-order-shortage')).toHaveCount(0)
   expect(problems).toEqual([])
   await attach(page, testInfo, 'sales-order-stock-covered-detail-de-375')

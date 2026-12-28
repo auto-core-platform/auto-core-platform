@@ -67,22 +67,21 @@ function availableAction({ status, downPaymentOpen, may }: SalesOrderSituation):
   return action('createInvoice', null, beside)
 }
 
+type OpenOrderStep = (situation: SalesOrderSituation, beside: SalesOrderMainAction['beside']) => SalesOrderMainAction
+
+const OPEN_ORDER_STEPS: Record<OrderSupply['kind'], OpenOrderStep> = {
+  loading: () => action(null),
+  missing: missingAction,
+  prepared: ({ may }, beside) => action(may.openSupplierOrder ? 'openSupplierOrder' : null, 'notSent', beside),
+  ordered: (_situation, beside) => action(null, 'onTheWay', beside),
+  available: availableAction,
+}
+
 function openOrderAction(situation: SalesOrderSituation): SalesOrderMainAction {
   const { hasItems, supply, anyInStock, downPaymentOpen, may } = situation
   if (!hasItems) return action(may.invoice ? 'createInvoice' : null, 'noItems')
-  const beside = anyInStock && may.invoice && !downPaymentOpen ? 'partialInvoice' : null
-  switch (supply) {
-    case 'loading':
-      return action(null)
-    case 'missing':
-      return missingAction(situation, beside)
-    case 'prepared':
-      return action(may.openSupplierOrder ? 'openSupplierOrder' : null, 'notSent', beside)
-    case 'ordered':
-      return action(null, 'onTheWay', beside)
-    case 'available':
-      return availableAction(situation)
-  }
+  const partial = anyInStock && may.invoice && !downPaymentOpen
+  return OPEN_ORDER_STEPS[supply](situation, partial ? 'partialInvoice' : null)
 }
 
 /** The next useful step of a sales order, exactly one per situation (AUT-4741). */
