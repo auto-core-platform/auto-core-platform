@@ -86,6 +86,16 @@ function fillNewCustomer(values: { firstName?: string; lastName?: string; street
   fireEvent.change(screen.getByLabelText(oi.city), { target: { value: complete.city } })
 }
 
+function discardInput() {
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deCommon.discardChanges.confirm }))
+}
+
+const CLOSE_PATHS = {
+  escape: () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' }),
+  cancel: () => fireEvent.click(screen.getByRole('button', { name: oi.cancel })),
+  close: () => fireEvent.click(screen.getByRole('button', { name: deCommon.actions.close })),
+}
+
 function mockScheduledOrders(orders: unknown[]) {
   vi.mocked(workshopApi.useWorkshopOrders).mockReturnValue({ data: { data: orders }, isLoading: false, refetch: vi.fn() } as never)
 }
@@ -548,6 +558,73 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
   })
 
+  it.each(['escape', 'cancel', 'close'] as const)('asks before %s drops typed input and keeps it on "keep" (AUT-3921)', (path) => {
+    const onOpenChange = vi.fn()
+    render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} />)
+    fillIntakeValues()
+
+    CLOSE_PATHS[path]()
+    const confirm = screen.getByRole('alertdialog', { name: deCommon.discardChanges.title })
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    fireEvent.click(within(confirm).getByRole('button', { name: deCommon.discardChanges.keep }))
+    expect(document.getElementById('order-intake-odometer')).toHaveValue('12000')
+    expect(document.getElementById('order-intake-fuel')).toHaveValue(50)
+
+    CLOSE_PATHS[path]()
+    discardInput()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it.each([
+    ['an untouched dialog', {}],
+    ['a prefilled new vehicle', { initialTab: 'new-vehicle', initialSearch: 'WVWZZZ1KZ9W000001' } as const],
+    ['a preselected vehicle', { initialVehicleId: 'vehicle-1' }],
+  ])('closes %s without asking (AUT-3921)', (_case, props) => {
+    const onOpenChange = vi.fn()
+    // Only a preselected vehicle may load one; the shared mock would otherwise switch every dialog to it.
+    if (!('initialVehicleId' in props)) vi.mocked(vehiclesApi.useVehicle).mockReturnValue({ data: undefined } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} {...props} />)
+    if ('initialTab' in props) expect(screen.getByPlaceholderText(oi.vinPlaceholder)).toHaveValue(props.initialSearch)
+
+    CLOSE_PATHS.escape()
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it.each([
+    ['a new customer field', oi.firstName],
+    ['a new vehicle field', oi.vinPlaceholder],
+  ])('asks when only %s is filled, and not once it is cleared again (AUT-3921)', (_case, label) => {
+    const onOpenChange = vi.fn()
+    vi.mocked(vehiclesApi.useVehicle).mockReturnValue({ data: undefined } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} initialTab="new-vehicle" />)
+    const field = label === oi.vinPlaceholder ? screen.getByPlaceholderText(label) : screen.getByLabelText(label)
+
+    fireEvent.change(field, { target: { value: 'A' } })
+    CLOSE_PATHS.escape()
+    fireEvent.click(screen.getByRole('button', { name: deCommon.discardChanges.keep }))
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    fireEvent.change(field, { target: { value: '' } })
+    CLOSE_PATHS.escape()
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it.each([
+    ['the problem description', () => screen.getByLabelText(oi.notesLabel)],
+    ['the callback number', () => document.getElementById('callbackPhone') as HTMLElement],
+    ['the approval limit', () => document.getElementById('approvalLimit') as HTMLElement],
+  ])('asks when only %s is typed (AUT-3921)', (_case, field) => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+
+    fireEvent.change(field(), { target: { value: '5' } })
+    CLOSE_PATHS.escape()
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
+
   it.each(['cancel', 'escape'])('leaves the fuel level empty when reopened after %s (AUT-3920)', async (how) => {
     render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
     fireEvent.click(await screen.findByRole('button', { name: /2018 Volkswagen Golf VII/i }))
@@ -555,6 +632,7 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     if (how === 'cancel') fireEvent.click(screen.getByRole('button', { name: deCommon.actions.cancel }))
     else fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    discardInput()
 
     // The parent keeps the dialog mounted, so what is shown now is what the next open shows.
     await waitFor(() => expect(document.getElementById('order-intake-fuel')).toHaveValue(null))
@@ -874,6 +952,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     await waitFor(() => expect(screen.getByLabelText(oi.searchLabel)).toHaveValue('W-12345AB'))
 
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    discardInput()
     rerender(<WorkshopOrderIntakeDialog open={false} onOpenChange={vi.fn()} />)
     rerender(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
 
@@ -1096,6 +1175,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     fireEvent.click(screen.getByRole('button', { name: oi.cancel }))
+    discardInput()
     rejectOrder(
       Object.assign(new Error('Vehicle already has active order WO-2026-0007'), {
         status: 409,

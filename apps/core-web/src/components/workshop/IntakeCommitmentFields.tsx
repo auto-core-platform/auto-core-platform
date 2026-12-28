@@ -38,6 +38,9 @@ export function useIntakeCommitments(customerId: string) {
   const [pickupTextInvalid, setPickupTextInvalid] = useState(false)
   const [appointmentTextInvalid, setAppointmentTextInvalid] = useState(false)
   const phone = phoneInput ?? customer.data?.phone ?? ''
+  const phoneChanged = phoneInput !== null && phoneInput !== (customer.data?.phone ?? '')
+  /** Something was typed or picked that closing the dialog would lose. */
+  const changed = phoneChanged || pickupTextInvalid || appointmentTextInvalid || [pickup, appointment, limit].some(Boolean)
 
   /** Validated payload, or null (and an error shown) when a field is invalid. */
   const build = (now = new Date()): IntakeCommitmentPayload | null => {
@@ -71,7 +74,7 @@ export function useIntakeCommitments(customerId: string) {
     setAppointmentTextInvalid(false)
   }
 
-  return { appointment, setAppointment, pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, build, reset, setPickupTextInvalid, setAppointmentTextInvalid }
+  return { appointment, setAppointment, pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, build, reset, changed, setPickupTextInvalid, setAppointmentTextInvalid }
 }
 
 export type IntakeCommitments = ReturnType<typeof useIntakeCommitments>
