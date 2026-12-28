@@ -1848,7 +1848,6 @@
         },
         "remove": "Remove",
         "removeAria": "Remove {{title}}",
-        "save": "Save",
         "saved": "Delivery data saved",
         "saveFailed": "Delivery data not saved",
         "errors": {

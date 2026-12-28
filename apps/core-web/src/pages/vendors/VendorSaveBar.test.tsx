@@ -8,6 +8,7 @@ import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { VendorAddressCard } from './VendorAddressCard'
 import { VendorBankCard } from './VendorBankCard'
+import { VendorOrderingCard } from './VendorOrderingCard'
 import { VendorPaymentTermsCard } from './VendorPaymentTermsCard'
 import { VendorSaveBar } from './VendorSaveBar'
 
@@ -43,6 +44,7 @@ function renderCards(stored: Partial<Vendor> = {}) {
     <QueryClientProvider client={client}>
       <VendorSaveBar>
         <VendorAddressCard vendor={current} canEdit />
+        <VendorOrderingCard vendor={current} canEdit />
         <VendorBankCard vendor={current} canEdit />
         <VendorPaymentTermsCard vendor={current} canEdit />
       </VendorSaveBar>
@@ -71,22 +73,24 @@ describe('VendorSaveBar (AUT-3710)', () => {
     expect(height()).toBe('')
   })
 
-  it('WHEN three cards are changed THEN one button saves all of them', async () => {
+  it('WHEN four cards are changed THEN one button saves all of them', async () => {
     renderCards()
     fill(detail.address.city, 'Graz')
+    fill(detail.ordering.leadDays, '2')
     fill(detail.bank.bic, 'BKAUATWW')
     fill(detail.paymentTerms.netDays, '14')
 
     expect(saveButtons()).toHaveLength(1)
     expect(screen.getByTestId('vendor-save-bar')).toHaveTextContent(
-      [detail.address.title, detail.bank.title, detail.paymentTerms.title].join(', '),
+      [detail.address.title, detail.ordering.title, detail.bank.title, detail.paymentTerms.title].join(', '),
     )
     fireEvent.click(saveButtons()[0])
 
-    await waitFor(() => expect(puts).toHaveLength(3))
+    await waitFor(() => expect(puts).toHaveLength(4))
     expect(puts[0]).toMatchObject({ addressCity: 'Graz' })
-    expect(puts[1]).toMatchObject({ bic: 'BKAUATWW' })
-    expect(puts[2]).toMatchObject({ paymentTermDays: 14 })
+    expect(puts[1]).toMatchObject({ deliveryLeadDays: 2 })
+    expect(puts[2]).toMatchObject({ bic: 'BKAUATWW' })
+    expect(puts[3]).toMatchObject({ paymentTermDays: 14 })
   })
 
   it('WHEN Enter submits one card THEN every changed card is saved', async () => {
@@ -109,6 +113,16 @@ describe('VendorSaveBar (AUT-3710)', () => {
     await waitFor(() => expect(puts).toHaveLength(2))
     await waitFor(() => expect(screen.getByLabelText(detail.address.country)).toHaveFocus())
     expect(screen.getByTestId('vendor-save-bar')).toHaveTextContent(detail.address.title)
+  })
+
+  it('WHEN only a half-typed order cut-off is there THEN the bar is shown and saving marks the field', async () => {
+    renderCards()
+    fill(detail.ordering.cutoff, '1')
+    fireEvent.click(saveButtons()[0])
+
+    await waitFor(() => expect(screen.getByLabelText(detail.ordering.cutoff)).toHaveFocus())
+    expect(screen.getByRole('alert')).toHaveTextContent(detail.ordering.errors.cutoff)
+    expect(puts).toHaveLength(0)
   })
 
   it('WHEN the IBAN confirmation is missing THEN the button says why and nothing is sent', () => {

@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect } from 'react'
 
 /** The cards of the supplier file that are saved by the shared bar (AUT-3710), in save order. */
-export const VENDOR_SAVE_SECTIONS = ['address', 'bank', 'paymentTerms', 'costType'] as const
+export const VENDOR_SAVE_SECTIONS = ['address', 'ordering', 'bank', 'paymentTerms', 'costType'] as const
 export type VendorSaveSection = (typeof VENDOR_SAVE_SECTIONS)[number]
 
 export type VendorSaveEntry = {

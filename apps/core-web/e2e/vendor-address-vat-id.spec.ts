@@ -143,7 +143,7 @@ test.describe('Vendor ordering and delivery card (AUT-3723)', () => {
       card.getByLabel(O.cutoff, { exact: true }),
       card.getByLabel(O.portalUrl, { exact: true }),
       card.getByRole('button', { name: O.add.PICKUP }),
-      card.getByRole('button', { name: O.save }),
+      saveButton(page),
     ]) {
       await expect.poll(async () => Math.round((await control.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     }
