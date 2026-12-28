@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { type CapacityMoveOptions, type CapacityMoveRequest } from '@/features/workshop/capacity/capacity-move'
 import { formatDateLabel } from '@/features/workshop/planner/planner-time'
+import { formatTimeInZone } from '@/lib/format'
 
 type CapacityMoveMenuProps = {
   orderId: string
@@ -29,6 +30,8 @@ type CapacityMoveMenuProps = {
 export function CapacityMoveMenu({ orderId, orderNumber, date, timezone, options, carriedOver, disabled, onMove }: CapacityMoveMenuProps) {
   const { t } = useTranslation('workshop')
   const hasTargets = options.bays.length > 0 || options.days.length > 0
+  const label = (target: string, laterStartIso: string | undefined) =>
+    laterStartIso ? t('capacity.move.laterTarget', { target, time: formatTimeInZone(laterStartIso, timezone) }) : target
 
   return (
     <DropdownMenu>
@@ -53,9 +56,9 @@ export function CapacityMoveMenu({ orderId, orderNumber, date, timezone, options
           <DropdownMenuItem
             key={bay.bayId}
             className="min-h-11 md:min-h-0"
-            onSelect={() => onMove({ orderId, bayId: bay.bayId, targetDate: carriedOver ? date : undefined })}
+            onSelect={() => onMove({ orderId, bayId: bay.bayId, targetDate: carriedOver ? date : undefined, startIso: bay.laterStartIso })}
           >
-            {bay.name}
+            {label(bay.name, bay.laterStartIso)}
           </DropdownMenuItem>
         ))}
         {options.bays.length > 0 && options.days.length > 0 ? <DropdownMenuSeparator /> : null}
@@ -64,9 +67,9 @@ export function CapacityMoveMenu({ orderId, orderNumber, date, timezone, options
           <DropdownMenuItem
             key={day.date}
             className="min-h-11 md:min-h-0"
-            onSelect={() => onMove({ orderId, targetDate: day.date })}
+            onSelect={() => onMove({ orderId, targetDate: day.date, startIso: day.laterStartIso })}
           >
-            {formatDateLabel(day.date, timezone)}
+            {label(formatDateLabel(day.date, timezone), day.laterStartIso)}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

@@ -80625,6 +80625,22 @@
             "format": "date-time",
             "nullable": true
           },
+          "scheduledEndAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "blocksFrom": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "From here until `blocksUntil` the booking check refuses other orders on this bay; null when the order blocks nothing (finished)."
+          },
+          "blocksUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
           "carriedOverFrom": {
             "type": "string",
             "format": "date",
@@ -80645,6 +80661,9 @@
           "plannedHoursSource",
           "dayIndex",
           "dayCount",
+          "scheduledEndAt",
+          "blocksFrom",
+          "blocksUntil",
           "carriedOverFrom"
         ]
       },
