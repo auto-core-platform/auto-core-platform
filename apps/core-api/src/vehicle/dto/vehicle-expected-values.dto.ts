@@ -95,6 +95,36 @@ export class VehicleExpectedValuesDto {
   @MaxLength(STORED_TEXT_MAX)
   emission_class?: string | null;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(STORED_TEXT_MAX)
+  vehicle_type?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(STORED_TEXT_MAX)
+  fuel_type?: string | null;
+
+  @ApiPropertyOptional({ type: Number, nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Max(STORED_INT_MAX)
+  power_kw?: number | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(STORED_TEXT_MAX)
+  color?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(STORED_TEXT_MAX)
+  national_code?: string | null;
+
   @ApiPropertyOptional({ type: Boolean })
   @NotUndefined()
   @IsBoolean()

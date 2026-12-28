@@ -23,8 +23,8 @@ export function useVehicleScanPrefill(
     }
     if (Object.keys(plan.regulatory).length > 0) {
       setRegulatory((current) => ({ ...current, ...plan.regulatory }))
-      setReveal((count) => count + 1)
     }
+    if (plan.form.national_code || Object.keys(plan.regulatory).length > 0) setReveal((count) => count + 1)
     return plan.rows
   }
 

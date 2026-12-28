@@ -38,6 +38,7 @@ const intake = {
       model: field('Demo'),
       year: field(2019),
       firstRegistration: field('2019-03-12'),
+      nationalcode: field('NC1001'),
       holder: field({ firstName: 'pilot', lastName: 'customer' }),
     },
   },
@@ -108,6 +109,7 @@ describe('VehicleDialog registration upload (AUT-3644)', () => {
     expect(screen.getByTestId('vehicle-scan-row-plate').textContent).toBe(`${deVehicles.dialog.plate}W-1234`)
     // "Weitere Angaben" opens, so the first registration can be checked.
     expect(screen.getByDisplayValue('12.03.2019')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('NC1001')).toBeInTheDocument()
     await waitFor(() => expect(calls).toContain('DELETE /api/workshop/registration-intakes/int-1'))
   })
 

@@ -98,6 +98,7 @@ describe('vehicle routes', () => {
     ['GET /vehicles/pickerl-due', undefined, false, 'VehicleController_findPickerlDue'],
     ['GET /vehicles/pickerl-due/export', undefined, false, 'VehicleController_exportPickerlDue'],
     ['GET /vehicles/:id/pickerl-open-order', undefined, false, 'VehicleController_findOpenPickerlWorkshopOrder'],
+    ['GET /vehicles/:id/pickerl-contacts', undefined, false, 'VehicleController_findPickerlContacts'],
     ['POST /vehicles/:id/pickerl-contacts', undefined, false, 'VehicleController_recordPickerlContact'],
     ['POST /vehicles/:id/pickerl-hide', undefined, false, 'VehicleController_hidePickerlVehicle'],
     ['DELETE /vehicles/:id/pickerl-hide', 204, false, 'VehicleController_unhidePickerlVehicle'],
@@ -120,7 +121,7 @@ describe('vehicle routes', () => {
   );
 
   it('serves no other route under vehicles', () => {
-    expect(routes).toHaveLength(16);
+    expect(routes).toHaveLength(17);
   });
 
   it.each([

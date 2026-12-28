@@ -40,7 +40,7 @@ function useScanLabels() {
     firstRegistration: localized(VEHICLE_REGULATORY_FIELDS.firstRegistrationDate),
     co2: 'CO₂',
     holder: t('scan.holder'),
-    nationalcode: t('scan.nationalCode'),
+    nationalcode: t('technical.nationalCode'),
   }
   return labels
 }

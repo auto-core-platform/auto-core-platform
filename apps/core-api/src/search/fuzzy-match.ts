@@ -227,6 +227,15 @@ export async function appendFuzzyMatches<T extends { id: string }>({
   ];
 }
 
+/** VAT ID shape (ATU12345675, DE123456789): an identifier, never a misspelt name (AUT-3706). */
+const VAT_ID_RE = /^[a-z]{2}u?\d{7,}[a-z0-9]*$/i;
+
+function containsVatId(query: ParsedSearchQuery): boolean {
+  return [query.text.replace(/[\s.-]/g, ''), ...query.terms].some((value) =>
+    VAT_ID_RE.test(value),
+  );
+}
+
 /** Name-like input: anchors of the longest term, and the similarity of all terms against the row's text fields. */
 export function nameFuzzy<T>(
   query: ParsedSearchQuery,
@@ -237,10 +246,11 @@ export function nameFuzzy<T>(
   phoneticCodes: string[];
 } {
   const longest = [...query.terms].sort((a, b) => b.length - a.length)[0];
+  const fuzzy = !containsVatId(query);
   return {
-    anchors: isFuzzyEligible(query) ? candidateAnchors(longest) : [],
+    anchors: fuzzy && isFuzzyEligible(query) ? candidateAnchors(longest) : [],
     phoneticCodes:
-      query.kind === 'name' ? phoneticSearchCodes(query.terms) : [],
+      fuzzy && query.kind === 'name' ? phoneticSearchCodes(query.terms) : [],
     similarity: (row) => fuzzySimilarity(query.terms, fields(row)),
   };
 }

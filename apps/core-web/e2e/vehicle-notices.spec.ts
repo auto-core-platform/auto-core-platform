@@ -157,6 +157,65 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await attach(page, testInfo, 'open-campaigns-list-de-375')
   })
 
+  test('375px: one call is recorded for two actions of a vehicle and shows on the row (AUT-3676)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockPageChrome(page)
+    await mockJson(page, '/api/vehicle-notices/open/makes', { data: [] })
+    const recall = { ...campaign, id: 'notice-recall', type: 'RECALL', title: 'Synthetic brake recall', external_ref: 'SYN-RC-1' }
+    let followUp: Record<string, unknown> | null = null
+    const bodies: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-notices/open'), (route) =>
+      route.fulfill({
+        json: {
+          data: [{ ...recall, follow_up: followUp, vehicle: { id: vehicle.id, make: 'Skoda', model: 'Octavia', plate: 'W-642QA', vin: null } }],
+          total: 1,
+          page: 1,
+          limit: 25,
+          actions: [],
+          actions_total: 0,
+        },
+      }),
+    )
+    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [recall, campaign], open_count: 2 })
+    await mockJson(page, `/api/follow-ups/vehicle-notices/${recall.id}`, { data: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/follow-ups/vehicle-notices'), (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      bodies.push(route.request().postDataJSON())
+      followUp = {
+        id: 'entry-1',
+        outcome: 'NO_ANSWER',
+        status: 'IN_PROGRESS',
+        note: 'Mailbox',
+        actor_name: 'Alex Advisor',
+        created_at: new Date().toISOString(),
+        follow_up_on: null,
+        is_current: true,
+      }
+      return route.fulfill({ status: 201, json: { data: [followUp] } })
+    })
+    await page.goto('/vehicles/open-campaigns')
+
+    await page.getByRole('button', { name: deVehicles.followUp.action }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('checkbox', { name: new RegExp(campaign.title) }).click()
+    await dialog.getByRole('combobox', { name: deVehicles.followUp.outcome }).click()
+    await page.getByRole('option', { name: deVehicles.followUp.outcomes.NO_ANSWER }).click()
+    await dialog.getByLabel(deVehicles.followUp.note).fill('Mailbox')
+    await testInfo.attach('open-campaigns-follow-up-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: deCommon.actions.save }).click()
+
+    await expect(dialog).toBeHidden()
+    expect(bodies).toEqual([{ notice_ids: [recall.id, campaign.id], outcome: 'NO_ANSWER', note: 'Mailbox' }])
+    await expect(page.getByTestId('open-campaign-follow-up')).toContainText('Alex Advisor')
+    // The success toast slides in from the right: measure the layout once it is gone.
+    await expect(page.getByText(deVehicles.followUp.saveSuccess)).toBeHidden({ timeout: 10_000 })
+    expect(await controlsShorterThan44(page.getByTestId('open-campaigns-list'))).toEqual([])
+    await expectNoPageScroll(page)
+    expect(errors).toEqual([])
+    await page.getByTestId('open-campaign-follow-up').evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('open-campaigns-follow-up-row-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('375px: "Offene Aktionen" marks stock and customer-less vehicles and filters by ownership', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
     await mockPageChrome(page)

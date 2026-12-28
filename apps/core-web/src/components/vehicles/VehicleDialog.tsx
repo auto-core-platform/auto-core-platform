@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { ChevronDown } from 'lucide-react'
-import { findCo2Errors, hasVehicleExtraDetails, type Co2Errors } from './vehicle-extra-details'
+import { findDetailErrors, hasVehicleExtraDetails, type DetailErrors } from './vehicle-extra-details'
 import type { Customer, Vehicle } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { QuickCreateCustomer } from '@/components/sales/QuickCreateCustomer'
@@ -47,6 +47,7 @@ import { describeVinSaveError } from './vehicle-vin-duplicate'
 import { useVehiclePlateGuard } from './use-vehicle-plate-guard'
 import { CreateCustomFieldsSection } from '@/components/custom-fields/CreateCustomFieldsSection'
 import { VehiclePlateField } from './VehiclePlateField'
+import { VehicleTechnicalFields } from './VehicleTechnicalFields'
 import { PickerlAnnualField } from './PickerlAnnualField'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehiclePlateConflictNotice } from './VehiclePlateConflictNotice'
@@ -71,7 +72,7 @@ const REQUIRED_LABEL_CLASS = "after:ml-1 after:text-destructive after:content-['
 
 const SAVE_REASON_ID = 'vehicle-dialog-save-reason'
 
-function VehicleMoreDetails({ defaultOpen, forceOpen, reveal, children }: { defaultOpen: boolean; forceOpen: Co2Errors; reveal: number; children: ReactNode }) {
+function VehicleMoreDetails({ defaultOpen, forceOpen, reveal, children }: { defaultOpen: boolean; forceOpen: DetailErrors; reveal: number; children: ReactNode }) {
     const { t } = useTranslation('vehicles')
     const [open, setOpen] = useState(defaultOpen)
     useEffect(() => {
@@ -137,7 +138,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
     const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(vehicle?.customer || resetCustomer)
     const isEdit = !!vehicle
     const [keepIds, setKeepIds] = useState<string[]>([])
-    const [co2Errors, setCo2Errors] = useState<Co2Errors>({})
+    const [detailErrors, setDetailErrors] = useState<DetailErrors>({})
     const [regulatoryValues, setRegulatoryValues] = useState<VehicleRegulatoryValues>(
         () => regulatoryFromVehicle(vehicle),
     )
@@ -183,13 +184,18 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         },
     })
     const savingReason = isPending ? t('common:documentSave.saving') : null
+    /** Flags what is invalid under "Weitere Angaben" and opens the section; true when nothing is. */
+    const checkDetails = (data: VehicleFormValues) => {
+        const errors = findDetailErrors(regulatoryValues, data)
+        setDetailErrors(errors)
+        if (errors.power_kw) form.setError('power_kw', { message: t('vehicles:technical.powerRange') })
+        return Object.keys(errors).length === 0
+    }
     const onSubmit = (data: VehicleFormValues) => {
-        const errors = findCo2Errors(regulatoryValues)
-        setCo2Errors(errors)
-        if (Object.keys(errors).length > 0) return
+        if (!checkDetails(data)) return
         return submit(buildVehiclePayload(data, regulatoryValues, selectedCustomer), keepIds)
     }
-    const onInvalid = () => setCo2Errors(findCo2Errors(regulatoryValues))
+    const onInvalid = () => void checkDetails(form.getValues())
 
     /** Puts form, owner and extra values back to the stored vehicle, or to an empty create. */
     const applyInitial = useCallback(() => {
@@ -211,7 +217,7 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         setOpen(newOpen)
         onOpenChange?.(newOpen)
         if (newOpen) return
-        setCo2Errors({})
+        setDetailErrors({})
         // Drop cancelled input, so hidden "Weitere Angaben" values cannot be saved later.
         applyInitial()
     }
@@ -328,27 +334,15 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             />
                         </div>
 
-                        <VehicleMoreDetails defaultOpen={hasVehicleExtraDetails(vehicle)} forceOpen={co2Errors} reveal={scan.reveal}>
-                                <FormField
-                                control={form.control}
-                                name="engine_code"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>{t('vehicles:dialog.engineCode')}</FormLabel>
-                                        <FormControl>
-                                            <Input {...field} value={field.value ?? ''} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
+                        <VehicleMoreDetails defaultOpen={hasVehicleExtraDetails(vehicle)} forceOpen={detailErrors} reveal={scan.reveal}>
+                            <VehicleTechnicalFields control={form.control} />
                             <VehicleRegulatorySection
                                 mode="form"
                                 values={regulatoryValues}
-                                co2Errors={co2Errors}
+                                co2Errors={detailErrors}
                                 co2ErrorMessage={t('vehicles:dialog.co2OutOfRange')}
                                 onChange={(patch) => {
-                                    setCo2Errors({})
+                                    setDetailErrors({})
                                     setRegulatoryValues((current) => ({ ...current, ...patch }))
                                     if ('first_registration_date' in patch) suggestYear(patch.first_registration_date)
                                 }}

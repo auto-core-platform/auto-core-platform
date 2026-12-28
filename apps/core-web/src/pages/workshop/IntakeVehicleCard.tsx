@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { formatCustomerName } from '@/lib/format-customer-name'
+import { customerContactName, formatCustomerName } from '@/lib/format-customer-name'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { Card, CardContent } from '@/components/ui/card'
 import type { WorkshopSearchResponse } from '@/api/types'
@@ -26,6 +26,7 @@ export function IntakeVehicleCard({ vehicle, canCreateOrder, canAssignOwner, onA
   const { t } = useTranslation('workshop')
   const { t: tCommon } = useTranslation('common')
   const owner = vehicle.customer
+  const contact = customerContactName(owner)
   return (
     <Card className={`hover:bg-muted/50 transition-colors ${active ? 'ring-2 ring-ring' : ''}`} aria-current={active || undefined}>
       <CardContent className="p-4 flex flex-wrap justify-between items-center gap-2">
@@ -39,7 +40,10 @@ export function IntakeVehicleCard({ vehicle, canCreateOrder, canAssignOwner, onA
           <IntakeActiveOrderLines orders={vehicle.active_orders} />
           {owner ? (
             <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm">
-              <span>{t('intakeDashboard.owner', { name: formatCustomerName(owner) })}</span>
+              <span>
+                <span className="block">{t('intakeDashboard.owner', { name: formatCustomerName(owner) })}</span>
+                {contact && <span className="block text-muted-foreground" data-testid="intake-contact-person">{contact}</span>}
+              </span>
               <IntakePhoneLink phone={owner.phone} />
               {paymentHint && <PaymentHintBadge asOf={paymentHint.as_of} />}
             </div>

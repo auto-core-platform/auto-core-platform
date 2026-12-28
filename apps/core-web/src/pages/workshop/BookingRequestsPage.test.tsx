@@ -64,7 +64,7 @@ const openOrder = { id: 'order-9', orderNumber: 'WO-2026-0010', scheduledStartAt
 
 const exactMatch: BookingRequestMatch = {
   customerStatus: 'MATCHED',
-  customer: { id: 'c-1', firstName: 'Erika', lastName: 'Muster', email: 'erika@example.com', phone: null, blockLevel: 'NONE' },
+  customer: { id: 'c-1', firstName: 'Erika', lastName: 'Muster', companyName: null, email: 'erika@example.com', phone: null, blockLevel: 'NONE' },
   candidates: [],
   vehicleStatus: 'KNOWN',
   vehicle: { id: 'v-1', plate: 'W 123 AB', label: 'VW Golf', customerId: 'c-1' },
@@ -80,7 +80,7 @@ const candidateMatch: BookingRequestMatch = {
   customerStatus: 'CANDIDATES',
   customer: null,
   candidates: [
-    { id: 'c-2', firstName: 'Susi', lastName: 'Sorglos', email: 'susi@sorglos.at', phone: '+43 676 9876543', blockLevel: 'NONE' },
+    { id: 'c-2', firstName: 'Susi', lastName: 'Sorglos', companyName: null, email: 'susi@sorglos.at', phone: '+43 676 9876543', blockLevel: 'NONE' },
   ],
   vehicleStatus: 'OTHER_OWNER',
   vehicle: { id: 'v-2', plate: 'W 123 AB', label: 'VW Golf', customerId: 'c-9' },

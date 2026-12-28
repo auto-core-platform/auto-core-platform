@@ -9,6 +9,7 @@ import {
   vendorBrandWhere,
   vendorOffsetBrandWhere,
 } from './vendor-list-cursor.js';
+import { vendorSearchMatchWhere } from './vendor-search.js';
 
 describe('supplier list cursor helpers', () => {
   it.each([
@@ -66,7 +67,7 @@ describe('supplier list cursor helpers', () => {
     });
     const where = buildVendorCursorWhere('t', { search: 'a' });
     expect(where.tenant_id).toBe('t');
-    expect(where.OR).toHaveLength(3);
+    expect(where.AND).toEqual([vendorSearchMatchWhere('a', { iban: false })]);
     expect(vendorListFilterContext({ search: 'a' })).toEqual({
       search: 'a',
       brandIds: [],
@@ -82,10 +83,11 @@ describe('supplier list cursor helpers', () => {
     (search, escaped) => {
       const where = buildVendorCursorWhere('t', { search });
       expect(where.tenant_id).toBe('t');
-      expect(where.OR).toEqual(
-        ['name', 'email', 'account_number'].map((field) => ({
-          [field]: { contains: escaped, mode: 'insensitive' },
-        })),
+      expect(JSON.stringify(where.AND)).toContain(
+        JSON.stringify({ search_key: { contains: escaped } }),
+      );
+      expect(JSON.stringify(where.AND)).not.toContain(
+        JSON.stringify({ contains: search }),
       );
     },
   );
@@ -98,7 +100,8 @@ describe('supplier list cursor helpers', () => {
     });
     const both = buildVendorCursorWhere('t', { search: 'a', brandIds: '3' });
     expect(both.tenant_id).toBe('t');
-    expect(both.AND).toHaveLength(2);
+    expect(both.supportedBrands).toEqual({ some: { id: { in: [3] } } });
+    expect(both.AND).toHaveLength(1);
   });
 
   it('WHEN brandIds are junk THEN they are dropped and the filter is not applied', () => {

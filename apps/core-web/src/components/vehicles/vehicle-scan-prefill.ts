@@ -12,7 +12,7 @@ export type ScanStatus = 'filled' | 'kept' | 'same' | 'unsaved'
 
 export type ScanRow = { key: ScanFieldKey; value: string; status: ScanStatus; uncertain: boolean }
 
-export type ScanFormPatch = Partial<Record<'plate' | 'vin' | 'make' | 'model' | 'year', string>>
+export type ScanFormPatch = Partial<Record<'plate' | 'vin' | 'make' | 'model' | 'year' | 'national_code', string>>
 export type ScanRegulatoryPatch = {
   first_registration_date?: string
   co2_wltp_g_km?: number
@@ -25,6 +25,7 @@ export type ScanCurrent = {
   make?: string | null
   model?: string | null
   year?: string | null
+  national_code?: string | null
   first_registration_date?: string | null
   co2_wltp_g_km?: number | null
   co2_nedc_g_km?: number | null
@@ -38,7 +39,10 @@ const CO2_TARGETS: Record<string, 'co2_wltp_g_km' | 'co2_nedc_g_km'> = {
   NEDC: 'co2_nedc_g_km',
 }
 
-const FORM_KEYS = ['plate', 'vin', 'make', 'model', 'year'] as const
+/** Recognised value and the form field it goes into. */
+const FORM_FIELDS = [
+  ['plate', 'plate'], ['vin', 'vin'], ['make', 'make'], ['model', 'model'], ['year', 'year'], ['nationalcode', 'national_code'],
+] as const
 
 const isEmpty = (value: unknown) => value === null || value === undefined || String(value).trim() === ''
 
@@ -64,12 +68,12 @@ type ReadField = (key: ScanFieldKey) => { evidence: ScanEvidence; value: string 
 type ScanPlan = { form: ScanFormPatch; regulatory: ScanRegulatoryPatch; rows: ScanRow[] }
 
 function planFormFields(read: ReadField, current: ScanCurrent, plan: ScanPlan) {
-  for (const key of FORM_KEYS) {
+  for (const [key, field] of FORM_FIELDS) {
     const hit = read(key)
     if (!hit) continue
     const value = key === 'vin' ? normalizeVin(hit.value) : hit.value
-    const status = compare(current[key], value)
-    if (status === 'filled') plan.form[key] = value
+    const status = compare(current[field], value)
+    if (status === 'filled') plan.form[field] = value
     plan.rows.push(rowFor(key, hit.evidence, value, status))
   }
 }
@@ -110,9 +114,7 @@ export function planScanPrefill(fields: ScanFields, current: ScanCurrent): ScanP
   planFormFields(read, current, plan)
   planFirstRegistration(read, current, plan)
   planCo2(read, current, plan)
-  for (const key of ['holder', 'nationalcode'] as const) {
-    const hit = read(key)
-    if (hit) plan.rows.push(rowFor(key, hit.evidence, hit.value, 'unsaved'))
-  }
+  const holder = read('holder')
+  if (holder) plan.rows.push(rowFor('holder', holder.evidence, holder.value, 'unsaved'))
   return plan
 }

@@ -235,3 +235,13 @@ describe('labor cost rates (AUT-4413)', () => {
     await expect(redactAs('OWNER')).resolves.toEqual(order);
   });
 });
+
+describe('omitVehicleCost on the stock age totals', () => {
+  it('removes the count of vehicles without a cost basis', () => {
+    expect(
+      omitVehicleCost({
+        summary: { totals: { count: 2, missing_cost_count: 1 } },
+      }),
+    ).toEqual({ summary: { totals: { count: 2 } } });
+  });
+});
