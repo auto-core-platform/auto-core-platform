@@ -147,7 +147,7 @@ test.describe('AUT-1526: Zahlung zu Eingangsrechnung erfassen und stornieren', (
     await form
       .getByRole('textbox', { name: DE_FINANCE.vendors.detail.bank.confirmDate })
       .fill(`${pad(today.getDate())}.${pad(today.getMonth() + 1)}.${today.getFullYear()}`)
-    await form.getByRole('button', { name: DE_FINANCE.vendors.detail.bank.save }).click()
+    await page.getByTestId('vendor-save-bar').getByRole('button', { name: DE_FINANCE.vendors.detail.saveBar.save }).click()
     await expect(page.getByText(DE_FINANCE.vendors.detail.bank.saved)).toBeVisible()
 
     await openBill(page)

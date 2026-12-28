@@ -134,7 +134,7 @@ test('375px DE: an IBAN of another vendor is hinted with reason and link, saving
   await expectCardUsableOnPhone(page)
   await testInfo.attach('vendor-page-duplicate-iban-hint-de-375', { body: await shootPaymentCard(page), contentType: 'image/png' })
 
-  await page.getByTestId('vendor-bank-form').getByRole('button', { name: bank.save }).click()
+  await page.getByTestId('vendor-save-bar').getByRole('button', { name: deFinance.vendors.detail.saveBar.save }).click()
   await expect.poll(() => puts.length).toBe(1)
   expect(errors.consoleErrors).toEqual([])
   expect(errors.failedResponses).toEqual([])
