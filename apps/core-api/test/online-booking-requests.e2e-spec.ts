@@ -849,4 +849,48 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
 
     expect(res.body.slotEndAt).toBe(slotAt(20, 14).toISOString());
   });
+
+  it('AUT-3807: WHEN staff accept with corrected values THEN the new customer and vehicle carry them in the tenant', async () => {
+    const id = await pendingRequest('typo@example.com', 'W 380 ZZ');
+    const reserved = await verify(id, slotAt(16, 10));
+    expect(reserved.body).not.toHaveProperty('code');
+    const post = (body: object) =>
+      request(app.getHttpServer())
+        .post(`/api/online-booking/requests/${id}/accept`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(body);
+
+    const refused = await post({
+      createCustomer: true,
+      newCustomer: { email: 'nope' },
+    }).expect(400);
+    expect(refused.body.code).toBe('CUSTOMER_VALIDATION_FAILED');
+
+    const res = await post({
+      createCustomer: true,
+      newCustomer: { firstName: 'Maxi', phone: '0660 3807380' },
+      newVehicle: { plate: 'w 381 zz' },
+    }).expect(200);
+
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: {
+        id: (res.body as { orderId: string }).orderId,
+        tenant_id: tenantId,
+      },
+      include: { customer: true, vehicle: true },
+    });
+    expect(order.customer).toMatchObject({
+      tenant_id: tenantId,
+      first_name: 'Maxi',
+      last_name: 'Muster',
+      phone: '0660 3807380',
+      email: 'typo@example.com',
+    });
+    expect(order.vehicle).toMatchObject({
+      tenant_id: tenantId,
+      plate: 'W 381 ZZ',
+      plate_normalized: 'W381ZZ',
+    });
+    expect(order.callback_phone).toBeNull();
+  });
 });

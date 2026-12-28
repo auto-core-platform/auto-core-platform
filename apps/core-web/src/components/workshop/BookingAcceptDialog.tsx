@@ -13,6 +13,7 @@ import {
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { RescheduleSlotPicker } from '@/features/workshop/booking-requests/RescheduleSlotPicker'
@@ -34,17 +35,21 @@ import {
 } from '@/features/booking-requests/accept-options'
 import type { OwnerConflictVehicle } from '@/features/booking-requests/owner-conflict'
 import { AttachForm } from '@/components/workshop/BookingRequestOpenOrder'
+import { useInitialFocus } from '@/features/booking-requests/use-initial-focus'
+import { useNewRecords } from '@/features/booking-requests/use-new-records'
 import { BookingAcceptChoice } from './BookingAcceptChoice'
+import { NewCustomerFields, NewVehicleFields } from './BookingNewRecordFields'
 import { BookingVehiclePicker } from './BookingVehiclePicker'
 
 type SectionProps = {
   match: BookingRequestMatch
   selection: AcceptSelection
   copy: ChoiceCopy
+  records: ReturnType<typeof useNewRecords>
   onChange: (patch: Partial<AcceptSelection>) => void
 }
 
-function CustomerSection({ match, selection, copy, onChange }: SectionProps) {
+function CustomerSection({ match, selection, copy, records, onChange }: SectionProps) {
   const { t } = useTranslation('workshop')
   const options = customerOptions(match, selection, copy)
   return (
@@ -73,6 +78,9 @@ function CustomerSection({ match, selection, copy, onChange }: SectionProps) {
           </Label>
         </div>
       ) : null}
+      {selection.customer?.kind === 'new' ? (
+        <NewCustomerFields company={selection.company === true} values={records.values} onEdit={records.onEdit} />
+      ) : null}
       <BillToCustomerPicker
         value={null}
         testId="booking-request-customer-search"
@@ -92,7 +100,7 @@ function CustomerSection({ match, selection, copy, onChange }: SectionProps) {
   )
 }
 
-function VehicleSection({ match, selection, copy, onChange }: SectionProps) {
+function VehicleSection({ match, selection, copy, records, onChange }: SectionProps) {
   const { t } = useTranslation('workshop')
   const options = vehicleOptions(match, selection, copy)
   return (
@@ -108,6 +116,7 @@ function VehicleSection({ match, selection, copy, onChange }: SectionProps) {
         }}
         testId="booking-request-vehicle"
       />
+      {selection.vehicle?.kind === 'new' ? <NewVehicleFields values={records.values} onEdit={records.onEdit} /> : null}
       <BookingVehiclePicker
         selectedId={selection.vehicle?.kind === 'existing' ? selection.vehicle.id : null}
         onPick={(vehicle) => onChange({ vehicle: { kind: 'existing', ...vehicle } })}
@@ -155,16 +164,20 @@ function SelectionForm({
   const access = useAccess()
   const phone = slotProps.request.phone
   const phoneSaveOffered = can(access, 'customer.update') && offersPhoneSave(phone, match, selection)
+  const records = useNewRecords(slotProps.request, selection)
+  const formRef = useInitialFocus<HTMLDivElement>()
+  const reason = records.issue ? t(`bookingRequests.newRecord.${records.issue}`) : null
   const section = {
     match,
     selection,
     copy,
+    records,
     // A tick belongs to the customer it was made for.
     onChange: (patch: Partial<AcceptSelection>) =>
       setSelection((prev) => ({ ...prev, ...(patch.customer ? { savePhone: false } : {}), ...patch })),
   }
   return (
-    <>
+    <div ref={formRef} className="space-y-4">
       <div className="space-y-4">
         <CustomerSection {...section} />
         {phoneSaveOffered && phone ? (
@@ -184,15 +197,42 @@ function SelectionForm({
         <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
           {t('bookingRequests.cancel')}
         </Button>
-        <Button
-          className="max-md:min-h-11"
-          disabled={pending || !isSelectionComplete(selection) || (slotProps.reschedule && slotProps.slot === null)}
-          onClick={() => onConfirm(buildAcceptPayload(selection, phoneSaveOffered))}
-        >
-          {t(slotProps.reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm')}
+        <div className="flex flex-col gap-1">
+          <Button
+            data-accept-confirm=""
+            className="max-md:min-h-11"
+            disabled={
+              pending || reason !== null || !isSelectionComplete(selection) || (slotProps.reschedule && slotProps.slot === null)
+            }
+            aria-describedby={disabledReasonDescribedBy('booking-request-accept-reason', reason)}
+            onClick={() => onConfirm({ ...buildAcceptPayload(selection, phoneSaveOffered), ...records.payload })}
+          >
+            {t(slotProps.reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm')}
+          </Button>
+          <DisabledReason id="booking-request-accept-reason" reason={reason} />
+        </div>
+      </DialogFooter>
+    </div>
+  )
+}
+
+function MatchError({ onCancel, onRetry }: { onCancel: () => void; onRetry: () => void }) {
+  const { t } = useTranslation('workshop')
+  const ref = useInitialFocus<HTMLDivElement>()
+  return (
+    <div ref={ref} className="space-y-4">
+      <div role="alert" className="text-sm text-destructive">
+        {t('bookingRequests.matchFailed')}
+      </div>
+      <DialogFooter className="gap-2">
+        <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
+          {t('bookingRequests.cancel')}
+        </Button>
+        <Button data-accept-confirm="" className="max-md:min-h-11" onClick={onRetry}>
+          {t('bookingRequests.retry')}
         </Button>
       </DialogFooter>
-    </>
+    </div>
   )
 }
 
@@ -210,23 +250,7 @@ function MatchLoader({
   const { t } = useTranslation('workshop')
   const match = useBookingRequestMatch(slotProps.request.id)
   if (match.data) return <SelectionForm match={match.data} pending={pending} slotProps={slotProps} onCancel={onCancel} onConfirm={onConfirm} />
-  if (match.isError) {
-    return (
-      <>
-        <div role="alert" className="text-sm text-destructive">
-          {t('bookingRequests.matchFailed')}
-        </div>
-        <DialogFooter className="gap-2">
-          <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
-            {t('bookingRequests.cancel')}
-          </Button>
-          <Button className="max-md:min-h-11" onClick={() => void match.refetch()}>
-            {t('bookingRequests.retry')}
-          </Button>
-        </DialogFooter>
-      </>
-    )
-  }
+  if (match.isError) return <MatchError onCancel={onCancel} onRetry={() => void match.refetch()} />
   return <Skeleton className="h-32 w-full" aria-label={t('bookingRequests.matchLoading')} />
 }
 
@@ -259,6 +283,13 @@ function attachTarget(target: BookingRequestItem | undefined, ownAppointment: bo
   return ownAppointment ? null : (target?.openOrder ?? null)
 }
 
+/** AUT-3807: while the choices load, focus waits on the dialog instead of landing on a close button. */
+function focusDialogItself(event: Event) {
+  event.preventDefault()
+  const content = event.currentTarget as HTMLElement
+  content.focus()
+}
+
 export function BookingAcceptDialog({
   target,
   label,
@@ -289,7 +320,11 @@ export function BookingAcceptDialog({
   const attachTo = attachTarget(target, reschedule || separate)
   return (
     <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto" aria-describedby="booking-accept-label">
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto"
+        aria-describedby="booking-accept-label"
+        onOpenAutoFocus={focusDialogItself}
+      >
         <DialogHeader>
           <DialogTitle>{t(dialogTitleKey(reschedule, attachTo))}</DialogTitle>
           <p id="booking-accept-label" className="text-sm font-medium">

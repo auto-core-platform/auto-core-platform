@@ -522,6 +522,32 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(failedResponses).toEqual([])
   })
 
+  test('AUT-3807: WHEN a new customer\'s mistyped name is corrected in the accept dialog THEN accept sends the correction', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, { match: NEW_MATCH, items: [{ ...REQUEST, customerName: 'Erika Mustr', phone: '0660 111111' }] })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+    await page.goto('/workshop/booking-requests')
+    await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
+    const dialog = page.getByRole('dialog')
+    const confirm = dialog.getByRole('button', { name: de.acceptConfirm })
+    await expect(confirm).toBeFocused()
+
+    const lastName = dialog.getByLabel(de.newRecord.lastName)
+    await expect(lastName).toHaveValue('Mustr')
+    await expectTapTarget(lastName)
+    await lastName.fill('Muster')
+    await lastName.scrollIntoViewIfNeeded()
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'booking-requests-new-record-fields-de-375')
+    await confirm.click()
+
+    await expect(page.getByText(de.empty)).toBeVisible()
+    expect(decisions[0]?.body).toEqual({ createCustomer: true, newCustomer: { lastName: 'Muster' } })
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
   test('WHEN the advisor searches another customer and vehicle THEN accept sends the searched ids', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     const decisions = await mockRequests(page, { match: NEW_MATCH })

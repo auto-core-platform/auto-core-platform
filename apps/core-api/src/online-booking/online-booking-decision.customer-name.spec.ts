@@ -142,3 +142,57 @@ describe('OnlineBookingDecisionService.accept email case (AUT-2370)', () => {
     expect(tx.customer.create).not.toHaveBeenCalled();
   });
 });
+
+describe('OnlineBookingDecisionService.accept corrected values (AUT-3807)', () => {
+  it('creates customer and vehicle with the corrected values in the tenant', async () => {
+    const { service, tx } = setup('Erika Mustr');
+    tx.vehicle.create.mockRejectedValue(new Error('stop'));
+    await service
+      .accept(
+        'r-1',
+        {
+          createCustomer: true,
+          newCustomer: {
+            lastName: 'Muster',
+            phone: '0660 222222',
+            email: 'muster@example.com',
+          },
+          newVehicle: { plate: 'g 99 xy' },
+        },
+        NOW,
+      )
+      .catch(() => undefined);
+    expect(tx.customer.create.mock.calls[0][0].data).toMatchObject({
+      tenant_id: 't-1',
+      first_name: 'Erika',
+      last_name: 'Muster',
+      phone: '0660 222222',
+      email: 'muster@example.com',
+    });
+    expect(tx.vehicle.create.mock.calls[0][0].data).toMatchObject({
+      tenant_id: 't-1',
+      plate: 'G 99 XY',
+      plate_normalized: 'G99XY',
+    });
+    expect(tx.vehicle.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 't-1',
+          plate_normalized: 'G99XY',
+        }),
+      }),
+    );
+  });
+
+  it('refuses a corrected name that is blank with CUSTOMER_NAME_REQUIRED', async () => {
+    const { service, tx } = setup('Erika Muster');
+    await expect(
+      service.accept(
+        'r-1',
+        { createCustomer: true, newCustomer: { firstName: '', lastName: '' } },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ response: { code: 'CUSTOMER_NAME_REQUIRED' } });
+    expect(tx.customer.create).not.toHaveBeenCalled();
+  });
+});

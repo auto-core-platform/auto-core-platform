@@ -19,6 +19,7 @@ const copy = (deWorkshop as unknown as {
   }
 })
   .bookingRequests
+const recordCopy = (deWorkshop as unknown as { bookingRequests: { newRecord: Record<string, string> } }).bookingRequests.newRecord
 
 const accessRole = vi.hoisted(() => ({ current: 'OWNER' as 'OWNER' | 'TECH' }))
 
@@ -308,6 +309,79 @@ describe('BookingRequestsPage', () => {
     expect((choice as HTMLInputElement).checked).toBe(true)
     fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
     await waitFor(() => expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: { createCustomer: true } }))
+  })
+
+  it('AUT-3807: shows every stored value of the new records and sends the corrected ones', async () => {
+    mockMatch(newMatch)
+    mockList({ data: [{ ...request, customerName: 'Erika Mustr', phone: '0660 111111' }] })
+    const { accept } = mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    const value = (label: string) => (within(dialog).getByLabelText(label) as HTMLInputElement).value
+    expect(value(recordCopy.firstName)).toBe('Erika')
+    expect(value(recordCopy.lastName)).toBe('Mustr')
+    expect(value(recordCopy.phone)).toBe('0660 111111')
+    expect(value(recordCopy.email)).toBe('erika@example.com')
+    expect(value(recordCopy.plate)).toBe('W 123 AB')
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.lastName), { target: { value: 'Muster' } })
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.plate), { target: { value: 'W 124 AB' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    await waitFor(() =>
+      expect(accept).toHaveBeenCalledWith({
+        id: 'req-1',
+        data: { createCustomer: true, newCustomer: { lastName: 'Muster' }, newVehicle: { plate: 'W 124 AB' } },
+      }),
+    )
+  })
+
+  it('AUT-3807: an invalid value disables accept and names the reason under the button', () => {
+    mockMatch(newMatch)
+    mockList({ data: [request] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    const confirm = within(dialog).getByRole('button', { name: copy.acceptConfirm }) as HTMLButtonElement
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.firstName), { target: { value: '' } })
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.lastName), { target: { value: '' } })
+    expect(confirm.disabled).toBe(true)
+    expect(within(dialog).getByTestId('disabled-reason').textContent).toBe(recordCopy.nameMissing)
+    expect(confirm.getAttribute('aria-describedby')).toBe(within(dialog).getByTestId('disabled-reason').id)
+  })
+
+  it('AUT-3807: offers no value fields for existing records and focuses accept', () => {
+    mockList({ data: [request] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByLabelText(recordCopy.lastName)).toBeNull()
+    expect(within(dialog).queryByLabelText(recordCopy.plate)).toBeNull()
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+  })
+
+  it('AUT-3807: focuses the first open choice', () => {
+    mockMatch(candidateMatch)
+    mockList({ data: [request] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const picker = within(screen.getByRole('dialog')).getByTestId('booking-request-candidates')
+    expect(document.activeElement).toBe(within(picker).getAllByRole('radio')[0])
+  })
+
+  it('AUT-3807: a refused value keeps the dialog and the corrections', async () => {
+    mockMatch(newMatch)
+    mockList({ data: [request] })
+    mockMutations(vi.fn().mockRejectedValue({ response: { status: 400, data: { code: 'CUSTOMER_VALIDATION_FAILED' } } }))
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.accept }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText(recordCopy.lastName), { target: { value: 'Muster-Berger' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: copy.acceptConfirm }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect((within(screen.getByRole('dialog')).getByLabelText(recordCopy.lastName) as HTMLInputElement).value).toBe('Muster-Berger')
   })
 
   it('requires a choice among candidates and a vehicle of another owner before accepting', async () => {
