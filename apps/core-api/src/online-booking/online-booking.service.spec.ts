@@ -167,6 +167,33 @@ describe('OnlineBookingService cross checks (AUT-2630)', () => {
     });
   });
 
+  describe('privacy notice link (AUT-3794)', () => {
+    it.each([['https://example.at/datenschutz'], [null]])(
+      'stores %s for the active site only',
+      async (privacyNoticeUrl) => {
+        await service.updateSettings({ privacyNoticeUrl });
+        expect(
+          prisma.workshopOnlineBookingSettings.updateMany,
+        ).toHaveBeenCalledWith({
+          where: { tenant_id: 'tenant', site_id: 'site' },
+          data: { privacy_notice_url: privacyNoticeUrl },
+        });
+      },
+    );
+
+    it('answers 403 to an advisor', async () => {
+      tenantContext.getAuthenticatedUser.mockReturnValue({ role: 'SALES' });
+      await expect(
+        service.updateSettings({
+          privacyNoticeUrl: 'https://example.at/datenschutz',
+        }),
+      ).rejects.toThrow('Missing permission');
+      expect(
+        prisma.workshopOnlineBookingSettings.updateMany,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
   describe('appointment type without matching bay', () => {
     it('rejects an online bookable type whose bay kind has no active bay (Scenario 1)', async () => {
       prisma.bay.count.mockResolvedValue(0);

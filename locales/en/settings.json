@@ -3881,6 +3881,14 @@
       "confirmBody": "Deleted data cannot be restored.",
       "loadFailed": "Retention not loaded",
       "approveFailed": "Approval not saved"
+    },
+    "privacy": {
+      "label": "Privacy policy (link)",
+      "info": "The booking page links this address in its privacy notice. The workshop is responsible for the content. Empty: no link.",
+      "save": "Save link",
+      "saved": "Privacy link saved",
+      "unchanged": "Nothing changed",
+      "invalid": "Enter an address with https://"
     }
   },
   "tyreStorage": {

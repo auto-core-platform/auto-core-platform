@@ -37,6 +37,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { OnlineBookingSitesOverview } from './OnlineBookingSitesOverview'
 import { OnlineBookingRulesCard } from './OnlineBookingRulesCard'
 import { BookingRetentionCard } from './BookingRetentionCard'
+import { BookingPrivacyUrlCard } from './BookingPrivacyUrlCard'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { AppointmentTypeDialog } from './AppointmentTypeDialog'
 import { customerDurationMinutes } from './appointment-type-duration'
@@ -414,6 +415,7 @@ export function OnlineBookingSettingsTab() {
             <BookingLinkCard slug={settings.publicSlug} siteName={settings.siteName} canManage={canManage} />
           )}
           {settings.rules && <OnlineBookingRulesCard rules={settings.rules} canManage={canManage} />}
+          {settings.rules && <BookingPrivacyUrlCard url={settings.privacyNoticeUrl} canManage={canManage} />}
           <AppointmentTypesCard slotMinutes={settings.slotMinutes} />
         </>
       )}

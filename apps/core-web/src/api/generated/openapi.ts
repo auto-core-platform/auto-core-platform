@@ -38878,6 +38878,8 @@ export interface components {
             emailDeliveryAvailable: boolean;
             /** @description Booking rules of the site; null while online booking is off or the site has no settings row */
             rules: components["schemas"]["OnlineBookingRulesDto"] | null;
+            /** @description Privacy notice link of the booking page of the active site */
+            privacyNoticeUrl: string | null;
         };
         UpdateOnlineBookingSettingsDto: {
             enabled?: boolean;
@@ -38885,6 +38887,8 @@ export interface components {
             publicSlug?: string;
             /** @description Creates the booking link of the active site if it has none */
             createLink?: boolean;
+            /** @description http(s) link to the privacy notice of the active site; empty or null removes it */
+            privacyNoticeUrl?: string | null;
             minLeadHours?: number;
             maxDaysAhead?: number;
             dailyOnlineCap?: number;
@@ -39082,8 +39086,12 @@ export interface components {
             durationMinutes: number;
         };
         PublicSiteProfileDto: {
-            /** @description Workshop display name (the site name) */
+            /** @description Legal entity name, the sender of the booking mails */
             workshopName: string;
+            /** @description Name of the booked site */
+            siteName: string;
+            /** @description Privacy notice of the workshop; null when none is maintained */
+            privacyNoticeUrl: string | null;
             addressStreet: string | null;
             addressZip: string | null;
             addressCity: string | null;

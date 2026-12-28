@@ -117,6 +117,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       sites: [],
       emailDeliveryAvailable: expect.any(Boolean),
       rules: null,
+      privacyNoticeUrl: null,
     });
 
     for (const headers of [asAdmin(), asSales()]) {
@@ -245,6 +246,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       sites: [],
       emailDeliveryAvailable: expect.any(Boolean),
       rules: null,
+      privacyNoticeUrl: null,
     });
     await request(app.getHttpServer())
       .get('/api/online-booking/appointment-types')
@@ -422,6 +424,59 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       where: { name: { startsWith: 'AUT2630' } },
     });
     await db.bay.delete({ where: { id: bay.id } });
+  });
+
+  it('AUT-3794: WHEN an admin stores a privacy link THEN the public profile names the legal entity and links it; non-admins get 403', async () => {
+    const privacyNoticeUrl = 'https://example.at/datenschutz';
+    const patch = (headers: Record<string, string>, body: object) =>
+      request(app.getHttpServer())
+        .patch('/api/online-booking/settings')
+        .set(headers)
+        .send(body);
+    await patch(asSales(), { privacyNoticeUrl }).expect(403);
+    await patch(asTech(), { privacyNoticeUrl }).expect(403);
+    await patch(asAdmin(), { privacyNoticeUrl: 'javascript:alert(1)' }).expect(
+      400,
+    );
+    const saved = await patch(asAdmin(), { privacyNoticeUrl }).expect(200);
+    expect(saved.body.privacyNoticeUrl).toBe(privacyNoticeUrl);
+
+    const site = await createTenantAwarePrisma(
+      basePrisma,
+      tenantAId,
+    ).site.findFirstOrThrow({
+      where: { id: siteAId, tenant_id: tenantAId },
+      select: { name: true, legal_entity: { select: { name: true } } },
+    });
+    const profile = await request(app.getHttpServer())
+      .get(`/api/public/online-booking/${saved.body.publicSlug}`)
+      .expect(200);
+    expect(profile.body).toMatchObject({
+      workshopName: site.legal_entity.name,
+      siteName: site.name,
+      privacyNoticeUrl,
+    });
+    expect(Object.keys(profile.body).sort()).toEqual([
+      'addressCity',
+      'addressStreet',
+      'addressZip',
+      'appointmentTypes',
+      'emailDeliveryAvailable',
+      'holdTtlHours',
+      'maxDaysAhead',
+      'minLeadHours',
+      'phone',
+      'privacyNoticeUrl',
+      'retention',
+      'siteName',
+      'timezone',
+      'workshopName',
+    ]);
+
+    const removed = await patch(asAdmin(), { privacyNoticeUrl: null }).expect(
+      200,
+    );
+    expect(removed.body.privacyNoticeUrl).toBeNull();
   });
 
   it('Scenario 4: WHEN a mechanic opens the type endpoints THEN list and create are 403', async () => {
