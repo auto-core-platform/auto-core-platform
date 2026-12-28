@@ -208,9 +208,10 @@ test.describe('Sales order INVOICED label (AUT-1635)', () => {
       await testInfo.attach(`sales-order-invoiced-list-${language}-1280`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await row.getByText('SO-2026-7').click()
-      const marker = page.getByRole('button', { name: sales.orders.detail.invoiced })
-      await expect(marker).toBeDisabled()
-      expect(sales.orders.detail.invoiced).toBe(enums.status.INVOICED)
+      await expect(page.getByRole('heading', { level: 1, name: 'SO-2026-7' })).toBeVisible()
+      // The status says it once: no disabled button and no line above the table repeat it (AUT-4719).
+      await expect(page.locator('main').getByText(enums.status.INVOICED, { exact: true })).toHaveCount(1)
+      await expect(page.getByText(sales.orders.detail.lockedTitle)).toHaveCount(0)
       await testInfo.attach(`sales-order-invoiced-detail-${language}-1280`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(errors, 'console and network errors').toEqual([])
     })

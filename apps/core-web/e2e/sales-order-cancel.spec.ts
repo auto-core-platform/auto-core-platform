@@ -6,6 +6,7 @@ import { pageOverflow } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
+import { openOrderMenu } from './utils/sales-order-more-menu'
 
 const ORDER_ID = 'so-cancel'
 const NUMBER = 'SO-2026-33'
@@ -68,9 +69,9 @@ for (const { language, sales } of [
     const cancels = await mockOrder(page)
     await page.goto(`/sales-orders/${ORDER_ID}`)
 
-    const trigger = page.locator(ACTION)
+    const trigger = (await openOrderMenu(page, sales)).locator(ACTION)
     await expect(trigger).toHaveText(sales.orders.detail.cancel.action)
-    expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await trigger.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await trigger.click()
 
     const dialog = dialogOf(page)
@@ -87,6 +88,7 @@ for (const { language, sales } of [
     const card = page.getByTestId('sales-order-cancelled-card')
     await expect(card).toContainText(REASON)
     await expect(page.getByText('Bremsscheibe')).toBeVisible()
+    await expect(page.getByRole('button', { name: sales.orders.detail.moreActions, exact: true })).toHaveCount(0)
     for (const id of ['salesOrder.cancel', 'salesOrder.advanceStatus', 'salesOrder.createInvoice', 'salesOrder.releasePicks', 'salesOrder.delete']) {
       await expect(page.locator(`[data-action-id="${id}"]`)).toHaveCount(0)
     }
@@ -102,7 +104,7 @@ test('WHEN the order got an invoice meanwhile THEN the dialog closes and the inv
   await mockOrder(page, { reject: 'SALES_ORDER_HAS_INVOICE' })
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
-  await page.locator(ACTION).click()
+  await (await openOrderMenu(page)).locator(ACTION).click()
   await dialogOf(page).getByLabel(deSales.orders.detail.cancel.reasonLabel).fill(REASON)
   await dialogOf(page).getByRole('button', { name: deSales.orders.detail.cancel.submit, exact: true }).click()
 
@@ -110,7 +112,11 @@ test('WHEN the order got an invoice meanwhile THEN the dialog closes and the inv
   await expect(toast).toContainText(deSales.orders.detail.cancel.hasInvoice)
   await expect(dialogOf(page)).toHaveCount(0)
   await expect(page.getByTestId('sales-order-invoice-card')).toBeVisible()
-  await expect(page.locator(ACTION)).toHaveCount(0)
+  // The menu keeps the next status, but no longer offers to cancel.
+  const menu = await openOrderMenu(page)
+  await expect(menu).toBeVisible()
+  await expect(menu.locator(ACTION)).toHaveCount(0)
+  await page.keyboard.press('Escape')
   await expect(page.getByTestId('sales-order-cancelled-card')).toHaveCount(0)
   await expect(toast).toHaveCSS('opacity', '1')
   await testInfo.attach('sales-order-cancel-rejected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
@@ -123,7 +129,7 @@ test('WHEN a line is invalid THEN cancelling says so in the dialog and sends not
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
   await page.locator('#line-0-description').fill('')
-  await page.locator(ACTION).click()
+  await (await openOrderMenu(page)).locator(ACTION).click()
   await dialogOf(page).getByLabel(deSales.orders.detail.cancel.reasonLabel).fill(REASON)
   await dialogOf(page).getByRole('button', { name: deSales.orders.detail.cancel.submit, exact: true }).click()
 
@@ -138,7 +144,7 @@ test('WHEN Cmd+K runs "Stornieren" on the order THEN the dialog asks for the rea
   const cancels = await mockOrder(page)
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
-  await expect(page.locator(ACTION)).toBeVisible()
+  await expect(page.getByRole('button', { name: deSales.orders.detail.moreActions, exact: true })).toBeVisible()
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('option').and(page.locator(ACTION)).click()
 
@@ -199,6 +205,7 @@ test('WHEN the member is in accounting THEN the order offers no cancel action, a
 
   await expect(page.getByText(NUMBER).first()).toBeVisible()
   await expect(page).toHaveURL(new RegExp(`/sales-orders/${ORDER_ID}$`))
+  await expect(page.getByRole('button', { name: deSales.orders.detail.moreActions, exact: true })).toHaveCount(0)
   await expect(page.locator(ACTION)).toHaveCount(0)
   await expect(dialogOf(page)).toHaveCount(0)
   expect(cancels).toEqual([])

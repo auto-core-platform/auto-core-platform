@@ -14,6 +14,11 @@
     "de": "Die Terminart wurde nicht gefunden.",
     "public": true
   },
+  "ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH": {
+    "en": "The requester is not the order's customer. Please confirm.",
+    "de": "Die anfragende Person ist nicht der Auftragskunde. Bitte bestätigen.",
+    "public": true
+  },
   "ONLINE_BOOKING_CAPTCHA_INVALID": {
     "en": "The security check failed. Please try again.",
     "de": "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",

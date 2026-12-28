@@ -75,7 +75,9 @@ describe('customer email templates (AUT-356 phase 3)', () => {
     });
 
     expect(draft.subject).toBe('Updated estimate KV-2026-0005 (version 3)');
-    expect(draft.text).toContain('version 3, replaces version 2 of 14.10.2026');
+    expect(draft.text).toContain(
+      'version 3, replaces version 2 of 14 October 2026',
+    );
     expect(draft.text).toContain('New amount: €1,234.50 gross');
   });
 

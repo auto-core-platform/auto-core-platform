@@ -25502,6 +25502,11 @@ export interface components {
             legal_blocks_accepted: boolean;
             /** @description The customer has accepted the B2C non-binding declaration (KSchG § 5 Abs 2). Must be true to approve. */
             b2c_declaration_accepted: boolean;
+            /**
+             * @description The language version of the legal texts the customer saw when deciding. Kept as evidence.
+             * @enum {string}
+             */
+            legal_language?: "de" | "en";
         };
         /** @enum {string} */
         WorkshopHolidaySource: "MANUAL" | "IMPORTED";
@@ -25873,6 +25878,8 @@ export interface components {
             /** @description Searched length after rounding to the slot grid. */
             durationMinutes: number;
             slots: components["schemas"]["PlannerFreeSlotDto"][];
+            /** @description More proposals follow after the last one. */
+            hasMore: boolean;
         };
         WorkshopCapacityAbsentMechanicDto: {
             name: string;
@@ -26545,6 +26552,15 @@ export interface components {
             year: number;
             plate?: string | null;
         };
+        BoardNextStepDto: {
+            /** @enum {string} */
+            kind: "ACCEPT" | "FINISH";
+            /** @description The last open task; checking it off finishes the order. */
+            taskId: string | null;
+            /** @enum {string|null} */
+            blockedReason: "NO_TASKS" | "OPEN_TASKS" | "CAR_WITH_CUSTOMER" | null;
+            openTaskCount: number;
+        };
         BoardMechanicHoursDto: {
             /** @description Null: the order's mechanic. */
             mechanicId: string | null;
@@ -26622,6 +26638,8 @@ export interface components {
              * @example 2.5
              */
             plannedLaborHours?: number;
+            /** @description The status step the board offers (AUT-3757). */
+            nextStep?: components["schemas"]["BoardNextStepDto"] | null;
             /**
              * @description Open LABOR hours (tasks not DONE) that fall on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).
              * @example 1.5
@@ -39214,6 +39232,10 @@ export interface components {
             scheduledStartAt: string | null;
             /** @description True when the requested days are free of the live orders of this plate, so a separate appointment can be booked. */
             separateAllowed: boolean;
+            /** @description Customer of the order. */
+            customerName: string | null;
+            /** @description AUT-3816: false when neither e-mail nor name of the requester match the order's customer; attaching then needs confirmOtherRequester. */
+            requesterMatches: boolean;
         };
         BookingRequestListItemDto: {
             id: string;
@@ -39318,6 +39340,8 @@ export interface components {
             vehicleId?: string;
             /** @description Live order of the requested plate to attach the request to instead of scheduling a new order: the request is closed as accepted, its wish is appended to the order notes and the hold is released. */
             attachToOrderId?: string;
+            /** @description AUT-3816: required with attachToOrderId when the requester is not the order's customer. */
+            confirmOtherRequester?: boolean;
             /** @description Explicit choice to create a new customer although an e-mail match or candidates exist; ignored when customerId is set. */
             createCustomer?: boolean;
             /** @description A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set. */
@@ -51482,12 +51506,20 @@ export interface operations {
     WorkshopPlannerController_listNextSlots: {
         parameters: {
             query: {
+                /** @description Only proposals that start after this one (next page). */
+                after?: string;
                 bayId?: string;
                 /** @description Wanted slot length. Rounded up to the site slot grid. */
                 durationMinutes: number;
                 /** @description First local day to search (site timezone). Defaults to today; slots in the past are never returned. */
                 fromDate?: string;
                 limit?: number;
+                /** @description Most proposals per day. Without it a day is not capped. */
+                maxPerDay?: number;
+                /** @description Start before (morning) or from (afternoon) 12:00 site time. */
+                timeOfDay?: "morning" | "afternoon";
+                /** @description Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone). */
+                weekdays?: string;
             };
             header?: never;
             path?: never;

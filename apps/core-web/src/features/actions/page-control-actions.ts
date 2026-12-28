@@ -218,13 +218,14 @@ export function createPurchaseBillFormActions(t: TFunction<'finance'>) {
   }
 }
 
-/** `salesOrder.finishCreate`: "Fertig" of the new customer order. */
+/** `salesOrder.finishCreate`: creates the new customer order or quote. */
 export function createSalesOrderFinishAction(
   t: TFunction<'sales'>,
+  isQuote = false,
 ): EntityActionDefinition<PageControlRecord, RunContext> {
   return createFormAction(
     ENTITY_ACTION_IDS.salesOrderFinishCreate,
-    t('orders.create.done'),
+    t(isQuote ? 'orders.create.doneQuote' : 'orders.create.done'),
     CircleCheck,
     (access) => can(access, 'sales.order.create'),
   )

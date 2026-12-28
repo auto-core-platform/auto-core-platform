@@ -1,5 +1,6 @@
 import { PUBLIC_APPROVAL_PATH_PREFIX } from '@/lib/public-approval-path'
 import { PublicEstimateApprovalPage } from './PublicEstimateApprovalPage'
+import { preferredPageLanguage } from './public-estimate-language'
 
 /** The token is the path segment after /approve/. Anything after it (slashes, query) is ignored. */
 export function readApprovalToken(pathname: string): string {
@@ -16,5 +17,10 @@ export function readApprovalToken(pathname: string): string {
  * the app shell or the auth bootstrap run for a customer who only holds the link.
  */
 export function PublicEstimateApprovalRoot() {
-  return <PublicEstimateApprovalPage token={readApprovalToken(window.location.pathname)} />
+  return (
+    <PublicEstimateApprovalPage
+      token={readApprovalToken(window.location.pathname)}
+      errorLanguage={preferredPageLanguage(window.navigator.language)}
+    />
+  )
 }

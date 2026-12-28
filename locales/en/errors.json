@@ -1075,6 +1075,7 @@
     "NUMERIC_VALUE_OUT_OF_RANGE": "A number you entered is too large.",
     "ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN": "An appointment type with this name already exists.",
     "ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND": "Appointment type not found.",
+    "ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH": "The requester is not the order's customer. Please confirm.",
     "ONLINE_BOOKING_CAPTCHA_INVALID": "The security check failed. Please try again.",
     "ONLINE_BOOKING_CONTACT_WORKSHOP": "This request is not possible online. Please call the workshop.",
     "ONLINE_BOOKING_CUSTOMER_CANDIDATES": "Matching customers already exist. Please select a customer.",
