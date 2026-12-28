@@ -42,6 +42,19 @@ export class BookingRequestOpenOrderDto {
       'True when the requested days are free of the live orders of this plate, so a separate appointment can be booked.',
   })
   separateAllowed!: boolean;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Customer of the order.',
+  })
+  customerName!: string | null;
+
+  @ApiProperty({
+    description:
+      "AUT-3816: false when neither e-mail nor name of the requester match the order's customer; attaching then needs confirmOtherRequester.",
+  })
+  requesterMatches!: boolean;
 }
 
 export class BookingRequestListItemDto {
@@ -270,6 +283,14 @@ export class AcceptBookingRequestDto {
   @IsOptional()
   @IsUUID()
   attachToOrderId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "AUT-3816: required with attachToOrderId when the requester is not the order's customer.",
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOtherRequester?: boolean;
 
   @ApiPropertyOptional({
     description:

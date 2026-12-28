@@ -60,7 +60,7 @@ const request: BookingRequestItem = {
   openOrder: null, plateHolderName: null,
 }
 
-const openOrder = { id: 'order-9', orderNumber: 'WO-2026-0010', scheduledStartAt: '2026-12-07T09:00:00.000Z', separateAllowed: false }
+const openOrder = { id: 'order-9', orderNumber: 'WO-2026-0010', scheduledStartAt: '2026-12-07T09:00:00.000Z', separateAllowed: false, customerName: 'Erika Muster', requesterMatches: true }
 
 const exactMatch: BookingRequestMatch = {
   customerStatus: 'MATCHED',
@@ -527,6 +527,54 @@ describe('BookingRequestsPage', () => {
         action: { label: copy.openOrderAction, onClick: expect.any(Function) },
       }),
     )
+  })
+
+  it('AUT-3816: a matching customer sees no extra warning, checkbox or reason line', () => {
+    mockList({ data: [{ ...request, openOrder }] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.attach }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).queryByTestId('booking-request-other-requester')).toBeNull()
+    expect(within(dialog).queryByTestId('disabled-reason')).toBeNull()
+    expect(within(dialog).getByRole('button', { name: copy.attachConfirm })).toHaveProperty('disabled', false)
+  })
+
+  it('AUT-3816: for another person names both, stays locked until ticked, then sends the confirmation', async () => {
+    mockList({ data: [{ ...request, openOrder: { ...openOrder, customerName: 'Elisabeth Wagner', requesterMatches: false } }] })
+    const { accept } = mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.attach }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByTestId('booking-request-other-requester').textContent).toContain(
+      copy.attachOtherPerson.replace('{{customer}}', 'Elisabeth Wagner').replace('{{requester}}', 'Erika Muster'),
+    )
+    const confirm = within(dialog).getByRole('button', { name: copy.attachConfirm })
+    expect(confirm).toHaveProperty('disabled', true)
+    expect(within(dialog).getByTestId('disabled-reason').textContent).toBe(copy.attachOtherReason)
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: copy.attachOtherConfirm }))
+    expect(within(dialog).queryByTestId('disabled-reason')).toBeNull()
+    fireEvent.click(confirm)
+    await waitFor(() =>
+      expect(accept).toHaveBeenCalledWith({ id: 'req-1', data: { attachToOrderId: 'order-9', confirmOtherRequester: true } }),
+    )
+  })
+
+  it('AUT-3816: names an order without a customer', () => {
+    mockList({ data: [{ ...request, openOrder: { ...openOrder, customerName: null, requesterMatches: false } }] })
+    mockMutations()
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: copy.attach }))
+    expect(screen.getByRole('dialog').textContent).toContain(copy.attachNoCustomer.replace('{{requester}}', 'Erika Muster'))
+  })
+
+  it('AUT-3816: adding is the primary card action only for the order customer', () => {
+    mockList({ data: [{ ...request, openOrder }, { ...request, id: 'req-2', openOrder: { ...openOrder, requesterMatches: false } }] })
+    mockMutations()
+    renderPage()
+    const [own, other] = screen.getAllByRole('button', { name: copy.attach })
+    expect(own.className).toContain('bg-primary')
+    expect(other.className).not.toContain('bg-primary')
   })
 
   it('Cmd+K reschedule on a request with an open order sends the chosen slot, never attachToOrderId', async () => {

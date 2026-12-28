@@ -39176,6 +39176,10 @@ export interface components {
             scheduledStartAt: string | null;
             /** @description True when the requested days are free of the live orders of this plate, so a separate appointment can be booked. */
             separateAllowed: boolean;
+            /** @description Customer of the order. */
+            customerName: string | null;
+            /** @description AUT-3816: false when neither e-mail nor name of the requester match the order's customer; attaching then needs confirmOtherRequester. */
+            requesterMatches: boolean;
         };
         BookingRequestListItemDto: {
             id: string;
@@ -39280,6 +39284,8 @@ export interface components {
             vehicleId?: string;
             /** @description Live order of the requested plate to attach the request to instead of scheduling a new order: the request is closed as accepted, its wish is appended to the order notes and the hold is released. */
             attachToOrderId?: string;
+            /** @description AUT-3816: required with attachToOrderId when the requester is not the order's customer. */
+            confirmOtherRequester?: boolean;
             /** @description Explicit choice to create a new customer although an e-mail match or candidates exist; ignored when customerId is set. */
             createCustomer?: boolean;
             /** @description A new customer is created as a company (the requested name becomes the company name); ignored when customerId is set. */
