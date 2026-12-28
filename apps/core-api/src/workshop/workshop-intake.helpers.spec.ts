@@ -248,8 +248,29 @@ describe('workshop-intake.helpers', () => {
           { plate_normalized: { contains: 'ABC' } },
           { make: { contains: 'ABC', mode: 'insensitive' } },
           { model: { contains: 'ABC', mode: 'insensitive' } },
+          { AND: [{ search_key: { contains: 'abc' } }] },
         ],
       });
+    });
+
+    it('matches make and model together, word by word and without accents (AUT-3924)', () => {
+      const where = buildVehicleSearchWhere('tenant-1', 'Škoda Octavia');
+      expect(where.OR).toContainEqual({
+        AND: [
+          { search_key: { contains: 'skoda' } },
+          { search_key: { contains: 'octavia' } },
+        ],
+      });
+    });
+
+    it('adds no word branch for a one-letter word', () => {
+      const where = buildVehicleSearchWhere('tenant-1', 'Audi A');
+      expect(JSON.stringify(where.OR)).not.toContain('search_key');
+    });
+
+    it('adds the vehicles of a matching order number', () => {
+      const where = buildVehicleSearchWhere('tenant-1', '0062', ['veh-1']);
+      expect(where.OR).toContainEqual({ id: { in: ['veh-1'] } });
     });
   });
 

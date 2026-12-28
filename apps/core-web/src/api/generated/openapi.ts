@@ -26695,9 +26695,15 @@ export interface components {
             updatedAt?: string;
             vehicles: components["schemas"]["WorkshopSearchCustomerVehicleDto"][];
         };
+        WorkshopSearchHitsDto: {
+            vehicles: components["schemas"]["WorkshopSearchVehicleDto"][];
+            customers: components["schemas"]["WorkshopSearchCustomerDto"][];
+        };
         WorkshopSearchDataDto: {
             vehicles: components["schemas"]["WorkshopSearchVehicleDto"][];
             customers: components["schemas"]["WorkshopSearchCustomerDto"][];
+            /** @description Only when nothing matched: up to five similar records ("Did you mean"). */
+            suggestions?: components["schemas"]["WorkshopSearchHitsDto"];
         };
         WorkshopSearchMetaDto: {
             total: number;

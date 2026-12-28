@@ -66,12 +66,22 @@ export class WorkshopSearchCustomerDto extends CustomerResponseDto {
   vehicles!: WorkshopSearchCustomerVehicleDto[];
 }
 
-export class WorkshopSearchDataDto {
+export class WorkshopSearchHitsDto {
   @ApiProperty({ type: [WorkshopSearchVehicleDto] })
   vehicles!: WorkshopSearchVehicleDto[];
 
   @ApiProperty({ type: [WorkshopSearchCustomerDto] })
   customers!: WorkshopSearchCustomerDto[];
+}
+
+export class WorkshopSearchDataDto extends WorkshopSearchHitsDto {
+  @ApiProperty({
+    type: () => WorkshopSearchHitsDto,
+    required: false,
+    description:
+      'Only when nothing matched: up to five similar records ("Did you mean").',
+  })
+  suggestions?: WorkshopSearchHitsDto;
 }
 
 export class WorkshopSearchMetaDto {
