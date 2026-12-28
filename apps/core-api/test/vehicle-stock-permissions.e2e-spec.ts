@@ -147,6 +147,12 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
       success: 200,
     },
     {
+      name: 'move targets',
+      method: 'get',
+      url: () => `${STOCK}/${vehicleId}/move-targets`,
+      success: 200,
+    },
+    {
       name: 'patch',
       method: 'patch',
       url: () => `${STOCK}/${vehicleId}`,
@@ -170,6 +176,8 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
         toSiteId: target.siteId,
         toLocationId: target.lotId,
         expectedLocationId: vehicle.location_id,
+        // The vehicle has a sale draft, which moves along (AUT-3590).
+        moveDraftSales: true,
       };
     },
     success: 201,
@@ -331,9 +339,22 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
         'calculated_profit',
         'over_90_cost_basis',
         'purchase_price',
+        'missing_cost_count',
       ]) {
         expect(text).not.toContain(key);
       }
+    });
+
+    it('ignores the missing-cost filter of the stock age for SALES', async () => {
+      const url = `${STOCK}/reports/stock-age`;
+      const all = await call('get', url, bearers.SALES).expect(200);
+      const filtered = await call(
+        'get',
+        `${url}?missing_cost=true`,
+        bearers.SALES,
+      ).expect(200);
+      expect(filtered.body.meta.total).toBe(all.body.meta.total);
+      expect(all.body.meta.total).toBeGreaterThanOrEqual(1);
     });
 
     it('omits cost in the PATCH response for SALES and keeps it for ADMIN', async () => {

@@ -15,6 +15,11 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import type { MoveVehicleSiteDto } from './dto/move-vehicle-site.dto.js';
+import type { VehicleMoveTargetsDto } from './dto/vehicle-move-targets.dto.js';
+import {
+  assertNoRunningPrep,
+  moveDraftSales,
+} from './vehicle-stock-move.helpers.js';
 
 const DEALER_ROLES: readonly VehicleInventoryRole[] = [
   VehicleInventoryRole.USED,
@@ -70,6 +75,11 @@ export class VehicleStockMoveService {
       const vehicle = await this.lockVehicle(tx, tenantId, vehicleId);
       this.assertMovableVehicle(vehicle, sourceSiteId, dto.expectedLocationId);
       await this.lockVehicleSales(tx, tenantId, vehicleId);
+      await assertNoRunningPrep(
+        tx,
+        { tenantId, siteId: sourceSiteId, vehicleId },
+        vehicle.stock_status,
+      );
 
       const destination = await tx.storageLocation.findFirst({
         where: {
@@ -112,11 +122,67 @@ export class VehicleStockMoveService {
         });
       }
 
+      await moveDraftSales(tx, {
+        tenantId,
+        vehicleId,
+        toSiteId: dto.toSiteId,
+        authorizedSiteIds,
+        confirmed: dto.moveDraftSales === true,
+      });
+
       return tx.vehicle.findFirst({
         where: { id: vehicleId, tenant_id: tenantId },
         include: { location: true },
       });
     });
+  }
+
+  /** Authorized sites of the same legal entity, with their vehicle lots. */
+  async listMoveTargets(vehicleId: string): Promise<VehicleMoveTargetsDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const sourceSiteId = await this.resolveVehicleSite(tenantId, vehicleId);
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    this.assertAuthorizedSite(authorizedSiteIds, sourceSiteId);
+
+    const source = await this.prisma.site.findFirst({
+      where: { id: sourceSiteId, tenant_id: tenantId },
+      select: { legal_entity_id: true },
+    });
+    if (!source) {
+      throw new NotFoundException({
+        code: 'VEHICLE_NOT_FOUND',
+        message: `Vehicle ${vehicleId} not found`,
+      });
+    }
+    const sites = await this.prisma.site.findMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: authorizedSiteIds.filter((id) => id !== sourceSiteId) },
+        legal_entity_id: source.legal_entity_id,
+        is_active: true,
+      },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+    const lots = await this.prisma.storageLocation.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: { in: sites.map((site) => site.id) },
+        type: LocationType.vehicle_lot,
+        is_system: false,
+        deletedAt: null,
+      },
+      select: { id: true, name: true, site_id: true },
+      orderBy: { name: 'asc' },
+    });
+    return {
+      sites: sites.map((site) => ({
+        ...site,
+        lots: lots
+          .filter((lot) => lot.site_id === site.id)
+          .map(({ id, name }) => ({ id, name })),
+      })),
+    };
   }
 
   private async resolveVehicleSite(

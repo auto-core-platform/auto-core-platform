@@ -37,6 +37,7 @@ export const GUARD_MODELS = [
   'vehicleValuationSnapshot',
   'tyreMeasurement',
   'vehicleInspectionRecord',
+  'followUpEntry',
 ] as const;
 
 export type GuardModel = (typeof GUARD_MODELS)[number];

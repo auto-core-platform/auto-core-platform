@@ -99,4 +99,23 @@ describe('RegistrationDocumentReview', () => {
     )
     handOver.ending = []
   })
+
+  it('names the company of each customer to choose from (AUT-3687)', () => {
+    const customers = [
+      { id: 'c-1', firstName: 'Max', lastName: 'Mustermann', companyName: 'Leitner Bau GmbH' },
+      { id: 'c-2', firstName: 'Max', lastName: 'Mustermann', companyName: null },
+    ]
+    render(
+      <RegistrationDocumentReview
+        intake={{ ...baseIntake, state: 'AWAITING_REVIEW', matchSnapshot: { cases: [], customers, vehicles: [] } }}
+        onApply={vi.fn()}
+        onContinueCheckIn={vi.fn()}
+        onAbort={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('radio', { name: 'Leitner Bau GmbH (Max Mustermann)' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Max Mustermann' })).toBeInTheDocument()
+  })
 })

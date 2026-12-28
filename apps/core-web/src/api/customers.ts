@@ -337,6 +337,8 @@ export type CustomerActivityType =
     | 'task'
     | 'dunning_notice'
     | 'audit'
+    | 'pickerl_contact'
+    | 'warranty_follow_up'
 
 export type CustomerActivityItem = {
     id: string

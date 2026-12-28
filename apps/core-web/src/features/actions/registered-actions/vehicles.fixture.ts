@@ -8,6 +8,7 @@ import {
 } from '../customer-vehicle-page-actions'
 import {
   createOpenCampaignsBulkActions,
+  createOpenCampaignsFollowUpAction,
   createOpenCampaignsPagerActions,
   createOpenCampaignsPlanningActions,
   createOpenCampaignsResetAction,
@@ -32,6 +33,7 @@ export const registeredVehiclesActions = () => [
   ...Object.values(createOpenCampaignsPagerActions(t)),
   ...Object.values(createOpenCampaignsPlanningActions(t)),
   createOpenCampaignsResetAction(t),
+  createOpenCampaignsFollowUpAction(t),
   createPickerlExportAction(t),
   ...Object.values(createOldPayerActions(t)),
   ...Object.values(createVehicleInspectionActions(t)),

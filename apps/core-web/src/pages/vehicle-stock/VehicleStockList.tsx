@@ -47,6 +47,7 @@ import {
   type StandingTier,
 } from './vehicle-stock-list-format'
 import { NotDeliverableBadge } from './arrival/ArrivalBlockedBadge'
+import { VehicleStockFilterFields } from './VehicleStockFilterFields'
 
 function useVehicleStockDraftActions(rows: VehicleStockRow[], access: Access) {
   const { t } = useTranslation('vehicleStock')
@@ -140,12 +141,16 @@ export default function VehicleStockList() {
   const { rows, tableProps } = useVehicleStockListState(queryParams)
   const { contextActions: draftRowActions, deleteDraft, deleteContext } = useVehicleStockDraftActions(rows, access)
 
-  const handleStatusFilter = (value: string) => {
+  const { setPagination } = tableState
+  // Every filter change starts on page 1 again; an empty value removes the filter from the address.
+  const setFilter = useCallback((id: string, value: string) => {
+    setPagination((previous) => ({ ...previous, pageIndex: 0 }))
     setColumnFilters((previous) => {
-      const without = previous.filter((filter) => filter.id !== 'stock_status')
-      return value === '_all' ? without : [...without, { id: 'stock_status', value }]
+      const without = previous.filter((filter) => filter.id !== id)
+      return value === '' ? without : [...without, { id, value }]
     })
-  }
+  }, [setColumnFilters, setPagination])
+  const handleStatusFilter = (value: string) => setFilter('stock_status', value === '_all' ? '' : value)
   const [now] = useState(() => Date.now())
   const na = t('shared.notAvailable')
   const emDash = t('shared.emDash')
@@ -242,11 +247,11 @@ export default function VehicleStockList() {
         accessorFn: (row) => row.listing_price_gross_eur ?? null,
         meta: { numeric: true, mobile: 'trailing' },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('stockList.columns.price')} />
+          // Compact: the column menu would push the price out of view on a 768 px tablet.
+          <DataTableColumnHeader column={column} title={t('stockList.columns.price')} compact />
         ),
         cell: ({ row }) =>
           row.original.listing_price_gross_eur == null ? emDash : formatCurrency(row.original.listing_price_gross_eur),
-        enableSorting: false,
       },
       {
         accessorKey: 'plate',
@@ -354,7 +359,7 @@ export default function VehicleStockList() {
         </div>
       </div>
 
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <Select value={statusFilter ?? '_all'} onValueChange={handleStatusFilter}>
           <SelectTrigger className="h-11 w-[220px] max-w-full md:h-8" aria-label={t('stockList.statusFilterAria')}>
             <SelectValue placeholder={t('stockList.allStatuses')} />
@@ -368,6 +373,7 @@ export default function VehicleStockList() {
             ))}
           </SelectContent>
         </Select>
+        <VehicleStockFilterFields values={queryParams.filters} onChange={setFilter} />
       </div>
 
       {/* Tablet: toolbar buttons wrap instead of squeezing the search field; tighter cells keep the key columns in view. */}

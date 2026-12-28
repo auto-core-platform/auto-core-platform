@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 
+import { useMySites } from '@/api/sites'
 import type { WorkshopOrder } from '@/api/types'
 import { useVehicleStockDetail } from '@/api/vehicle-stock'
 import { useWorkshopOrders } from '@/api/workshop'
@@ -33,6 +34,11 @@ export function prepOrderAppointment(order: WorkshopOrder): string | null {
   return order.scheduledStartAt ?? order.scheduled_start_at ?? null
 }
 
+/** True when the user can work at a second site, which "Standort wechseln" needs. */
+export function useHasOtherSite(): boolean {
+  return (useMySites().data?.length ?? 0) > 1
+}
+
 export function useVehicleStockPrepOrders(vehicleId: string) {
   const filters = useMemo(() => [{ field: 'vehicle_id', value: vehicleId }], [vehicleId])
   const query = useWorkshopOrders(
@@ -48,9 +54,10 @@ export function useVehicleStockActionRecord(vehicleId: string) {
   const vehicle = useVehicleStockDetail(vehicleId)
   const prep = useVehicleStockPrepOrders(vehicleId)
   const { openPrepOrderId } = prep
+  const hasOtherSite = useHasOtherSite()
   const record = useMemo(
-    () => (vehicle.data ? { ...vehicle.data, openPrepOrderId } : undefined),
-    [vehicle.data, openPrepOrderId],
+    () => (vehicle.data ? { ...vehicle.data, openPrepOrderId, hasOtherSite } : undefined),
+    [vehicle.data, openPrepOrderId, hasOtherSite],
   )
   return { record, isLoading: vehicle.isLoading || prep.isLoading }
 }

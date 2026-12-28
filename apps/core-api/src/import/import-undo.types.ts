@@ -88,6 +88,7 @@ export type UndoGuardPrismaClient = Pick<
   | 'vehicleValuationSnapshot'
   | 'tyreMeasurement'
   | 'vehicleInspectionRecord'
+  | 'followUpEntry'
 >;
 
 export interface UndoEntityRecord {

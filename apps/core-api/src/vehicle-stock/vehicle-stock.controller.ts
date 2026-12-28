@@ -24,6 +24,7 @@ import {
   VehicleStockQueryService,
 } from './vehicle-stock-query.service.js';
 import { PatchVehicleStockDto } from './dto/patch-vehicle-stock.dto.js';
+import { VehicleMoveTargetsDto } from './dto/vehicle-move-targets.dto.js';
 import { MoveVehicleSiteDto } from './dto/move-vehicle-site.dto.js';
 import { CreateVehicleCostDto } from './dto/vehicle-cost.dto.js';
 import { VehicleCostService } from './vehicle-cost.service.js';
@@ -63,6 +64,17 @@ import { RESERVATION_EXPIRED_FILTER } from './vehicle-reservation.js';
 import { SALE_DRAFT_FILTER } from './vehicle-sale-open-drafts.js';
 import { dispatchVehicleStockList } from './vehicle-stock-list.route.js';
 
+/** Ordering or filtering by cost would leak the hidden values. */
+function withoutCostQuery(
+  query: VehicleStockAgeReportQueryDto,
+): VehicleStockAgeReportQueryDto {
+  return {
+    ...query,
+    missing_cost: undefined,
+    sort: query.sort?.startsWith('cost_basis:') ? undefined : query.sort,
+  };
+}
+
 @ApiTags('vehicle-stock')
 @ApiExtraModels(
   VehicleStockMarginRoleTotalsDto,
@@ -92,13 +104,29 @@ export class VehicleStockController {
   })
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiOkResponse({ type: CappedListCountResponseDto })
+  @ApiQuery({ name: 'make', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'price_max', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'standing_days_over',
+    required: false,
+    schema: { type: 'string' },
+  })
   cappedCount(
     @Query('search') search?: string,
     @Query('stock_status') stockStatus?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+    @Query('make') make?: string,
+    @Query('price_max') priceMax?: string,
+    @Query('standing_days_over') standingDaysOver?: string,
   ) {
     return this.stock.cappedListCount(
-      { search, stock_status: stockStatus },
+      {
+        search,
+        stock_status: stockStatus,
+        make,
+        price_max: priceMax,
+        standing_days_over: standingDaysOver,
+      },
       scopeContext,
     );
   }
@@ -125,6 +153,13 @@ export class VehicleStockController {
     description: 'Required in cursor mode (ADR-0038).',
   })
   @ApiListCursorModeQuery()
+  @ApiQuery({ name: 'make', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'price_max', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'standing_days_over',
+    required: false,
+    schema: { type: 'string' },
+  })
   list(
     @Query('search') search?: string,
     @Query('stock_status') stockStatus?: string,
@@ -136,6 +171,9 @@ export class VehicleStockController {
     @Query('pagination') pagination?: string,
     @Query('cursor') cursor?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+    @Query('make') make?: string,
+    @Query('price_max') priceMax?: string,
+    @Query('standing_days_over') standingDaysOver?: string,
   ) {
     return this.costVisibility.project(
       dispatchVehicleStockList(
@@ -150,6 +188,9 @@ export class VehicleStockController {
           sortDirection,
           pagination,
           cursor,
+          make,
+          price_max: priceMax,
+          standing_days_over: standingDaysOver,
         },
         scopeContext,
       ),
@@ -164,13 +205,10 @@ export class VehicleStockController {
   })
   @VehicleCostReport()
   async stockAgeReport(@Query() query: VehicleStockAgeReportQueryDto) {
-    // Ordering by cost would leak the hidden values.
     const hideCost = !(await this.costVisibility.canReadReportCost());
-    const effective =
-      hideCost && query.sort?.startsWith('cost_basis:')
-        ? { ...query, sort: undefined }
-        : query;
-    const report = await this.reports.stockAge(effective);
+    const report = await this.reports.stockAge(
+      hideCost ? withoutCostQuery(query) : query,
+    );
     return hideCost ? omitVehicleCost(report) : report;
   }
 
@@ -271,6 +309,12 @@ export class VehicleStockController {
     @Body() dto: PatchVehicleStockDto,
   ) {
     return this.costVisibility.project(this.stock.patch(vehicleId, dto));
+  }
+
+  @Get(':vehicleId/move-targets')
+  @ApiOkResponse({ type: VehicleMoveTargetsDto })
+  moveTargets(@Param('vehicleId') vehicleId: string) {
+    return this.moves.listMoveTargets(vehicleId);
   }
 
   @Post(':vehicleId/move-site')

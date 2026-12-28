@@ -6,6 +6,7 @@ import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import { applyFollowUpToCachedLists } from './gewaehrleistung-follow-up-cache'
 import { applyCallsBlockedToEstimateLists, applyFollowUpToEstimateLists } from './workshop-estimate-follow-up-cache'
+import { VEHICLE_NOTICES_QUERY_ROOT } from './vehicle-notice-query-root'
 import { vehicleGewaehrleistungKeys } from './vehicle-stock'
 import { vehicleKeys } from './vehicles'
 import { customerKeys } from './customers'
@@ -13,7 +14,8 @@ import { customerKeys } from './customers'
 export type FollowUpEntry = components['schemas']['FollowUpEntryResponseDto']
 export type FollowUpOutcome = FollowUpEntry['outcome']
 export type FollowUpSubjectType = components['schemas']['RecordGewaehrleistungFollowUpDto']['subject_type']
-export type RecordFollowUpInput = components['schemas']['RecordGewaehrleistungFollowUpDto']
+/** `also_subject_ids`: further open notices of the same vehicle that the same call covers (AUT-3676). */
+export type RecordFollowUpInput = components['schemas']['RecordGewaehrleistungFollowUpDto'] & { also_subject_ids?: string[] }
 export type CallReason = components['schemas']['RecordCallReasonDto']['reason']
 
 /** Order of the outcome select; the stand of a case follows from the outcome (the API decides). */
@@ -28,6 +30,7 @@ export const followUpKeys = {
 /** Estimate versions have their own, permission-checked route (AUT-1929); the other subjects use the generic one. */
 function historyUrl(subjectType: FollowUpSubjectType, subjectId: string): string {
   if (subjectType === 'ESTIMATE_VERSION') return `/api/workshop/estimates/${subjectId}/follow-ups`
+  if (subjectType === 'VEHICLE_NOTICE') return `/api/follow-ups/vehicle-notices/${subjectId}`
   return `/api/follow-ups?${new URLSearchParams({ subject_type: subjectType, subject_id: subjectId }).toString()}`
 }
 
@@ -35,8 +38,15 @@ function recordRequest(body: RecordFollowUpInput): {
   url: string
   body: unknown
 } {
-  if (body.subject_type !== 'ESTIMATE_VERSION') return { url: '/api/follow-ups', body }
-  const { outcome, note, follow_up_on } = body
+  const { also_subject_ids = [], ...entry } = body
+  const { outcome, note, follow_up_on } = entry
+  if (body.subject_type === 'VEHICLE_NOTICE') {
+    return {
+      url: '/api/follow-ups/vehicle-notices',
+      body: { notice_ids: [body.subject_id, ...also_subject_ids], outcome, note, follow_up_on },
+    }
+  }
+  if (body.subject_type !== 'ESTIMATE_VERSION') return { url: '/api/follow-ups', body: entry }
   return {
     url: `/api/workshop/estimates/${body.subject_id}/follow-ups`,
     body: { outcome, note, follow_up_on },
@@ -67,7 +77,8 @@ export function useRecordFollowUp() {
         body: JSON.stringify(request.body),
       })
       if (!response.ok) await throwHttpError(response, i18n.t('common:apiErrors.followUp.recordFailed'))
-      return (await response.json()) as FollowUpEntry
+      const saved = (await response.json()) as FollowUpEntry | components['schemas']['FollowUpHistoryResponseDto']
+      return 'data' in saved ? saved.data[0] : saved
     },
     onSuccess: (entry, variables) => {
       if (variables.subject_type === 'GEWAEHRLEISTUNG_SALE') {
@@ -76,7 +87,12 @@ export function useRecordFollowUp() {
       if (variables.subject_type === 'ESTIMATE_VERSION') {
         applyFollowUpToEstimateLists(queryClient, variables.subject_id, entry)
       }
-      void queryClient.invalidateQueries({ queryKey: followUpKeys.history(variables.subject_type, variables.subject_id) })
+      if (variables.subject_type === 'VEHICLE_NOTICE') {
+        void queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
+      }
+      for (const id of [variables.subject_id, ...(variables.also_subject_ids ?? [])]) {
+        void queryClient.invalidateQueries({ queryKey: followUpKeys.history(variables.subject_type, id) })
+      }
       void queryClient.invalidateQueries({ queryKey: vehicleGewaehrleistungKeys.all })
       if (variables.grant_phone_consent || variables.revoke_phone_consent) {
         void queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })

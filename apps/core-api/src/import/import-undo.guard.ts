@@ -270,6 +270,20 @@ function buildRefChecks(
     case 'CATALOG_ITEM':
     case 'SUPPLIER_PRICE_LIST':
       return catalogItemRefChecks(client, tenantId);
+    case 'VEHICLE_NOTICE':
+      // The contact history is the proof that the customer was informed: undo must not delete it (AUT-3676).
+      return [
+        refCheck(
+          'followUpEntry',
+          UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_NOTICE,
+          ['vehicle_notice_id'],
+          (ids) =>
+            client.followUpEntry.findMany({
+              where: { tenant_id: tenantId, vehicle_notice_id: { in: ids } },
+              select: { id: true, vehicle_notice_id: true },
+            }),
+        ),
+      ];
     default:
       return [];
   }

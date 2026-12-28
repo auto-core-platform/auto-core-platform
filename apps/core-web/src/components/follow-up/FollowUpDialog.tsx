@@ -37,6 +37,30 @@ type FollowUpDialogProps = {
   extra?: React.ReactNode
   /** Phone consent of the case's customer; set, the dialog records giving or withdrawing it (AUT-3688). */
   phoneConsentAllowed?: boolean
+  /** Further cases that the same result is recorded for. */
+  alsoSubjectIds?: string[]
+}
+
+function OutcomeField({ value, onChange }: { value: FollowUpOutcome | ''; onChange: (value: FollowUpOutcome) => void }) {
+  const { t } = useTranslation('vehicles')
+  const labels = useFollowUpLabels()
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="follow-up-outcome">{t('followUp.outcome')}</Label>
+      <Select value={value} onValueChange={(next) => onChange(next as FollowUpOutcome)}>
+        <SelectTrigger id="follow-up-outcome" className="max-sm:min-h-11">
+          <SelectValue placeholder={t('followUp.outcomePlaceholder')} />
+        </SelectTrigger>
+        <SelectContent>
+          {FOLLOW_UP_OUTCOMES.map((option) => (
+            <SelectItem key={option} value={option}>
+              {labels.outcome(option)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
 }
 
 /** Optional resubmission day, with the reason it is refused. */
@@ -69,9 +93,8 @@ function ResubmissionDayField({
  * Contact result of one due-list case (result, note, optional resubmission day) with the history of earlier entries.
  * Generic: a due list passes its subject type and id (AUT-1769).
  */
-export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpenChange, extra, phoneConsentAllowed }: FollowUpDialogProps) {
+export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpenChange, extra, phoneConsentAllowed, alsoSubjectIds }: FollowUpDialogProps) {
   const { t } = useTranslation(['vehicles', 'common'])
-  const labels = useFollowUpLabels()
   const [outcome, setOutcome] = useState<FollowUpOutcome | ''>('')
   const [note, setNote] = useState('')
   const [followUpOn, setFollowUpOn] = useState('')
@@ -93,6 +116,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
         note: note.trim() || undefined,
         follow_up_on: followUpOn || undefined,
         ...consent.fields,
+        also_subject_ids: alsoSubjectIds?.length ? alsoSubjectIds : undefined,
       })
       toast.success(t('vehicles:followUp.saveSuccess'))
       onOpenChange(false)
@@ -110,21 +134,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
           </DialogTitle>
         </DialogHeader>
         <form onSubmit={(event) => void submit(event)} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="follow-up-outcome">{t('vehicles:followUp.outcome')}</Label>
-            <Select value={outcome} onValueChange={(value) => setOutcome(value as FollowUpOutcome)}>
-              <SelectTrigger id="follow-up-outcome" className="max-sm:min-h-11">
-                <SelectValue placeholder={t('vehicles:followUp.outcomePlaceholder')} />
-              </SelectTrigger>
-              <SelectContent>
-                {FOLLOW_UP_OUTCOMES.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {labels.outcome(value)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <OutcomeField value={outcome} onChange={setOutcome} />
           <div className="space-y-2">
             <Label htmlFor="follow-up-note">{t('vehicles:followUp.note')}</Label>
             <Textarea
