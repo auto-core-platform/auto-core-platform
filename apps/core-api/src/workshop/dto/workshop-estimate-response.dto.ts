@@ -106,6 +106,15 @@ export class WorkshopEstimateApprovalDto {
   recorded_by_user_id!: string | null;
 }
 
+export class WorkshopEstimateSentChangeDto {
+  @ApiProperty({
+    type: String,
+    description:
+      'Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed.',
+  })
+  current_total_gross!: string;
+}
+
 export class WorkshopEstimateVersionSummaryDto {
   @ApiProperty()
   id!: string;
@@ -171,6 +180,10 @@ export class WorkshopEstimateVersionSummaryDto {
 
   @ApiProperty({ type: WorkshopEstimateApprovalDto, nullable: true })
   approval!: WorkshopEstimateApprovalDto | null;
+
+  /** AUT-3878: only on the sent version waiting for the customer, when the order no longer matches it. */
+  @ApiPropertyOptional({ type: WorkshopEstimateSentChangeDto, nullable: true })
+  changed_since_send?: WorkshopEstimateSentChangeDto | null;
 }
 
 export class WorkshopEstimateResponseDto {

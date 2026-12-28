@@ -28176,6 +28176,10 @@ export interface components {
             /** @description The user who recorded an advisor decision. Null for a customer link decision. */
             recorded_by_user_id: string | null;
         };
+        WorkshopEstimateSentChangeDto: {
+            /** @description Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed. */
+            current_total_gross: string;
+        };
         WorkshopEstimateVersionSummaryDto: {
             id: string;
             version: number;
@@ -28201,6 +28205,7 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
         };
         WorkshopEstimateOverrunWarningDto: {
             total_over_threshold: boolean;
@@ -28389,6 +28394,7 @@ export interface components {
             pdf_generated_at: string | null;
             pdf_generation_error: string | null;
             approval: components["schemas"]["WorkshopEstimateApprovalDto"] | null;
+            changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
             /** @description Tasks of the sent version; empty for drafts. */
             tasks: components["schemas"]["WorkshopEstimateTaskChoiceDto"][];
             estimate_id: string;
@@ -28441,6 +28447,7 @@ export interface components {
             current_total_gross: string | null;
             deviation_pct: string | null;
             deviates: boolean;
+            changed_since_send: boolean;
             draft_preview_total_gross: string | null;
             draft_line_count: number | null;
             customer_phone: string | null;

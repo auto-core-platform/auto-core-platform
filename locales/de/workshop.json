@@ -3177,6 +3177,11 @@
     "overrunBannerTitle": "Auftrag weicht vom Kostenvoranschlag ab",
     "notifyCustomer": "Kunden informiert",
     "reviseAndSend": "Überarbeiteten Kostenvoranschlag senden",
+    "sentChange": {
+      "sameTotal": "Positionen seit dem Versand geändert, Summe {{sent}}",
+      "sendNewVersion": "Neue Version senden",
+      "total": "Auftrag seit dem Versand geändert: {{sent}} → {{current}}"
+    },
     "versionDraftSubline": "Noch nicht gesendet",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
     "versionSentSublineChannel": "Gesendet {{sent}} ({{channel}}) · gültig bis {{validUntil}}",
@@ -3927,6 +3932,7 @@
     "missingQuote": "Summe abwarten"
   },
   "estimateList": {
+    "changedSinceSend": "Auftrag geändert",
     "title": "Kostenvoranschläge",
     "description": "Alle Kostenvoranschläge des Standorts. Ein Klick öffnet den Auftrag mit der Version.",
     "searchPlaceholder": "Nr., Kunde, Kennzeichen",
