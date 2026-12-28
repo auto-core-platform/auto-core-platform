@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { Button } from '@/components/ui/button'
-import { DialogFooter } from '@/components/ui/dialog'
+import { DialogClose, DialogFooter } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 
 type Props = {
@@ -11,18 +11,20 @@ type Props = {
   /** Visible line under the create button while it is disabled for a user-fixable reason. */
   submitReason: string | null
   submitLabel: string
-  onCancel: () => void
   onCreate: () => void
   onCheckInLater: () => void
 }
 
-export function IntakeDialogFooter({ offerCheckIn, pending, submitDisabled, submitReason, submitLabel, onCancel, onCreate, onCheckInLater }: Props) {
+export function IntakeDialogFooter({ offerCheckIn, pending, submitDisabled, submitReason, submitLabel, onCreate, onCheckInLater }: Props) {
   const { t } = useTranslation('workshop')
   return (
     <DialogFooter className="shrink-0 max-sm:gap-2">
-      <Button type="button" variant="outline" onClick={onCancel}>
-        {t('orderIntake.cancel')}
-      </Button>
+      {/* Closes through the dialog, so entered input is asked about first (AUT-3921). */}
+      <DialogClose asChild>
+        <Button type="button" variant="outline">
+          {t('orderIntake.cancel')}
+        </Button>
+      </DialogClose>
       {offerCheckIn ? (
         <Button type="button" variant="outline" disabled={submitDisabled || pending} onClick={onCheckInLater}>
           {t('orderIntake.checkInLater')}
