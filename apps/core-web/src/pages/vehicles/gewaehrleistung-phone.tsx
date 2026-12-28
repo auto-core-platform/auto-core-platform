@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -71,7 +71,7 @@ type DialogProps = {
   onReleased: (saleId: string, reason: CallReason) => void
 }
 
-export function CallReasonDialog({ row, onClose, onReleased }: DialogProps) {
+function CallReasonDialog({ row, onClose, onReleased }: DialogProps) {
   const { t } = useTranslation(['vehicles', 'common'])
   const [reason, setReason] = useState<CallReason | ''>('')
   const record = useRecordCallReason()
@@ -134,4 +134,14 @@ export function CallReasonDialog({ row, onClose, onReleased }: DialogProps) {
       </DialogContent>
     </Dialog>
   )
+}
+
+/** Released numbers of the page and the dialog that releases one. */
+export function useCallReasons() {
+  const [row, setRow] = useState<DueRow | null>(null)
+  const [released, setReleased] = useState<ReleasedCalls>({})
+  const calls = useMemo(() => ({ released, onChooseReason: setRow }), [released])
+  const release = (saleId: string, reason: CallReason) => setReleased((current) => ({ ...current, [saleId]: reason }))
+  const dialog = row ? <CallReasonDialog row={row} onClose={() => setRow(null)} onReleased={release} /> : null
+  return { calls, dialog }
 }

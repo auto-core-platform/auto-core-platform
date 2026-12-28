@@ -544,8 +544,18 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
       phone_consent_text_snapshot: 'Synthetic consent wording',
       phone_consent_text_language: 'de',
     };
+    // Granting stores the phone number encrypted; the CI e2e job sets no key.
+    const previousKey = process.env.SECRET_ENCRYPTION_KEY;
+
+    afterAll(() => {
+      if (previousKey === undefined) delete process.env.SECRET_ENCRYPTION_KEY;
+      else process.env.SECRET_ENCRYPTION_KEY = previousKey;
+    });
 
     beforeAll(async () => {
+      process.env.SECRET_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString(
+        'base64',
+      );
       saleId = await seedSale(tenantId, siteId, 21);
       const scoped = createTenantAwarePrisma(prisma, tenantId);
       ({ customer_id: customerId } = await scoped.vehicleSale.findFirstOrThrow({
@@ -559,9 +569,9 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
     });
 
     const contactOf = async () =>
-      (
-        (await list()).body.data as Array<Row & { phone_contact: string }>
-      ).find((r) => r.id === saleId)?.phone_contact;
+      ((await list()).body.data as Array<Row & { phone_contact: string }>).find(
+        (r) => r.id === saleId,
+      )?.phone_contact;
 
     const callReason = (body: object, bearer = salesToken) =>
       request(app.getHttpServer())

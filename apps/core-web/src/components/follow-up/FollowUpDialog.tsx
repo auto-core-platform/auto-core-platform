@@ -39,6 +39,32 @@ type FollowUpDialogProps = {
   phoneConsentAllowed?: boolean
 }
 
+/** Optional resubmission day, with the reason it is refused. */
+function ResubmissionDayField({
+  value,
+  today,
+  invalid,
+  onChange,
+}: {
+  value: string
+  today: string
+  invalid: boolean
+  onChange: (value: string) => void
+}) {
+  const { t } = useTranslation('vehicles')
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="follow-up-on">{t('followUp.followUpOn')}</Label>
+      <DateField id="follow-up-on" minDate={today} value={value} aria-invalid={invalid} onChange={onChange} />
+      {invalid ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t('followUp.followUpOnPast')}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 /**
  * Contact result of one due-list case (result, note, optional resubmission day) with the history of earlier entries.
  * Generic: a due list passes its subject type and id (AUT-1769).
@@ -110,21 +136,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
               onChange={(event) => setNote(event.target.value)}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="follow-up-on">{t('vehicles:followUp.followUpOn')}</Label>
-            <DateField
-              id="follow-up-on"
-              minDate={today}
-              value={followUpOn}
-              aria-invalid={dayInvalid}
-              onChange={setFollowUpOn}
-            />
-            {dayInvalid ? (
-              <p role="alert" className="text-sm text-destructive">
-                {t('vehicles:followUp.followUpOnPast')}
-              </p>
-            ) : null}
-          </div>
+          <ResubmissionDayField value={followUpOn} today={today} invalid={dayInvalid} onChange={setFollowUpOn} />
           {consent.element}
           {extra}
           <FollowUpHistory

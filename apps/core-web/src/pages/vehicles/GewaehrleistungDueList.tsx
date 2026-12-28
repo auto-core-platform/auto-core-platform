@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { DASHBOARD_WIDGET_SOURCE_GEWAEHRLEISTUNG_DUE } from '@/features/dashboard-widgets/sources'
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { DataTable } from '@/components/data-table/DataTable'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
@@ -12,7 +11,7 @@ import { useAccess } from '@/access/use-access'
 import { canAll } from '@/access/access'
 import { FollowUpStandFilter } from './gewaehrleistung-follow-up'
 import { useDueColumns } from './gewaehrleistung-due-columns'
-import { CallReasonDialog, type ReleasedCalls } from './gewaehrleistung-phone'
+import { useCallReasons } from './gewaehrleistung-phone'
 import {
   dueEmptyKey,
   DueScopeLine,
@@ -23,7 +22,7 @@ import {
   useDueWindowParam,
   WindowSelect,
 } from './gewaehrleistung-due-controls'
-import { useDueRowActions } from './due-row-actions'
+import { useDueRowBehaviour } from './gewaehrleistung-due-row-behaviour'
 import { dueTableProps, useDueTableRows, useResetPageOnChange, type DueRow } from './gewaehrleistung-due-rows'
 
 // The API serves the end day ascending; showing it as the active sort puts the arrow in the column header.
@@ -34,13 +33,12 @@ export default function GewaehrleistungDueList() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicles')
   }, [])
-  const navigate = useNavigate()
+  const rowBehaviour = useDueRowBehaviour()
   const [windowDays, setWindowDays] = useDueWindowParam()
   const [stand, setStand] = useDueStandParam()
   const scope = useDueSiteScope()
   const [followUpRow, setFollowUpRow] = useState<DueRow | null>(null)
-  const [reasonRow, setReasonRow] = useState<DueRow | null>(null)
-  const [released, setReleased] = useState<ReleasedCalls>({})
+  const callReasons = useCallReasons()
   const canFollowUp = canAll(useAccess(), ['vehicle.update'])
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25, initialSorting: DEFAULT_SORTING })
   const { setPagination } = tableState
@@ -50,10 +48,7 @@ export default function GewaehrleistungDueList() {
 
   const { filteredRows, pageRows } = useDueTableRows(listState, queryParams, tableState.pagination)
 
-  const getReason = useCallback((row: DueRow) => t('gewaehrleistungDue.rowReason', { date: row.warrantyEndsLabel }), [t])
-  const getRowContextActions = useDueRowActions(getReason)
-  const calls = useMemo(() => ({ released, onChooseReason: setReasonRow }), [released])
-  const columns = useDueColumns(canFollowUp, setFollowUpRow, calls, scope.showSiteColumn)
+  const columns = useDueColumns(canFollowUp, setFollowUpRow, callReasons.calls, scope.showSiteColumn)
 
   return (
     <div className="space-y-6">
@@ -70,23 +65,12 @@ export default function GewaehrleistungDueList() {
         pageCount={Math.max(1, Math.ceil(filteredRows.length / tableState.pagination.pageSize))}
         emptyStateMessage={t(dueEmptyKey(windowDays))}
         searchPlaceholder={t('gewaehrleistungDue.searchPlaceholder')}
-        rowBehaviour={{
-          getRowHref: (row) => `/vehicles/${row.vehicleId}`,
-          getRowAccessibleName: (row) => t('list.rowAria', { vehicle: `${row.vehicle} ${row.vehicleDetail}` }),
-          onRowClick: (row) => navigate(`/vehicles/${row.vehicleId}`),
-          getRowContextActions,
-        }}
+        rowBehaviour={rowBehaviour}
         {...tableState}
         {...dueTableProps(listState)}
       />
       <FollowUpRowDialog row={followUpRow} onClose={() => setFollowUpRow(null)} />
-      {reasonRow ? (
-        <CallReasonDialog
-          row={reasonRow}
-          onClose={() => setReasonRow(null)}
-          onReleased={(saleId, reason) => setReleased((current) => ({ ...current, [saleId]: reason }))}
-        />
-      ) : null}
+      {callReasons.dialog}
     </div>
   )
 }
