@@ -38825,6 +38825,8 @@ export interface components {
             customerStatus: "MATCHED" | "CANDIDATES" | "NEW";
             /** @enum {string} */
             vehicleStatus: "KNOWN" | "OTHER_OWNER" | "NEW";
+            /** @description Holder of the requested plate when it is not the matched customer. */
+            plateHolderName: string | null;
             /** @description Live workshop order of the requested plate at this site, if any. */
             openOrder: components["schemas"]["BookingRequestOpenOrderDto"] | null;
         };
@@ -38852,6 +38854,7 @@ export interface components {
             plate: string | null;
             label: string | null;
             customerId: string | null;
+            ownerName: string | null;
         };
         BookingRequestMatchResponseDto: {
             /** @enum {string} */

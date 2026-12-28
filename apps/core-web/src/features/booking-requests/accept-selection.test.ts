@@ -4,7 +4,7 @@ import type { BookingRequestMatch } from '@/api/online-booking'
 import { buildAcceptPayload, initialSelection, isSelectionComplete, offersPhoneSave } from './accept-selection'
 
 const customer = { id: 'c-1', firstName: 'Max', lastName: 'Mustermann', companyName: null, email: null, phone: null, blockLevel: 'NONE' }
-const vehicle = { id: 'v-1', plate: 'W 1 AB', label: null, customerId: 'c-1' }
+const vehicle = { id: 'v-1', plate: 'W 1 AB', label: null, customerId: 'c-1', ownerName: null }
 
 function match(overrides: Partial<BookingRequestMatch>): BookingRequestMatch {
   return { customerStatus: 'NEW', customer: null, candidates: [], vehicleStatus: 'NEW', vehicle: null, ...overrides }

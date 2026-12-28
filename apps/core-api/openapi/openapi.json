@@ -123320,6 +123320,11 @@
               "NEW"
             ]
           },
+          "plateHolderName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Holder of the requested plate when it is not the matched customer."
+          },
           "openOrder": {
             "nullable": true,
             "description": "Live workshop order of the requested plate at this site, if any.",
@@ -123347,6 +123352,7 @@
           "holdExpiresAt",
           "customerStatus",
           "vehicleStatus",
+          "plateHolderName",
           "openOrder"
         ]
       },
@@ -123438,13 +123444,18 @@
           "customerId": {
             "type": "string",
             "nullable": true
+          },
+          "ownerName": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "plate",
           "label",
-          "customerId"
+          "customerId",
+          "ownerName"
         ]
       },
       "BookingRequestMatchResponseDto": {

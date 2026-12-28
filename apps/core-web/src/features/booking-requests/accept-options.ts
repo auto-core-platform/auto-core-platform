@@ -11,7 +11,20 @@ export type ChoiceOption = {
   href?: string
 }
 
-export type ChoiceCopy = { blocked: string; ownerOther: string; createNew: string }
+export type ChoiceCopy = {
+  blocked: string
+  ownerOther: string
+  createNew: string
+  /** AUT-3780: "Halter von W-12345AB: Max Mustermann". */
+  holder: (plate: string, owner: string) => string
+}
+
+type MatchVehicle = NonNullable<BookingRequestMatch['vehicle']>
+
+function vehicleDetail(vehicle: MatchVehicle, copy: ChoiceCopy): string | undefined {
+  const holder = vehicle.ownerName ? copy.holder(vehicle.plate ?? vehicle.id, vehicle.ownerName) : null
+  return [holder, vehicle.label].filter(Boolean).join(' · ') || undefined
+}
 
 function customerOption(customer: BookingRequestMatch['candidates'][number], copy: ChoiceCopy): ChoiceOption {
   return {
@@ -48,7 +61,7 @@ export function vehicleOptions(match: BookingRequestMatch, selection: AcceptSele
             key: suggested.id,
             label: suggested.plate ?? suggested.id,
             note: match.vehicleStatus === 'OTHER_OWNER' ? copy.ownerOther : undefined,
-            detail: suggested.label ?? undefined,
+            detail: vehicleDetail(suggested, copy),
             href: `/vehicles/${suggested.id}`,
           },
         ]
