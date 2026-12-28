@@ -279,6 +279,24 @@ describe('WorkshopEstimateList', () => {
     expect(within(cells[0]!).queryByText(text.filters.deviating)).toBeNull()
   })
 
+  it('marks a sent estimate with a changed order in the phone list, and no other one (AUT-3878)', () => {
+    const originalWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
+    try {
+      mockList([
+        row({ version_id: 'ver-1', changed_since_send: true }),
+        row({ version_id: 'ver-2', estimate_number: 'KV-2026-0002' }),
+      ])
+      renderList('/workshop/estimates?status=SENT')
+
+      expect(screen.queryByRole('table')).toBeNull()
+      expect(screen.getAllByText(text.changedSinceSend)).toHaveLength(1)
+      expect(screen.getAllByText(text.columns.deviation)).toHaveLength(1)
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth })
+    }
+  })
+
   describe('draft rows (AUT-1933)', () => {
     it('WHEN a draft has lines THEN Brutto is the italic preview and "Gesendet am" shows the creation date', () => {
       mockList([

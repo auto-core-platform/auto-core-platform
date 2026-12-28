@@ -467,7 +467,7 @@ function EstimateOverrunBanner({
 function overrunOffersRevision(estimate: WorkshopEstimate | null): boolean {
   const overrun = overrunOf(estimate)
   if (!overrun || describeEstimateOverrun(overrun).length === 0) return false
-  return overrunDisplay(overrun) === 'banner' && pendingVersionCoveringOverrun(estimate) === null
+  return overrunDisplay(overrun) === 'banner'
 }
 
 /** AUT-3878: the order changed while the customer still holds the sent version. */

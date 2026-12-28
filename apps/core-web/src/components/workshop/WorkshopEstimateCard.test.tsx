@@ -141,10 +141,12 @@ const store: {
   versions: WorkshopEstimateVersionSummary[] | null
   sendEnabled: boolean
   customerSendBlockers: WorkshopEstimate['customer_send_blockers']
+  overrun: WorkshopEstimate['overrun_warning']
 } = {
   versions: null,
   sendEnabled: false,
   customerSendBlockers: [],
+  overrun: null,
 }
 
 const createMutateAsync = vi.fn(async (_input: string | { orderId: string }) => {
@@ -215,6 +217,7 @@ function syncStore(): void {
       : estimate(store.versions, {
           send_enabled: store.sendEnabled,
           customer_send_blockers: store.customerSendBlockers,
+          overrun_warning: store.overrun,
         })
   asMock(estimateApi.useWorkshopOrderEstimate).mockReturnValue({
     data,
@@ -242,6 +245,7 @@ beforeEach(() => {
   store.versions = null
   store.sendEnabled = false
   store.customerSendBlockers = []
+  store.overrun = null
   createMutateAsync.mockClear()
   reviseMutateAsync.mockClear()
   sendMutateAsync.mockClear()
@@ -1163,5 +1167,17 @@ describe('WorkshopEstimateCard change after send (AUT-3878)', () => {
     store.versions = [sentAs(null)]
     rerenderCard(view)
     expect(within(screen.getByRole('dialog')).queryByTestId('estimate-sent-change')).toBeNull()
+  })
+  it('offers one send button when a sent version covers the overrun and lines then change (AUT-3878)', () => {
+    store.versions = [
+      { ...sentVersion('v1', 1), status: 'APPROVED' },
+      sentVersion('v2', 2, { total_gross: '270.00', changed_since_send: { current_total_gross: '270.00' } }),
+    ]
+    store.overrun = OVERRUN_OVER_THRESHOLD
+    renderCard()
+
+    expect(screen.getByTestId('estimate-overrun-pending')).toBeTruthy()
+    expect(notice()).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /Neue Version senden|Überarbeiteten Kostenvoranschlag senden/ })).toHaveLength(1)
   })
 })
