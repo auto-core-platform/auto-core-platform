@@ -1,11 +1,37 @@
 import type { BoardOrder } from '@/api/workshop'
-import { isWaitingOnParts } from './workshop-board-model'
-import { isBoardOrderOverdue } from './workshop-board-schedule'
+import { isWaitingOnCustomer, isWaitingOnParts } from './workshop-board-model'
+import { isBoardOrderDueOn, isBoardOrderLate } from './workshop-board-schedule'
+import { formatLocalDateInZone } from '@/lib/format/timezone'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 
-export type WorkshopBoardFilters = {
+/** The filter buttons, in display order. */
+export const BOARD_TOGGLES = ['dueToday', 'late', 'partsWaiting', 'customerWaiting'] as const
+
+export type BoardToggle = (typeof BOARD_TOGGLES)[number]
+
+export type WorkshopBoardFilters = Record<BoardToggle, boolean> & {
   query: string
-  partsWaiting: boolean
-  overdue: boolean
+  /** Only this mechanic's orders; `null` = all. */
+  mechanicId: string | null
+}
+
+const TOGGLE_MATCHES: Record<BoardToggle, (order: BoardOrder, nowMs: number) => boolean> = {
+  dueToday: (order, nowMs) => isBoardOrderDueOn(order, formatLocalDateInZone(new Date(nowMs), DEFAULT_TIME_ZONE)),
+  late: isBoardOrderLate,
+  partsWaiting: isWaitingOnParts,
+  customerWaiting: isWaitingOnCustomer,
+}
+
+function hasToggle(filters: WorkshopBoardFilters): boolean {
+  return BOARD_TOGGLES.some((toggle) => filters[toggle])
+}
+
+/** The assigned mechanic, or one who still has an open task on the order. */
+function isMechanicsOrder(order: BoardOrder, mechanicId: string): boolean {
+  return (
+    order.mechanicId === mechanicId ||
+    order.tasks.some((task) => task.status !== 'DONE' && task.mechanicId === mechanicId)
+  )
 }
 
 /** Lowercase letters and digits only: "W-90UA", "w90ua" and "W 90 UA" all give "w90ua". */
@@ -37,7 +63,7 @@ export function matchesBoardQuery(order: SearchableBoardOrder, query: string): b
 }
 
 export function isBoardFilterActive(filters: WorkshopBoardFilters): boolean {
-  return normalizeBoardSearchText(filters.query) !== '' || filters.partsWaiting || filters.overdue
+  return normalizeBoardSearchText(filters.query) !== '' || filters.mechanicId !== null || hasToggle(filters)
 }
 
 /** Ids of the orders that match every active filter; `null` when no filter is active (nothing is dimmed). */
@@ -47,25 +73,41 @@ export function findMatchingBoardOrderIds(
   nowMs: number,
 ): Set<string> | null {
   if (!isBoardFilterActive(filters)) return null
+  const { mechanicId } = filters
   return new Set(
     orders
       .filter((order) => matchesBoardQuery(order, filters.query))
-      .filter((order) => !filters.partsWaiting || isWaitingOnParts(order))
-      .filter((order) => !filters.overdue || isBoardOrderOverdue(order, nowMs))
+      .filter((order) => mechanicId === null || isMechanicsOrder(order, mechanicId))
+      .filter((order) => BOARD_TOGGLES.every((toggle) => !filters[toggle] || TOGGLE_MATCHES[toggle](order, nowMs)))
       .map((order) => order.id),
   )
 }
 
+/** The number on each filter button: the hits with that button on, together with everything else that is set. */
+export function countBoardToggleHits(
+  orders: BoardOrder[],
+  filters: WorkshopBoardFilters,
+  nowMs: number,
+): Record<BoardToggle, number> {
+  const count = (toggle: BoardToggle) => findMatchingBoardOrderIds(orders, { ...filters, [toggle]: true }, nowMs)?.size ?? 0
+  return {
+    dueToday: count('dueToday'),
+    late: count('late'),
+    partsWaiting: count('partsWaiting'),
+    customerWaiting: count('customerWaiting'),
+  }
+}
+
 /**
- * "Ready for pickup" orders under the active filters. They are done and carry no parts state, so "parts waiting" and
- * "overdue" never match them.
+ * "Ready for pickup" orders under the active filters. They are done and carry neither work state nor mechanic, so no
+ * filter button and no mechanic ever matches them.
  */
 export function filterCompletedBoardOrders<T extends SearchableBoardOrder>(
   orders: T[],
   filters: WorkshopBoardFilters,
 ): T[] {
   if (!isBoardFilterActive(filters)) return orders
-  if (filters.partsWaiting || filters.overdue) return []
+  if (hasToggle(filters) || filters.mechanicId !== null) return []
   return orders.filter((order) => matchesBoardQuery(order, filters.query))
 }
 

@@ -325,4 +325,60 @@ test.describe('Workshop board search', () => {
     await expect(page.getByTestId('workshop-order-quick-filter-all')).toHaveAttribute('aria-pressed', 'true')
     expect(errors).toEqual([])
   })
+
+  test('WHEN each counted button is pressed THEN its number equals the hits and an order opened from it leads back (375px)', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const now = new Date()
+    // One fixed clock, so "today" and "start missed" cannot drift during the run.
+    await page.clock.setFixedTime(now)
+    const orders = [
+      order('due', 'WO-2026-0031', 'Berger', 'W-1AA', { status: 'SCHEDULED', pickupPromisedAt: now.toISOString() }),
+      order('late', 'WO-2026-0032', 'Huber', 'W-2BB', {
+        scheduledStartAt: new Date(now.getTime() - 60 * 60 * 1000).toISOString(),
+      }),
+      order('parts', 'WO-2026-0033', 'Pichler', 'W-3CC', { partsStatus: 'SHORTAGE' }),
+      order('customer', 'WO-2026-0034', 'Wagner', 'W-4DD', { estimateState: 'PENDING', mechanicId: null }),
+    ]
+    const errors = await openBoard(page, '/workshop/board?view=bay', orders)
+    const toggle = (label: string) => page.getByRole('button', { name: new RegExp(`^${label} \\d+$`) })
+    const filters = [
+      [search.dueToday, 'due', /due=today/],
+      [search.overdue, 'late', /overdue=1/],
+      [search.partsWaiting, 'parts', /parts=waiting/],
+      [search.customerWaiting, 'customer', /customer=waiting/],
+    ] as const
+    for (const [label, id, param] of filters) {
+      await expect(toggle(label)).toHaveText(`${label} 1`)
+      await expect.poll(async () => Math.round((await toggle(label).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      await toggle(label).click()
+      await expect(page).toHaveURL(param)
+      await expect(page.getByTestId('board-search-result')).toHaveText('1 Treffer')
+      await expect(card(page, id)).toBeVisible()
+      await toggle(label).click()
+      await expect(page).not.toHaveURL(param)
+    }
+
+    await page.getByRole('combobox', { name: search.mechanic }).click()
+    await page.getByRole('option', { name: 'Alex Novak' }).click()
+    await expect(page).toHaveURL(/mechanic=mech-1/)
+    await expect(page.getByTestId('board-search-result')).toHaveText('3 Treffer')
+    await expect(card(page, 'customer')).toHaveCount(0)
+    await toggle(search.partsWaiting).click()
+    await expectNoPageScroll(page)
+    expect(errors).toEqual([])
+    await testInfo.attach('board-filter-counts-mechanic-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    const filtered = page.url()
+    await page.getByTestId('workshop-order-card-parts').getByRole('link').first().click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/parts/)
+    await page.goBack()
+    await expect(page).toHaveURL(filtered)
+    await expect(toggle(search.partsWaiting)).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('board-search-result')).toHaveText('1 Treffer')
+  })
 })
