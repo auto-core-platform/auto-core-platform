@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type {
@@ -95,7 +96,7 @@ function DecisionForm({
   onClose: () => void
 }) {
   const { t } = useTranslation('workshop')
-  const [decision, setDecision] = useState<EstimateDecision>('APPROVED')
+  const [decision, setDecision] = useState<EstimateDecision | ''>('')
   const [channel, setChannel] = useState<AdvisorChannel | ''>('')
   const [amount, setAmount] = useState(formatGrossAmountInput(version.total_gross))
   const [reaction, setReaction] = useState<CustomerReaction | ''>('')
@@ -105,7 +106,7 @@ function DecisionForm({
   const [customerConfirmed, setCustomerConfirmed] = useState(false)
   const { submitting, error, run } = useRecordSubmit(onSubmit)
 
-  const reactionOptions = reactionOptionsFor(decision)
+  const reactionOptions = decision === '' ? [] : reactionOptionsFor(decision)
   /** A reaction that does not fit the new decision is cleared, so the form never sends one. */
   const changeDecision = (next: EstimateDecision) => {
     setDecision(next)
@@ -116,13 +117,13 @@ function DecisionForm({
   const amountMatches = normalizedAmount !== null && isSameGrossAmount(normalizedAmount, version.total_gross)
   const counter = counterState({ channel, name: customerName, confirmed: customerConfirmed })
   const noteOptional = counter.noteOptional
-  const blocker = decisionBlocker({ channel, amountMatches, note, noteOptional, counterUsable: counter.usable })
+  const blocker = decisionBlocker({ decision, channel, amountMatches, note, noteOptional, counterUsable: counter.usable })
   const amountError = amountMatches
     ? null
     : t('estimateDecision.record.amountExpected', { total: formatEstimateMoney(version.total_gross) })
 
   const handleSubmit = () => {
-    if (channel === '' || normalizedAmount === null || blocker !== null || submitting) return
+    if (decision === '' || channel === '' || normalizedAmount === null || blocker !== null || submitting) return
     void run(
       buildDecisionBody({ decision, channel, amount: normalizedAmount, note, reaction, decidedAt, proof: counter.proof }),
     )
@@ -150,10 +151,10 @@ function DecisionForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="decision-kind">{t('estimateDecision.record.decision')}</Label>
+          <Label htmlFor="decision-kind" className={REQUIRED_LABEL_CLASS}>{t('estimateDecision.record.decision')}</Label>
           <Select value={decision} onValueChange={(value) => changeDecision(value as EstimateDecision)}>
-            <SelectTrigger id="decision-kind" data-dialog-autofocus aria-label={t('estimateDecision.record.decision')}>
-              <SelectValue />
+            <SelectTrigger id="decision-kind" data-dialog-autofocus aria-required="true" aria-label={t('estimateDecision.record.decision')}>
+              <SelectValue placeholder={t('estimateDecision.record.decisionPlaceholder')} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="APPROVED">{t('estimateDecision.record.decisionApproved')}</SelectItem>
@@ -255,14 +256,14 @@ function CounterConfirmation({
   onConfirmedChange,
 }: {
   channel: AdvisorChannel | ''
-  decision: EstimateDecision
+  decision: EstimateDecision | ''
   name: string
   confirmed: boolean
   onNameChange: (value: string) => void
   onConfirmedChange: (value: boolean) => void
 }) {
   const { t } = useTranslation('workshop')
-  if (!isCounterChannel(channel)) return null
+  if (decision === '' || !isCounterChannel(channel)) return null
   return (
     <fieldset className="space-y-3 rounded-md border p-3" data-testid="decision-counter-proof">
       <legend className="px-1 text-sm font-medium">{t('estimateDecision.record.counterTitle')}</legend>

@@ -4,6 +4,7 @@ import type {
   WorkshopEstimateDraftPreviewDto,
   WorkshopEstimateOverrunWarningDto,
   WorkshopEstimateResponseDto,
+  WorkshopEstimateRevokedApprovalDto,
   WorkshopEstimateSnapshotDto,
   WorkshopEstimateVersionDetailDto,
   WorkshopEstimateVersionSummaryDto,
@@ -14,6 +15,13 @@ import type {
 } from './workshop-estimate-lines.helpers.js';
 import type { EstimateListDeviation } from './workshop-estimate-list-deviation.js';
 import type { WorkshopEstimateOverrunView } from './workshop-estimate-overrun-tracking.helpers.js';
+
+function actorName(
+  user: { firstName: string | null; lastName: string | null } | null,
+): string | null {
+  const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+  return name === '' ? null : name;
+}
 
 /** The decision of a version. The evidence fields that stay server-side (IP address, user agent) are not selected. */
 export const WORKSHOP_ESTIMATE_APPROVAL_SELECT = {
@@ -28,6 +36,10 @@ export const WORKSHOP_ESTIMATE_APPROVAL_SELECT = {
   typed_full_name: true,
   without_send: true,
   recorded_by_user: { select: { firstName: true, lastName: true } },
+  revoked_at: true,
+  revoke_reason: true,
+  revoked_by_customer: true,
+  revoked_by_user: { select: { firstName: true, lastName: true } },
 } satisfies Prisma.WorkshopEstimateApprovalSelect;
 
 export const WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT = {
@@ -47,7 +59,10 @@ export const WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT = {
   legal_hold: true,
   pdf_generated_at: true,
   pdf_generation_error: true,
-  approvals: { select: WORKSHOP_ESTIMATE_APPROVAL_SELECT, take: 1 },
+  approvals: {
+    select: WORKSHOP_ESTIMATE_APPROVAL_SELECT,
+    orderBy: { decided_at: 'desc' },
+  },
 } satisfies Prisma.WorkshopEstimateVersionSelect;
 
 export type WorkshopEstimateApprovalRow =
@@ -81,13 +96,6 @@ function toMoney(value: Prisma.Decimal | null): string | null {
   return value ? value.toFixed(2) : null;
 }
 
-function personName(
-  user: { firstName: string | null; lastName: string | null } | null,
-): string | null {
-  const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
-  return name || null;
-}
-
 /** The decision of a version. A link decision carries the version total, since its amount is not stored apart. */
 function toWorkshopEstimateApprovalDto(
   approval: WorkshopEstimateApprovalRow | undefined,
@@ -105,10 +113,28 @@ function toWorkshopEstimateApprovalDto(
     customer_reaction: approval.customer_reaction,
     note: approval.note,
     recorded_by_user_id: approval.recorded_by_user_id,
-    recorded_by_name: personName(approval.recorded_by_user),
+    recorded_by_name: actorName(approval.recorded_by_user),
     customer_name: approval.typed_full_name,
     without_send: approval.without_send,
   };
+}
+
+function toRevokedApprovalDtos(
+  approvals: WorkshopEstimateApprovalRow[],
+): WorkshopEstimateRevokedApprovalDto[] {
+  return approvals
+    .flatMap((row) => (row.revoked_at ? [{ ...row, at: row.revoked_at }] : []))
+    .sort((a, b) => b.at.getTime() - a.at.getTime())
+    .map((row) => ({
+      id: row.id,
+      channel: row.channel,
+      decision: row.decision,
+      decided_at: row.decided_at.toISOString(),
+      revoked_at: row.at.toISOString(),
+      revoked_by_name: actorName(row.revoked_by_user),
+      revoke_reason: row.revoke_reason ?? '',
+      revoked_by_customer: row.revoked_by_customer,
+    }));
 }
 
 export function toWorkshopEstimateVersionSummaryDto(
@@ -131,7 +157,11 @@ export function toWorkshopEstimateVersionSummaryDto(
     legal_hold: row.legal_hold,
     pdf_generated_at: toIso(row.pdf_generated_at),
     pdf_generation_error: row.pdf_generation_error,
-    approval: toWorkshopEstimateApprovalDto(row.approvals[0], row.total_gross),
+    approval: toWorkshopEstimateApprovalDto(
+      row.approvals.find((approval) => !approval.revoked_at),
+      row.total_gross,
+    ),
+    revoked_approvals: toRevokedApprovalDtos(row.approvals),
   };
 }
 

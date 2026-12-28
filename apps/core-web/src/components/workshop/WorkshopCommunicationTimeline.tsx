@@ -1,4 +1,4 @@
-import { AlertTriangle, BellOff, CheckCircle2, Handshake, Mail, Phone, XCircle } from 'lucide-react'
+import { AlertTriangle, BellOff, CheckCircle2, Handshake, Mail, Phone, XCircle, Undo2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useWorkshopOrderCommunications } from '@/api/workshop-communications'
@@ -190,6 +190,10 @@ export function describeCommunication(entry: WorkshopOrderCommunication): string
       return describeHandover(entry, wording, t)
     case 'ESTIMATE_APPROVAL':
       return describeApprovalEntry(entry, wording, t)
+    case 'ESTIMATE_APPROVAL_REVOKED':
+      return entry.actor_name
+        ? t('communicationTimeline.approval.revokedBy', { dative: wording.dative, actor: entry.actor_name })
+        : t('communicationTimeline.approval.revoked', { dative: wording.dative })
     case 'ESTIMATE_CONFIRMATION_EMAIL':
       return describeConfirmationEmail(entry, wording, t)
     case 'ESTIMATE_CONFIRMATION_SKIPPED':
@@ -205,6 +209,7 @@ const MUTED_ICON_CLASS = 'mt-0.5 h-4 w-4 shrink-0 text-muted-foreground'
 
 /** Icon and tone per entry kind; an approval takes its icon from the decision instead. */
 const KIND_ICONS: Partial<Record<WorkshopOrderCommunication['kind'], { Icon: LucideIcon; className: string }>> = {
+  ESTIMATE_APPROVAL_REVOKED: { Icon: Undo2, className: MUTED_ICON_CLASS },
   ESTIMATE_HANDOVER: { Icon: Handshake, className: MUTED_ICON_CLASS },
   RESCHEDULE_NOT_NEEDED: { Icon: BellOff, className: MUTED_ICON_CLASS },
   READY_PHONE: { Icon: Phone, className: MUTED_ICON_CLASS },

@@ -541,6 +541,7 @@ model User {
   reversed_purchase_receipts PurchaseReceipt[] @relation("PurchaseReceiptReversedBy")
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
+  estimate_approvals_revoked WorkshopEstimateApproval[] @relation("WorkshopEstimateApprovalRevokedBy")
   workshopEstimateVersionsSent      WorkshopEstimateVersion[]    @relation("WorkshopEstimateVersionSentBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
   autosignConnectionsCreated        AutosignConnection[]           @relation("AutosignConnectionCreatedBy")
@@ -8244,9 +8245,9 @@ enum EstimateApprovalDecision {
   DECLINED
 }
 
-// Evidence for one decision on a sent estimate version (ADR-0025 §7). Append-only: the API never updates or
-// deletes a row. One decision per version, enforced by wea_tenant_version_uq. Expand-only: a new table, and no
-// existing row changes.
+// Evidence for one decision on a sent estimate version (ADR-0025 §7). The API never deletes a row and only ever
+// sets the revoked_* columns once (AUT-3892), so a changed decision stays visible. One decision that is not revoked
+// per version, enforced by the partial index wea_tenant_version_active_uq (migration only).
 model WorkshopEstimateApproval {
   id                               String                         @id @default(uuid())
   tenant_id                        String
@@ -8262,6 +8263,11 @@ model WorkshopEstimateApproval {
   pdf_sha256                       String?
   legal_text_version               String
   legal_text_sha256                String
+  /// AUT-3884: language version of the legal texts shown at the decision ("de"/"en"); null when unknown.
+  legal_language                   String?                        @db.VarChar(2)
+  /// AUT-3884: version and checksum of the English translation frozen next to the German text.
+  legal_translation_version        String?
+  legal_translation_sha256         String?
   recipient_email                  String?
   typed_full_name                  String?
   legal_blocks_accepted            Boolean                        @default(false)
@@ -8280,10 +8286,16 @@ model WorkshopEstimateApproval {
   recorded_by_user                 User?                          @relation("WorkshopEstimateApprovalRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
   /// AUT-4737: agreed by phone (or in person) on a version that was never sent to the customer.
   without_send                     Boolean                        @default(false)
+  /// AUT-3892 set together when staff withdraw the decision.
+  revoked_at                       DateTime?
+  revoked_by_user_id               String?
+  revoked_by_user                  User?                          @relation("WorkshopEstimateApprovalRevokedBy", fields: [revoked_by_user_id], references: [id], onDelete: SetNull)
+  revoke_reason                    String?                        @db.VarChar(500)
+  revoked_by_customer              Boolean                        @default(false)
   createdAt                        DateTime                       @default(now())
 
   @@unique([tenant_id, id], map: "wea_tenant_id_uq")
-  @@unique([tenant_id, workshop_estimate_version_id], map: "wea_tenant_version_uq")
+  @@index([tenant_id, workshop_estimate_version_id], map: "wea_tenant_version_idx")
   @@index([tenant_id])
   @@index([tenant_id, signature_request_id], map: "wea_signature_request_idx")
   @@map("workshop_estimate_approvals")
