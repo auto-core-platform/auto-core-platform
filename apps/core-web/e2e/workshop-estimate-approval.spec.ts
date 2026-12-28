@@ -580,7 +580,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     const submit = dialog.getByRole('button', { name: 'Zurücknehmen' })
     await expect(submit).toBeDisabled()
     await dialog.getByLabel('Grund (Pflicht)').fill('Kunde hat abgesagt')
-    expect((await submit.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+    await expect.poll(async () => Math.round((await submit.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await testInfo.attach('change-estimate-decision-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await submit.click()
