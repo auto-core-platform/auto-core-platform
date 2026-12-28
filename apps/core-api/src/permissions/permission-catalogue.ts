@@ -824,6 +824,12 @@ const DEFINITIONS = [
   ],
   ['vehicle.create', 'Fahrzeug anlegen', 'Create vehicle'],
   [
+    'vehicle.decommission',
+    'Fahrzeug stilllegen und reaktivieren',
+    'Decommission and reactivate vehicle',
+  ],
+  ['vehicle.delete', 'Fahrzeug löschen', 'Delete vehicle'],
+  [
     'vehicle.identity.resolve',
     'Fahrzeugidentität klären',
     'Resolve vehicle identity',

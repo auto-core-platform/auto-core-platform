@@ -457,7 +457,7 @@ describe('VehiclePersistenceService', () => {
       expect(prisma.vehicle.count).toHaveBeenCalledTimes(6);
       for (const [args] of prisma.vehicle.count.mock.calls) {
         expect(JSON.stringify(args.where)).toContain(
-          '{"tenant_id":"tenant-1","inventory_role":"CUSTOMER"}',
+          '{"tenant_id":"tenant-1","inventory_role":"CUSTOMER","decommissioned_at":null}',
         );
       }
     });

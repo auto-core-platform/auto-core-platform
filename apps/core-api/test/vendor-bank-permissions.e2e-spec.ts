@@ -156,11 +156,15 @@ describe('Vendor bank details permissions (AUT-1828 e2e)', () => {
         const res = await history(auth).expect(200);
         const entry = (
           res.body as Array<{
-            field: string;
-            newValue: string | null;
             actorEmail: string | null;
+            changes: { field: string; newValue: string | null }[];
           }>
-        ).find((row) => row.field === 'iban' && row.newValue === IBAN_MASKED);
+        ).find((row) =>
+          row.changes.some(
+            (change) =>
+              change.field === 'iban' && change.newValue === IBAN_MASKED,
+          ),
+        );
         expect(entry).toBeDefined();
         expect(entry?.actorEmail).toEqual(expect.any(String));
         expect(JSON.stringify(res.body)).not.toContain(IBAN);
@@ -252,10 +256,9 @@ describe('Vendor bank details permissions (AUT-1828 e2e)', () => {
         bankConfirmation: CONFIRMATION,
       }).expect(200);
       const res = await history(bearers.ACCOUNTING).expect(200);
-      expect((res.body as unknown[])[0]).toMatchObject({
-        field: 'iban',
-        confirmation: CONFIRMATION,
-      });
+      const newest = (res.body as { changes: { field: string }[] }[])[0];
+      expect(newest.changes.map((change) => change.field)).toContain('iban');
+      expect(newest).toMatchObject({ confirmation: CONFIRMATION });
       const stored = await prisma.vendorBankConfirmation.findMany({
         where: { tenant_id: tenant.tenantId, contact_name: 'Frau Huber' },
       });
