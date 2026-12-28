@@ -14,8 +14,8 @@ const row = { current_total_gross: null, deviation_pct: null, deviates: false, c
 
 describe('EstimateDeviationCell (AUT-3878)', () => {
   it('marks a sent estimate whose order changed', () => {
-    render(<EstimateDeviationCell row={{ ...row, changed_since_send: true }} />)
-    expect(screen.getByText('Auftrag geändert')).toBeTruthy()
+    const { container } = render(<EstimateDeviationCell row={{ ...row, changed_since_send: true }} />)
+    expect(container.textContent).toBe('Auftrag geändert')
   })
 
   it('shows a dash for a sent estimate that still matches its order', () => {
