@@ -58,6 +58,9 @@ export function splitName(name: string): { first: string; last: string } {
   return { first: parts.join(' '), last };
 }
 
+type SuggestionCandidate = Parameters<typeof hasSameContact>[0] &
+  Pick<SuggestionRow, 'vehicles'>;
+
 type SuggestionRow = CustomerMatchRow & {
   phone_digits: string | null;
   vehicles: Array<{ plate_normalized: string | null }>;
@@ -354,27 +357,50 @@ export async function batchMatchStatuses(
   // AUT-4698: as in findCustomerMatch, erased records never match.
   const customers = await withoutErasedCustomers(client, tenantId, found);
   return requests.map((request) => {
-    const email = request.email_normalized.toLowerCase();
-    const holders = customers.filter((c) => c.email?.toLowerCase() === email);
-    const exact = pickEmailHolder(holders, request.customer_name);
-    const hasCandidate =
-      holders.length > 0 ||
-      customers.some(
-        (c) =>
-          holdsPlate(c, request.plate_normalized) || hasSameContact(c, request),
-      );
-    const plateVehicles = vehicles.filter(
-      (v) => v.plate_normalized === request.plate_normalized,
+    const exactEmail = findBatchHolders(customers, request);
+    const { exact } = exactEmail;
+    const vehicle = pickVehicle(
+      vehicles.filter((v) => v.plate_normalized === request.plate_normalized),
+      exact?.id ?? null,
     );
-    const vehicle = pickVehicle(plateVehicles, exact?.id ?? null);
     const vehicleStatus = toVehicleStatus(vehicle, exact?.id ?? null);
     return {
-      customerStatus: exact ? 'MATCHED' : hasCandidate ? 'CANDIDATES' : 'NEW',
+      customerStatus: toBatchCustomerStatus(exactEmail, customers, request),
       vehicleStatus,
-      plateHolderName:
-        vehicleStatus === 'OTHER_OWNER'
-          ? vehicleOwnerName(vehicle?.customer ?? null)
-          : null,
+      plateHolderName: otherHolderName(vehicleStatus, vehicle),
     };
   });
+}
+
+function findBatchHolders<
+  T extends Parameters<typeof pickEmailHolder>[0][number] & {
+    email: string | null;
+  },
+>(customers: T[], request: BatchRequest) {
+  const email = request.email_normalized.toLowerCase();
+  const holders = customers.filter((c) => c.email?.toLowerCase() === email);
+  return { holders, exact: pickEmailHolder(holders, request.customer_name) };
+}
+
+function toBatchCustomerStatus(
+  { holders, exact }: { holders: unknown[]; exact: unknown },
+  customers: SuggestionCandidate[],
+  request: BatchRequest,
+): BookingRequestMatchResponseDto['customerStatus'] {
+  if (exact) return 'MATCHED';
+  const hasCandidate =
+    holders.length > 0 ||
+    customers.some(
+      (c) =>
+        holdsPlate(c, request.plate_normalized) || hasSameContact(c, request),
+    );
+  return hasCandidate ? 'CANDIDATES' : 'NEW';
+}
+
+function otherHolderName(
+  vehicleStatus: BookingRequestMatchResponseDto['vehicleStatus'],
+  vehicle: { customer?: Parameters<typeof vehicleOwnerName>[0] } | null,
+): string | null {
+  if (vehicleStatus !== 'OTHER_OWNER') return null;
+  return vehicleOwnerName(vehicle?.customer ?? null);
 }
