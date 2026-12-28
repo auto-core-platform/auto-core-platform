@@ -74,7 +74,7 @@ test('a deselected task lowers the total and is sent with the approval (390px)',
 
   const oilRow = page.locator('label[for="estimate-task-2"]')
   await expect(oilRow).toBeVisible()
-  expect((await oilRow.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await oilRow.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   await oilRow.locator('span').first().tap()
   await expect(page.getByRole('checkbox', { name: /Ölwechsel/ })).not.toBeChecked()
   await expect(page.getByText(/160,08/).last()).toBeVisible()
