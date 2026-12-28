@@ -11,6 +11,8 @@ const estimate = (versions: object[], current: string | null = null, told: strin
     versions,
     current_total_gross: current,
     overrun_warning: told === null ? null : { notified_amount_gross: told },
+    // The server flags the order over the threshold while the customer was not told (ADR-0025).
+    deviates: current !== null && told !== current && Number(current) > 216 * 1.15,
   }) as unknown as Estimate
 const derive = (status: string, tasks: Array<ReturnType<typeof task>> = [], rest: Partial<NextStepInput> = {}) =>
   deriveNextStep({ order: { status, tasks }, checkInOpen: false, ...rest })
@@ -55,6 +57,10 @@ describe('deriveNextStep (AUT-2720)', () => {
   it('3: no over-approval at or below the approval or once the customer was told', () => {
     expect(derive('IN_PROGRESS', [task('DONE')], { estimate: estimate([approved], '216.00') })).toEqual({ kind: 'READY_FOR_BILLING' })
     expect(derive('IN_PROGRESS', [task('DONE')], { estimate: estimate([approved], '336.00', '336.00') })).toEqual({ kind: 'READY_FOR_BILLING' })
+  })
+
+  it('3: no over-approval below the threshold of the server, only the footer names the amount', () => {
+    expect(derive('IN_PROGRESS', [task('DONE')], { estimate: estimate([approved], '217.00') })).toEqual({ kind: 'READY_FOR_BILLING' })
   })
 
   it('3: approval pending beats over-approval', () => {

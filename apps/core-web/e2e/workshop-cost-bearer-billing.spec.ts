@@ -206,15 +206,15 @@ test.describe("Billing per cost bearer (AUT-4047)", () => {
       expect(errors).toEqual([]);
     });
 
-    test(`${viewport.width}px: after the customer invoice the next step names the open drafts (DE)`, async ({ page }, testInfo) => {
+    test(`${viewport.width}px: after the customer invoice the footer names the open drafts and the order lists them (DE)`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport);
       const errors = watchErrors(page);
       await openOrder(page, { stage: "customerIssued" });
 
-      const nextStep = page.getByTestId("order-next-step");
-      await expect(nextStep).toContainText("2 Entwürfe noch offen");
-      await expect(nextStep).toContainText("RE-D-84");
-      await expect(nextStep).toContainText("RE-D-85");
+      await expect(page.locator("#workshop-order-main-reason")).toHaveText("2 Entwürfe noch offen");
+      const list = page.getByTestId("order-invoices");
+      await expect(list).toContainText("RE-D-84");
+      await expect(list).toContainText("RE-D-85");
       await expect(page.getByTestId("checkout-gross")).toContainText("120,00");
       await attach(page, testInfo, `cost-bearers-next-step-open-drafts-de-${viewport.width}`);
       expect(errors).toEqual([]);

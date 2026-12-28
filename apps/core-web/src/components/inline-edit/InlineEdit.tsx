@@ -25,6 +25,8 @@ type InlineEditProps = {
   emptyText?: string
   rows?: number
   readOnly?: boolean
+  /** Opens the editor right away, e.g. after "add a note". */
+  startEditing?: boolean
   className?: string
   displayClassName?: string
   inputClassName?: string
@@ -137,6 +139,7 @@ function focusActiveEditor(mode: InlineEditMode, inputRef: InputRef, textareaRef
 }
 
 type InlineEditSessionOptions = {
+  startEditing?: boolean
   mode: InlineEditMode
   readOnly: boolean
   value?: string | null
@@ -149,6 +152,7 @@ type InlineEditSessionOptions = {
 
 /** Owns the draft value, focus, saving flag and validation error of an edit session. */
 function useInlineEditSession({
+  startEditing = false,
   mode,
   readOnly,
   value,
@@ -160,7 +164,7 @@ function useInlineEditSession({
 }: InlineEditSessionOptions) {
   const { t } = useTranslation('common')
   const normalizedValue = value ?? ''
-  const [isEditing, setIsEditing] = React.useState(false)
+  const [isEditing, setIsEditing] = React.useState(startEditing && !readOnly)
   const [draftValue, setDraftValue] = React.useState(normalizedValue)
   const [isSaving, setIsSaving] = React.useState(false)
   const [validationError, setValidationError] = React.useState<React.ReactNode>(null)
@@ -586,6 +590,7 @@ export function InlineEdit({
   phone,
   formatDisplay,
   describeSaveError,
+  startEditing,
   ...extras
 }: InlineEditProps) {
   const session = useInlineEditSession({
@@ -597,6 +602,7 @@ export function InlineEdit({
     onEditStart,
     schema,
     describeSaveError,
+    startEditing,
   })
   const editorProps = buildEditorProps(session, extras)
   const displayRef = React.useRef<HTMLButtonElement>(null)

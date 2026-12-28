@@ -35,7 +35,7 @@ function RecordTasksContent({ type, id, compact = false }: Props & { id: string 
       <SideCardHeader title={t('title')} compact={compact}>
         <TaskCreateButtons compact={compact} />
       </SideCardHeader>
-      <SideCardContent compact={compact} empty={data?.data.length === 0}>
+      <SideCardContent compact={compact} empty={data ? data.data.length === 0 : compact && !isError}>
         {data ? (
           <TaskEntries tasks={data.data} context={context} />
         ) : (

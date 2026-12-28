@@ -6,6 +6,7 @@ import { useUpdateInvoiceDiscount } from '@/api/invoices'
 import { invoiceKeys } from '@/api/sales'
 import type { Invoice } from '@/api/types'
 import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
+import { hasOpenScans } from '@/features/workshop/settle-line-entries'
 import { useInvoiceDraftPreview } from '@/pages/sales/useInvoiceDraftPreview'
 import { getErrorMessage } from '@/lib/error-utils'
 import { isDraftStale } from '../components/draft-stale'
@@ -33,18 +34,22 @@ function useRequestedSave(save: () => Promise<boolean>) {
   return useCallback(() => setRequest((count) => count + 1), [])
 }
 
-/** Asks before leaving with a discount that is not stored. */
+/** Asks before leaving with a discount that is not stored, or with scans that are not on their task yet. */
 function useDiscountLeaveGuard(save: () => Promise<boolean>, hasUnsaved: () => boolean) {
   const [leaveAction, setLeaveAction] = useState<(() => void) | null>(null)
+  const [lost, setLost] = useState<'discount' | 'scans' | 'both'>('discount')
   // A blurred field saves while the click on a link is already under way: wait for it before asking.
-  useUnsavedLeaveGuard(hasUnsaved, (proceed) => {
+  useUnsavedLeaveGuard(() => hasUnsaved() || hasOpenScans(), (proceed) => {
     void save().then(() => {
-      if (hasUnsaved()) setLeaveAction(() => proceed)
-      else proceed()
+      const discount = hasUnsaved()
+      if (!discount && !hasOpenScans()) return proceed()
+      setLost(!discount ? 'scans' : hasOpenScans() ? 'both' : 'discount')
+      setLeaveAction(() => proceed)
     })
   })
   return {
     open: leaveAction !== null,
+    lost,
     onStay: () => setLeaveAction(null),
     onDiscard: () => {
       setLeaveAction(null)

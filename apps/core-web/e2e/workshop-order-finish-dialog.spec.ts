@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
+import { setTaskStatus, taskStatusPicker } from './utils/workshop-order-page'
 
 /**
  * AUT-2026: checking off the last open task finishes the order, so a dialog announces that before anything is sent.
@@ -10,7 +11,6 @@ import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
 
 const ORDER_ID = 'order-aut-2026'
 const TASK_PATCH = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1(\\?.*)?$`)
-const checkboxName = 'Aufgabe „Batterie testen und erneuern“ als erledigt markieren'
 
 interface E2eLine {
   id: string
@@ -136,16 +136,16 @@ function watchFlowErrors(page: Page) {
 
 async function openOrder(page: Page) {
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
-  await expect(page.getByRole('checkbox', { name: checkboxName })).toBeVisible()
+  await expect(taskStatusPicker(page)).toBeVisible()
 }
 
 test.describe('Workshop order: finish announcement (AUT-2026)', () => {
-  test('WHEN the last open task is checked THEN a dialog shows Ist-Zeit and the notification option before anything is sent', async ({ page }, testInfo) => {
+  test('WHEN the last open task is set to done THEN a dialog shows Ist-Zeit and the notification option before anything is sent', async ({ page }, testInfo) => {
     const patches = await mockOrder(page)
     const problems = watchFlowErrors(page)
     await openOrder(page)
 
-    await page.getByRole('checkbox', { name: checkboxName }).click()
+    await setTaskStatus(page)
 
     const dialog = page.getByRole('alertdialog')
     await expect(dialog.getByRole('heading', { name: 'Auftrag WO-2026-0009 fertigmelden?' })).toBeVisible()
@@ -162,7 +162,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
   test('WHEN a mechanic clocked 30 minutes and no hours were entered THEN the dialog shows Ist 0,50 h (AUT-2468)', async ({ page }, testInfo) => {
     await mockOrder(page, { clocked: true })
     await openOrder(page)
-    await page.getByRole('checkbox', { name: checkboxName }).click()
+    await setTaskStatus(page)
 
     const dialog = page.getByRole('alertdialog')
     await expect(dialog.getByText('Bremsen prüfen')).toBeVisible()
@@ -175,7 +175,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     await mockOrder(page, { withOpenPart: true, estimate: true })
     await openOrder(page)
 
-    await page.getByRole('checkbox', { name: checkboxName }).click()
+    await setTaskStatus(page)
 
     const items = page.getByRole('alertdialog').getByTestId('finish-order-open-items')
     await expect(items.getByText('KVA KV-2026-0004 nicht beauftragt.')).toBeVisible()
@@ -186,12 +186,12 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
   test('WHEN "Abbrechen" is chosen THEN task and order stay unchanged', async ({ page }, testInfo) => {
     const patches = await mockOrder(page)
     await openOrder(page)
-    await page.getByRole('checkbox', { name: checkboxName }).click()
+    await setTaskStatus(page)
 
     await page.getByRole('alertdialog').getByRole('button', { name: 'Abbrechen' }).click()
 
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
-    await expect(page.getByRole('checkbox', { name: checkboxName })).not.toBeChecked()
+    await expect(taskStatusPicker(page)).toContainText('In Bearbeitung')
     expect(patches).toHaveLength(0)
     await testInfo.attach('aut-2026-finish-cancelled-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -237,7 +237,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
   test('WHEN the dialog opens THEN "Kunde benachrichtigen" is not ticked and the confirmed address is visible next to it (AUT-2624)', async ({ page }, testInfo) => {
     await mockOrder(page, { customer: 'confirmed' })
     await openOrder(page)
-    await page.getByRole('checkbox', { name: checkboxName }).click()
+    await setTaskStatus(page)
 
     const dialog = page.getByRole('alertdialog')
     const box = dialog.getByRole('checkbox', { name: /Kunde benachrichtigen/ })
@@ -250,7 +250,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
   test('WHEN the customer has no confirmed address THEN "Kunde benachrichtigen" is not ticked and cannot be selected (AUT-2624)', async ({ page }, testInfo) => {
     const patches = await mockOrder(page, { customer: 'unconfirmed' })
     await openOrder(page)
-    await page.getByRole('checkbox', { name: checkboxName }).click()
+    await setTaskStatus(page)
 
     const dialog = page.getByRole('alertdialog')
     const box = dialog.getByRole('checkbox', { name: /Kunde benachrichtigen/ })
@@ -267,7 +267,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     const patches = await mockOrder(page)
     const problems = watchFlowErrors(page)
     await openOrder(page)
-    await page.getByRole('checkbox', { name: checkboxName }).click()
+    await setTaskStatus(page)
 
     await page.getByRole('alertdialog').getByRole('button', { name: 'Fertigmelden' }).click()
 
@@ -275,7 +275,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     expect(patches[0]).toMatchObject({ status: 'DONE' })
     expect(patches[0]).not.toHaveProperty('notifyCustomer')
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
-    await expect(page.getByRole('checkbox', { name: 'Aufgabe „Batterie testen und erneuern“ als offen markieren' })).toBeChecked()
+    await expect(taskStatusPicker(page)).toContainText('Erledigt')
     expect(problems).toEqual([])
     await testInfo.attach('aut-2624-finish-without-notify-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -283,7 +283,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
   test('WHEN "Kunde benachrichtigen" is ticked and "Fertigmelden" chosen THEN DONE is sent with the explicit choice (AUT-2624)', async ({ page }, testInfo) => {
     const patches = await mockOrder(page)
     await openOrder(page)
-    await page.getByRole('checkbox', { name: checkboxName }).click()
+    await setTaskStatus(page)
 
     const dialog = page.getByRole('alertdialog')
     await dialog.getByRole('checkbox', { name: /Kunde benachrichtigen/ }).click()
@@ -298,7 +298,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
   test('WHEN the order has no billable item THEN the dialog names it and still lets the advisor finish (AUT-2624)', async ({ page }, testInfo) => {
     const patches = await mockOrder(page, { noBillable: true })
     await openOrder(page)
-    await page.getByRole('checkbox', { name: checkboxName }).click()
+    await setTaskStatus(page)
 
     const dialog = page.getByRole('alertdialog')
     await expect(dialog.getByTestId('finish-order-open-items')).toContainText('Keine abrechenbaren Positionen (€ 0,00).')
@@ -312,7 +312,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
   test('WHEN the estimate is not approved THEN one dialog asks the reason inline with focus, and "Grund erforderlich" sits under the locked button (AUT-2624)', async ({ page }, testInfo) => {
     const patches = await mockOrder(page, { estimate: true })
     await openOrder(page)
-    await page.getByRole('checkbox', { name: checkboxName }).click()
+    await setTaskStatus(page)
 
     const dialog = page.getByRole('alertdialog')
     const reason = dialog.getByRole('textbox', { name: /Grund/ })
@@ -337,7 +337,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
   test('WHEN the reason is empty or blank THEN "Fertigmelden" stays locked and nothing is sent (AUT-2624)', async ({ page }, testInfo) => {
     const patches = await mockOrder(page, { estimate: true })
     await openOrder(page)
-    await page.getByRole('checkbox', { name: checkboxName }).click()
+    await setTaskStatus(page)
 
     const dialog = page.getByRole('alertdialog')
     await dialog.getByRole('textbox', { name: /Grund/ }).fill('   ')
@@ -376,7 +376,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
       await expect(page.getByTestId('board-connection-notice')).toHaveText(/^Stand \d{2}:\d{2}, Verbindung unterbrochen$/, { timeout: 15_000 })
 
       await card.getByRole('link').first().click()
-      await page.getByRole('checkbox', { name: checkboxName }).click()
+      await setTaskStatus(page)
       await page.getByRole('alertdialog').getByRole('button', { name: 'Fertigmelden' }).click()
       await expect.poll(() => patches.length).toBe(1)
       await page.goBack()
@@ -413,7 +413,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
         await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ lines }) })
       })
       await openOrder(page)
-      await page.getByRole('checkbox', { name: checkboxName }).click()
+      await setTaskStatus(page)
       await page.getByRole('alertdialog').getByRole('button', { name: 'Fertigmelden' }).click()
 
       const dialog = page.getByRole('dialog', { name: 'Kosten der Gebühren' })
@@ -431,7 +431,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     test('WHEN the finish dialog with the inline reason is open THEN it fits, targets are 44 px and the reason has focus (AUT-2624)', async ({ page }, testInfo) => {
       await mockOrder(page, { estimate: true, noBillable: true })
       await openOrder(page)
-      await page.getByRole('checkbox', { name: checkboxName }).click()
+      await setTaskStatus(page)
 
       const dialog = page.getByRole('alertdialog')
       await expect(dialog.getByRole('textbox', { name: /Grund/ })).toBeFocused()
@@ -446,7 +446,7 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
     test('WHEN an open finding is very long THEN the finish dialog scrolls and both buttons stay reachable (AUT-4464)', async ({ page }, testInfo) => {
       await mockOrder(page, { findingText: 'Hitzeschild am Auspuff lose und klappert bei Fahrt. '.repeat(40) })
       await openOrder(page)
-      await page.getByRole('checkbox', { name: checkboxName }).click()
+      await setTaskStatus(page)
 
       const dialog = page.getByRole('alertdialog')
       await expect(dialog.getByTestId('open-findings-hint')).toContainText('Hitzeschild am Auspuff lose')
@@ -466,20 +466,16 @@ test.describe('Workshop order: finish announcement (AUT-2026)', () => {
   test.describe('touch tablet 768x1024', () => {
     test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true })
 
-    test('WHEN the pointer is coarse THEN the task checkbox hit area is at least 44 px', async ({ page }, testInfo) => {
+    test('WHEN the pointer is coarse THEN the task status is at least 44 px high', async ({ page }, testInfo) => {
       await mockOrder(page)
       await openOrder(page)
-      const checkbox = page.getByRole('checkbox', { name: checkboxName })
-      await checkbox.scrollIntoViewIfNeeded()
-      const hitArea = checkbox.locator('xpath=..')
-
-      const hit = (await hitArea.boundingBox())!
-      expect(hit.width).toBeGreaterThanOrEqual(44)
-      expect(hit.height).toBeGreaterThanOrEqual(44)
-      await hitArea.evaluate((element) => {
+      const picker = taskStatusPicker(page)
+      await picker.scrollIntoViewIfNeeded()
+      await expect.poll(async () => (await picker.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await picker.evaluate((element) => {
         element.style.outline = '2px solid #2563eb'
       })
-      await testInfo.attach('aut-2026-task-checkbox-touch-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach('aut-2026-task-status-touch-de-768', { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 })

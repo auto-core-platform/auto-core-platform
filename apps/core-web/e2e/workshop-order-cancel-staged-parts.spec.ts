@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
+import { openOrderNotices } from './utils/workshop-order-page'
 import { trackErrors } from './utils/track-errors'
 
 /**
@@ -321,6 +322,9 @@ test.describe('AUT-3202: stop started work', () => {
     await testInfo.attach('aut3202-stop-work-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByRole('button', { name: 'Abbrechen bestätigen' }).click()
+    await expect(page.getByTestId('document-notices').getByText('Kunde holt das Auto ab').first()).toBeVisible()
+    await openOrderNotices(page)
+    await expect(page.getByTestId('order-abort-notice')).toBeVisible()
     await expect(page.getByTestId('order-abort-notice')).toContainText('Kunde holt das Auto ab')
     expect(abortBodies).toEqual([
       { reason: 'Kunde holt das Auto ab', charge: 'TIME', returnLocations: [], hourlyRate: 90, timeLineLabel: 'Arbeitszeit' },

@@ -34,12 +34,12 @@ export class WorkshopPOM extends AutoCorePage {
     await taskRow.locator('button[aria-expanded]').first().click();
 
     await expect(
-      this.page.getByPlaceholder(DE_WORKSHOP.taskLineEditor.searchPlaceholder),
+      this.page.getByRole('combobox', { name: DE_WORKSHOP.taskLineEditor.searchPlaceholder }),
     ).toBeVisible();
   }
 
   async searchCatalog(query: string) {
-    const searchInput = this.page.getByPlaceholder(DE_WORKSHOP.taskLineEditor.searchPlaceholder);
+    const searchInput = this.page.getByRole('combobox', { name: DE_WORKSHOP.taskLineEditor.searchPlaceholder });
     const catalogSearchResponse = this.page.waitForResponse(
       (response) =>
         response.url().includes('/api/catalog/search') && response.request().method() === 'GET',

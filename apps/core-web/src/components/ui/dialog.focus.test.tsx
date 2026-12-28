@@ -355,3 +355,76 @@ describe('Focus return on close (AUT-2614)', () => {
     expect(await screen.findByLabelText('First')).toHaveFocus()
   })
 })
+
+describe('Alert dialog over a closing overlay', () => {
+  function Question() {
+    return (
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Finish</AlertDialogTitle>
+          <AlertDialogDescription>Say why.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <input aria-label="Reason" data-dialog-autofocus />
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    )
+  }
+
+  it('focuses the marked field, not "Cancel"', async () => {
+    render(
+      <AlertDialog open>
+        <Question />
+      </AlertDialog>,
+    )
+    await waitFor(() => expect(screen.getByLabelText('Reason')).toHaveFocus())
+  })
+
+  it('keeps the focus when the sheet that asked closes behind it', async () => {
+    function StatusSheet() {
+      const [sheet, setSheet] = React.useState(false)
+      const [asked, setAsked] = React.useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setSheet(true)}>
+            Status
+          </button>
+          <Sheet open={sheet} onOpenChange={setSheet}>
+            <SheetContent aria-describedby={undefined}>
+              <SheetTitle>Choose</SheetTitle>
+              <button type="button" onClick={() => setAsked(true)}>
+                Done
+              </button>
+            </SheetContent>
+          </Sheet>
+          <AlertDialog open={asked} onOpenChange={setAsked}>
+            <Question />
+          </AlertDialog>
+          {/* The sheet closes a moment after the question is there. */}
+          <SheetCloser when={asked && sheet} close={() => setSheet(false)} />
+        </>
+      )
+    }
+    function SheetCloser({ when, close }: { when: boolean; close: () => void }) {
+      React.useEffect(() => {
+        if (when) close()
+      }, [when, close])
+      return null
+    }
+
+    render(<StatusSheet />)
+    const opener = screen.getByText('Status')
+    opener.focus()
+    fireEvent.click(opener)
+    // jsdom hands the focus back to the question at once, a browser does not: so the call itself must not happen.
+    const openerFocused = vi.spyOn(opener, 'focus')
+    fireEvent.click(await screen.findByText('Done'))
+    await waitFor(() => expect(screen.queryByText('Choose')).toBeNull())
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(openerFocused).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Reason')).toHaveFocus()
+  })
+})

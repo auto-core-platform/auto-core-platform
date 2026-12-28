@@ -12,8 +12,9 @@ import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handsh
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import { settledBoxes } from './utils/settled-boxes'
 
-/** AUT-2616 (QA24-R14): labelled priority, one-row totals bar, no Strg K on phones, named "closed" checkboxes. */
+/** AUT-2616 (QA24-R14): named priority, low totals bar, no Strg K on phones, named "closed" checkboxes. */
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const ORDER_ID = 'order-aut2616'
@@ -35,25 +36,24 @@ async function openOrder(page: Page) {
 test.describe('AUT-2616 order detail on phone', () => {
   test.use({ viewport: { width: 375, height: 812 } })
 
-  test('priority select has a visible label, default Normal, sits under the title; totals bar is one row of at most 56px', async ({
+  test('priority select is named, default Normal, sits beside the title; totals bar is one row and one reason line, at most 72px', async ({
     page,
   }, testInfo) => {
     await openOrder(page)
     const title = page.getByText(deWorkshop.taskList.reportedIssue, { exact: true }).first()
     await expect(title).toBeVisible()
 
-    const label = page.locator('label[for="order-priority"]')
-    await expect(label).toBeVisible()
-    await expect(label).toHaveText(deWorkshop.taskList.priorityAria)
     const select = page.getByRole('combobox', { name: deWorkshop.taskList.priorityAria })
     await expect(select).toContainText(deWorkshop.taskList.priority.NORMAL)
-    expect((await select.boundingBox())!.y).toBeGreaterThan((await title.boundingBox())!.y)
+    const boxes = await settledBoxes(page, { select, title })
+    expect(boxes.select.x).toBeGreaterThan(boxes.title.x + boxes.title.width)
+    expect(boxes.select.height).toBeGreaterThanOrEqual(44)
     await title.scrollIntoViewIfNeeded()
-    await testInfo.attach('aut-2616-priority-label-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach('aut-2616-priority-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     const totals = page.getByTestId('document-totals')
     await expect(totals).toBeVisible()
-    expect((await totals.boundingBox())!.height).toBeLessThanOrEqual(56)
+    expect((await settledBoxes(page, { totals })).totals.height).toBeLessThanOrEqual(72)
     await testInfo.attach('aut-2616-totals-bar-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

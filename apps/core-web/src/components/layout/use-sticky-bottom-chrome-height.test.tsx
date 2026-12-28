@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createWorkOrderDetailActions } from '@/features/actions/work-order-detail-actions'
 import { CheckoutFooter } from '@/pages/workshop/components/CheckoutFooter'
+import { renderWithQueryClient } from '@/test/render-with-query-client'
 import { useStickyBottomChromeHeight } from './use-sticky-bottom-chrome-height'
 
 const originalInnerWidth = window.innerWidth
@@ -29,7 +30,10 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('@/pages/workshop/components/CheckoutOverrunHint', () => ({ CheckoutOverrunHint: () => null }))
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('TECH') }))
+
 vi.mock('@/pages/workshop/components/CheckoutSummary', () => ({
+  hasOpenInvoiceStep: () => false,
   CheckoutSummary: () => <div data-testid="tall-checkout-summary" style={{ height: 480 }} />,
 }))
 
@@ -164,7 +168,7 @@ describe('useStickyBottomChromeHeight (AUT-919)', () => {
 
   it('wires CheckoutFooter ref so the height variable is published at 375px', async () => {
     setViewport(375)
-    const { unmount } = render(
+    const { unmount } = renderWithQueryClient(
       <MemoryRouter>
         <CheckoutFooter {...checkoutFooterProps} />
       </MemoryRouter>,
@@ -182,7 +186,7 @@ describe('useStickyBottomChromeHeight (AUT-919)', () => {
     setViewport(375)
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 })
 
-    const { container } = render(
+    const { container } = renderWithQueryClient(
       <MemoryRouter>
         <CheckoutFooter {...checkoutFooterProps} isCheckoutOpen />
       </MemoryRouter>,
