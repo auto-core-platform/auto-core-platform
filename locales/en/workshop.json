@@ -2262,6 +2262,7 @@
     "customers": "Customers",
     "vehiclesLabel": "Vehicles:",
     "service": "Service",
+    "didYouMean": "Did you mean …",
     "noResults": "No results found.",
     "registerNew": "Register new vehicle",
     "addVehicle": "+ Vehicle",

@@ -2262,6 +2262,7 @@
     "customers": "Kunden",
     "vehiclesLabel": "Fahrzeuge:",
     "service": "Service",
+    "didYouMean": "Meinten Sie …",
     "noResults": "Keine Treffer.",
     "registerNew": "Neues Fahrzeug anlegen",
     "addVehicle": "+ Fahrzeug",

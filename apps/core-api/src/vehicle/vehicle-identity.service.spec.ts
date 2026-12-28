@@ -13,10 +13,31 @@ import {
   type VehicleIdentityProvider,
 } from './vehicle-identity.provider.js';
 import { VehicleIdentityService } from './vehicle-identity.service.js';
-import {
-  VEHICLE_IDENTITY_RESET,
-  createIdentityInputFingerprint,
-} from './vehicle-identity.util.js';
+import { createIdentityInputFingerprint } from './vehicle-identity.util.js';
+
+const EMPTY_FIELDS = {
+  make: '',
+  model: '',
+  year: 0,
+  engine_code: null,
+  fuel_type: null,
+  power_kw: null,
+  hsn: null,
+  tsn: null,
+  make_brand_id: null,
+};
+
+const OCTAVIA = {
+  make: 'Skoda',
+  model: 'Octavia',
+  year: 2004,
+  engine_code: 'BKD',
+  fuel_type: 'DIESEL',
+  power_kw: 103,
+  hsn: '8004',
+  tsn: 'ABC',
+  make_brand_id: 7,
+};
 
 describe('VehicleIdentityService', () => {
   const tenantId = 'tenant-1';
@@ -29,7 +50,7 @@ describe('VehicleIdentityService', () => {
       updateMany: jest.Mock;
     };
     customer: { findFirst: jest.Mock };
-    vehicleMakeAlias: { findFirst: jest.Mock };
+    vehicleMakeAlias: { findFirst: jest.Mock; findMany: jest.Mock };
     brand: {
       findFirst: jest.Mock;
       findMany: jest.Mock;
@@ -51,7 +72,7 @@ describe('VehicleIdentityService', () => {
         updateMany: jest.fn(),
       },
       customer: { findFirst: jest.fn() },
-      vehicleMakeAlias: { findFirst: jest.fn() },
+      vehicleMakeAlias: { findFirst: jest.fn(), findMany: jest.fn() },
       brand: {
         findFirst: jest.fn(),
         findMany: jest.fn(),
@@ -62,6 +83,8 @@ describe('VehicleIdentityService', () => {
       catalogOemConcern: { findFirst: jest.fn() },
       catalogOemConcernMake: { findFirst: jest.fn() },
     };
+    prisma.vehicleMakeAlias.findMany.mockResolvedValue([]);
+    prisma.brand.findMany.mockResolvedValue([]);
     prisma.$transaction.mockImplementation(
       async (callback: (tx: typeof prisma) => Promise<unknown>) =>
         callback(prisma),
@@ -99,127 +122,103 @@ describe('VehicleIdentityService', () => {
     expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
   });
 
-  it('resolves identity through a tenant-scoped alias and returns the updated customer relation', async () => {
+  it('fills the empty fields of a car without a question (AUT-4745)', async () => {
     const customer = { id: 'customer-1' };
-    const updatedVehicle = {
+    const updatedVehicle = { id: vehicleId, customer_id: customer.id };
+    const stored = {
+      ...EMPTY_FIELDS,
       id: vehicleId,
       vin: ' vf1abc12300000000 ',
       plate: ' w-123 ',
-      make: 'Peugeot',
-      model: 'Sandbox Model',
-      year: 2024,
-      engine_code: 'EB2ADTS',
-      hsn: '1234',
-      tsn: '567',
-      fuel_type: 'PETROL',
-      power_kw: 96,
-      make_brand_id: 42,
-      identity_keys: { vin: 'VF1ABC12300000000' },
-      customer_id: customer.id,
+      identity_resolution_generation: null,
+      identity_resolution_token: null,
     };
-
     prisma.vehicle.findFirst
-      .mockResolvedValueOnce({
-        id: vehicleId,
-        vin: ' vf1abc12300000000 ',
-        plate: ' w-123 ',
-      })
+      .mockResolvedValueOnce(stored)
       .mockResolvedValueOnce(updatedVehicle);
     prisma.customer.findFirst.mockResolvedValue(customer);
     prisma.vehicleMakeAlias.findFirst.mockResolvedValue({
       brand: { id: 42, name: 'Peugeot' },
     });
     prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
-    provider.resolve.mockResolvedValue({
+    const provided = {
       make: 'Peugeot',
-      model: 'Sandbox Model',
-      year: 2024,
+      model: '208',
+      year: 2019,
       engine_code: 'EB2ADTS',
       hsn: '1234',
       tsn: '567',
       fuel_type: 'PETROL',
       power_kw: 96,
+    };
+    provider.resolve.mockResolvedValue({
+      ...provided,
       identity_keys: { vin: 'VF1ABC12300000000' },
     });
 
     await expect(service.resolveIdentity(vehicleId)).resolves.toEqual({
       ...updatedVehicle,
       customer,
+      differences: [],
     });
 
-    expect(tenantContext.getTenantId).toHaveBeenCalledTimes(1);
-    expect(prisma.vehicle.findFirst).toHaveBeenNthCalledWith(1, {
-      where: { id: vehicleId, tenant_id: tenantId },
-      select: {
-        id: true,
-        vin: true,
-        plate: true,
-        identity_resolution_generation: true,
-        identity_resolution_token: true,
-      },
-    });
-    expect(prisma.vehicle.updateMany).toHaveBeenNthCalledWith(1, {
-      where: {
-        id: vehicleId,
-        tenant_id: tenantId,
-        vin: ' vf1abc12300000000 ',
-        plate: ' w-123 ',
-        identity_resolution_generation: null,
-        identity_resolution_token: null,
-      },
-      data: {
-        ...VEHICLE_IDENTITY_RESET,
-        make_brand_id: null,
-        identity_resolution_generation: expect.any(String),
-        identity_resolution_token: expect.any(String),
-      },
-    });
     expect(provider.resolve).toHaveBeenCalledWith({
       vin: 'VF1ABC12300000000',
       plate: 'W-123',
     });
-    expect(prisma.vehicleMakeAlias.findFirst).toHaveBeenCalledWith({
-      where: {
-        tenant_id: tenantId,
-        alias_normalized: 'PEUGEOT',
-        brand: { tenant_id: tenantId, isVehicleMake: true },
-      },
-      select: { brand: { select: { id: true, name: true } } },
-    });
-    expect(prisma.vehicle.updateMany).toHaveBeenNthCalledWith(2, {
-      where: {
-        id: vehicleId,
-        tenant_id: tenantId,
-        vin: ' vf1abc12300000000 ',
-        plate: ' w-123 ',
-        identity_resolution_generation: expect.any(String),
-        identity_resolution_token: expect.any(String),
-      },
+    expect(prisma.vehicle.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.vehicle.updateMany).toHaveBeenCalledWith({
+      where: { ...stored, tenant_id: tenantId },
       data: {
-        make: 'Peugeot',
-        model: 'Sandbox Model',
-        year: 2024,
-        engine_code: 'EB2ADTS',
+        ...provided,
         make_brand_id: 42,
-        hsn: '1234',
-        tsn: '567',
-        fuel_type: 'PETROL',
-        power_kw: 96,
         identity_keys: { vin: 'VF1ABC12300000000' },
         identity_input_fingerprint: createIdentityInputFingerprint(
           ' vf1abc12300000000 ',
           ' w-123 ',
         ),
         identity_resolved_at: expect.any(Date),
+        identity_resolution_generation: expect.any(String),
         identity_resolution_token: null,
       },
-    });
-    expect(prisma.vehicle.findFirst).toHaveBeenNthCalledWith(2, {
-      where: { id: vehicleId, tenant_id: tenantId },
     });
     expect(prisma.customer.findFirst).toHaveBeenCalledWith({
       where: { id: customer.id, tenant_id: tenantId },
     });
+  });
+
+  it('keeps every filled field and reports old and new value (AUT-4745)', async () => {
+    prisma.vehicle.findFirst
+      .mockResolvedValueOnce({
+        ...OCTAVIA,
+        id: vehicleId,
+        vin: 'TMBABC12300000000',
+        plate: null,
+      })
+      .mockResolvedValueOnce({ id: vehicleId, customer_id: null });
+    prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
+    provider.resolve.mockResolvedValue({
+      make: 'Volkswagen',
+      model: 'Sandbox Model',
+      year: 2024,
+      engine_code: 'bkd',
+    });
+
+    const result = await service.resolveIdentity(vehicleId);
+
+    expect(result.differences).toEqual([
+      { field: 'make', current: 'Skoda', suggested: 'Volkswagen' },
+      { field: 'model', current: 'Octavia', suggested: 'Sandbox Model' },
+      { field: 'year', current: 2004, suggested: 2024 },
+    ]);
+    const [[{ data }]] = prisma.vehicle.updateMany.mock.calls;
+    expect(Object.keys(data).sort()).toEqual([
+      'identity_input_fingerprint',
+      'identity_resolution_generation',
+      'identity_resolution_token',
+      'identity_resolved_at',
+    ]);
+    expect(prisma.brand.upsert).not.toHaveBeenCalled();
   });
 
   it('does not return a customer from another tenant', async () => {
@@ -234,6 +233,7 @@ describe('VehicleIdentityService', () => {
         id: vehicleId,
         vin: ' vf1abc12300000000 ',
         plate: null,
+        ...EMPTY_FIELDS,
       })
       .mockResolvedValueOnce(updatedVehicle);
     prisma.vehicleMakeAlias.findFirst.mockResolvedValue({
@@ -249,6 +249,7 @@ describe('VehicleIdentityService', () => {
     await expect(service.resolveIdentity(vehicleId)).resolves.toEqual({
       ...updatedVehicle,
       customer: null,
+      differences: [],
     });
 
     expect(prisma.customer.findFirst).toHaveBeenCalledWith({
@@ -269,6 +270,7 @@ describe('VehicleIdentityService', () => {
         id: vehicleId,
         vin: 'VF1ABC12300000000',
         plate: null,
+        ...EMPTY_FIELDS,
       })
       .mockResolvedValueOnce(updatedVehicle);
     prisma.vehicleMakeAlias.findFirst.mockResolvedValue({
@@ -286,6 +288,7 @@ describe('VehicleIdentityService', () => {
       id: vehicleId,
       customer_id: null,
       customer: null,
+      differences: [],
     });
     expect(result).not.toHaveProperty('identity_resolution_generation');
     expect(result).not.toHaveProperty('identity_resolution_token');
@@ -306,285 +309,59 @@ describe('VehicleIdentityService', () => {
     expect(provider.resolve).not.toHaveBeenCalled();
   });
 
-  it('throws a conflict and does not call the provider when the initial reset loses its race', async () => {
+  it('refuses the lookup without an available provider and writes nothing (AUT-4745)', async () => {
     prisma.vehicle.findFirst.mockResolvedValue({
+      ...OCTAVIA,
       id: vehicleId,
-      vin: 'VF1ABC12300000000',
+      vin: 'TMBABC12300000000',
       plate: null,
     });
-    prisma.vehicle.updateMany.mockResolvedValue({ count: 0 });
+    provider.isAvailable.mockReturnValue(false);
 
-    await expect(service.resolveIdentity(vehicleId)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(service.resolveIdentity(vehicleId)).rejects.toMatchObject({
+      response: { code: 'VEHICLE_IDENTITY_PROVIDER_UNAVAILABLE' },
+      status: 503,
+    });
 
     expect(provider.resolve).not.toHaveBeenCalled();
+    expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('guards the initial reset with the legacy VIN value read from storage', async () => {
+  it('writes nothing, also not the brand link, when the provider fails (AUT-4745)', async () => {
     prisma.vehicle.findFirst.mockResolvedValue({
-      id: vehicleId,
-      vin: ' vf1abc12300000000 ',
-      plate: null,
-      identity_resolution_generation: null,
-      identity_resolution_token: null,
-    });
-    prisma.vehicle.updateMany.mockResolvedValue({ count: 0 });
-
-    await expect(service.resolveIdentity(vehicleId)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
-
-    expect(prisma.vehicle.updateMany).toHaveBeenCalledWith({
-      where: {
-        id: vehicleId,
-        tenant_id: tenantId,
-        vin: ' vf1abc12300000000 ',
-        plate: null,
-        identity_resolution_generation: null,
-        identity_resolution_token: null,
-      },
-      data: expect.objectContaining({
-        identity_resolution_generation: expect.any(String),
-        identity_resolution_token: expect.any(String),
-      }),
-    });
-    expect(provider.resolve).not.toHaveBeenCalled();
-  });
-
-  it('rejects an older provider result when a same-input resolution starts later', async () => {
-    let releaseFirstProvider!: (result: {
-      make: string;
-      model: string;
-    }) => void;
-    let releaseSecondProvider!: (result: {
-      make: string;
-      model: string;
-    }) => void;
-    const firstProvider = new Promise<{ make: string; model: string }>(
-      (resolve) => {
-        releaseFirstProvider = resolve;
-      },
-    );
-    const secondProvider = new Promise<{ make: string; model: string }>(
-      (resolve) => {
-        releaseSecondProvider = resolve;
-      },
-    );
-    let activeResolutionToken: string | null = null;
-
-    prisma.vehicle.findFirst.mockImplementation(async (args) => {
-      if (args.select) {
-        return {
-          id: vehicleId,
-          vin: 'VF1ABC12300000000',
-          plate: null,
-          identity_resolution_token: null,
-        };
-      }
-      return {
-        id: vehicleId,
-        vin: 'VF1ABC12300000000',
-        plate: null,
-        make: 'Newest make',
-        model: 'Newest model',
-        customer_id: null,
-      };
-    });
-    prisma.vehicleMakeAlias.findFirst.mockResolvedValue({
-      brand: { id: 42, name: 'Peugeot' },
-    });
-    prisma.vehicle.updateMany.mockImplementation(async ({ where, data }) => {
-      if (data.make === undefined) {
-        activeResolutionToken = data.identity_resolution_token ?? null;
-        return { count: 1 };
-      }
-
-      return {
-        count:
-          where.identity_resolution_token === undefined ||
-          where.identity_resolution_token === activeResolutionToken
-            ? 1
-            : 0,
-      };
-    });
-    provider.resolve
-      .mockImplementationOnce(() => firstProvider)
-      .mockImplementationOnce(() => secondProvider);
-
-    const olderResolution = service.resolveIdentity(vehicleId);
-    const newerResolution = service.resolveIdentity(vehicleId);
-    await new Promise<void>((resolve) => setImmediate(resolve));
-
-    expect(provider.resolve).toHaveBeenCalledTimes(2);
-
-    releaseSecondProvider({ make: 'Newest make', model: 'Newest model' });
-    await expect(newerResolution).resolves.toBeDefined();
-
-    releaseFirstProvider({ make: 'Older make', model: 'Older model' });
-    await expect(olderResolution).rejects.toBeInstanceOf(ConflictException);
-
-    const finalUpdates = prisma.vehicle.updateMany.mock.calls.filter(
-      ([args]) => args.data.make !== undefined,
-    );
-    expect(finalUpdates).toHaveLength(2);
-    expect(finalUpdates[0][0].where).toEqual(
-      expect.objectContaining({
-        identity_resolution_token: expect.any(String),
-      }),
-    );
-    expect(finalUpdates[1][0].where).toEqual(
-      expect.objectContaining({
-        identity_resolution_token: expect.any(String),
-      }),
-    );
-    expect(finalUpdates[0][0].where.identity_resolution_token).not.toBe(
-      finalUpdates[1][0].where.identity_resolution_token,
-    );
-  });
-
-  it('rejects a stale reset after a newer same-input resolution succeeds', async () => {
-    let releaseOlderRead!: (vehicle: {
-      id: string;
-      vin: string;
-      plate: null;
-      identity_resolution_token: null;
-      identity_resolution_generation: null;
-    }) => void;
-    const olderRead = new Promise<{
-      id: string;
-      vin: string;
-      plate: null;
-      identity_resolution_token: null;
-      identity_resolution_generation: null;
-    }>((resolve) => {
-      releaseOlderRead = resolve;
-    });
-    let initialReadCount = 0;
-    let activeToken: string | null = null;
-    let generation: string | null = null;
-
-    prisma.vehicle.findFirst.mockImplementation(async (args) => {
-      if (args.select) {
-        initialReadCount += 1;
-        if (initialReadCount === 1) {
-          return olderRead;
-        }
-        return {
-          id: vehicleId,
-          vin: 'VF1ABC12300000000',
-          plate: null,
-          identity_resolution_token: null,
-          identity_resolution_generation: null,
-        };
-      }
-      return {
-        id: vehicleId,
-        vin: 'VF1ABC12300000000',
-        plate: null,
-        customer_id: null,
-      };
-    });
-    prisma.vehicleMakeAlias.findFirst.mockResolvedValue({
-      brand: { id: 42, name: 'Peugeot' },
-    });
-    prisma.vehicle.updateMany.mockImplementation(async ({ where, data }) => {
-      const isReset = data.make === undefined;
-      if (isReset && where.identity_resolution_generation !== undefined) {
-        if (
-          where.identity_resolution_generation !== generation ||
-          where.identity_resolution_token !== activeToken
-        ) {
-          return { count: 0 };
-        }
-        generation = data.identity_resolution_generation;
-        activeToken = data.identity_resolution_token;
-        return { count: 1 };
-      }
-
-      if (!isReset && where.identity_resolution_generation !== undefined) {
-        if (
-          where.identity_resolution_generation !== generation ||
-          where.identity_resolution_token !== activeToken
-        ) {
-          return { count: 0 };
-        }
-        activeToken = data.identity_resolution_token ?? null;
-        return { count: 1 };
-      }
-
-      if (isReset) {
-        activeToken = data.identity_resolution_token ?? null;
-      }
-      return { count: 1 };
-    });
-    provider.resolve.mockResolvedValue({
-      make: 'Peugeot',
-      model: 'Sandbox Model',
-    });
-
-    const olderResolution = service.resolveIdentity(vehicleId);
-    await new Promise<void>((resolve) => setImmediate(resolve));
-
-    const newerResolution = service.resolveIdentity(vehicleId);
-    await expect(newerResolution).resolves.toBeDefined();
-
-    releaseOlderRead({
-      id: vehicleId,
-      vin: 'VF1ABC12300000000',
-      plate: null,
-      identity_resolution_token: null,
-      identity_resolution_generation: null,
-    });
-    await expect(olderResolution).rejects.toBeInstanceOf(ConflictException);
-    expect(provider.resolve).toHaveBeenCalledTimes(1);
-  });
-
-  it('clears identity fields before mapping a provider failure to BadGatewayException', async () => {
-    prisma.vehicle.findFirst.mockResolvedValue({
+      ...OCTAVIA,
       id: vehicleId,
       vin: ' fail-vehicle-100000 ',
       plate: null,
     });
-    prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
     provider.resolve.mockRejectedValue(new Error('provider unavailable'));
 
     await expect(service.resolveIdentity(vehicleId)).rejects.toThrow(
       new BadGatewayException('provider unavailable'),
     );
 
-    expect(prisma.vehicle.updateMany).toHaveBeenCalledTimes(2);
-    expect(prisma.vehicle.updateMany).toHaveBeenNthCalledWith(1, {
-      where: {
-        id: vehicleId,
-        tenant_id: tenantId,
-        vin: ' fail-vehicle-100000 ',
-        plate: null,
-        identity_resolution_generation: null,
-        identity_resolution_token: null,
-      },
-      data: {
-        ...VEHICLE_IDENTITY_RESET,
-        make_brand_id: null,
-        identity_resolution_generation: expect.any(String),
-        identity_resolution_token: expect.any(String),
-      },
+    expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects the provider result when the car changed during the lookup', async () => {
+    prisma.vehicle.findFirst.mockResolvedValueOnce({
+      ...EMPTY_FIELDS,
+      id: vehicleId,
+      vin: 'VF1ABC12300000000',
+      plate: 'W-123',
     });
-    expect(prisma.vehicle.updateMany).toHaveBeenNthCalledWith(2, {
-      where: {
-        id: vehicleId,
-        tenant_id: tenantId,
-        vin: ' fail-vehicle-100000 ',
-        plate: null,
-        identity_resolution_generation: expect.any(String),
-        identity_resolution_token: expect.any(String),
-      },
-      data: { identity_resolution_token: null },
+    prisma.vehicle.updateMany.mockResolvedValue({ count: 0 });
+    prisma.vehicleMakeAlias.findFirst.mockResolvedValue({
+      brand: { id: 42, name: 'Peugeot' },
     });
-    expect(prisma.vehicle.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
-      provider.resolve.mock.invocationCallOrder[0],
+    provider.resolve.mockResolvedValue({ make: 'Peugeot', model: '208' });
+
+    await expect(service.resolveIdentity(vehicleId)).rejects.toBeInstanceOf(
+      ConflictException,
     );
-    expect(prisma.vehicleMakeAlias.findFirst).not.toHaveBeenCalled();
+    expect(prisma.vehicle.findFirst).toHaveBeenCalledTimes(1);
   });
 
   it('performs brand resolution and the successful vehicle update in one transaction', async () => {
@@ -595,6 +372,7 @@ describe('VehicleIdentityService', () => {
       },
       vehicleMakeAlias: {
         findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       brand: {
         findMany: jest.fn().mockResolvedValue([]),
@@ -614,6 +392,7 @@ describe('VehicleIdentityService', () => {
         id: vehicleId,
         vin: ' wvwabc12300000000 ',
         plate: null,
+        ...EMPTY_FIELDS,
       })
       .mockResolvedValueOnce({ id: vehicleId });
     prisma.vehicleMakeAlias.findFirst.mockResolvedValue(null);
@@ -632,7 +411,7 @@ describe('VehicleIdentityService', () => {
     expect(transactionPrisma.brand.upsert).toHaveBeenCalled();
     expect(transactionPrisma.vehicle.updateMany).toHaveBeenCalled();
     expect(prisma.brand.create).not.toHaveBeenCalled();
-    expect(prisma.vehicle.updateMany).toHaveBeenCalledTimes(1);
+    expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
     expect(provider.resolve.mock.invocationCallOrder[0]).toBeLessThan(
       prisma.$transaction.mock.invocationCallOrder[0],
     );
@@ -645,6 +424,7 @@ describe('VehicleIdentityService', () => {
         id: vehicleId,
         vin: ' wvwabc12300000000 ',
         plate: null,
+        ...EMPTY_FIELDS,
       })
       .mockResolvedValueOnce({ id: vehicleId, customer: null });
     prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
@@ -661,6 +441,7 @@ describe('VehicleIdentityService', () => {
     await expect(service.resolveIdentity(vehicleId)).resolves.toEqual({
       id: vehicleId,
       customer: null,
+      differences: [],
     });
 
     expect(prisma.brand.upsert).toHaveBeenCalledWith({
@@ -697,6 +478,7 @@ describe('VehicleIdentityService', () => {
       },
       vehicleMakeAlias: {
         findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       brand: {
         findFirst: jest.fn().mockResolvedValue(existingBrand),
@@ -715,6 +497,7 @@ describe('VehicleIdentityService', () => {
         id: vehicleId,
         vin: 'WVWABC12300000000',
         plate: null,
+        ...EMPTY_FIELDS,
       })
       .mockResolvedValueOnce({ id: vehicleId, customer_id: null });
     prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
@@ -727,6 +510,7 @@ describe('VehicleIdentityService', () => {
       id: vehicleId,
       customer_id: null,
       customer: null,
+      differences: [],
     });
 
     expect(transactionPrisma.brand.findFirst).toHaveBeenCalledWith({
@@ -742,7 +526,6 @@ describe('VehicleIdentityService', () => {
         isPartManufacturer: true,
       },
     });
-    expect(transactionPrisma.brand.findMany).not.toHaveBeenCalled();
     expect(transactionPrisma.brand.updateMany).toHaveBeenCalledWith({
       where: { id: existingBrand.id, tenant_id: tenantId },
       data: { isVehicleMake: true },
@@ -759,51 +542,10 @@ describe('VehicleIdentityService', () => {
 
     expect(prisma.vehicle.findFirst).toHaveBeenCalledWith({
       where: { id: vehicleId, tenant_id: tenantId },
-      select: {
-        id: true,
-        vin: true,
-        plate: true,
-        identity_resolution_generation: true,
-        identity_resolution_token: true,
-      },
+      select: expect.objectContaining({ id: true, vin: true, plate: true }),
     });
     expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
     expect(provider.resolve).not.toHaveBeenCalled();
-  });
-
-  it('rejects a stale provider result when the vehicle identity changed during resolution', async () => {
-    prisma.vehicle.findFirst.mockResolvedValueOnce({
-      id: vehicleId,
-      vin: 'VF1ABC12300000000',
-      plate: 'W-123',
-    });
-    prisma.vehicle.updateMany
-      .mockResolvedValueOnce({ count: 1 })
-      .mockResolvedValueOnce({ count: 0 });
-    prisma.vehicleMakeAlias.findFirst.mockResolvedValue({
-      brand: { id: 42, name: 'Peugeot' },
-    });
-    provider.resolve.mockResolvedValue({
-      make: 'Peugeot',
-      model: 'Sandbox Model',
-    });
-
-    await expect(service.resolveIdentity(vehicleId)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
-
-    expect(prisma.vehicle.updateMany).toHaveBeenNthCalledWith(2, {
-      where: {
-        id: vehicleId,
-        tenant_id: tenantId,
-        vin: 'VF1ABC12300000000',
-        plate: 'W-123',
-        identity_resolution_generation: expect.any(String),
-        identity_resolution_token: expect.any(String),
-      },
-      data: expect.objectContaining({ make: 'Peugeot' }),
-    });
-    expect(prisma.vehicle.findFirst).toHaveBeenCalledTimes(1);
   });
 
   it('retries the complete identity transaction when a make upsert loses a duplicate race', async () => {
@@ -814,7 +556,10 @@ describe('VehicleIdentityService', () => {
     };
     const firstTransactionPrisma = {
       vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
+      vehicleMakeAlias: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       brand: {
         findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
@@ -829,7 +574,10 @@ describe('VehicleIdentityService', () => {
     };
     const secondTransactionPrisma = {
       vehicle: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      vehicleMakeAlias: { findFirst: jest.fn().mockResolvedValue(null) },
+      vehicleMakeAlias: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       brand: {
         findFirst: jest.fn().mockResolvedValue(existingBrand),
         findMany: jest.fn().mockResolvedValue([existingBrand]),
@@ -853,6 +601,7 @@ describe('VehicleIdentityService', () => {
         id: vehicleId,
         vin: 'WVWABC12300000000',
         plate: null,
+        ...EMPTY_FIELDS,
       })
       .mockResolvedValueOnce({ id: vehicleId, customer_id: null });
     prisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
@@ -865,12 +614,12 @@ describe('VehicleIdentityService', () => {
       id: vehicleId,
       customer_id: null,
       customer: null,
+      differences: [],
     });
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
     expect(firstTransactionPrisma.brand.findFirst).toHaveBeenCalled();
     expect(secondTransactionPrisma.brand.findFirst).toHaveBeenCalled();
-    expect(secondTransactionPrisma.brand.findMany).not.toHaveBeenCalled();
   });
 
   describe('lookupByVin', () => {
@@ -883,10 +632,12 @@ describe('VehicleIdentityService', () => {
         year: 2019,
       });
 
-      await expect(service.lookupByVin(' wvwzzz1kzaw000001 ')).resolves.toEqual({
-        available: true,
-        suggestion: { make: 'Volkswagen', year: 2019 },
-      });
+      await expect(service.lookupByVin(' wvwzzz1kzaw000001 ')).resolves.toEqual(
+        {
+          available: true,
+          suggestion: { make: 'Volkswagen', year: 2019 },
+        },
+      );
 
       expect(provider.resolve).toHaveBeenCalledWith({ vin, plate: null });
       expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();

@@ -7,7 +7,8 @@ import { normalizeVin } from './vehicle-vin'
 
 type CreateVehicleDto = components['schemas']['CreateVehicleDto']
 type UpdateVehicleDto = components['schemas']['UpdateVehicleDto']
-export type VehicleEditField = keyof components['schemas']['VehicleExpectedValuesDto']
+/** HSN and TSN are not in the dialog; only the lookup comparison writes them (AUT-4745). */
+export type VehicleEditField = Exclude<keyof components['schemas']['VehicleExpectedValuesDto'], 'hsn' | 'tsn'>
 export type EditedVehicle = Vehicle & { customer?: Customer | null }
 
 export type VehicleFieldConflict = { field: VehicleEditField; mine: unknown; theirs: unknown }

@@ -4,7 +4,9 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { useAccess } from '@/access/use-access'
 import { canReadCatalogProviderSettings, canReadVehicle } from '@/features/actions/action-role-predicates'
 import { useCatalogProviderSettings } from '@/api/useCatalogProviderSettings'
-import { useResolveVehicleIdentity, useVehicle } from '@/api/vehicles'
+import { useVehicle } from '@/api/vehicles'
+import { useVehicleDataLookup, useVehicleLookupAvailable } from '@/components/vehicles/use-vehicle-data-lookup'
+import { VehicleDataDifferencesDialog } from '@/components/vehicles/VehicleDataDifferencesDialog'
 import type { Vehicle } from '@/api/types'
 import { DocumentRow, ROW_ACTION } from '@/components/document/DocumentRows'
 import { Button } from '@/components/ui/button'
@@ -56,7 +58,8 @@ export function VehicleIdentityBanner({
 }: VehicleIdentityBannerProps) {
   const { t } = useTranslation('workshop')
   const { vehicle, isVehicleLoading, catalogSettings } = usePermittedIdentityData(vehicleId)
-  const resolveIdentity = useResolveVehicleIdentity()
+  const resolveIdentity = useVehicleDataLookup()
+  const available = useVehicleLookupAvailable()
 
   const oemConcern = findOemConcernForMakeBrandId(
     vehicle?.make_brand_id,
@@ -67,7 +70,7 @@ export function VehicleIdentityBanner({
   async function handleResolveIdentity() {
     if (!vehicleId) return
     try {
-      const resolvedVehicle = await resolveIdentity.mutateAsync(vehicleId)
+      const resolvedVehicle = await resolveIdentity.lookUp(vehicleId)
       toast.success(t('vehicleIdentity.resolvedToast'))
       onIdentityResolved?.(resolvedVehicle)
     } catch (error: unknown) {
@@ -75,32 +78,35 @@ export function VehicleIdentityBanner({
     }
   }
 
-  if (isVehicleLoading || !vehicle) return null
+  if (!available || isVehicleLoading || !vehicle) return null
   if (readOnly && !vehicle.identity_resolved_at) return null
 
   const stale = getVehicleIdentityDisplayState(vehicle) === 'stale'
   return (
-    <DocumentRow
-      title={t('vehicleIdentity.title')}
-      info={<IdentityInfo vehicle={vehicle} concern={oemConcern ? getOemConcernLabel(oemConcern.code) : null} />}
-      testId='vehicle-identity-banner'
-      action={
-        !readOnly && canResolveVehicleIdentity(vehicle) ? (
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            className={ROW_ACTION}
-            aria-label={stale ? t('vehicleIdentity.reResolve') : t('vehicleIdentity.reResolveShort')}
-            aria-busy={isResolving}
-            onClick={() => void handleResolveIdentity()}
-            disabled={isResolving}
-            data-testid='resolve-vehicle-identity-button'
-          >
-            {t('vehicleIdentity.resolve')}
-          </Button>
-        ) : null
-      }
-    />
+    <>
+      <DocumentRow
+        title={t('vehicleIdentity.title')}
+        info={<IdentityInfo vehicle={vehicle} concern={oemConcern ? getOemConcernLabel(oemConcern.code) : null} />}
+        testId='vehicle-identity-banner'
+        action={
+          !readOnly && canResolveVehicleIdentity(vehicle) ? (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              className={ROW_ACTION}
+              aria-label={stale ? t('vehicleIdentity.reResolve') : t('vehicleIdentity.reResolveShort')}
+              aria-busy={isResolving}
+              onClick={() => void handleResolveIdentity()}
+              disabled={isResolving}
+              data-testid='resolve-vehicle-identity-button'
+            >
+              {t('vehicleIdentity.resolve')}
+            </Button>
+          ) : null
+        }
+      />
+      <VehicleDataDifferencesDialog {...resolveIdentity.comparisonProps} />
+    </>
   )
 }

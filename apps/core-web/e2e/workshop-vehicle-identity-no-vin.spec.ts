@@ -27,6 +27,10 @@ type IdentityOverrides = Record<string, unknown>
 async function mockOrder(page: Page, getIdentity: () => IdentityOverrides) {
   const customer = createMockCustomer({ email: 'kundin@example.com', contact_email_ok: true })
   const vehicle = createMockVehicle({ id: VEHICLE_ID })
+  // The box is offered only with a data provider (AUT-4745).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/identity-lookup'), (route) =>
+    route.fulfill(json({ available: true, suggestion: null })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
     route.fulfill(json(createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0097', status: 'OPEN', customer, vehicle }))),
   )
@@ -119,7 +123,11 @@ for (const viewport of VIEWPORTS) {
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${VEHICLE_ID}/resolve-identity`), (route) => {
         calls.resolves += 1
         vehicleState.current = RESOLVED
-        return route.fulfill(json({ id: VEHICLE_ID, make: 'Skoda', model: 'Octavia', year: 2020, ...RESOLVED }))
+        const differences = [
+          { field: 'model', current: 'Octavia', suggested: 'Octavia Combi' },
+          { field: 'year', current: 2004, suggested: 2005 },
+        ]
+        return route.fulfill(json({ id: VEHICLE_ID, make: 'Skoda', model: 'Octavia', year: 2004, ...RESOLVED, differences }))
       })
 
       const corePage = new AutoCorePage(page, 'Order')
@@ -142,6 +150,17 @@ for (const viewport of VIEWPORTS) {
       await expect(resolveButton).toBeEnabled()
       await resolveButton.click()
       await expect.poll(() => calls.resolves).toBe(1)
+
+      // AUT-4745: what differs is only shown; keeping it sends nothing more.
+      const comparison = page.getByTestId('vehicle-data-differences')
+      await expect(comparison).toContainText('Bisher: Octavia')
+      await expect(comparison).toContainText('Neu: Octavia Combi')
+      await expect(comparison.getByRole('button', { name: 'Übernehmen' })).toBeDisabled()
+      await testInfo.attach(`vehicle-data-differences-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await comparison.getByRole('button', { name: 'Alles behalten' }).click()
+      await expect(comparison).toHaveCount(0)
+      expect(calls.patches).toBe(1)
+
       await expect(banner.getByText('Veraltet')).toHaveCount(0)
       await expect(banner).toContainText(RESOLVED.vin)
       await expect(page.getByTestId('vehicle-identity-vin-missing')).toHaveCount(0)

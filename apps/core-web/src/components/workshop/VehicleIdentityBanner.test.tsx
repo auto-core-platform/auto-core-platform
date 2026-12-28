@@ -3,13 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { VehicleIdentityBanner } from './VehicleIdentityBanner'
 import { deWorkshop } from '@/test/de-workshop'
 
-const mocks = vi.hoisted(() => ({ vin: '', resolvedAt: null as string | null }))
+const mocks = vi.hoisted(() => ({ vin: '', resolvedAt: null as string | null, available: true }))
 const text = deWorkshop.vehicleIdentity
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => ({}) }))
 vi.mock('@/features/actions/action-role-predicates', () => ({
   canReadVehicle: () => true,
   canReadCatalogProviderSettings: () => false,
+  canResolveVehicleIdentity: () => true,
 }))
 vi.mock('@/api/useCatalogProviderSettings', () => ({ useCatalogProviderSettings: () => ({ data: undefined }) }))
 vi.mock('@/api/vehicles', () => ({
@@ -18,6 +19,7 @@ vi.mock('@/api/vehicles', () => ({
     isLoading: false,
   }),
   useResolveVehicleIdentity: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useVehicleIdentityLookup: () => ({ data: { available: mocks.available, suggestion: null } }),
 }))
 
 const VIN = 'WVWZZZ1KZ8W123456'
@@ -29,7 +31,18 @@ function renderBanner(vin: string, resolvedAt: string | null = null, readOnly = 
 }
 
 describe('VehicleIdentityBanner VIN length (AUT-3647)', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    mocks.available = true
+  })
+
+  it('shows neither the line nor the button without a data provider (AUT-4745)', () => {
+    mocks.available = false
+    renderBanner(VIN)
+
+    expect(screen.queryByTestId('vehicle-identity-banner')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('resolve-vehicle-identity-button')).not.toBeInTheDocument()
+  })
 
   it('shows one neutral line, no stale badge and no resolve button for a short VIN', () => {
     renderBanner('8113456')
