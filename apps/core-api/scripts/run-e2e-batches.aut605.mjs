@@ -126,6 +126,27 @@ function runBatchAsync(jestPath, batch, env, workerLabel) {
   });
 }
 
+/** The calendar days the tests count in: the day of the sites and the day in UTC. */
+export function testDays(now = new Date()) {
+  return ['Europe/Vienna', 'UTC']
+    .map((timeZone) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone }).format(now),
+    )
+    .join(' ');
+}
+
+/**
+ * Runs a batch once more when it failed while a day ended. A suite reads "today" when it starts, so after
+ * midnight its expectations and its open registers belong to yesterday. Any other failure stays a failure.
+ */
+export async function runBatchAcrossMidnight(runBatch, days = testDays) {
+  const startedOn = days();
+  const status = await runBatch();
+  if (status === 0 || days() === startedOn) return status;
+  console.log('The day changed while this batch ran. Running it once more.');
+  return runBatch();
+}
+
 function nextPendingBatch(batches, state) {
   if (state.failureCode || state.nextIndex >= batches.length) {
     return null;
@@ -150,11 +171,9 @@ async function runDbWorker(workerIdx, dbUrl, jestPath, batches, state) {
     console.log(
       `[${workerLabel}] Running backend E2E batch ${next.batchIndex + 1}/${batches.length} (${next.batch.length} suites).`,
     );
-    const status = await runBatchAsync(
-      jestPath,
-      next.batch,
-      workerEnv,
-      workerLabel,
+    const { batch } = next;
+    const status = await runBatchAcrossMidnight(() =>
+      runBatchAsync(jestPath, batch, workerEnv, workerLabel),
     );
     recordWorkerFailure(state, status);
     next = nextPendingBatch(batches, state);

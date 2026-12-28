@@ -149,10 +149,10 @@ describe('pickerl due buckets (AUT-1820)', () => {
     };
 
     expect(where('DUE_SOON', filter)).toContain(
-      `{"pickerl_due_idx_legacy":${parseDueMonthIndex('2026-12')},"pickerl_contact_logs":{"some":{"due_month":"2026-12"}}}`,
+      `{"pickerl_due_idx_legacy":${parseDueMonthIndex('2026-12')},"pickerl_contact_logs":{"some":{"due_month":"2026-12","former_keeper":false}}}`,
     );
     expect(where('UNKNOWN_NULL', filter)).toContain(
-      '{"pickerl_contact_logs":{"some":{"due_month":null}}}',
+      '{"pickerl_contact_logs":{"some":{"due_month":null,"former_keeper":false}}}',
     );
   });
 
@@ -266,5 +266,30 @@ describe('pickerl due buckets (AUT-1820)', () => {
       { id: 'asc' },
     ]);
     expect(pickerlDueOrderBy(buckets[5], today)).toEqual([{ id: 'asc' }]);
+  });
+
+  it('excludes former keepers inside each due month clause, without id lists (AUT-3671)', () => {
+    const months = ['2026-10', '2026-11', '2026-12'];
+
+    for (const contacted of ['yes', 'no', 'older_than'] as const) {
+      const json = JSON.stringify(
+        buildPickerlDueBuckets(tenantId, {
+          today,
+          windowEndDate: null,
+          contacted,
+          contactedDueMonths: months,
+        }).map((bucket) => bucket.where),
+      );
+
+      for (const month of months) {
+        expect(json).toContain(
+          `{"some":{"due_month":"${month}","former_keeper":false`,
+        );
+      }
+      expect(json).not.toContain('notIn":["');
+      expect(json.match(/"some":\{"due_month":/g)).toHaveLength(
+        json.match(/"former_keeper":false/g)?.length ?? 0,
+      );
+    }
   });
 });

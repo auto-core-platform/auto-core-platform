@@ -865,5 +865,14 @@
       "done": "Vehicle deleted",
       "failed": "Could not delete"
     }
+    },
+  "technical": {
+    "title": "Technical data",
+    "vehicleType": "Vehicle type",
+    "fuelType": "Fuel",
+    "powerKw": "Power (kW)",
+    "color": "Colour",
+    "nationalCode": "National code",
+    "powerRange": "Whole number from 0 to 2000"
   }
 }

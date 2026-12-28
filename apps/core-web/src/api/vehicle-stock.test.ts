@@ -43,7 +43,7 @@ describe('isVehicleStockCursorMode', () => {
 describe('report CSV export paging (AUT-1719)', () => {
   const pageOf = (start: number, count: number, pageCount: number) => ({
     ok: true,
-    json: async () => ({ data: Array.from({ length: count }, (_, i) => ({ id: `v-${start + i}` })), meta: { pageCount } }),
+    json: async () => ({ data: Array.from({ length: count }, (_, i) => ({ id: `v-${start + i}` })), meta: { pageCount }, summary: { totals: { cost_basis: '9500.00' } } }),
   }) as Response
 
   beforeEach(() => vi.mocked(fetchWithAuth).mockReset())
@@ -53,6 +53,7 @@ describe('report CSV export paging (AUT-1719)', () => {
     const result = await fetchAllVehicleStockAgeRows({ bucket: 'over_90', stock_status: 'IN_STOCK' }, 2000)
     expect(result.rows).toHaveLength(30)
     expect(result.capped).toBe(false)
+    expect(result.costBasisTotal).toBe('9500.00')
     const urls = vi.mocked(fetchWithAuth).mock.calls.map(([url]) => String(url))
     expect(urls).toHaveLength(2)
     expect(urls[1]).toContain('page=2')

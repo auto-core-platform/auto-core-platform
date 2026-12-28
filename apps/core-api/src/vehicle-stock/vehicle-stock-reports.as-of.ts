@@ -5,7 +5,12 @@ import {
   VehicleStockStatus,
 } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { costBasisAt, snapshotAt, stockSince } from './vehicle-stock-as-of.js';
+import {
+  costBasisAt,
+  costMissingAt,
+  snapshotAt,
+  stockSince,
+} from './vehicle-stock-as-of.js';
 import {
   averageDaysInStock,
   daysInStock,
@@ -56,6 +61,8 @@ export type AsOfReportInput = {
   bucket?: VehicleStockAgeBucket | 'over_90' | 'missing_date';
   sort?: string;
   q?: string;
+  /** Only vehicles whose cost basis of that day is unknown. */
+  missing_cost?: 'true';
   window: { page: number; limit: number; skip: number };
 };
 
@@ -85,6 +92,7 @@ async function loadCandidates(
           id: true,
           status: true,
           acquisition_kind: true,
+          purchase_price: true,
           received_at: true,
           payable_cancelled_at: true,
           updatedAt: true,
@@ -138,6 +146,7 @@ function stockRow(
     since,
     days,
     cost: costBasisAt(vehicle.purchases, vehicle.ledger_entries, cutoff),
+    costMissing: costMissingAt(vehicle.purchases, cutoff),
     state: snapshotAt(vehicle, changes),
   };
 }
@@ -156,7 +165,12 @@ function matchesFilters(row: StockRow, input: AsOfReportInput): boolean {
   const role = input.inventory_role;
   if (role && row.state.inventory_role !== role) return false;
   if (!input.dealerRoles.includes(row.state.inventory_role)) return false;
+  if (input.missing_cost && !row.costMissing) return false;
   return !input.stock_status || row.state.stock_status === input.stock_status;
+}
+
+function knownCost(row: StockRow): Prisma.Decimal | null {
+  return row.costMissing ? null : row.cost;
 }
 
 /** Ids of the requested page; without a sort the longest standing car comes first. */
@@ -169,7 +183,7 @@ function pageOfRows(rows: StockRow[], input: AsOfReportInput): StockRow[] {
   const ids = pageIdsByValue(
     rows.map((row) => ({
       id: row.vehicle.id,
-      value: byCost ? row.cost : new Prisma.Decimal(-row.since.getTime()),
+      value: byCost ? knownCost(row) : new Prisma.Decimal(-row.since.getTime()),
     })),
     direction,
     input.window.skip,
@@ -204,6 +218,7 @@ function summarize(base: StockRow[], selected: StockRow[], dayEnd: Date) {
     totals: {
       count: selected.length,
       cost_basis: sumCost(selected),
+      missing_cost_count: selected.filter((row) => row.costMissing).length,
       average_days_in_stock: averageDaysInStock(
         selected.map((row) => row.since),
         dayEnd,
@@ -262,7 +277,7 @@ function toReportRow(
     missing_stock_in_date: false,
     stock_in_date: row.since.toISOString(),
     age_bucket: stockAgeBucket(row.days),
-    cost_basis: row.cost.toFixed(2),
+    cost_basis: knownCost(row)?.toFixed(2) ?? null,
     asking_price: null,
     asking_price_source: null,
     calculated_profit: null,

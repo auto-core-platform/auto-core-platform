@@ -382,11 +382,16 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
       ];
       await createHides(customer.id);
       for (const [vehicleId, dueMonth, contactedAt, outcome] of logs) {
+        // The log keeps the keeper of the time of the contact (AUT-3671).
+        const { customer_id } = await prisma.vehicle.findFirstOrThrow({
+          where: { id: vehicleId },
+          select: { customer_id: true },
+        });
         await prisma.pickerlContactLog.create({
           data: {
             tenant_id: tenantId,
             vehicle_id: vehicleId,
-            customer_id: customer.id,
+            customer_id,
             due_month: dueMonth,
             contacted_at: contactedAt,
             channel: 'PHONE',
@@ -394,6 +399,21 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
           },
         });
       }
+      // A contact with a former keeper does not count (AUT-3671).
+      const changed = await prisma.vehicle.findFirstOrThrow({
+        where: { tenant_id: tenantId, plate: 'P-REC-2027-5' },
+      });
+      await prisma.pickerlContactLog.create({
+        data: {
+          tenant_id: tenantId,
+          vehicle_id: changed.id,
+          customer_id: customer.id,
+          due_month: '2027-05',
+          contacted_at: day(2026, 12, 8),
+          channel: 'PHONE',
+          outcome: 'NO_ANSWER',
+        },
+      });
     });
   });
 
@@ -487,6 +507,7 @@ describe('Pickerl due list: SQL equals Node computation (AUT-1820)', () => {
         const latest = logs.find(
           (log) =>
             log.vehicle_id === vehicle.id &&
+            log.customer_id === vehicle.customer_id &&
             (log.due_month ?? null) === (vehicle.pickerl_due.due_month ?? null),
         );
         return VehiclePickerlQueryBuilder.matchesContactedFilter(

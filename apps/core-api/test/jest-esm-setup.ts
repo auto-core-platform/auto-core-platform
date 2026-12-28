@@ -12,6 +12,12 @@ if (process.env.CI === 'true') {
 
 registerVehicleMediaPurgeStorage(e2eVehicleMediaPurgeStorage);
 
+// The tests call the jobs themselves. The real every-minute timers would run in the middle of a test and
+// change its rows, e.g. the register recovery that notes a late answer on an unsigned movement.
+if (!process.env.SCHEDULER_MODE?.trim()) {
+  process.env.SCHEDULER_MODE = 'off';
+}
+
 if (
   !process.env.VEHICLE_MEDIA_BUCKET?.trim() &&
   !process.env.WORKSHOP_MEDIA_BUCKET?.trim()

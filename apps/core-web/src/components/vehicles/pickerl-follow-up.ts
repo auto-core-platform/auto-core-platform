@@ -16,19 +16,31 @@ export type FollowUpDraft = {
   setNote: (value: string) => void
   followUpOn: string
   setFollowUpOn: (iso: string) => void
+  /** Earliest selectable day: today, or the open follow-up if it is overdue. */
+  minFollowUpOn: string
   /** Request fields; empty values are left out. */
-  fields: { note?: string; follow_up_on?: string }
+  fields: { note?: string; follow_up_on?: string | null }
 }
 
-/** Note and follow-up day of the contact dialog. */
-export function useFollowUpDraft(): FollowUpDraft {
+/** An untouched follow-up is left out (the server keeps it), a cleared one is sent as `null`. */
+function followUpField(touched: string | null, open: string): string | null | undefined {
+  if (touched === null || touched === open) return undefined
+  return touched || (open ? null : undefined)
+}
+
+/** Note and follow-up day of the contact dialog; the open follow-up is prefilled (AUT-3671). */
+export function useFollowUpDraft(history?: { open_follow_up_on: string | null }): FollowUpDraft {
   const [note, setNote] = useState('')
-  const [followUpOn, setFollowUpOn] = useState('')
+  const [touched, setTouched] = useState<string | null>(null)
+  const open = history?.open_follow_up_on ?? ''
+  const today = followUpInDays(0)
   return {
     note,
     setNote,
-    followUpOn,
-    setFollowUpOn,
-    fields: { note: note.trim() || undefined, follow_up_on: followUpOn || undefined },
+    followUpOn: touched ?? open,
+    // Clearing before the open follow-up has loaded is no removal of it.
+    setFollowUpOn: (iso) => setTouched(iso || (history ? iso : null)),
+    minFollowUpOn: open && open < today ? open : today,
+    fields: { note: note.trim() || undefined, follow_up_on: followUpField(touched, open) },
   }
 }

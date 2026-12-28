@@ -362,7 +362,11 @@ describe('VehiclePersistenceService', () => {
     expect(prisma.pickerlContactLog.findMany).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        where: { tenant_id: tenantId, vehicle_id: { in: ['v-1', 'v-2'] } },
+        where: {
+          tenant_id: tenantId,
+          vehicle_id: { in: ['v-1', 'v-2'] },
+          former_keeper: false,
+        },
         distinct: ['vehicle_id', 'due_month'],
       }),
     );

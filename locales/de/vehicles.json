@@ -865,5 +865,14 @@
       "done": "Fahrzeug gelöscht",
       "failed": "Löschen fehlgeschlagen"
     }
+    },
+  "technical": {
+    "title": "Technische Daten",
+    "vehicleType": "Fahrzeugart",
+    "fuelType": "Kraftstoff",
+    "powerKw": "Leistung (kW)",
+    "color": "Farbe",
+    "nationalCode": "Nationaler Code",
+    "powerRange": "Ganze Zahl von 0 bis 2000"
   }
 }
