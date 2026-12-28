@@ -429,6 +429,8 @@
     "vin": "VIN",
     "openExisting": "Open vehicle",
     "vinLength": "The VIN must have 17 characters.",
+    "vinLengthShort": "The VIN needs 5 to 17 characters.",
+    "vinShort": "Short chassis number, please check",
     "vinCharset": "VIN contains disallowed letters (I, O, Q).",
     "vinCount": "{{count}}/{{max}} characters",
     "engineCode": "Engine code",

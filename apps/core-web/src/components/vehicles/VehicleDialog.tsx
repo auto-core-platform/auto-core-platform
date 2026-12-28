@@ -259,14 +259,14 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="vin"
-                                rules={{ validate: (value) => validateVin(value, baseRef.current?.vin, t) }}
+                                rules={{ validate: (value, values) => validateVin(value, baseRef.current?.vin, t, values.year) }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('vehicles:dialog.vin')}</FormLabel>
                                         <FormControl>
                                             <Input {...field} value={field.value ?? ''} autoCapitalize="characters" autoComplete="off" />
                                         </FormControl>
-                                        <VehicleVinCount value={field.value} />
+                                        <VehicleVinCount value={field.value} year={form.watch('year')} />
                                         <FormMessage />
                                         <VinConflict refusal={vinRefusal} currentVin={field.value} />
                                     </FormItem>
@@ -313,7 +313,11 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             <FormField
                                 control={form.control}
                                 name="year"
-                                rules={{ validate: (value) => optionalVehicleYearMessage(value, yearRequired, yearMessages) }}
+                                rules={{
+                                    validate: (value) => optionalVehicleYearMessage(value, yearRequired, yearMessages),
+                                    // The build year decides how long the VIN may be.
+                                    deps: ['vin'],
+                                }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className={yearRequired ? REQUIRED_LABEL_CLASS : undefined}>{t('vehicles:dialog.year')}</FormLabel>

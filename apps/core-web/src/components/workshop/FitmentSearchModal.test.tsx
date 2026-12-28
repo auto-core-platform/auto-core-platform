@@ -359,3 +359,21 @@ describe('FitmentSearchModal', () => {
     expect(screen.getByTestId('fitment-search-input-labor')).toHaveValue('')
   })
 })
+
+describe('FitmentSearchModal without a 17-character VIN (AUT-3647)', () => {
+  afterEach(cleanup)
+
+  it('says why the search is blocked and offers no resolve action', () => {
+    render(<FitmentSearchModal {...defaultProps} isIdentityStale canResolveIdentity={false} />)
+
+    expect(screen.getByText(deWorkshop.vehicleIdentity.vinNot17)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: fm.reResolve })).not.toBeInTheDocument()
+  })
+
+  it('keeps the resolve action for a 17-character VIN', () => {
+    render(<FitmentSearchModal {...defaultProps} isIdentityStale />)
+
+    expect(screen.getByRole('button', { name: fm.reResolve })).toBeInTheDocument()
+    expect(screen.queryByText(deWorkshop.vehicleIdentity.vinNot17)).not.toBeInTheDocument()
+  })
+})

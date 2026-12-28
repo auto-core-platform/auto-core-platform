@@ -1915,7 +1915,7 @@
     "VEHICLE_TYPE_INVALID": "Unbekannte Fahrzeugart.",
     "VEHICLE_VALIDATION_FAILED": "Einige Felder sind ungültig.",
     "VEHICLE_VIN_DUPLICATE": "Diese FIN gehört zu {{existingVehicleLabel}}.",
-    "VEHICLE_VIN_INVALID": "Die FIN muss 17 Zeichen haben (A–Z ohne I, O, Q und 0–9).",
+    "VEHICLE_VIN_INVALID": "Die FIN muss 17 Zeichen haben, vor Baujahr 1981 5 bis 17 (A–Z ohne I, O, Q und 0–9).",
     "VEHICLE_WARRANTY_DUE_FILTER_INVALID": "Bitte entweder „läuft ab in“ oder „abgelaufen seit“ wählen, nicht beides.",
     "VEHICLE_WORK_ACCOUNT_MISSING": "Das Gegenkonto für eigene Aufbereitungsarbeit fehlt im Exportprofil.",
     "VEHICLE_YEAR_OUT_OF_RANGE": "Baujahr muss zwischen 1900 und dem nächsten Jahr liegen.",

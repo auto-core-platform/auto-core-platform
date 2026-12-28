@@ -103,6 +103,8 @@ describe('catalog-source-copy', () => {
     ['no VIN, never resolved', { vin: null, ...unresolved }, 'no-vin'],
     ['VIN, never resolved', { vin: 'WVWZZZ1KZ6W000001', ...unresolved }, 'stale'],
     ['VIN, resolved', { vin: 'WVWZZZ1KZ6W000001', ...resolved }, 'resolved'],
+    ['short VIN, never resolved (AUT-3647)', { vin: '8113456', ...unresolved }, 'unresolvable'],
+    ['16-character VIN, never resolved (AUT-3647)', { vin: 'WVWZZZ1KZ6W00001', ...unresolved }, 'unresolvable'],
   ])('derives the display state: %s', (_label, fields, expected) => {
     expect(getVehicleIdentityDisplayState({ ...identityBase, ...fields })).toBe(expected)
   })
