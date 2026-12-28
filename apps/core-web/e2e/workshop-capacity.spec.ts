@@ -1336,6 +1336,14 @@ test.describe('AUT-1906 free slot search', () => {
     })
 
     test('WHEN 10 h are searched and a multi-day proposal is tapped THEN the planner sheet holds both days', async ({ page }, testInfo) => {
+      const errors: string[] = []
+      page.on('pageerror', (error) => errors.push(error.message))
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text())
+      })
+      page.on('response', (response) => {
+        if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+      })
       const requested: string[] = []
       await setupSlotRoutes(page, requested, {
         ...FREE_SLOTS,
@@ -1358,6 +1366,7 @@ test.describe('AUT-1906 free slot search', () => {
       const sheet = page.getByRole('dialog')
       await expect(sheet.locator('#planner-start')).toHaveValue('07.12.2026')
       await expect(sheet.locator('#planner-end')).toHaveValue('08.12.2026')
+      expect(errors).toEqual([])
       await attach(page, testInfo, 'free-slots-multi-day-planner-de-375')
     })
   })
