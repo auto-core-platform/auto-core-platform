@@ -335,7 +335,7 @@
       "notFound": "Auftrag nicht gefunden",
       "breadcrumbFallback": "Kundenauftrag",
       "print": {
-        "menu": "Drucken",
+        "menu": "Belege",
         "pickList": "Kommissionierschein drucken",
         "deliveryNote": "Lieferschein drucken",
         "orderConfirmation": "Auftragsbestätigung drucken",
@@ -476,6 +476,7 @@
         "waiting": "Noch nicht bereit"
       },
       "next": {
+        "openDownPayment": "Anzahlung öffnen",
         "openSupplierOrder": "Bestellung öffnen",
         "recordPayment": "Zahlung erfassen",
         "reason": {
@@ -485,6 +486,7 @@
           "onTheWay": "Teile sind bestellt, kein Termin",
           "arrives": "Teile kommen {{date}}",
           "late": "Lieferung überfällig seit {{date}}",
+          "downPaymentOpen": "Erst die Anzahlung bezahlen oder stornieren",
           "draftElsewhere": "Rechnungsentwurf liegt bei der Buchhaltung",
           "paymentOpen": "Zahlung ist offen",
           "settled": "Nichts mehr offen"

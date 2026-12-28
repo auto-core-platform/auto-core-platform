@@ -7,7 +7,6 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
 import { hasPickedColumn } from '@/features/actions/action-role-predicates'
-import { QrCode } from '@/components/QrCode'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
@@ -59,25 +58,6 @@ export function SalesOrderLinkedOrdersCard({ order }: { order: SalesOrder }) {
             <Link to={`/sales-orders/${link.id}`}>{t(link.labelKey, { number: link.order_number })}</Link>
           </Button>
         ))}
-      </CardContent>
-    </Card>
-  )
-}
-
-/** QR code of the order's scanner number, read by the warehouse scanner (ADR-0044 section 10). */
-export function SalesOrderScannerCard({ order }: { order: SalesOrder }) {
-  const { t } = useTranslation('sales')
-  // Scanners read umlauts differently, so only a plain number gets a code.
-  if (!order.scanner_number || !/^[ -~]+$/.test(order.scanner_number)) return null
-
-  return (
-    <Card data-testid="sales-order-barcode">
-      <CardHeader className="px-4 pb-1 pt-3">
-        <CardTitle className="text-sm font-semibold">{t('orders.detail.scannerCode')}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex items-center gap-3 px-4 pb-3">
-        <QrCode value={order.scanner_number} label={order.scanner_number} className="h-24 w-24 rounded-sm" />
-        <div className="min-w-0 break-all font-mono text-xs">{order.scanner_number}</div>
       </CardContent>
     </Card>
   )

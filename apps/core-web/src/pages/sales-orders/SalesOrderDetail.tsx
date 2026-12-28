@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router-dom'
 import { can, canAny } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import { useDownPayments } from '@/api/down-payments'
 import { useInvoice } from '@/api/sales'
 import { useSalesOrder } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
@@ -31,7 +32,6 @@ import {
   SalesOrderItemsCard,
   SalesOrderLinkedOrdersCard,
   SalesOrderNotesCard,
-  SalesOrderScannerCard,
 } from './sales-order-detail-sections'
 import { flushOrderEdits } from './sales-order-edit-flush'
 import { salesOrderMainAction } from './sales-order-main-action'
@@ -106,14 +106,30 @@ function useOutstanding(order: SalesOrder): number | null {
   return data && hasInvoiceBalance(data) ? Number(data.outstanding_amount) : null
 }
 
+/** The down payment that has to be paid or cancelled before the order can be billed. */
+function useOpenDownPaymentId(orderId: string): string | null {
+  const access = useAccess()
+  const { data = [] } = useDownPayments({ salesOrderId: orderId }, can(access, 'invoice.read'))
+  return data.find((payment) => payment.status === 'OPEN')?.invoiceId ?? null
+}
+
 /** The one main action of the page, from the state of the order, its parts and its invoice (AUT-4741). */
-function useMainAction(order: SalesOrder, supply: SalesOrderSupply, ordering: CounterOrdering, outstanding: number | null) {
+function useMainAction(
+  order: SalesOrder,
+  { supply, ordering, outstanding, openDownPaymentId }: {
+    supply: SalesOrderSupply
+    ordering: CounterOrdering
+    outstanding: number | null
+    openDownPaymentId: string | null
+  },
+) {
   const access = useAccess()
   return salesOrderMainAction({
     status: order.status,
     invoiceStatus: order.invoice?.status ?? null,
     outstanding,
     hasItems: order.items.length > 0,
+    downPaymentOpen: openDownPaymentId !== null,
     supply: supply.supply.kind,
     anyInStock: supply.anyInStock,
     orderable: ordering.lines.length > 0,
@@ -186,7 +202,6 @@ function SalesOrderAside({ order, ordering, orderIsMain }: { order: SalesOrder; 
         onSave={(next) => saveNotes(order, next)}
       />
       <RecordTasksCard compact type="sales_order" id={order.id} />
-      <SalesOrderScannerCard order={order} />
     </>
   )
 }
@@ -204,7 +219,8 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const supply = useSalesOrderSupply(order)
   const ordering = useCounterOrdering(order.id, !isQuote)
   const outstanding = useOutstanding(order)
-  const next = useMainAction(order, supply, ordering, outstanding)
+  const openDownPaymentId = useOpenDownPaymentId(order.id)
+  const next = useMainAction(order, { supply, ordering, outstanding, openDownPaymentId })
   const confirmAndOrder = useConfirmAndOrder(order, ordering)
 
   const renderTotals = (totals: SalesOrderTotals) =>
@@ -218,6 +234,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
               supply: supply.supply,
               outstanding,
               preparedOrderId: supply.preparedOrderId,
+              openDownPaymentId,
               pending,
               onCreateInvoice: createInvoiceAfterSave,
               onCreatePartialInvoice: createPartialInvoiceAfterSave,

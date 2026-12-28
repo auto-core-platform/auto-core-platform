@@ -335,7 +335,7 @@
       "notFound": "Order not found",
       "breadcrumbFallback": "Sales order",
       "print": {
-        "menu": "Print",
+        "menu": "Documents",
         "pickList": "Print pick list",
         "deliveryNote": "Print delivery note",
         "orderConfirmation": "Print order confirmation",
@@ -476,6 +476,7 @@
         "waiting": "Not ready yet"
       },
       "next": {
+        "openDownPayment": "Open down payment",
         "openSupplierOrder": "Open supplier order",
         "recordPayment": "Record payment",
         "reason": {
@@ -485,6 +486,7 @@
           "onTheWay": "Parts are ordered, no delivery date",
           "arrives": "Parts arrive {{date}}",
           "late": "Delivery overdue since {{date}}",
+          "downPaymentOpen": "Pay or cancel the down payment first",
           "draftElsewhere": "Accounting has the invoice draft",
           "paymentOpen": "Payment is open",
           "settled": "Nothing left to pay"

@@ -45,6 +45,8 @@ export interface SalesOrderBarActions {
   /** Open amount of the issued invoice; null while there is none. */
   outstanding: number | null
   preparedOrderId: string | null
+  /** Invoice of the down payment that is still to be paid. */
+  openDownPaymentId: string | null
   /** The lines are being saved or are not valid: nothing goes out from this state. */
   pending: boolean
   onCreateInvoice: (order: SalesOrder) => void
@@ -159,6 +161,14 @@ function MainButton({ kind, ...props }: ButtonProps & { kind: SalesOrderMainActi
         <LinkButton
           to={APP_ROUTE_PATHS.purchaseOrderDetail.replace(':id', actions.preparedOrderId ?? '')}
           label={t('orders.detail.next.openSupplierOrder')}
+          describedBy={describedBy}
+        />
+      )
+    case 'openDownPayment':
+      return (
+        <LinkButton
+          to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', actions.openDownPaymentId ?? '')}
+          label={t('orders.detail.next.openDownPayment')}
           describedBy={describedBy}
         />
       )

@@ -12,9 +12,9 @@ import { useStableRun } from '@/features/actions/use-stable-run'
 import { parseLineDiscountPercent, withPercentDiscount } from './sales-order-discounts'
 import type { SalesOrderForm } from './sales-order-form'
 
-/** AUT-3381: one input that puts the same percentage on every line, once there is a line. */
+/** AUT-3381: one input that puts the same percentage on every line, from two lines on. */
 export function SalesOrderBulkDiscount({ form }: { form: UseFormReturn<SalesOrderForm> }) {
-  if (form.watch('items').length === 0) return null
+  if (form.watch('items').length < 2) return null
   const applyToAll = (percent: number) =>
     form.setValue(
       'items',

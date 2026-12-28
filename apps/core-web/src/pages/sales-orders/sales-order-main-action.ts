@@ -7,11 +7,12 @@ export type SalesOrderMainActionKind =
   | 'confirmAndOrder'
   | 'orderParts'
   | 'openSupplierOrder'
+  | 'openDownPayment'
   | 'createInvoice'
   | 'openInvoiceDraft'
   | 'recordPayment'
 
-export type SalesOrderMainActionReason = 'noItems' | 'partsMissing' | 'notSent' | 'onTheWay' | 'draftElsewhere' | 'paymentOpen' | 'settled'
+export type SalesOrderMainActionReason = 'noItems' | 'partsMissing' | 'notSent' | 'onTheWay' | 'downPaymentOpen' | 'draftElsewhere' | 'paymentOpen' | 'settled'
 
 export interface SalesOrderMainAction {
   /** The only filled button of the page; none when there is nothing to do here. */
@@ -28,6 +29,8 @@ export interface SalesOrderSituation {
   /** Open amount of the issued invoice; null while it is unknown. */
   outstanding: number | null
   hasItems: boolean
+  /** A down payment was asked for and is not fully paid: the server refuses any invoice until then. */
+  downPaymentOpen: boolean
   supply: OrderSupply['kind']
   /** At least one part of the order is in stock: that much can be billed already. */
   anyInStock: boolean
@@ -57,15 +60,17 @@ function missingAction({ status, orderable, may }: SalesOrderSituation, beside: 
 }
 
 /** Everything is there or in stock: bill it; who may not bill moves the order on. */
-function availableAction({ status, may }: SalesOrderSituation): SalesOrderMainAction {
+function availableAction({ status, downPaymentOpen, may }: SalesOrderSituation): SalesOrderMainAction {
   if (!may.invoice) return action(may.update ? 'advance' : null)
-  return action('createInvoice', null, status === 'DRAFT' && may.update ? 'advance' : null)
+  const beside = status === 'DRAFT' && may.update ? 'advance' : null
+  if (downPaymentOpen) return action('openDownPayment', 'downPaymentOpen', beside)
+  return action('createInvoice', null, beside)
 }
 
 function openOrderAction(situation: SalesOrderSituation): SalesOrderMainAction {
-  const { hasItems, supply, anyInStock, may } = situation
+  const { hasItems, supply, anyInStock, downPaymentOpen, may } = situation
   if (!hasItems) return action(may.invoice ? 'createInvoice' : null, 'noItems')
-  const beside = anyInStock && may.invoice ? 'partialInvoice' : null
+  const beside = anyInStock && may.invoice && !downPaymentOpen ? 'partialInvoice' : null
   switch (supply) {
     case 'loading':
       return action(null)
