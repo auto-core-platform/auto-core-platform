@@ -567,7 +567,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
   if (!vehicle) return []
   const t = input.translations.vehicles
   const context = input.runContexts.vehicle
-  const { edit, startService, changeCustomer, addParty, addCampaign, addNotice, back, copyVin } = createVehiclePageActions(t)
+  const { edit, recordMileage, startService, changeCustomer, addParty, addCampaign, addNotice, back, copyVin } = createVehiclePageActions(t)
   const onEnd = context.onEndParty
   const activeParties = input.records.vehicleParties?.filter((party) => party.is_active) ?? []
   const endAction = createVehiclePartyEndAction(t)
@@ -590,7 +590,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
     ...buildVehiclePaletteContextActions(
       [
         ...createVehicleRowActions(t),
-        edit, startService, changeCustomer, addParty, addCampaign, addNotice,
+        edit, recordMileage, startService, changeCustomer, addParty, addCampaign, addNotice,
         ...(context.pathname === APP_ROUTE_PATHS.vehicleDetail.replace(':id', vehicle.id) ? [back] : []),
       ],
       input.access,
@@ -671,11 +671,11 @@ function vehicleStockItems(input: PaletteSectionInput): PaletteContextAction[] {
   const vehicleStock = input.records.vehicleStock
   const runContext = input.runContexts.vehicleStock
   if (!vehicleStock || !runContext) return []
-  const { back, listing, stockPrep, testDrive, sell } = createVehicleStockDetailActions(input.translations.vehicleStock)
+  const { back, listing, stockPrep, testDrive, sell, moveSite } = createVehicleStockDetailActions(input.translations.vehicleStock)
   const label = `${vehicleStock.year} ${vehicleStock.make} ${vehicleStock.model}`
   const group = () => input.translations.nav('globalSearch.contextActions.vehicleStock', { vehicle: label })
   // A sold car is a customer car: the API refuses the listing, preparation and sale (AUT-3598).
-  const stockActions = vehicleStock.sold_sale ? [back] : [back, listing, stockPrep, testDrive, sell]
+  const stockActions = vehicleStock.sold_sale ? [back] : [back, listing, stockPrep, testDrive, sell, moveSite]
   return [
     ...mapRegistryActionsToPalette(stockActions, input.access, vehicleStock, runContext, group),
     ...mapRegistryActionsToPalette(

@@ -13,6 +13,7 @@ import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { VehiclePhotoPanel } from '@/features/vehicle-stock/photos/VehiclePhotoPanel'
 import { ArrivalStatusPanel } from './arrival/ArrivalStatusPanel'
 import { StockPrepHost } from './StockPrepDialog'
+import { MoveSiteHost } from './MoveSiteDialog'
 import { StockDetailsPanel, StockLedgerPanel } from './stock-detail-panels'
 import { StockPrepPanel } from './StockPrepPanel'
 import { TestDriveHost } from './test-drive/TestDriveDialog'
@@ -89,6 +90,7 @@ export default function VehicleStockDetail() {
       <OpenSaleDrafts vehicle={vehicle} />
 
       <StockPrepHost vehicle={vehicle} />
+      <MoveSiteHost vehicle={vehicle} />
 
       <TestDriveHost vehicle={vehicle} />
 

@@ -7,10 +7,10 @@ import { mappingRuleChanges, type CategoryLabel } from './audit-mapping-rules'
 
 type AuditT = TFunction<'enums'>
 
-const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_normalized|.*_snapshot|.*_search|search_key)$/i
+const TECHNICAL_FIELD = /^(id|updated_?at|created_?at|tenant_?id|.*_digits|.*_normalized|.*_snapshot|.*_search|(.*_)?search_key)$/i
 
 /** Internal columns that never reach the UI, not even in the folded technical table. */
-const HIDDEN_FIELD = /^(pdf_.*|.*_sha256|.*_hash|.*_jti|snapshot_json|line_items_version|draft_revision|.*_digits|.*_normalized|.*_search|search_key|(?!hourly_rate_|cost_basis_).*_snapshot)$/i
+const HIDDEN_FIELD = /^(pdf_.*|.*_sha256|.*_hash|.*_jti|snapshot_json|line_items_version|draft_revision|.*_digits|.*_normalized|.*_search|(.*_)?search_key|(?!hourly_rate_|cost_basis_).*_snapshot)$/i
 
 /** Normalises `phoneDigits` and `phone_digits` to `phone_digits`, the key form used in the locale files. */
 function toSnake(field: string): string {

@@ -18,9 +18,13 @@ function LastKnownLine({ last }: { last: LastKnownOdometerResponse }) {
   const { t } = useTranslation('workshop')
   if (last.odometer == null) return null
   const km = formatNumber(last.odometer)
-  const text = last.recordedAt
-    ? t('orderIntake.lastKnown', { km, date: formatDate(last.recordedAt), source: last.orderNumber ?? '' })
-    : t('orderIntake.lastKnownNoDate', { km })
+  let text = t('orderIntake.lastKnownNoDate', { km })
+  if (last.recordedAt) {
+    const date = formatDate(last.recordedAt)
+    text = last.orderNumber
+      ? t('orderIntake.lastKnown', { km, date, source: last.orderNumber })
+      : t('orderIntake.lastKnownManual', { km, date })
+  }
   return <p className="text-xs text-muted-foreground" data-testid="odometer-last-known">{text}</p>
 }
 

@@ -48,7 +48,7 @@ describe('getActiveOrders (vehicle detail)', () => {
   it('shows the appointment date for a scheduled workshop order', () => {
     const rows = getActiveOrders(vehicleWith([workshopOrder()]))
 
-    expect(formatDate(rows[0].date)).toBe('01.12.2026')
+    expect(formatDate(rows[0].scheduledAt)).toBe('01.12.2026')
   })
 
   it('leaves a cancelled sales order out (AUT-3360)', () => {
@@ -59,23 +59,25 @@ describe('getActiveOrders (vehicle detail)', () => {
     expect(rows.map((row) => row.id)).toEqual(['so-open'])
   })
 
-  it('falls back to the creation date when the workshop order has no appointment', () => {
+  it('has no appointment date when the workshop order has no appointment', () => {
     const rows = getActiveOrders(vehicleWith([workshopOrder({ scheduled_start_at: null })]))
 
-    expect(formatDate(rows[0].date)).toBe('30.11.2026')
+    expect(rows[0].scheduledAt).toBeNull()
+    expect(formatDate(rows[0].createdAt)).toBe('30.11.2026')
   })
 
   it('shows the Vienna date when the appointment crosses the UTC midnight boundary', () => {
     // 2026-11-30T23:30:00Z is 01.12.2026 00:30 in Vienna (UTC+1 in winter).
     const rows = getActiveOrders(vehicleWith([workshopOrder({ scheduled_start_at: '2026-11-30T23:30:00.000Z' })]))
 
-    expect(formatDate(rows[0].date)).toBe('01.12.2026')
+    expect(formatDate(rows[0].scheduledAt)).toBe('01.12.2026')
   })
 
   it('keeps the creation date for sales orders', () => {
     const rows = getActiveOrders(vehicleWith([], [salesOrder()]))
 
-    expect(formatDate(rows[0].date)).toBe('28.11.2026')
+    expect(rows[0].scheduledAt).toBeNull()
+    expect(formatDate(rows[0].createdAt)).toBe('28.11.2026')
   })
 
   it('sorts by creation date, not by the displayed appointment date', () => {

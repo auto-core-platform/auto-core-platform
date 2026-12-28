@@ -3,9 +3,23 @@ import {
   findLastKnownOdometer,
 } from './workshop-odometer.helpers.js';
 
-function makeTx(order: unknown, vehicle: unknown) {
+function makeTx(
+  order: unknown,
+  vehicle: unknown,
+  manualEntry: unknown = null,
+  orderAfterEntry: unknown = null,
+) {
   return {
-    workshopOrder: { findFirst: jest.fn().mockResolvedValue(order) },
+    vehicleMileageEntry: {
+      findFirst: jest.fn().mockResolvedValue(manualEntry),
+    },
+    workshopOrder: {
+      findFirst: jest.fn((args: { where: object }) =>
+        Promise.resolve(
+          'odometer_recorded_at' in args.where ? orderAfterEntry : order,
+        ),
+      ),
+    },
     vehicle: {
       findFirst: jest.fn().mockResolvedValue(vehicle),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -53,6 +67,61 @@ describe('findLastKnownOdometer', () => {
     expect(result.recordedAt).toBe(intakeAt.toISOString());
     expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ orderBy: { updatedAt: 'desc' } }),
+    );
+  });
+
+  it('prefers a correction typed in the vehicle file while it is still on the vehicle (AUT-3636)', async () => {
+    const at = new Date('2026-03-20T08:00:00.000Z');
+    const tx = makeTx(
+      { odometer: 1125000, order_number: 'WO-3', updatedAt: at },
+      { mileage: 112500 },
+      { mileage: 112500, recorded_at: at },
+    );
+    expect(await findLastKnownOdometer(tx as never, 't1', 's1', 'v1')).toEqual({
+      odometer: 112500,
+      recordedAt: at.toISOString(),
+      orderNumber: null,
+      source: 'VEHICLE',
+    });
+    expect(tx.vehicleMileageEntry.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 't1', vehicle_id: 'v1' },
+      }),
+    );
+  });
+
+  it('ignores a correction that a later reading replaced (AUT-3636)', async () => {
+    const at = new Date('2026-03-20T08:00:00.000Z');
+    const tx = makeTx(
+      { odometer: 113000, order_number: 'WO-4', updatedAt: at },
+      { mileage: 113000 },
+      { mileage: 112500, recorded_at: at },
+    );
+    expect(
+      (await findLastKnownOdometer(tx as never, 't1', 's1', 'v1')).orderNumber,
+    ).toBe('WO-4');
+  });
+
+  it('drops a correction once an order reading was taken after it, even with the vehicle value unchanged (AUT-3636)', async () => {
+    const at = new Date('2026-03-20T08:00:00.000Z');
+    const tx = makeTx(
+      { odometer: 100000, order_number: 'WO-5', updatedAt: at },
+      { mileage: 112500 },
+      { mileage: 112500, recorded_at: at },
+      { id: 'o5' },
+    );
+    expect(
+      (await findLastKnownOdometer(tx as never, 't1', 's1', 'v1')).orderNumber,
+    ).toBe('WO-5');
+    expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 't1',
+          site_id: 's1',
+          vehicle_id: 'v1',
+          odometer_recorded_at: { gt: at },
+        },
+      }),
     );
   });
 

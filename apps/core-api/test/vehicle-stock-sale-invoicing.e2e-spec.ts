@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { siteDay as siteDayOf } from '../src/common/i18n/vienna-date-time.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTenantAwarePrisma } from './tenant-test-utils.js';
 import { InvoicePdfRenderer } from '../src/invoices/invoice-pdf.renderer.js';
@@ -93,7 +94,7 @@ describe('Vehicle stock trading (e2e)', () => {
       cost_basis_snapshot: '10000.00',
       // Only the day is shown; the stored time of day is the invoice's own.
       sold_on: expect.stringContaining(
-        String(finalized.body.invoice.date).slice(0, 10),
+        siteDayOf(new Date(finalized.body.invoice.date)),
       ),
       buyer_name: expect.any(String),
       invoice: { id: finalized.body.invoice.id },

@@ -341,7 +341,10 @@
   "VEHICLE_SALE_DRAFT_EXISTS": {
     "en": "The vehicle already has the sale draft {{saleNumber}} for {{customerName}}.",
     "de": "Für das Fahrzeug gibt es schon den Verkaufsentwurf {{saleNumber}} für {{customerName}}.",
-    "params": ["saleNumber", "customerName"],
+    "params": [
+      "saleNumber",
+      "customerName"
+    ],
     "public": true
   },
   "VEHICLE_SALE_EDIT_NOT_DRAFT": {
@@ -1225,6 +1228,11 @@
     "de": "Unbekannter Bestandsstatus. Bitte einen Status aus dem Filter wählen.",
     "public": true
   },
+  "VEHICLE_STOCK_FILTER_INVALID": {
+    "en": "Invalid filter value. Enter a number of 0 or more.",
+    "de": "Ungültiger Filterwert. Bitte eine Zahl ab 0 eingeben.",
+    "public": true
+  },
   "VEHICLE_EXPECTED_LOCATION_REQUIRED": {
     "en": "The current lot is missing. Reload the page and try again.",
     "de": "Der bisherige Stellplatz fehlt. Bitte neu laden und erneut versuchen.",
@@ -1313,6 +1321,27 @@
   "VEHICLE_STOCK_AS_OF_IN_FUTURE": {
     "en": "The reporting date must not be in the future.",
     "de": "Der Stichtag darf nicht in der Zukunft liegen.",
+    "public": true
+  },
+  "VEHICLE_MOVE_DRAFT_HAS_TRADE_IN": {
+    "en": "Sale {{saleNumber}} has a trade-in. Remove it first.",
+    "de": "Verkauf {{saleNumber}} hat eine Inzahlungnahme. Erst entfernen.",
+    "public": true,
+    "params": [
+      "saleNumber"
+    ]
+  },
+  "VEHICLE_MOVE_OPEN_SALE_DRAFT": {
+    "en": "Sale draft {{saleNumber}} moves with the car. Please confirm.",
+    "de": "Verkaufsentwurf {{saleNumber}} zieht mit um. Bitte bestätigen.",
+    "public": true,
+    "params": [
+      "saleNumber"
+    ]
+  },
+  "VEHICLE_MOVE_PREP_OPEN": {
+    "en": "A preparation is running. Finish it first.",
+    "de": "Eine Aufbereitung läuft. Erst abschließen.",
     "public": true
   },
   "VEHICLE_TEST_DRIVE_LICENCE_UNCHECKED": {

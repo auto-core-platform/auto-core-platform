@@ -6,6 +6,7 @@ import {
   type VehicleInventoryRole,
 } from '@prisma/client';
 import { escapeLike } from '../common/utils/like-escape.util.js';
+import { PLATE_SEPARATORS } from '../vehicle/vehicle-plate.util.js';
 import { foldSearchText } from '../search/phonetic.js';
 import {
   customerNameTermWhere,
@@ -85,7 +86,12 @@ export function stockDraftWhere(
 
 /** Drafts keep make, model and colour on the purchase, not on a vehicle. */
 export async function loadStockDraftSearchValues(
-  db: Pick<Prisma.TransactionClient, 'vehiclePurchase'>,
+  db: {
+    vehiclePurchase: Pick<
+      Prisma.TransactionClient['vehiclePurchase'],
+      'findMany'
+    >;
+  },
   search: string | undefined,
   tenantId: string,
   siteId: string,
@@ -102,7 +108,7 @@ export async function loadStockDraftSearchValues(
 
 /** Strips whitespace and separators so "E12 5", "e125" and "E12-5" are one key. */
 function compactSearchKey(term: string): string {
-  return term.replace(/[\s.-]+/g, '');
+  return term.replace(PLATE_SEPARATORS, '');
 }
 
 function containsText(value: string) {
@@ -168,6 +174,17 @@ function wordConditions(
     ];
   });
   return [...identifierConditions(word, draft), ...text, ...year];
+}
+
+/** The make filter of the list: the term as part of the make, `%` and `_` literal, accents ignored. */
+export function stockMakeWhere(term: string, values: StockSearchValues) {
+  const accented = accentMatches(values, 'make', term);
+  return {
+    OR: [
+      { make: containsText(term) },
+      ...(accented.length > 0 ? [{ make: { in: accented } }] : []),
+    ],
+  };
 }
 
 /** The whole input as plate or VIN ("W 123 AB"), or every word in any field. */

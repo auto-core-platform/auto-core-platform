@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { fetchAllVehicleStockAgeRows, fetchAllVehicleStockMarginRows, type VehicleStockMarginReportFilters, type VehicleStockMarginReportResponse, type VehicleStockAgeReportResponse, type VehicleStockAgeReportRow, type VehicleStockMarginReportRow } from '@/api/vehicle-stock'
 import { ReportEmptyState, ReportSearchField, ReportTable, type ReportCard, type ReportCell, type ReportHeader } from './VehicleStockReportTable'
 import { useReportSortSearch } from './useReportSortSearch'
+import { MissingCostHint } from './MissingCostHint'
 import { MarginSellerTotals } from './MarginSellerTotals'
 import { AgeCompanyTotals, MarginCompanyTotals } from './CompanyTotals'
 import { companyColumn } from './vehicle-stock-report-company-column'
@@ -69,14 +70,8 @@ function marginTaxLabel(marginTaxed: boolean, t: ReportsTranslate) {
   return marginTaxed ? t('reports.taxMode.margin') : t('reports.taxMode.standard')
 }
 
-/** Cost of all exported rows in cents, so that no float drift reaches the file; empty when cost is hidden. */
-function costTotal(rows: VehicleStockAgeReportRow[]): string {
-  if (rows.some((row) => !row.cost_basis)) return ''
-  const cents = rows.reduce((sum, row) => sum + Math.round(Number(row.cost_basis) * 100), 0)
-  return csvAmount((cents / 100).toFixed(2))
-}
-
-export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: ReportsTranslate, asOfDay: string): string {
+/** `costBasisTotal` is the report's own stock value: a row without a cost basis can still have costs in it. */
+export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: ReportsTranslate, asOfDay: string, costBasisTotal?: string): string {
   const header = [
     t('reports.csvAge.make'),
     t('reports.csvAge.model'),
@@ -101,7 +96,7 @@ export function serializeStockAgeCsv(rows: VehicleStockAgeReportRow[], t: Report
   const columns = [...header, ...company.header]
   const total = columns.map(() => '')
   total[0] = t('reports.csvAgeTotal', { date: formatDate(asOfDay) })
-  total[columns.indexOf(t('reports.csvAge.costBasisEur'))] = costTotal(rows)
+  total[columns.indexOf(t('reports.csvAge.costBasisEur'))] = csvAmount(costBasisTotal ?? null)
   return serializeCsv([columns, ...body, total])
 }
 
@@ -146,8 +141,9 @@ async function exportReportCsv(
   try {
     const max = formatNumber(INFINITE_LIST_ROW_CAP)
     if (tab === 'age') {
-      const { rows, capped } = await fetchAllVehicleStockAgeRows(ageFilters, INFINITE_LIST_ROW_CAP)
-      downloadCsv(serializeStockAgeCsv(rows, t, asOfDay), t('reports.csvAgeFilename', { date: asOfDay }))
+      const { rows, capped, costBasisTotal } = await fetchAllVehicleStockAgeRows(ageFilters, INFINITE_LIST_ROW_CAP)
+      // A capped file does not list every car of the total, so it states none.
+      downloadCsv(serializeStockAgeCsv(rows, t, asOfDay, capped ? undefined : costBasisTotal), t('reports.csvAgeFilename', { date: asOfDay }))
       if (capped) toast.warning(t('reports.exportCapped', { max }))
     } else {
       const { rows, capped } = await fetchAllVehicleStockMarginRows(marginFilters, INFINITE_LIST_ROW_CAP)
@@ -215,8 +211,9 @@ function over90Detail(totals: AgeTotals | undefined, t: ReportsTranslate, format
   return t('reports.ageTotals.over90Detail', { count: totals.over_90_count, cost: formatMoney(totals.over_90_cost_basis), share: shareText })
 }
 
-function AgeTotalsCard({ totals, t, formatMoney, emDash, showCost }: {
+function AgeTotalsCard({ totals, t, formatMoney, emDash, showCost, missingCost }: {
   showCost: boolean
+  missingCost: ReactNode
   totals: AgeTotals | undefined
   t: ReportsTranslate
   formatMoney: (value: string | null) => string
@@ -228,6 +225,7 @@ function AgeTotalsCard({ totals, t, formatMoney, emDash, showCost }: {
     <Card><CardContent role="group" aria-label={t('reports.ageTotals.aria')} className="flex flex-wrap gap-x-8 gap-y-2 py-4 text-sm">
       <span>{t('reports.ageTotals.vehicles')}: <strong>{totals ? totals.count : emDash}</strong></span>
       {showCost && <span>{t('reports.ageTotals.stockValue')}: <strong>{formatMoney(totals?.cost_basis ?? null)}</strong></span>}
+      {showCost && missingCost}
       <span>{t('reports.ageTotals.avgDays')}: <strong>{avg === null || avg === undefined ? emDash : t('reports.daysUnit', { count: Math.round(avg) })}</strong></span>
       <span>{t('reports.ageTotals.over90')}: <strong>{over90}</strong></span>
     </CardContent></Card>
@@ -361,7 +359,7 @@ export default function VehicleStockReportsPage() {
 
   const navigate = useNavigate()
   const { state: urlState, update } = useVehicleStockReportsUrlState()
-  const { bucket, inventoryRole, stockStatus, page, from, to, seller } = urlState
+  const { bucket, inventoryRole, stockStatus, missingCost, page, from, to, seller } = urlState
   const { canViewMargin, tab } = useReportMarginAccess(urlState.tab)
   const linkVehicles = useVehicleLinkAccess()
 
@@ -376,7 +374,7 @@ export default function VehicleStockReportsPage() {
   // Cost fields are absent (undefined) for members without the right to see them.
   const formatMoney = (value: string | null | undefined) => (value == null ? emDash : formatCurrency(value))
 
-  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, stockAsOf, from, to, seller, page, sortQuery, searchQuery, canViewMargin })
+  const { scope, ageExportFilters, marginExportFilters, ageReport, marginReport } = useVehicleStockReportQueries({ bucket, inventoryRole, stockStatus, missingCost, stockAsOf, from, to, seller, page, sortQuery, searchQuery, canViewMargin })
   const activeRows = (tab === 'age' ? ageReport : marginReport).data?.data ?? []
   const activeReport = tab === 'age' ? ageReport : marginReport
   const isLoading = activeReport.isLoading
@@ -394,7 +392,7 @@ export default function VehicleStockReportsPage() {
     setBucket: (next) => update({ bucket: next, page: 1 }),
     changePage: (delta) => update({ page: Math.max(1, page + delta) }),
     resetFilters: () => update(tab === 'age'
-      ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', asOf: '', q: '', page: 1 }
+      ? { bucket: 'ALL', inventoryRole: 'ALL', stockStatus: 'ALL', missingCost: 'ALL', asOf: '', q: '', page: 1 }
       : { ...yearToDateInputRange(), seller: 'ALL', page: 1 }),
   }
   const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
@@ -551,7 +549,7 @@ function AgeSection({ base, ageReport, filters }: {
     <>
       {asOfField}
       <AgeFilterBar base={base} ageReport={ageReport} filters={filters} />
-      <AgeTotalsCard totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} showCost={showCost} />
+      <AgeTotalsCard totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} t={t} formatMoney={formatMoney} emDash={emDash} showCost={showCost} missingCost={<MissingCostHint totals={ageReport.isError ? undefined : ageReport.data?.summary.totals} active={filters.urlState.missingCost === 'true'} onToggle={(missingCost) => filters.update({ missingCost, page: 1 })} />} />
       <AgeCompanyTotals totals={ageReport.isError ? undefined : ageReport.data?.summary.by_company} showCost={showCost} />
       <GuardedReportTable
         query={ageReport}

@@ -5,7 +5,7 @@ description: "Buy, hold, and sell dealer vehicles with days-in-stock and margin 
 
 **Vehicle stock** is your forecourt ledger: purchase intake, standing time, margin, photos, equipment, and handover to a sale contract.
 
-Sales, advisors, and admins run stock daily. Mechanics may view vehicles linked to jobs. With a **status** filter applied, scrolling loads more vehicles (up to **2,000** loaded rows).
+Sales, advisors, and admins run stock daily. Mechanics may view vehicles linked to jobs. With a **status** filter applied, scrolling loads more vehicles (up to **2,000** loaded rows). Next to the status you can filter by **Make**, **Price up to** and **Days in stock over**; the filters stay in the address and in sidebar views. The list sorts by **Price**, with unpriced vehicles last.
 
 <Steps>
   <Step title="Open Vehicle Stock">
@@ -63,6 +63,9 @@ On the **Stock age** tab, **Reporting date** shows the stock of an earlier day, 
 <AccordionGroup>
   <Accordion title="Test drive">
     On the stock detail page tap **Test drive**, choose the customer, check the time and the plate (blue dealer plate) and tick **Licence checked**. **Save** opens the protocol for printing, with signature lines. This works for cars in stock or reserved, with the right to create vehicle sales. Earlier drives are listed on the car under **Test drives**. The protocol text has not been confirmed by a lawyer yet: have it checked before you use it. After a GDPR erasure ACP no longer shows the driver. Name and address are retained for authority inquiries as long as for a loaner car and only Owners and Admins can retrieve them (currently through the API only); phone and known damage are deleted at once.
+  </Accordion>
+  <Accordion title="Move a vehicle to another site">
+    On the vehicle, open **Change site** and choose the site and parking lot. The action appears when you work at more than one site; the target is a site of the same company. After you confirm, an open sale draft moves along, and you issue the invoice at the new site. If the draft has a trade-in, remove it first. Finish a running preparation before the move.
   </Accordion>
   <Accordion title="Arrival check and transport damages">
     When a car arrives, open **Arrival check** (or **Check the car** on the stock detail page), choose or scan the VIN and tap **All is well**. With **Record a finding** you note the mileage, damages with place and photo, missing equipment, keys, papers and the driver's signature. Receiving the car does not depend on it; you can check later.
