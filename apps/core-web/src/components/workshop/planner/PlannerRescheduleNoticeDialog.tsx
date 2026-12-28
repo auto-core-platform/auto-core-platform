@@ -58,6 +58,7 @@ export function PlannerRescheduleNoticeDialog({
   const refresh = (orderId: string) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() }),
+      queryClient.invalidateQueries({ queryKey: [...workshopKeys.all, 'capacity'] }),
       queryClient.invalidateQueries({ queryKey: workshopCommunicationKeys.order(orderId) }),
       queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) }),
     ])

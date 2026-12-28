@@ -85,7 +85,7 @@ describe('WorkshopEstimateConfirmationService (AUT-3882)', () => {
       expect(row).toMatchObject({
         tenantId: 'tenant-1',
         eventType: 'CUSTOMER_ESTIMATE_APPROVAL_CONFIRMED',
-        occurrenceId: 'version-1',
+        occurrenceId: 'approval-1',
         recipientKey: 'customer:customer-1',
         workshopOrderId: 'order-1',
         controllerLegalEntityId: 'entity-1',

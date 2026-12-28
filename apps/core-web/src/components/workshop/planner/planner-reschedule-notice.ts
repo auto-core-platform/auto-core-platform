@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { toast } from 'sonner'
 import type { PlannerBooking } from '@/api/workshop'
 import type { MoveAppointmentTarget, MoveWindow } from '@/features/workshop/reschedule/move-appointment'
 
@@ -21,6 +22,43 @@ export type PlannerMove = {
   announce: () => void
 }
 
+/** How long the "moved" toast offers "Rückgängig" (AUT-4120). */
+export const PLANNER_MOVE_UNDO_MS = 10_000
+
+/** Ties the toast and the dialog to one undo: once the move is taken back, neither offers it again. */
+export function createPlannerMove(input: {
+  message: string
+  undoLabel: string
+  previousLabel: string
+  nextLabel: string
+  revert: () => Promise<string | null>
+}): PlannerMove {
+  let toastId: string | number | undefined
+  let undone = false
+  let announced = false
+  const undo = async () => {
+    const failure = await input.revert()
+    if (failure === null) {
+      undone = true
+      if (toastId !== undefined) toast.dismiss(toastId)
+    }
+    return failure
+  }
+  const announce = () => {
+    // Closing while a choice is still saving calls this twice; one toast is enough.
+    if (undone || announced) return
+    announced = true
+    toastId = toast.success(input.message, {
+      duration: PLANNER_MOVE_UNDO_MS,
+      action: {
+        label: input.undoLabel,
+        onClick: () => void undo().then((failure) => failure && toast.error(failure)),
+      },
+    })
+  }
+  return { previousLabel: input.previousLabel, nextLabel: input.nextLabel, undo, announce }
+}
+
 /** Opens the dialog for a planner card whose customer is not yet told about the move. */
 export type PlannerRescheduleNoticeHandler = (target: RescheduleNoticeTarget) => void
 
@@ -40,7 +78,12 @@ export function rescheduleNoticeTarget(booking: PlannerBooking): RescheduleNotic
  * A move of the start (date or time) of a customer appointment offers the notice; a bay change or a longer slot on
  * the same start does not (AUT-2078).
  */
-export function movesCustomerAppointment(booking: PlannerBooking | undefined, newStartIso: string): boolean {
+export function movesCustomerAppointment(
+  booking:
+    | (Pick<PlannerBooking, 'status' | 'occupancyKind' | 'scheduledStartAt'> & { customer?: object | null })
+    | undefined,
+  newStartIso: string,
+): boolean {
   return (
     booking !== undefined &&
     booking.customer !== null &&

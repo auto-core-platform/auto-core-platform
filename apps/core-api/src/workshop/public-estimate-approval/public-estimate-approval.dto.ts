@@ -2,10 +2,15 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   MaxLength,
 } from 'class-validator';
+import {
+  DISPLAY_LANGUAGES,
+  type DisplayLanguage,
+} from '../../common/i18n/display-language.js';
 
 export enum PublicEstimateDecision {
   APPROVE = 'APPROVE',
@@ -40,4 +45,13 @@ export class PublicEstimateDecisionDto {
   })
   @IsBoolean()
   b2c_declaration_accepted!: boolean;
+
+  @ApiPropertyOptional({
+    enum: DISPLAY_LANGUAGES,
+    description:
+      'The language version of the legal texts the customer saw when deciding. Kept as evidence.',
+  })
+  @IsOptional()
+  @IsIn(DISPLAY_LANGUAGES)
+  legal_language?: DisplayLanguage;
 }

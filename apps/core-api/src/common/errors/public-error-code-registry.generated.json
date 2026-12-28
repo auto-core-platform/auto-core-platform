@@ -1781,11 +1781,27 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_CUSTOMER_REVOCATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_CUSTOMER_SEND_BLOCKED": {
       "public": true,
       "params": []
     },
+    "ESTIMATE_DECISION_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_DECISION_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_DECISION_NOT_LATEST": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_DECISION_ORDER_COMPLETED": {
       "public": true,
       "params": []
     },
