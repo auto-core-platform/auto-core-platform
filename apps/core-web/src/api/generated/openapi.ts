@@ -25845,6 +25845,8 @@ export interface components {
             timezone: string;
             /** @description Searched length after rounding to the slot grid. */
             durationMinutes: number;
+            /** @description Working minutes (without the break) of the longest day in the searched weeks; a longer duration fits no single day. */
+            workdayMinutes: number;
             slots: components["schemas"]["PlannerFreeSlotDto"][];
             /** @description More proposals follow after the last one. */
             hasMore: boolean;
@@ -51483,6 +51485,8 @@ export interface operations {
                 limit?: number;
                 /** @description Most proposals per day. Without it a day is not capped. */
                 maxPerDay?: number;
+                /** @description Also propose windows over several working days when the duration exceeds the longest working day. */
+                multiDay?: "true" | "false";
                 /** @description Start before (morning) or from (afternoon) 12:00 site time. */
                 timeOfDay?: "morning" | "afternoon";
                 /** @description Wanted weekdays, comma separated, 1 = Monday to 7 = Sunday (site timezone). */
