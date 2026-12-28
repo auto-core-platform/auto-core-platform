@@ -8342,6 +8342,8 @@ enum NotificationEventType {
   ONLINE_BOOKING_OTP
   /// AUT-3803: "request received, not confirmed yet" to the customer once the code is verified.
   ONLINE_BOOKING_RECEIVED
+  /// AUT-3882: confirmation to the customer after an estimate approval.
+  CUSTOMER_ESTIMATE_APPROVAL_CONFIRMED
   /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
   WORKSHOP_PART_REQUESTED
   /// AUT-1682: stock transfer requested; in-app notice to the source site.
@@ -10943,6 +10945,8 @@ model WorkshopOnlineBookingSettings {
   min_lead_hours       Int      @default(24)
   /// Booking horizon in days.
   max_days_ahead       Int      @default(42)
+  /// AUT-3794: link to the workshop's privacy notice (ADR-0041 §9.1), shown on the booking page.
+  privacy_notice_url   String?  @db.VarChar(500)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 

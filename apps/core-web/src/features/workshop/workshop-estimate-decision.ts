@@ -1,4 +1,5 @@
 import type { WorkshopEstimateStatus, WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
+import { validateLineNumber } from '@/components/workshop/line-number-input'
 import { formatCurrency, formatDateTime } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
 
@@ -105,9 +106,13 @@ export function describeApproval(approval: EstimateApprovalSummary): string {
 
 /** Normalises what the advisor typed into a gross amount with two decimals, or returns null when it is not one. */
 export function normalizeGrossAmount(input: string): string | null {
-  const candidate = input.trim().replace(',', '.')
-  if (!/^\d{1,8}\.\d{2}$/.test(candidate)) return null
-  return candidate
+  const result = validateLineNumber('price', input)
+  return result.ok && result.value !== null ? result.value.toFixed(2) : null
+}
+
+/** A stored amount as the text an amount field is prefilled with: decimal comma, two decimals. */
+export function formatGrossAmountInput(value: string | null | undefined): string {
+  return value == null ? '' : Number(value).toFixed(2).replace('.', ',')
 }
 
 export function isSameGrossAmount(quoted: string, total: string | null | undefined): boolean {
@@ -180,6 +185,42 @@ export function buildDecisionBody(values: DecisionFormValues) {
 export function isNoteAcceptable(note: string, proofGiven: boolean): boolean {
   if (note.trim() === '') return proofGiven
   return isRecordableNote(note)
+}
+
+/** Why a dialog cannot be saved yet (workshop, `estimateDecision.blocked.*`), in the order of the fields. */
+export type EstimateFormBlocker = 'channel' | 'reaction' | 'amount' | 'counter' | 'noteMissing' | 'noteTooLong' | 'tasks'
+
+function noteBlocker(note: string, proofGiven: boolean): EstimateFormBlocker | null {
+  if (isNoteAcceptable(note, proofGiven)) return null
+  return note.trim().length > NOTE_MAX_LENGTH ? 'noteTooLong' : 'noteMissing'
+}
+
+export function decisionBlocker(form: {
+  channel: AdvisorChannel | ''
+  amountMatches: boolean
+  note: string
+  noteOptional: boolean
+  counterUsable: boolean
+  /** AUT-3886: every task of the estimate is unticked. */
+  nothingSelected?: boolean
+}): EstimateFormBlocker | null {
+  if (form.channel === '') return 'channel'
+  if (form.nothingSelected) return 'tasks'
+  if (!form.amountMatches) return 'amount'
+  if (!form.counterUsable) return 'counter'
+  return noteBlocker(form.note, form.noteOptional)
+}
+
+export function overrunNoticeBlocker(form: {
+  channel: AdvisorChannel | ''
+  reaction: CustomerReaction | ''
+  amountMatches: boolean
+  note: string
+}): EstimateFormBlocker | null {
+  if (form.channel === '') return 'channel'
+  if (form.reaction === '') return 'reaction'
+  if (!form.amountMatches) return 'amount'
+  return noteBlocker(form.note, false)
 }
 
 const RECORD_DECISION_ERROR_CODES = [

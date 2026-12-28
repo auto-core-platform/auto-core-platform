@@ -19,6 +19,8 @@ import {
 
 /** When an order stands on its bay: the windows of one local date, and all dates it touches. */
 type Standing = {
+  /** The booking check's window; finished work has none. */
+  blocking?: TimeWindow;
   onDay: (date: string) => TimeWindow[];
   dates: string[];
 };
@@ -40,7 +42,7 @@ export function withBayOccupancy(
   if (!standing) {
     return rows;
   }
-  const { onDay, dates } = standing;
+  const { onDay, dates, blocking } = standing;
   const total = occupiedHours(dates.flatMap(onDay));
   // An appointment outside the opening hours has no standing time to compare with.
   const excess = total.isZero()
@@ -50,6 +52,7 @@ export function withBayOccupancy(
     const occupiedWindows = onDay(row.localDate);
     return {
       ...row,
+      blocking,
       occupiedWindows,
       excessLaborHours: total.isZero()
         ? ZERO
@@ -84,6 +87,7 @@ function activeStanding(
     end: held.window.end,
   };
   return {
+    blocking: held.window,
     onDay: (date) =>
       openSegments(
         week.timezone,

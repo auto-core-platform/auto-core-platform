@@ -332,6 +332,15 @@ describe('Partial estimate approval (e2e, AUT-3886)', () => {
       where: { workshop_estimate_version_id: sent.versionId },
     });
     expect(evidence.amount_quoted_gross?.toFixed(2)).toBe('160.08');
+    // The confirmation mail names the approved part, not the sent total.
+    const mail = await prisma.notificationOutbox.findFirstOrThrow({
+      where: {
+        source_entity_id: sent.versionId,
+        event_type: 'CUSTOMER_ESTIMATE_APPROVAL_CONFIRMED',
+      },
+    });
+    expect(JSON.stringify(mail)).toContain('160,08');
+    expect(JSON.stringify(mail)).not.toContain('280,07');
     const reserved = await prisma.partsReservation.findMany({
       where: {
         workshop_task_line_item: { workshop_task_id: sent.oilId },

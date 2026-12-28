@@ -60,6 +60,26 @@ describe('RecordEstimateDecisionDialog counter confirmation (AUT-1931)', () => {
     expect(screen.getByRole('combobox', { name: 'Entscheidung' }).hasAttribute('data-dialog-autofocus')).toBe(true)
   })
 
+  it('prefills the amount with a comma, and names the sent total and the reason when it differs (AUT-3881)', async () => {
+    renderDialog()
+    const amount = screen.getByLabelText('Betrag brutto (EUR)')
+    expect(amount).toHaveProperty('value', '216,00')
+    expect(screen.getByTestId('disabled-reason').textContent).toBe('Kanal wählen')
+    await chooseChannel('Telefon')
+
+    fireEvent.change(amount, { target: { value: '600' } })
+    expect(amount.getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByText(/^Gesendet wurden .*216,00.*\.$/)).toBeTruthy()
+    expect(screen.getByTestId('disabled-reason').textContent).toBe('Betrag prüfen')
+    expect(saveButton().getAttribute('aria-describedby')).toBe('decision-blocked')
+
+    fireEvent.change(amount, { target: { value: '216' } })
+    expect(screen.queryByText(/^Gesendet wurden/)).toBeNull()
+    fireEvent.change(screen.getByLabelText('Notiz (Pflicht)'), { target: { value: 'Telefonisch bestätigt' } })
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+    expect(saveButton()).toHaveProperty('disabled', false)
+  })
+
   it('keeps the note required and shows no customer fields for a phone decision', async () => {
     renderDialog()
     await chooseChannel('Telefon')
@@ -154,7 +174,7 @@ describe('RecordEstimateDecisionDialog task selection (AUT-3886)', () => {
     expect(screen.getByRole('checkbox', { name: /Bremsen/ })).toHaveProperty('disabled', true)
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ölwechsel' }))
-    await waitFor(() => expect(amountField().value).toBe('96.00'))
+    await waitFor(() => expect(amountField().value).toBe('96,00'))
     await chooseChannel('Telefon')
     fireEvent.change(screen.getByLabelText('Notiz (Pflicht)'), { target: { value: 'Nur die Bremsen' } })
     fireEvent.click(saveButton())
@@ -163,13 +183,14 @@ describe('RecordEstimateDecisionDialog task selection (AUT-3886)', () => {
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ amount_quoted_gross: '96.00', declined_task_keys: ['2'] })
   })
 
-  it('says why it cannot save when no task is ticked', () => {
+  it('says why it cannot save when no task is ticked', async () => {
     mockTasks(TASKS.map((task) => ({ ...task, mandatory: false })))
     vi.mocked(estimateApi.fetchWorkshopEstimateSelectionQuote).mockReturnValue(new Promise(() => {}))
     renderDialog()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ölwechsel' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Bremsen' }))
-    expect(screen.getByTestId('disabled-reason').textContent).toContain('Mindestens eine Arbeit auswählen')
+    await chooseChannel('Telefon')
+    expect(screen.getByTestId('disabled-reason').textContent).toContain('Mindestens eine Arbeit wählen')
     expect(saveButton()).toHaveProperty('disabled', true)
   })
 
@@ -178,7 +199,7 @@ describe('RecordEstimateDecisionDialog task selection (AUT-3886)', () => {
     vi.mocked(estimateApi.fetchWorkshopEstimateSelectionQuote).mockRejectedValue(new Error('offline'))
     renderDialog()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ölwechsel' }))
-    await waitFor(() => expect(amountField().value).toBe('216.00'))
+    await waitFor(() => expect(amountField().value).toBe('216,00'))
     expect(screen.getByRole('checkbox', { name: 'Ölwechsel' }).getAttribute('aria-checked')).toBe('true')
   })
 })

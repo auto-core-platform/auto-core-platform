@@ -72,6 +72,7 @@ function row(
     dayIndex: 1,
     dayCount: 1,
     scheduledStartAt: new Date('2026-10-12T06:00:00.000Z'),
+    scheduledEndAt: null,
     carriedOverFrom: null,
     occupiedWindows: [
       {
@@ -299,6 +300,7 @@ describe('workshop-capacity.helpers', () => {
             localDate: '2026-10-12',
             plannedLaborHours: new Prisma.Decimal('4'),
             scheduledStartAt: new Date('2026-10-12T09:00:00.000Z'),
+            scheduledEndAt: null,
             occupiedWindows: [
               {
                 start: new Date('2026-10-12T09:00:00.000Z'),
@@ -376,6 +378,7 @@ describe('workshop-capacity.helpers', () => {
             localDate: '2026-10-18',
             occupancyKind: 'UNSCHEDULED_ON_FLOOR',
             scheduledStartAt: null,
+            scheduledEndAt: null,
             plannedLaborHours: new Prisma.Decimal('1'),
           }),
         ],
@@ -425,6 +428,7 @@ describe('workshop-capacity.helpers', () => {
             localDate: '2026-10-12',
             plannedLaborHours: new Prisma.Decimal('1'),
             scheduledStartAt: new Date('2026-10-12T09:00:00.000Z'),
+            scheduledEndAt: null,
           }),
           row({
             orderId: 'early',
@@ -432,6 +436,7 @@ describe('workshop-capacity.helpers', () => {
             localDate: '2026-10-12',
             plannedLaborHours: new Prisma.Decimal('1'),
             scheduledStartAt: new Date('2026-10-12T06:00:00.000Z'),
+            scheduledEndAt: null,
           }),
           row({
             orderId: 'on-floor',
@@ -439,6 +444,7 @@ describe('workshop-capacity.helpers', () => {
             localDate: '2026-10-12',
             occupancyKind: 'UNSCHEDULED_ON_FLOOR',
             scheduledStartAt: null,
+            scheduledEndAt: null,
             plannedLaborHours: new Prisma.Decimal('1'),
           }),
         ],
@@ -762,6 +768,7 @@ describe('workshop-capacity.helpers', () => {
         localDate: '2026-10-14',
         occupancyKind: 'UNSCHEDULED_ON_FLOOR',
         scheduledStartAt: null,
+        scheduledEndAt: null,
         status: 'IN_PROGRESS',
       });
     });

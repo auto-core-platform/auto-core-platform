@@ -48,6 +48,7 @@ import {
   lockOrderAndCheckClosed,
 } from './workshop-estimate-order-closed.js';
 import { runEstimateDecidedConsumerAfterCommit } from './wake-estimate-decided-consumer.js';
+import { WorkshopEstimateConfirmationService } from './workshop-estimate-confirmation.service.js';
 import { WorkshopEstimateDecidedConsumerService } from './workshop-estimate-decided-consumer.service.js';
 import {
   resolveActorUserId,
@@ -84,7 +85,7 @@ type DecisionVersion = Prisma.WorkshopEstimateVersionGetPayload<{
 /**
  * Advisor-recorded decision on a sent estimate version (AUT-355, ADR-0025 §5 and §7). One transaction moves the
  * version out of SENT with a guarded update, writes the evidence row, writes the audit row and enqueues the domain
- * event. Nothing is sent to the customer here.
+ * event. An approval by phone also queues the customer's confirmation mail (AUT-3882).
  */
 @Injectable()
 export class WorkshopEstimateApprovalService {
@@ -109,6 +110,8 @@ export class WorkshopEstimateApprovalService {
     private readonly estimateRealtime: EstimateRealtimeService,
     @Inject(WorkshopEstimatePartialApprovalService)
     private readonly partialApprovals: WorkshopEstimatePartialApprovalService,
+    @Inject(WorkshopEstimateConfirmationService)
+    private readonly confirmations: WorkshopEstimateConfirmationService,
     @Optional()
     @Inject(WorkshopEstimateSignatureService)
     private readonly signatures?: WorkshopEstimateSignatureService,
@@ -126,11 +129,12 @@ export class WorkshopEstimateApprovalService {
     });
     await this.expireIfPastValidity(scope, versionId, new Date());
 
-    await this.prisma
-      .$transaction(async (tx) => {
-        await this.writeDecision(tx, scope, versionId, dto, actorUserId);
-      })
+    const confirmationId = await this.prisma
+      .$transaction((tx) =>
+        this.writeDecision(tx, scope, versionId, dto, actorUserId),
+      )
       .catch(mapDecisionWriteError);
+    await this.confirmations.wakeUp(confirmationId, scope.tenantId);
 
     await this.estimateRealtime.emitVersion(scope.tenantId, versionId);
 
@@ -169,7 +173,7 @@ export class WorkshopEstimateApprovalService {
     versionId: string,
     dto: RecordWorkshopEstimateDecisionDto,
     actorUserId: string,
-  ): Promise<void> {
+  ): Promise<string | null> {
     const now = new Date();
     const version = await this.loadVersion(tx, scope, versionId);
     await assertOrderOpenForDecision(
@@ -268,6 +272,14 @@ export class WorkshopEstimateApprovalService {
       decidedAt,
       traceId: this.requestContext.getTraceId() ?? approval.id,
       domainEventStore: this.domainEventStore,
+    });
+    if (decision !== EstimateApprovalDecision.APPROVED) return null;
+    return this.confirmations.queueInTx(tx, {
+      tenantId: scope.tenantId,
+      versionId,
+      approvalId: approval.id,
+      channel,
+      approvedAt: decidedAt,
     });
   }
 

@@ -44,7 +44,7 @@ import { OrderInvoices } from "./components/OrderInvoices";
 import { OrderAcceptAction } from "./components/OrderAcceptAction";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { AbortOrderDialog } from "./components/AbortOrderDialog";
-import { CancelOrderDialog } from "./components/CancelOrderDialog";
+import { OrderCancelDialog } from "./components/OrderCancelDialog";
 import { OrderAbortNotice } from "./components/OrderAbortNotice";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
@@ -382,21 +382,7 @@ function OrderDialogs({
 
         <CheckoutDiscountLeaveDialog {...checkout.discountLeaveDialogProps} />
 
-        <CancelOrderDialog
-          open={cancel.open}
-          isCancelling={cancel.isCancelling}
-          hasStagedParts={cancel.hasStagedParts}
-          stagedParts={cancel.stagedParts}
-          bins={cancel.bins}
-          selectedLocations={cancel.selectedLocations}
-          onReturnLocationChange={cancel.setReturnLocation}
-          isLoadingPreview={cancel.isLoadingPreview}
-          previewError={cancel.previewError}
-          customerNotice={cancel.customerNotice}
-          onOrder={cancel.onOrder}
-          onClose={cancel.close}
-          onConfirm={() => void cancel.confirm()}
-        />
+        <OrderCancelDialog cancel={cancel} />
 
         <DeleteTaskDialog
           task={taskActions.taskPendingDelete}

@@ -20,6 +20,7 @@ import {
 import type { PublicEstimateDecisionResult, PublicEstimateView, PublicTyreReportView } from '@/api/public-estimate-approvals'
 import { TyreReport, type TyreReportMeasurement } from '@/features/tyre-report/TyreReport'
 import { formatCurrency, formatDateTime } from '@/lib/format'
+import { EstimateApprovedNextSteps } from './EstimateApprovedNextSteps'
 import {
   EstimateLines,
   declinedTitles,
@@ -399,13 +400,14 @@ function EstimateBody({
 }: {
   token: string
   view: PublicEstimateView
-  onDecided: (result: PublicEstimateDecisionResult, declined: string[]) => void
+  onDecided: (result: PublicEstimateDecisionResult, decidedView: PublicEstimateView, declined: string[]) => void
   onTerminalError: (message: string) => void
 }) {
   const selection = useEstimateSelection(token, view, describeError)
   return (
     <>
       {view.decision && <RecordedDecision decision={view.decision} />}
+      {view.decision?.decision === 'APPROVED' && <EstimateApprovedNextSteps token={token} view={view} />}
       <EstimateSummary token={token} view={view} selection={selection} />
       {!view.decision && (
         <DecisionForm
@@ -413,7 +415,12 @@ function EstimateBody({
           paragraphs={view.legal.paragraphs}
           selection={selection}
           onDecided={(result) =>
-            onDecided(result, result.decision === 'APPROVED' ? declinedTitles(view, selection.declinedKeys) : [])
+            // The next steps name the approved amount, not the sent total.
+            onDecided(
+              result,
+              { ...view, totals: selection.totals },
+              result.decision === 'APPROVED' ? declinedTitles(view, selection.declinedKeys) : [],
+            )
           }
           onTerminalError={onTerminalError}
         />
@@ -426,7 +433,7 @@ type PageState =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
   | { kind: 'view'; view: PublicEstimateView }
-  | { kind: 'decided'; result: PublicEstimateDecisionResult; declined: string[] }
+  | { kind: 'decided'; result: PublicEstimateDecisionResult; view: PublicEstimateView; declined: string[] }
 
 export interface PublicEstimateApprovalPageProps {
   token: string
@@ -508,7 +515,7 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
               <EstimateBody
                 token={token}
                 view={state.view}
-                onDecided={(result, declined) => setState({ kind: 'decided', result, declined })}
+                onDecided={(result, view, declined) => setState({ kind: 'decided', result, view, declined })}
                 onTerminalError={(message) => setState({ kind: 'error', message })}
               />
             </CardContent>
@@ -530,6 +537,7 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
               {state.declined.length > 0 && (
                 <p className='break-words'>{t('publicEstimateApproval.declinedTasks', { tasks: state.declined.join(', ') })}</p>
               )}
+              {state.result.decision === 'APPROVED' && <EstimateApprovedNextSteps token={token} view={state.view} />}
             </CardContent>
           </Card>
         )}

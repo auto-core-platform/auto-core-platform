@@ -164,6 +164,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'public',
     'Customer estimate tyre photo by signed token. Throttled.',
   ),
+  'PublicEstimateApprovalController.readPdf': classified(
+    'public',
+    'PDF of a decided estimate by signed token. Throttled.',
+  ),
   'PublicOnlineBookingController.getProfile': classified(
     'public',
     'Site profile and bookable types by public slug. Per-IP throttle, generic 404, no customer data.',

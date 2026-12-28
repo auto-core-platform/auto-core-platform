@@ -18294,6 +18294,51 @@
         ]
       }
     },
+    "/api/public/estimate-approvals/{token}/pdf": {
+      "get": {
+        "description": "Serves the archived PDF of the version the customer decided through this link.",
+        "operationId": "PublicEstimateApprovalController_readPdf",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is not valid, or the PDF is not ready yet."
+          },
+          "409": {
+            "description": "The estimate has no decision yet."
+          },
+          "410": {
+            "description": "The link has expired."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Download the PDF of a decided estimate by its approval link",
+        "tags": [
+          "public-estimate-approvals"
+        ]
+      }
+    },
     "/api/public/estimate-approvals/{token}/selection": {
       "post": {
         "description": "Read-only: returns net, VAT and gross without the declined optional tasks. It never consumes the token.",
@@ -19594,6 +19639,18 @@
       "get": {
         "operationId": "WorkshopController_pickList",
         "parameters": [
+          {
+            "name": "approval",
+            "required": false,
+            "in": "query",
+            "description": "Estimate filter: waiting keeps only orders whose estimate is not approved yet",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "waiting"
+              ]
+            }
+          },
           {
             "name": "page",
             "required": false,
@@ -81046,6 +81103,22 @@
             "format": "date-time",
             "nullable": true
           },
+          "scheduledEndAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "blocksFrom": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "From here until `blocksUntil` the booking check refuses other orders on this bay; null when the order blocks nothing (finished)."
+          },
+          "blocksUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
           "carriedOverFrom": {
             "type": "string",
             "format": "date",
@@ -81066,6 +81139,9 @@
           "plannedHoursSource",
           "dayIndex",
           "dayCount",
+          "scheduledEndAt",
+          "blocksFrom",
+          "blocksUntil",
           "carriedOverFrom"
         ]
       },
@@ -84859,6 +84935,15 @@
             "nullable": true,
             "description": "Pick list rows only (AUT-4079): planned ahead, or staged parts that must go back to stock."
           },
+          "pick_approval": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "DECLINED"
+            ],
+            "nullable": true,
+            "description": "Pick list rows and order detail (AUT-3875): the estimate is not approved yet, or was declined."
+          },
           "scheduled_start_at": {
             "type": "string",
             "nullable": true
@@ -88225,7 +88310,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice."
+            "description": "Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice."
           },
           "kind": {
             "type": "string",
@@ -88239,6 +88324,8 @@
               "RESCHEDULE_NOT_NEEDED",
               "APPOINTMENT_CONFIRMATION_EMAIL",
               "ESTIMATE_APPROVAL",
+              "ESTIMATE_CONFIRMATION_EMAIL",
+              "ESTIMATE_CONFIRMATION_SKIPPED",
               "OVERRUN_DETECTED",
               "OVERRUN_NOTIFICATION"
             ]
@@ -88274,7 +88361,7 @@
               "FAILED",
               "SUPPRESSED"
             ],
-            "description": "Delivery state. Set for an estimate email only."
+            "description": "Delivery state. Set for emails only."
           },
           "decision": {
             "type": "string",
@@ -124406,6 +124493,11 @@
                 "$ref": "#/components/schemas/OnlineBookingRulesDto"
               }
             ]
+          },
+          "privacyNoticeUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Privacy notice link of the booking page of the active site"
           }
         },
         "required": [
@@ -124417,7 +124509,8 @@
           "siteName",
           "sites",
           "emailDeliveryAvailable",
-          "rules"
+          "rules",
+          "privacyNoticeUrl"
         ]
       },
       "UpdateOnlineBookingSettingsDto": {
@@ -124433,6 +124526,12 @@
           "createLink": {
             "type": "boolean",
             "description": "Creates the booking link of the active site if it has none"
+          },
+          "privacyNoticeUrl": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "http(s) link to the privacy notice of the active site; empty or null removes it"
           },
           "minLeadHours": {
             "type": "number",
@@ -124653,6 +124752,11 @@
               "NEW"
             ]
           },
+          "plateHolderName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Holder of the requested plate when it is not the matched customer."
+          },
           "openOrder": {
             "nullable": true,
             "description": "Live workshop order of the requested plate at this site, if any.",
@@ -124680,6 +124784,7 @@
           "holdExpiresAt",
           "customerStatus",
           "vehicleStatus",
+          "plateHolderName",
           "openOrder"
         ]
       },
@@ -124771,13 +124876,18 @@
           "customerId": {
             "type": "string",
             "nullable": true
+          },
+          "ownerName": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "plate",
           "label",
-          "customerId"
+          "customerId",
+          "ownerName"
         ]
       },
       "BookingRequestMatchResponseDto": {
@@ -125136,7 +125246,16 @@
         "properties": {
           "workshopName": {
             "type": "string",
-            "description": "Workshop display name (the site name)"
+            "description": "Legal entity name, the sender of the booking mails"
+          },
+          "siteName": {
+            "type": "string",
+            "description": "Name of the booked site"
+          },
+          "privacyNoticeUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Privacy notice of the workshop; null when none is maintained"
           },
           "addressStreet": {
             "type": "string",
@@ -125191,6 +125310,8 @@
         },
         "required": [
           "workshopName",
+          "siteName",
+          "privacyNoticeUrl",
           "addressStreet",
           "addressZip",
           "addressCity",

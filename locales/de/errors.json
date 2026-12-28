@@ -2086,6 +2086,7 @@
     "WORKSHOP_PDF_NOT_GENERATED": "Für diesen Werkstattauftrag gibt es noch kein PDF.",
     "WORKSHOP_PICK_CHANGED_CONCURRENTLY": "Daten geändert. Neu laden.",
     "WORKSHOP_PICK_DESTINATION_NOT_TOTE": "Ziel ist keine Bereitstellungsbox.",
+    "WORKSHOP_PICK_ESTIMATE_DECLINED": "KVA abgelehnt: nicht kommissionieren.",
     "WORKSHOP_PICK_INSUFFICIENT_STOCK": "{{itemNo}}: {{available}} auf Lager, {{requested}} benötigt.",
     "WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED": "Nur Katalogteile sind kommissionierbar.",
     "WORKSHOP_PICK_ORDER_NOT_ELIGIBLE": "Auftrag nicht kommissionierbar.",

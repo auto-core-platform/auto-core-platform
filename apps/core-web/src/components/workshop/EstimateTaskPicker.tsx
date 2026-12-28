@@ -49,7 +49,7 @@ export function useAdvisorTaskSelection(version: WorkshopEstimateVersionSummary,
 
   const expectedGross = declinedKeys.length > 0 ? quotedGross : version.total_gross
 
-  return { tasks, declinedKeys, expectedGross, nothingSelected, blocked: nothingSelected || expectedGross === null, toggle, reset }
+  return { tasks, declinedKeys, expectedGross, nothingSelected, toggle, reset }
 }
 
 /** Checkboxes per task; renders nothing for an estimate with a single task, which cannot be split. */

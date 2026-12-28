@@ -10,7 +10,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -30,7 +29,8 @@ import {
   buildDecisionBody,
   counterState,
   isCounterChannel,
-  isNoteAcceptable,
+  decisionBlocker,
+  formatGrossAmountInput,
   isSameGrossAmount,
   messageForErrorCode,
   normalizeGrossAmount,
@@ -38,6 +38,7 @@ import {
 import { EstimateTaskPicker, useAdvisorTaskSelection } from '@/components/workshop/EstimateTaskPicker'
 import { getErrorCode } from '@/lib/error-utils'
 import { Textarea } from '@/components/ui/textarea'
+import { GrossAmountField, SubmitWithReason } from './EstimateDialogFields'
 
 export interface RecordEstimateDecisionDialogProps {
   version: WorkshopEstimateVersionSummary | null
@@ -96,8 +97,8 @@ function DecisionForm({
   const { t } = useTranslation('workshop')
   const [decision, setDecision] = useState<EstimateDecision>('APPROVED')
   const [channel, setChannel] = useState<AdvisorChannel | ''>('')
-  const [amount, setAmount] = useState(version.total_gross ?? '')
-  const selection = useAdvisorTaskSelection(version, setAmount)
+  const [amount, setAmount] = useState(formatGrossAmountInput(version.total_gross))
+  const selection = useAdvisorTaskSelection(version, (gross) => setAmount(formatGrossAmountInput(gross)))
   const [reaction, setReaction] = useState<CustomerReaction | ''>('')
   const [decidedAt, setDecidedAt] = useState('')
   const [note, setNote] = useState('')
@@ -117,17 +118,18 @@ function DecisionForm({
   const amountMatches = normalizedAmount !== null && isSameGrossAmount(normalizedAmount, selection.expectedGross)
   const counter = counterState({ channel, name: customerName, confirmed: customerConfirmed })
   const noteOptional = counter.noteOptional
-  const canSubmit = channel !== '' && amountMatches && isNoteAcceptable(note, noteOptional) && counter.usable && !selection.blocked && !submitting
+  const blocker = decisionBlocker({ channel, amountMatches, note, noteOptional, counterUsable: counter.usable, nothingSelected: selection.nothingSelected })
+  const amountError = amountMatches
+    ? null
+    : t('estimateDecision.record.amountExpected', { total: formatEstimateMoney(selection.expectedGross) })
 
   const handleSubmit = () => {
-    if (channel === '' || normalizedAmount === null || !canSubmit) return
+    if (channel === '' || normalizedAmount === null || blocker !== null || submitting) return
     void run({
       ...buildDecisionBody({ decision, channel, amount: normalizedAmount, note, reaction, decidedAt, proof: counter.proof }),
       ...(selection.declinedKeys.length > 0 ? { declined_task_keys: selection.declinedKeys } : {}),
     })
   }
-
-  const selectionReason = selection.nothingSelected ? t('estimateDecision.record.tasksEmpty') : null
 
   const title = t('estimateDecision.record.title', {
     version: version.version,
@@ -177,16 +179,13 @@ function DecisionForm({
           </Select>
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="decision-amount">{t('estimateDecision.record.amount')}</Label>
-          <Input
-            id="decision-amount"
-            inputMode="decimal"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            aria-invalid={amount !== '' && !amountMatches}
-          />
-        </div>
+        <GrossAmountField
+          id="decision-amount"
+          label={t('estimateDecision.record.amount')}
+          value={amount}
+          onChange={setAmount}
+          error={amountError}
+        />
 
         <div className="space-y-2">
           <Label htmlFor="decision-reaction">{t('estimateDecision.record.reaction')}</Label>
@@ -238,11 +237,13 @@ function DecisionForm({
         <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
           {t('estimateDecision.record.cancel')}
         </Button>
-        <Button type="submit" disabled={!canSubmit} aria-describedby={disabledReasonDescribedBy('decision-tasks-reason', selectionReason)}>
-          {t('estimateDecision.record.submit')}
-        </Button>
+        <SubmitWithReason
+          id="decision-blocked"
+          label={t('estimateDecision.record.submit')}
+          blocker={blocker}
+          busy={submitting}
+        />
       </DialogFooter>
-      <DisabledReason id="decision-tasks-reason" reason={selectionReason} className="text-right" />
     </form>
   )
 }

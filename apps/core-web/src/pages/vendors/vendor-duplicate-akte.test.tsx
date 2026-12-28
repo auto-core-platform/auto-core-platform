@@ -7,6 +7,7 @@ import type { Vendor } from '@/api/types'
 import deFinance from '../../../../../locales/de/finance.json'
 import { VendorAddressCard } from './VendorAddressCard'
 import { VendorBankCard } from './VendorBankCard'
+import { VendorSaveBar } from './VendorSaveBar'
 
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 
@@ -27,7 +28,9 @@ function mockApi(candidates: unknown[]) {
 function renderCard(card: React.ReactNode) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter>{card}</MemoryRouter>
+      <MemoryRouter>
+        <VendorSaveBar>{card}</VendorSaveBar>
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -47,7 +50,7 @@ describe('Vendor page duplicate hint (AUT-3707)', () => {
     expect(hint).toHaveTextContent(`${dialog.duplicateMatchSimilarName}, ${dialog.duplicateMatchVatId}`)
     expect(screen.getByRole('link', { name: dialog.openExisting })).toHaveAttribute('href', '/vendors/v-2')
     expect(probes.at(-1)).toEqual({ vatId: 'ATU12345678', excludeId: 'vendor-1' })
-    expect(screen.getByRole('button', { name: deFinance.vendors.detail.address.save })).toBeEnabled()
+    expect(screen.getByRole('button', { name: deFinance.vendors.detail.saveBar.save })).toBeEnabled()
   })
 
   it('names the same IBAN when the IBAN is added', async () => {

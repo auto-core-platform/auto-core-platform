@@ -347,7 +347,16 @@ describe('PublicOnlineBookingService', () => {
         address_street: 'Hauptstrasse 1',
         address_zip: '1010',
         address_city: 'Wien',
-        legal_entity: { phone: ' +43 1 234567 ' },
+        legal_entity: {
+          name: 'Nord GmbH',
+          phone: ' +43 1 234567 ',
+          address_street: 'Ring 9',
+          address_zip: '8010',
+          address_city: 'Graz',
+        },
+        onlineBookingSettings: {
+          privacy_notice_url: 'https://example.at/datenschutz',
+        },
       });
       prisma.workshopAppointmentType.findMany.mockResolvedValue([
         { id: TYPE_ID, name: 'Inspection', default_duration_minutes: 45 },
@@ -395,7 +404,14 @@ describe('PublicOnlineBookingService', () => {
         address_street: null,
         address_zip: null,
         address_city: null,
-        legal_entity: { phone: '  ' },
+        legal_entity: {
+          name: 'Nord GmbH',
+          phone: '  ',
+          address_street: null,
+          address_zip: null,
+          address_city: null,
+        },
+        onlineBookingSettings: null,
       });
       const result = await service.getProfile('my-shop');
       expect(result.phone).toBeNull();
@@ -406,10 +422,37 @@ describe('PublicOnlineBookingService', () => {
       );
     });
 
+    it('falls back to the legal entity address like the mails when the site has none (AUT-3794)', async () => {
+      prisma.site.findFirst.mockResolvedValue({
+        name: 'Werkstatt Nord',
+        address_street: ' ',
+        address_zip: null,
+        address_city: null,
+        legal_entity: {
+          name: 'Nord GmbH',
+          phone: null,
+          address_street: 'Ring 9',
+          address_zip: '8010',
+          address_city: 'Graz',
+        },
+        onlineBookingSettings: null,
+      });
+      const result = await service.getProfile('my-shop');
+      expect(result).toMatchObject({
+        workshopName: 'Nord GmbH',
+        addressStreet: 'Ring 9',
+        addressZip: '8010',
+        addressCity: 'Graz',
+        privacyNoticeUrl: null,
+      });
+    });
+
     it('returns name, address, limits and bookable types only', async () => {
       const result = await service.getProfile('my-shop');
       expect(result).toEqual({
-        workshopName: 'Werkstatt Nord',
+        workshopName: 'Nord GmbH',
+        siteName: 'Werkstatt Nord',
+        privacyNoticeUrl: 'https://example.at/datenschutz',
         addressStreet: 'Hauptstrasse 1',
         addressZip: '1010',
         addressCity: 'Wien',

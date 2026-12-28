@@ -19,9 +19,11 @@ import {
   ApiTags,
   ApiTooManyRequestsResponse,
   ApiUnprocessableEntityResponse,
+  ApiProduces,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
+import { pipeline } from 'node:stream/promises';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { ESTIMATE_APPROVAL_IP_THROTTLER } from './public-estimate-approval.constants.js';
 import {
@@ -103,6 +105,36 @@ export class PublicEstimateApprovalController {
   ): Promise<void> {
     const signedUrl = await this.approvals.readTyrePhotoUrl(token, position);
     response.redirect(HttpStatus.FOUND, signedUrl);
+  }
+
+  @Public()
+  @Get(':token/pdf')
+  @Throttle({ [ESTIMATE_APPROVAL_IP_THROTTLER]: { limit: 30, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Download the PDF of a decided estimate by its approval link',
+    description:
+      'Serves the archived PDF of the version the customer decided through this link.',
+  })
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({ schema: { type: 'string', format: 'binary' } })
+  @ApiNotFoundResponse({
+    description: 'The link is not valid, or the PDF is not ready yet.',
+  })
+  @ApiGoneResponse({ description: 'The link has expired.' })
+  @ApiConflictResponse({ description: 'The estimate has no decision yet.' })
+  @ApiTooManyRequestsResponse({ description: 'Too many requests.' })
+  async readPdf(
+    @Param('token') token: string,
+    @Res() response: Response,
+  ): Promise<void> {
+    const pdf = await this.approvals.readPdf(token);
+    response.set({
+      'Content-Type': pdf.contentType,
+      'Content-Disposition': `attachment; filename="${pdf.filename.replace(/[^a-zA-Z0-9._-]/g, '_')}"`,
+      'Content-Length': String(pdf.contentLength),
+      'Cache-Control': 'no-store',
+    });
+    await pipeline(pdf.stream, response);
   }
 
   @Public()
