@@ -126,6 +126,11 @@
       "code": "{{code}}",
       "validity": "Der Code ist {{minutes}} Minuten gültig.",
       "ignore": "Wenn Sie keine Terminanfrage gestellt haben, ignorieren Sie diese E-Mail."
+    },
+    "received": {
+      "subject": "Anfrage erhalten – noch nicht bestätigt: {{when}}",
+      "intro": "Ihre Terminanfrage bei {{workshop}} ist angekommen. Sie ist noch nicht bestätigt.",
+      "hearBy": "Sie hören bis {{when}} von uns."
     }
   }
 }

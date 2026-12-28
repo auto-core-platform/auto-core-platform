@@ -5,14 +5,23 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { InfoHint } from '@/components/ui/info-hint'
+import { BOARD_TOGGLES, type BoardToggle, type WorkshopBoardFilters } from './workshop-board-search'
 
 const filterItemClassName =
   'px-3 text-sm max-sm:min-h-11 data-[state=on]:bg-foreground data-[state=on]:text-background'
 
+const TOGGLE_LABEL_KEYS = {
+  dueToday: 'board.search.dueToday',
+  late: 'board.search.overdue',
+  partsWaiting: 'board.search.partsWaiting',
+  customerWaiting: 'board.search.customerWaiting',
+} as const
+
 type WorkshopBoardSearchBarProps = {
-  query: string
-  partsWaiting: boolean
-  overdue: boolean
+  filters: WorkshopBoardFilters
+  toggleCounts: Record<BoardToggle, number>
+  /** The mechanic picker, in the views that have one. */
+  mechanicFilter: React.ReactNode
   /** Number of matching cards; `null` while no filter is active. */
   matchCount: number | null
   /** How many of the matches are in "ready for pickup". */
@@ -20,8 +29,7 @@ type WorkshopBoardSearchBarProps = {
   /** Ways out shown under the result line when nothing matches. */
   noMatchHelp: React.ReactNode
   onQueryChange: (value: string) => void
-  onPartsWaitingChange: (on: boolean) => void
-  onOverdueChange: (on: boolean) => void
+  onToggleChange: (toggle: BoardToggle, on: boolean) => void
   onClear: () => void
 }
 
@@ -37,21 +45,20 @@ function SearchResultText({ matchCount, readyCount }: { matchCount: number; read
 }
 
 export function WorkshopBoardSearchBar({
-  query,
-  partsWaiting,
-  overdue,
+  filters,
+  toggleCounts,
+  mechanicFilter,
   matchCount,
   readyCount,
   noMatchHelp,
   onQueryChange,
-  onPartsWaitingChange,
-  onOverdueChange,
+  onToggleChange,
   onClear,
 }: WorkshopBoardSearchBarProps) {
   const { t } = useTranslation('workshop')
   return (
     <div role="search" className="space-y-2" data-testid="board-search">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <div className="relative w-full sm:max-w-sm">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -59,7 +66,7 @@ export function WorkshopBoardSearchBar({
           />
           <Input
             type="search"
-            value={query}
+            value={filters.query}
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder={t('board.search.placeholder')}
             aria-label={t('board.search.label')}
@@ -67,23 +74,23 @@ export function WorkshopBoardSearchBar({
             maxLength={100}
           />
         </div>
+        {mechanicFilter}
         <div className="flex flex-wrap gap-2">
           <ToggleGroup
             type="multiple"
-            value={[...(partsWaiting ? ['parts'] : []), ...(overdue ? ['overdue'] : [])]}
+            value={BOARD_TOGGLES.filter((toggle) => filters[toggle])}
             onValueChange={(values) => {
-              // One URL write per change: two in the same tick would drop the first.
-              if (values.includes('parts') !== partsWaiting) onPartsWaitingChange(!partsWaiting)
-              else onOverdueChange(!overdue)
+              // One button changes per click, so one URL write.
+              const changed = BOARD_TOGGLES.find((toggle) => values.includes(toggle) !== filters[toggle])
+              if (changed) onToggleChange(changed, !filters[changed])
             }}
             className="flex flex-wrap gap-2"
           >
-            <ToggleGroupItem value="parts" variant="outline" className={filterItemClassName}>
-              {t('board.search.partsWaiting')}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="overdue" variant="outline" className={filterItemClassName}>
-              {t('board.search.overdue')}
-            </ToggleGroupItem>
+            {BOARD_TOGGLES.map((toggle) => (
+              <ToggleGroupItem key={toggle} value={toggle} variant="outline" className={filterItemClassName}>
+                {t(TOGGLE_LABEL_KEYS[toggle])} <span className="ml-1 tabular-nums">{toggleCounts[toggle]}</span>
+              </ToggleGroupItem>
+            ))}
           </ToggleGroup>
           <InfoHint label={t('orderCard.parts.legendLabel')} data-testid="board-border-legend">
             {t('orderCard.parts.legend')}

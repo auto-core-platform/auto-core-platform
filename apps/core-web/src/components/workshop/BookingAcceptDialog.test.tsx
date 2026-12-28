@@ -17,7 +17,7 @@ function acceptAs(customerName: string, toggle = false) {
   const onConfirm = vi.fn()
   render(
     <BookingAcceptDialog
-      target={{ id: 'req-1', customerName, phone: null, openOrder: null } as BookingRequestItem}
+      target={{ id: 'req-1', customerName, email: 'office@example.com', phone: null, openOrder: null } as BookingRequestItem}
       label={customerName}
       reschedule={false}
       slot={null}
@@ -39,18 +39,18 @@ describe('BookingAcceptDialog company preselection (AUT-3808)', () => {
   it('ticks "company" for a name with a legal form and sends it', () => {
     const { checkbox, payload } = acceptAs('Elektro Huber GmbH')
     expect(checkbox).toBeChecked()
-    expect(payload).toEqual({ createCustomer: true, newCustomerCompany: true })
+    expect(payload).toEqual({ newCustomerCompany: true })
   })
 
   it('leaves "company" unticked for a person', () => {
     const { checkbox, payload } = acceptAs('Agnes Kager')
     expect(checkbox).not.toBeChecked()
-    expect(payload).toEqual({ createCustomer: true })
+    expect(payload).toEqual({})
   })
 
   it('lets staff untick the preselection', () => {
     const { checkbox, payload } = acceptAs('Elektro Huber GmbH', true)
     expect(checkbox).not.toBeChecked()
-    expect(payload).toEqual({ createCustomer: true })
+    expect(payload).toEqual({})
   })
 })

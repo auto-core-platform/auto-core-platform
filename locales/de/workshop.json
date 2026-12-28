@@ -245,6 +245,9 @@
     "assignError": "Zuweisung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "bayAssigned": "Arbeitsplatz zugewiesen",
     "bayBookedFrom": "{{bay}} ist ab {{time}} vergeben",
+    "overlapOrder": "{{orderNumber}} ({{window}} Uhr)",
+    "overlapHint": "Überschneidet sich mit {{orders}}",
+    "overlapBadge": "Zeit doppelt",
     "bayUnassigned": "Arbeitsplatzzuweisung entfernt",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Rückgängig",
@@ -304,8 +307,12 @@
     "search": {
       "label": "Board durchsuchen",
       "placeholder": "Kennzeichen, Kunde, Auftrag",
-      "partsWaiting": "Teile wartend",
-      "overdue": "Überfällig",
+      "dueToday": "Heute fällig",
+      "customerWaiting": "Kunde",
+      "mechanic": "Mechaniker",
+      "allMechanics": "Alle Mechaniker",
+      "partsWaiting": "Teile",
+      "overdue": "Verspätet",
       "clear": "Suche zurücksetzen",
       "noMatches": "Keine Treffer für Suche oder Filter",
       "matches_one": "{{count}} Treffer",
@@ -4114,11 +4121,12 @@
       "default": "Das hat nicht geklappt. Bitte erneut versuchen."
     },
     "done": {
-      "title": "Termin reserviert",
+      "title": "Anfrage erhalten – noch nicht bestätigt",
       "slot": "{{slot}} · {{type}}",
+      "plate": "Kennzeichen: {{plate}}",
       "pending": "Die Werkstatt bestätigt per E-Mail.",
-      "holdUntil": "Reserviert bis {{date}}.",
-      "thanks": "Danke für Ihre Buchung bei {{name}}."
+      "hearBy": "Sie hören bis {{date}} von uns.",
+      "thanks": "Danke für Ihre Anfrage bei {{name}}."
     }
   },
   "taskPackage": {
@@ -4214,6 +4222,8 @@
     "customerSection": "Kunde",
     "vehicleSection": "Fahrzeug",
     "createNew": "Neu anlegen",
+    "nameDiffers": "Name weicht ab: {{name}}",
+    "selectionMissing": "Kunde und Fahrzeug wählen",
     "open": "Öffnen",
     "customerSearch": "Anderen Kunden suchen",
     "customerSearchPlaceholder": "Name, E-Mail, Telefon",

@@ -32,7 +32,7 @@ describe('buildPickerlDueCsv', () => {
     expect(buildPickerlDueCsv([companyRow])).toBe(
       [
         PICKERL_DUE_CSV_HEADER,
-        'W-123AB,Volkswagen Golf,Demo Autohaus GmbH,2026-11,IN_GRACE,2025-11-02,0043 1 000 000,office@example.test,2027-03-31',
+        'W-123AB,Volkswagen Golf,Demo Autohaus GmbH,2026-11,IN_GRACE,2025-11-02,0043 1 000 000,office@example.test,2027-03-31,,',
       ].join('\n'),
     );
   });
@@ -55,7 +55,7 @@ describe('buildPickerlDueCsv', () => {
       },
     ]).split('\n');
 
-    expect(line).toBe('W-2,Audi A4,Max Mustermann,,UNKNOWN,,,,');
+    expect(line).toBe('W-2,Audi A4,Max Mustermann,,UNKNOWN,,,,,,');
   });
 
   it('leaves customer columns empty when the vehicle has no customer', () => {
@@ -63,7 +63,7 @@ describe('buildPickerlDueCsv', () => {
       { ...companyRow, customer: null, plate: 'P-9' },
     ]).split('\n');
 
-    expect(line).toBe('P-9,Volkswagen Golf,,2026-11,IN_GRACE,2025-11-02,,,2027-03-31');
+    expect(line).toBe('P-9,Volkswagen Golf,,2026-11,IN_GRACE,2025-11-02,,,2027-03-31,,');
   });
 
   it('quotes values that contain commas or quotes', () => {
@@ -83,5 +83,17 @@ describe('buildPickerlDueCsv', () => {
     );
 
     expect(line.startsWith("'=HYPERLINK,")).toBe(true);
+  });
+
+  it('names the customer block and the contact ban (AUT-3681)', () => {
+    const [header, line] = buildPickerlDueCsv([
+      {
+        ...companyRow,
+        customer_hint: { block_level: 'ALL', do_not_contact: true },
+      },
+    ]).split('\n');
+
+    expect(header.endsWith(',customer_block,do_not_contact')).toBe(true);
+    expect(line.endsWith(',BLOCKED_ALL,DO_NOT_CONTACT')).toBe(true);
   });
 });

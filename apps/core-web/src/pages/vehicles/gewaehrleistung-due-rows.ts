@@ -3,6 +3,7 @@ import type { PaginationState } from '@tanstack/react-table'
 import type { useGewaehrleistungDueListState } from '@/api/gewaehrleistung-due-list'
 import type { VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
 import { useTranslation } from 'react-i18next'
+import type { CustomerContactHint } from '@/components/customers/CustomerContactHintBadges'
 import { formatDateUtcMedium, localeCompareDisplay } from '@/lib/format'
 import { companyContactPerson } from '@/lib/format-customer-name'
 import { viennaToday } from '@/lib/remaining-days'
@@ -39,6 +40,7 @@ export type DueRow = {
   customer: string
   contactPerson: string | null
   customerId: string | null
+  customerHint?: CustomerContactHint | null
   phone: string
   phoneConsentAllowed: boolean
   email: string
@@ -110,6 +112,7 @@ export function mapDueRow(row: VehicleGewaehrleistungDueRow, emDash: string, not
     contactPerson: companyContactPerson(row.customer),
     customerId: row.customer_id || null,
     phone: row.customer.phone ?? '',
+    customerHint: row.customer_hint,
     phoneConsentAllowed: row.phone_consent_allowed,
     email: row.customer.email ?? '',
     saleNumber: row.sale_number ?? '',
