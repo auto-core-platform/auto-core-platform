@@ -271,7 +271,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await page.getByRole('option', { name: 'Telefon' }).click()
     await dialog.getByRole('combobox', { name: 'Reaktion des Kunden' }).click()
     await page.getByRole('option', { name: 'Zugestimmt' }).click()
-    await expect(dialog.getByLabel('Betrag brutto (EUR)')).toHaveValue('216.00')
+    await expect(dialog.getByLabel('Betrag brutto (EUR)')).toHaveValue('216,00')
     await dialog.getByLabel('Notiz (Pflicht)').fill('Telefonisch bestätigt, Termin am Freitag gewünscht.')
     await dialog.getByRole('button', { name: 'Bestätigung speichern' }).click()
 
@@ -402,7 +402,9 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     expect(consoleErrors, 'console errors').toEqual([])
   })
 
-  test('advisor records that the customer was told about an overrun, and the notice shows on the estimate', async ({ page }) => {
+  test('advisor records that the customer was told about an overrun, and the notice shows on the estimate', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = watchForErrors(page)
     const corePage = new AutoCorePage(page, 'Order')
     const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0778', status: 'IN_PROGRESS' })
     const customer = createMockCustomer()
@@ -484,8 +486,14 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await page.getByRole('option', { name: 'Telefon' }).click()
     await dialog.getByRole('combobox', { name: 'Reaktion des Kunden' }).click()
     await page.getByRole('option', { name: 'Zugestimmt' }).click()
-    await expect(dialog.getByLabel('Betrag brutto (EUR)')).toHaveValue('270.00')
+    await expect(dialog.getByLabel('Betrag brutto (EUR)')).toHaveValue('270,00')
     await dialog.getByLabel('Notiz (Pflicht)').fill('Zusatzarbeit am Bremssystem, Kunde stimmt zu.')
+    await dialog.getByLabel('Betrag brutto (EUR)').fill('600')
+    await expect(dialog.getByText(/Aktuell sind es .*270,00/)).toBeVisible()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Betrag prüfen')
+    await dialog.getByRole('button', { name: 'Mitteilung speichern' }).scrollIntoViewIfNeeded()
+    await testInfo.attach('overrun-notice-amount-mismatch-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByLabel('Betrag brutto (EUR)').fill('270,00')
     await dialog.getByRole('button', { name: 'Mitteilung speichern' }).click()
 
     // AUT-2655: the customer agreed to the current total, so the warning gives way to one neutral line.
@@ -495,6 +503,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await expect(
       page.getByText('Der Kunde wurde über den Mehrbedarf gegenüber dem Kostenvoranschlag (Version 1) informiert (Telefon)'),
     ).toBeVisible()
+    expect(problems).toEqual([])
   })
   test('counter approval at 768px: customer name and confirmation replace the required note, and the timeline names the customer', async ({ page }, testInfo) => {
     await checkCounterApproval(page, testInfo, { width: 768, height: 1024 })

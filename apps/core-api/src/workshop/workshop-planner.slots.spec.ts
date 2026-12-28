@@ -136,7 +136,7 @@ describe('workshop-planner.slots', () => {
           from: new Date('2026-08-24T00:00:00.000Z'),
           to: new Date('2026-08-25T00:00:00.000Z'),
         },
-        bays: [{ id: 'bay-1', sort_order: 0 }],
+        bays: [{ id: 'bay-1', kind: 'LIFT', sort_order: 0 }],
         holidays: [],
         openingHours: [...OPENINGS],
         orders: [],
@@ -156,7 +156,7 @@ describe('workshop-planner.slots', () => {
           from: new Date('2026-10-26T00:00:00.000Z'),
           to: new Date('2026-10-27T00:00:00.000Z'),
         },
-        bays: [{ id: 'bay-1', sort_order: 0 }],
+        bays: [{ id: 'bay-1', kind: 'LIFT', sort_order: 0 }],
         holidays: [
           {
             name: 'Nationalfeiertag',
@@ -184,7 +184,7 @@ describe('workshop-planner.slots', () => {
           from: rangeFrom,
           to: new Date('2026-08-25T00:00:00.000Z'),
         },
-        bays: [{ id: 'bay-1', sort_order: 0 }],
+        bays: [{ id: 'bay-1', kind: 'LIFT', sort_order: 0 }],
         holidays: [],
         openingHours: [...OPENINGS],
         orders: [],
@@ -213,7 +213,7 @@ describe('workshop-planner.slots', () => {
           from: new Date('2026-08-24T00:00:00.000Z'),
           to: new Date('2026-08-25T00:00:00.000Z'),
         },
-        bays: [{ id: 'bay-1', sort_order: 0 }],
+        bays: [{ id: 'bay-1', kind: 'LIFT', sort_order: 0 }],
         holidays: [],
         openingHours: [...OPENINGS],
         orders: [
@@ -238,7 +238,7 @@ describe('workshop-planner.slots', () => {
           from: new Date('2026-08-24T00:00:00.000Z'),
           to: new Date('2026-08-25T00:00:00.000Z'),
         },
-        bays: [{ id: 'bay-1', sort_order: 0 }],
+        bays: [{ id: 'bay-1', kind: 'LIFT', sort_order: 0 }],
         holidays: [],
         openingHours: [...OPENINGS],
         orders: [
@@ -267,7 +267,7 @@ describe('workshop-planner.slots', () => {
           from: new Date('2026-08-21T00:00:00.000Z'),
           to: new Date('2026-08-22T00:00:00.000Z'),
         },
-        bays: [{ id: 'bay-1', sort_order: 0 }],
+        bays: [{ id: 'bay-1', kind: 'LIFT', sort_order: 0 }],
         holidays: [],
         openingHours: [...OPENINGS],
         orders: [
@@ -297,7 +297,7 @@ describe('workshop-planner.slots', () => {
           from: new Date('2026-10-26T00:00:00.000Z'),
           to: new Date('2026-10-27T00:00:00.000Z'),
         },
-        bays: [{ id: 'bay-1', sort_order: 0 }],
+        bays: [{ id: 'bay-1', kind: 'LIFT', sort_order: 0 }],
         holidays: [],
         openingHours: [...OPENINGS],
         orders: [],
@@ -319,7 +319,7 @@ describe('workshop-planner.slots', () => {
           from: new Date('2026-12-24T00:00:00.000Z'),
           to: new Date('2026-12-25T00:00:00.000Z'),
         },
-        bays: [{ id: 'bay-1', sort_order: 0 }],
+        bays: [{ id: 'bay-1', kind: 'LIFT', sort_order: 0 }],
         holidays: [
           {
             name: 'Heiligabend',
@@ -354,7 +354,7 @@ describe('findWorkshopSlots mechanic hours (AUT-3825)', () => {
         from: new Date('2026-08-23T22:00:00.000Z'),
         to: new Date('2026-08-25T22:00:00.000Z'),
       },
-      bays: [{ id: 'bay-1', sort_order: 0 }],
+      bays: [{ id: 'bay-1', kind: 'LIFT', sort_order: 0 }],
       holidays: [],
       openingHours: [...OPENINGS],
       orders: [],
@@ -391,7 +391,7 @@ describe('findWorkshopSlots lunch break (AUT-3440)', () => {
         from: new Date('2026-08-23T22:00:00.000Z'),
         to: new Date('2026-08-28T22:00:00.000Z'),
       },
-      bays: [{ id: 'bay-1', sort_order: 0 }],
+      bays: [{ id: 'bay-1', kind: 'LIFT', sort_order: 0 }],
       holidays: [],
       openingHours: OPENINGS.map((row) =>
         withBreak ? { ...row, break_start: '12:00', break_end: '13:00' } : row,
@@ -443,5 +443,57 @@ describe('findWorkshopSlots lunch break (AUT-3440)', () => {
       expect(start >= '12:00' && start < '13:00').toBe(false);
       expect(end > '12:00' && end <= '13:00').toBe(false);
     }
+  });
+});
+
+describe('findWorkshopSlots bay order at the same start (AUT-3842)', () => {
+  // Monday; `now` is injected before it. The ids sort against the expected order on purpose.
+  const firstAt = (bays: Parameters<typeof findWorkshopSlots>[0]['bays']) => {
+    const slots = findWorkshopSlots({
+      timeZone: TZ,
+      slotMinutes: 60,
+      durationMinutes: 180,
+      range: {
+        from: new Date('2026-08-23T22:00:00.000Z'),
+        to: new Date('2026-08-24T22:00:00.000Z'),
+      },
+      bays,
+      holidays: [],
+      openingHours: [...OPENINGS],
+      orders: [],
+      now: new Date('2026-08-23T10:00:00.000Z'),
+    });
+    return slots
+      .filter((slot) => slot.startAt.getTime() === slots[0].startAt.getTime())
+      .map((slot) => slot.bayId);
+  };
+
+  it('WHEN no bay is selected THEN lifts come before the alignment rig and the wash bay', () => {
+    expect(
+      firstAt([
+        { id: 'a-rig', kind: 'ALIGNMENT', sort_order: 0 },
+        { id: 'b-wash', kind: 'WASH', sort_order: 1 },
+        { id: 'c-other', kind: 'OTHER', sort_order: 2 },
+        { id: 'd-lift', kind: 'LIFT', sort_order: 3 },
+      ]),
+    ).toEqual(['d-lift', 'c-other', 'a-rig', 'b-wash']);
+  });
+
+  it('WHEN two lifts are free THEN the order from the settings decides, not the id', () => {
+    expect(
+      firstAt([
+        { id: 'z-lift', kind: 'LIFT', sort_order: 1 },
+        { id: 'a-lift', kind: 'LIFT', sort_order: 2 },
+      ]),
+    ).toEqual(['z-lift', 'a-lift']);
+  });
+
+  it('WHEN two lifts share a position THEN the loaded order (by name) stays', () => {
+    expect(
+      firstAt([
+        { id: 'z-lift', kind: 'LIFT', sort_order: 0 },
+        { id: 'a-lift', kind: 'LIFT', sort_order: 0 },
+      ]),
+    ).toEqual(['z-lift', 'a-lift']);
   });
 });

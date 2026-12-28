@@ -1,4 +1,11 @@
 {
+  "noShow": {
+    "menuAria": "Termin von {{orderNumber}} klären",
+    "newAppointment": "Neuer Termin",
+    "arrived": "Doch noch gekommen",
+    "cancel": "Stornieren",
+    "loadFailed": "Auftrag nicht geladen"
+  },
   "orderPriorityBadge": {
     "URGENT": "Dringend",
     "HIGH": "Hoch"
@@ -199,6 +206,7 @@
       "today": "Heute",
       "next": "Nächster Tag"
     },
+    "connectionLost": "Stand {{time}}, Verbindung unterbrochen",
     "columnsAriaLabel": "Werkstattboard-Spalten",
     "viewMode": {
       "byMechanic": "Nach Mechaniker",
@@ -228,6 +236,30 @@
     "loadError": {
       "title": "Board konnte nicht geladen werden"
     },
+    "bulkReassign": {
+      "action_one": "{{count}} Auftrag umverteilen",
+      "action_other": "{{count}} Aufträge umverteilen",
+      "paletteAction_one": "{{count}} Auftrag von {{name}} umverteilen",
+      "paletteAction_other": "{{count}} Aufträge von {{name}} umverteilen",
+      "title": "Aufträge von {{name}}",
+      "absentUntil": "Abwesend bis {{date}}",
+      "empty": "Keine Aufträge im Zeitraum.",
+      "targetAria": "Mechaniker für {{orderNumber}}",
+      "keep": "Nicht umverteilen",
+      "optionFree": "{{name}} · {{hours}} h frei",
+      "optionAbsent": "{{name}} · nicht da",
+      "hours": "{{hours}} h",
+      "runningTime": "Laufende Zeit wird beendet",
+      "noneChosen": "Keinen Mechaniker gewählt.",
+      "confirm_one": "{{count}} umverteilen",
+      "confirm_other": "{{count}} umverteilen",
+      "rowError": "{{orderNumber}}: {{message}}",
+      "nothingSaved": "Nichts gespeichert.",
+      "done_one": "{{count}} Auftrag umverteilt",
+      "done_other": "{{count}} Aufträge umverteilt",
+      "undone": "Umverteilung rückgängig",
+      "loadError": "Umverteilen nicht geladen · Erneut"
+    },
     "reassign": {
       "title": "Neu zuweisen",
       "hintAria": "Hinweis zu „Neu zuweisen“",
@@ -244,6 +276,9 @@
     "assignError": "Zuweisung fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "bayAssigned": "Arbeitsplatz zugewiesen",
     "bayBookedFrom": "{{bay}} ist ab {{time}} vergeben",
+    "overlapOrder": "{{orderNumber}} ({{window}} Uhr)",
+    "overlapHint": "Überschneidet sich mit {{orders}}",
+    "overlapBadge": "Zeit doppelt",
     "bayUnassigned": "Arbeitsplatzzuweisung entfernt",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Rückgängig",
@@ -277,6 +312,7 @@
       "all": "Alles übergeben"
     },
     "load": {
+      "free": "{{hours}} h frei",
       "ratio": "{{planned}} / {{target}} h",
       "plannedOnly": "{{planned}} h",
       "over": "Überlast +{{hours}} h",
@@ -302,8 +338,12 @@
     "search": {
       "label": "Board durchsuchen",
       "placeholder": "Kennzeichen, Kunde, Auftrag",
-      "partsWaiting": "Teile wartend",
-      "overdue": "Überfällig",
+      "dueToday": "Heute fällig",
+      "customerWaiting": "Kunde",
+      "mechanic": "Mechaniker",
+      "allMechanics": "Alle Mechaniker",
+      "partsWaiting": "Teile",
+      "overdue": "Verspätet",
       "clear": "Suche zurücksetzen",
       "noMatches": "Keine Treffer für Suche oder Filter",
       "matches_one": "{{count}} Treffer",
@@ -743,9 +783,11 @@
     "promiseOverdueHours": "Zusage seit {{count}} Std. überschritten",
     "promiseOverdueDays": "Zusage seit {{count}} Tg. überschritten",
     "scheduleStartMissed": "Start verpasst",
+    "noShow": "Nicht erschienen",
     "scheduleWindowAria": "Termin {{window}}",
     "laborHours": "{{hours}} h Vorgabe",
-    "progress": "{{done}}/{{total}} Aufgaben",
+    "warrantyMark": "Garantie",
+    "stockPrepMark": "Aufbereitung",
     "progressAria": "{{done}} von {{total}} Aufgaben erledigt",
     "tasksToggle": "Aufgaben ein-/ausklappen",
     "runningSince": "Läuft seit {{time}} ({{name}})",
@@ -806,7 +848,7 @@
     },
     "onlineRequest": {
       "region": "Online-Anfragen",
-      "label": "Online-Anfrage ({{name}})",
+      "label": "Online-Anfrage · {{name}}",
       "open": "Anfrage öffnen"
     },
     "grid": {
@@ -1078,7 +1120,8 @@
         "neededFrom": "Benötigt ab",
         "mechanic": "Mechaniker",
         "progress": "Offen / Positionen",
-        "staging": "Kommissionierung"
+        "staging": "Kommissionierung",
+        "approval": "Freigabe"
       },
       "progress": {
         "quantity": "{{picked}} von {{required}} bereitgelegt",
@@ -1103,6 +1146,10 @@
         "confirmReturnFor": "Zurückgelegt: {{orderNo}}",
         "returned": "Behälter ist wieder frei",
         "returnFailed": "Bestätigen fehlgeschlagen"
+      },
+      "approval": {
+        "waiting": "Wartet auf Freigabe",
+        "declined": "KVA abgelehnt"
       }
     },
     "drawer": {
@@ -1169,7 +1216,9 @@
       "reason": {
         "noStock": "kein Bestand",
         "partialStock": "Bestand reicht nicht"
-      }
+      },
+      "waitingApproval": "KVA noch nicht freigegeben.",
+      "declined": "KVA abgelehnt: nicht kommissionieren."
     },
     "requests": {
       "title": "Teileanforderungen",
@@ -1974,6 +2023,14 @@
     "loadFailed": "Befunde nicht geprüft. Bitte neu laden."
   },
   "capacity": {
+    "conflicts": {
+      "mechanicsOverbooked_one": "{{count}} Mechaniker überbucht",
+      "mechanicsOverbooked_other": "{{count}} Mechaniker überbucht",
+      "mechanicsAway_one": "{{count}} Mechaniker abwesend mit Aufträgen",
+      "mechanicsAway_other": "{{count}} Mechaniker abwesend mit Aufträgen",
+      "baysOverbooked_one": "{{count}} Arbeitsplatz überbucht",
+      "baysOverbooked_other": "{{count}} Arbeitsplätze überbucht"
+    },
     "weekGrid": {
       "caption": "Geplante Arbeit pro Arbeitsplatz und Tag in der gewählten Woche",
       "bay": "Arbeitsplatz",
@@ -2082,7 +2139,9 @@
       "noTargets": "Kein freier Platz",
       "done": "Auftrag verschoben",
       "failed": "Verschieben fehlgeschlagen",
-      "occupied": "Arbeitsplatz zu dieser Zeit belegt"
+      "occupied": "Arbeitsplatz zu dieser Zeit belegt",
+      "laterTarget": "{{target}} · erst ab {{time}} Uhr",
+      "heldOnline": "Arbeitsplatz von {{range}} Uhr online reserviert"
     },
     "switchAndPlan": {
       "title": "Zu {{site}} wechseln und planen?",
@@ -2344,6 +2403,14 @@
         "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung."
       }
     },
+    "blocked": {
+      "channel": "Kanal wählen",
+      "reaction": "Reaktion wählen",
+      "amount": "Betrag prüfen",
+      "counter": "Name und Bestätigung ergänzen",
+      "noteMissing": "Notiz ergänzen (mind. 3 Zeichen)",
+      "noteTooLong": "Notiz: höchstens 500 Zeichen"
+    },
     "record": {
       "title": "Bestätigung erfassen · Version {{version}} · {{total}}",
       "decision": "Entscheidung",
@@ -2352,6 +2419,7 @@
       "channel": "Kanal",
       "channelPlaceholder": "Kanal wählen",
       "amount": "Betrag brutto (EUR)",
+      "amountExpected": "Gesendet wurden {{total}}.",
       "reaction": "Reaktion des Kunden (optional)",
       "reactionPlaceholder": "Keine Angabe",
       "decidedAt": "Zeitpunkt der Entscheidung (optional)",
@@ -2376,6 +2444,7 @@
       "reactionPlaceholder": "Reaktion wählen",
       "amount": "Betrag brutto (EUR)",
       "amountHint": "Muss dem aktuellen Auftragsbetrag entsprechen.",
+      "amountExpected": "Aktuell sind es {{total}}.",
       "note": "Notiz (Pflicht)",
       "notePlaceholder": "Was dem Kunden mitgeteilt wurde und wie er reagiert hat",
       "cancel": "Abbrechen",
@@ -2392,11 +2461,20 @@
     "oemBadge": "OEM {{label}}",
     "keys": "Schlüssel: {{keys}}",
     "resolvedAt": "Aufgelöst {{date}}",
+    "vinNot17": "Kein Abruf: FIN hat nicht 17 Zeichen",
     "vinRequired": "FIN fehlt",
     "reResolve": "Fahrzeugdaten neu ermitteln",
     "reResolveShort": "Erneut auflösen"
   },
   "communicationTimeline": {
+    "confirmationEmail": {
+      "QUEUED": "Die Bestätigung zu {{dative}} wird per E-Mail versendet",
+      "SENT": "Die Bestätigung zu {{dative}} wurde per E-Mail gesendet",
+      "FAILED": "Die Bestätigung zu {{dative}} konnte nicht gesendet werden",
+      "SUPPRESSED": "Die Bestätigung zu {{dative}} wurde nicht gesendet",
+      "default": "Bestätigung zu {{dative}} per E-Mail"
+    },
+    "confirmationSkipped": "Keine Bestätigungs-Mail zu {{dative}}: keine bestätigte E-Mail-Adresse",
     "title": "Kommunikation mit dem Kunden",
     "loading": "Kommunikation wird geladen …",
     "loadErrorTitle": "Kommunikation konnte nicht geladen werden.",
@@ -3086,6 +3164,11 @@
     "overrunBannerTitle": "Auftrag weicht vom Kostenvoranschlag ab",
     "notifyCustomer": "Kunden informiert",
     "reviseAndSend": "Überarbeiteten Kostenvoranschlag senden",
+    "sentChange": {
+      "sameTotal": "Positionen seit dem Versand geändert, Summe {{sent}}",
+      "sendNewVersion": "Neue Version senden",
+      "total": "Auftrag seit dem Versand geändert: {{sent}} → {{current}}"
+    },
     "versionDraftSubline": "Noch nicht gesendet",
     "versionSentSubline": "Gesendet {{sent}} · gültig bis {{validUntil}}",
     "versionSentSublineChannel": "Gesendet {{sent}} ({{channel}}) · gültig bis {{validUntil}}",
@@ -3763,6 +3846,11 @@
     }
   },
   "publicEstimateApproval": {
+    "nextStep": "Wir melden uns wegen des Termins.",
+    "approvedAmount": "Betrag: {{amount}}",
+    "call": "Anrufen: {{phone}}",
+    "savePdf": "PDF speichern",
+    "pdfFailed": "PDF derzeit nicht verfügbar. Bitte später erneut versuchen.",
     "lineFixedPrice": "Festpreis",
     "lineFreeOfCharge": "Kostenlos",
     "pageTitle": "Kostenvoranschlag",
@@ -3819,6 +3907,7 @@
     "decidedDeclined": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr abgelehnt."
   },
   "estimateList": {
+    "changedSinceSend": "Auftrag geändert",
     "title": "Kostenvoranschläge",
     "description": "Alle Kostenvoranschläge des Standorts. Ein Klick öffnet den Auftrag mit der Version.",
     "searchPlaceholder": "Nr., Kunde, Kennzeichen",
@@ -4008,6 +4097,7 @@
     "addTask": "Aktionsaufgabe hinzufügen",
     "taskAdded": "Aufgabe im Auftrag",
     "plannedElsewhere": "In anderem Auftrag geplant",
+    "plannedOn": "Geplant in {{orderNumber}}",
     "taskAddedToast": "Aufgabe hinzugefügt.",
     "taskFailed": "Aufgabe konnte nicht hinzugefügt werden.",
     "takeAsTask": "Als Aufgabe übernehmen",
@@ -4067,7 +4157,8 @@
       "controller": "Verantwortlich: {{name}}{{address}}.",
       "purpose": "Zweck: Terminanfrage bearbeiten. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.",
       "retention": "Wir speichern Ihre Anfrage nur so lange wie nötig. Bestätigen Sie die Anfrage nicht, löschen wir sie {{unverifiedDays}} Tage nach Ablauf. Sonst entfernen wir Ihre Daten aus der Anfrage {{decidedDays}} Tage nach der Entscheidung. Wird daraus ein Auftrag, gelten dafür die Fristen des Auftrags.",
-      "noMarketing": "Kein Marketing."
+      "noMarketing": "Kein Marketing.",
+      "link": "Datenschutzerklärung"
     },
     "validation": {
       "type": "Bitte Terminart wählen.",
@@ -4109,11 +4200,12 @@
       "default": "Das hat nicht geklappt. Bitte erneut versuchen."
     },
     "done": {
-      "title": "Termin reserviert",
+      "title": "Anfrage erhalten – noch nicht bestätigt",
       "slot": "{{slot}} · {{type}}",
+      "plate": "Kennzeichen: {{plate}}",
       "pending": "Die Werkstatt bestätigt per E-Mail.",
-      "holdUntil": "Reserviert bis {{date}}.",
-      "thanks": "Danke für Ihre Buchung bei {{name}}."
+      "hearBy": "Sie hören bis {{date}} von uns.",
+      "thanks": "Danke für Ihre Anfrage bei {{name}}."
     }
   },
   "taskPackage": {
@@ -4150,7 +4242,7 @@
     "reject": "Ablehnen",
     "cancel": "Abbrechen",
     "acceptTitle": "Anfrage annehmen?",
-    "candidatesHint": "Gleiche Telefonnummer oder gleicher Name und Kennzeichen:",
+    "candidatesHint": "Gleiche Telefonnummer, gleicher Name oder Halter:",
     "savePhone": "Neue Nummer beim Kunden speichern",
     "newCustomerCompany": "Neukunde ist eine Firma",
     "candidateBlocked": "Gesperrt",
@@ -4209,6 +4301,8 @@
     "customerSection": "Kunde",
     "vehicleSection": "Fahrzeug",
     "createNew": "Neu anlegen",
+    "nameDiffers": "Name weicht ab: {{name}}",
+    "selectionMissing": "Kunde und Fahrzeug wählen",
     "open": "Öffnen",
     "customerSearch": "Anderen Kunden suchen",
     "customerSearchPlaceholder": "Name, E-Mail, Telefon",
@@ -4216,6 +4310,7 @@
     "vehicleSearchPlaceholder": "Kennzeichen, Marke, Modell",
     "searchLoading": "Lädt …",
     "searchEmpty": "Keine Treffer",
+    "plateHolder": "Halter von {{plate}}: {{owner}}",
     "ownerOther": "Anderer Halter",
     "ownerConflict": "{{plate}} gehört {{owner}}.",
     "ownerConflictUnknown": "{{plate}} gehört einem anderen Kunden.",

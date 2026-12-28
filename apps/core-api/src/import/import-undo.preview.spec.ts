@@ -26,6 +26,7 @@ const GUARD_MODELS = [
   'vehiclePurchase',
   'vehicleOrder',
   'vehicleOrderCustomerChange',
+  'vehicleTestDrive',
   'loanerBooking',
   'vehicleLedgerEntry',
   'workshopTaskLineItem',

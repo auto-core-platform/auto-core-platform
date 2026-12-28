@@ -9,11 +9,12 @@ import {
   type BoardOrder,
   useAssignBoard,
 } from '@/api/workshop'
-import { toastSuccessWithUndo } from '@/lib/toast-actions'
+import { toastSuccessWithUndo, toastWarningWithUndo } from '@/lib/toast-actions'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
 import { bayBookedHint } from './workshop-board-bay-hint'
+import { type AssignedOverlaps, mechanicOverlapHint } from './workshop-board-overlap-hint'
 import { boardAbsentAssignedMessage, type BoardPresence } from './workshop-board-presence'
 import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
 import type { BoardHandoverRequest } from './BoardHandoverDialog'
@@ -110,6 +111,67 @@ function getBoardMovedMessage(
   return t('board.movedToast', { orderNumber: order.orderNumber, target: target?.label ?? t('board.unassigned') })
 }
 
+type BoardMoveAnswer = AssignedOverlaps & { bayNextBookedAt?: string | null }
+
+/** "Rückgängig" on the absence warning, under the same limits as the move toast (AUT-3752). */
+function showAbsenceWarning(
+  t: TFunction<'workshop'>,
+  message: string,
+  overlapHint: string | undefined,
+  payload: AssignBoardPayload,
+  movable: BoardOrder | undefined,
+  undo: (previous: BoardOrder) => void,
+) {
+  const warningUndo = movable && !payload.handover ? { label: t('board.undoMove'), onClick: () => undo(movable) } : undefined
+  toastWarningWithUndo(message, warningUndo, overlapHint)
+}
+
+/** Toast of a confirmed move, with "Rückgängig" where the move can be taken back. */
+function showBoardMovedToast({
+  t,
+  target,
+  payload,
+  clearKind,
+  viewMode,
+  previous,
+  undoable,
+  presence,
+  updated,
+  undo,
+}: {
+  t: TFunction<'workshop'>
+  target: BoardAssignmentTarget | null
+  payload: AssignBoardPayload
+  clearKind: BoardAssignmentKind | undefined
+  viewMode: BoardViewMode
+  /** The order before the move. */
+  previous: BoardOrder | undefined
+  /** False for the move that "Rückgängig" itself makes. */
+  undoable: boolean
+  presence: BoardPresence | undefined
+  updated: BoardMoveAnswer | undefined
+  undo: (previous: BoardOrder) => void
+}) {
+  const overlapHint = mechanicOverlapHint(t, updated)
+  const movable = undoable ? previous : undefined
+  const absentMessage = boardAbsentAssignedMessage(t, target?.label ?? '', presence, previous)
+  if (absentMessage) {
+    showAbsenceWarning(t, absentMessage, overlapHint, payload, movable, undo)
+    return
+  }
+  const successMessage = t(getBoardAssignSuccessKey(target, viewMode, clearKind))
+  const movedMessage = movable
+    ? getBoardMovedMessage(t, movable, target, payload, clearKind, viewMode) ?? (payload.handover ? null : successMessage)
+    : null
+  if (!movable || movedMessage === null) {
+    if (overlapHint) toast.success(successMessage, { description: overlapHint })
+    else toast.success(successMessage)
+    return
+  }
+  const description = overlapHint ?? bayBookedHint(t, target, updated)
+  toastSuccessWithUndo(movedMessage, t('board.undoMove'), () => undo(movable), undefined, undefined, description)
+}
+
 export function useWorkshopBoardAssignment(
   viewMode: BoardViewMode,
   context: BoardHandoverContext = NO_HANDOVER_CONTEXT,
@@ -169,7 +231,6 @@ export function useWorkshopBoardAssignment(
     ) => {
       // One move per card at a time: the second drop would be validated against a board the first has not changed yet.
       if (inFlight.current.has(orderId)) return
-      const successMessage = t(getBoardAssignSuccessKey(target, viewMode, clearKind))
       const presence = target?.kind === 'mechanic' ? presenceByMechanicId?.get(target.id) : undefined
 
       inFlight.current.add(orderId)
@@ -178,21 +239,18 @@ export function useWorkshopBoardAssignment(
       )
       mutateAsync(payload)
         .then((updated) => {
-          const absentMessage = boardAbsentAssignedMessage(t, target?.label ?? '', presence)
-          if (absentMessage) {
-            toast.warning(absentMessage)
-            return
-          }
-          const previous = orders.find((candidate) => candidate.id === orderId)
-          const movedMessage = undoable && previous
-            ? getBoardMovedMessage(t, previous, target, payload, clearKind, viewMode) ?? (payload.handover ? null : successMessage)
-            : null
-          if (!previous || movedMessage === null) {
-            toast.success(successMessage)
-            return
-          }
-          const undo = () => undoMove(previous, payload)
-          toastSuccessWithUndo(movedMessage, t('board.undoMove'), undo, undefined, undefined, bayBookedHint(t, target, updated))
+          showBoardMovedToast({
+            t,
+            target,
+            payload,
+            clearKind,
+            viewMode,
+            previous: orders.find((candidate) => candidate.id === orderId),
+            undoable,
+            presence,
+            updated,
+            undo: (previous) => undoMove(previous, payload),
+          })
         })
         .catch((error: unknown) => {
           // The server knows about open labor time the board data does not show: ask now.

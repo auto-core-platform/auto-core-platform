@@ -54,6 +54,7 @@ describe('VehiclePersistenceService', () => {
         id: true,
         vin: true,
         plate: true,
+        year: true,
         identity_resolution_generation: true,
         identity_resolution_token: true,
       },
@@ -362,7 +363,11 @@ describe('VehiclePersistenceService', () => {
     expect(prisma.pickerlContactLog.findMany).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({
-        where: { tenant_id: tenantId, vehicle_id: { in: ['v-1', 'v-2'] } },
+        where: {
+          tenant_id: tenantId,
+          vehicle_id: { in: ['v-1', 'v-2'] },
+          former_keeper: false,
+        },
         distinct: ['vehicle_id', 'due_month'],
       }),
     );
@@ -452,7 +457,7 @@ describe('VehiclePersistenceService', () => {
       expect(prisma.vehicle.count).toHaveBeenCalledTimes(6);
       for (const [args] of prisma.vehicle.count.mock.calls) {
         expect(JSON.stringify(args.where)).toContain(
-          '{"tenant_id":"tenant-1","inventory_role":"CUSTOMER"}',
+          '{"tenant_id":"tenant-1","inventory_role":"CUSTOMER","decommissioned_at":null}',
         );
       }
     });

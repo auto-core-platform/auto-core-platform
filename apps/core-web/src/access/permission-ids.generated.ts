@@ -310,6 +310,8 @@ export type PermissionId =
   | 'tyre.settings.update'
   | 'vehicle.campaign.create'
   | 'vehicle.create'
+  | 'vehicle.decommission'
+  | 'vehicle.delete'
   | 'vehicle.identity.resolve'
   | 'vehicle.inspection_record.create'
   | 'vehicle.inspection_record.delete'

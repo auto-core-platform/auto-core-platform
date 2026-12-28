@@ -42,6 +42,7 @@ import { fetchArt15LinkedRecords } from './art15-linked-records.js';
 import { discloseOrder } from './art15-booking-requests.js';
 import { getLoanerNow } from '../loaner-vehicles/loaner-clock.js';
 import { eraseCustomerLoanerData } from '../loaner-vehicles/loaner-erasure.helpers.js';
+import { eraseCustomerTestDrives } from '../vehicle-stock/test-drive/vehicle-test-drive.data.js';
 import { asPlainRecord } from './custom-fields.validation.js';
 import {
   ERASED_FIRST_NAME,
@@ -619,6 +620,13 @@ export class CustomFieldsGdprService {
             address_country: existing.address_country,
           },
           confirmOpenReservations: options.confirmOpenReservations === true,
+          now: getLoanerNow(),
+        });
+
+        // AUT-3595: "who drove" on a test drive is kept like a loaner driver.
+        await eraseCustomerTestDrives(tx, {
+          tenantId,
+          customerId,
           now: getLoanerNow(),
         });
 

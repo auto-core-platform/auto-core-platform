@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
+import { CustomerContactHintBadges } from '@/components/customers/CustomerContactHintBadges'
 import { CustomerEmailCell, CustomerNameLink, CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
 import { Button } from '@/components/ui/button'
 import { canCreateWorkshopEntry } from '@/features/actions/action-role-predicates'
@@ -13,11 +14,18 @@ export function CampaignContact({ row }: { row: OpenCampaignRow }) {
   const customer = row.customer
   if (!customer) return null
   const emDash = t('shared.emDash')
+  const doNotContact = row.customer_hint?.do_not_contact === true
   return (
     <div className='mt-1 flex flex-wrap items-center gap-x-4 gap-y-1' data-testid='open-campaign-contact'>
       <CustomerNameLink customerId={customer.id} name={customer.name} />
-      <CustomerPhoneCell phone={customer.phone} phoneConsentAllowed={customer.phone_consent_allowed} emDash={emDash} />
-      <CustomerEmailCell email={customer.email} emDash={emDash} />
+      <CustomerContactHintBadges hint={row.customer_hint} />
+      <CustomerPhoneCell
+        phone={customer.phone}
+        phoneConsentAllowed={customer.phone_consent_allowed}
+        showNoCallBadge={!doNotContact}
+        emDash={emDash}
+      />
+      <CustomerEmailCell email={customer.email} linked={!doNotContact} emDash={emDash} />
     </div>
   )
 }

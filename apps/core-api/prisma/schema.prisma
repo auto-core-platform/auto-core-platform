@@ -395,6 +395,7 @@ model Tenant {
   supplier_return_credits     SupplierReturnCredit[]
   supplier_return_rules       SupplierReturnRule[]
   supplier_return_sequences   SupplierReturnSequence[]
+  testDrives VehicleTestDrive[]
 
   @@map("tenants")
 }
@@ -2243,6 +2244,7 @@ model Site {
   vehicle_arrival_checks          VehicleArrivalCheck[]
   cash_safe_entries              CashSafeEntry[]
   customer_advances CustomerAdvance[]
+  testDrives VehicleTestDrive[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -3667,6 +3669,8 @@ model Vendor {
   email               String?
   /// AUT-1832: creditor number of the bookkeeping; optional, needed only for the accounting export.
   account_number      String?
+  /// AUT-3706: folded identifiers, contacts and address (never the IBAN), kept by DB trigger.
+  search_key          String?
   /// AUT-3274: preset for the lines of this supplier's bills.
   default_cost_type   PurchaseCostType?
   /// AUT-1831: our own customer number at this supplier (phone orders, portals, order PDF); optional, not the creditor number.
@@ -3691,6 +3695,13 @@ model Vendor {
   address_city        String?
   address_country     String?  @db.VarChar(2)
   vat_id              String?
+  /// AUT-3723: usual delivery time in working days; null = unknown, no delivery day is suggested.
+  delivery_lead_days Int?
+  /// AUT-3723: order cut-off `HH:MM` in the time of the ordering site.
+  order_cutoff_time  String?
+  order_portal_url   String?
+  /// AUT-3723: further addresses: [{ kind: 'RETURN' | 'PICKUP', label?, street?, zip?, city?, country? }].
+  extra_addresses    Json    @default("[]")
   supportedBrands     Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]
@@ -3717,6 +3728,7 @@ model Vendor {
   // Case-insensitive uniqueness (AUT-1833): raw index vendors_tenant_id_account_number_ci_key on (tenant_id, upper(btrim(account_number))), see migration.
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_name_trgm_idx")
   @@index([phonetic_codes], type: Gin, map: "vendors_phonetic_codes_idx")
+  @@index([search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_search_key_trgm_idx")
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_email_trgm_idx")
   @@index([account_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_account_number_trgm_idx")
   @@map("vendors")
@@ -4306,6 +4318,7 @@ model Customer {
   /// AUT-3368: the tenant's one system customer for sales without customer data; hidden from customer lists.
   /// At most one per tenant (partial unique index in the migration).
   is_walk_in Boolean @default(false)
+  testDrives VehicleTestDrive[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id, email]) // tenant-scoped
@@ -4473,6 +4486,12 @@ model CustomerConsentUnsubscribeToken {
   @@map("customer_consent_unsubscribe_tokens")
 }
 
+enum VehicleDecommissionReason {
+  SCRAPPED
+  EXPORTED
+  SOLD
+}
+
 model Vehicle {
   id                              String                          @id @default(uuid())
   tenant_id                       String
@@ -4502,6 +4521,8 @@ model Vehicle {
   identity_resolved_at            DateTime?                       @map("identity_resolved_at")
   identity_resolution_generation  String?                         @map("identity_resolution_generation")
   identity_resolution_token       String?                         @map("identity_resolution_token")
+  /// AUT-3639: CAR, LIGHT_TRUCK, MOTORCYCLE or TRAILER; null when not recorded.
+  vehicle_type                    String?                         @map("vehicle_type")
   fuel_type                       String?                         @map("fuel_type")
   power_kw                        Int?                            @map("power_kw")
   customer_id                     String?
@@ -4565,6 +4586,9 @@ model Vehicle {
   custom_fields                   Json                            @default("{}")
   /// AUT-3664: inspected every year (taxi, ambulance, class N, bus, trailer over 3.5 t).
   pickerl_annual                  Boolean                         @default(false) @map("pickerl_annual")
+  /// AUT-3642: set while the vehicle is retired; lists, search and due dates leave it out.
+  decommissioned_at               DateTime?
+  decommission_reason             VehicleDecommissionReason?
   /// AUT-1820: month index (year*12+month-1) of the latest inspection record's sticker expiry; null without a record. Kept by DB triggers, see migration aut1820.
   pickerl_record_month_idx        Int?                            @map("pickerl_record_month_idx")
   /// AUT-1820: Pickerl status is forced to UNKNOWN (manual records of one day disagree, open exchange conflict or unresolved negative result). Kept by DB triggers.
@@ -4579,6 +4603,7 @@ model Vehicle {
   deposits VehicleDeposit[]
   mileage_entries                 VehicleMileageEntry[]
   arrivalChecks                   VehicleArrivalCheck[]
+  testDrives VehicleTestDrive[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -5271,6 +5296,41 @@ model VehiclePurchaseLoanAmount {
   @@map("vehicle_purchase_loan_amounts")
 }
 
+/// AUT-3595: who drove a stock car on a test drive, and what the protocol said at that time.
+model VehicleTestDrive {
+  id                   String    @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant    @relation(fields: [tenant_id], references: [id])
+  site_id              String
+  site                 Site      @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  vehicle_id           String
+  vehicle              Vehicle   @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
+  customer_id          String
+  customer             Customer  @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
+  starts_at            DateTime
+  ends_at              DateTime
+  plate                String
+  mileage_out          Int?
+  known_damages        String?
+  driver_name          String?
+  driver_company_name  String?
+  driver_address       String?
+  driver_phone         String?
+  licence_checked      Boolean
+  licence_checked_name String?
+  /// Set by the GDPR erasure: the daily retention job removes the driver data from then on.
+  erase_after          DateTime?
+  created_by_user_id   String?
+  createdAt            DateTime  @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id])
+  @@index([tenant_id, vehicle_id])
+  @@index([tenant_id, customer_id])
+  @@index([tenant_id, erase_after])
+  @@map("vehicle_test_drives")
+}
+
 enum VehicleSaleFinancingKind {
   LOAN
   LEASING
@@ -5653,6 +5713,8 @@ model PickerlContactLog {
   actor_member_id   String?
   actor_member      TenantMember?           @relation(fields: [tenant_id, actor_member_id], references: [tenant_id, id], onDelete: SetNull)
   created_at        DateTime                @default(now())
+  /// AUT-3671: the contacted customer is no longer the keeper of the vehicle. Kept by DB triggers, see migration aut3671; never write it.
+  former_keeper     Boolean                 @default(false)
 
   @@unique([tenant_id, id])
   @@index([tenant_id, follow_up_on], map: "idx_pickerl_contact_logs_tenant_follow_up")
@@ -5789,6 +5851,7 @@ model VehicleNotice {
   resolution_note            String?
   createdAt                  DateTime                       @default(now())
   updatedAt                  DateTime                       @updatedAt
+  follow_up_entries          FollowUpEntry[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id, vehicle_id, status])
@@ -8273,6 +8336,10 @@ enum NotificationEventType {
   ONLINE_BOOKING_REJECTED
   /// AUT-1876: the six-digit confirmation code of an online booking request, mailed to the customer.
   ONLINE_BOOKING_OTP
+  /// AUT-3803: "request received, not confirmed yet" to the customer once the code is verified.
+  ONLINE_BOOKING_RECEIVED
+  /// AUT-3882: confirmation to the customer after an estimate approval.
+  CUSTOMER_ESTIMATE_APPROVAL_CONFIRMED
   /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
   WORKSHOP_PART_REQUESTED
   /// AUT-1682: stock transfer requested; in-app notice to the source site.
@@ -10368,9 +10435,12 @@ model VendorArticle {
   vendor_article_no String
   last_cost         Decimal?    @db.Decimal(12, 4)
   last_rrp          Decimal?    @db.Decimal(10, 2)
+  /// AUT-3712: when `last_cost` was last set (goods receipt, price list or by hand).
+  last_cost_at      DateTime?
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
+  /// `vendor_article_no` is '' while the supplier's number is unknown (AUT-3712).
   /// AUT-4668: one number per part, so two brands may share a supplier number.
   @@unique([tenant_id, vendor_id, vendor_article_no, catalog_item_id])
   @@index([tenant_id, catalog_item_id])
@@ -10867,6 +10937,8 @@ model WorkshopOnlineBookingSettings {
   min_lead_hours       Int      @default(24)
   /// Booking horizon in days.
   max_days_ahead       Int      @default(42)
+  /// AUT-3794: link to the workshop's privacy notice (ADR-0041 §9.1), shown on the booking page.
+  privacy_notice_url   String?  @db.VarChar(500)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -11186,6 +11258,7 @@ model InventoryCountEntry {
 enum FollowUpSubjectType {
   GEWAEHRLEISTUNG_SALE
   ESTIMATE_VERSION
+  VEHICLE_NOTICE
 }
 
 enum FollowUpOutcome {
@@ -11212,6 +11285,9 @@ model FollowUpEntry {
   /// AUT-1929: estimate version followed up in the "Gesendet" list of the Kostenvoranschläge.
   workshop_estimate_version_id String?
   workshop_estimate_version    WorkshopEstimateVersion? @relation(fields: [tenant_id, workshop_estimate_version_id], references: [tenant_id, id], onDelete: Cascade, map: "follow_up_entries_estimate_version_fkey")
+  /// AUT-3676: recall or campaign followed up in the "Offene Aktionen" list.
+  vehicle_notice_id            String?
+  vehicle_notice               VehicleNotice?           @relation(fields: [tenant_id, vehicle_notice_id], references: [tenant_id, id], onDelete: Cascade, map: "follow_up_entries_vehicle_notice_fkey")
   outcome                      FollowUpOutcome
   status                       FollowUpStatus
   is_current                   Boolean                  @default(true)
@@ -11226,6 +11302,8 @@ model FollowUpEntry {
   @@index([tenant_id, vehicle_sale_id, is_current])
   @@index([tenant_id, workshop_estimate_version_id, created_at], map: "follow_up_entries_estimate_version_created_idx")
   @@index([tenant_id, workshop_estimate_version_id, is_current], map: "follow_up_entries_estimate_version_current_idx")
+  @@index([tenant_id, vehicle_notice_id, created_at], map: "follow_up_entries_vehicle_notice_created_idx")
+  @@index([tenant_id, vehicle_notice_id, is_current], map: "follow_up_entries_vehicle_notice_current_idx")
   @@map("follow_up_entries")
 }
 

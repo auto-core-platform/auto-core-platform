@@ -13,9 +13,12 @@ import { LegacyNumbers } from '@/components/LegacyNumbers'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { VehicleGewaehrleistungSection } from '@/components/vehicles/VehicleGewaehrleistungSection'
 import { VehiclePickerlSection } from '@/components/vehicles/VehiclePickerlSection'
-import { VIN_LENGTH, normalizeVin, vinProblem } from '@/components/vehicles/vehicle-vin'
+import { VIN_LENGTH, isShortVin, normalizeVin, vinMessageKey, vinProblem } from '@/components/vehicles/vehicle-vin'
 import { maxVehicleYear, VEHICLE_YEAR_MIN, vehicleYearProblem } from '@/components/vehicles/vehicle-year'
 import { describeVinSaveError } from '@/components/vehicles/vehicle-vin-duplicate'
+import { hasEngine } from '@/components/vehicles/vehicle-technical'
+import { VehicleKindBadges } from '@/components/vehicles/VehicleKindBadges'
+import { VehicleTechnicalSection } from './VehicleTechnicalSection'
 import { PickerlAnnualField } from '@/components/vehicles/PickerlAnnualField'
 import { VehicleRegulatorySection } from '@/components/vehicles/VehicleRegulatorySection'
 import type { VehicleNovaClass } from '@/components/vehicles/VehicleRegulatorySection'
@@ -26,6 +29,7 @@ import {
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
 import { useVehicleFieldSaves, type EditableVehicleField } from './useVehicleDetailMutations'
 import { useUpdateVehicle } from '@/api/vehicles'
+import { VehicleDataFetch } from './VehicleDataFetch'
 import { VehicleMileageSection } from './VehicleMileageSection'
 import { useVehiclePlateInlineSave } from './useVehiclePlateInlineSave'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
@@ -60,15 +64,19 @@ function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput):
   const requiredText = z.string().trim().min(1, t('detail.requiredText'))
   // Same check as the create dialog, before anything is sent.
   const vinSchema = z.string().superRefine((value, ctx) => {
-    const problem = vinProblem(value)
-    if (problem) ctx.addIssue({ code: 'custom', message: t(problem === 'charset' ? 'dialog.vinCharset' : 'dialog.vinLength') })
+    const problem = vinProblem(value, vehicle.year)
+    if (problem) ctx.addIssue({ code: 'custom', message: t(vinMessageKey(problem, vehicle.year)) })
   })
+  const describeVin = (draft: string) => {
+    const counter = t('dialog.vinCount', { count: normalizeVin(draft).length, max: VIN_LENGTH })
+    return isShortVin(draft, vehicle.year) ? `${counter} · ${t('dialog.vinShort')}` : counter
+  }
   // Same bounds and text as the dialog; a refused year stays in the field.
   const yearSchema = z.string().refine(
     (value) => vehicleYearProblem(value) === null,
     t('dialog.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() }),
   )
-  return [
+  const fields: EditableFieldConfig[] = [
     {
       field: 'year',
       schema: yearSchema,
@@ -115,7 +123,7 @@ function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput):
       ariaLabel: t('detail.aria.vin'),
       wide: true,
       schema: vinSchema,
-      describeDraft: (draft) => t('dialog.vinCount', { count: normalizeVin(draft).length, max: VIN_LENGTH }),
+      describeDraft: describeVin,
     },
     {
       field: 'plate',
@@ -128,6 +136,7 @@ function buildEditableFields({ t, vehicle, saveField, savePlate }: FieldsInput):
       wide: true,
     },
   ]
+  return hasEngine(vehicle.vehicle_type) ? fields : fields.filter(({ field }) => field !== 'engine_code')
 }
 
 export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
@@ -160,6 +169,7 @@ export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
         <CardTitle className='text-base font-semibold'>{t('detail.vehicleInfo')}</CardTitle>
       </CardHeader>
       <CardContent className='space-y-3 text-sm'>
+        <VehicleKindBadges vehicle={vehicle} />
         <VehicleIncompleteNotice vehicle={vehicle} linkToVehicle={false} />
         <FieldSaveFailures
           failures={failures}
@@ -200,6 +210,9 @@ export function VehicleInfoCard({ vehicle, className }: VehicleInfoCardProps) {
           ))}
         </div>
         {plateSave.notice}
+        <VehicleDataFetch vehicle={vehicle} />
+
+        <VehicleTechnicalSection vehicle={vehicle} onSave={saveRegulatoryField} />
 
         <CapabilityGate capability="pickerl57a">
           <PickerlAnnualField

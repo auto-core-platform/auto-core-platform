@@ -40,27 +40,31 @@ export const gewaehrleistungDueRowSelect = {
 
 /**
  * Visibility of the Gewährleistung-due list: consumer sales of the chosen site(s) whose base period ends inside the
- * window. The site is the one of the sale only (AUT-1781): a vehicle that moved to another site stays on the list
+ * window (no window for `null`, the due resubmissions: their day may lie after the period). The site is the one of the sale only (AUT-1781): a vehicle that moved to another site stays on the list
  * of the selling site. Shared by the unpaged list, the cursor list and its capped count.
  */
 export function gewaehrleistungDueWhere(
   tenantId: string,
   siteIds: readonly string[],
-  window: { windowStart: Date; windowEnd: Date },
+  window: { windowStart: Date; windowEnd: Date } | null,
   standWhere?: Prisma.VehicleSaleWhereInput,
 ): Prisma.VehicleSaleWhereInput {
   return {
     ...(standWhere ? { AND: [standWhere] } : {}),
     tenant_id: tenantId,
     site_id: { in: [...siteIds] },
-    vehicle: { is: { tenant_id: tenantId } },
+    vehicle: { is: { tenant_id: tenantId, decommissioned_at: null } },
     customer: { is: { tenant_id: tenantId } },
     status: 'INVOICED',
     buyer_is_consumer: true,
-    gewaehrleistung_ends_on: {
-      gte: window.windowStart,
-      lte: window.windowEnd,
-    },
+    ...(window
+      ? {
+          gewaehrleistung_ends_on: {
+            gte: window.windowStart,
+            lte: window.windowEnd,
+          },
+        }
+      : {}),
   };
 }
 

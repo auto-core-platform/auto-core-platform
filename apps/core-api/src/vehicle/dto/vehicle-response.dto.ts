@@ -8,6 +8,7 @@ import {
 } from '@prisma/client';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
+import { CustomerContactHintDto } from '../../customer-consent/dto/customer-contact-hint.dto.js';
 import { CustomerResponseDto } from '../../customer/dto/customer-response.dto.js';
 import { DryRunMetaDto } from '../../dry-run/dto/dry-run-response.dto.js';
 import { PickerlDueDto } from './pickerl-due.dto.js';
@@ -16,6 +17,10 @@ import {
   VehicleOpenDueDateDto,
   VehiclePartyResponseDto,
 } from './vehicle-party.dto.js';
+import {
+  PHONE_CONTACT_STATES,
+  type PhoneContactState,
+} from '../../customer-consent/phone-call-permission.js';
 import { VehicleMileageReadingDto } from './vehicle-mileage.dto.js';
 
 export class OpenPickerlOrderDto {
@@ -128,6 +133,12 @@ export class VehicleResponseDto extends DryRunMetaDto {
   identity_resolved_at?: Date | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
+  vehicle_type?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  national_code?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
   fuel_type?: string | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })
@@ -182,6 +193,22 @@ export class VehicleResponseDto extends DryRunMetaDto {
     description: 'Pickerl due every year (AUT-3664).',
   })
   pickerl_annual?: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    required: false,
+    description: 'Set while the vehicle is decommissioned.',
+  })
+  decommissioned_at?: Date | null;
+
+  @ApiProperty({
+    enum: ['SCRAPPED', 'EXPORTED', 'SOLD'],
+    nullable: true,
+    required: false,
+  })
+  decommission_reason?: 'SCRAPPED' | 'EXPORTED' | 'SOLD' | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   emission_class?: string | null;
@@ -281,6 +308,20 @@ export class VehicleResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: Boolean, required: false })
   phone_consent_allowed?: boolean;
+
+  @ApiProperty({
+    enum: PHONE_CONTACT_STATES,
+    required: false,
+    description: 'UNKNOWN: never asked. BLOCKED: objected or restricted.',
+  })
+  phone_contact?: PhoneContactState;
+
+  @ApiProperty({
+    type: () => CustomerContactHintDto,
+    nullable: true,
+    required: false,
+  })
+  customer_hint?: CustomerContactHintDto | null;
 
   @ApiProperty({
     type: () => PickerlHiddenDto,

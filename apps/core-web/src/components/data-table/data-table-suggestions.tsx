@@ -49,8 +49,9 @@ export function DataTableSuggestions({ term, onApplySearch }: DataTableSuggestio
   // A suggestion that searches the list for the term just searched would change nothing.
   const searched = term.trim().toLowerCase()
   // Applied as search, two records with one title (two "Volvo V60") are one suggestion.
-  const hits = data?.filter((hit, index) => !config?.applyAsSearch
-    || (hit.title.trim().toLowerCase() !== searched && data.findIndex((other) => other.title === hit.title) === index))
+  // A deactivated record is not "what you meant"; the list offers it on its own (AUT-3716).
+  const hits = data?.filter((hit) => !hit.inactive).filter((hit, index, active) => !config?.applyAsSearch
+    || (hit.title.trim().toLowerCase() !== searched && active.findIndex((other) => other.title === hit.title) === index))
   if (!hits?.length) return null
   return (
     <nav aria-label={t('dataTable.didYouMeanLabel')} data-testid="list-suggestions" className="flex flex-wrap items-center justify-center gap-x-1 text-sm">

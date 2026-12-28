@@ -270,6 +270,7 @@ function matchPairsWhere(
 /**
  * Contact filter per bucket. A contact counts for a vehicle when its log carries the vehicle's due
  * month (AUT-1041), so the log months are enumerated and matched against the persisted due index.
+ * Contacts of former keepers do not count (AUT-3671).
  */
 function contactWhere(
   filter: PickerlDueBucketFilter,
@@ -285,6 +286,7 @@ function contactWhere(
           pickerl_contact_logs: {
             some: {
               due_month: null,
+              former_keeper: false,
               ...(recentFrom ? { contacted_at: { gte: recentFrom } } : {}),
             },
           },
@@ -295,6 +297,7 @@ function contactWhere(
             pickerl_contact_logs: {
               some: {
                 due_month: dueMonth,
+                former_keeper: false,
                 ...(recentFrom ? { contacted_at: { gte: recentFrom } } : {}),
               },
             },
@@ -400,7 +403,11 @@ export function buildPickerlDueBuckets(
     ? maxDueIdxInWindow(filter.windowEndDate)
     : null;
   const base: Prisma.VehicleWhereInput[] = [
-    { tenant_id: tenantId, inventory_role: 'CUSTOMER' },
+    {
+      tenant_id: tenantId,
+      inventory_role: 'CUSTOMER',
+      decommissioned_at: null,
+    },
     ...(filter.search ? [filter.search] : []),
   ];
   const windowed: Prisma.VehicleWhereInput[] =

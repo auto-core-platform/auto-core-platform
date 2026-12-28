@@ -22,11 +22,13 @@ describe('VehiclePickerlDueService', () => {
   };
   let customerConsent: {
     loadPhoneConsentBySite: jest.Mock;
+    loadPhoneContactStateBySite: jest.Mock;
     revokePhonePickerlConsents: jest.Mock;
   };
   let auditService: {
     recordTenantMutation: jest.Mock;
   };
+  let contactHints: { loadHints: jest.Mock };
   let prisma: {
     vehicle: { findFirst: jest.Mock };
     tenantMember: { findFirst: jest.Mock };
@@ -81,6 +83,11 @@ describe('VehiclePickerlDueService', () => {
       loadBarrierFlagsByVehicleIds: jest.fn().mockResolvedValue(new Map()),
     };
     customerConsent = {
+      loadPhoneContactStateBySite: jest
+        .fn()
+        .mockImplementation(async (_tenant, rows) =>
+          (rows as unknown[]).map(() => 'UNKNOWN'),
+        ),
       loadPhoneConsentBySite: jest
         .fn()
         .mockImplementation(async (_tenant, rows) =>
@@ -101,12 +108,20 @@ describe('VehiclePickerlDueService', () => {
       },
       $transaction: jest.fn(),
     };
+    contactHints = {
+      loadHints: jest
+        .fn()
+        .mockImplementation(async (_tenant, rows) =>
+          (rows as unknown[]).map(() => null),
+        ),
+    };
     service = new VehiclePickerlDueService(
       persistence as unknown as VehiclePersistenceService,
       pickerlBarriers as never,
       prisma as never,
       customerConsent as never,
       auditService as never,
+      contactHints as never,
     );
   });
 
@@ -118,6 +133,37 @@ describe('VehiclePickerlDueService', () => {
   const page = { offset: 0, limit: 25 };
 
   describe('listDuePage', () => {
+    // The row carries the reason twice; the embedded customer must follow the hint's permission check (AUT-3681).
+    it.each<[string, string | null]>([
+      ['removes', null],
+      ['keeps', 'Zahlungsausfall'],
+    ])(
+      '%s the block reason of the embedded customer as the hint says',
+      async (_name, reason) => {
+        persistence.findPickerlDueRankedPage.mockResolvedValue({
+          ids: ['vehicle-overdue'],
+          total: 1,
+        });
+        persistence.findPickerlVehiclesByIds.mockResolvedValue([
+          {
+            ...overdueVehicle,
+            customer_id: 'customer-1',
+            customer: { id: 'customer-1', block_reason: 'Zahlungsausfall' },
+          },
+        ]);
+        contactHints.loadHints.mockResolvedValue([
+          { block_level: 'ALL', block_reason: reason, do_not_contact: false },
+        ]);
+
+        const { rows } = await service.listDuePage({}, scope, today, page);
+
+        expect(rows[0]).toMatchObject({
+          customer: { id: 'customer-1', block_reason: reason },
+          customer_hint: { block_reason: reason },
+        });
+      },
+    );
+
     it('passes exclude_unknown on to the ranking (AUT-1811)', async () => {
       persistence.findPickerlDueRankedPage.mockResolvedValue({
         ids: [],
@@ -430,6 +476,201 @@ describe('VehiclePickerlDueService', () => {
           }),
         }),
         expect.anything(),
+      );
+    });
+  });
+
+  describe('contact ban (AUT-3681)', () => {
+    beforeEach(() => {
+      prisma.vehicle.findFirst.mockResolvedValue({
+        ...overdueVehicle,
+        customer_id: 'customer-1',
+      });
+      contactHints.loadHints.mockResolvedValue([
+        { block_level: 'NONE', block_reason: null, do_not_contact: true },
+      ]);
+    });
+
+    it.each(['PHONE', 'EMAIL', 'SMS', 'IN_PERSON', 'POST'] as const)(
+      'rejects a %s contact with PICKERL_CONTACT_BLOCKED and writes nothing',
+      async (channel) => {
+        await expect(
+          service.recordContact(
+            'vehicle-overdue',
+            { channel, no_consent_reason: 'CUSTOMER_CALLED' },
+            { tenantId, userId: null },
+          ),
+        ).rejects.toMatchObject({
+          response: { code: 'PICKERL_CONTACT_BLOCKED' },
+        });
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  describe('contact history and open follow-up (AUT-3671)', () => {
+    const contactScope = { tenantId, activeSiteId: siteId, userId: null };
+    const vehicle = {
+      ...overdueVehicle,
+      customer_id: 'keeper-new',
+      site_id: null,
+    };
+    const log = (
+      id: string,
+      customerId: string,
+      followUp: string | null,
+      note: string | null = null,
+    ) => ({
+      id,
+      vehicle_id: 'vehicle-overdue',
+      customer_id: customerId,
+      due_month: '2025-08',
+      contacted_at: new Date('2026-10-01T08:00:00.000Z'),
+      channel: 'PHONE',
+      outcome: 'REACHED',
+      note,
+      follow_up_on: followUp ? new Date(`${followUp}T00:00:00.000Z`) : null,
+      actor_member: {
+        user: { firstName: 'Max', lastName: 'Berater', email: 'm@test.local' },
+      },
+    });
+    let created: Record<string, unknown>[];
+
+    beforeEach(() => {
+      jest.useFakeTimers({ now: new Date('2026-10-13T12:00:00.000Z') });
+      created = [];
+      prisma.vehicle.findFirst.mockResolvedValue(vehicle);
+      prisma.$transaction.mockImplementation(
+        (fn: (tx: unknown) => Promise<unknown>) =>
+          fn({
+            pickerlContactLog: {
+              create: jest.fn(({ data }: { data: Record<string, unknown> }) => {
+                created.push(data);
+                return Promise.resolve({ ...data, created_at: new Date() });
+              }),
+            },
+          }),
+      );
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    const record = (follow_up_on?: string | null) =>
+      service.recordContact(
+        'vehicle-overdue',
+        { no_consent_reason: 'CUSTOMER_CALLED', follow_up_on },
+        contactScope,
+      );
+
+    it('lists only contacts with the current keeper, with person, channel, result and note', async () => {
+      persistence.findPickerlContactLogs.mockResolvedValue([
+        log('new', 'keeper-new', '2026-10-20', 'Kommt am 8.1.'),
+        log('old', 'keeper-old', '2026-10-15', 'Alter Halter'),
+      ]);
+
+      const history = await service.listContacts('vehicle-overdue', tenantId);
+
+      expect(history).toEqual({
+        data: [
+          {
+            id: 'new',
+            contacted_at: '2026-10-01T08:00:00.000Z',
+            channel: 'PHONE',
+            outcome: 'REACHED',
+            note: 'Kommt am 8.1.',
+            follow_up_on: '2026-10-20',
+            actor_name: 'Max Berater',
+          },
+        ],
+        open_follow_up_on: '2026-10-20',
+      });
+      expect(persistence.findPickerlContactLogs).toHaveBeenCalledWith(
+        tenantId,
+        ['vehicle-overdue'],
+      );
+    });
+
+    it('returns an empty history without contacts', async () => {
+      await expect(
+        service.listContacts('vehicle-overdue', tenantId),
+      ).resolves.toEqual({ data: [], open_follow_up_on: null });
+    });
+
+    it('answers 404 for a vehicle of another tenant', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.listContacts('vehicle-overdue', tenantId),
+      ).rejects.toThrow('Vehicle not found.');
+      expect(persistence.findPickerlContactLogs).not.toHaveBeenCalled();
+    });
+
+    it('keeps the open follow-up when the request leaves it out, also a past day', async () => {
+      persistence.findPickerlContactLogs.mockResolvedValue([
+        log('a', 'keeper-new', '2026-10-05'),
+      ]);
+
+      await expect(record()).resolves.toMatchObject({
+        follow_up_on: '2026-10-05',
+      });
+      await expect(record('2026-10-05')).resolves.toMatchObject({
+        follow_up_on: '2026-10-05',
+      });
+    });
+
+    it('removes the follow-up with null and changes it with a new day', async () => {
+      persistence.findPickerlContactLogs.mockResolvedValue([
+        log('a', 'keeper-new', '2026-10-20'),
+      ]);
+
+      await expect(record(null)).resolves.toMatchObject({ follow_up_on: null });
+      await expect(record('2026-11-01')).resolves.toMatchObject({
+        follow_up_on: '2026-11-01',
+      });
+      await expect(record('2026-10-12')).rejects.toMatchObject({
+        response: { code: 'PICKERL_FOLLOW_UP_IN_PAST' },
+      });
+    });
+
+    it('does not take over the follow-up of a former keeper', async () => {
+      persistence.findPickerlContactLogs.mockResolvedValue([
+        log('old', 'keeper-old', '2026-10-20'),
+      ]);
+
+      await expect(record()).resolves.toMatchObject({ follow_up_on: null });
+      expect(created[0]).toMatchObject({
+        customer_id: 'keeper-new',
+        follow_up_on: null,
+      });
+    });
+
+    it('hides a former keeper’s contact in the list row and skips it in the filters', async () => {
+      persistence.findPickerlDueRankedPage.mockResolvedValue({
+        ids: ['vehicle-overdue'],
+        total: 1,
+      });
+      persistence.findPickerlVehiclesByIds.mockResolvedValue([vehicle]);
+      persistence.findPickerlContactLogs.mockResolvedValue([
+        log('old', 'keeper-old', '2026-10-10', 'Alter Halter'),
+      ]);
+
+      const { rows } = await service.listDuePage(
+        { followUp: 'due' },
+        scope,
+        today,
+        page,
+      );
+
+      expect(rows[0]).toMatchObject({
+        last_contacted_at: null,
+        last_contact_note: null,
+        follow_up_on: null,
+      });
+      expect(persistence.findPickerlFollowUpDueMatches).toHaveBeenCalledWith(
+        tenantId,
+        '2026-10-13',
       );
     });
   });

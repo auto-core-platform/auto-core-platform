@@ -18,6 +18,7 @@ import {
   pickerlDueFixturesForToday,
   pickerlWindowEndDate,
 } from '../src/vehicle/pickerl/pickerl-due-window-fixtures.js';
+import { toViennaDayString } from '../src/vehicle/pickerl/pickerl-date.util.js';
 import { VehiclePickerlQueryBuilder } from '../src/vehicle/vehicle-pickerl-query.builder.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -1189,6 +1190,127 @@ describe('Pickerl Due (e2e)', () => {
     });
   });
 
+  describe('Contact history, open follow-up and change of keeper (AUT-3671)', () => {
+    let vehicleId: string;
+    let oldKeeperId: string;
+    let newKeeperId: string;
+    const tomorrow = () =>
+      toViennaDayString(new Date(Date.now() + 24 * 60 * 60 * 1000));
+
+    const auth = () => ({ Authorization: `Bearer ${adminToken}` });
+    const recordContact = (body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post(`/api/vehicles/${vehicleId}/pickerl-contacts`)
+        .set(auth())
+        .send({ channel: 'IN_PERSON', ...body })
+        .expect(201);
+    const history = async () =>
+      (
+        await request(app.getHttpServer())
+          .get(`/api/vehicles/${vehicleId}/pickerl-contacts`)
+          .set(auth())
+          .expect(200)
+      ).body;
+    const listRow = async (query = '') => {
+      const res = await request(app.getHttpServer())
+        .get(`/api/vehicles/pickerl-due?pageSize=50${query}`)
+        .set(auth())
+        .expect(200);
+      return (res.body.data as Array<Record<string, unknown>>).find(
+        (row) => row.id === vehicleId,
+      );
+    };
+    const customerContacts = async (customerId: string) =>
+      (
+        await request(app.getHttpServer())
+          .get(`/api/customers/${customerId}/activity?types=pickerl_contact`)
+          .set(auth())
+          .expect(200)
+      ).body.data;
+
+    beforeAll(async () => {
+      await runWithTenantContext(tenantId, async () => {
+        const keeper = (last_name: string) =>
+          basePrisma.customer.create({
+            data: {
+              tenant_id: tenantId,
+              type: 'PRIVATE',
+              first_name: 'Hanna',
+              last_name,
+            },
+          });
+        oldKeeperId = (await keeper('Vorbesitzer')).id;
+        newKeeperId = (await keeper('Nachbesitzer')).id;
+        const vehicle = await basePrisma.vehicle.create({
+          data: {
+            tenant_id: tenantId,
+            customer_id: oldKeeperId,
+            make: 'Opel',
+            model: 'Astra',
+            year: 2020,
+            plate: 'W-HIST-1',
+            inventory_role: 'CUSTOMER',
+            first_registration_date: FIXTURE_FIRST_REGISTRATION,
+          },
+        });
+        vehicleId = vehicle.id;
+      });
+    });
+
+    it('keeps note and follow-up when the next contact leaves them out', async () => {
+      await recordContact({ note: 'Kommt am 8.1.', follow_up_on: tomorrow() });
+      await recordContact({ outcome: 'APPOINTMENT_BOOKED' });
+
+      const body = await history();
+      expect(body.open_follow_up_on).toBe(tomorrow());
+      expect(body.data).toHaveLength(2);
+      expect(body.data[0]).toMatchObject({
+        outcome: 'APPOINTMENT_BOOKED',
+        channel: 'IN_PERSON',
+        follow_up_on: tomorrow(),
+      });
+      expect(body.data[1]).toMatchObject({ note: 'Kommt am 8.1.' });
+      expect(await listRow()).toMatchObject({ follow_up_on: tomorrow() });
+      expect(await customerContacts(oldKeeperId)).toHaveLength(2);
+    });
+
+    it('removes the follow-up with null', async () => {
+      await recordContact({ follow_up_on: null });
+
+      expect((await history()).open_follow_up_on).toBeNull();
+    });
+
+    it('shows nothing of the former keeper after a change of keeper', async () => {
+      await runWithTenantContext(tenantId, () =>
+        basePrisma.vehicle.update({
+          where: { id: vehicleId },
+          data: { customer_id: newKeeperId },
+        }),
+      );
+
+      expect(await history()).toEqual({ data: [], open_follow_up_on: null });
+      expect(await listRow()).toMatchObject({
+        last_contacted_at: null,
+        last_contact_note: null,
+      });
+      expect(await listRow('&contacted=yes')).toBeUndefined();
+      expect(await listRow('&contacted=no')).toBeDefined();
+      expect(await customerContacts(newKeeperId)).toEqual([]);
+      expect(await customerContacts(oldKeeperId)).toHaveLength(3);
+    });
+
+    it('answers 403 for TECH and 404 for another tenant', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/vehicles/${vehicleId}/pickerl-contacts`)
+        .set('Authorization', `Bearer ${techToken}`)
+        .expect(403);
+      await request(app.getHttpServer())
+        .get(`/api/vehicles/${vehicleId}/pickerl-contacts`)
+        .set('Authorization', `Bearer ${otherTenantToken}`)
+        .expect(404);
+    });
+  });
+
   describe('Grant phone consent in contact dialog (AUT-1814)', () => {
     const wording = {
       phone_consent_text_version: 'pickerl-phone-v1',
@@ -1304,13 +1426,51 @@ describe('Pickerl Due (e2e)', () => {
       expect(await listedPhoneConsent(grantVehicleId)).toBe(true);
     });
 
+    it('refuses a contact on every channel for a restricted customer and marks the list and CSV (AUT-3681)', async () => {
+      for (const channel of ['PHONE', 'EMAIL', 'SMS', 'IN_PERSON', 'POST']) {
+        const res = await request(app.getHttpServer())
+          .post(`/api/vehicles/${blockedVehicleId}/pickerl-contacts`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ channel, no_consent_reason: 'CUSTOMER_CALLED' })
+          .expect(400);
+        expect(res.body.code).toBe('PICKERL_CONTACT_BLOCKED');
+      }
+      expect(
+        await runWithTenantContext(tenantId, () =>
+          basePrisma.pickerlContactLog.count({
+            where: { tenant_id: tenantId, vehicle_id: blockedVehicleId },
+          }),
+        ),
+      ).toBe(0);
+
+      const list = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due?pageSize=50')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(
+        list.body.data.find((v: { id: string }) => v.id === blockedVehicleId)
+          .customer_hint,
+      ).toEqual({
+        block_level: 'NONE',
+        block_reason: null,
+        do_not_contact: true,
+      });
+
+      const csv = await request(app.getHttpServer())
+        .get('/api/vehicles/pickerl-due/export?search=W-BLOCKED-1')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+      expect(csv.text.split('\n')[1]).toMatch(/,DO_NOT_CONTACT$/);
+    });
+
     it('rejects the grant for a restricted customer and records no contact (AUT-1640)', async () => {
       const res = await request(app.getHttpServer())
         .post(`/api/vehicles/${blockedVehicleId}/pickerl-contacts`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ channel: 'PHONE', grant_phone_consent: true, ...wording })
         .expect(400);
-      expect(res.body.code).toBe('PICKERL_CONSENT_BLOCKED');
+      // The contact ban answers first (AUT-3681); neither consent nor contact is written.
+      expect(res.body.code).toBe('PICKERL_CONTACT_BLOCKED');
 
       const [consents, logs] = await runWithTenantContext(tenantId, () =>
         Promise.all([

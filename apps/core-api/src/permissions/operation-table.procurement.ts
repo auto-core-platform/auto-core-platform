@@ -576,6 +576,22 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'tenant',
   ),
+  // AUT-3712: purchasing keeps the supplier articles; accounting has no part search.
+  'VendorArticleController.create': op(
+    'purchase.order.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VendorArticleController.update': op(
+    'purchase.order.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VendorArticleController.remove': op(
+    'purchase.order.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'VendorController.getOpenOrders': op(
     'vendor.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

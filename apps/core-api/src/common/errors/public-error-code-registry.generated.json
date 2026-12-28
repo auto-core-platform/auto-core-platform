@@ -4785,8 +4785,10 @@
       "params": []
     },
     "OVERRUN_AMOUNT_MISMATCH": {
-      "public": false,
-      "params": []
+      "public": true,
+      "params": [
+        "expected_amount_gross"
+      ]
     },
     "OVERRUN_NOT_DETECTED": {
       "public": false,
@@ -4903,6 +4905,10 @@
       "params": []
     },
     "PICKERL_CONSENT_BLOCKED": {
+      "public": true,
+      "params": []
+    },
+    "PICKERL_CONTACT_BLOCKED": {
       "public": true,
       "params": []
     },
@@ -7157,6 +7163,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_ALREADY_DECOMMISSIONED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_ALREADY_EXISTS": {
       "public": true,
       "params": [
@@ -7242,6 +7252,22 @@
     },
     "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING": {
       "public": false,
+      "params": []
+    },
+    "VEHICLE_DELETE_HAS_DOCUMENTS": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DELETE_HAS_HISTORY": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DELETE_HAS_ORDERS": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DELETE_HAS_TYRES": {
+      "public": true,
       "params": []
     },
     "VEHICLE_DEPOSIT_CHANGED": {
@@ -7388,6 +7414,12 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_MOVE_DRAFT_HAS_TRADE_IN": {
+      "public": true,
+      "params": [
+        "saleNumber"
+      ]
+    },
     "VEHICLE_MOVE_LEGAL_ENTITY_MISMATCH": {
       "public": true,
       "params": []
@@ -7400,6 +7432,16 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_MOVE_OPEN_SALE_DRAFT": {
+      "public": true,
+      "params": [
+        "saleNumber"
+      ]
+    },
+    "VEHICLE_MOVE_PREP_OPEN": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_MOVE_SAME_SITE": {
       "public": true,
       "params": []
@@ -7409,6 +7451,14 @@
       "params": []
     },
     "VEHICLE_NOTICE_DISMISS_WITH_ORDER": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOTICE_FOLLOW_UP_MIXED_VEHICLES": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOTICE_FOLLOW_UP_NOT_FOUND": {
       "public": true,
       "params": []
     },
@@ -7433,6 +7483,10 @@
       "params": []
     },
     "VEHICLE_NOT_DEALER_STOCK": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_NOT_DECOMMISSIONED": {
       "public": true,
       "params": []
     },
@@ -7685,6 +7739,10 @@
       "params": []
     },
     "VEHICLE_PLATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_POWER_KW_OUT_OF_RANGE": {
       "public": true,
       "params": []
     },
@@ -8162,6 +8220,14 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_STOCK_FILTER_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_STOCK_LIFECYCLE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_STOCK_LOCATION_NOT_FOUND": {
       "public": true,
       "params": []
@@ -8195,6 +8261,22 @@
       "params": []
     },
     "VEHICLE_STOCK_VENDOR_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TEST_DRIVE_LICENCE_UNCHECKED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TEST_DRIVE_NOT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TEST_DRIVE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_TEST_DRIVE_PERIOD_INVALID": {
       "public": true,
       "params": []
     },
@@ -8246,6 +8328,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_TYPE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_VALIDATION_FAILED": {
       "public": true,
       "params": [],
@@ -8283,6 +8369,18 @@
         "existingVendorName"
       ]
     },
+    "VENDOR_ARTICLE_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_ARTICLE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_ARTICLE_PART_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_BANK_CONFIRMATION_REQUIRED": {
       "public": true,
       "params": []
@@ -8305,6 +8403,10 @@
         "changedBy",
         "fields"
       ]
+    },
+    "VENDOR_CONTACT_NAME_OR_ROLE_REQUIRED": {
+      "public": true,
+      "params": []
     },
     "VENDOR_COUNTRY_INVALID": {
       "public": true,
@@ -8553,13 +8655,15 @@
       "public": true,
       "params": [
         "orderNumber",
-        "assignee"
+        "assignee",
+        "orderId"
       ]
     },
     "WORKSHOP_BOARD_ASSIGNMENT_REMOVED": {
       "public": true,
       "params": [
-        "orderNumber"
+        "orderNumber",
+        "orderId"
       ]
     },
     "WORKSHOP_BOARD_BAY_INACTIVE": {
@@ -8572,31 +8676,56 @@
     },
     "WORKSHOP_BOARD_HANDOVER_CONFIRMATION_REQUIRED": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
     },
     "WORKSHOP_BOARD_MECHANIC_INACTIVE": {
+      "public": true,
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
+    },
+    "WORKSHOP_BOARD_MECHANIC_NOT_ABSENT": {
       "public": true,
       "params": []
     },
     "WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
     },
     "WORKSHOP_BOARD_MECHANIC_NOT_FOUND": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
     },
     "WORKSHOP_BOARD_MECHANIC_WRONG_ROLE": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
     },
     "WORKSHOP_BOARD_ORDER_NOT_ACTIVE": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
     },
     "WORKSHOP_BOARD_ORDER_NOT_FOUND": {
       "public": true,
-      "params": []
+      "params": [
+        "orderId",
+        "orderNumber"
+      ]
     },
     "WORKSHOP_BREAK_OUTSIDE_HOURS": {
       "public": true,
@@ -8958,6 +9087,10 @@
       "params": []
     },
     "WORKSHOP_PICK_DESTINATION_NOT_TOTE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PICK_ESTIMATE_DECLINED": {
       "public": true,
       "params": []
     },

@@ -27,11 +27,14 @@ import {
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
 import { BoardDoneSince } from './BoardDoneSince'
+import { BoardNoShowMenu } from './BoardNoShowMenu'
 import { useNowMinute } from '@/pages/workshop/useNowMinute'
 import { PickupPromise } from './PickupPromise'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
+import { BadgesWithConcern, WarrantyMark } from './WorkshopOrderSummary'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { EstimateStateBadge } from './EstimateStateBadge'
+import { OrderPriorityBadge } from './OrderPriorityBadge'
 import { PartsBorderText, PartsStatusBadge } from './PartsStatusBadge'
 import { WaitingReasonLine } from './WaitingReasonLine'
 import type {
@@ -71,8 +74,10 @@ const partsStatusBorder: Record<PartsStatus, string> = {
   NO_PARTS: 'border-l-border',
 }
 
-function getCustomerName(order: BoardOrder, dealerStockLabel: string): string {
-  return order.customer ? formatCustomerName(order.customer) : dealerStockLabel
+/** AUT-3741: a preparation of an own car has no customer; the line says what it is. */
+function getCustomerName(order: BoardOrder, dealerStockLabel: string, stockPrepLabel: string): string {
+  if (order.customer) return formatCustomerName(order.customer)
+  return order.purpose === 'STOCK_PREP' ? stockPrepLabel : dealerStockLabel
 }
 
 // The mouse and touch sensors start a drag from any element inside the card, so the Assign
@@ -154,7 +159,7 @@ function OrderCustomerVehicle({ order }: { order: BoardOrder }) {
   return (
     <>
       <p className="text-sm font-semibold text-foreground pr-12 leading-snug break-words">
-        {getCustomerName(order, t('orderCard.dealerStock'))}
+        {getCustomerName(order, t('orderCard.dealerStock'), t('orderCard.stockPrepMark'))}
       </p>
       <p className="text-xs text-muted-foreground break-words mt-0.5">
         {joinLabelParts([formatVehicleLabel(order.vehicle), order.vehicle.plate])}
@@ -186,18 +191,25 @@ function useDelayLabel(delay: BoardScheduleDelay | null): string | null {
   const { t } = useTranslation('workshop')
   if (!delay) return null
   if (delay.kind === 'startMissed') return t('orderCard.scheduleStartMissed')
+  if (delay.kind === 'noShow') return t('orderCard.noShow')
   const { unit, count } = splitOverdueDuration(delay.minutes)
   if (unit === 'days') return t('orderCard.scheduleOverdueDays', { count })
   if (unit === 'hours') return t('orderCard.scheduleOverdueHours', { count })
   return t('orderCard.scheduleOverdueMinutes', { count })
 }
 
-function ScheduleDelayBadge({ delay }: { delay: BoardScheduleDelay }) {
+const DELAY_STATUS = { overdue: 'OVERDUE', startMissed: 'START_MISSED', noShow: 'NO_SHOW' } as const
+
+/** The delay mark of a card; a no-show carries its menu with it. */
+function ScheduleDelayBadge({ delay, order }: { delay: BoardScheduleDelay; order: BoardOrder }) {
   const label = useDelayLabel(delay)
   return (
-    <span data-testid="order-schedule-delay">
-      <StatusBadge status={delay.kind === 'overdue' ? 'OVERDUE' : 'START_MISSED'} label={label ?? undefined} />
-    </span>
+    <>
+      <span data-testid="order-schedule-delay">
+        <StatusBadge status={DELAY_STATUS[delay.kind]} label={label ?? undefined} />
+      </span>
+      {delay.kind === 'noShow' ? <BoardNoShowMenu orderId={order.id} orderNumber={order.orderNumber} /> : null}
+    </>
   )
 }
 
@@ -221,7 +233,7 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
           {windowLabel}
         </span>
       ) : null}
-      {delay ? <ScheduleDelayBadge delay={delay} /> : null}
+      {delay ? <ScheduleDelayBadge delay={delay} order={order} /> : null}
       {doneAt ? <BoardDoneSince completedAt={doneAt} nowMs={nowMs} className="text-xs text-foreground" /> : null}
     </div>
   )
@@ -262,6 +274,15 @@ function OtherAssignmentHint({
     <p data-testid={`order-card-other-assignment-${order.id}`} className="text-xs text-muted-foreground break-words mt-1">
       {kind === 'mechanic' ? t('orderCard.otherMechanic', { name }) : t('orderCard.otherBay', { name })}
     </p>
+  )
+}
+
+function AssignTargetText({ target }: { target: BoardAssignmentTarget }) {
+  return (
+    <span className="flex flex-col">
+      {target.label}
+      {target.detail && <span className="text-xs text-muted-foreground">{target.detail}</span>}
+    </span>
   )
 }
 
@@ -329,7 +350,7 @@ function QuickAssignMenu({
                       if (!isCurrentAssignment(target, currentIds)) onQuickAssign?.(target)
                     }}
                   >
-                    {target.label}
+                    <AssignTargetText target={target} />
                   </DropdownMenuCheckboxItem>
                 ))}
               </div>
@@ -356,6 +377,11 @@ function CarWithCustomerBadge({ show }: { show: boolean }) {
   return show ? <Badge variant="outline">{t('carAway.markShort')}</Badge> : null
 }
 
+function MechanicOverlapBadge({ show }: { show: boolean }) {
+  const { t } = useTranslation('workshop')
+  return show ? <Badge variant="outline" className="border-warning">{t('board.overlapBadge')}</Badge> : null
+}
+
 function OrderBadgesRow({
   order,
   targets = [],
@@ -371,15 +397,20 @@ function OrderBadgesRow({
   onQuickAssign?: (target: BoardAssignmentTarget) => void
   onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
 }) {
+  const assignTargets = readOnly ? [] : targets
   return (
     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-      <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
-      <PartsStatusBadge order={order} />
-      <EstimateStateBadge state={order.estimateState} orderId={order.id} />
-      <CarWithCustomerBadge show={order.carWithCustomer === true} />
+      <BadgesWithConcern order={order} besideButton={assignTargets.length > 0}>
+        <OrderPriorityBadge priority={order.priority} />
+        <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
+        <PartsStatusBadge order={order} />
+        <EstimateStateBadge state={order.estimateState} orderId={order.id} />
+        <CarWithCustomerBadge show={order.carWithCustomer === true} />
+        <MechanicOverlapBadge show={order.mechanicOverlap === true} />
+      </BadgesWithConcern>
       <QuickAssignMenu
         orderNumber={order.orderNumber}
-        targets={readOnly ? [] : targets}
+        targets={assignTargets}
         isMoving={isMoving}
         currentIds={order}
         onQuickAssign={onQuickAssign}
@@ -431,7 +462,7 @@ export function WorkshopOrderCardContent({
       />
 
       {/* Order number */}
-      <p className="text-xs font-mono mb-1">
+      <p className="flex flex-wrap items-center gap-x-1 pr-10 text-xs font-mono mb-1">
         <Link
           to={`/workshop/orders/${order.id}`}
           draggable={false}
@@ -441,6 +472,7 @@ export function WorkshopOrderCardContent({
         >
           {order.orderNumber}
         </Link>
+        <WarrantyMark order={order} />
       </p>
 
       <OrderCustomerVehicle order={order} />

@@ -51,6 +51,13 @@
       "serverConfirmedReason": "The server renders and archives the contract version; there is nothing to show before it is stored."
     },
     {
+      "operationId": "vehicleStock.moveSite",
+      "owningHook": "useMoveVehicleSite",
+      "sourceFile": "api/vehicle-stock-move.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks draft sales and preparation under a lock and may refuse the move."
+    },
+    {
       "operationId": "vehiclePayable.recordPayment",
       "owningHook": "useRecordVehiclePayment",
       "sourceFile": "api/vehicle-payables.ts",
@@ -513,6 +520,13 @@
       "serverConfirmedReason": "Deletion is guarded by the purchase-order state. The server decides."
     },
     {
+      "operationId": "vendor.article.manage",
+      "owningHook": "useVendorArticleMutations",
+      "sourceFile": "api/vendor-articles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server rejects a supplier number the part already has, adopts a link remembered from a receipt and stamps the price date."
+    },
+    {
       "operationId": "vendor.create",
       "owningHook": "useCreateVendor",
       "sourceFile": "api/vendors.ts",
@@ -677,6 +691,27 @@
       "serverConfirmedReason": "Ending a party changes the main contact and period records; the server validates and computes the result."
     },
     {
+      "operationId": "vehicle.decommission",
+      "owningHook": "useDecommissionVehicle",
+      "sourceFile": "api/vehicle-lifecycle.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Retiring takes the vehicle out of lists and due dates; the server checks role, dealer stock and that it is still active."
+    },
+    {
+      "operationId": "vehicle.reactivate",
+      "owningHook": "useReactivateVehicle",
+      "sourceFile": "api/vehicle-lifecycle.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reactivating puts the vehicle back into lists and due dates; the server checks that it is retired."
+    },
+    {
+      "operationId": "vehicle.delete",
+      "owningHook": "useDeleteVehicle",
+      "sourceFile": "api/vehicle-lifecycle.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deleting is irreversible; only the server knows whether documents, orders or tyres hang on the vehicle."
+    },
+    {
       "operationId": "vehicle.notice.write",
       "owningHook": "useNoticeMutation",
       "classification": "server-confirmed",
@@ -740,6 +775,13 @@
       "serverConfirmedReason": "Blocking a customer for calls writes revoked phone entries with time and member plus audit entries on the server; the list rows change only after the server confirmed."
     },
     {
+      "operationId": "follow-up.recordCallReason",
+      "owningHook": "useRecordCallReason",
+      "sourceFile": "api/follow-up.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The number of a customer without phone consent becomes clickable only after the server stored the call reason as an audit entry."
+    },
+    {
       "operationId": "vehicle.pickerl.hide",
       "owningHook": "useHidePickerlVehicle",
       "classification": "server-confirmed",
@@ -762,6 +804,13 @@
       "owningHook": "useCreateVehiclePurchase",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Purchase creation assigns the purchase number and cost basis and checks the fiscal lock date."
+    },
+    {
+      "operationId": "vehicle-stock.test-drive.create",
+      "owningHook": "useCreateVehicleTestDrive",
+      "sourceFile": "api/vehicle-test-drives.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks licence, period and availability and writes the record of who drove; the protocol only exists once it is stored."
     },
     {
       "operationId": "vehicle-stock.cost.create",

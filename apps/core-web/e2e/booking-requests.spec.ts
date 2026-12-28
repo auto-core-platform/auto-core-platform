@@ -24,6 +24,7 @@ type MockRequest = {
   holdExpiresAt: string
   customerStatus?: MockMatch['customerStatus']
   vehicleStatus?: MockMatch['vehicleStatus']
+  plateHolderName?: string | null
   openOrder?: { id: string; orderNumber: string; scheduledStartAt: string | null; separateAllowed: boolean } | null
 }
 
@@ -52,7 +53,7 @@ type MockMatch = {
   customer: MockCustomer | null
   candidates: MockCustomer[]
   vehicleStatus: 'KNOWN' | 'OTHER_OWNER' | 'NEW'
-  vehicle: { id: string; plate: string | null; label: string | null; customerId: string | null } | null
+  vehicle: { id: string; plate: string | null; label: string | null; customerId: string | null; ownerName: string | null } | null
 }
 type MockCustomer = { id: string; firstName: string; lastName: string; email: string | null; phone: string | null; blockLevel: string }
 
@@ -62,7 +63,7 @@ const EXACT_MATCH: MockMatch = {
   customer: ERIKA,
   candidates: [],
   vehicleStatus: 'KNOWN',
-  vehicle: { id: 'veh-1', plate: 'W 123 AB', label: 'VW Golf', customerId: 'cust-1' },
+  vehicle: { id: 'veh-1', plate: 'W 123 AB', label: 'VW Golf', customerId: 'cust-1', ownerName: 'Erika Muster' },
 }
 const NEW_MATCH: MockMatch = { customerStatus: 'NEW', customer: null, candidates: [], vehicleStatus: 'NEW', vehicle: null }
 const CANDIDATE_MATCH: MockMatch = {
@@ -73,7 +74,7 @@ const CANDIDATE_MATCH: MockMatch = {
     { id: 'cust-3', firstName: 'Susi', lastName: 'Sorglos', email: null, phone: '+43 676 9876543', blockLevel: 'ALL' },
   ],
   vehicleStatus: 'OTHER_OWNER',
-  vehicle: { id: 'veh-2', plate: 'W 123 AB', label: 'VW Golf', customerId: 'cust-9' },
+  vehicle: { id: 'veh-2', plate: 'W 123 AB', label: 'VW Golf', customerId: 'cust-9', ownerName: 'Max Mustermann' },
 }
 
 const SIZES = [
@@ -111,6 +112,7 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
       customerStatus: (options.match ?? EXACT_MATCH).customerStatus,
       vehicleStatus: (options.match ?? EXACT_MATCH).vehicleStatus,
       openOrder: null,
+      plateHolderName: options.match?.vehicleStatus === 'OTHER_OWNER' ? options.match.vehicle?.ownerName : null,
       ...item,
     }))
   let items = withStatus(options.items ?? [REQUEST])
@@ -471,12 +473,15 @@ test.describe('Booking requests (AUT-1153)', () => {
       const card = page.getByTestId('booking-request-card')
       await expect(card.getByTestId('booking-request-match-badges')).toContainText(de.match.customer.CANDIDATES)
       await expect(card.getByTestId('booking-request-match-badges')).toContainText(de.match.vehicle.OTHER_OWNER)
+      const holder = de.plateHolder.replace('{{plate}}', 'W 123 AB').replace('{{owner}}', 'Max Mustermann')
+      await expect(card).toContainText(holder)
       await card.getByRole('button', { name: de.accept }).click()
       const dialog = page.getByRole('dialog')
       const picker = dialog.getByTestId('booking-request-candidates')
       await expect(picker).toContainText('Susi Sorglos')
       await expect(picker).toContainText(de.candidateBlocked)
       await expect(dialog.getByTestId('booking-request-vehicle')).toContainText(de.ownerOther)
+      await expect(dialog.getByTestId('booking-request-vehicle')).toContainText(holder)
       const confirm = dialog.getByRole('button', { name: de.acceptConfirm })
       await expect(confirm).toBeDisabled()
       await expectNoOverflow(page)
@@ -494,6 +499,30 @@ test.describe('Booking requests (AUT-1153)', () => {
     }
     expect(consoleErrors).toEqual([])
     expect(failedBookingCalls).toEqual([])
+  })
+
+  test('AUT-3779: WHEN another person books with a known e-mail THEN the dialog names the difference and accepts a new customer', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, { items: [{ ...REQUEST, customerName: 'Petra Muster' }] })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+    await page.setViewportSize(SIZES[1])
+    await page.goto('/workshop/booking-requests')
+    await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
+    const dialog = page.getByRole('dialog')
+    const picker = dialog.getByTestId('booking-request-candidates')
+    await expect(picker).toContainText(de.nameDiffers.replace('{{name}}', 'Petra Muster'))
+    await expect(dialog.getByRole('radio', { checked: true })).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: de.acceptConfirm })).toBeDisabled()
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'booking-requests-name-differs-de-375')
+
+    await picker.getByRole('radio', { name: de.createNew }).check()
+    await dialog.getByTestId('booking-request-vehicle').getByRole('radio', { name: /W 123 AB/ }).check()
+    await dialog.getByRole('button', { name: de.acceptConfirm }).click()
+    await expect(page.getByText(de.empty)).toBeVisible()
+    expect(decisions[0]?.body).toEqual({ createCustomer: true, vehicleId: 'veh-1' })
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
   })
 
   test('WHEN a single-word name is accepted as new company THEN the checkbox is offered and accept sends newCustomerCompany', async ({ page }, testInfo) => {
@@ -516,8 +545,26 @@ test.describe('Booking requests (AUT-1153)', () => {
       await attach(page, testInfo, `booking-requests-new-company-de-${width}`)
       await dialog.getByRole('button', { name: de.acceptConfirm }).click()
       await expect(page.getByText(de.empty)).toBeVisible()
-      expect(decisions[0]?.body).toEqual({ createCustomer: true, newCustomerCompany: true })
+      expect(decisions[0]?.body).toEqual({ newCustomerCompany: true })
     }
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
+  test('WHEN a company name with a legal form is accepted THEN the company checkbox is preticked and accept sends newCustomerCompany', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, { match: NEW_MATCH, items: [{ ...REQUEST, customerName: 'Elektro Huber GmbH' }] })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/workshop/booking-requests')
+    await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('checkbox', { name: de.newCustomerCompany })).toBeChecked()
+    await attach(page, testInfo, 'booking-requests-company-preticked-de-375')
+    await dialog.getByRole('button', { name: de.acceptConfirm }).click()
+    await expect(page.getByText(de.empty)).toBeVisible()
+    expect(decisions[0]?.body).toEqual({ newCustomerCompany: true })
     expect(consoleErrors).toEqual([])
     expect(failedResponses).toEqual([])
   })

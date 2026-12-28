@@ -758,11 +758,11 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.voiceNoteRateLimit.deleteMany(),
   },
   { table: 'vehicle_parties', clean: (p) => p.vehicleParty.deleteMany() },
-  { table: 'vehicle_notices', clean: (p) => p.vehicleNotice.deleteMany() },
   {
     table: 'follow_up_entries',
     clean: (p) => p.followUpEntry.deleteMany(),
   },
+  { table: 'vehicle_notices', clean: (p) => p.vehicleNotice.deleteMany() },
   {
     table: 'vehicle_mileage_entries',
     clean: (p) => p.vehicleMileageEntry.deleteMany(),
@@ -814,6 +814,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'vehicle_trade_in_revaluations',
     clean: (p) => p.vehicleTradeInRevaluation.deleteMany(),
+  },
+  {
+    table: 'vehicle_test_drives',
+    clean: (p) => p.vehicleTestDrive.deleteMany(),
   },
   {
     table: 'vehicle_sale_financings',

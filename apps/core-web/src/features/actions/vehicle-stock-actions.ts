@@ -6,6 +6,8 @@ import {
   BadgeEuro,
   Ban,
   BarChart3,
+  Car,
+  Printer,
   CheckCircle2,
   Download,
   Megaphone,
@@ -13,6 +15,7 @@ import {
   Plus,
   Trash2,
   Undo2,
+  Warehouse,
   Wrench,
   KeyRound,
   PencilLine,
@@ -25,6 +28,8 @@ import { canOpenVehicleStock } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export const STOCK_PREP_PARAM = 'prep'
+export const TEST_DRIVE_PARAM = 'testDrive'
+export const MOVE_SITE_PARAM = 'move'
 
 export type VehicleStockListActionContext = {
   navigate: NavigateFunction
@@ -41,6 +46,8 @@ export type VehicleStockDetailRecord = Pick<
   inventory_role?: VehicleStockDetail['inventory_role']
   /** The running stock-prep order, when there is one: the action then opens it instead of starting another. */
   openPrepOrderId?: string | null
+  /** The user can work at another site, so the car can be moved there. */
+  hasOtherSite?: boolean
   /** A car with an open sale draft: "sell" opens that draft (AUT-3581). */
   sales?: ReadonlyArray<{ id?: string; status: string }>
   /** Set on a sold car: stock actions no longer apply (AUT-3598). */
@@ -102,6 +109,11 @@ export function isVehicleStockSellable(
   vehicle: Pick<VehicleStockDetailRecord, 'stock_status'>,
 ): boolean {
   return vehicle.stock_status === 'IN_STOCK' || vehicle.stock_status === 'RESERVED'
+}
+
+/** A car that stands on a lot: received and not sold. */
+function isVehicleParked(vehicle: Pick<VehicleStockDetailRecord, 'stock_status'>): boolean {
+  return vehicle.stock_status !== null && ['IN_STOCK', 'RESERVED', 'IN_PREP'].includes(vehicle.stock_status)
 }
 
 /** The car's newest open sale draft; the API lists sales newest first. */
@@ -293,7 +305,50 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     },
   }
 
-  return { back, listing, stockPrep, sell }
+  /** Opens the dialog on the vehicle page (`?testDrive=1`), from the page button and from Cmd+K. */
+  const testDrive: EntityActionDefinition<VehicleStockDetailRecord, VehicleStockDetailActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockTestDrive,
+    kind: 'run',
+    label: t('testDrive.action'),
+    searchKeywords: 'probefahrt test drive probe',
+    icon: Car,
+    isAllowed: (access) => canOpenVehicleStock(access) && can(access, 'vehicle_sale.create'),
+    isEnabled: isVehicleStockSellable,
+    whenUnavailable: 'disable',
+    unavailableReason: () => t('stockDetail.unavailableReason'),
+    run: (record, { navigate }) => {
+      navigate(`${APP_ROUTE_PATHS.vehicleStockDetail.replace(':vehicleId', record.id)}?${TEST_DRIVE_PARAM}=1`)
+    },
+  }
+
+  const moveSite: EntityActionDefinition<VehicleStockDetailRecord, VehicleStockDetailActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockMoveSite,
+    kind: 'dialog',
+    label: t('moveSite.action'),
+    searchKeywords: 'filiale stellplatz umziehen transfer move site',
+    icon: Warehouse,
+    isAllowed: (access) => can(access, 'vehicle_stock.move_site'),
+    isEnabled: (record) => Boolean(record.hasOtherSite) && isVehicleParked(record),
+    run: (record, { navigate }) => {
+      navigate(`${APP_ROUTE_PATHS.vehicleStockDetail.replace(':vehicleId', record.id)}?${MOVE_SITE_PARAM}=1`)
+    },
+  }
+
+  return { back, listing, stockPrep, testDrive, sell, moveSite }
+}
+
+export function createTestDrivePrintAction(
+  t: TFunction<'vehicleStock'>,
+): EntityActionDefinition<object, Record<string, never>> {
+  return {
+    id: ENTITY_ACTION_IDS.vehicleStockTestDrivePrint,
+    kind: 'run',
+    label: t('testDrive.print.print'),
+    icon: Printer,
+    isAllowed: (access) => can(access, 'vehicle_sale.read'),
+    isEnabled: () => true,
+    run: () => window.print(),
+  }
 }
 
 export type VehicleStockReservationActionContext = {

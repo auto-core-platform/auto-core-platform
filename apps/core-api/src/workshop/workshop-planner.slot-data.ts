@@ -91,7 +91,7 @@ export async function loadSiteSlotData(
         ...plannerBayFilter(bayId, bayKind),
       },
       orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
-      select: { id: true, sort_order: true },
+      select: { id: true, kind: true, sort_order: true },
     }),
     deps.settings.getSettingsForSite(tenantId, siteId),
     deps.prisma.workshopHoliday.findMany({

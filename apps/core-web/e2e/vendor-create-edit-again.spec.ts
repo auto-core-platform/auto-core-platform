@@ -66,7 +66,8 @@ for (const width of [375, 1280]) {
       const field = dialog.getByLabel(deFinance.vendors.dialog.accountNumber)
       await expect(field).toHaveValue('K-88')
       await expect(field).toHaveAttribute('aria-invalid', 'true')
-      await expect(dialog.getByLabel(deFinance.columns.name)).toBeFocused()
+      // The refused field gets the focus, so it is on screen in the longer dialog (AUT-3710).
+      await expect(field).toBeFocused()
       await expect(dialog.locator('#accountNumber-error')).toBeVisible()
       await testInfo.attach(`vendor-create-edit-again-account-number-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(posts).toHaveLength(1)

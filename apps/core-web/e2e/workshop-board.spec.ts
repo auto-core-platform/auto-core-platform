@@ -573,7 +573,7 @@ test.describe('Blueprint: Workshop Board', () => {
 
         await expect(page.getByText('WO-2026-0001', { exact: true })).toBeVisible()
         await expect(page.getByText('WO-2026-0001-LATER')).toHaveCount(0)
-        await expect(page.getByRole('button', { name: DE_WORKSHOP.board.day.today })).toBeDisabled()
+        await expect(page.getByRole('button', { name: DE_WORKSHOP.board.day.today, exact: true })).toBeDisabled()
         expect(requestedDates[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/)
         if (width === 375) {
           await expectNoPageScroll(page)
@@ -626,6 +626,30 @@ test.describe('Blueprint: Workshop Board', () => {
       })
     })
 
+  })
+
+  test('AUT-3740: WHEN an order is urgent THEN its card says Dringend and leads the mechanic column', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await setupBoardRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
+    const planned = { ...mockOrder, id: 'ws-planned', orderNumber: 'WO-2026-0010', scheduledStartAt: new Date().toISOString() }
+    const urgent = { ...mockOrder, id: 'ws-urgent', orderNumber: 'WO-2026-0011', priority: 'URGENT' }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+      route.fulfill({ json: { data: [planned, urgent], completed: [] } }),
+    )
+    await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+
+    const column = page.getByTestId(`board-column-${MECHANIC_ID}`)
+    const cards = column.locator('[data-testid^="workshop-order-card-"]')
+    await expect(cards).toHaveCount(2)
+    await expect(cards.first()).toHaveAttribute('data-testid', 'workshop-order-card-ws-urgent')
+    await expect(cards.first().getByText(deWorkshop.orderPriorityBadge.URGENT, { exact: true })).toBeVisible()
+
+    await cards.first().scrollIntoViewIfNeeded()
+    await testInfo.attach('board-urgent-first-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors, 'no console or network errors').toEqual([])
   })
 
   test('Empty state "Go to Settings" routes to Settings employees tab', async ({ page }) => {
@@ -1270,7 +1294,7 @@ test.describe('Blueprint: Workshop Board', () => {
         scheduled('o-tomorrow', 'WO-2026-0001', 'SCHEDULED', '2026-12-08T07:00:00.000Z', null),
         scheduled('o-missed', 'WO-2026-0004', 'INTAKE', '2026-12-07T08:00:00.000Z', '2026-12-07T11:30:00.000Z'),
         scheduled('o-overdue', 'WO-2026-0003', 'INTAKE', '2026-12-07T07:00:00.000Z', '2026-12-07T09:00:00.000Z'),
-        // AUT-2408: a planned (not yet accepted) appointment never shows "Start verpasst".
+        // AUT-3766: a planned (not accepted) appointment 60 minutes past its start is a no-show, not overdue.
         scheduled('o-planned', 'WO-2026-0005', 'SCHEDULED', '2026-12-07T08:30:00.000Z', '2026-12-07T11:30:00.000Z'),
       ])
 
@@ -1280,7 +1304,9 @@ test.describe('Blueprint: Workshop Board', () => {
       await expect(page.getByTestId('workshop-order-card-o-missed').getByTestId('order-schedule-delay')).toHaveText(
         'Start verpasst',
       )
-      await expect(page.getByTestId('workshop-order-card-o-planned').getByTestId('order-schedule-delay')).toHaveCount(0)
+      await expect(page.getByTestId('workshop-order-card-o-planned').getByTestId('order-schedule-delay')).toHaveText(
+        'Nicht erschienen',
+      )
       const tomorrow = page.getByTestId('workshop-order-card-o-tomorrow')
       await expect(tomorrow.getByTestId('order-schedule-window')).toHaveText('08.12. 08:00')
       await expect(tomorrow.getByTestId('order-schedule-delay')).toHaveCount(0)
@@ -1299,6 +1325,8 @@ test.describe('Blueprint: Workshop Board', () => {
         'workshop-order-card-o-none',
       ])
       expect(errors, 'no console or network errors').toEqual([])
+      // The no-show is the third card: below the fold without scrolling.
+      await page.getByTestId('workshop-order-card-o-planned').scrollIntoViewIfNeeded()
       await testInfo.attach('board-schedule-delay-de-desktop', {
         body: await page.screenshot(),
         contentType: 'image/png',

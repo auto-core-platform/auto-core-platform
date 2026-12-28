@@ -25,9 +25,14 @@ import type {
 } from './dto/vehicle-notice.dto.js';
 import {
   openNoticeScope,
+  openNoticeContactFilter,
   openNoticeStateFilter,
   summarizeOpenNoticeActions,
 } from './vehicle-notice-open.query.js';
+import {
+  followUpEntrySelect,
+  toFollowUpEntryResponse,
+} from '../follow-up/follow-up.mapper.js';
 import { openNoticeVehicleFilter } from './vehicle-notice-search.js';
 import { writeNoticeAudit } from './vehicle-notice-audit.js';
 import {
@@ -133,6 +138,7 @@ export class VehicleNoticeService {
       type: type
         ? VehicleNoticeType[type]
         : { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
+      vehicle: { decommissioned_at: null },
     };
   }
 
@@ -207,17 +213,24 @@ export class VehicleNoticeService {
         : undefined,
       search: query.search,
       ownership: query.ownership,
+      activeOnly: query.state !== 'DONE' && query.state !== 'DISMISSED',
     });
     const scope = openNoticeScope(tenantId, query, vehicleFilter);
     const where: Prisma.VehicleNoticeWhereInput = {
       ...scope,
       ...openNoticeStateFilter(query.state),
+      ...openNoticeContactFilter(query.contact, tenantId, new Date()),
     };
     const [rows, total, summary] = await Promise.all([
       this.prisma.vehicleNotice.findMany({
         where,
         include: {
           ...NOTICE_ORDER_SELECT,
+          follow_up_entries: {
+            where: { tenant_id: tenantId, is_current: true },
+            select: followUpEntrySelect,
+            take: 1,
+          },
           vehicle: {
             select: {
               id: true,
@@ -256,6 +269,8 @@ export class VehicleNoticeService {
         ...toNoticeResponse(row),
         vehicle: row.vehicle,
         open_order: openOrders.get(row.vehicle.id) ?? null,
+        follow_up:
+          row.follow_up_entries.map(toFollowUpEntryResponse)[0] ?? null,
       })),
       total,
       page,

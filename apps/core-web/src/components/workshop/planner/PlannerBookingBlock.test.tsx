@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlannerBooking } from '@/api/workshop'
 import { plannerBooking } from '@/test/planner-booking.fixture'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
@@ -158,6 +158,10 @@ describe('PlannerBookingBlock peek (AUT-2082)', () => {
 })
 
 describe('PlannerBookingBlock week status (AUT-2086)', () => {
+  // Before the fixture's appointment: a planned order whose start has passed reads as a no-show.
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-08-20T08:00:00.000Z') }))
+  afterEach(() => vi.useRealTimers())
+
   it.each([
     ['SCHEDULED', 'Ge'],
     ['INTAKE', 'An'],
@@ -205,5 +209,30 @@ describe('PlannerBookingBlock bring time (AUT-4622)', () => {
     expect(screen.getByTestId('planner-bring-0043')).toHaveTextContent(/^Schlüssel 20\.08\.2026/)
     renderBlock(plannerBooking('0044', '11:00', '12:00'))
     expect(screen.queryByTestId('planner-bring-0044')).not.toBeInTheDocument()
+  })
+})
+
+describe('PlannerBookingBlock no-show (AUT-3766)', () => {
+  const planned = plannerBooking('0094', '08:00', '09:00', { status: 'SCHEDULED' })
+  const at = (minutes: number) => new Date(Date.parse(planned.scheduledStartAt) + minutes * 60_000)
+  afterEach(() => vi.useRealTimers())
+
+  it.each([
+    [29, 'Ge'],
+    [30, 'Ni'],
+  ])('shows "%s" minutes after the start as "%s" on week cards', (minutes, letters) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: at(minutes) })
+    renderBlock(planned, { date: '2026-08-21', timezone: 'Europe/Vienna' })
+
+    expect(screen.getByTestId('planner-status-abbr')).toHaveTextContent(letters)
+  })
+
+  it('names the no-show on the day card and in the peek', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: at(60) })
+    renderBlock(planned)
+
+    expect(screen.getByText(/^(No-show|Nicht erschienen)$/)).toBeVisible()
+    fireEvent.click(screen.getByText(planned.orderNumber))
+    expect(within(screen.getByTestId('planner-peek-0094')).getByText(/^(No-show|Nicht erschienen)$/)).toBeVisible()
   })
 })

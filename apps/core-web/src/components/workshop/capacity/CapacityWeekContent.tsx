@@ -4,12 +4,11 @@ import type { WorkshopCapacityWeek } from '@/api/workshop'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
 import { CapacityReadOnlyContext } from '@/features/workshop/capacity/capacity-read-only'
+import type { CapacityView } from '@/features/workshop/capacity/capacity-view-params'
 import { CapacityMechanicGrid } from './CapacityMechanicGrid'
 import { CapacityOpenOrders } from './CapacityOpenOrders'
 import { CapacityWeekView } from './CapacityWeekView'
 import { FreeSlotSearch } from './FreeSlotSearch'
-
-export type CapacityView = 'bay' | 'mechanic'
 
 type CapacityWeekContentProps = {
   week: WorkshopCapacityWeek

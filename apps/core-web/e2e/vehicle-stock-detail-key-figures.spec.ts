@@ -151,6 +151,35 @@ for (const viewport of [{ width: 375, height: 844 }, { width: 1280, height: 800 
   })
 }
 
+test.describe('Stock detail site change (AUT-3590)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN "Standort wechseln" is opened on a phone THEN site and parking lot can be chosen without page scroll', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockApi(page, { listing: 'price' })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      json(route, [
+        { id: 'site-wien', code: 'WIEN', name: 'Wien', legalEntityId: 'le-1' },
+        { id: 'site-graz', code: 'GRAZ', name: 'Graz', legalEntityId: 'le-1' },
+      ]),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/move-targets`), (route) =>
+      json(route, { sites: [{ id: 'site-graz', name: 'Graz', lots: [{ id: 'lot-graz', name: 'Hof Graz' }] }] }),
+    )
+    await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
+
+    await page.getByRole('button', { name: deVehicleStock.moveSite.action }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox', { name: deVehicleStock.moveSite.site }).selectOption('site-graz')
+    await dialog.getByRole('combobox', { name: deVehicleStock.moveSite.lot }).selectOption('lot-graz')
+
+    await expect(dialog.getByRole('button', { name: deVehicleStock.moveSite.submit })).toBeEnabled()
+    await expectNoPageScroll(page)
+    await shot(page, testInfo, 'stock-move-site-dialog-de-375')
+    expect(errors).toEqual([])
+  })
+})
+
 test.describe('Pickerl from purchase to sale (AUT-3604)', () => {
   test.use({ viewport: { width: 375, height: 844 } })
 
@@ -218,6 +247,65 @@ test.describe('Stock detail of a sold car (AUT-3598)', () => {
     await expect(page.getByRole('button', { name: deVehicleStock.listing.title })).toHaveCount(0)
     await expectNoPageScroll(page)
     await shot(page, testInfo, 'stock-detail-sold-de-375')
+    expect(errors).toEqual([])
+  })
+})
+
+test.describe('Test drive from the stock detail (AUT-3595)', () => {
+  test.use({ viewport: { width: 375, height: 844 } })
+
+  test('WHEN a test drive is recorded THEN the protocol opens and the same car can then be sold', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockApi(page, { listing: 'price' })
+    const drive = {
+      id: 'td-1', vehicleId: VEHICLE_ID, startsAt: RECEIVED, endsAt: RECEIVED, plate: 'W-12345X', mileageOut: 42000,
+      knownDamages: null, driverName: 'Max Mustermann', driverCompanyName: null, driverAddress: 'Gasse 1, 1010 Wien',
+      driverPhone: null, licenceChecked: true, licenceCheckedName: 'Anna Huber',
+    }
+    let posted: Record<string, unknown> | undefined
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-stock/${VEHICLE_ID}/test-drives`), (route) => {
+      if (route.request().method() !== 'POST') return json(route, { data: [] })
+      posted = route.request().postDataJSON() as Record<string, unknown>
+      return json(route, drive, 201)
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/test-drives/td-1'), (route) =>
+      json(route, {
+        ...drive, make: 'Volvo', model: 'V60', vin: 'YV1ZZZ',
+        operator: { name: 'Demo Autohaus GmbH', addressStreet: 'Ring 1', addressZip: '1010', addressCity: 'Wien', phone: null, email: null },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      json(route, {
+        data: [{ id: 'cust-max', type: 'PRIVATE', first_name: 'Max', last_name: 'Mustermann', email: null }],
+        meta: { total: 1, page: 1, pageSize: 10, pageCount: 1 },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-sales'), (route) =>
+      json(route, { data: [], meta: { total: 0, page: 1, pageSize: 20, pageCount: 0 } }),
+    )
+    await page.goto(`/vehicle-stock/${VEHICLE_ID}`)
+
+    // Five clicks: action, customer field, customer, licence, save.
+    await page.getByRole('button', { name: deVehicleStock.testDrive.action, exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: deVehicleStock.testDrive.title })
+    await dialog.getByRole('combobox', { name: deVehicleStock.testDrive.customer }).click()
+    await page.getByRole('option', { name: /Max Mustermann/ }).click()
+    await dialog.getByRole('checkbox', { name: deVehicleStock.testDrive.licence }).click()
+    await shot(page, testInfo, 'test-drive-dialog-de-375')
+    await dialog.getByRole('button', { name: deVehicleStock.testDrive.save }).click()
+
+    await expect(page).toHaveURL(/\/vehicle-stock\/test-drives\/td-1\/print$/)
+    await expect(page.getByRole('heading', { name: deVehicleStock.testDrive.print.title })).toBeVisible()
+    await expect(page.getByText('Max Mustermann')).toBeVisible()
+    await expect(page.getByRole('button', { name: deVehicleStock.testDrive.print.print })).toBeVisible()
+    expect(posted).toMatchObject({ customerId: 'cust-max', driverName: 'Max Mustermann', plate: 'W-12345X', licenceChecked: true })
+    await expect(page.getByText('Datum, Ort')).toHaveCount(2)
+    await expectNoPageScroll(page)
+    await testInfo.attach('test-drive-protocol-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+    await page.getByRole('link', { name: deVehicleStock.testDrive.print.back }).click()
+    await page.getByRole('button', { name: deVehicleStock.stockDetail.sell, exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/vehicle-stock/sales/new\\?vehicleId=${VEHICLE_ID}`))
     expect(errors).toEqual([])
   })
 })

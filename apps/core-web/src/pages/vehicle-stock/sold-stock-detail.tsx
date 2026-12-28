@@ -13,6 +13,7 @@ import { NovaStatusPanel } from './NovaStatusPanel'
 import { OpenSaleDrafts } from './open-sale-drafts'
 import { StockDetailHeader, type StockDetailHeaderProps } from './stock-detail-header'
 import { StockLedgerPanel } from './stock-detail-panels'
+import { TestDrivePanel } from './test-drive/TestDrivePanel'
 import { Figure, KeyFiguresSection, PlateAndKindFigures, StockOriginPanel } from './stock-key-figures'
 
 const VIENNA = 'Europe/Vienna'
@@ -137,6 +138,7 @@ export function SoldStockDetail({
       <div className="grid gap-6 md:grid-cols-2">
         <div className="min-w-0 space-y-6">
           <SoldVehicleData vehicle={vehicle} />
+          <TestDrivePanel vehicleId={vehicle.id} />
           <StockOriginPanel purchases={vehicle.purchases} />
         </div>
         <div className="min-w-0 space-y-6">

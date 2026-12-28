@@ -25,7 +25,7 @@ describe('PlannerOnlineRequestBar', () => {
     renderBar([request])
 
     const entry = screen.getByTestId('planner-online-request-req-1')
-    expect(entry).toHaveTextContent('Online-Anfrage (Klaus Kombi)')
+    expect(entry).toHaveTextContent('Online-Anfrage · Klaus Kombi')
     expect(entry).toHaveTextContent('Bühne 1')
     expect(entry).toHaveTextContent('08:00–10:00')
     expect(screen.getByRole('link')).toHaveAttribute('href', expect.stringContaining('/workshop/booking-requests?action='))

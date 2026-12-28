@@ -17,6 +17,11 @@
     "saveViewTitle": "Fahrzeugbestand",
     "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Kunde",
     "statusFilterAria": "Status filtern",
+    "filters": {
+      "make": "Marke",
+      "priceMax": "Preis bis (€)",
+      "standingOver": "Standtage über"
+    },
     "allStatuses": "Alle Status",
     "deleteDraftTitle": "Ankauf-Entwurf löschen",
     "deleteDraftConfirm": "Diesen Ankauf-Entwurf wirklich löschen?",
@@ -54,6 +59,22 @@
     "reservationExpiredFilter": "Reservierung abgelaufen",
     "saleDraftFilter": "Verkauf in Arbeit",
     "tradeInPending": "Inzahlungnahme offen"
+  },
+  "moveSite": {
+    "action": "Standort wechseln",
+    "title": "Standort wechseln",
+    "site": "Filiale",
+    "lot": "Stellplatz",
+    "choose": "Bitte wählen",
+    "submit": "Wechseln",
+    "submitWithDraft": "Mit Entwurf wechseln",
+    "pickBoth": "Filiale und Stellplatz wählen.",
+    "noLots": "Diese Filiale hat keinen Fahrzeugstellplatz.",
+    "noSites": "Keine andere Filiale verfügbar.",
+    "loadFailed": "Filialen konnten nicht geladen werden.",
+    "failed": "Standortwechsel fehlgeschlagen.",
+    "done": "Standort gewechselt",
+    "invoiceAt": "Rechnung in Filiale {{site}} ausstellen."
   },
   "stockDetail": {
     "sold": {
@@ -765,7 +786,10 @@
       "over90": "Über 90 Tage",
       "over90Detail": "{{count}} · {{cost}} · {{share}}",
       "over90DetailNoCost": "{{count}} · {{share}}",
-      "aria": "Kennzahlen Standzeit"
+      "aria": "Kennzahlen Standzeit",
+      "missingCost_one": "{{missing}} von {{count}} Auto ohne Einstandswert",
+      "missingCost_other": "{{missing}} von {{count}} Autos ohne Einstandswert",
+      "missingCostClear": "Alle Autos zeigen"
     },
     "marginTotals": {
       "sales": "Verkäufe",
@@ -1628,5 +1652,59 @@
     "expiredValue": "{{month}} – abgelaufen",
     "unknown": "Unbekannt",
     "saleExpired": "Pickerl abgelaufen (bis {{month}})"
+  },
+  "testDrive": {
+    "action": "Probefahrt",
+    "title": "Probefahrt erfassen",
+    "customer": "Kunde",
+    "driver": "Fahrer",
+    "from": "Beginn",
+    "to": "Rückgabe",
+    "plate": "Kennzeichen",
+    "licence": "Führerschein geprüft",
+    "damages": "Bekannte Schäden",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "failed": "Probefahrt nicht gespeichert.",
+    "blocked": {
+      "customer": "Kunde fehlt.",
+      "driver": "Fahrer fehlt.",
+      "plate": "Kennzeichen fehlt.",
+      "period": "Rückgabe nach Beginn wählen.",
+      "licence": "Führerschein prüfen."
+    },
+    "panelTitle": "Probefahrten",
+    "empty": "Noch keine Probefahrt.",
+    "loadFailed": "Probefahrten nicht geladen.",
+    "protocol": "Protokoll",
+    "erased": "Gelöscht (DSGVO)",
+    "print": {
+      "title": "Probefahrt-Protokoll",
+      "print": "Drucken",
+      "back": "Zurück",
+      "loading": "Lädt …",
+      "notFound": "Protokoll nicht gefunden.",
+      "vehicle": "Fahrzeug",
+      "vin": "Fahrgestellnummer",
+      "mileage": "Kilometerstand",
+      "driver": "Fahrer",
+      "company": "Firma",
+      "address": "Adresse",
+      "phone": "Telefon",
+      "licence": "Führerschein geprüft",
+      "yes": "Ja",
+      "yesBy": "Ja, von {{name}}",
+      "period": "Zeitraum",
+      "damages": "Bekannte Schäden",
+      "terms": "Bedingungen",
+      "termDriver": "Nur die genannte Person lenkt das Fahrzeug.",
+      "termFines": "Strafen während der Probefahrt trägt der Fahrer.",
+      "termDamage": "Schäden und Unfälle sofort melden.",
+      "return": "Rückgabe",
+      "returnTime": "Uhrzeit",
+      "returnMileage": "Kilometerstand",
+      "signatureDriver": "Unterschrift Fahrer",
+      "signatureDealer": "Unterschrift Betrieb"
+    }
   }
 }

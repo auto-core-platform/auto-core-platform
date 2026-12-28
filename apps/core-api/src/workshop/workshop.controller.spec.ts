@@ -17,6 +17,7 @@ import { WorkshopSiteCopyService } from './workshop-site-copy.service.js';
 import { WorkshopHolidayController } from './workshop-holidays.controller.js';
 import { WorkshopSettingsController } from './workshop-settings.controller.js';
 import { WorkshopPlannerController } from './workshop-planner.controller.js';
+import { WorkshopBoardReassignService } from './workshop-board-reassign.service.js';
 import { WorkshopBoardService } from './workshop-board.service.js';
 import { WorkshopCatalogLineService } from './workshop-catalog-line.service.js';
 import { WorkshopCalendarImpactService } from './workshop-calendar-impact.service.js';
@@ -266,6 +267,7 @@ describe('WorkshopController', () => {
         WorkshopController,
         { provide: WorkshopIntakeService, useValue: {} },
         { provide: WorkshopBoardService, useValue: {} },
+        { provide: WorkshopBoardReassignService, useValue: {} },
         { provide: PermissionResolver, useValue: {} },
       ],
     }).compile();

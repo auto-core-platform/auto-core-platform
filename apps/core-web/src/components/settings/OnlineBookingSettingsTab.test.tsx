@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, cleanup, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -39,6 +39,7 @@ function serve(
     slotMinutes?: number | null
     sites?: { siteId: string; name: string; publicSlug: string | null; isActive: boolean }[]
     rules?: typeof defaultRules | null
+    privacyNoticeUrl?: string | null
   },
   types = [type57a],
 ) {
@@ -437,19 +438,21 @@ describe('OnlineBookingSettingsTab', () => {
       expect(screen.getByRole('button', { name: 'Regeln speichern' })).toBeDisabled()
     })
 
+    const rules = () => within(screen.getByTestId('online-booking-rules'))
+
     it('shows the bookable window and a visible reason while the save button is disabled (AUT-2630)', async () => {
       serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
       renderTab()
 
       expect(await screen.findByTestId('online-booking-window')).toHaveTextContent(/^Buchbar ab .+ bis .+$/)
-      expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Noch nichts geändert')
+      expect(rules().getByTestId('disabled-reason')).toHaveTextContent('Noch nichts geändert')
       expect(screen.getByRole('button', { name: 'Regeln speichern' })).toHaveAttribute(
         'aria-describedby',
-        screen.getByTestId('disabled-reason').id,
+        rules().getByTestId('disabled-reason').id,
       )
 
       fireEvent.change(screen.getByLabelText('Vorlauf (Std.)'), { target: { value: '48' } })
-      expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
+      expect(rules().queryByTestId('disabled-reason')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Regeln speichern' })).toBeEnabled()
     })
 
@@ -462,7 +465,7 @@ describe('OnlineBookingSettingsTab', () => {
       expect(screen.getByLabelText('Vorlauf (Std.)')).toHaveAttribute('aria-invalid', 'true')
       expect(screen.getAllByText('Vorlauf liegt jenseits des Horizonts')).toHaveLength(1)
       expect(screen.queryByTestId('online-booking-window')).not.toBeInTheDocument()
-      expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Vorlauf größer als Horizont')
+      expect(rules().getByTestId('disabled-reason')).toHaveTextContent('Vorlauf größer als Horizont')
       expect(screen.getByRole('button', { name: 'Regeln speichern' })).toBeDisabled()
     })
 
@@ -482,5 +485,53 @@ describe('OnlineBookingSettingsTab', () => {
       await screen.findByRole('checkbox', { name: 'Online-Buchung aktiv' })
       expect(screen.queryByTestId('online-booking-rules')).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('OnlineBookingSettingsTab privacy link (AUT-3794)', () => {
+  const settings = { enabled: true, publicSlug: 'nord', privacyNoticeUrl: null as string | null }
+
+  beforeEach(() => {
+    mockSession.role = 'ADMIN'
+    mockFetchJsonWithAuth.mockReset()
+  })
+  afterEach(cleanup)
+
+  const input = () => screen.findByLabelText('Datenschutzerklärung (Link)')
+  const save = () => screen.getByRole('button', { name: 'Link speichern' })
+  const patches = () =>
+    mockFetchJsonWithAuth.mock.calls.filter(([, , init]) => (init as RequestInit | undefined)?.method === 'PATCH')
+
+  it('saves an entered link', async () => {
+    serve(settings)
+    renderTab()
+    fireEvent.change(await input(), { target: { value: ' https://example.at/datenschutz ' } })
+    fireEvent.click(save())
+    await waitFor(() => expect(patches()).toHaveLength(1))
+    expect(JSON.parse((patches()[0][2] as RequestInit).body as string)).toEqual({
+      privacyNoticeUrl: 'https://example.at/datenschutz',
+    })
+  })
+
+  it('removes a stored link when the field is emptied', async () => {
+    serve({ ...settings, privacyNoticeUrl: 'https://example.at/datenschutz' })
+    renderTab()
+    const field = await input()
+    expect((field as HTMLInputElement).value).toBe('https://example.at/datenschutz')
+    fireEvent.change(field, { target: { value: '' } })
+    fireEvent.click(save())
+    await waitFor(() => expect(patches()).toHaveLength(1))
+    expect(JSON.parse((patches()[0][2] as RequestInit).body as string)).toEqual({ privacyNoticeUrl: null })
+  })
+
+  it('says why an unchanged or a non-web link cannot be saved', async () => {
+    serve(settings)
+    renderTab()
+    const field = await input()
+    expect(save()).toBeDisabled()
+    expect(screen.getByText('Keine Änderung', { selector: '#online-booking-privacy-reason' })).toBeInTheDocument()
+    fireEvent.change(field, { target: { value: 'javascript:alert(1)' } })
+    expect(save()).toBeDisabled()
+    expect(screen.getByText('Bitte eine Adresse mit https:// eingeben')).toBeInTheDocument()
   })
 })

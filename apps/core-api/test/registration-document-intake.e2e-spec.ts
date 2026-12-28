@@ -18,6 +18,7 @@ import {
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  seedTestTenantMember,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -86,6 +87,34 @@ describe('Registration document intake (e2e)', () => {
     expect(storage.objects.size).toBe(2);
   });
 
+  it('reports the upload as available and refuses TECH with 403', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/workshop/registration-intakes/availability')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(res.body).toEqual({ available: true });
+
+    const uid = `e2e-tech-reg-intake-${tenantId}`;
+    const techUser = await prisma.user.create({
+      data: { firebaseUid: uid, email: `${uid}@test.local` },
+    });
+    await seedTestTenantMember(prisma, {
+      tenantId,
+      userId: techUser.id,
+      role: 'TECH',
+    });
+    const techToken = app.get(AuthService).createTestToken({
+      sub: uid,
+      email: techUser.email,
+      tenantId,
+      role: 'TECH',
+    });
+    await request(app.getHttpServer())
+      .get('/api/workshop/registration-intakes/availability')
+      .set('Authorization', `Bearer ${techToken}`)
+      .expect(403);
+  });
+
   it('returns 503 when provider is disabled and no row exists', async () => {
     const disabledApp = await createE2eApp((builder) =>
       builder
@@ -113,6 +142,11 @@ describe('Registration document intake (e2e)', () => {
       .attach('files', bytes, 'front.jpg')
       .expect(503);
     expect(res.body.code).toBe('REGISTRATION_EXTRACTION_UNAVAILABLE');
+    const availability = await request(disabledApp.getHttpServer())
+      .get('/api/workshop/registration-intakes/availability')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(availability.body).toEqual({ available: false });
     await disabledApp.close();
   });
 

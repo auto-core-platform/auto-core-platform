@@ -15,11 +15,13 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { RescheduleSlotPicker } from '@/features/workshop/booking-requests/RescheduleSlotPicker'
 import type { RescheduleSlot } from '@/features/workshop/booking-requests/reschedule-slot'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   buildAcceptPayload,
+  customerHitsKey,
   initialSelection,
   isSelectionComplete,
   offersPhoneSave,
@@ -41,12 +43,13 @@ type SectionProps = {
   match: BookingRequestMatch
   selection: AcceptSelection
   copy: ChoiceCopy
+  requester: BookingRequestItem
   onChange: (patch: Partial<AcceptSelection>) => void
 }
 
-function CustomerSection({ match, selection, copy, onChange }: SectionProps) {
+function CustomerSection({ match, selection, copy, requester, onChange }: SectionProps) {
   const { t } = useTranslation('workshop')
-  const options = customerOptions(match, selection, copy)
+  const options = customerOptions(match, selection, copy, requester)
   return (
     <div className="space-y-2">
       <BookingAcceptChoice
@@ -146,11 +149,13 @@ function SelectionForm({
   onConfirm: (payload: AcceptBookingRequestPayload) => void
 }) {
   const { t } = useTranslation('workshop')
-  const [selection, setSelection] = useState<AcceptSelection>(() => initialSelection(match))
+  const [selection, setSelection] = useState<AcceptSelection>(() => initialSelection(match, slotProps.request))
   const copy = {
     blocked: t('bookingRequests.candidateBlocked'),
     ownerOther: t('bookingRequests.ownerOther'),
     createNew: t('bookingRequests.createNew'),
+    holder: (plate: string, owner: string) => t('bookingRequests.plateHolder', { plate, owner }),
+    nameDiffers: t('bookingRequests.nameDiffers', { name: slotProps.request.customerName }),
   }
   const access = useAccess()
   const phone = slotProps.request.phone
@@ -159,10 +164,12 @@ function SelectionForm({
     match,
     selection,
     copy,
+    requester: slotProps.request,
     // A tick belongs to the customer it was made for.
     onChange: (patch: Partial<AcceptSelection>) =>
       setSelection((prev) => ({ ...prev, ...(patch.customer ? { savePhone: false } : {}), ...patch })),
   }
+  const incomplete = isSelectionComplete(selection) ? null : t('bookingRequests.selectionMissing')
   return (
     <>
       <div className="space-y-4">
@@ -184,13 +191,17 @@ function SelectionForm({
         <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
           {t('bookingRequests.cancel')}
         </Button>
-        <Button
-          className="max-md:min-h-11"
-          disabled={pending || !isSelectionComplete(selection) || (slotProps.reschedule && slotProps.slot === null)}
-          onClick={() => onConfirm(buildAcceptPayload(selection, phoneSaveOffered))}
-        >
-          {t(slotProps.reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm')}
-        </Button>
+        <div className="flex flex-col gap-1">
+          <Button
+            className="max-md:min-h-11"
+            disabled={pending || incomplete !== null || (slotProps.reschedule && slotProps.slot === null)}
+            aria-describedby={disabledReasonDescribedBy('booking-accept-incomplete', incomplete)}
+            onClick={() => onConfirm(buildAcceptPayload(selection, match, phoneSaveOffered))}
+          >
+            {t(slotProps.reschedule ? 'bookingRequests.rescheduleConfirm' : 'bookingRequests.acceptConfirm')}
+          </Button>
+          <DisabledReason id="booking-accept-incomplete" reason={incomplete} />
+        </div>
       </DialogFooter>
     </>
   )
@@ -209,7 +220,7 @@ function MatchLoader({
 }) {
   const { t } = useTranslation('workshop')
   const match = useBookingRequestMatch(slotProps.request.id)
-  if (match.data) return <SelectionForm match={match.data} pending={pending} slotProps={slotProps} onCancel={onCancel} onConfirm={onConfirm} />
+  if (match.data) return <SelectionForm key={customerHitsKey(match.data)} match={match.data} pending={pending} slotProps={slotProps} onCancel={onCancel} onConfirm={onConfirm} />
   if (match.isError) {
     return (
       <>

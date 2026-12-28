@@ -7,7 +7,10 @@ import {
   type CursorSortConfig,
   type KeysetSortDirection,
 } from '../../common/list-cursor/index.js';
-import type { FollowUpStandFilter } from '../../follow-up/follow-up.status.js';
+import {
+  FOLLOW_UP_DUE_FILTER,
+  type FollowUpStandFilter,
+} from '../../follow-up/follow-up.status.js';
 import { gewaehrleistungDueWhere } from './gewaehrleistung-due.select.js';
 import {
   resolveGewaehrleistungDueWindow,
@@ -105,11 +108,14 @@ export function buildGewaehrleistungDueCursorWhere(
   range: GewaehrleistungDueRange,
   now: Date = new Date(),
   standWhere?: Prisma.VehicleSaleWhereInput,
+  followUpStand?: FollowUpStandFilter,
 ): Prisma.VehicleSaleWhereInput {
   return gewaehrleistungDueWhere(
     tenantId,
     siteIds,
-    resolveGewaehrleistungDueWindow(viennaIsoDay(now), range),
+    followUpStand === FOLLOW_UP_DUE_FILTER
+      ? null
+      : resolveGewaehrleistungDueWindow(viennaIsoDay(now), range),
     standWhere,
   );
 }

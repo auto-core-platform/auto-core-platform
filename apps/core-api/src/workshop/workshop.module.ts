@@ -25,6 +25,7 @@ import { PublicEstimateApprovalRateLimiter } from './public-estimate-approval/pu
 import { PublicEstimateApprovalService } from './public-estimate-approval/public-estimate-approval.service.js';
 import { WorkshopPdfRenderer } from './workshop-pdf.renderer.js';
 import { WorkshopBoardService } from './workshop-board.service.js';
+import { WorkshopBoardReassignService } from './workshop-board-reassign.service.js';
 import { WorkshopCalendarImpactService } from './workshop-calendar-impact.service.js';
 import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 import { WorkshopHolidayService } from './workshop-holiday.service.js';
@@ -54,6 +55,7 @@ import { WorkshopEstimateSignatureOptionsService } from './workshop-estimate-sig
 import { AutosignModule } from '../integrations/autosign/autosign.module.js';
 import { EstimateSignatureHandler } from './estimate-signature.handler.js';
 import { WorkshopEstimateApprovalService } from './workshop-estimate-approval.service.js';
+import { WorkshopEstimateConfirmationService } from './workshop-estimate-confirmation.service.js';
 import { WorkshopEstimateDecidedConsumerService } from './workshop-estimate-decided-consumer.service.js';
 import { WorkshopEstimateDecidedConsumerWorkerController } from './workshop-estimate-decided-consumer.worker.controller.js';
 import { WorkshopEstimateDecisionTriageService } from './workshop-estimate-decision-triage.service.js';
@@ -187,6 +189,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimateSignatureOptionsService,
     EstimateSignatureHandler,
     WorkshopEstimateDecidedConsumerService,
+    WorkshopEstimateConfirmationService,
     WorkshopEstimateDecisionTriageService,
     DomainEventConsumerRecoveryService,
     WorkshopEstimateOverrunService,
@@ -213,6 +216,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopPartLineActionsService,
     WorkshopCoreLineService,
     WorkshopBoardService,
+    WorkshopBoardReassignService,
     WorkshopInvoiceService,
     WorkshopPdfService,
     WorkshopPdfRenderer,

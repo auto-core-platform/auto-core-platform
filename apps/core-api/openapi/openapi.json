@@ -7445,6 +7445,15 @@
             }
           },
           {
+            "name": "onlyInactive",
+            "required": false,
+            "in": "query",
+            "description": "Offset mode only. Deactivated suppliers among the includeInactive=true matches.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -7644,34 +7653,19 @@
       }
     },
     "/api/vendors/duplicates": {
-      "get": {
+      "post": {
         "operationId": "VendorController_findDuplicates",
-        "parameters": [
-          {
-            "name": "email",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "excludeId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "name",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckVendorDuplicatesDto"
+              }
             }
           }
-        ],
+        },
         "responses": {
           "200": {
             "description": "",
@@ -7687,7 +7681,7 @@
             }
           }
         },
-        "summary": "Vendors of the tenant with the same name or email (AUT-1833)",
+        "summary": "Vendors of the tenant with a similar name or the same email, VAT ID or IBAN",
         "tags": [
           "Vendor"
         ]
@@ -7879,6 +7873,16 @@
         "operationId": "VendorController_getArticles",
         "parameters": [
           {
+            "name": "catalogItemId",
+            "required": false,
+            "in": "query",
+            "description": "Only links of this part.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "id",
             "required": true,
             "in": "path",
@@ -7904,6 +7908,44 @@
         },
         "tags": [
           "Vendor"
+        ]
+      },
+      "post": {
+        "operationId": "VendorArticleController_create",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVendorArticleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorArticleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "VendorArticle"
         ]
       }
     },
@@ -7996,15 +8038,93 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/VendorBankChangeResponseDto"
+                    "$ref": "#/components/schemas/VendorHistoryEntryResponseDto"
                   }
                 }
               }
             }
           }
         },
+        "summary": "Creation and master data changes of one supplier (AUT-3726)",
         "tags": [
           "Vendor"
+        ]
+      }
+    },
+    "/api/vendors/{id}/articles/{articleId}": {
+      "patch": {
+        "operationId": "VendorArticleController_update",
+        "parameters": [
+          {
+            "name": "articleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVendorArticleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorArticleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "VendorArticle"
+        ]
+      },
+      "delete": {
+        "operationId": "VendorArticleController_remove",
+        "parameters": [
+          {
+            "name": "articleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "VendorArticle"
         ]
       }
     },
@@ -18174,6 +18294,51 @@
         ]
       }
     },
+    "/api/public/estimate-approvals/{token}/pdf": {
+      "get": {
+        "description": "Serves the archived PDF of the version the customer decided through this link.",
+        "operationId": "PublicEstimateApprovalController_readPdf",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is not valid, or the PDF is not ready yet."
+          },
+          "409": {
+            "description": "The estimate has no decision yet."
+          },
+          "410": {
+            "description": "The link has expired."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Download the PDF of a decided estimate by its approval link",
+        "tags": [
+          "public-estimate-approvals"
+        ]
+      }
+    },
     "/api/workshop/holidays": {
       "get": {
         "operationId": "WorkshopController_listHolidays",
@@ -18828,6 +18993,75 @@
         ]
       }
     },
+    "/api/workshop/board/reassign": {
+      "get": {
+        "operationId": "WorkshopController_getReassignPreview",
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Board day (YYYY-MM-DD), default today",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mechanicId",
+            "required": true,
+            "in": "query",
+            "description": "Absent mechanic (employee) ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassignBoardPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopController_reassignBoard",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReassignBoardDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReassignBoardResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders": {
       "post": {
         "operationId": "WorkshopController_create",
@@ -19358,6 +19592,18 @@
       "get": {
         "operationId": "WorkshopController_pickList",
         "parameters": [
+          {
+            "name": "approval",
+            "required": false,
+            "in": "query",
+            "description": "Estimate filter: waiting keeps only orders whose estimate is not approved yet",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "waiting"
+              ]
+            }
+          },
           {
             "name": "page",
             "required": false,
@@ -27347,8 +27593,32 @@
         "operationId": "VehicleStockController_cappedCount",
         "parameters": [
           {
+            "name": "make",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "price_max",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "standing_days_over",
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -27412,6 +27682,14 @@
             }
           },
           {
+            "name": "make",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -27443,6 +27721,14 @@
             }
           },
           {
+            "name": "price_max",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -27464,6 +27750,14 @@
           },
           {
             "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "standing_days_over",
             "required": false,
             "in": "query",
             "schema": {
@@ -27571,6 +27865,18 @@
               "maximum": 100,
               "default": 25,
               "type": "number"
+            }
+          },
+          {
+            "name": "missing_cost",
+            "required": false,
+            "in": "query",
+            "description": "Only vehicles without a recorded purchase price. Ignored without vehicle_stock.cost.read or vehicle_stock.report.margin.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           },
           {
@@ -27826,7 +28132,7 @@
             "name": "followUpStand",
             "required": false,
             "in": "query",
-            "description": "Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default).",
+            "description": "Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done, or the resubmission day is reached), FOLLOW_UP_DUE (resubmission day today or earlier, whatever the result; the period parameter is still required but not applied) or ALL (default).",
             "schema": {
               "type": "string",
               "enum": [
@@ -27834,7 +28140,8 @@
                 "ACTIVE",
                 "OPEN",
                 "IN_PROGRESS",
-                "DONE"
+                "DONE",
+                "FOLLOW_UP_DUE"
               ]
             }
           },
@@ -27979,7 +28286,7 @@
             "name": "followUpStand",
             "required": false,
             "in": "query",
-            "description": "Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done) or ALL (default).",
+            "description": "Stand of the follow-up: OPEN (no entry), IN_PROGRESS, DONE, ACTIVE (not done, or the resubmission day is reached), FOLLOW_UP_DUE (resubmission day today or earlier, whatever the result; the period parameter is still required but not applied) or ALL (default).",
             "schema": {
               "type": "string",
               "enum": [
@@ -27987,7 +28294,8 @@
                 "ACTIVE",
                 "OPEN",
                 "IN_PROGRESS",
-                "DONE"
+                "DONE",
+                "FOLLOW_UP_DUE"
               ]
             }
           },
@@ -28145,6 +28453,36 @@
         "responses": {
           "200": {
             "description": ""
+          }
+        },
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/move-targets": {
+      "get": {
+        "operationId": "VehicleStockController_moveTargets",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleMoveTargetsDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -28935,6 +29273,138 @@
         ]
       }
     },
+    "/api/vehicle-stock/test-drives/{id}": {
+      "get": {
+        "operationId": "VehicleTestDriveController_protocol",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleTestDriveProtocolDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Data of one test drive protocol",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/test-drives": {
+      "get": {
+        "operationId": "VehicleTestDriveController_list",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleTestDriveListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Test drives of a stock vehicle",
+        "tags": [
+          "vehicle-stock"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleTestDriveController_create",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleTestDriveDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleTestDriveDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record a test drive",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
+    "/api/vehicle-stock/{vehicleId}/test-drives/driver-records": {
+      "get": {
+        "operationId": "VehicleTestDriveController_driverRecords",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleTestDriveDriverRecordListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Retained drivers of erased customers",
+        "tags": [
+          "vehicle-stock"
+        ]
+      }
+    },
     "/api/vehicle-stock/{vehicleId}/listing/export/as24-dms/push": {
       "post": {
         "operationId": "Autoscout24DmsPushController_push",
@@ -28992,6 +29462,32 @@
         "responses": {
           "201": {
             "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "workshop"
+        ]
+      }
+    },
+    "/api/workshop/registration-intakes/availability": {
+      "get": {
+        "operationId": "RegistrationIntakeController_availability",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationIntakeAvailabilityDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -29210,7 +29706,8 @@
               "type": "string",
               "enum": [
                 "GEWAEHRLEISTUNG_SALE",
-                "ESTIMATE_VERSION"
+                "ESTIMATE_VERSION",
+                "VEHICLE_NOTICE"
               ]
             }
           }
@@ -29239,7 +29736,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RecordFollowUpDto"
+                "$ref": "#/components/schemas/RecordGewaehrleistungFollowUpDto"
               }
             }
           }
@@ -29251,6 +29748,98 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FollowUpEntryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
+        ]
+      }
+    },
+    "/api/follow-ups/call-reasons": {
+      "post": {
+        "operationId": "FollowUpController_recordCallReason",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCallReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallReasonResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
+        ]
+      }
+    },
+    "/api/follow-ups/vehicle-notices/{noticeId}": {
+      "get": {
+        "operationId": "FollowUpController_vehicleNoticeHistory",
+        "parameters": [
+          {
+            "name": "noticeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FollowUp"
+        ]
+      }
+    },
+    "/api/follow-ups/vehicle-notices": {
+      "post": {
+        "operationId": "FollowUpController_recordForVehicleNotices",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordVehicleNoticeFollowUpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpHistoryResponseDto"
                 }
               }
             }
@@ -34165,6 +34754,34 @@
       }
     },
     "/api/vehicles/{id}/pickerl-contacts": {
+      "get": {
+        "operationId": "VehicleController_findPickerlContacts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickerlContactHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicle"
+        ]
+      },
       "post": {
         "operationId": "VehicleController_recordPickerlContact",
         "parameters": [
@@ -34289,7 +34906,8 @@
               "enum": [
                 "customer",
                 "stock",
-                "all"
+                "all",
+                "decommissioned"
               ]
             }
           },
@@ -34485,6 +35103,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VehicleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicle"
+        ]
+      }
+    },
+    "/api/vehicles/identity-lookup": {
+      "get": {
+        "operationId": "VehicleController_identityLookup",
+        "parameters": [
+          {
+            "name": "vin",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleIdentityLookupResponseDto"
                 }
               }
             }
@@ -34711,6 +35359,143 @@
         },
         "tags": [
           "Vehicle"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleLifecycleController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "409": {
+            "description": "Something hangs on the vehicle"
+          }
+        },
+        "summary": "Delete a vehicle without documents",
+        "tags": [
+          "VehicleLifecycle"
+        ]
+      }
+    },
+    "/api/vehicles/{id}/decommission": {
+      "post": {
+        "operationId": "VehicleLifecycleController_decommission",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecommissionVehicleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLifecycleStateDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already decommissioned"
+          },
+          "422": {
+            "description": "Dealer stock vehicle"
+          }
+        },
+        "summary": "Retire a customer vehicle with a reason",
+        "tags": [
+          "VehicleLifecycle"
+        ]
+      }
+    },
+    "/api/vehicles/{id}/reactivate": {
+      "post": {
+        "operationId": "VehicleLifecycleController_reactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleLifecycleStateDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not decommissioned"
+          }
+        },
+        "summary": "Bring a retired vehicle back",
+        "tags": [
+          "VehicleLifecycle"
+        ]
+      }
+    },
+    "/api/vehicles/{id}/deletion-check": {
+      "get": {
+        "operationId": "VehicleLifecycleController_deletionCheck",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleDeletionCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What blocks deleting the vehicle",
+        "tags": [
+          "VehicleLifecycle"
         ]
       }
     },
@@ -35256,6 +36041,15 @@
             "description": "Exact campaign code of one action (summary row click).",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "contact",
+            "required": false,
+            "in": "query",
+            "description": "NOT_CONTACTED = no follow-up entry yet, RESUBMISSION_DUE = latest entry in progress with a resubmission day of today or earlier (Europe/Vienna).",
+            "schema": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeContactFilter"
             }
           },
           {
@@ -55833,6 +56627,71 @@
           "OTHER"
         ]
       },
+      "VendorAddressKind": {
+        "type": "string",
+        "enum": [
+          "RETURN",
+          "PICKUP"
+        ]
+      },
+      "VendorExtraAddressResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorAddressKind"
+              }
+            ]
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "nullable": true
+          },
+          "zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "country": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "VendorSearchMatchDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "contact",
+              "phone",
+              "ownCustomerNumber",
+              "vatId",
+              "address",
+              "iban"
+            ]
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "value"
+        ]
+      },
       "BrandResponseDto": {
         "type": "object",
         "properties": {
@@ -55964,9 +56823,39 @@
             "type": "string",
             "nullable": true
           },
+          "delivery_lead_days": {
+            "type": "number",
+            "nullable": true,
+            "description": "Usual delivery time in working days (AUT-3723)"
+          },
+          "order_cutoff_time": {
+            "type": "string",
+            "nullable": true,
+            "description": "Order cut-off HH:MM, time of the ordering site"
+          },
+          "order_portal_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "extra_addresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorExtraAddressResponseDto"
+            }
+          },
           "linked_records_count": {
             "type": "number",
             "description": "Orders, bills, vehicle purchases and article mappings that block deleting the vendor"
+          },
+          "search_match": {
+            "nullable": true,
+            "description": "List search only: why the row matches when the name does not explain it",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorSearchMatchDto"
+              }
+            ]
           },
           "supportedBrands": {
             "type": "array",
@@ -63293,6 +64182,10 @@
           "vendor_id"
         ]
       },
+      "CheckVendorDuplicatesDto": {
+        "type": "object",
+        "properties": {}
+      },
       "VendorDuplicateCandidateDto": {
         "type": "object",
         "properties": {
@@ -63312,7 +64205,10 @@
               "type": "string",
               "enum": [
                 "name",
-                "email"
+                "similarName",
+                "email",
+                "vatId",
+                "iban"
               ]
             }
           }
@@ -63336,9 +64232,50 @@
           "confirmedOn"
         ]
       },
+      "VendorExtraAddressDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VendorAddressKind"
+              }
+            ]
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "street": {
+            "type": "string",
+            "nullable": true
+          },
+          "zip": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "country": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
       "VendorExpectedDto": {
         "type": "object",
         "properties": {
+          "extraAddresses": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
           "contacts": {
             "type": "array",
             "items": {
@@ -63367,6 +64304,12 @@
           },
           "bankConfirmation": {
             "$ref": "#/components/schemas/VendorBankConfirmationDto"
+          },
+          "extraAddresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorExtraAddressDto"
+            }
           },
           "expected": {
             "$ref": "#/components/schemas/VendorExpectedDto"
@@ -63525,6 +64468,11 @@
             "nullable": true,
             "example": 45.5
           },
+          "last_cost_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
           "last_rrp": {
             "type": "number",
             "nullable": true,
@@ -63680,6 +64628,51 @@
           "meta"
         ]
       },
+      "VendorHistoryChangeResponseDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "iban",
+              "bic",
+              "accountNumber",
+              "ownCustomerNumber",
+              "paymentTermDays",
+              "skontoDays",
+              "skontoPercent",
+              "defaultCostType",
+              "isActive",
+              "address",
+              "vatId",
+              "name",
+              "email",
+              "phone",
+              "contacts"
+            ]
+          },
+          "hasValues": {
+            "type": "boolean",
+            "description": "False: only the changed field is logged"
+          },
+          "oldValue": {
+            "type": "string",
+            "nullable": true,
+            "description": "IBAN and BIC masked"
+          },
+          "newValue": {
+            "type": "string",
+            "nullable": true,
+            "description": "IBAN and BIC masked"
+          }
+        },
+        "required": [
+          "field",
+          "hasValues",
+          "oldValue",
+          "newValue"
+        ]
+      },
       "VendorBankConfirmationResponseDto": {
         "type": "object",
         "properties": {
@@ -63696,25 +64689,19 @@
           "confirmedOn"
         ]
       },
-      "VendorBankChangeResponseDto": {
+      "VendorHistoryEntryResponseDto": {
         "type": "object",
         "properties": {
-          "field": {
+          "action": {
             "type": "string",
             "enum": [
-              "iban",
-              "bic"
+              "CREATE",
+              "UPDATE"
             ]
           },
-          "oldValue": {
+          "actorName": {
             "type": "string",
-            "nullable": true,
-            "description": "Masked value"
-          },
-          "newValue": {
-            "type": "string",
-            "nullable": true,
-            "description": "Masked value"
+            "nullable": true
           },
           "actorEmail": {
             "type": "string",
@@ -63723,6 +64710,12 @@
           "occurredAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorHistoryChangeResponseDto"
+            }
           },
           "confirmation": {
             "nullable": true,
@@ -63735,13 +64728,48 @@
           }
         },
         "required": [
-          "field",
-          "oldValue",
-          "newValue",
+          "action",
+          "actorName",
           "actorEmail",
           "occurredAt",
+          "changes",
           "confirmation"
         ]
+      },
+      "CreateVendorArticleDto": {
+        "type": "object",
+        "properties": {
+          "vendorArticleNo": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "lastCost": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0
+          },
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "catalogItemId"
+        ]
+      },
+      "UpdateVendorArticleDto": {
+        "type": "object",
+        "properties": {
+          "vendorArticleNo": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "lastCost": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0
+          }
+        }
       },
       "PriceSource": {
         "type": "string",
@@ -64645,6 +65673,32 @@
           "hasMore"
         ]
       },
+      "CustomerContactHintDto": {
+        "type": "object",
+        "properties": {
+          "block_level": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerBlockLevel"
+              }
+            ]
+          },
+          "block_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only filled for callers with customer.read."
+          },
+          "do_not_contact": {
+            "type": "boolean",
+            "description": "Processing restricted, privacy objection or advertising block: no advertising contact on any channel."
+          }
+        },
+        "required": [
+          "block_level",
+          "block_reason",
+          "do_not_contact"
+        ]
+      },
       "PickerlHideReason": {
         "type": "string",
         "enum": [
@@ -64765,6 +65819,14 @@
             "format": "date-time",
             "nullable": true
           },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
+          },
           "fuel_type": {
             "type": "string",
             "nullable": true
@@ -64826,6 +65888,21 @@
           "pickerl_annual": {
             "type": "boolean",
             "description": "Pickerl due every year (AUT-3664)."
+          },
+          "decommissioned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set while the vehicle is decommissioned."
+          },
+          "decommission_reason": {
+            "type": "string",
+            "enum": [
+              "SCRAPPED",
+              "EXPORTED",
+              "SOLD"
+            ],
+            "nullable": true
           },
           "emission_class": {
             "type": "string",
@@ -64939,6 +66016,24 @@
           },
           "phone_consent_allowed": {
             "type": "boolean"
+          },
+          "phone_contact": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "UNKNOWN",
+              "BLOCKED"
+            ],
+            "description": "UNKNOWN: never asked. BLOCKED: objected or restricted."
+          },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
           },
           "pickerl_hidden": {
             "nullable": true,
@@ -67878,7 +68973,9 @@
               "customer_note",
               "task",
               "dunning_notice",
-              "audit"
+              "audit",
+              "pickerl_contact",
+              "warranty_follow_up"
             ]
           },
           "occurred_at": {
@@ -76778,6 +77875,12 @@
           "tax_rate": {
             "type": "number"
           },
+          "gross_unit_price": {
+            "type": "string",
+            "nullable": true,
+            "example": "35.00",
+            "description": "Set on a line that is billed at a gross price (loaner fee); totals must add up this price."
+          },
           "below_cost": {
             "type": "boolean",
             "description": "The net value of the line is under the cost of the part. The cost itself needs stock.cost.read."
@@ -79859,6 +80962,22 @@
             "format": "date-time",
             "nullable": true
           },
+          "scheduledEndAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "blocksFrom": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "From here until `blocksUntil` the booking check refuses other orders on this bay; null when the order blocks nothing (finished)."
+          },
+          "blocksUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
           "carriedOverFrom": {
             "type": "string",
             "format": "date",
@@ -79879,6 +80998,9 @@
           "plannedHoursSource",
           "dayIndex",
           "dayCount",
+          "scheduledEndAt",
+          "blocksFrom",
+          "blocksUntil",
           "carriedOverFrom"
         ]
       },
@@ -80297,6 +81419,14 @@
             "format": "date-time",
             "nullable": true
           },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
+          },
           "fuel_type": {
             "type": "string",
             "nullable": true
@@ -80358,6 +81488,21 @@
           "pickerl_annual": {
             "type": "boolean",
             "description": "Pickerl due every year (AUT-3664)."
+          },
+          "decommissioned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set while the vehicle is decommissioned."
+          },
+          "decommission_reason": {
+            "type": "string",
+            "enum": [
+              "SCRAPPED",
+              "EXPORTED",
+              "SOLD"
+            ],
+            "nullable": true
           },
           "emission_class": {
             "type": "string",
@@ -80471,6 +81616,24 @@
           },
           "phone_consent_allowed": {
             "type": "boolean"
+          },
+          "phone_contact": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "UNKNOWN",
+              "BLOCKED"
+            ],
+            "description": "UNKNOWN: never asked. BLOCKED: objected or restricted."
+          },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
           },
           "pickerl_hidden": {
             "nullable": true,
@@ -80637,6 +81800,14 @@
             "format": "date-time",
             "nullable": true
           },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
+          },
           "fuel_type": {
             "type": "string",
             "nullable": true
@@ -80698,6 +81869,21 @@
           "pickerl_annual": {
             "type": "boolean",
             "description": "Pickerl due every year (AUT-3664)."
+          },
+          "decommissioned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set while the vehicle is decommissioned."
+          },
+          "decommission_reason": {
+            "type": "string",
+            "enum": [
+              "SCRAPPED",
+              "EXPORTED",
+              "SOLD"
+            ],
+            "nullable": true
           },
           "emission_class": {
             "type": "string",
@@ -80811,6 +81997,24 @@
           },
           "phone_consent_allowed": {
             "type": "boolean"
+          },
+          "phone_contact": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "UNKNOWN",
+              "BLOCKED"
+            ],
+            "description": "UNKNOWN: never asked. BLOCKED: objected or restricted."
+          },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
           },
           "pickerl_hidden": {
             "nullable": true,
@@ -80944,6 +82148,14 @@
             "format": "date-time",
             "nullable": true
           },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
+          },
           "fuel_type": {
             "type": "string",
             "nullable": true
@@ -81005,6 +82217,21 @@
           "pickerl_annual": {
             "type": "boolean",
             "description": "Pickerl due every year (AUT-3664)."
+          },
+          "decommissioned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set while the vehicle is decommissioned."
+          },
+          "decommission_reason": {
+            "type": "string",
+            "enum": [
+              "SCRAPPED",
+              "EXPORTED",
+              "SOLD"
+            ],
+            "nullable": true
           },
           "emission_class": {
             "type": "string",
@@ -81118,6 +82345,24 @@
           },
           "phone_consent_allowed": {
             "type": "boolean"
+          },
+          "phone_contact": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "UNKNOWN",
+              "BLOCKED"
+            ],
+            "description": "UNKNOWN: never asked. BLOCKED: objected or restricted."
+          },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
           },
           "pickerl_hidden": {
             "nullable": true,
@@ -81785,6 +83030,23 @@
               "CANCELLED"
             ]
           },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_REPAIR",
+              "STOCK_PREP"
+            ],
+            "description": "STOCK_PREP: internal preparation of an own car (AUT-3741)."
+          },
+          "reportedIssue": {
+            "type": "string",
+            "nullable": true,
+            "description": "Concern reported at intake (AUT-3741)."
+          },
+          "isWarranty": {
+            "type": "boolean",
+            "description": "A task or line is paid by the warranty (AUT-3741)."
+          },
           "customer": {
             "nullable": true,
             "type": "object",
@@ -81800,6 +83062,10 @@
           "mechanicId": {
             "type": "string",
             "nullable": true
+          },
+          "mechanicOverlap": {
+            "type": "boolean",
+            "description": "The mechanic has another appointment at the same time (AUT-3754)."
           },
           "bayId": {
             "type": "string",
@@ -81879,6 +83145,16 @@
             "type": "string",
             "nullable": true,
             "description": "Pickup time promised to the customer (AUT-3739)."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ],
+            "nullable": true,
+            "description": "Order priority set by the office (AUT-3740); null when unset."
           },
           "createdAt": {
             "format": "date-time",
@@ -82029,6 +83305,153 @@
         },
         "required": [
           "orderId"
+        ]
+      },
+      "ReassignPreviewOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "hours": {
+            "type": "number",
+            "description": "Open hours that move with the order"
+          },
+          "runningTime": {
+            "type": "boolean",
+            "description": "Labor time is running; moving the order ends it"
+          },
+          "suggestedMechanicId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "plate",
+          "scheduledStartAt",
+          "hours",
+          "runningTime",
+          "suggestedMechanicId"
+        ]
+      },
+      "ReassignPreviewCandidateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "present": {
+            "type": "boolean",
+            "description": "Present on the board day"
+          },
+          "freeHours": {
+            "type": "number",
+            "nullable": true,
+            "description": "Free hours on the board day"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "present",
+          "freeHours"
+        ]
+      },
+      "ReassignBoardPreviewDto": {
+        "type": "object",
+        "properties": {
+          "mechanicName": {
+            "type": "string"
+          },
+          "leaveUntil": {
+            "type": "string",
+            "description": "Last day of the booked absence (YYYY-MM-DD)"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReassignPreviewOrderDto"
+            }
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReassignPreviewCandidateDto"
+            }
+          }
+        },
+        "required": [
+          "mechanicName",
+          "leaveUntil",
+          "orders",
+          "candidates"
+        ]
+      },
+      "ReassignBoardMoveDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "expectedMechanicId": {
+            "type": "string",
+            "description": "Mechanic the caller saw on the order; if it has another one now, nothing is saved"
+          },
+          "mechanicId": {
+            "type": "string",
+            "description": "Mechanic who takes the order over"
+          },
+          "endRunningTime": {
+            "type": "boolean",
+            "description": "Confirms that open labor time on the order ends"
+          }
+        },
+        "required": [
+          "orderId",
+          "expectedMechanicId",
+          "mechanicId"
+        ]
+      },
+      "ReassignBoardDto": {
+        "type": "object",
+        "properties": {
+          "moves": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReassignBoardMoveDto"
+            }
+          }
+        },
+        "required": [
+          "moves"
+        ]
+      },
+      "ReassignBoardResponseDto": {
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "moved"
         ]
       },
       "WorkshopOrderPurpose": {
@@ -82432,6 +83855,14 @@
       "WorkshopVehicleSummaryDto": {
         "type": "object",
         "properties": {
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "fuel_type": {
+            "type": "string",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
@@ -83352,6 +84783,15 @@
             ],
             "nullable": true,
             "description": "Pick list rows only (AUT-4079): planned ahead, or staged parts that must go back to stock."
+          },
+          "pick_approval": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "DECLINED"
+            ],
+            "nullable": true,
+            "description": "Pick list rows and order detail (AUT-3875): the estimate is not approved yet, or was declined."
           },
           "scheduled_start_at": {
             "type": "string",
@@ -86395,6 +87835,18 @@
           "recorded_by_user_id"
         ]
       },
+      "WorkshopEstimateSentChangeDto": {
+        "type": "object",
+        "properties": {
+          "current_total_gross": {
+            "type": "string",
+            "description": "Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed."
+          }
+        },
+        "required": [
+          "current_total_gross"
+        ]
+      },
       "WorkshopEstimateVersionSummaryDto": {
         "type": "object",
         "properties": {
@@ -86478,6 +87930,15 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/WorkshopEstimateApprovalDto"
+              }
+            ]
+          },
+          "changed_since_send": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopEstimateSentChangeDto"
               }
             ]
           }
@@ -86710,7 +88171,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice."
+            "description": "Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice."
           },
           "kind": {
             "type": "string",
@@ -86724,6 +88185,8 @@
               "RESCHEDULE_NOT_NEEDED",
               "APPOINTMENT_CONFIRMATION_EMAIL",
               "ESTIMATE_APPROVAL",
+              "ESTIMATE_CONFIRMATION_EMAIL",
+              "ESTIMATE_CONFIRMATION_SKIPPED",
               "OVERRUN_DETECTED",
               "OVERRUN_NOTIFICATION"
             ]
@@ -86759,7 +88222,7 @@
               "FAILED",
               "SUPPRESSED"
             ],
-            "description": "Delivery state. Set for an estimate email only."
+            "description": "Delivery state. Set for emails only."
           },
           "decision": {
             "type": "string",
@@ -87135,6 +88598,15 @@
               }
             ]
           },
+          "changed_since_send": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopEstimateSentChangeDto"
+              }
+            ]
+          },
           "estimate_id": {
             "type": "string"
           },
@@ -87340,6 +88812,9 @@
           "deviates": {
             "type": "boolean"
           },
+          "changed_since_send": {
+            "type": "boolean"
+          },
           "draft_preview_total_gross": {
             "type": "string",
             "nullable": true
@@ -87401,6 +88876,7 @@
           "current_total_gross",
           "deviation_pct",
           "deviates",
+          "changed_since_send",
           "draft_preview_total_gross",
           "draft_line_count",
           "customer_phone",
@@ -93823,7 +95299,7 @@
               "IN_PROGRESS",
               "DONE"
             ],
-            "description": "Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline, else OPEN without an entry, else IN_PROGRESS."
+            "description": "Stand of the case, derived on read (use it instead of follow_up.status, which is stored with the entry): DONE with a standing (or attended, once agreed) appointment or a decline without a resubmission day, else OPEN without an entry, else IN_PROGRESS."
           },
           "work_order": {
             "nullable": true,
@@ -93837,6 +95313,24 @@
           "phone_consent_allowed": {
             "type": "boolean",
             "description": "False when the customer has no active phone consent or is contact-blocked: do not call."
+          },
+          "phone_contact": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "UNKNOWN",
+              "BLOCKED"
+            ],
+            "description": "UNKNOWN: never asked for phone consent. BLOCKED: objected, withdrawn or restricted."
+          },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
           }
         },
         "required": [
@@ -93855,7 +95349,9 @@
           "follow_up",
           "stand",
           "work_order",
-          "phone_consent_allowed"
+          "phone_consent_allowed",
+          "phone_contact",
+          "customer_hint"
         ]
       },
       "GewaehrleistungDueListResponseDto": {
@@ -93957,7 +95453,9 @@
             "nullable": true
           },
           "cost_basis": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "null when no purchase price is recorded, also for an opening-balance car with later costs."
           },
           "asking_price": {
             "type": "string",
@@ -94049,6 +95547,9 @@
           "cost_basis": {
             "type": "string"
           },
+          "missing_cost_count": {
+            "type": "number"
+          },
           "average_days_in_stock": {
             "type": "number",
             "nullable": true
@@ -94067,6 +95568,7 @@
         "required": [
           "count",
           "cost_basis",
+          "missing_cost_count",
           "average_days_in_stock",
           "over_90_count",
           "over_90_cost_basis",
@@ -94697,6 +96199,57 @@
           }
         }
       },
+      "VehicleMoveTargetLotDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "VehicleMoveTargetSiteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "lots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleMoveTargetLotDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "lots"
+        ]
+      },
+      "VehicleMoveTargetsDto": {
+        "type": "object",
+        "properties": {
+          "sites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleMoveTargetSiteDto"
+            }
+          }
+        },
+        "required": [
+          "sites"
+        ]
+      },
       "MoveVehicleSiteDto": {
         "type": "object",
         "properties": {
@@ -94708,6 +96261,10 @@
           },
           "expectedLocationId": {
             "type": "string"
+          },
+          "moveDraftSales": {
+            "type": "boolean",
+            "description": "Confirms that open draft sales move with the vehicle."
           }
         },
         "required": [
@@ -95192,6 +96749,338 @@
           "lines"
         ]
       },
+      "VehicleTestDriveOperatorDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "addressStreet",
+          "addressZip",
+          "addressCity",
+          "phone",
+          "email"
+        ]
+      },
+      "VehicleTestDriveProtocolDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "mileageOut": {
+            "type": "number",
+            "nullable": true
+          },
+          "knownDamages": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverCompanyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceChecked": {
+            "type": "boolean"
+          },
+          "licenceCheckedName": {
+            "type": "string",
+            "nullable": true
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "operator": {
+            "$ref": "#/components/schemas/VehicleTestDriveOperatorDto"
+          }
+        },
+        "required": [
+          "id",
+          "vehicleId",
+          "startsAt",
+          "endsAt",
+          "plate",
+          "mileageOut",
+          "knownDamages",
+          "driverName",
+          "driverCompanyName",
+          "driverAddress",
+          "driverPhone",
+          "licenceChecked",
+          "licenceCheckedName",
+          "make",
+          "model",
+          "vin",
+          "operator"
+        ]
+      },
+      "VehicleTestDriveDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "mileageOut": {
+            "type": "number",
+            "nullable": true
+          },
+          "knownDamages": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverCompanyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceChecked": {
+            "type": "boolean"
+          },
+          "licenceCheckedName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "vehicleId",
+          "startsAt",
+          "endsAt",
+          "plate",
+          "mileageOut",
+          "knownDamages",
+          "driverName",
+          "driverCompanyName",
+          "driverAddress",
+          "driverPhone",
+          "licenceChecked",
+          "licenceCheckedName"
+        ]
+      },
+      "VehicleTestDriveListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleTestDriveDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "VehicleTestDriveDriverRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "mileageOut": {
+            "type": "number",
+            "nullable": true
+          },
+          "knownDamages": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverCompanyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "driverPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceChecked": {
+            "type": "boolean"
+          },
+          "licenceCheckedName": {
+            "type": "string",
+            "nullable": true
+          },
+          "retainUntil": {
+            "format": "date-time",
+            "type": "string",
+            "description": "The driver data is removed after this moment"
+          }
+        },
+        "required": [
+          "id",
+          "vehicleId",
+          "startsAt",
+          "endsAt",
+          "plate",
+          "mileageOut",
+          "knownDamages",
+          "driverName",
+          "driverCompanyName",
+          "driverAddress",
+          "driverPhone",
+          "licenceChecked",
+          "licenceCheckedName",
+          "retainUntil"
+        ]
+      },
+      "VehicleTestDriveDriverRecordListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleTestDriveDriverRecordDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateVehicleTestDriveDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "driverName": {
+            "type": "string",
+            "description": "The person at the wheel"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Planned return"
+          },
+          "plate": {
+            "type": "string",
+            "description": "Plate on the car, e.g. the dealer test plate"
+          },
+          "licenceChecked": {
+            "type": "boolean",
+            "description": "The driving licence was shown"
+          },
+          "knownDamages": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customerId",
+          "driverName",
+          "startsAt",
+          "endsAt",
+          "plate",
+          "licenceChecked"
+        ]
+      },
       "Autoscout24DmsPushActionDto": {
         "type": "string",
         "enum": [
@@ -95284,6 +97173,17 @@
           "last_sync_at",
           "last_sync_error_code",
           "idempotent_replay"
+        ]
+      },
+      "RegistrationIntakeAvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
         ]
       },
       "HolderDto": {
@@ -95473,14 +97373,15 @@
           }
         }
       },
-      "RecordFollowUpDto": {
+      "RecordGewaehrleistungFollowUpDto": {
         "type": "object",
         "properties": {
           "subject_type": {
             "type": "string",
             "enum": [
               "GEWAEHRLEISTUNG_SALE",
-              "ESTIMATE_VERSION"
+              "ESTIMATE_VERSION",
+              "VEHICLE_NOTICE"
             ]
           },
           "subject_id": {
@@ -95506,12 +97407,111 @@
             "format": "date",
             "nullable": true,
             "description": "Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead."
+          },
+          "revoke_phone_consent": {
+            "type": "boolean",
+            "description": "When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER."
+          },
+          "grant_phone_consent": {
+            "type": "boolean",
+            "description": "When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers."
+          },
+          "phone_consent_text_version": {
+            "type": "string",
+            "description": "Version of the consent wording shown."
+          },
+          "phone_consent_text_snapshot": {
+            "type": "string",
+            "description": "Consent wording exactly as shown."
+          },
+          "phone_consent_text_language": {
+            "type": "string",
+            "description": "Language (e.g. de) of the wording."
           }
         },
         "required": [
           "subject_type",
           "subject_id",
           "outcome"
+        ]
+      },
+      "RecordCallReasonDto": {
+        "type": "object",
+        "properties": {
+          "sale_id": {
+            "type": "string",
+            "description": "Id of the vehicle sale of the case."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_REQUESTED_CALLBACK",
+              "DEFECT_OR_OPEN_ORDER",
+              "SAFETY_RECALL"
+            ]
+          }
+        },
+        "required": [
+          "sale_id",
+          "reason"
+        ]
+      },
+      "CallReasonResponseDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_REQUESTED_CALLBACK",
+              "DEFECT_OR_OPEN_ORDER",
+              "SAFETY_RECALL"
+            ]
+          },
+          "recorded_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "recorded_at"
+        ]
+      },
+      "RecordVehicleNoticeFollowUpDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "follow_up_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Resubmission day (YYYY-MM-DD, Europe/Vienna). Not in the past, at most one year ahead."
+          },
+          "notice_ids": {
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "Open campaigns or recalls of the same vehicle.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "outcome",
+          "notice_ids"
         ]
       },
       "OpenLoanerFeeDto": {
@@ -102525,9 +104525,101 @@
           "meta"
         ]
       },
+      "PickerlContactHistoryEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "contacted_at": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "PHONE",
+              "EMAIL",
+              "SMS",
+              "IN_PERSON",
+              "POST"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ],
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true
+          },
+          "actor_name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "contacted_at",
+          "channel",
+          "outcome",
+          "note",
+          "follow_up_on",
+          "actor_name"
+        ]
+      },
+      "PickerlContactHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickerlContactHistoryEntryDto"
+            }
+          },
+          "open_follow_up_on": {
+            "type": "string",
+            "nullable": true,
+            "description": "Follow-up day of the current due month that is still open."
+          }
+        },
+        "required": [
+          "data",
+          "open_follow_up_on"
+        ]
+      },
       "RecordPickerlContactDto": {
         "type": "object",
         "properties": {
+          "revoke_phone_consent": {
+            "type": "boolean",
+            "description": "When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER."
+          },
+          "grant_phone_consent": {
+            "type": "boolean",
+            "description": "When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers."
+          },
+          "phone_consent_text_version": {
+            "type": "string",
+            "description": "Version of the consent wording shown."
+          },
+          "phone_consent_text_snapshot": {
+            "type": "string",
+            "description": "Consent wording exactly as shown."
+          },
+          "phone_consent_text_language": {
+            "type": "string",
+            "description": "Language (e.g. de) of the wording."
+          },
           "channel": {
             "type": "string",
             "enum": [
@@ -102567,26 +104659,6 @@
             ],
             "description": "Required when logging a PHONE contact for a customer without active PHONE consent."
           },
-          "revoke_phone_consent": {
-            "type": "boolean",
-            "description": "When true, immediately revokes active PHONE consents for PICKERL_REMINDER and SERVICE_REMINDER."
-          },
-          "grant_phone_consent": {
-            "type": "boolean",
-            "description": "When true, records a PHONE consent (PICKERL_REMINDER and SERVICE_REMINDER) given by the customer. Requires the consent text fields; rejected for restricted customers."
-          },
-          "phone_consent_text_version": {
-            "type": "string",
-            "description": "Version of the consent wording shown."
-          },
-          "phone_consent_text_snapshot": {
-            "type": "string",
-            "description": "Consent wording exactly as shown."
-          },
-          "phone_consent_text_language": {
-            "type": "string",
-            "description": "Language (e.g. de) of the wording."
-          },
           "note": {
             "type": "string",
             "maxLength": 500,
@@ -102594,7 +104666,8 @@
           },
           "follow_up_on": {
             "type": "string",
-            "description": "Follow-up day (YYYY-MM-DD, Vienna calendar). Must not be in the past.",
+            "nullable": true,
+            "description": "Follow-up day (YYYY-MM-DD, Vienna calendar). Left out keeps the open follow-up, null removes it. A new day must not be in the past.",
             "example": "2026-12-15"
           }
         }
@@ -102769,6 +104842,36 @@
             "type": "boolean",
             "description": "Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t)."
           },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CAR",
+              "LIGHT_TRUCK",
+              "MOTORCYCLE",
+              "TRAILER"
+            ],
+            "description": "Vehicle type: car, truck up to 3.5 t, motorcycle, trailer."
+          },
+          "fuel_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "power_kw": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 2000,
+            "description": "Engine power in kW."
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
+          },
           "make": {
             "type": "string"
           },
@@ -102805,6 +104908,43 @@
         "required": [
           "make",
           "model"
+        ]
+      },
+      "VehicleIdentitySuggestionDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "make",
+          "year"
+        ]
+      },
+      "VehicleIdentityLookupResponseDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "suggestion": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleIdentitySuggestionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "available",
+          "suggestion"
         ]
       },
       "VehicleValuationResponseDto": {
@@ -103072,6 +105212,26 @@
             "type": "string",
             "nullable": true
           },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "fuel_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "power_kw": {
+            "type": "number",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
+          },
           "pickerl_annual": {
             "type": "boolean"
           },
@@ -103130,6 +105290,36 @@
             "type": "boolean",
             "description": "Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t)."
           },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CAR",
+              "LIGHT_TRUCK",
+              "MOTORCYCLE",
+              "TRAILER"
+            ],
+            "description": "Vehicle type: car, truck up to 3.5 t, motorcycle, trailer."
+          },
+          "fuel_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "power_kw": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 2000,
+            "description": "Engine power in kW."
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
+          },
           "make": {
             "type": "string"
           },
@@ -103178,6 +105368,68 @@
             "description": "Tenant-defined custom field values keyed by definition key."
           }
         }
+      },
+      "DecommissionVehicleDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "SCRAPPED",
+              "EXPORTED",
+              "SOLD"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "VehicleLifecycleStateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "decommissioned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "decommission_reason": {
+            "type": "string",
+            "enum": [
+              "SCRAPPED",
+              "EXPORTED",
+              "SOLD"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "decommissioned_at",
+          "decommission_reason"
+        ]
+      },
+      "VehicleDeletionCheckDto": {
+        "type": "object",
+        "properties": {
+          "blocker": {
+            "type": "string",
+            "enum": [
+              "VEHICLE_DELETE_HAS_DOCUMENTS",
+              "VEHICLE_DELETE_HAS_ORDERS",
+              "VEHICLE_DELETE_HAS_TYRES",
+              "VEHICLE_DELETE_HAS_HISTORY"
+            ],
+            "nullable": true,
+            "description": "Error code of what blocks deletion, null when deletable."
+          }
+        },
+        "required": [
+          "blocker"
+        ]
       },
       "VehicleMileageResponseDto": {
         "type": "object",
@@ -103649,6 +105901,13 @@
           "DISMISSED"
         ]
       },
+      "OpenVehicleNoticeContactFilter": {
+        "type": "string",
+        "enum": [
+          "NOT_CONTACTED",
+          "RESUBMISSION_DUE"
+        ]
+      },
       "VehicleNoticeStatus": {
         "type": "string",
         "enum": [
@@ -103871,6 +106130,16 @@
               }
             ]
           },
+          "customer_hint": {
+            "nullable": true,
+            "description": "Customer block; recalls never carry the contact ban.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
+          },
           "open_order": {
             "nullable": true,
             "description": "Newest open workshop order of the vehicle at the active site, if any",
@@ -103878,6 +106147,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/OpenVehicleNoticeOrderDto"
+              }
+            ]
+          },
+          "follow_up": {
+            "nullable": true,
+            "description": "Latest follow-up entry of this case; null without contact.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FollowUpEntryResponseDto"
               }
             ]
           }
@@ -103902,7 +106181,9 @@
           "updatedAt",
           "vehicle",
           "customer",
-          "open_order"
+          "customer_hint",
+          "open_order",
+          "follow_up"
         ]
       },
       "OpenVehicleNoticeActionDto": {
@@ -121163,6 +123444,10 @@
             "type": "boolean",
             "description": "Parts only: deactivated part with stock left"
           },
+          "inactive": {
+            "type": "boolean",
+            "description": "Vendors only: deactivated vendor, after the active hits"
+          },
           "binLocation": {
             "type": "string",
             "nullable": true,
@@ -121966,6 +124251,11 @@
                 "$ref": "#/components/schemas/OnlineBookingRulesDto"
               }
             ]
+          },
+          "privacyNoticeUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Privacy notice link of the booking page of the active site"
           }
         },
         "required": [
@@ -121977,7 +124267,8 @@
           "siteName",
           "sites",
           "emailDeliveryAvailable",
-          "rules"
+          "rules",
+          "privacyNoticeUrl"
         ]
       },
       "UpdateOnlineBookingSettingsDto": {
@@ -121993,6 +124284,12 @@
           "createLink": {
             "type": "boolean",
             "description": "Creates the booking link of the active site if it has none"
+          },
+          "privacyNoticeUrl": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "http(s) link to the privacy notice of the active site; empty or null removes it"
           },
           "minLeadHours": {
             "type": "number",
@@ -122213,6 +124510,11 @@
               "NEW"
             ]
           },
+          "plateHolderName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Holder of the requested plate when it is not the matched customer."
+          },
           "openOrder": {
             "nullable": true,
             "description": "Live workshop order of the requested plate at this site, if any.",
@@ -122240,6 +124542,7 @@
           "holdExpiresAt",
           "customerStatus",
           "vehicleStatus",
+          "plateHolderName",
           "openOrder"
         ]
       },
@@ -122287,6 +124590,11 @@
           "lastName": {
             "type": "string"
           },
+          "companyName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Company name of a business customer."
+          },
           "email": {
             "type": "string",
             "nullable": true
@@ -122303,6 +124611,7 @@
           "id",
           "firstName",
           "lastName",
+          "companyName",
           "email",
           "phone",
           "blockLevel"
@@ -122325,13 +124634,18 @@
           "customerId": {
             "type": "string",
             "nullable": true
+          },
+          "ownerName": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "plate",
           "label",
-          "customerId"
+          "customerId",
+          "ownerName"
         ]
       },
       "BookingRequestMatchResponseDto": {
@@ -122536,7 +124850,7 @@
           },
           "createCustomer": {
             "type": "boolean",
-            "description": "Explicit choice to create a new customer although candidates exist; ignored when customerId is set."
+            "description": "Explicit choice to create a new customer although an e-mail match or candidates exist; ignored when customerId is set."
           },
           "newCustomerCompany": {
             "type": "boolean",
@@ -122690,7 +125004,16 @@
         "properties": {
           "workshopName": {
             "type": "string",
-            "description": "Workshop display name (the site name)"
+            "description": "Legal entity name, the sender of the booking mails"
+          },
+          "siteName": {
+            "type": "string",
+            "description": "Name of the booked site"
+          },
+          "privacyNoticeUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Privacy notice of the workshop; null when none is maintained"
           },
           "addressStreet": {
             "type": "string",
@@ -122745,6 +125068,8 @@
         },
         "required": [
           "workshopName",
+          "siteName",
+          "privacyNoticeUrl",
           "addressStreet",
           "addressZip",
           "addressCity",

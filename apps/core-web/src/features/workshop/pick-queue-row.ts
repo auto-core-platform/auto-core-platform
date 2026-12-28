@@ -16,6 +16,8 @@ export interface WorkshopPickQueueRow {
   stagingProgress: PickStagingProgress
   stagingLocationId: string | null
   stage: 'PLANNED' | 'RETURN' | null
+  /** AUT-3875: estimate (KVA) not approved yet, or declined. */
+  approval: 'WAITING' | 'DECLINED' | null
   /** The order ended (cancelled or work stopped): its box only has to be confirmed as put back. */
   boxToReturn: boolean
   pickProgress: { open: number; total: number }
@@ -33,6 +35,7 @@ export function toPickQueueRow(order: PickQueueOrder): WorkshopPickQueueRow {
     stagingProgress: getPickStagingProgress(order),
     stagingLocationId: order.stagingLocationId ?? null,
     stage: order.pick_stage ?? null,
+    approval: order.pick_approval ?? null,
     boxToReturn: order.status === 'CANCELLED' || Boolean(order.aborted_at),
     pickProgress: getPickProgress(order),
   }

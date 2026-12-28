@@ -1,4 +1,4 @@
-import { escapeLike } from '../common/utils/like-escape.util.js';
+import { vendorSearchMatchWhere } from './vendor-search.js';
 import type { Prisma } from '@prisma/client';
 import {
   resolveListLimit,
@@ -35,6 +35,14 @@ export type VendorListFilters = {
 /** Query string flag: only the literal `true` opts in. */
 export function parseIncludeInactive(value?: string): boolean {
   return value === 'true';
+}
+
+/** The deactivated rows of an offset query that already carries search and brand restriction. */
+export function inactiveVendorsOnly<Q extends { where?: object }>(query: Q) {
+  return {
+    ...query,
+    where: { AND: [query.where ?? {}, { is_active: false }] },
+  };
 }
 
 /** Positive integer brand ids of a comma-joined query value; anything else is dropped. */
@@ -127,28 +135,30 @@ export function vendorListFilterContext(query: VendorListFilters) {
   };
 }
 
-/** Same visibility as the offset list: the tenant's active suppliers (all with `includeInactive`); search covers name, email and account number, brandIds narrows to suppliers carrying any of the brands. */
+/** The tenant's active suppliers, all with `includeInactive`; brandIds narrows to suppliers carrying any of the brands. */
+export function vendorVisibilityWhere(
+  tenantId: string,
+  query: Pick<VendorListFilters, 'brandIds' | 'includeInactive'>,
+): Prisma.VendorWhereInput {
+  return {
+    ...(query.includeInactive
+      ? { tenant_id: tenantId }
+      : { tenant_id: tenantId, is_active: true }),
+    ...vendorBrandWhere(query.brandIds),
+  };
+}
+
+/** Same visibility as the offset list; `searchWhere` replaces the plain match of `query.search`. */
 export function buildVendorCursorWhere(
   tenantId: string,
   query: VendorListFilters,
+  searchWhere?: Prisma.VendorWhereInput,
 ): Prisma.VendorWhereInput {
-  const brand = vendorBrandWhere(query.brandIds);
-  const visibility: Prisma.VendorWhereInput = query.includeInactive
-    ? { tenant_id: tenantId }
-    : { tenant_id: tenantId, is_active: true };
-  const term = query.search;
-  const search: Prisma.VendorWhereInput | undefined = term
-    ? {
-        OR: (['name', 'email', 'account_number'] as const).map((field) => ({
-          [field]: {
-            contains: escapeLike(term),
-            mode: 'insensitive' as const,
-          },
-        })),
-      }
-    : undefined;
-  if (search && brand) {
-    return { ...visibility, AND: [search, brand] };
-  }
-  return { ...visibility, ...(search ?? brand) };
+  const visibility = vendorVisibilityWhere(tenantId, query);
+  const search =
+    searchWhere ??
+    (query.search
+      ? vendorSearchMatchWhere(query.search, { iban: false })
+      : undefined);
+  return search ? { ...visibility, AND: [search] } : visibility;
 }

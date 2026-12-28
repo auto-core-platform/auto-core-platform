@@ -42,6 +42,11 @@
     "de": "Keine Begutachtung vorhanden — bitte die letzte Plakette erfassen.",
     "public": false
   },
+  "PICKERL_CONTACT_BLOCKED": {
+    "en": "No contact: processing is restricted or the customer objected.",
+    "de": "Nicht kontaktieren: Verarbeitung eingeschränkt oder Kunde hat widersprochen.",
+    "public": true
+  },
   "PICKERL_CONSENT_BLOCKED": {
     "en": "Consent cannot be recorded: processing is restricted or the customer objected.",
     "de": "Die Einwilligung kann nicht erfasst werden: Verarbeitung eingeschränkt oder Kunde hat widersprochen.",
@@ -107,6 +112,12 @@
     "de": "Es wird nur die Marktwert-Bewertung unterstützt.",
     "public": false
   },
+  "VEHICLE_ALREADY_DECOMMISSIONED": {
+    "en": "This vehicle is already decommissioned.",
+    "de": "Dieses Fahrzeug ist bereits stillgelegt.",
+    "public": true,
+    "note": "AUT-3642"
+  },
   "VEHICLE_CLASS_ASSUMED_M1": {
     "en": "Vehicle class is not stored; §57a computation assumes ordinary M1 (Pkw) intervals.",
     "de": "Fahrzeugklasse ist nicht gespeichert; §57a-Berechnung setzt gewöhnliche M1-(Pkw)-Intervalle voraus.",
@@ -123,6 +134,30 @@
     "de": "CO₂-WLTP des Fahrzeugs außerhalb des gültigen Bereichs.",
     "public": true,
     "note": "AUT-2677: out-of-range CO2 (WLTP/NEDC) must reach the field instead of generic HTTP_400."
+  },
+  "VEHICLE_DELETE_HAS_DOCUMENTS": {
+    "en": "Has documents. Decommission it instead.",
+    "de": "Hat Belege. Bitte stattdessen stilllegen.",
+    "public": true,
+    "note": "AUT-3642"
+  },
+  "VEHICLE_DELETE_HAS_HISTORY": {
+    "en": "Has history. Decommission it instead.",
+    "de": "Hat Historie. Bitte stattdessen stilllegen.",
+    "public": true,
+    "note": "AUT-3642"
+  },
+  "VEHICLE_DELETE_HAS_ORDERS": {
+    "en": "Has orders or appointments. Decommission it instead.",
+    "de": "Hat Aufträge oder Termine. Bitte stattdessen stilllegen.",
+    "public": true,
+    "note": "AUT-3642"
+  },
+  "VEHICLE_DELETE_HAS_TYRES": {
+    "en": "Has tyres. Decommission it instead.",
+    "de": "Hat Reifen. Bitte stattdessen stilllegen.",
+    "public": true,
+    "note": "AUT-3642"
   },
   "VEHICLE_FIELD_CONFLICT": {
     "en": "Changed by someone else in the meantime.",
@@ -173,6 +208,18 @@
     "public": true,
     "note": "AUT-2261: notice, notice-task and labor package gates."
   },
+  "VEHICLE_NOTICE_FOLLOW_UP_MIXED_VEHICLES": {
+    "en": "One follow-up covers the actions of one vehicle only.",
+    "de": "Ein Nachfassen gilt nur für Aktionen eines Fahrzeugs.",
+    "public": true,
+    "note": "AUT-3676: contact follow-up of campaigns and recalls."
+  },
+  "VEHICLE_NOTICE_FOLLOW_UP_NOT_FOUND": {
+    "en": "Campaign or recall not found.",
+    "de": "Kampagne oder Rückruf wurde nicht gefunden.",
+    "public": true,
+    "note": "AUT-3676: contact follow-up of campaigns and recalls."
+  },
   "VEHICLE_NOTICE_NOT_EDITABLE": {
     "en": "Only open remarks and warnings can be edited.",
     "de": "Nur offene Anmerkungen und Warnungen können bearbeitet werden.",
@@ -202,6 +249,12 @@
     "de": "Ihre Rolle darf Hinweise dieses Fahrzeugs nicht ändern.",
     "public": true,
     "note": "AUT-2261: notice, notice-task and labor package gates."
+  },
+  "VEHICLE_NOT_DECOMMISSIONED": {
+    "en": "This vehicle is not decommissioned.",
+    "de": "Dieses Fahrzeug ist nicht stillgelegt.",
+    "public": true,
+    "note": "AUT-3642"
   },
   "VEHICLE_NOVA_CLASS_INVALID": {
     "en": "The NoVA class is invalid.",
@@ -255,6 +308,11 @@
     "public": true,
     "note": "Vehicle party endpoints and the customer delete gate. The party and customer screens map these codes."
   },
+  "VEHICLE_POWER_KW_OUT_OF_RANGE": {
+    "en": "Power must be a whole number from 0 to 2000 kW.",
+    "de": "Die Leistung muss eine ganze Zahl von 0 bis 2000 kW sein.",
+    "public": true
+  },
   "VEHICLE_PLATE_INVALID": {
     "en": "The plate needs a letter or digit.",
     "de": "Das Kennzeichen braucht einen Buchstaben oder eine Ziffer.",
@@ -264,6 +322,12 @@
     "en": "Vehicle stale proposal.",
     "de": "Die Fahrzeugdaten wurden seit der Erstellung dieses Vorschlags geändert. Bitte neu laden und erneut vorschlagen.",
     "public": false
+  },
+  "VEHICLE_STOCK_LIFECYCLE": {
+    "en": "Dealer stock vehicles are managed in vehicle stock.",
+    "de": "Bestandsfahrzeuge werden im Fahrzeugbestand verwaltet.",
+    "public": true,
+    "note": "AUT-3642"
   },
   "VEHICLE_STOCK_PURCHASE_REQUIRED": {
     "en": "Equipment can only be stored for a vehicle with a received stock purchase.",
@@ -278,6 +342,11 @@
       "field_issues"
     ],
     "note": "AUT-2359: blank vehicle make/model (field_issues of VEHICLE_VALIDATION_FAILED)."
+  },
+  "VEHICLE_TYPE_INVALID": {
+    "en": "Unknown vehicle type.",
+    "de": "Unbekannte Fahrzeugart.",
+    "public": true
   },
   "VEHICLE_VIN_DUPLICATE": {
     "en": "This VIN belongs to {{existingVehicleLabel}}.",
@@ -299,8 +368,8 @@
     "note": "AUT-3636: recording a lower reading in the vehicle file."
   },
   "VEHICLE_VIN_INVALID": {
-    "en": "The VIN must have 17 characters (A–Z without I, O, Q, and 0–9).",
-    "de": "Die FIN muss 17 Zeichen haben (A–Z ohne I, O, Q und 0–9).",
+    "en": "The VIN must have 17 characters, 5 to 17 if built before 1981 (A–Z without I, O, Q, and 0–9).",
+    "de": "Die FIN muss 17 Zeichen haben, vor Baujahr 1981 5 bis 17 (A–Z ohne I, O, Q und 0–9).",
     "public": true
   },
   "VEHICLE_YEAR_OUT_OF_RANGE": {

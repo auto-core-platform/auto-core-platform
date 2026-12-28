@@ -1,8 +1,14 @@
-import { Prisma, VehicleNoticeStatus, VehicleNoticeType } from '@prisma/client';
+import {
+  FollowUpStatus,
+  Prisma,
+  VehicleNoticeStatus,
+  VehicleNoticeType,
+} from '@prisma/client';
 import type {
   ListOpenVehicleNoticesQueryDto,
   OpenVehicleNoticeActionDto,
 } from './dto/vehicle-notice.dto.js';
+import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import { dateToDay } from './vehicle-party-date.util.js';
 
@@ -55,6 +61,33 @@ export function openNoticeStateFilter(
       };
     default:
       return { status: VehicleNoticeStatus.OPEN };
+  }
+}
+
+/** Contact stand filter of the case list: nobody has tried yet, or the resubmission day has come. */
+export function openNoticeContactFilter(
+  contact: ListOpenVehicleNoticesQueryDto['contact'],
+  tenantId: string,
+  now: Date,
+): Prisma.VehicleNoticeWhereInput {
+  switch (contact) {
+    case 'NOT_CONTACTED':
+      return { follow_up_entries: { none: { tenant_id: tenantId } } };
+    case 'RESUBMISSION_DUE':
+      return {
+        follow_up_entries: {
+          some: {
+            tenant_id: tenantId,
+            is_current: true,
+            status: FollowUpStatus.IN_PROGRESS,
+            follow_up_on: {
+              lte: new Date(`${viennaIsoDay(now)}T00:00:00.000Z`),
+            },
+          },
+        },
+      };
+    default:
+      return {};
   }
 }
 

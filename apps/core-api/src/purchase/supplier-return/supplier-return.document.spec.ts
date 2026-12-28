@@ -40,6 +40,22 @@ describe('supplier return slip (AUT-3298)', () => {
     );
   });
 
+  it('names the return address of the supplier, if one is stored (AUT-3723)', () => {
+    const row = returnRow();
+    row.vendor.extra_addresses = [
+      { kind: 'PICKUP', street: 'Yard 2' },
+      { kind: 'RETURN', street: 'Dock 3', zip: '4020', city: 'Linz' },
+    ];
+
+    const { text } = returnText(row, 'Workshop', 'de');
+
+    expect(text).toContain('Retourenadresse: Dock 3, 4020 Linz');
+    expect(text).not.toContain('Yard 2');
+    expect(returnText(returnRow(), 'Workshop', 'de').text).not.toContain(
+      'Retourenadresse',
+    );
+  });
+
   it('puts the same words on the PDF', () => {
     const document = buildReturnDocument(returnRow(), 'Workshop', 'de');
 

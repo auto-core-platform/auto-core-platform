@@ -184,3 +184,99 @@ describe('useWorkshopBoardAssignment booked-later hint (AUT-3749)', () => {
     expect((mocks.success.mock.calls[0][1] as { description?: string }).description).toBeUndefined()
   })
 })
+
+describe('useWorkshopBoardAssignment absence warning (AUT-3752)', () => {
+  const onLeave = new Map([
+    ['mech-b', { presenceStatus: 'ON_LEAVE' as const, presentSince: null, leaveUntil: '2026-12-23' }],
+  ])
+  const scheduledOn = (scheduledStartAt: string) => ({ ...order, scheduledStartAt }) as unknown as BoardOrder
+  const setupAbsent = (orders: BoardOrder[] = [order]) =>
+    renderHook(() => useWorkshopBoardAssignment('mechanic', { orders, mechanicNameById, presenceByMechanicId: onLeave }))
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.mutateAsync.mockResolvedValue({})
+  })
+
+  it('the warning carries Rückgängig, which PATCHes the previous mechanic', async () => {
+    const { result } = setupAbsent()
+    act(() => result.current.assign('o1', toMechanicB))
+    await waitFor(() => expect(mocks.warning).toHaveBeenCalledTimes(1))
+    const [message, options] = mocks.warning.mock.calls[0] as [string, { action: { label: string; onClick: () => void } }]
+    expect(message).toContain('Ben B')
+    expect(options.action.label).toBe('Rückgängig')
+    expect(mocks.success).not.toHaveBeenCalled()
+
+    act(() => options.action.onClick())
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(2))
+    expect(mocks.mutateAsync).toHaveBeenLastCalledWith({ orderId: 'o1', mechanicId: 'mech-a', expectedMechanicId: 'mech-b' })
+  })
+
+  it('a confirmed handover keeps the warning without Rückgängig', async () => {
+    const { result } = setupAbsent([startedOrder])
+    act(() => result.current.assign('o1', toMechanicB))
+    await waitFor(() => expect(result.current.handoverRequest).not.toBeNull())
+    act(() => result.current.confirmHandover('ALL'))
+    await waitFor(() => expect(mocks.warning).toHaveBeenCalledTimes(1))
+    expect(mocks.warning.mock.calls[0]).toHaveLength(1)
+  })
+
+  it('an appointment after the return brings no warning, only the move toast', async () => {
+    const { result } = setupAbsent([scheduledOn('2026-12-24T08:00:00.000Z')])
+    act(() => result.current.assign('o1', toMechanicB))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect(lastToast().message).toBe('WO-1 → Ben B')
+    expect(mocks.warning).not.toHaveBeenCalled()
+  })
+
+  it('an appointment on the last leave day still warns', async () => {
+    const { result } = setupAbsent([scheduledOn('2026-12-23T08:00:00.000Z')])
+    act(() => result.current.assign('o1', toMechanicB))
+    await waitFor(() => expect(mocks.warning).toHaveBeenCalledTimes(1))
+  })
+})
+
+describe('useWorkshopBoardAssignment mechanic double booking (AUT-3754)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const overlap = { orderNumber: 'WO-2026-0076', startAt: '2031-03-03T08:00:00.000Z', endAt: '2031-03-03T14:00:00.000Z' }
+  const hint = 'Überschneidet sich mit WO-2026-0076 (03.03. 09:00–15:00 Uhr)'
+
+  it('names the other order and time, keeps the assignment and offers Rückgängig', async () => {
+    mocks.mutateAsync.mockResolvedValue({ mechanicOverlaps: [overlap] })
+    const { result } = setup('mechanic')
+    act(() => result.current.assign('o1', toMechanicB))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect(lastToast().message).toBe('WO-1 → Ben B')
+    expect(mocks.success.mock.calls[0][1]).toMatchObject({ description: hint })
+    expect(lastToast().action?.label).toBe('Rückgängig')
+    expect(mocks.error).not.toHaveBeenCalled()
+
+    act(() => lastToast().action?.onClick())
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalledTimes(2))
+    expect(mocks.mutateAsync).toHaveBeenLastCalledWith({ orderId: 'o1', mechanicId: 'mech-a', expectedMechanicId: 'mech-b' })
+  })
+
+  it('shows no hint when nothing overlaps', async () => {
+    mocks.mutateAsync.mockResolvedValue({ mechanicOverlaps: [] })
+    const { result } = setup('mechanic')
+    act(() => result.current.assign('o1', toMechanicB))
+    await waitFor(() => expect(mocks.success).toHaveBeenCalledTimes(1))
+    expect((mocks.success.mock.calls[0][1] as { description?: string }).description).toBeUndefined()
+  })
+
+  it('puts the hint on the absence warning, which keeps Rückgängig', async () => {
+    mocks.mutateAsync.mockResolvedValue({ mechanicOverlaps: [overlap] })
+    const presenceByMechanicId = new Map([['mech-b', { presenceStatus: 'ON_LEAVE' as const, presentSince: null, leaveUntil: null }]])
+    const { result } = renderHook(() =>
+      useWorkshopBoardAssignment('mechanic', { orders: [order], mechanicNameById, presenceByMechanicId }),
+    )
+    act(() => result.current.assign('o1', toMechanicB))
+    await waitFor(() => expect(mocks.warning).toHaveBeenCalledTimes(1))
+    const [message, options] = mocks.warning.mock.calls[0] as [string, { description: string; action: { label: string } }]
+    expect(message).toContain('Ben B')
+    expect(options.description).toBe(hint)
+    expect(options.action.label).toBe('Rückgängig')
+    expect(mocks.success).not.toHaveBeenCalled()
+  })
+})

@@ -19,8 +19,15 @@ const ROW = {
   follow_up_on: null,
 }
 
-/** Mocks the list (honouring `followUp=due` like the API: day <= today) and the contact POST. */
-async function mockPickerl(page: Page, opts: { today: string; postStatus?: number }) {
+async function chooseResult(page: Page) {
+  await page.getByRole('dialog').getByRole('combobox', { name: 'Ergebnis' }).click()
+  await page.getByRole('option', { name: 'Erreicht', exact: true }).click()
+}
+
+type ContactHistory = { data: Array<Record<string, unknown>>; open_follow_up_on: string | null }
+
+/** Mocks the list (honouring `followUp=due` like the API: day <= today), the contact history and the contact POST. */
+async function mockPickerl(page: Page, opts: { today: string; postStatus?: number; history?: ContactHistory }) {
   const state = { today: opts.today, row: { ...ROW } as Record<string, unknown>, bodies: [] as ContactBody[], followUpParams: [] as Array<string | null> }
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), async (route) => {
     const url = new URL(route.request().url())
@@ -36,6 +43,9 @@ async function mockPickerl(page: Page, opts: { today: string; postStatus?: numbe
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse(rows, rows.length)) })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/v-follow-up/pickerl-contacts'), async (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ json: opts.history ?? { data: [], open_follow_up_on: null } })
+    }
     const body = route.request().postDataJSON() as ContactBody
     state.bodies.push(body)
     if (opts.postStatus && opts.postStatus >= 400) {
@@ -76,6 +86,7 @@ for (const viewport of [
 
       await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
       await expect(page.getByRole('dialog')).toBeVisible()
+      await chooseResult(page)
       await page.getByLabel('Notiz').fill('  Kunde ruft nach dem Urlaub zurück  ')
       await page.getByTestId('pickerl-follow-up-tomorrow').click()
       await expect(page.getByLabel('Wiedervorlage am')).toHaveValue('10.12.2026')
@@ -83,7 +94,7 @@ for (const viewport of [
 
       await page.getByRole('button', { name: 'Speichern' }).click()
       await expect(page.getByRole('dialog')).toBeHidden()
-      expect(state.bodies).toEqual([{ channel: 'PHONE', note: 'Kunde ruft nach dem Urlaub zurück', follow_up_on: '2026-12-10' }])
+      expect(state.bodies).toEqual([{ channel: 'PHONE', outcome: 'REACHED', note: 'Kunde ruft nach dem Urlaub zurück', follow_up_on: '2026-12-10' }])
       await expect(page.getByTestId('pickerl-contact-note').first()).toHaveText('Kunde ruft nach dem Urlaub zurück')
       await expect(page.getByTestId('pickerl-contact-follow-up').first()).toHaveText('Wiedervorlage 10.12.2026')
       // The success toast would cover the card at 375px: wait until it is gone, then bring the row into view.
@@ -109,6 +120,42 @@ for (const viewport of [
       await testInfo.attach(`pickerl-follow-up-filter-due-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
+    if (viewport.name === '375') {
+      test('WHEN the dialog is opened for a contacted vehicle THEN history and open follow-up fit at 375 px', async ({ page }, testInfo) => {
+        // The smoke run has no API behind it, so calls of the app shell that are not mocked answer 502:
+        // only the contact calls count, and the browser's own "Failed to load resource" lines are left out.
+        const problems: string[] = []
+        page.on('console', (message) => {
+          if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) problems.push(`console: ${message.text()}`)
+        })
+        page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+        page.on('response', (response) => {
+          if (response.status() >= 400 && response.url().includes('/pickerl')) problems.push(`${response.status()}: ${response.url()}`)
+        })
+        await page.clock.setFixedTime(new Date('2026-12-09T09:00:00Z'))
+        const entry = {
+          id: 'log-1',
+          contacted_at: '2026-12-01T09:00:00.000Z',
+          channel: 'PHONE',
+          outcome: 'APPOINTMENT_BOOKED',
+          note: 'Kommt am 8.1.',
+          follow_up_on: '2026-12-15',
+          actor_name: 'Max Berater',
+        }
+        await mockPickerl(page, { today: '2026-12-09', history: { data: [entry], open_follow_up_on: '2026-12-15' } })
+        await page.goto('/vehicles/pickerl-due')
+        await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
+        await expect(page.getByLabel('Wiedervorlage am')).toHaveValue('15.12.2026')
+        const history = page.getByRole('region', { name: 'Verlauf' })
+        await history.scrollIntoViewIfNeeded()
+        await expect(history).toContainText('Kommt am 8.1.')
+        await expect(page.getByRole('button', { name: 'Speichern' })).toBeInViewport()
+        expect(await history.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+        await testInfo.attach('pickerl-contact-dialog-history-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+        expect(problems).toEqual([])
+      })
+    }
+
     if (viewport.name !== '375') {
       test('contact without note and follow-up sends neither and shows no empty extras (empty state)', async ({ page }, testInfo) => {
         await page.clock.setFixedTime(new Date('2026-12-09T09:00:00Z'))
@@ -116,10 +163,11 @@ for (const viewport of [
         await page.goto('/vehicles/pickerl-due')
         await page.waitForLoadState('networkidle')
         await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
+        await chooseResult(page)
         await page.getByLabel('Notiz').fill('   ')
         await page.getByRole('button', { name: 'Speichern' }).click()
         await expect(page.getByRole('dialog')).toBeHidden()
-        expect(state.bodies).toEqual([{ channel: 'PHONE' }])
+        expect(state.bodies).toEqual([{ channel: 'PHONE', outcome: 'REACHED' }])
         await expect(page.getByTestId('pickerl-contact-note')).toHaveCount(0)
         await expect(page.getByTestId('pickerl-contact-follow-up')).toHaveCount(0)
         await testInfo.attach(`pickerl-contact-no-note-no-follow-up-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -133,6 +181,7 @@ for (const viewport of [
         await page.goto('/vehicles/pickerl-due')
         await page.waitForLoadState('networkidle')
         await page.getByRole('button', { name: 'Kontakt erfassen' }).first().click()
+        await chooseResult(page)
         await page.getByTestId('pickerl-follow-up-week').click()
         await page.getByRole('button', { name: 'Speichern' }).click()
         await expect(page.getByText('Das Wiedervorlage-Datum muss ein gültiges Datum ab heute sein.')).toBeVisible()

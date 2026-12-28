@@ -270,6 +270,20 @@ function buildRefChecks(
     case 'CATALOG_ITEM':
     case 'SUPPLIER_PRICE_LIST':
       return catalogItemRefChecks(client, tenantId);
+    case 'VEHICLE_NOTICE':
+      // The contact history is the proof that the customer was informed: undo must not delete it (AUT-3676).
+      return [
+        refCheck(
+          'followUpEntry',
+          UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_NOTICE,
+          ['vehicle_notice_id'],
+          (ids) =>
+            client.followUpEntry.findMany({
+              where: { tenant_id: tenantId, vehicle_notice_id: { in: ids } },
+              select: { id: true, vehicle_notice_id: true },
+            }),
+        ),
+      ];
     default:
       return [];
   }
@@ -341,6 +355,12 @@ function customerRefChecks(
           where: { tenant_id: tenantId, driver_customer_id: { in: ids } },
           select: { id: true, driver_customer_id: true },
         }),
+    ),
+    byCustomer(
+      'vehicleTestDrive',
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_TEST_DRIVE,
+      (ids) =>
+        client.vehicleTestDrive.findMany({ where: customerWhere(ids), select }),
     ),
     byCustomer(
       'vehicleOrder',
@@ -449,6 +469,12 @@ function vehicleRefChecks(
       UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_SALE,
       (ids) =>
         client.vehicleSale.findMany({ where: vehicleWhere(ids), select }),
+    ),
+    byVehicle(
+      'vehicleTestDrive',
+      UNDO_BLOCKED_REASONS.DOWNSTREAM_TEST_DRIVE,
+      (ids) =>
+        client.vehicleTestDrive.findMany({ where: vehicleWhere(ids), select }),
     ),
     byVehicle(
       'vehiclePurchase',

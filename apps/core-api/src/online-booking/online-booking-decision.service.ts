@@ -73,6 +73,7 @@ import {
   splitName,
   candidateNames,
   toMatchResponse,
+  vehicleOwnerName,
 } from './online-booking-match.js';
 import {
   toOpenOrder,
@@ -190,19 +191,6 @@ function customerCandidates(
       blockLevel: c.block_level,
     })),
   });
-}
-
-/** Company customers keep their name in company_name and empty first/last names. */
-function vehicleOwnerName(
-  customer: {
-    first_name: string;
-    last_name: string;
-    company_name: string | null;
-  } | null,
-): string | null {
-  if (!customer) return null;
-  const person = `${customer.first_name} ${customer.last_name}`.trim();
-  return customer.company_name?.trim() || person || null;
 }
 
 /** AUT-2330: the conflict names the vehicle and its owner so staff can decide in the dialog. */
@@ -475,6 +463,7 @@ export class OnlineBookingDecisionService {
       items: held.map((row, index) => ({
         customerStatus: statuses[index].customerStatus,
         vehicleStatus: statuses[index].vehicleStatus,
+        plateHolderName: statuses[index].plateHolderName,
         id: row.id,
         customerName: row.customer_name,
         email: row.email,
@@ -1163,17 +1152,20 @@ export class OnlineBookingDecisionService {
       await assertCustomerNotErased(tx, tenantId, dto.customerId);
       return dto.customerId;
     }
-    const { exact, candidates } = await findCustomerMatch(
-      tx,
-      tenantId,
-      request,
-    );
-    if (exact) {
-      return exact.id;
-    }
-    // Staff may explicitly choose to create a new customer despite candidates (`createCustomer`).
-    if (candidates.length > 0 && !dto.createCustomer) {
-      throw customerCandidates(candidates);
+    // `createCustomer` is staff's explicit choice: it wins over an e-mail match (another person on a
+    // shared address, AUT-3779) and over candidates.
+    if (!dto.createCustomer) {
+      const { exact, candidates } = await findCustomerMatch(
+        tx,
+        tenantId,
+        request,
+      );
+      if (exact) {
+        return exact.id;
+      }
+      if (candidates.length > 0) {
+        throw customerCandidates(candidates);
+      }
     }
     const { first, last } = splitName(request.customer_name);
     const company = dto.newCustomerCompany === true;

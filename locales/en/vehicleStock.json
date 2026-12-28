@@ -17,6 +17,11 @@
     "saveViewTitle": "Vehicle Stock",
     "searchPlaceholder": "VIN, plate, vehicle, customer",
     "statusFilterAria": "Filter by status",
+    "filters": {
+      "make": "Make",
+      "priceMax": "Price up to (€)",
+      "standingOver": "Days in stock over"
+    },
     "allStatuses": "All statuses",
     "deleteDraftTitle": "Delete draft purchase",
     "deleteDraftConfirm": "Delete this draft purchase?",
@@ -54,6 +59,22 @@
     "reservationExpiredFilter": "Reservation expired",
     "saleDraftFilter": "Sale in progress",
     "tradeInPending": "Trade-in not booked in"
+  },
+  "moveSite": {
+    "action": "Change site",
+    "title": "Change site",
+    "site": "Site",
+    "lot": "Parking lot",
+    "choose": "Please choose",
+    "submit": "Move",
+    "submitWithDraft": "Move with draft",
+    "pickBoth": "Choose site and parking lot.",
+    "noLots": "This site has no vehicle lot.",
+    "noSites": "No other site available.",
+    "loadFailed": "Could not load sites.",
+    "failed": "Could not change the site.",
+    "done": "Site changed",
+    "invoiceAt": "Issue the invoice at {{site}}."
   },
   "stockDetail": {
     "sold": {
@@ -765,7 +786,10 @@
       "over90": "Over 90 days",
       "over90Detail": "{{count}} · {{cost}} · {{share}}",
       "over90DetailNoCost": "{{count}} · {{share}}",
-      "aria": "Stock age totals"
+      "aria": "Stock age totals",
+      "missingCost_one": "{{missing}} of {{count}} car without cost basis",
+      "missingCost_other": "{{missing}} of {{count}} cars without cost basis",
+      "missingCostClear": "Show all cars"
     },
     "marginTotals": {
       "sales": "Sales",
@@ -1628,5 +1652,59 @@
     "expiredValue": "{{month}} – expired",
     "unknown": "Unknown",
     "saleExpired": "§57a sticker expired (until {{month}})"
+  },
+  "testDrive": {
+    "action": "Test drive",
+    "title": "Record test drive",
+    "customer": "Customer",
+    "driver": "Driver",
+    "from": "Start",
+    "to": "Return",
+    "plate": "Plate",
+    "licence": "Licence checked",
+    "damages": "Known damage",
+    "save": "Save",
+    "cancel": "Cancel",
+    "failed": "Test drive not saved.",
+    "blocked": {
+      "customer": "Choose a customer.",
+      "driver": "Enter the driver.",
+      "plate": "Enter the plate.",
+      "period": "Return must be after the start.",
+      "licence": "Check the licence."
+    },
+    "panelTitle": "Test drives",
+    "empty": "No test drive yet.",
+    "loadFailed": "Test drives not loaded.",
+    "protocol": "Report",
+    "erased": "Erased (GDPR)",
+    "print": {
+      "title": "Test drive report",
+      "print": "Print",
+      "back": "Back",
+      "loading": "Loading …",
+      "notFound": "Report not found.",
+      "vehicle": "Vehicle",
+      "vin": "VIN",
+      "mileage": "Mileage",
+      "driver": "Driver",
+      "company": "Company",
+      "address": "Address",
+      "phone": "Phone",
+      "licence": "Licence checked",
+      "yes": "Yes",
+      "yesBy": "Yes, by {{name}}",
+      "period": "Period",
+      "damages": "Known damage",
+      "terms": "Terms",
+      "termDriver": "Only the named person drives the vehicle.",
+      "termFines": "The driver pays fines incurred during the test drive.",
+      "termDamage": "Report damage and accidents at once.",
+      "return": "Return",
+      "returnTime": "Time",
+      "returnMileage": "Mileage",
+      "signatureDriver": "Driver signature",
+      "signatureDealer": "Dealer signature"
+    }
   }
 }

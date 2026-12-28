@@ -16,7 +16,7 @@
     },
     "estimateApprovalConfirmed": {
       "subject": "Bestätigung Ihrer Freigabe: Kostenvoranschlag {{estimateNumber}}",
-      "thanks": "vielen Dank für Ihre Freigabe des Kostenvoranschlags {{estimateNumber}} am {{approvedAt}}.",
+      "thanks": "vielen Dank für Ihre Freigabe des Kostenvoranschlags {{estimateNumber}} (Version {{version}}) über {{totalGross}} brutto am {{approvedAt}} Uhr.",
       "confirm": "Wir bestätigen Ihre Freigabe hiermit. {{contactSentence}}"
     },
     "orderReady": {
@@ -83,6 +83,8 @@
     }
   },
   "onlineBooking": {
+    "greeting": "Guten Tag {{name}}",
+    "plate": "Kennzeichen: {{plate}}",
     "accepted": {
       "subject": "Terminbestätigung {{when}}",
       "intro": "Ihr Termin bei {{workshop}} ist bestätigt.",
@@ -100,6 +102,7 @@
       "wishDropped": "Ihr Wunschtermin am {{when}} entfällt."
     },
     "rejected": {
+      "when": "Angefragter Termin: {{when}}",
       "subject": "Ihre Terminanfrage bei {{workshop}}",
       "intro": "wir können Ihre Terminanfrage nicht bestätigen.",
       "contact": "Bitte rufen Sie uns an: {{phone}}",
@@ -123,6 +126,11 @@
       "code": "{{code}}",
       "validity": "Der Code ist {{minutes}} Minuten gültig.",
       "ignore": "Wenn Sie keine Terminanfrage gestellt haben, ignorieren Sie diese E-Mail."
+    },
+    "received": {
+      "subject": "Anfrage erhalten – noch nicht bestätigt: {{when}}",
+      "intro": "Ihre Terminanfrage bei {{workshop}} ist angekommen. Sie ist noch nicht bestätigt.",
+      "hearBy": "Sie hören bis {{when}} von uns."
     }
   }
 }

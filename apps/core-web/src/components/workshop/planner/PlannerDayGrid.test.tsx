@@ -169,3 +169,50 @@ describe('PlannerDayGrid', () => {
     }).toEqual({ inside: undefined, late: 'true' })
   })
 })
+
+describe('PlannerDayGrid online requests (AUT-3812)', () => {
+  const date = '2026-08-21'
+  const hours = { isClosed: false, openTime: '07:30', closeTime: '17:00' }
+  const request = {
+    requestId: 'req-1',
+    bayId: 'bay-2',
+    customerName: 'Klaus Kombi',
+    start: '2026-08-21T06:00:00.000Z',
+    end: '2026-08-21T08:00:00.000Z',
+  }
+
+  function renderWithRequest(bookings: PlannerBooking[]) {
+    render(
+      <MemoryRouter>
+        <PlannerDayGrid
+          bays={[{ id: 'bay-2', name: 'Bay 2' }]}
+          date={date}
+          timezone="Europe/Vienna"
+          hours={hours}
+          slots={buildSlots(hours, 60, 'Europe/Vienna', date)}
+          bookings={bookings}
+          onlineRequests={[request]}
+          onSlotClick={() => undefined}
+        />
+      </MemoryRouter>,
+    )
+    return screen.getByTestId('planner-online-request-req-1')
+  }
+
+  it('WHEN a request holds a bay THEN the row shows it dashed with name and time, linking to the request', () => {
+    const block = renderWithRequest([])
+
+    expect(block).toHaveTextContent('Online-Anfrage · Klaus Kombi')
+    expect(block).toHaveTextContent('08:00–10:00')
+    expect(block).toHaveClass('border-dashed')
+    expect(block).toHaveAttribute('href', expect.stringContaining('/workshop/booking-requests?action='))
+    expect(block.style.width).not.toBe('')
+  })
+
+  it('WHEN an order overlaps a held time THEN both get their own lane', () => {
+    const block = renderWithRequest([plannerBooking('0001', '06:00', '08:00')])
+
+    const card = screen.getByRole<HTMLButtonElement>('button', { name: /0001/ })
+    expect(block.style.top).not.toBe(card.style.top)
+  })
+})

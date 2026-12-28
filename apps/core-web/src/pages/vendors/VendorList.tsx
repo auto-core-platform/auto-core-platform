@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
@@ -30,7 +30,10 @@ import { useFinanceRemovableList } from '@/features/actions/use-finance-removabl
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { InactiveVendorMatches } from './InactiveVendorMatches'
+import { useShowInactive } from './use-show-inactive'
 import { useVendorPendingCreate } from './useVendorPendingCreate'
+import { VendorSearchMatchLine } from './VendorSearchMatchLine'
 import { ExistingVendorLink, parseAccountNumberTaken } from './vendor-duplicate'
 
 function VendorNameCell({ vendor, onDismiss, onEdit }: { vendor: Vendor; onDismiss: (localId: string) => void; onEdit: (localId: string) => void }) {
@@ -45,6 +48,7 @@ function VendorNameCell({ vendor, onDismiss, onEdit }: { vendor: Vendor; onDismi
                 {vendor.name}
                 {vendor.is_active === false ? <Badge variant="outline">{tf('vendors.list.statusInactive')}</Badge> : null}
             </span>
+            <VendorSearchMatchLine match={vendor.search_match} />
             {failure ? (
                 <InteractionErrorMarker
                     message={failure}
@@ -162,7 +166,7 @@ function ShowInactiveFilter({ checked, onChange, label }: { checked: boolean; on
 export default function VendorList() {
     const { t, access, listActions, rowBehaviourFor } = useFinanceRemovableList(createVendorListActions, '/vendors')
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-    const [showInactive, setShowInactive] = useState(false)
+    const [showInactive, setShowInactive] = useShowInactive()
     const list = useVendorListState(queryParams, showInactive)
     const handleDelete = useVendorDelete(t)
     const { open: isDialogOpen, onOpenChange: setIsDialogOpen } = useActionDialogParam(ENTITY_ACTION_IDS.vendorCreate)
@@ -200,6 +204,8 @@ export default function VendorList() {
                     {getErrorMessage(payablesError)}
                 </p>
             )}
+
+            <InactiveVendorMatches query={queryParams} includeInactive={showInactive} onShow={() => setShowInactive(true)} />
 
             <DataTable
                 columns={columns}

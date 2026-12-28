@@ -25,7 +25,10 @@ import {
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { findIntakeCustomerMatch } from './workshop-intake-customer-match.helpers.js';
+import {
+  findIntakeCustomerMatch,
+  intakeCustomerName,
+} from './workshop-intake-customer-match.helpers.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import { lockRegisterIntake } from './workshop-register-lock.js';
 import {
@@ -241,6 +244,7 @@ const EMAIL_MATCH_CODE = 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH';
 
 interface EmailMatchCandidate {
   id: string;
+  type?: string | null;
   first_name: string;
   last_name: string;
   company_name: string | null;
@@ -270,9 +274,7 @@ function matchConflict(
     code: EMAIL_MATCH_CODE,
     message: 'A matching customer already exists.',
     candidateCustomerId: customer.id,
-    candidateName:
-      `${customer.first_name} ${customer.last_name}`.trim() ||
-      (customer.company_name ?? ''),
+    candidateName: intakeCustomerName(customer),
     // Only set when the typed email belongs to the candidate (AUT-2403): phone and name matches leave it out.
     ...(emailMatch ? { candidateEmailMatch: true } : {}),
     ...(customer.phone ? { candidatePhone: customer.phone } : {}),
@@ -364,20 +366,6 @@ export async function computeCustomerId(
   return customer.id;
 }
 
-function ownerDisplayName(
-  customer: {
-    company_name: string | null;
-    first_name: string;
-    last_name: string;
-  } | null,
-): string {
-  if (!customer) {
-    return '';
-  }
-  const person = `${customer.first_name} ${customer.last_name}`.trim();
-  return person || customer.company_name || '';
-}
-
 /** Same owner and same (or no) plate: nothing would change, so there is nothing to confirm. */
 function intakeChangesNothing(
   existing: { customer_id: string | null; plate: string | null },
@@ -411,6 +399,7 @@ export async function assertIntakeVinFreeOrConfirmed(
     customer: {
       select: {
         id: true,
+        type: true,
         company_name: true,
         first_name: true,
         last_name: true,
@@ -430,7 +419,7 @@ export async function assertIntakeVinFreeOrConfirmed(
     plate: existing.plate ?? '',
     make: existing.make,
     model: existing.model,
-    ownerName: ownerDisplayName(existing.customer),
+    ownerName: existing.customer ? intakeCustomerName(existing.customer) : '',
     ownerCustomerId: existing.customer?.id ?? '',
   });
 }
@@ -440,7 +429,7 @@ export async function executeRegisterIntake(
   tenantId: string,
   dto: RegisterIntakeDto,
 ) {
-  assertVehicleVin(dto.vin);
+  assertVehicleVin(dto.vin, dto.year);
   // Check and writes share one locked transaction (AUT-4016); a refused vehicle leaves no orphan customer.
   return prisma.$transaction(async (tx) => {
     await lockRegisterIntake(tx, tenantId, dto);

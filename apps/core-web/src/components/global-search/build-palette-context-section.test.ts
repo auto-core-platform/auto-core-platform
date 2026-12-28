@@ -1555,3 +1555,26 @@ describe('sold stock vehicle palette context (AUT-3598)', () => {
     expect(ids).toContain(ENTITY_ACTION_IDS.vehicleStockSell)
   })
 })
+
+describe('vehicle data fetch in Cmd+K (AUT-3644)', () => {
+  const vehicle = { id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2024, vin: 'WVWZZZSYNTH000001' }
+  const items = (vehicleIdentityAvailable: boolean, navigate = vi.fn()) =>
+    buildPaletteContextSection(
+      { entity: 'vehicle', id: vehicle.id }, accessForRole('ADMIN'), '',
+      { vehicle, vehicleIdentityAvailable } as never, translations,
+      { vehicle: { navigate, t: translations.vehicles } } as never,
+    )?.items ?? []
+
+  it('offers the fetch with a data provider and opens it on the vehicle file', () => {
+    const navigate = vi.fn()
+    const action = items(true, navigate).find((item) => item.id === 'vehicle.fetchData')
+
+    action?.onSelect()
+
+    expect(navigate).toHaveBeenCalledWith('/vehicles/vehicle-1?action=vehicle.fetchData', { replace: false })
+  })
+
+  it('offers nothing without a provider', () => {
+    expect(items(false).map((item) => item.id)).not.toContain('vehicle.fetchData')
+  })
+})

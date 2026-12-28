@@ -142,6 +142,36 @@ describe('SalesOrderDetail create invoice', () => {
   })
 
   it.each([
+    ['open order', { status: 'CONFIRMED', invoice: null }],
+    ['locked order', { status: 'INVOICED', invoice: { id: 'inv-1', status: 'FINALIZED' } }],
+  ])('WHEN an %s has a loaner fee THEN the total is the invoice total (AUT-4724)', (_name, state) => {
+    const loanerLine = {
+      ...baseOrder.items[0],
+      description: 'Leihwagen',
+      quantity: '3',
+      unit_price: '29.17',
+      total: '87.51',
+      gross_unit_price: '35.00',
+    }
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: { ...baseOrder, ...state, items: [loanerLine] },
+      isLoading: false,
+    })
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByTestId('order-total-gross')).toHaveTextContent('105,00')
+  })
+
+  it.each([
     ['a named customer', false],
     ['the walk-in customer', true],
   ])('offers exactly one way to change %s (AUT-3376)', (_name, walkIn) => {

@@ -234,6 +234,7 @@ VALUES
   ('vehicle_mileage_entries'),
   ('vehicle_parties'),
   ('vehicle_purchases'),
+  ('vehicle_test_drives'),
   ('vehicle_valuation_snapshots'),
   ('workshop_booking_request_idempotency'),
   ('workshop_orders'),
@@ -622,6 +623,7 @@ VALUES
   ('fiscal_registers', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('follow_up_entries', 'tenant_members', 'tenant_id,actor_member_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('follow_up_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('follow_up_entries', 'vehicle_notices', 'tenant_id,vehicle_notice_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('follow_up_entries', 'vehicle_sales', 'tenant_id,vehicle_sale_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('follow_up_entries', 'workshop_estimate_versions', 'tenant_id,workshop_estimate_version_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('german_register_archives', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1232,6 +1234,10 @@ VALUES
   ('vehicle_sales', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'vehicle_purchases', 'tenant_id,trade_in_purchase_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_test_drives', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_test_drives', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_test_drives', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_test_drives', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_trade_in_revaluations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_trade_in_revaluations', 'vehicle_purchases', 'tenant_id,vehicle_purchase_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('vehicle_trade_in_revaluations', 'vehicle_sales', 'tenant_id,vehicle_sale_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
@@ -1819,6 +1825,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_booking_request_idempotency"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_valuation_snapshots"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."vehicle_test_drives"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_purchases"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

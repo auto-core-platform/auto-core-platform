@@ -1,8 +1,8 @@
 import { Mail, MessageSquare, Phone, Send, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '@/lib/format'
-import { Badge } from '@/components/ui/badge'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { PhoneContactBadge, type PhoneContact } from '@/components/customers/phone-contact-badge'
+import { useFollowUpLabels } from '@/components/follow-up/follow-up-labels'
 
 export type PickerlContactOutcome = 'REACHED' | 'NO_ANSWER' | 'APPOINTMENT_BOOKED' | 'DECLINED'
 export type PickerlContactChannel = 'PHONE' | 'EMAIL' | 'SMS' | 'IN_PERSON' | 'POST'
@@ -41,6 +41,7 @@ export function PickerlContactCell({
   emDash: string
 }) {
   const { t } = useTranslation('vehicles')
+  const outcomeLabels = useFollowUpLabels()
   if (!contactedAt || !channel) {
     return <span>{emDash}</span>
   }
@@ -69,7 +70,7 @@ export function PickerlContactCell({
             data-testid="pickerl-contact-outcome"
             className="mt-1 block w-fit rounded-md border px-1.5 py-0.5 text-xs font-medium"
           >
-            {t(`pickerlDue.contactDialog.outcomes.${outcome}`)}
+            {outcomeLabels.outcome(outcome)}
           </span>
         )}
       </span>
@@ -79,15 +80,20 @@ export function PickerlContactCell({
 
 export function PickerlPhoneCell({
   phone,
-  phoneConsentAllowed,
+  phoneContact,
+  doNotContact = false,
   emDash,
 }: {
   phone: string
-  phoneConsentAllowed: boolean
+  phoneContact: PhoneContact
+  /** The ban is named next to the customer, so no "obtain consent" hint here. */
+  doNotContact?: boolean
   emDash: string
 }) {
-  const { t } = useTranslation('vehicles')
-  if (phoneConsentAllowed) {
+  if (doNotContact) {
+    return <span className="text-muted-foreground">{phone || emDash}</span>
+  }
+  if (phoneContact === 'GRANTED') {
     if (!phone) {
       return <span>{emDash}</span>
     }
@@ -106,19 +112,7 @@ export function PickerlPhoneCell({
   return (
     <div className="flex items-center gap-2 whitespace-nowrap">
       <span className="text-muted-foreground">{phone || emDash}</span>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button type="button" className="rounded-md max-sm:min-h-11" onClick={(e) => e.stopPropagation()}>
-            <Badge variant="outline" data-testid="pickerl-no-consent-badge">
-              {t('pickerlDue.noConsentBadge')}
-            </Badge>
-          </button>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-xs space-y-1">
-          <p>{t('pickerlDue.noPhoneConsentHint')}</p>
-          <p>{t('pickerlDue.obtainConsentHint')}</p>
-        </TooltipContent>
-      </Tooltip>
+      <PhoneContactBadge state={phoneContact} noConsentTestId="pickerl-no-consent-badge" />
     </div>
   )
 }

@@ -11,6 +11,15 @@ type Handler = (...args: never[]) => unknown;
 const HANDLERS = {
   history: { method: 'GET', path: '/api/follow-ups' },
   record: { method: 'POST', path: '/api/follow-ups' },
+  recordCallReason: { method: 'POST', path: '/api/follow-ups/call-reasons' },
+  vehicleNoticeHistory: {
+    method: 'GET',
+    path: '/api/follow-ups/vehicle-notices/:noticeId',
+  },
+  recordForVehicleNotices: {
+    method: 'POST',
+    path: '/api/follow-ups/vehicle-notices',
+  },
 } as const;
 
 type HandlerName = keyof typeof HANDLERS;

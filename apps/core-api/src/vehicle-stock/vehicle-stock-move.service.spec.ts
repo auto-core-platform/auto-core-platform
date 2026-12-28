@@ -20,7 +20,17 @@ describe('VehicleStockMoveService', () => {
   let prisma: TestPrisma;
   let transactionClient: {
     $queryRaw: jest.Mock;
+    workshopOrder: { findFirst: jest.Mock };
+    vehicleSale: { findMany: jest.Mock; updateMany: jest.Mock };
+    vehicle: { updateMany: jest.Mock };
   };
+  const move = (extra: { moveDraftSales?: boolean } = {}) =>
+    service.moveAcrossSites(vehicleId, {
+      toSiteId: targetSiteId,
+      toLocationId: targetLocationId,
+      expectedLocationId: currentLocationId,
+      ...extra,
+    });
   let tenantContext: { getTenantId: jest.Mock };
   let siteContext: { listAuthorizedSiteIds: jest.Mock };
 
@@ -50,6 +60,14 @@ describe('VehicleStockMoveService', () => {
       },
       storageLocation: {
         findFirst: jest.fn().mockResolvedValue({ id: targetLocationId }),
+      },
+      workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+      vehicleSale: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      vehicleSaleLine: {
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       vehicle: {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -122,5 +140,36 @@ describe('VehicleStockMoveService', () => {
         expectedLocationId: currentLocationId,
       }),
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
+  });
+
+  it('refuses a move while a preparation order is open', async () => {
+    transactionClient.workshopOrder.findFirst.mockResolvedValue({ id: 'wo-1' });
+
+    await expect(move()).rejects.toMatchObject({
+      response: { code: 'VEHICLE_MOVE_PREP_OPEN' },
+    });
+    expect(transactionClient.vehicle.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('names an open draft sale until the caller confirms it', async () => {
+    transactionClient.vehicleSale.findMany.mockResolvedValue([
+      { id: 'sale-1', sale_number: 'VS-1', trade_in_purchase_id: null },
+    ]);
+
+    await expect(move()).rejects.toMatchObject({
+      response: { code: 'VEHICLE_MOVE_OPEN_SALE_DRAFT', saleNumber: 'VS-1' },
+    });
+    expect(transactionClient.vehicleSale.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses a draft with a trade-in even when confirmed', async () => {
+    transactionClient.vehicleSale.findMany.mockResolvedValue([
+      { id: 'sale-1', sale_number: 'VS-1', trade_in_purchase_id: 'vp-1' },
+    ]);
+
+    await expect(move({ moveDraftSales: true })).rejects.toMatchObject({
+      response: { code: 'VEHICLE_MOVE_DRAFT_HAS_TRADE_IN' },
+    });
+    expect(transactionClient.vehicleSale.updateMany).not.toHaveBeenCalled();
   });
 });

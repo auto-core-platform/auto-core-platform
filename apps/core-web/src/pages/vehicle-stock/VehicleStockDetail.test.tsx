@@ -12,6 +12,16 @@ import VehicleStockDetail from './VehicleStockDetail'
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/api/vehicle-test-drives', () => ({
+  useVehicleTestDrives: () => ({ data: { data: [] }, isError: false }),
+  useCreateVehicleTestDrive: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
+const mySites = vi.hoisted(() => ({ data: [{ id: 'site-wien' }] as Array<{ id: string }> }))
+vi.mock('@/api/sites', () => ({ useMySites: () => mySites }))
+vi.mock('@/api/vehicle-stock-move', () => ({
+  useVehicleMoveTargets: () => ({ data: { sites: [] }, isError: false }),
+  useMoveVehicleSite: () => ({ mutate: vi.fn(), reset: vi.fn(), error: null, isPending: false }),
+}))
 vi.mock('@/api/vehicle-listing', () => ({ useVehicleListing: () => ({ data: null, isLoading: false, isError: false }) }))
 vi.mock('@/api/vehicle-stock-photos', async (original) => ({
   ...await original<typeof import('@/api/vehicle-stock-photos')>(),
@@ -60,6 +70,7 @@ describe('VehicleStockDetail (AUT-659)', () => {
   afterEach(cleanup)
   beforeEach(() => {
     vi.clearAllMocks()
+    mySites.data = [{ id: 'site-wien' }]
     mockPrepOrders({ data: { data: [] } })
     vi.mocked(vehicleStockApi.useCreateVehicleCost).mockReturnValue(
       { mutateAsync: vi.fn(), isPending: false } as unknown as ReturnType<typeof vehicleStockApi.useCreateVehicleCost>,
@@ -70,6 +81,23 @@ describe('VehicleStockDetail (AUT-659)', () => {
     vi.mocked(vehicleStockApi.usePatchVehicleStock).mockReturnValue(
       { mutateAsync: vi.fn() } as unknown as ReturnType<typeof vehicleStockApi.usePatchVehicleStock>,
     )
+  })
+
+  it('WHEN the user works at one site only THEN no site change is offered (AUT-3590)', () => {
+    mockDetail({ data: stockVehicle })
+    renderPage()
+
+    expect(screen.queryByRole('button', { name: deVehicleStock.moveSite.action })).toBeNull()
+  })
+
+  it('WHEN the user has a second site THEN "Standort wechseln" opens the dialog (AUT-3590)', async () => {
+    mySites.data = [{ id: 'site-wien' }, { id: 'site-graz' }]
+    mockDetail({ data: stockVehicle })
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: deVehicleStock.moveSite.action }))
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent(deVehicleStock.moveSite.noSites)
   })
 
   // Regression (AUT-883 validation): a failed load (404/500) kept the loading skeleton on screen for ever.

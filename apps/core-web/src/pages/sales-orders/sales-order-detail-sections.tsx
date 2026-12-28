@@ -287,7 +287,13 @@ export function SalesOrderItemsCard({
           <SalesOrderDiscountSummary items={order.items} />
           <OrderTotalsFooter
             summary={summarizeTax(
-              order.items.map((item) => ({ net: Number(item.total), rate: Number(item.tax_rate) })),
+              order.items.map((item) => ({
+                net: Number(item.total),
+                rate: Number(item.tax_rate),
+                atGross: item.gross_unit_price
+                  ? { quantity: Number(item.quantity), unitPrice: Number(item.unit_price), grossUnitPrice: Number(item.gross_unit_price) }
+                  : undefined,
+              })),
             )}
           />
         </StickyTotals>

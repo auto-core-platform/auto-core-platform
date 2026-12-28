@@ -9,7 +9,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatDateUtcMedium } from '@/lib/format'
 import type { VehicleGewaehrleistungDueRow } from '@/api/vehicle-stock'
 
-export const FOLLOW_UP_STAND_OPTIONS = ['ACTIVE', 'OPEN', 'IN_PROGRESS', 'DONE', 'ALL'] as const
+export const FOLLOW_UP_STAND_OPTIONS = ['ACTIVE', 'FOLLOW_UP_DUE', 'OPEN', 'IN_PROGRESS', 'DONE', 'ALL'] as const
 
 type FollowUp = VehicleGewaehrleistungDueRow['follow_up']
 type WorkOrder = VehicleGewaehrleistungDueRow['work_order']
@@ -37,13 +37,25 @@ function EntryStandBadge({ followUp }: { followUp: FollowUp }) {
   return <StatusBadge status={stand} label={labels.stand(stand)} />
 }
 
+function StandBadge({ stand, followUp }: { stand?: Stand; followUp: FollowUp }) {
+  return stand ? <CaseStandBadge stand={stand} followUp={followUp} /> : <EntryStandBadge followUp={followUp} />
+}
+
+type StandCellProps = {
+  stand?: Stand
+  followUp: FollowUp
+  workOrder: WorkOrder
+  /** Off where the entry status must not read as the state of the case (AUT-3676). */
+  showBadge?: boolean
+}
+
 /** "Stand" of one case, then the latest entry (result, who, when, note) and the work order. */
-export function FollowUpStandCell({ stand, followUp, workOrder }: { stand?: Stand; followUp: FollowUp; workOrder: WorkOrder }) {
+export function FollowUpStandCell({ stand, followUp, workOrder, showBadge = true }: StandCellProps) {
   const { t } = useTranslation('vehicles')
   const labels = useFollowUpLabels()
   return (
     <div className="space-y-1 text-sm">
-      {stand ? <CaseStandBadge stand={stand} followUp={followUp} /> : <EntryStandBadge followUp={followUp} />}
+      {showBadge ? <StandBadge stand={stand} followUp={followUp} /> : null}
       {followUp ? (
         <>
           <p>

@@ -50,8 +50,8 @@ type VehicleListResponse = {
   }
 }
 
-/** Kind filter of the vehicle list (AUT-1758): customer vehicles, dealer stock or both. */
-export type VehicleKind = 'customer' | 'stock' | 'all'
+/** Kind filter of the vehicle list (AUT-1758): customer vehicles, dealer stock, both, or the retired ones (AUT-3642). */
+export type VehicleKind = 'customer' | 'stock' | 'all' | 'decommissioned'
 
 export const vehicleKeys = {
   all: ['vehicles'] as const,
@@ -64,12 +64,15 @@ export const vehicleKeys = {
   cappedCount: (filters: CursorListQueryParams) =>
     [...vehicleKeys.all, 'capped-count', filters] as const,
   detail: (id: string) => [...vehicleKeys.all, 'detail', id] as const,
+  identityLookup: (vin: string) => [...vehicleKeys.all, 'identity-lookup', vin] as const,
   pickerlDue: (filters: string) => [...vehicleKeys.all, 'pickerlDue', { filters }] as const,
   pickerlDueAll: () => [...vehicleKeys.all, 'pickerlDue'] as const,
+  pickerlContacts: (vehicleId: string) => [...vehicleKeys.all, 'pickerlContacts', vehicleId] as const,
   openPickerlOrder: (vehicleId: string) => [...vehicleKeys.all, vehicleId, 'openPickerlOrder'] as const,
   /** Under the detail key, so a detail refresh also refreshes the mileage. */
   mileage: (vehicleId: string) => [...vehicleKeys.all, 'detail', vehicleId, 'mileage'] as const,
   parties: (vehicleId: string) => [...vehicleKeys.all, vehicleId, 'parties'] as const,
+  deletionCheck: (vehicleId: string) => [...vehicleKeys.all, vehicleId, 'deletionCheck'] as const,
 }
 
 /** Party writes and vehicle customer changes move the main contact and the customer's vehicle list. */
@@ -217,6 +220,21 @@ export function useVehicle<TVehicle = Vehicle>(id: string, options?: { enabled?:
   return useQuery<TVehicle>({
     ...vehicleDetailQueryOptions<TVehicle>(id),
     enabled: !!id && (options?.enabled ?? true),
+  })
+}
+
+/** Whether a vehicle data provider answers, and what it knows about a VIN that has no vehicle yet (AUT-3644). */
+export function useVehicleIdentityLookup(vin: string, enabled: boolean) {
+  return useQuery({
+    queryKey: vehicleKeys.identityLookup(vin),
+    queryFn: async () => {
+      const query = vin ? `?vin=${encodeURIComponent(vin)}` : ''
+      const response = await fetchWithAuth(`/api/vehicles/identity-lookup${query}`)
+      if (!response.ok) await throwHttpError(response)
+      return response.json() as Promise<components['schemas']['VehicleIdentityLookupResponseDto']>
+    },
+    enabled,
+    staleTime: VEHICLE_DETAIL_STALE_MS,
   })
 }
 
@@ -387,11 +405,27 @@ export type RecordPickerlContactInput = {
   no_consent_reason?: 'CUSTOMER_CALLED' | 'ACTIVE_ORDER' | 'MARKETING_CALL_WITHOUT_CONSENT'
   revoke_phone_consent?: boolean
   note?: string
-  follow_up_on?: string
+  /** Left out keeps the open follow-up, `null` removes it (AUT-3671). */
+  follow_up_on?: string | null
   grant_phone_consent?: boolean
   phone_consent_text_version?: string
   phone_consent_text_snapshot?: string
   phone_consent_text_language?: string
+}
+
+/** Contacts with the current keeper of the vehicle and the follow-up that is still open (AUT-3671). */
+export function usePickerlContacts(vehicleId: string) {
+  return useQuery({
+    queryKey: vehicleKeys.pickerlContacts(vehicleId),
+    staleTime: 0,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`/api/vehicles/${vehicleId}/pickerl-contacts`)
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.loadPickerlContactsFailed'))
+      }
+      return (await response.json()) as components['schemas']['PickerlContactHistoryResponseDto']
+    },
+  })
 }
 
 export function useRecordPickerlContact() {
@@ -409,8 +443,9 @@ export function useRecordPickerlContact() {
       }
       return (await response.json()) as components['schemas']['PickerlContactLogResponseDto']
     },
-    onSuccess: () => {
+    onSuccess: (_entry, { vehicleId }) => {
       queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
+      queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlContacts(vehicleId) })
       queryClient.invalidateQueries({ queryKey: customerKeys.all })
     },
   })

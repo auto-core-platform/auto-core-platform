@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { ReactNode } from 'react'
 import type { EffectiveCapabilities } from '@/api/auth-session'
 import deCommon from '../../../../../locales/de/common.json'
+import deVehicles from '../../../../../locales/de/vehicles.json'
 import { VehicleInfoCard } from './VehicleInfoCard'
 import type { VehicleDetailResponse } from './vehicle-detail-model'
 
@@ -113,5 +114,35 @@ describe('VehicleInfoCard first registration date (AUT-1759)', () => {
     const field = screen.getByText('Erstzulassung-Feld').parentElement
     expect(field?.querySelector('button')).toHaveTextContent('10.04.2021')
     expect(screen.queryByText('2021-04-10')).not.toBeInTheDocument()
+  })
+})
+
+describe('VehicleInfoCard trailer (AUT-3639)', () => {
+  it('shows the type mark and no engine field', () => {
+    mocks.capabilities = null
+    renderCard({ ...vehicle, vehicle_type: 'TRAILER' })
+
+    expect(screen.getByTestId('vehicle-kind-badges')).toBeInTheDocument()
+    expect(screen.queryByText(deVehicles.detail.engine)).not.toBeInTheDocument()
+  })
+})
+
+describe('VehicleInfoCard short chassis number (AUT-3647)', () => {
+  const editVin = (year: number, draft: string) => {
+    renderCard({ ...vehicle, year, vin: null } as unknown as VehicleDetailResponse)
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.detail.empty.vin }))
+    fireEvent.change(screen.getByRole('textbox', { name: deVehicles.detail.aria.vin }), { target: { value: draft } })
+  }
+
+  it('hints at a short number on a vehicle built before 1981', () => {
+    editVin(1968, '8113456')
+
+    expect(screen.getByText(new RegExp(deVehicles.dialog.vinShort))).toBeInTheDocument()
+  })
+
+  it('gives no hint on a newer vehicle', () => {
+    editVin(2018, '8113456')
+
+    expect(screen.queryByText(new RegExp(deVehicles.dialog.vinShort))).not.toBeInTheDocument()
   })
 })

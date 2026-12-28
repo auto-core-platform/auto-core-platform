@@ -1,15 +1,15 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
+import { FollowUpDayQuickPicks } from '@/components/follow-up/FollowUpDayQuickPicks'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
-import { followUpInDays, PICKERL_NOTE_MAX_LENGTH, type FollowUpDraft } from './pickerl-follow-up'
+import { PICKERL_NOTE_MAX_LENGTH, type FollowUpDraft } from './pickerl-follow-up'
 import { Textarea } from '@/components/ui/textarea'
 
 type PickerlFollowUpFieldsProps = { draft: FollowUpDraft }
 
 /** Optional note and follow-up day with quick picks (AUT-1813). */
 export function PickerlFollowUpFields({ draft }: PickerlFollowUpFieldsProps) {
-  const { note, setNote: onNoteChange, followUpOn, setFollowUpOn: onFollowUpChange } = draft
+  const { note, setNote: onNoteChange, followUpOn, setFollowUpOn: onFollowUpChange, minFollowUpOn } = draft
   const { t } = useTranslation('vehicles')
   return (
     <>
@@ -27,44 +27,12 @@ export function PickerlFollowUpFields({ draft }: PickerlFollowUpFieldsProps) {
 
       <div className="space-y-2">
         <Label htmlFor="pickerl-contact-follow-up">{t('pickerlDue.contactDialog.followUp')}</Label>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-11"
-            data-testid="pickerl-follow-up-tomorrow"
-            onClick={() => onFollowUpChange(followUpInDays(1))}
-          >
-            {t('pickerlDue.contactDialog.followUpTomorrow')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="min-h-11"
-            data-testid="pickerl-follow-up-week"
-            onClick={() => onFollowUpChange(followUpInDays(7))}
-          >
-            {t('pickerlDue.contactDialog.followUpWeek')}
-          </Button>
-          {followUpOn ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="min-h-11"
-              onClick={() => onFollowUpChange('')}
-            >
-              {t('pickerlDue.contactDialog.followUpClear')}
-            </Button>
-          ) : null}
-        </div>
+        <FollowUpDayQuickPicks value={followUpOn} onChange={onFollowUpChange} testIdPrefix="pickerl-follow-up" />
         <DateField
           id="pickerl-contact-follow-up"
           value={followUpOn}
           onChange={onFollowUpChange}
-          minDate={followUpInDays(0)}
+          minDate={minFollowUpOn}
         />
       </div>
     </>

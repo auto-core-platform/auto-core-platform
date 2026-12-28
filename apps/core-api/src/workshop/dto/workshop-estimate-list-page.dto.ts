@@ -84,6 +84,10 @@ export class WorkshopEstimateListRowDto {
   @ApiProperty()
   deviates!: boolean;
 
+  /** True for a sent estimate whose order changed after it was sent (AUT-3878). */
+  @ApiProperty()
+  changed_since_send!: boolean;
+
   /** Gross total of the order now; only for a draft, whose own total is not fixed until it is sent (AUT-1933). */
   @ApiProperty({ type: String, nullable: true })
   draft_preview_total_gross!: string | null;

@@ -3,8 +3,10 @@ import { DE_FINANCE } from "./helpers/de-finance";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { trackErrors } from "./utils/track-errors";
 import { createMockVendor } from "./utils/mock-factories";
+import deCommon from "../../../locales/de/common.json" with { type: "json" };
 
 const contacts = DE_FINANCE.vendors.detail.contacts;
+const DE_DISCARD = deCommon.discardChanges;
 const VENDOR_ID = "vendor-contacts-1";
 
 type SavedBody = Record<string, unknown>;
@@ -124,6 +126,29 @@ for (const viewport of viewports) {
       expect(errors).toEqual([]);
     });
 
+    if (viewport.width === 375) {
+      test("WHEN a contact with only role and phone is saved THEN it is still there after a reload", async ({ page }, testInfo) => {
+        const errors = trackErrors(page);
+        const saved = await mockVendor(page, { phone: null });
+        await new AutoCorePage(page, "Bosch Parts Direct").navigate(`/vendors/${VENDOR_ID}`);
+
+        await page.getByRole("button", { name: contacts.edit }).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("button", { name: contacts.add }).click();
+        await dialog.getByLabel(contacts.role).fill("Bestellannahme");
+        await dialog.getByLabel(`${contacts.personN.replace("{{n}}", "1")}: ${contacts.personPhone}`, { exact: true }).fill("+43 1 555");
+        await dialog.getByRole("button", { name: DE_FINANCE.actions.save }).click();
+        await expect(dialog).toBeHidden();
+        expect(saved[0]).toMatchObject({ contacts: [{ name: "", role: "Bestellannahme", phone: "+43 1 555" }] });
+        await page.reload();
+
+        await expect(page.getByRole("link", { name: "+43 1 555" })).toBeVisible();
+        await expect(page.getByText("Bestellannahme", { exact: true })).toBeVisible();
+        await testInfo.attach("vendor-contact-role-only-reloaded-de-375", { body: await page.screenshot(), contentType: "image/png" });
+        expect(errors).toEqual([]);
+      });
+    }
+
     test(`WHEN saving fails THEN the dialog stays open and an error is shown (${viewport.name})`, async ({ page }, testInfo) => {
       await mockVendor(page, { phone: null }, { failSave: true });
       await new AutoCorePage(page, "Bosch Parts Direct").navigate(`/vendors/${VENDOR_ID}`);
@@ -139,3 +164,32 @@ for (const viewport of viewports) {
     });
   });
 }
+
+test("WHEN the changed contact dialog gets Esc or a click beside it THEN it asks before closing (AUT-3709)", async ({ page }, testInfo) => {
+  const errors = trackErrors(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  const saved = await mockVendor(page, { phone: null });
+  await new AutoCorePage(page, "Bosch Parts Direct").navigate(`/vendors/${VENDOR_ID}`);
+  const dialog = page.getByRole("dialog");
+  const question = page.getByRole("alertdialog");
+  const keep = async () => {
+    await question.getByRole("button", { name: DE_DISCARD.keep }).click();
+    await expect(question).toHaveCount(0);
+    await expect(dialog.getByLabel(contacts.phone, { exact: true })).toHaveValue("+43 1 999");
+  };
+
+  await page.getByRole("button", { name: contacts.edit }).click();
+  await dialog.getByLabel(contacts.phone, { exact: true }).fill("+43 1 999");
+  await page.keyboard.press("Escape");
+  await expect(question).toContainText(DE_DISCARD.title);
+  await testInfo.attach("vendor-contacts-discard-question-de-375", { body: await page.screenshot(), contentType: "image/png" });
+  await keep();
+
+  // Above the dialog, on the dimmed page.
+  await page.mouse.click(8, 8);
+  await expect(question).toContainText(DE_DISCARD.title);
+  await keep();
+
+  expect(saved).toEqual([]);
+  expect(errors).toEqual([]);
+});

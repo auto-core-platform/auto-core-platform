@@ -37,6 +37,8 @@ export function useFollowUpLabels() {
     switch (value) {
       case 'ACTIVE':
         return t('followUp.filter.ACTIVE')
+      case 'FOLLOW_UP_DUE':
+        return t('followUp.filter.FOLLOW_UP_DUE')
       case 'OPEN':
         return t('followUp.filter.OPEN')
       case 'IN_PROGRESS':

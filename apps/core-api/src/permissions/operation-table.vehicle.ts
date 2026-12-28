@@ -31,6 +31,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'VehiclePickerlDueController.findPickerlContacts': op(
+    'vehicle.pickerl.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'VehiclePickerlDueController.recordPickerlContact': op(
     'vehicle.update',
     BACK_OFFICE_DEMO,
@@ -53,6 +58,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'VehicleController.create': op('vehicle.create', BACK_OFFICE_DEMO, 'tenant'),
+  'VehicleController.identityLookup': op(
+    'vehicle.identity.resolve',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'VehicleController.resolveIdentity': op(
     'vehicle.identity.resolve',
     BACK_OFFICE_DEMO,
@@ -70,6 +80,26 @@ export const VEHICLE_OPERATIONS: OperationTable = {
   ),
   'VehicleController.findOne': op('vehicle.read', BACK_OFFICE_DEMO, 'tenant'),
   'VehicleController.update': op('vehicle.update', BACK_OFFICE_DEMO, 'tenant'),
+  'VehicleLifecycleController.decommission': op(
+    'vehicle.decommission',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehicleLifecycleController.reactivate': op(
+    'vehicle.decommission',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehicleLifecycleController.deletionCheck': op(
+    'vehicle.delete',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehicleLifecycleController.remove': op(
+    'vehicle.delete',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'VehicleMileageController.read': op(
     'vehicle.read',
     BACK_OFFICE_DEMO,
@@ -369,6 +399,22 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
   ),
   'FollowUpController.record': op('vehicle.update', BACK_OFFICE, 'site'),
+  'FollowUpController.recordCallReason': op(
+    'vehicle.update',
+    BACK_OFFICE,
+    'site',
+  ),
+  // AUT-3676: contact stand of a recall or campaign; notices are tenant-wide, like the open actions list.
+  'FollowUpController.vehicleNoticeHistory': op(
+    'vehicle.notice.plan',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'FollowUpController.recordForVehicleNotices': op(
+    'vehicle.notice.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'VehicleStockController.detail': op(
     'vehicle_stock.read',
     BACK_OFFICE_DEMO,
@@ -396,6 +442,12 @@ export const VEHICLE_OPERATIONS: OperationTable = {
   ),
   'VehicleStockController.patch': op(
     'vehicle_stock.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'site_membership'],
+  ),
+  'VehicleStockController.moveTargets': op(
+    'vehicle_stock.move_site',
     BACK_OFFICE,
     'site',
     ['document_site', 'site_membership'],
@@ -766,6 +818,30 @@ export const VEHICLE_OPERATIONS: OperationTable = {
   ),
   'VehiclePurchaseController.remove': op(
     'vehicle_purchase.delete',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  // AUT-3595: test drives carry the driver's name and address; read and written with the vehicle sale permissions.
+  'VehicleTestDriveController.list': op(
+    'vehicle_sale.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleTestDriveController.protocol': op(
+    'vehicle_sale.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'VehicleTestDriveController.driverRecords': op(
+    'loaner.driver_record.read',
+    ADMINS,
+    'tenant',
+  ),
+  'VehicleTestDriveController.create': op(
+    'vehicle_sale.create',
     BACK_OFFICE,
     'site',
     ['document_site', 'business_state'],
