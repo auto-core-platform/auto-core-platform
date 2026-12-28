@@ -1,4 +1,5 @@
 import type { AcceptBookingRequestPayload, BookingRequestMatch } from '@/api/online-booking'
+import { formatCustomerNameWithContact } from '@/lib/format-customer-name'
 
 export type CustomerSelection = { kind: 'existing'; id: string; name: string } | { kind: 'new' } | null
 export type VehicleSelection = { kind: 'existing'; id: string; label: string } | { kind: 'new' } | null
@@ -18,8 +19,9 @@ export function offersPhoneSave(requestPhone: string | null, match: BookingReque
   return !known || phoneKey(known.phone) !== phoneKey(requestPhone)
 }
 
-export function customerName(customer: { firstName: string; lastName: string }): string {
-  return `${customer.firstName} ${customer.lastName}`.trim()
+export function customerName(customer: { firstName: string; lastName: string; companyName?: string | null }): string {
+  // The API sends `companyName` for business customers only.
+  return formatCustomerNameWithContact({ ...customer, type: customer.companyName ? 'COMPANY' : null })
 }
 
 /**

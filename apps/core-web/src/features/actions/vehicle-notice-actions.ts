@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { OpenVehicleNoticesResponse, VehicleNotice } from '@/api/vehicle-notices'
-import { canManageVehicleParties, canOpenBackOfficeDetail, canOpenVehicle } from './action-role-predicates'
+import { canManageVehicleNotices, canManageVehicleParties, canOpenBackOfficeDetail, canOpenVehicle } from './action-role-predicates'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
@@ -90,6 +90,20 @@ export function createOpenCampaignsResetAction(t: TFunction<'vehicles'>) {
     isEnabled: () => true,
     run: (_record, { onReset }) => onReset(),
   } satisfies ResetAction
+}
+
+type OpenCampaignsFollowUpContext = { onFollowUp: (row: OpenCampaignPlanningRow) => void }
+
+/** "Nachfassen" of one row of the "Offene Aktionen" list. */
+export function createOpenCampaignsFollowUpAction(t: TFunction<'vehicles'>) {
+  return {
+    id: ids.vehicleOpenCampaignsFollowUp,
+    kind: 'dialog',
+    label: t('followUp.action'),
+    isAllowed: canManageVehicleNotices,
+    isEnabled: () => true,
+    run: (row, { onFollowUp }) => onFollowUp(row),
+  } satisfies EntityActionDefinition<OpenCampaignPlanningRow, OpenCampaignsFollowUpContext>
 }
 
 /** Bulk "Erledigt" on the selected rows of the "Offene Aktionen" list. */

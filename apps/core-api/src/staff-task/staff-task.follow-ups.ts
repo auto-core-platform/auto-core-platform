@@ -94,7 +94,8 @@ export async function listOwnFollowUps(
         : null;
     return {
       id: row.id,
-      subject_type: row.subject_type,
+      // The query above reads sale and estimate subjects only.
+      subject_type: row.subject_type as StaffTaskFollowUpDto['subject_type'],
       follow_up_on: day,
       note: row.note,
       bucket: dueBucket({ day, time: null }, clock),

@@ -455,6 +455,28 @@ describe('import-undo.guard', () => {
     });
   });
 
+  describe('Vehicle notice with a contact history (AUT-3676)', () => {
+    it('returns BLOCKED so undo cannot delete the proof of contact', async () => {
+      mockRows(client, 'vehicleNotice', [entity({ id: 'notice-1' })]);
+      mockRows(client, 'followUpEntry', [
+        { id: 'entry-1', vehicle_notice_id: 'notice-1' },
+      ]);
+
+      const results = await checkEntitiesUndoEligibility(
+        client,
+        TENANT_ID,
+        'VEHICLE_NOTICE',
+        ['notice-1'],
+        APPLIED_AT,
+      );
+
+      expect(results.get('notice-1')?.status).toBe('BLOCKED');
+      expect(results.get('notice-1')?.reason).toBe(
+        UNDO_BLOCKED_REASONS.DOWNSTREAM_VEHICLE_NOTICE,
+      );
+    });
+  });
+
   describe('Financial / Document entity types', () => {
     it('returns BLOCKED unconditionally for LEGACY_INVOICE', async () => {
       const results = await checkEntitiesUndoEligibility(

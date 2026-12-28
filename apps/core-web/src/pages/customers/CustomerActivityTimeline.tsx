@@ -11,6 +11,7 @@ import {
   ListTodo,
   Mail,
   MailWarning,
+  Phone,
   Receipt,
   ShieldCheck,
   ShoppingBag,
@@ -46,6 +47,7 @@ import {
   parseActivityTypesParam,
   toggleActivityChip,
 } from './customer-activity-model'
+import { ContactSummaryText } from './ContactSummaryText'
 import { AUDIT_FIELD_LABEL_KEYS, auditChangedFieldNames, hasVisibleChange } from './customer-activity-fields'
 import { creditNoteStatusLabel } from '@/pages/finance/credit-note-status-label'
 
@@ -62,6 +64,8 @@ const ACTIVITY_TYPE_KEYS = {
   task: 'activity.types.task',
   dunning_notice: 'activity.types.dunning_notice',
   audit: 'activity.types.audit',
+  pickerl_contact: 'activity.types.pickerl_contact',
+  warranty_follow_up: 'activity.types.warranty_follow_up',
 } as const satisfies Record<CustomerActivityType, string>
 
 const ACTIVITY_FILTER_KEYS = {
@@ -75,6 +79,7 @@ const ACTIVITY_FILTER_KEYS = {
   tasks: 'activity.filters.tasks',
   dunning: 'activity.filters.dunning',
   audit: 'activity.filters.audit',
+  contacts: 'activity.filters.contacts',
 } as const
 
 const TYPE_ICONS: Record<CustomerActivityType, typeof Wrench> = {
@@ -90,6 +95,8 @@ const TYPE_ICONS: Record<CustomerActivityType, typeof Wrench> = {
   task: ListTodo,
   dunning_notice: MailWarning,
   audit: History,
+  pickerl_contact: Phone,
+  warranty_follow_up: Phone,
 }
 
 function ActivityStatusBadge({ type, status }: { type: CustomerActivityItem['type']; status: unknown }) {
@@ -122,7 +129,15 @@ function auditSummaryParts(summary: Record<string, unknown>, t: TFunction<'custo
   })
 }
 
+const isContactItem = (item: CustomerActivityItem) =>
+  item.type === 'pickerl_contact' || item.type === 'warranty_follow_up'
+
 function ActivitySummaryText({ item }: { item: CustomerActivityItem }) {
+  if (isContactItem(item)) return <ContactSummaryText summary={item.summary} />
+  return <GenericSummaryText item={item} />
+}
+
+function GenericSummaryText({ item }: { item: CustomerActivityItem }) {
   const { t, i18n } = useTranslation('customers')
   useTranslation('enums')
   const dunningParts =
