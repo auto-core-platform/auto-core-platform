@@ -26973,6 +26973,11 @@ export interface components {
              * @enum {string|null}
              */
             pick_stage?: "PLANNED" | "RETURN" | null;
+            /**
+             * @description Pick list rows and order detail (AUT-3875): the estimate is not approved yet, or was declined.
+             * @enum {string|null}
+             */
+            pick_approval?: "WAITING" | "DECLINED" | null;
             scheduled_start_at?: string | null;
             /** @description Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078). */
             reschedule_notice_from_start_at?: string | null;
@@ -51442,6 +51447,8 @@ export interface operations {
     WorkshopController_pickList: {
         parameters: {
             query?: {
+                /** @description Estimate filter: waiting keeps only orders whose estimate is not approved yet */
+                approval?: "waiting";
                 /** @description Page number */
                 page?: number;
                 /** @description Items per page (max 100) */

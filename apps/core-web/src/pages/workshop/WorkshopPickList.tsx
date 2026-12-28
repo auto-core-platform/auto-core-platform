@@ -7,6 +7,7 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { useWorkshopPickList, useWorkshopPickShortages } from '@/api/workshop'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { WorkshopOrderPickDrawer } from '@/features/workshop/components/WorkshopOrderPickDrawer'
+import { PickApprovalBadge } from '@/features/workshop/components/PickApprovalBadge'
 import { PickQueueProgressCell } from '@/features/workshop/components/PickQueueProgressCell'
 import { PICK_PROGRESS_FILTER_FIELD } from '@/features/workshop/pick-progress'
 import { toPickQueueRow, type WorkshopPickQueueRow } from '@/features/workshop/pick-queue-row'
@@ -148,6 +149,31 @@ export default function WorkshopPickList() {
       cell: ({ row }) => (
         <CardValue label={t('pick.queue.columns.progress')}>
           <span className='tabular-nums'>{t('pick.queue.progressValue', row.original.pickProgress)}</span>
+        </CardValue>
+      ),
+    },
+    {
+      accessorKey: 'approval',
+      enableSorting: false,
+      meta: {
+        mobile: 'additional',
+        label: t('pick.queue.columns.approval'),
+        filter: {
+          type: 'faceted',
+          title: t('pick.queue.columns.approval'),
+          options: [{ value: 'waiting', label: t('pick.queue.approval.waiting') }],
+        },
+      },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.approval')} />
+      ),
+      cell: ({ row }) => (
+        <CardValue label={t('pick.queue.columns.approval')}>
+          {row.original.approval ? (
+            <PickApprovalBadge approval={row.original.approval} />
+          ) : (
+            <span className='text-muted-foreground'>—</span>
+          )}
         </CardValue>
       ),
     },

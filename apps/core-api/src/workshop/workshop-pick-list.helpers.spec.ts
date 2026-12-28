@@ -18,6 +18,9 @@ function makePrisma(rows: unknown[] = [], count = rows.length) {
         findMany,
         count: countFn,
       }),
+      workshopEstimate: asFake<PrismaService['workshopEstimate']>({
+        findMany: jest.fn().mockResolvedValue([]),
+      }),
       site: asFake<PrismaService['site']>({
         findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
       }),
@@ -207,5 +210,46 @@ describe('workshop pick list (AUT-2051)', () => {
       mechanic_name: 'Lukas Hofer',
     });
     expect(result.data[0]).not.toHaveProperty('mechanic');
+  });
+
+  it('hides declined orders in every view and lists them only with picked parts (AUT-3875)', () => {
+    const approvals = new Map([['declined-1', 'DECLINED'] as const]);
+    for (const when of ['all', 'today'] as const) {
+      const json = JSON.stringify(
+        buildPickListWhere('tenant-1', 'site-1', window, { when }, approvals)
+          .AND,
+      );
+      expect(json).toContain('"notIn":["declined-1"]');
+      expect(json).toContain('"in":["declined-1"]');
+      expect(json).toContain('"quantity_staged":{"gt":0}');
+    }
+  });
+
+  it.each([
+    ['all', undefined, false],
+    ['today', undefined, true],
+    ['tomorrow', undefined, true],
+    ['today', 'waiting', false],
+  ] as const)(
+    'view %s with filter %s leaves waiting orders out: %s (AUT-3875)',
+    (when, approval, excluded) => {
+      const json = JSON.stringify(
+        buildPickListWhere(
+          'tenant-1',
+          'site-1',
+          window,
+          { when, approval },
+          new Map([['waiting-1', 'WAITING'] as const]),
+        ).AND,
+      );
+      expect(json.includes('"notIn":["waiting-1"]')).toBe(excluded);
+    },
+  );
+
+  it('keeps only waiting orders for the approval filter, also without any (AUT-3875)', () => {
+    const where = buildPickListWhere('tenant-1', 'site-1', window, {
+      approval: 'waiting',
+    });
+    expect(JSON.stringify(where.AND)).toContain('{"id":{"in":[]}}');
   });
 });

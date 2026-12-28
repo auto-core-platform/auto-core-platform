@@ -2078,6 +2078,7 @@
     "WORKSHOP_PDF_NOT_GENERATED": "This work order has no PDF yet.",
     "WORKSHOP_PICK_CHANGED_CONCURRENTLY": "Data changed. Reload.",
     "WORKSHOP_PICK_DESTINATION_NOT_TOTE": "Target is not a staging tote.",
+    "WORKSHOP_PICK_ESTIMATE_DECLINED": "Estimate declined: do not pick.",
     "WORKSHOP_PICK_INSUFFICIENT_STOCK": "{{itemNo}}: {{available}} in stock, {{requested}} needed.",
     "WORKSHOP_PICK_LINE_NOT_CATALOG_BACKED": "Only catalog parts can be picked.",
     "WORKSHOP_PICK_ORDER_NOT_ELIGIBLE": "Order cannot be picked.",

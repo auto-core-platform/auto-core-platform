@@ -140,14 +140,32 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
         items: [{ workshopTaskLineItemId: fixture.lineId, quantity: 1 }],
       });
 
-  async function listRow(orderId: string, when?: string) {
+  const returnStaged = (fixture: Fixture) =>
+    api()
+      .post(
+        `/api/workshop/orders/${fixture.orderId}/tasks/${fixture.taskId}/line-items/${fixture.lineId}/return-staged`,
+      )
+      .set('Authorization', bearer())
+      .send({ returnLocationId: binId, stillNeeded: true })
+      .expect(200);
+
+  async function listRow(
+    orderId: string,
+    when?: string,
+    query: Record<string, string> = {},
+  ) {
     const res = await api()
       .get('/api/workshop/pick-list')
-      .query({ pageSize: 100, ...(when ? { when } : {}) })
+      .query({ pageSize: 100, ...(when ? { when } : {}), ...query })
       .set('Authorization', bearer())
       .expect(200);
     return res.body.data.find((row: { id: string }) => row.id === orderId) as
-      { pick_stage: string | null; status: string } | undefined;
+      | {
+          pick_stage: string | null;
+          pick_approval: string | null;
+          status: string;
+        }
+      | undefined;
   }
 
   const toteOf = async (orderId: string) =>
@@ -198,13 +216,7 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
       pick_stage: 'RETURN',
     });
 
-    await api()
-      .post(
-        `/api/workshop/orders/${fixture.orderId}/tasks/${fixture.taskId}/line-items/${fixture.lineId}/return-staged`,
-      )
-      .set('Authorization', bearer())
-      .send({ returnLocationId: binId, stillNeeded: true })
-      .expect(200);
+    await returnStaged(fixture);
     expect(await listRow(fixture.orderId)).toBeUndefined();
 
     // The job still needs the part; only the box is free again.
@@ -300,5 +312,69 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
       createTenantAwarePrisma(basePrisma, foreign.tenantId),
       foreign.tenantId,
     ).catch(() => undefined);
+  });
+
+  /** A real draft estimate; the send and the decision have their own specs, so only the status is set here. */
+  async function draftEstimate(orderId: string) {
+    const created = await api()
+      .post(`/api/workshop/orders/${orderId}/estimates`)
+      .set('Authorization', bearer())
+      .expect(201);
+    const versionId = created.body.versions[0].id as string;
+    return (status: 'SENT' | 'APPROVED' | 'DECLINED') =>
+      prisma.workshopEstimateVersion.updateMany({
+        where: { id: versionId, tenant_id: tenantId },
+        data: { status },
+      });
+  }
+
+  it('marks a waiting estimate, leaves it out of the day filters and clears it on approval (AUT-3875)', async () => {
+    const fixture = await createPlannedOrder(tomorrow());
+    const setStatus = await draftEstimate(fixture.orderId);
+
+    expect(await listRow(fixture.orderId)).toMatchObject({
+      pick_approval: 'WAITING',
+    });
+    expect(await listRow(fixture.orderId, 'tomorrow')).toBeUndefined();
+    expect(
+      await listRow(fixture.orderId, 'tomorrow', { approval: 'waiting' }),
+    ).toBeDefined();
+
+    await setStatus('APPROVED');
+
+    expect(await listRow(fixture.orderId, 'tomorrow')).toMatchObject({
+      pick_approval: null,
+    });
+    expect(
+      await listRow(fixture.orderId, undefined, { approval: 'waiting' }),
+    ).toBeUndefined();
+  });
+
+  it('removes a declined order from the list and refuses to pick it (AUT-3875)', async () => {
+    const fixture = await createPlannedOrder(tomorrow());
+    await (await draftEstimate(fixture.orderId))('DECLINED');
+
+    expect(await listRow(fixture.orderId)).toBeUndefined();
+    const res = await pick(fixture).expect(422);
+    expect(res.body.code).toBe('WORKSHOP_PICK_ESTIMATE_DECLINED');
+    const detail = await api()
+      .get(`/api/workshop/orders/${fixture.orderId}`)
+      .set('Authorization', bearer())
+      .expect(200);
+    expect(detail.body.pick_approval).toBe('DECLINED');
+  });
+
+  it('asks for parts picked before the decline to go back (AUT-3875)', async () => {
+    const fixture = await createPlannedOrder(tomorrow());
+    const setStatus = await draftEstimate(fixture.orderId);
+    await pick(fixture).expect(201);
+    await setStatus('DECLINED');
+
+    expect(await listRow(fixture.orderId)).toMatchObject({
+      pick_stage: 'RETURN',
+      pick_approval: 'DECLINED',
+    });
+    await returnStaged(fixture);
+    expect(await listRow(fixture.orderId)).toBeUndefined();
   });
 });

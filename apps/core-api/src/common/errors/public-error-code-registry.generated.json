@@ -9049,6 +9049,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_PICK_ESTIMATE_DECLINED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_PICK_INSUFFICIENT_STOCK": {
       "public": true,
       "params": [

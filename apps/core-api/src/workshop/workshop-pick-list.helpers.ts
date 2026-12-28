@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { PartsReservationKind, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   buildLineReservationsInclude,
@@ -12,6 +12,11 @@ import {
   type WorkshopOrderWithRelations,
 } from './workshop-order.helpers.js';
 import {
+  loadPickApprovals,
+  type PickApproval,
+} from './workshop-pick-approval.js';
+import {
+  PICK_WRITE_ORDER_STATUSES,
   pickStageOfRow,
   pickableStatusWhere,
   resolvePickWindow,
@@ -33,6 +38,8 @@ export interface PickListParams {
   pickState?: string;
   /** Day filter (AUT-4079): `today`, `tomorrow` (next working day) or `all` (default). */
   when?: PickListWhen;
+  /** AUT-3875: `waiting` keeps only orders whose estimate (KVA) is not approved yet. */
+  approval?: 'waiting';
 }
 
 /** A PART line from the catalog with quantity left to pick. Free-text lines cannot be picked (AUT-988). */
@@ -76,13 +83,68 @@ function pickStateWhere(
   return states.has('partial') ? hasStagedLine : { NOT: hasStagedLine };
 }
 
+function idsWithApproval(
+  approvals: ReadonlyMap<string, PickApproval>,
+  wanted: PickApproval,
+): string[] {
+  return [...approvals].flatMap(([id, state]) =>
+    state === wanted ? [id] : [],
+  );
+}
+
+/**
+ * AUT-3875: declined estimates are never pickable. Orders waiting for approval are not due: the day filters
+ * leave them out, unless the user asks for exactly them.
+ */
+function approvalPickableWhere(
+  approvals: ReadonlyMap<string, PickApproval>,
+  { when = 'all', approval }: Pick<PickListParams, 'when' | 'approval'>,
+): Prisma.WorkshopOrderWhereInput {
+  const hidden = idsWithApproval(approvals, 'DECLINED');
+  if (when !== 'all' && approval !== 'waiting') {
+    hidden.push(...idsWithApproval(approvals, 'WAITING'));
+  }
+  return hidden.length > 0 ? { id: { notIn: hidden } } : {};
+}
+
+/** AUT-3875: parts already picked for a declined estimate have to go back. */
+function declinedReturnWhere(
+  tenantId: string,
+  declinedIds: string[],
+): Prisma.WorkshopOrderWhereInput {
+  return {
+    id: { in: declinedIds },
+    status: { in: PICK_WRITE_ORDER_STATUSES },
+    tasks: {
+      some: {
+        tenant_id: tenantId,
+        line_items: {
+          some: {
+            tenant_id: tenantId,
+            parts_reservations: {
+              some: {
+                tenant_id: tenantId,
+                kind: PartsReservationKind.ON_HAND,
+                quantity_staged: { gt: 0 },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
 /** Pickable rows (open catalog lines) plus, except for "tomorrow", the boxes to put back (AUT-4079). */
 function queueRowsWhere(
   tenantId: string,
   window: PickWindow,
-  when: PickListWhen = 'all',
+  params: Pick<PickListParams, 'when' | 'approval'>,
+  approvals: ReadonlyMap<string, PickApproval>,
 ): Prisma.WorkshopOrderWhereInput {
+  const { when = 'all' } = params;
   const pickable: Prisma.WorkshopOrderWhereInput = {
+    ...approvalPickableWhere(approvals, params),
     ...pickableStatusWhere(window, when),
     tasks: {
       some: {
@@ -91,22 +153,35 @@ function queueRowsWhere(
       },
     },
   };
-  return when === 'tomorrow'
-    ? pickable
-    : { OR: [pickable, returnOrderWhere(tenantId, window)] };
+  if (when === 'tomorrow') return pickable;
+  const rows = [pickable, returnOrderWhere(tenantId, window)];
+  const declinedIds = idsWithApproval(approvals, 'DECLINED');
+  if (declinedIds.length > 0) {
+    rows.push(declinedReturnWhere(tenantId, declinedIds));
+  }
+  return { OR: rows };
 }
 
 export function buildPickListWhere(
   tenantId: string,
   siteId: string,
   window: PickWindow,
-  params: Pick<PickListParams, 'search' | 'pickState' | 'when'> = {},
+  params: Pick<
+    PickListParams,
+    'search' | 'pickState' | 'when' | 'approval'
+  > = {},
+  approvals: ReadonlyMap<string, PickApproval> = new Map(),
 ): Prisma.WorkshopOrderWhereInput {
-  const facet = pickStateWhere(tenantId, params.pickState);
-  const queueRows = queueRowsWhere(tenantId, window, params.when);
+  const conditions = [
+    queueRowsWhere(tenantId, window, params, approvals),
+    pickStateWhere(tenantId, params.pickState),
+    params.approval === 'waiting'
+      ? { id: { in: idsWithApproval(approvals, 'WAITING') } }
+      : {},
+  ];
   return {
     ...buildWorkshopOrderFindAllWhere(tenantId, siteId, params.search),
-    AND: Object.keys(facet).length > 0 ? [queueRows, facet] : [queueRows],
+    AND: conditions.filter((condition) => Object.keys(condition).length > 0),
   };
 }
 
@@ -232,8 +307,11 @@ export async function executePickList(
     params.page,
     params.pageSize,
   );
-  const window = await resolvePickWindow(prisma, tenantId, siteId);
-  const where = buildPickListWhere(tenantId, siteId, window, params);
+  const [window, approvals] = await Promise.all([
+    resolvePickWindow(prisma, tenantId, siteId),
+    loadPickApprovals(prisma, tenantId, siteId),
+  ]);
+  const where = buildPickListWhere(tenantId, siteId, window, params, approvals);
 
   let orders: PickListOrder[];
   let total: number;
@@ -275,7 +353,8 @@ export async function executePickList(
     data: orders.map(({ mechanic, ...order }) => ({
       ...normalizeWorkshopOrder(order),
       mechanic_name: mechanic?.name ?? null,
-      pick_stage: pickStageOfRow(order, window),
+      pick_stage: pickStageOfRow(order, window, approvals.get(order.id)),
+      pick_approval: approvals.get(order.id) ?? null,
     })),
     meta: { total, page, pageSize, pageCount: Math.ceil(total / pageSize) },
   };

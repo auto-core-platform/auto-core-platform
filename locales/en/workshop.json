@@ -1088,7 +1088,8 @@
         "neededFrom": "Needed from",
         "mechanic": "Mechanic",
         "progress": "Open / lines",
-        "staging": "Picking"
+        "staging": "Picking",
+        "approval": "Approval"
       },
       "progress": {
         "quantity": "{{picked}} of {{required}} staged",
@@ -1113,6 +1114,10 @@
         "confirmReturnFor": "Put back: {{orderNo}}",
         "returned": "Box is free again",
         "returnFailed": "Confirmation failed"
+      },
+      "approval": {
+        "waiting": "Awaiting approval",
+        "declined": "Estimate declined"
       }
     },
     "drawer": {
@@ -1179,7 +1184,9 @@
       "reason": {
         "noStock": "no stock",
         "partialStock": "not enough stock"
-      }
+      },
+      "waitingApproval": "Estimate not approved yet.",
+      "declined": "Estimate declined: do not pick."
     },
     "requests": {
       "title": "Part requests",

@@ -30,9 +30,11 @@ import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import {
   pickChangedConcurrentlyError,
   pickDestinationNotToteError,
+  pickEstimateDeclinedError,
   pickOrderNotEligibleError,
   pickToteMismatchError,
 } from './workshop-pick-errors.js';
+import { loadPickApprovals } from './workshop-pick-approval.js';
 import type { PickWorkshopPartsDto } from './dto/pick-workshop-parts.dto.js';
 import {
   isOrderPickableNow,
@@ -221,6 +223,7 @@ async function assertPickableInTote(
   tenantId: string,
   siteId: string,
   order: {
+    id: string;
     status: WorkshopOrderStatus;
     scheduled_start_at: Date | null;
     staging_location_id: string | null;
@@ -229,6 +232,10 @@ async function assertPickableInTote(
 ): Promise<void> {
   if (!(await isOrderPickableNow(db, tenantId, siteId, order))) {
     throw pickOrderNotEligibleError(order.status);
+  }
+  const approvals = await loadPickApprovals(db, tenantId, siteId, order.id);
+  if (approvals.get(order.id) === 'DECLINED') {
+    throw pickEstimateDeclinedError();
   }
   if (
     order.staging_location_id &&
