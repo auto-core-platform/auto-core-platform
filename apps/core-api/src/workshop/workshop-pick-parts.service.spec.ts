@@ -338,6 +338,36 @@ describe('WorkshopPickPartsService', () => {
     });
   });
 
+  it('refuses to pick for a declined estimate before any stock moves (AUT-3875)', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'wo-1',
+      site_id: 'site-1',
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      staging_location_id: null,
+    });
+    mockPrisma.workshopEstimate.findMany.mockResolvedValue([
+      {
+        workshop_order_id: 'wo-1',
+        workshop_order: {
+          approval_limit_cents: null,
+          payer_approval_date: null,
+        },
+        versions: [{ status: 'DECLINED' }],
+      },
+    ]);
+
+    await expect(
+      service.pickParts('wo-1', {
+        destinationLocationId: 'tote-1',
+        items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }],
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'WORKSHOP_PICK_ESTIMATE_DECLINED' },
+    });
+    expect(mockPrisma.partsReservation.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.storageLocation.findFirst).not.toHaveBeenCalled();
+  });
+
   it('rejects cancelled workshop lines before reservation or ledger side effects', async () => {
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       id: 'wo-1',

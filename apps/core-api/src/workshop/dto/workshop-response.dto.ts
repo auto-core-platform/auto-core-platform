@@ -297,6 +297,15 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   })
   pick_stage?: 'PLANNED' | 'RETURN' | null;
 
+  @ApiProperty({
+    enum: ['WAITING', 'DECLINED'],
+    required: false,
+    nullable: true,
+    description:
+      'Pick list rows and order detail (AUT-3875): the estimate is not approved yet, or was declined.',
+  })
+  pick_approval?: 'WAITING' | 'DECLINED' | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   scheduled_start_at?: string | Date | null;
 
