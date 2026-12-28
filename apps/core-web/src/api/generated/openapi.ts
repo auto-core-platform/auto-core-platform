@@ -16355,6 +16355,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-orders/{id}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What "Kassieren" takes for this order: recipient, gross, down payments, amount and payment way (AUT-4731) */
+        get: operations["SalesOrderCheckoutController_checkout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -39193,6 +39210,31 @@ export interface components {
             from: string;
             /** @example 2027-01-31 */
             to: string;
+        };
+        CheckoutInvoiceDto: {
+            id: string;
+            number: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
+        };
+        SalesOrderCheckoutDto: {
+            recipientName: string;
+            recipientEmail: string | null;
+            /** @description Gross before down payments, two decimals. */
+            gross: string;
+            /** @description Down payments the invoice deducts. */
+            downPayments: string;
+            /** @description Open amount after down payments and payments. */
+            amountToPay: string;
+            /**
+             * @description Null: the company takes no cash or card in ACP.
+             * @enum {string|null}
+             */
+            paymentWay: "REGISTER" | "EXTERNAL_KASSE" | "SIGNED" | null;
+            registers: components["schemas"]["RegisterPaymentRegisterDto"][];
+            /** @enum {string|null} */
+            blocker: "CUSTOMER_BLOCKED" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER" | null;
+            invoice: components["schemas"]["CheckoutInvoiceDto"] | null;
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -70370,6 +70412,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GermanExportOverviewDto"];
+                };
+            };
+        };
+    };
+    SalesOrderCheckoutController_checkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesOrderCheckoutDto"];
                 };
             };
         };

@@ -60,6 +60,14 @@ Ein Kundenauftrag hat keine Mechanikerplanung und keine Zeiterfassung. Der Impor
 Ein gesetztes [Fiskalsperrdatum](/settings/finance) blockiert rückdatierte Rechnungen. Bestand für Katalogpositionen geht beim Rechnungsabschluss über das Lagerjournal vom Regal — keine stille Mengenkorrektur.
 </Warning>
 
+## An der Theke kassieren
+
+**Kassieren** stellt die Rechnung aus und nimmt das Geld in einem Dialog: Empfänger, Brutto, abgezogene Anzahlungen, offener Betrag und Zahlungsart. Eine Bestätigung legt den Rechnungsentwurf an, vergibt die Nummer und bucht die Zahlung; mit ACP-Kasse folgt der Beleg. Bei Laufkundschaft ist es die Hauptaktion, sonst steht es neben **Rechnung erstellen**, auch in Strg+K.
+
+- Sie brauchen die Rechte zum Verrechnen und zum Kassieren. Ohne ACP-Kasse, externe Kasse oder Belegsignatur wird **Kassieren** nicht angeboten.
+- Fehlen Teile oder ist eine Anzahlung noch nicht bezahlt, ist die Schaltfläche gesperrt und nennt den Grund.
+- Schlägt die Zahlung fehl, zeigt der Dialog, was schon gilt (etwa die ausgestellte Rechnung). Erneut bestätigen setzt dort fort; es entsteht keine zweite Rechnung.
+
 ## Preiswarnung an der Position
 
 Eine Position zeigt **Preis unter Mindestpreis**, wenn ihr Wert nach Rabatt unter der Grenze des Teils liegt, und **Preis € 0,00**, wenn sie nichts kostet. **Rechnung erstellen** nennt diese Positionen im Bestätigungsdialog. Es ist nur ein Hinweis: Gratispositionen bleiben möglich.
