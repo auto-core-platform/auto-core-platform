@@ -1,16 +1,25 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
+import { followUpInDays } from './pickerl-follow-up'
 import { RecordPickerlContactDialog } from './RecordPickerlContactDialog'
 
-const { mutateAsync, role } = vi.hoisted(() => ({
+const { mutateAsync, role, history } = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
+  history: {
+    current: { data: undefined, isLoading: false, isError: false } as {
+      data?: { data: unknown[]; open_follow_up_on: string | null }
+      isLoading: boolean
+      isError: boolean
+    },
+  },
   role: { current: 'ADMIN' as 'ADMIN' | 'DEMO' },
 }))
 
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role.current) }))
 vi.mock('@/api/vehicles', () => ({
   useRecordPickerlContact: () => ({ mutateAsync, isPending: false }),
+  usePickerlContacts: () => history.current,
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -98,5 +107,85 @@ describe('RecordPickerlContactDialog appointment result (AUT-3662)', () => {
   it('stays open after a failed save', async () => {
     mutateAsync.mockRejectedValue(new Error('nope'))
     expect(await save('Termin vereinbart')).not.toHaveBeenCalled()
+  })
+})
+
+describe('RecordPickerlContactDialog history and open follow-up (AUT-3671)', () => {
+  const entry = {
+    id: 'log-1',
+    contacted_at: '2026-01-07T09:00:00.000Z',
+    channel: 'PHONE',
+    outcome: 'APPOINTMENT_BOOKED',
+    note: 'Kommt am 8.1.',
+    follow_up_on: '2026-01-08',
+    actor_name: 'Max Berater',
+  }
+  const loaded = (data: unknown[], open: string | null) => ({
+    data: { data, open_follow_up_on: open },
+    isLoading: false,
+    isError: false,
+  })
+
+  afterEach(() => {
+    cleanup()
+    mutateAsync.mockReset()
+    history.current = { data: undefined, isLoading: false, isError: false }
+  })
+
+  const followUpInput = () => screen.getByLabelText('Wiedervorlage am') as HTMLInputElement
+
+  async function submit() {
+    mutateAsync.mockResolvedValue({})
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    return mutateAsync.mock.calls[0][0]
+  }
+
+  it('shows date, person, channel, result and note of earlier contacts', () => {
+    history.current = loaded([entry], null)
+    renderDialog(true)
+    const text = screen.getByRole('region', { name: 'Verlauf' }).textContent
+    expect(text).toContain('Telefon · Termin vereinbart')
+    expect(text).toContain('07.01.2026')
+    expect(text).toContain('Max Berater')
+    expect(text).toContain('Kommt am 8.1.')
+    expect(text).toContain('Wiedervorlage 08.01.2026')
+  })
+
+  it('says so when there is no contact yet', () => {
+    history.current = loaded([], null)
+    renderDialog(true)
+    const region = screen.getByRole('region', { name: 'Verlauf' })
+    expect(region.textContent).toBe('VerlaufNoch kein Eintrag.')
+    expect(followUpInput().value).toBe('')
+  })
+
+  it('shows an alert when the history cannot be loaded and still saves', async () => {
+    history.current = { data: undefined, isLoading: false, isError: true }
+    renderDialog(true)
+    expect(screen.getByRole('alert').textContent).toBe('Verlauf konnte nicht geladen werden.')
+    expect((await submit()).follow_up_on).toBeUndefined()
+  })
+
+  it('prefills an overdue open follow-up, saves and leaves it to the server', async () => {
+    history.current = loaded([entry], '2026-01-08')
+    renderDialog(true)
+    expect(followUpInput().value).toBe('08.01.2026')
+    expect((await submit()).follow_up_on).toBeUndefined()
+  })
+
+  it('sends null when the open follow-up is removed', async () => {
+    history.current = loaded([entry], '2026-01-08')
+    renderDialog(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Entfernen' }))
+    expect(followUpInput().value).toBe('')
+    expect((await submit()).follow_up_on).toBeNull()
+  })
+
+  it('sends a changed follow-up', async () => {
+    history.current = loaded([entry], '2026-01-08')
+    renderDialog(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Morgen' }))
+    expect((await submit()).follow_up_on).toBe(followUpInDays(1))
   })
 })

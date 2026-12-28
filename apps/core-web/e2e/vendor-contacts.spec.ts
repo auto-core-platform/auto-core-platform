@@ -3,8 +3,10 @@ import { DE_FINANCE } from "./helpers/de-finance";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { trackErrors } from "./utils/track-errors";
 import { createMockVendor } from "./utils/mock-factories";
+import deCommon from "../../../locales/de/common.json" with { type: "json" };
 
 const contacts = DE_FINANCE.vendors.detail.contacts;
+const DE_DISCARD = deCommon.discardChanges;
 const VENDOR_ID = "vendor-contacts-1";
 
 type SavedBody = Record<string, unknown>;
@@ -162,3 +164,32 @@ for (const viewport of viewports) {
     });
   });
 }
+
+test("WHEN the changed contact dialog gets Esc or a click beside it THEN it asks before closing (AUT-3709)", async ({ page }, testInfo) => {
+  const errors = trackErrors(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  const saved = await mockVendor(page, { phone: null });
+  await new AutoCorePage(page, "Bosch Parts Direct").navigate(`/vendors/${VENDOR_ID}`);
+  const dialog = page.getByRole("dialog");
+  const question = page.getByRole("alertdialog");
+  const keep = async () => {
+    await question.getByRole("button", { name: DE_DISCARD.keep }).click();
+    await expect(question).toHaveCount(0);
+    await expect(dialog.getByLabel(contacts.phone, { exact: true })).toHaveValue("+43 1 999");
+  };
+
+  await page.getByRole("button", { name: contacts.edit }).click();
+  await dialog.getByLabel(contacts.phone, { exact: true }).fill("+43 1 999");
+  await page.keyboard.press("Escape");
+  await expect(question).toContainText(DE_DISCARD.title);
+  await testInfo.attach("vendor-contacts-discard-question-de-375", { body: await page.screenshot(), contentType: "image/png" });
+  await keep();
+
+  // Above the dialog, on the dimmed page.
+  await page.mouse.click(8, 8);
+  await expect(question).toContainText(DE_DISCARD.title);
+  await keep();
+
+  expect(saved).toEqual([]);
+  expect(errors).toEqual([]);
+});

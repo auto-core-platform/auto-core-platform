@@ -123,6 +123,75 @@ describe('Vehicle regulatory fields (e2e)', () => {
     expect(row?.co2_wltp_g_km).toBe(99);
   });
 
+  it('stores vehicle type, motor data, colour and national code within the tenant (AUT-3639)', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/api/vehicles')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        make: 'VW',
+        model: 'ID.3',
+        vehicle_type: 'CAR',
+        fuel_type: 'ELECTRIC',
+        power_kw: 150,
+        color: ' Weiß ',
+        national_code: '123456',
+      })
+      .expect(201);
+    const url = `/api/vehicles/${created.body.id}`;
+
+    await request(app.getHttpServer())
+      .patch(url)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ power_kw: 170, expected_values: { power_kw: 150 } })
+      .expect(200);
+    await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body).toMatchObject({
+          vehicle_type: 'CAR',
+          fuel_type: 'ELECTRIC',
+          power_kw: 170,
+          color: 'Weiß',
+          national_code: '123456',
+        });
+      });
+
+    await request(app.getHttpServer())
+      .patch(url)
+      .set('Authorization', `Bearer ${otherAuthToken}`)
+      .send({ color: 'Rot' })
+      .expect(404);
+  });
+
+  it('creates a trailer without motor data and refuses unknown types and power with a code (AUT-3639)', async () => {
+    await request(app.getHttpServer())
+      .post('/api/vehicles')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ make: 'Humbaur', model: 'HA', vehicle_type: 'TRAILER' })
+      .expect(201)
+      .expect(({ body }) => {
+        expect(body.vehicle_type).toBe('TRAILER');
+        expect(body.fuel_type).toBeNull();
+        expect(body.power_kw).toBeNull();
+      });
+
+    for (const [field, value, code] of [
+      ['vehicle_type', 'BOAT', 'VEHICLE_TYPE_INVALID'],
+      ['power_kw', -1, 'VEHICLE_POWER_KW_OUT_OF_RANGE'],
+    ] as const) {
+      await request(app.getHttpServer())
+        .post('/api/vehicles')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ make: 'VW', model: 'Golf', [field]: value })
+        .expect(400)
+        .expect(({ body }) => {
+          expect(JSON.stringify(body)).toContain(code);
+        });
+    }
+  });
+
   it('rejects a build year after next year with a stable error code (AUT-1750)', async () => {
     const nextYear = new Date().getUTCFullYear() + 1;
 

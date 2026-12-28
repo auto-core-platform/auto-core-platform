@@ -192,7 +192,7 @@ const stockAgeRow = z.object({
   stock_in_date: nullableString,
   age_bucket: nullableString,
   // Absent without vehicle_stock.cost.read.
-  cost_basis: decimalString.optional(),
+  cost_basis: nullableDecimalString.optional(),
   asking_price: decimalString,
   location: nullableString,
 });

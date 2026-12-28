@@ -14,6 +14,7 @@ import { isVinShownAtField } from '@/components/vehicles/vehicle-vin-duplicate'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly } from '@/lib/format'
 import type { VehicleRegulatoryValues } from '@/components/vehicles/VehicleRegulatorySection'
+import type { VehicleTechnicalPatch } from './VehicleTechnicalSection'
 import { getCustomerName, getOpenOrdersForHolderChange, type VehicleDetailResponse } from './vehicle-detail-model'
 import { handOverDayErrorKey, replacesHolderToday, todayIsoDay, type HandOverDayErrorKey, validateHandOverDay } from './vehicle-owner-handover'
 import { findActiveOwner, formatPartyCustomerName } from './vehicle-party-model'
@@ -25,7 +26,7 @@ export function useVehicleFieldSaves(vehicleId: string) {
   const { t } = useTranslation('vehicles')
   const updateVehicle = useUpdateVehicle()
 
-  const savePatch = async (data: Partial<VehicleRegulatoryValues> | { pickerl_annual: boolean } | Record<string, string | number>) => {
+  const savePatch = async (data: Partial<VehicleRegulatoryValues> | VehicleTechnicalPatch | { pickerl_annual: boolean } | Record<string, string | number>) => {
     try {
       await updateVehicle.mutateAsync({ id: vehicleId, data })
       toast.success(t('detail.updated'))

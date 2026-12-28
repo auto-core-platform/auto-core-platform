@@ -685,7 +685,8 @@
       "recordPickerlFailed": "Pickerl-Eintrag konnte nicht gespeichert werden",
       "recordPickerlContactFailed": "Pickerl-Kontakt konnte nicht gespeichert werden",
       "hidePickerlFailed": "Pickerl-Erinnerung konnte nicht ausgeblendet werden",
-      "unhidePickerlFailed": "Pickerl-Erinnerung konnte nicht eingeblendet werden"
+      "unhidePickerlFailed": "Pickerl-Erinnerung konnte nicht eingeblendet werden",
+      "loadPickerlContactsFailed": "Pickerl-Kontakte konnten nicht geladen werden"
     },
     "vendors": {
       "articlesLoadFailed": "Lieferantenartikel konnten nicht geladen werden",
@@ -994,5 +995,24 @@
   "partStatus": {
     "discontinued": "Auslaufteil",
     "inactive": "Stillgelegt"
+  },
+  "vehicleType": {
+    "CAR": "PKW",
+    "LIGHT_TRUCK": "LKW bis 3,5 t",
+    "MOTORCYCLE": "Motorrad",
+    "TRAILER": "Anhänger"
+  },
+  "fuelType": {
+    "PETROL": "Benzin",
+    "DIESEL": "Diesel",
+    "ELECTRIC": "Elektro",
+    "HYBRID": "Hybrid",
+    "PHEV": "Plug-in-Hybrid",
+    "HYDROGEN": "Wasserstoff",
+    "LPG": "LPG"
+  },
+  "powertrain": {
+    "electric": "Elektro",
+    "hybrid": "Hybrid"
   }
 }

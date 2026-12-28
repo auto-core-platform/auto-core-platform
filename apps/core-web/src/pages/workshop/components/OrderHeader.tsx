@@ -29,6 +29,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createWorkshopOrderJobCardPdfAction } from '@/features/actions/work-order-row-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import type { CatalogSearchSession } from '@/features/workshop/catalog-source-copy'
+import { VehicleKindBadges } from '@/components/vehicles/VehicleKindBadges'
 import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
 import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
@@ -143,7 +144,8 @@ export function OrderTopBar({ order, catalogSearchSession, oemConcernCode, check
       subtitle={
         <>
           {joinLabelParts([customerName, getVehicleLabel(order)]) ? `${joinLabelParts([customerName, getVehicleLabel(order)])} · ` : null}
-          <span className='whitespace-nowrap' data-testid='order-header-plate'>{plate}</span>
+          <span className='whitespace-nowrap' data-testid='order-header-plate'>{plate}</span>{' '}
+          <VehicleKindBadges vehicle={order.vehicle} />
         </>
       }
       nextStep={<OrderNextStep order={order} checkInHref={checkInHref ?? null} />}
@@ -432,6 +434,7 @@ export function CustomerVehicleInfo({
         </CardHeader>
         <CardContent className='space-y-3 text-sm'>
           <div className='font-medium'>{getVehicleLabel(order)}</div>
+          <VehicleKindBadges vehicle={order.vehicle} />
           <VehicleIncompleteNotice vehicle={order.vehicle} />
           <div className='grid grid-cols-1 gap-3 @min-[22rem]:grid-cols-2'>
             <div>

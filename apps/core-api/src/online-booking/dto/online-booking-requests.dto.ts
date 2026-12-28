@@ -364,6 +364,13 @@ export class BookingMatchCustomerDto {
   @ApiProperty()
   lastName!: string;
 
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Company name of a business customer.',
+  })
+  companyName!: string | null;
+
   @ApiProperty({ nullable: true, type: String })
   email!: string | null;
 
