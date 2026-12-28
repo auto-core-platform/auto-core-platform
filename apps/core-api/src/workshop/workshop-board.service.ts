@@ -424,6 +424,7 @@ export class WorkshopBoardService {
         id: order.id,
         orderNumber: order.order_number,
         status: order.status,
+        priority: order.priority,
         customer: order.customer
           ? {
               id: order.customer.id,

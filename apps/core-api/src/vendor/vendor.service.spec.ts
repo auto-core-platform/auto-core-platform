@@ -1105,6 +1105,19 @@ describe('VendorService', () => {
       ]);
     });
 
+    it('stores a contact with only a role with an empty name (AUT-3713)', async () => {
+      mockPrisma.vendor.create.mockResolvedValue({ id: 'v-1' });
+
+      await service.create({
+        ...base,
+        contacts: [{ role: ' Bestellannahme ', phone: '+43 1 555' }],
+      });
+
+      expect(mockPrisma.vendor.create.mock.calls[0][0].data.contacts).toEqual([
+        { name: '', role: 'Bestellannahme', phone: '+43 1 555', email: null },
+      ]);
+    });
+
     it('keeps phone and contacts untouched on update when not sent, clears them when empty', async () => {
       mockPrisma.vendor.findFirst.mockResolvedValue({
         id: 'v-1',

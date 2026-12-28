@@ -491,7 +491,11 @@ export function useCreateImportSource() {
       }
       return response.json() as Promise<ImportSource>
     },
-    onSuccess: () => {
+    onSuccess: (created) => {
+      // Listed at once, so a caller can select the new source before the refetch answers.
+      queryClient.setQueryData<ImportSourceListResponse | undefined>(importKeys.sources(), (current) =>
+        current ? { ...current, data: [...current.data, created] } : current,
+      )
       void queryClient.invalidateQueries({ queryKey: importKeys.sources() })
     },
   })
