@@ -21029,6 +21029,8 @@ export interface components {
             identity_input_fingerprint?: string | null;
             /** Format: date-time */
             identity_resolved_at?: string | null;
+            vehicle_type?: string | null;
+            national_code?: string | null;
             fuel_type?: string | null;
             power_kw?: number | null;
             customer_id?: string | null;
@@ -25785,6 +25787,8 @@ export interface components {
             identity_input_fingerprint?: string | null;
             /** Format: date-time */
             identity_resolved_at?: string | null;
+            vehicle_type?: string | null;
+            national_code?: string | null;
             fuel_type?: string | null;
             power_kw?: number | null;
             customer_id?: string | null;
@@ -25881,6 +25885,8 @@ export interface components {
             identity_input_fingerprint?: string | null;
             /** Format: date-time */
             identity_resolved_at?: string | null;
+            vehicle_type?: string | null;
+            national_code?: string | null;
             fuel_type?: string | null;
             power_kw?: number | null;
             customer_id?: string | null;
@@ -25965,6 +25971,8 @@ export interface components {
             identity_input_fingerprint?: string | null;
             /** Format: date-time */
             identity_resolved_at?: string | null;
+            vehicle_type?: string | null;
+            national_code?: string | null;
             fuel_type?: string | null;
             power_kw?: number | null;
             customer_id?: string | null;
@@ -26410,6 +26418,8 @@ export interface components {
             vat_id?: string | null;
         };
         WorkshopVehicleSummaryDto: {
+            vehicle_type?: string | null;
+            fuel_type?: string | null;
             id: string;
             make: string;
             model: string;
@@ -32406,6 +32416,16 @@ export interface components {
             emission_class?: string | null;
             /** @description Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t). */
             pickerl_annual?: boolean;
+            /**
+             * @description Vehicle type: car, truck up to 3.5 t, motorcycle, trailer.
+             * @enum {string|null}
+             */
+            vehicle_type?: "CAR" | "LIGHT_TRUCK" | "MOTORCYCLE" | "TRAILER" | null;
+            fuel_type?: string | null;
+            /** @description Engine power in kW. */
+            power_kw?: number | null;
+            color?: string | null;
+            national_code?: string | null;
             make: string;
             model: string;
             /** @description Omitted when unknown (e.g. booked on the phone). */
@@ -32492,6 +32512,11 @@ export interface components {
             typenschein_no?: string | null;
             nova_class?: string | null;
             emission_class?: string | null;
+            vehicle_type?: string | null;
+            fuel_type?: string | null;
+            power_kw?: number | null;
+            color?: string | null;
+            national_code?: string | null;
             pickerl_annual?: boolean;
             /** Format: uuid */
             customer_id?: string | null;
@@ -32517,6 +32542,16 @@ export interface components {
             emission_class?: string | null;
             /** @description Pickerl due every year (taxi, ambulance, class N, bus, trailer over 3.5 t). */
             pickerl_annual?: boolean;
+            /**
+             * @description Vehicle type: car, truck up to 3.5 t, motorcycle, trailer.
+             * @enum {string|null}
+             */
+            vehicle_type?: "CAR" | "LIGHT_TRUCK" | "MOTORCYCLE" | "TRAILER" | null;
+            fuel_type?: string | null;
+            /** @description Engine power in kW. */
+            power_kw?: number | null;
+            color?: string | null;
+            national_code?: string | null;
             make?: string;
             model?: string;
             year?: number;
