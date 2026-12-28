@@ -1,0 +1,69 @@
+import { useTranslation } from 'react-i18next'
+import { useAccess } from '@/access/use-access'
+import type { SalesOrder } from '@/api/types'
+import { useLegacyOpenItemOverdueFlag } from '@/api/useLegacyOpenItems'
+import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
+import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
+import { DocumentNotices, type DocumentNotice } from '@/components/document/DocumentNotices'
+import { PartSupplyLoadError } from '@/features/part-supply/PartSupplyLoadError'
+import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
+import { payerMissingFields } from '@/features/workshop/order-payer'
+import { formatDate } from '@/lib/format'
+import { formatQuantityLocalized } from '@/lib/format/display'
+import { canSeeLegacyOverdueFlag } from '@/lib/legacy-open-items-access'
+import { SalesOrderBillToWarnings } from './SalesOrderBillTo'
+import { SalesOrderBlockNotice } from './SalesOrderBlockNotice'
+import { salesHoldText } from './sales-order-hold-text'
+import type { SalesOrderSupply } from './useSalesOrderSupply'
+
+/** Why and when a cancelled order ended. */
+function CancelledNotice({ order }: { order: SalesOrder }) {
+  const { t } = useTranslation('sales')
+  return (
+    <p className="whitespace-pre-wrap break-words" data-testid="sales-order-cancelled-card">
+      <span className="font-medium">{t('orders.detail.cancel.cardTitle')}</span>
+      {': '}
+      {[order.cancel_reason, order.cancelled_at ? formatDate(order.cancelled_at) : null].filter(Boolean).join(' · ')}
+    </p>
+  )
+}
+
+function MissingPart({ item, stock }: SalesOrderSupply['missing'][number]) {
+  const { t, i18n } = useTranslation('sales')
+  const format = (value: number) => formatQuantityLocalized(value, i18n.language)
+  const line = t('orders.detail.shortage.line', {
+    part: [item.catalog_item?.sku, item.description].filter(Boolean).join(' · '),
+    required: format(stock.required),
+    available: format(stock.available),
+  })
+  return (
+    <p className="break-words" data-testid="sales-order-shortage">
+      <span className="font-medium text-destructive">{t('orders.detail.shortage.title')}</span>
+      {' · '}
+      {[line, salesHoldText(stock.heldBy, t, i18n.language)].filter(Boolean).join(', ')}
+    </p>
+  )
+}
+
+/** What stands against the order, the most serious first; one line, the rest behind "+n" (AUT-4741). */
+export function SalesOrderNotices({ order, missing }: { order: SalesOrder; missing: SalesOrderSupply['missing'] }) {
+  const { customer, bill_to_customer: billTo } = order
+  const access = useAccess()
+  const overdue = useLegacyOpenItemOverdueFlag(customer.id, canSeeLegacyOverdueFlag(access))
+  const supplyFailed = usePartSupplyState()?.isError
+  const payerWarned = isCustomerBlocked(billTo?.block_level) || payerMissingFields(billTo).length > 0
+
+  const candidates: Array<DocumentNotice & { applies: boolean }> = [
+    { id: 'cancelled', applies: order.status === 'CANCELLED', content: <CancelledNotice order={order} /> },
+    {
+      id: 'customer-block',
+      applies: isCustomerBlocked(customer.block_level),
+      content: <SalesOrderBlockNotice blockLevel={customer.block_level} blockReason={customer.block_reason} />,
+    },
+    { id: 'payer', applies: payerWarned, content: <SalesOrderBillToWarnings billTo={billTo} /> },
+    ...missing.map((part) => ({ id: `missing-${part.item.id}`, applies: true, content: <MissingPart {...part} /> })),
+    { id: 'supply-error', applies: Boolean(supplyFailed), content: <PartSupplyLoadError /> },
+    { id: 'overdue', applies: Boolean(overdue.data?.has_overdue), content: <OverdueInvoicesHint customerId={customer.id} /> },
+  ]
+  return <DocumentNotices notices={candidates.filter(({ applies }) => applies)} />
+}

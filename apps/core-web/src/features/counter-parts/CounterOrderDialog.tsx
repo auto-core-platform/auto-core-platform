@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { ShortageVendorPicker } from '@/pages/purchase-orders/ShortageVendorPicker'
 import { hasTooManyPriceDecimals, parseUnitPrice } from '@/lib/unit-price'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { cn } from '@/lib/utils'
 import { useCounterVendor } from './use-counter-vendor'
 import { useCounterTexts } from './use-counter-texts'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -29,10 +30,13 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
   const supplier = useCounterVendor(lines)
   const createOrder = useCreateCounterOrder()
   const otherBrand = useOtherBrandConfirm()
+  const [showCosts, setShowCosts] = useState(false)
   const [costs, setCosts] = useState<Record<string, string>>(() =>
     Object.fromEntries(lines.map((line) => [line.salesOrderItemId, line.suggestedUnitCost?.replace('.', ',') ?? ''])),
   )
   const invalidCost = lines.some((line) => readCost(costs[line.salesOrderItemId] ?? '') === null)
+  // A price that cannot be read has to be corrected, so it cannot stay hidden.
+  const costsShown = showCosts || invalidCost
   const vendorId = supplier.vendor?.id
   const tooPrecise = lines.some((line) => hasTooManyPriceDecimals(costs[line.salesOrderItemId] ?? ''))
   const costReason = tooPrecise ? tCommon('inputErrors.unitPriceDecimals') : t('counterParts.invalidCost')
@@ -66,14 +70,14 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
       <ShortageVendorPicker supplier={supplier} id="counter-vendor" required />
       <ul className="space-y-3">
         {lines.map((line) => (
-          <li key={line.salesOrderItemId} className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3">
+          <li key={line.salesOrderItemId} className={cn('grid items-center gap-3', costsShown && 'grid-cols-[minmax(0,1fr)_7rem]')}>
             <div className="min-w-0">
               <div className="break-words font-medium">{line.sku} · {line.name}</div>
               <div className="text-xs text-muted-foreground">
                 {quantityWithUnit(Number(line.shortageQuantity), line.unit)} · {line.orderNumber} · {line.customerName}
               </div>
             </div>
-            <Input
+            {costsShown ? <Input
               inputMode="decimal"
               className="min-h-11 text-right"
               aria-label={t('counterParts.unitCostFor', { part: line.name })}
@@ -81,10 +85,23 @@ function OrderForm({ lines, onDone }: { lines: CounterDemandLine[]; onDone: () =
               aria-invalid={readCost(costs[line.salesOrderItemId] ?? '') === null || undefined}
               value={costs[line.salesOrderItemId] ?? ''}
               onChange={(event) => setCosts((previous) => ({ ...previous, [line.salesOrderItemId]: event.target.value }))}
-            />
+            /> : null}
           </li>
         ))}
       </ul>
+      {/* The customer may see the screen: cost prices only on request (AUT-4741). */}
+      {costsShown ? null : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-11 text-muted-foreground"
+          data-action-exempt="ui-state"
+          onClick={() => setShowCosts(true)}
+        >
+          {t('counterParts.showCosts')}
+        </Button>
+      )}
       <DialogFooter>
         <Button type="button" variant="outline" className="min-h-11" onClick={onDone}>{t('counterParts.cancel')}</Button>
         <div className="flex flex-col items-stretch gap-1 sm:items-end">
@@ -114,7 +131,16 @@ export function CounterOrderDialog({ lines, open, onOpenChange }: {
   const { t } = useCounterTexts()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto"
+        onOpenAutoFocus={(event) => {
+          // While the suppliers load their field is disabled; focus must not fall on "show cost prices" instead.
+          event.preventDefault()
+          const dialog = event.currentTarget as HTMLElement
+          const vendor = dialog.querySelector<HTMLButtonElement>('#counter-vendor')
+          ;(vendor && !vendor.disabled ? vendor : dialog).focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('counterParts.dialogTitle')}</DialogTitle>
         </DialogHeader>

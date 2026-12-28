@@ -19,7 +19,7 @@ export function SalesOrderPrintMenu({ order }: { order: SalesOrder }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="lg" className="gap-2 max-sm:min-h-11" data-action-exempt="ui-state">
+        <Button variant="outline" className="gap-2 max-sm:min-h-11" data-action-exempt="ui-state">
           <Printer className="h-4 w-4" aria-hidden="true" />
           {t('orders.detail.print.menu')}
         </Button>

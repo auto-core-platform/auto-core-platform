@@ -22,6 +22,12 @@ export interface DocumentTotalsBarProps {
   /** One line per VAT rate, or a single line. */
   vat: readonly DocumentTotalLine[]
   gross: DocumentTotalLine
+  /** Before net, e.g. the discount of all lines. */
+  leading?: readonly DocumentTotalLine[]
+  /** What was already paid and what is left; then the amount to pay is the large one, not gross. */
+  due?: { lines: readonly DocumentTotalLine[]; total: DocumentTotalLine }
+  /** Net stands out too, e.g. for a company that deducts the VAT. */
+  netStands?: boolean
   /** Short note next to the totals, e.g. the over-approval hint. */
   hint?: ReactNode
   /** The ONE primary action of the page. */
@@ -45,10 +51,12 @@ export interface DocumentTotalsBarProps {
  */
 const PHONE_COMPACT_CLASSES = {
   inner: 'max-md:py-1',
-  row: 'max-md:flex-nowrap max-md:items-center max-md:gap-x-3',
+  row: 'flex-nowrap max-md:items-center max-md:gap-x-3',
   lines: 'max-md:hidden',
   summary: 'max-md:flex-1',
-  action: 'max-md:w-auto max-md:shrink-0',
+  action: 'shrink-0 max-md:w-auto max-md:max-w-[60%]',
+  // The label above the amount: beside a button there is no width for both.
+  total: 'max-md:flex-col max-md:gap-0',
 }
 
 export function DocumentTotalsBar({
@@ -56,6 +64,9 @@ export function DocumentTotalsBar({
   net,
   vat,
   gross,
+  leading = [],
+  due,
+  netStands = false,
   hint,
   primaryAction,
   disabledReason,
@@ -90,11 +101,18 @@ export function DocumentTotalsBar({
         <div className={cn('flex flex-wrap items-end justify-between gap-x-6 gap-y-3', compact?.row)}>
           <div className={cn('min-w-0 space-y-1', compact?.summary)}>
             <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-              <Line line={net} className={compact?.lines} />
+              {leading.map((line) => (
+                <Line key={line.id} line={line} className={compact?.lines} />
+              ))}
+              <Line line={net} className={cn(compact?.lines, netStands && '[&>dd]:font-semibold')} />
               {vat.map((line) => (
                 <Line key={line.id} line={line} className={compact?.lines} />
               ))}
-              <Line line={gross} strong />
+              <Line line={gross} strong={!due} className={due ? compact?.lines : compact?.total} />
+              {due?.lines.map((line) => (
+                <Line key={line.id} line={line} className={compact?.lines} />
+              ))}
+              {due ? <Line line={due.total} strong className={compact?.total} /> : null}
             </dl>
             {hint}
           </div>

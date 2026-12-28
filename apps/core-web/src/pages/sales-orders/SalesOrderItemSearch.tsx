@@ -82,11 +82,19 @@ export function SalesOrderItemSearch({
   return (
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" data-action-exempt="ui-state" {...opening.triggerProps}>
-          <Plus className="mr-2 h-4 w-4" /> {t('orders.create.addLine')}
+        <Button
+          variant="ghost"
+          className="min-h-11 w-full justify-start px-2 pointer-fine:md:min-h-9 pointer-fine:md:h-9"
+          data-action-exempt="ui-state"
+          {...opening.triggerProps}
+        >
+          <Plus className="mr-2 h-4 w-4 shrink-0" /> {t('orders.create.addLine')}
+          <span aria-hidden="true" className="ml-3 truncate font-normal text-muted-foreground">
+            {t('orders.create.addLineHint')}
+          </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[min(400px,calc(100vw-1rem))] p-0" align="end" {...opening.contentProps}>
+      <PopoverContent className="w-[min(400px,calc(100vw-1rem))] p-0" align="start" {...opening.contentProps}>
         <Command shouldFilter={false} {...selection.commandProps}>
           <CommandInput
             placeholder={t('orders.create.searchPartsBySku')}

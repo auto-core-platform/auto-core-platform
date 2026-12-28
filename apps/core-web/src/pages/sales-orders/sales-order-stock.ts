@@ -68,21 +68,21 @@ function useSalesOrderStock(
   /** Known figures (e.g. from the part search) shown until the request answers. */
   fallback: Readonly<Record<string, number>> = {},
   orderId?: string,
-): Map<string, PartStock> {
+): { stocks: Map<string, PartStock>; loading: boolean } {
   const access = useAccess()
   const ids = lines.flatMap((line) => (line.catalog_item_id ? [line.catalog_item_id] : []))
-  const { data: loaded = [] } = useInventoryStockAtSite(siteId ?? '', ids, can(access, 'stock.read'))
+  const { data: loaded = [], isLoading } = useInventoryStockAtSite(siteId ?? '', ids, can(access, 'stock.read'))
   const openStock = new Map<string, number>(Object.entries(fallback))
   for (const row of loaded) openStock.set(row.catalog_item_id, Number(row.quantity_available))
   const holds = new Map(loaded.map((row) => [row.catalog_item_id, row.sales_holds]))
-  return partStocks(lines, openStock, holds, orderId)
+  return { stocks: partStocks(lines, openStock, holds, orderId), loading: isLoading }
 }
 
 /**
  * Stock of a stored order's lines. An invoiced or cancelled order has nothing left to supply (and an invoiced one has
  * its stock deducted already), so it gets no figures and therefore no shortage.
  */
-export function useOpenSalesOrderStock(order: SalesOrder): Map<string, PartStock> {
+export function useOpenSalesOrderStock(order: SalesOrder): { stocks: Map<string, PartStock>; loading: boolean } {
   const closed = order.status === 'INVOICED' || order.status === 'CANCELLED'
   return useSalesOrderStock(order.site_id, closed ? [] : order.items, {}, order.id)
 }
@@ -96,7 +96,7 @@ export function useSalesOrderLineStocks(
 ) {
   const [searchStock, setSearchStock] = useState<Record<string, number>>({})
   const activeSiteId = useAuthSession().data?.activeSiteId
-  const stocks = useSalesOrderStock(
+  const { stocks } = useSalesOrderStock(
     siteId ?? activeSiteId,
     items.map((item) => ({
       catalog_item_id: item.catalog_item_id,

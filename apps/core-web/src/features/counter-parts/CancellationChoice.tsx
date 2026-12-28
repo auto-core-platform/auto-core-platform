@@ -45,7 +45,7 @@ export function CancellationChoice({ cancellation }: { cancellation: CounterCanc
       <div className="flex flex-wrap items-start gap-2">
         {cancellation.sent && !arrived ? (
           // The supplier knows of the order: the request and their answer are recorded in the parts list.
-          <Button asChild className="min-h-11">
+          <Button asChild variant="outline" className="min-h-11">
             <Link to="/purchase-orders/shortages">{t('counterParts.requestCancellation')}</Link>
           </Button>
         ) : (
@@ -53,7 +53,6 @@ export function CancellationChoice({ cancellation }: { cancellation: CounterCanc
             <CounterActionButton
               createAction={createCounterPartCancelSupplierOrderAction}
               subject={subject}
-              variant="default"
               enabled={!arrived && !decide.isPending}
               aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
               onRun={cancelOrder}

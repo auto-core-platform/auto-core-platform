@@ -79315,10 +79315,12 @@
             "type": "string",
             "nullable": true,
             "enum": [
+              "PREPARED",
               "ORDERED",
               "READY",
               "COLLECTED"
-            ]
+            ],
+            "description": "PREPARED: on a supplier order that has not been sent to the supplier yet."
           },
           "quantity": {
             "type": "string"
@@ -79328,6 +79330,15 @@
           },
           "missingQuantity": {
             "type": "string"
+          },
+          "onOrderQuantity": {
+            "type": "string",
+            "description": "Still expected from the supplier, prepared orders included."
+          },
+          "preparedOrderId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The supplier order that still has to be sent."
           },
           "storagePlace": {
             "type": "string",
@@ -79341,6 +79352,8 @@
           "quantity",
           "readyQuantity",
           "missingQuantity",
+          "onOrderQuantity",
+          "preparedOrderId",
           "storagePlace"
         ]
       },

@@ -9,6 +9,7 @@ import type { CounterDemandLine, CounterOrderStatus, CounterPickup } from '@/api
 import { CounterDemandSection, CounterPickupSection } from './CounterDemandSections'
 import { PickupLabels } from './PickupLabels'
 import { SalesOrderCounterParts } from './SalesOrderCounterParts'
+import { useCounterOrdering } from './use-counter-ordering'
 
 const state = vi.hoisted(() => ({
   role: 'ADMIN' as 'ADMIN' | 'TECH',
@@ -71,6 +72,8 @@ const readyStatus: CounterOrderStatus = {
       quantity: '2',
       readyQuantity: '2',
       missingQuantity: '0',
+      onOrderQuantity: '0',
+      preparedOrderId: null,
       storagePlace: 'KOM · Kommissionierung',
     },
   ],
@@ -83,7 +86,10 @@ const readyStatus: CounterOrderStatus = {
 }
 
 const show = (node: React.ReactNode) => render(<MemoryRouter>{node}</MemoryRouter>)
-const card = () => show(<SalesOrderCounterParts orderId="so-1" />)
+function Card() {
+  return <SalesOrderCounterParts orderId="so-1" ordering={useCounterOrdering('so-1')} orderIsMainAction={false} />
+}
+const card = () => show(<Card />)
 
 describe('SalesOrderCounterParts (AUT-4512)', () => {
   it('WHEN everything is there THEN storage place and notice show, and the e-mail goes out only on click', () => {
@@ -130,7 +136,7 @@ describe('SalesOrderCounterParts (AUT-4512)', () => {
     card()
     expect(screen.getByText('Bestellt')).toBeTruthy()
     expect(screen.getByText('Da: 1,5')).toBeTruthy()
-    expect(screen.getByText('Fehlt: 0,5')).toBeTruthy()
+    expect(screen.getByText('Noch nicht bereit: 0,5')).toBeTruthy()
     expect(screen.queryByText('Alles da')).toBeNull()
   })
 
@@ -209,6 +215,9 @@ describe('counter demand and pickups (AUT-4512)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Filter auswählen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Auswahl bestellen' }))
     const dialog = within(screen.getByRole('dialog'))
+    // The customer may look at the screen: cost prices only on request (AUT-4741).
+    expect(dialog.queryByRole('textbox', { name: 'EK netto je Einheit: Filter' })).toBeNull()
+    fireEvent.click(dialog.getByRole('button', { name: 'Einkaufspreise anzeigen' }))
     expect((dialog.getByRole('textbox', { name: 'EK netto je Einheit: Filter' }) as HTMLInputElement).value).toBe('8,5')
     expect(dialog.getAllByText(/2 Stk\./)).toHaveLength(2)
     // Only one vendor carries the parts, so it is preselected and nothing is missing.

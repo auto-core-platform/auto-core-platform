@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { can } from '@/access/access'
@@ -12,10 +13,18 @@ import { usePublishPageActions } from '@/features/actions/use-current-record-act
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
-import { formatCurrency } from '@/lib/utils'
+import { cn, formatCurrency } from '@/lib/utils'
 import { DownPaymentDialog } from './DownPaymentDialog'
 
 const NO_RECORD = {}
+const COMPACT_REQUEST = {
+  label: '',
+  icon: Plus,
+  iconClassName: 'mr-0',
+  variant: 'ghost',
+  size: 'icon',
+  className: 'size-8 shrink-0 pointer-coarse:size-11',
+} as const
 
 function DownPaymentRow({ payment }: { payment: DownPayment }) {
   const { t } = useTranslation('sales')
@@ -68,6 +77,8 @@ type DownPaymentsCardProps = {
   /** False where the order can no longer take one, or on the invoice draft that deducts them. */
   canRequest: boolean
   heldDeposit?: string | null
+  /** In a narrow side column: without down payments only the line that asks for one. */
+  compact?: boolean
 }
 
 /** AUT-3338: the down payment invoices of an order, and the button that asks for one. */
@@ -80,7 +91,7 @@ export function DownPaymentsCard(props: DownPaymentsCardProps) {
   )
 }
 
-function DownPaymentsContent({ source, canRequest, heldDeposit }: DownPaymentsCardProps) {
+function DownPaymentsContent({ source, canRequest, heldDeposit, compact = false }: DownPaymentsCardProps) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const allowed = can(access, 'invoice.read')
@@ -95,19 +106,21 @@ function DownPaymentsContent({ source, canRequest, heldDeposit }: DownPaymentsCa
 
   return (
     <Card data-testid="down-payments">
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-        <CardTitle className="text-base">{t('downPayments.title')}</CardTitle>
+      <CardHeader className={cn('flex flex-row flex-wrap items-center justify-between gap-2 space-y-0', compact && 'flex-nowrap px-4 py-2')}>
+        <CardTitle className={compact ? 'text-sm font-semibold' : 'text-base'}>{t('downPayments.title')}</CardTitle>
         {canRequest ? (
           <RegistryActionButton
             action={action}
             record={NO_RECORD}
             runContext={context}
             access={access}
-            className="min-h-11"
+            {...(compact ? COMPACT_REQUEST : { className: 'min-h-11' })}
+            aria-label={compact ? action.label : undefined}
+            title={compact ? action.label : undefined}
           />
         ) : null}
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className={cn('space-y-2', compact && 'px-4 pb-3', compact && data?.length === 0 && 'hidden')}>
         <DownPaymentList payments={data} error={error} />
       </CardContent>
       <DownPaymentDialog

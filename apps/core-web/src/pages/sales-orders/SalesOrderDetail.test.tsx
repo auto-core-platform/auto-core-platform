@@ -210,7 +210,7 @@ describe('SalesOrderDetail create invoice', () => {
 
     const button = screen.getByRole('button', { name: deSales.orders.detail.createInvoice })
     expect(button).toBeDisabled()
-    expect(screen.getByText(deSales.orders.detail.createInvoiceNoItems)).toBeVisible()
+    expect(screen.getByText(deSales.orders.detail.next.reason.noItems)).toBeVisible()
   })
 
   it('hands the draft to the invoice list without posting from the order page', async () => {
@@ -473,7 +473,7 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
   it('shows the picked quantity per line', () => {
     renderWithConfirm()
 
-    expect(screen.getByRole('columnheader', { name: deSales.orders.detail.columns.picked })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: deSales.orders.detail.columns.state })).toBeInTheDocument()
     expect(screen.getByTestId('sales-order-picked-line-1')).toHaveTextContent('2 von 3')
     expect(screen.getByTestId('sales-order-picked-line-2')).toHaveTextContent('0 von 1')
   })
@@ -490,7 +490,7 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
     renderWithConfirm()
 
     const complete = screen.getByTestId('sales-order-picked-line-1')
-    expect(within(complete).getByRole('img', { name: deSales.orders.detail.pickedComplete })).toBeInTheDocument()
+    expect(within(complete).getByRole('img', { name: deSales.orders.detail.lineState.ready })).toBeInTheDocument()
     expect(complete.textContent).toBe('3')
     expect(screen.queryByTestId('sales-order-picked-line-2')).not.toBeInTheDocument()
   })
@@ -516,7 +516,7 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
     expect(await screen.findByText('l')).toBeInTheDocument()
     expect(screen.queryByText('Stk.')).not.toBeInTheDocument()
     // Nothing is left to set aside once the invoice is out.
-    expect(screen.queryByRole('columnheader', { name: deSales.orders.detail.columns.picked })).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: deSales.orders.detail.columns.state })).not.toBeInTheDocument()
   })
 
   it('resets the picking of the whole order after confirmation', async () => {
@@ -647,7 +647,7 @@ describe('SalesOrderDetail "Bereitgelegt" without a scanner (AUT-3372)', () => {
   ])('drops the picked column instead of showing 0 on %s', (_name, overrides) => {
     show({ ...overrides, items: [line('line-1', '0')] })
 
-    expect(screen.queryByRole('columnheader', { name: deSales.orders.detail.columns.picked })).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: deSales.orders.detail.columns.state })).not.toBeInTheDocument()
     expect(screen.queryByTestId('sales-order-picked-line-1')).not.toBeInTheDocument()
     expect(allButton()).not.toBeInTheDocument()
   })

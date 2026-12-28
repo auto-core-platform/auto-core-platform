@@ -1,23 +1,23 @@
 import { useMemo } from 'react'
 import { useIsMutating } from '@tanstack/react-query'
+import { ChevronDown } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
 import { ADVANCE_STATUS_MUTATION_KEY } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
-import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
-import { canInvoiceSalesOrder } from '@/features/actions/action-role-predicates'
+import { StatusBadge } from '@/components/status/StatusBadge'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createSalesOrderAdvanceStatusAction,
   createSalesOrderInvoiceAction,
+  createSalesOrderPartialInvoiceAction,
   createSalesOrderReleasePicksAction,
   createSalesOrderRowActions,
-  isSalesOrderInvoiceBlockedByNoItems,
 } from '@/features/actions/sales-order-row-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { openInvoiceLabelKey } from './sales-order-invoice-link'
+import type { SalesOrderMainAction } from './sales-order-main-action'
+import { salesOrderDisplayStatus } from './sales-quote'
 import { menuEntry, SalesOrderMoreMenu } from './SalesOrderMoreMenu'
 import { SalesOrderPrintMenu } from './SalesOrderPrintMenu'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
@@ -25,108 +25,81 @@ import { useSalesOrderCancel } from './useSalesOrderCancel'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
-const PRIMARY = { variant: 'default', size: 'lg', className: 'gap-2 max-sm:min-h-11' } as const
-
-type InvoiceProps = { order: SalesOrder; onCreateInvoice: (order: SalesOrder) => void; pending: boolean }
-
-function InvoiceButton({ order, onCreateInvoice, pending }: InvoiceProps) {
+/** The status badge opens the steps that change it: the next status and cancelling. A plain badge where there are none. */
+export function SalesOrderStatusMenu({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
-  const navigate = useNavigate()
   const access = useAccess()
-  return (
-    <RegistryActionButton
-      {...PRIMARY}
-      action={createSalesOrderInvoiceAction(t)}
-      label={order.invoice ? t(openInvoiceLabelKey(order.invoice)) : undefined}
-      record={order}
-      runContext={{ navigate, onCreateInvoice }}
-      access={access}
-      disabled={pending}
-      aria-busy={pending}
-      aria-describedby={isInvoiceRefused(order) ? 'create-invoice-block-hint' : undefined}
-    />
-  )
-}
-
-/** The invoice draft stays possible; issuing it is what the block of the payer refuses (AUT-3361, AUT-3337). */
-function isInvoiceRefused({ status, bill_to_customer: payer, customer }: SalesOrder): boolean {
-  return status !== 'INVOICED' && isCustomerBlocked((payer ?? customer).block_level)
-}
-
-/** Why there is no invoice yet, readable without opening the menu. */
-function InvoiceHints({ order }: { order: SalesOrder }) {
-  const { t } = useTranslation('sales')
+  const onAdvanceStatus = useSalesOrderAdvanceStatusHandler()
+  const advancing = useIsMutating({ mutationKey: ADVANCE_STATUS_MUTATION_KEY }) > 0
+  const cancel = useSalesOrderCancel(order)
+  const badge = <StatusBadge status={salesOrderDisplayStatus(order)} />
+  const entries = [
+    ...menuEntry(createSalesOrderAdvanceStatusAction(t), order, { onAdvanceStatus }, access, { disabled: advancing }),
+    ...menuEntry(cancel.action, order, cancel.runContext, access, { danger: true }),
+  ]
   return (
     <>
-      {isInvoiceRefused(order) ? (
-        <p id="create-invoice-block-hint" className="text-xs text-destructive" data-testid="create-invoice-block-hint">
-          {t('orders.detail.createInvoiceBlocked')}
-        </p>
-      ) : null}
-      {isSalesOrderInvoiceBlockedByNoItems(order) ? (
-        <p className="text-xs text-muted-foreground" data-testid="create-invoice-no-items-hint">
-          {t('orders.detail.createInvoiceNoItems')}
-        </p>
-      ) : null}
+      {entries.length === 0 ? (
+        badge
+      ) : (
+        <SalesOrderMoreMenu
+          entries={entries}
+          label={t('orders.detail.changeStatus')}
+          align="start"
+          triggerClassName="h-auto min-h-8 w-auto gap-1 px-1 pointer-coarse:min-h-11"
+          trigger={
+            <>
+              {badge}
+              <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
+            </>
+          }
+        />
+      )}
+      {cancel.dialog}
     </>
   )
 }
 
-/** Everything a member can do with the order besides the next step. */
-function useOrderMenu(order: SalesOrder) {
+type Props = {
+  order: SalesOrder
+  /** What the bar at the end of the page offers already. */
+  next: SalesOrderMainAction
+  onCreateInvoice: (order: SalesOrder) => void
+  onCreatePartialInvoice: (order: SalesOrder) => void
+  pending: boolean
+}
+
+/** Header of an order: print, and in "⋯" everything that is neither the main action of the page nor a status. */
+export function SalesOrderHeaderActions({ order, next, onCreateInvoice, onCreatePartialInvoice, pending }: Props) {
   const { t } = useTranslation('sales')
   const navigate = useNavigate()
   const access = useAccess()
-  const onAdvanceStatus = useSalesOrderAdvanceStatusHandler()
-  const advancing = useIsMutating({ mutationKey: ADVANCE_STATUS_MUTATION_KEY }) > 0
   const onReleasePicks = useSalesOrderReleasePicksHandler()
   const onDelete = useSalesOrderDeleteHandler({ onDeleted: () => navigate(APP_ROUTE_PATHS.salesOrders) })
-  const cancel = useSalesOrderCancel(order)
-  const advance = useMemo(() => createSalesOrderAdvanceStatusAction(t), [t])
-  const remove = createSalesOrderRowActions(t).find((action) => action.id === ENTITY_ACTION_IDS.salesOrderDelete)!
-  // Without the right to invoice, moving the order on is the next step.
-  const advanceIsNext = !canInvoiceSalesOrder(access)
-
-  return {
-    dialog: cancel.dialog,
-    nextStep: advanceIsNext ? (
-      <RegistryActionButton
-        {...PRIMARY}
-        action={advance}
-        label={advance.labelFor?.(order)}
-        loading={advancing}
-        record={order}
-        runContext={{ onAdvanceStatus }}
-        access={access}
-      />
-    ) : null,
-    entries: [
-      ...(advanceIsNext ? [] : menuEntry(advance, order, { onAdvanceStatus }, access, { disabled: advancing })),
-      ...menuEntry(
-        createSalesOrderReleasePicksAction(t),
-        order,
-        { onReleasePicks: (orderId: string) => onReleasePicks(orderId) },
-        access,
-      ),
-      ...menuEntry(cancel.action, order, cancel.runContext, access, { danger: true }),
-      ...menuEntry(remove, order, { navigate, onDelete, t }, access, { danger: true }),
-    ],
-  }
-}
-
-/** Header of an order: print, everything else in "⋯", and the next useful step as the only filled button. */
-export function SalesOrderHeaderActions({ order, onCreateInvoice, pending }: InvoiceProps) {
-  const { dialog, nextStep, entries } = useOrderMenu(order)
+  const remove = useMemo(
+    () => createSalesOrderRowActions(t).find((action) => action.id === ENTITY_ACTION_IDS.salesOrderDelete)!,
+    [t],
+  )
+  const invoiceIsMain = next.main === 'createInvoice' || next.main === 'openInvoiceDraft'
   return (
-    <div className="flex flex-col gap-1 sm:items-end">
-      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-        <SalesOrderPrintMenu order={order} />
-        <SalesOrderMoreMenu entries={entries} />
-        <InvoiceButton order={order} onCreateInvoice={onCreateInvoice} pending={pending} />
-        {nextStep}
-      </div>
-      <InvoiceHints order={order} />
-      {dialog}
-    </div>
+    <>
+      <SalesOrderPrintMenu order={order} />
+      <SalesOrderMoreMenu
+        entries={[
+          ...(invoiceIsMain ? [] : menuEntry(createSalesOrderInvoiceAction(t), order, { navigate, onCreateInvoice }, access, { disabled: pending })),
+          // The bar has no room for the second button on a phone.
+          ...(next.beside === 'partialInvoice'
+            ? menuEntry(createSalesOrderPartialInvoiceAction(t), order, { navigate, onCreatePartialInvoice }, access, { disabled: pending })
+            : []),
+          ...menuEntry(
+            createSalesOrderReleasePicksAction(t),
+            order,
+            { onReleasePicks: (orderId: string) => onReleasePicks(orderId) },
+            access,
+          ),
+          ...menuEntry(remove, order, { navigate, onDelete, t }, access, { danger: true }),
+        ]}
+      />
+    </>
   )
 }

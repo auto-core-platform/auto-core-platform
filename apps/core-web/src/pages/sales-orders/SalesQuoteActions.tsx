@@ -18,7 +18,7 @@ import { menuEntry, SalesOrderMoreMenu } from './SalesOrderMoreMenu'
 import { isSalesQuoteExpired } from './sales-quote'
 import { flushOrderEdits } from './sales-order-edit-flush'
 
-function useSalesQuoteRunContext(): SalesQuoteActionContext & { pending: boolean } {
+export function useSalesQuoteRunContext(): SalesQuoteActionContext & { pending: boolean } {
   const { t, i18n } = useTranslation('sales')
   const { mutateAsync, isPending } = useSalesQuoteStep()
 
@@ -78,23 +78,18 @@ function SalesQuoteButtons({ order, blocked }: { order: SalesOrder; blocked: boo
 
   const disabled = context.pending || blocked
   const definition = (id: string) => definitions.find((action) => action.id === id)!
-  const button = (id: string, variant: 'default' | 'outline') => (
-    <RegistryActionButton
-      action={definition(id)}
-      record={order}
-      runContext={context}
-      access={access}
-      variant={variant}
-      size="lg"
-      className="gap-2 max-sm:min-h-11"
-      disabled={disabled}
-    />
-  )
 
   return (
     <div className="flex flex-col gap-1 sm:items-end">
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-        {button(ENTITY_ACTION_IDS.salesQuotePdf, 'outline')}
+        <RegistryActionButton
+          action={definition(ENTITY_ACTION_IDS.salesQuotePdf)}
+          record={order}
+          runContext={context}
+          access={access}
+          className="gap-2 max-sm:min-h-11"
+          disabled={disabled}
+        />
         <SalesOrderMoreMenu
           entries={[ENTITY_ACTION_IDS.salesQuoteSend, ENTITY_ACTION_IDS.salesQuoteReject].flatMap((id) =>
             menuEntry(definition(id), order, context, access, {
@@ -103,14 +98,13 @@ function SalesQuoteButtons({ order, blocked }: { order: SalesOrder; blocked: boo
             }),
           )}
         />
-        {button(ENTITY_ACTION_IDS.salesQuoteConvert, 'default')}
       </div>
       <DisabledReason id="sales-quote-send-reason" reason={reason} />
     </div>
   )
 }
 
-/** Header of a parts quote: PDF, "⋯" with mail and rejection, and the conversion as the next step; nothing for an order. */
+/** Header of a parts quote: PDF and "⋯" with mail and rejection; converting it is the main action of the page. Nothing for an order. */
 export function SalesQuoteActions({
   order,
   editorBlocked = false,

@@ -1,0 +1,306 @@
+import { useEffect, useRef, type ReactNode } from 'react'
+import { useIsMutating } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate } from 'react-router-dom'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
+import { useDownPayments } from '@/api/down-payments'
+import { ADVANCE_STATUS_MUTATION_KEY } from '@/api/sales-orders'
+import type { SalesOrder } from '@/api/types'
+import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
+import { DocumentTotalsBar, vatLinesFromTaxSummary, type DocumentTotalLine } from '@/components/document/DocumentTotalsBar'
+import { Button } from '@/components/ui/button'
+import { createCounterPartConfirmAndOrderAction, createCounterPartOrderAction } from '@/features/actions/counter-part-actions'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import {
+  createSalesOrderAdvanceStatusAction,
+  createSalesOrderInvoiceAction,
+  createSalesOrderPartialInvoiceAction,
+} from '@/features/actions/sales-order-row-actions'
+import { createSalesQuoteActions } from '@/features/actions/sales-quote-actions'
+import { CounterActionButton } from '@/features/counter-parts/CounterActionButton'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { formatIsoDatePartsLocalized } from '@/lib/format/display'
+import { formatCurrency } from '@/lib/utils'
+import { salesOrderAmountDue, type SalesOrderMainAction, type SalesOrderMainActionKind } from './sales-order-main-action'
+import type { OrderSupply } from './sales-order-line-state'
+import type { TaxSummary } from './sales-order-tax'
+import { useSalesQuoteRunContext } from './SalesQuoteActions'
+import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
+
+const REASON_ID = 'sales-order-main-action-reason'
+
+/** Live totals of the lines, also while they are being typed. */
+export interface SalesOrderTotals {
+  summary: TaxSummary
+  /** Before the line discounts. */
+  subtotal: number
+  discount: number
+}
+
+export interface SalesOrderBarActions {
+  next: SalesOrderMainAction
+  supply: OrderSupply
+  /** Open amount of the issued invoice; null while there is none. */
+  outstanding: number | null
+  preparedOrderId: string | null
+  /** The lines are being saved or are not valid: nothing goes out from this state. */
+  pending: boolean
+  onCreateInvoice: (order: SalesOrder) => void
+  onCreatePartialInvoice: (order: SalesOrder) => void
+  onOrderParts: () => void
+  onConfirmAndOrder: () => void
+}
+
+type ButtonProps = { order: SalesOrder; actions: SalesOrderBarActions; describedBy?: string }
+
+const MAIN = { variant: 'default', size: 'lg', className: 'gap-2 max-md:min-h-11' } as const
+
+function InvoiceButton({ order, actions, describedBy }: ButtonProps) {
+  const { t } = useTranslation('sales')
+  const navigate = useNavigate()
+  const access = useAccess()
+  return (
+    <RegistryActionButton
+      {...MAIN}
+      action={createSalesOrderInvoiceAction(t)}
+      record={order}
+      runContext={{ navigate, onCreateInvoice: actions.onCreateInvoice }}
+      access={access}
+      disabled={actions.pending}
+      aria-busy={actions.pending}
+      aria-describedby={describedBy}
+    />
+  )
+}
+
+function AdvanceButton({ order, main = false }: { order: SalesOrder; main?: boolean }) {
+  const { t } = useTranslation('sales')
+  const access = useAccess()
+  const onAdvanceStatus = useSalesOrderAdvanceStatusHandler()
+  const advancing = useIsMutating({ mutationKey: ADVANCE_STATUS_MUTATION_KEY }) > 0
+  return (
+    <RegistryActionButton
+      {...MAIN}
+      variant={main ? 'default' : 'outline'}
+      className={main ? MAIN.className : 'gap-2 max-md:hidden'}
+      action={createSalesOrderAdvanceStatusAction(t)}
+      record={order}
+      runContext={{ onAdvanceStatus }}
+      access={access}
+      loading={advancing}
+    />
+  )
+}
+
+function ConvertButton({ order, actions }: ButtonProps) {
+  const { t } = useTranslation('sales')
+  const access = useAccess()
+  const context = useSalesQuoteRunContext()
+  const convert = createSalesQuoteActions(t).find((action) => action.id === ENTITY_ACTION_IDS.salesQuoteConvert)!
+  return (
+    <RegistryActionButton
+      {...MAIN}
+      action={convert}
+      record={order}
+      runContext={context}
+      access={access}
+      disabled={context.pending || actions.pending}
+    />
+  )
+}
+
+function PartialInvoiceButton({ order, actions }: ButtonProps) {
+  const { t } = useTranslation('sales')
+  const navigate = useNavigate()
+  const access = useAccess()
+  return (
+    <RegistryActionButton
+      action={createSalesOrderPartialInvoiceAction(t)}
+      record={order}
+      runContext={{ navigate, onCreatePartialInvoice: actions.onCreatePartialInvoice }}
+      access={access}
+      variant="outline"
+      size="lg"
+      className="max-md:hidden"
+      disabled={actions.pending}
+      aria-busy={actions.pending}
+    />
+  )
+}
+
+function LinkButton({ to, label, describedBy }: { to: string; label: string; describedBy?: string }) {
+  return (
+    <Button asChild size="lg" className="max-md:min-h-11">
+      <Link to={to} aria-describedby={describedBy}>{label}</Link>
+    </Button>
+  )
+}
+
+const CONFIRM_AND_ORDER = { ...MAIN, createAction: createCounterPartConfirmAndOrderAction }
+const ORDER_PARTS = { ...MAIN, createAction: createCounterPartOrderAction }
+
+/** The button of each main action; which one it is, `salesOrderMainAction` decides. */
+function MainButton({ kind, ...props }: ButtonProps & { kind: SalesOrderMainActionKind }) {
+  const { t } = useTranslation('sales')
+  const { order, actions, describedBy } = props
+  switch (kind) {
+    case 'convertQuote':
+      return <ConvertButton {...props} />
+    case 'advance':
+      return <AdvanceButton order={order} main />
+    case 'confirmAndOrder':
+      return <CounterActionButton {...CONFIRM_AND_ORDER} enabled={!actions.pending} onRun={actions.onConfirmAndOrder} />
+    case 'orderParts':
+      return <CounterActionButton {...ORDER_PARTS} enabled={!actions.pending} onRun={actions.onOrderParts} />
+    case 'openSupplierOrder':
+      return (
+        <LinkButton
+          to={APP_ROUTE_PATHS.purchaseOrderDetail.replace(':id', actions.preparedOrderId ?? '')}
+          label={t('orders.detail.next.openSupplierOrder')}
+          describedBy={describedBy}
+        />
+      )
+    case 'recordPayment':
+      return (
+        <LinkButton
+          to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', order.invoice?.id ?? '')}
+          label={t('orders.detail.next.recordPayment')}
+        />
+      )
+    default:
+      return <InvoiceButton {...props} />
+  }
+}
+
+/** Ctrl+Enter presses the main action from anywhere on the page, but not through an open dialog or menu. */
+function useMainActionShortcut() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const press = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.repeat) return
+      // A text area saves its own text with it.
+      if (event.target instanceof HTMLTextAreaElement) return
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return
+      const main = ref.current?.querySelector<HTMLElement>('button:not([disabled]), a[href]')
+      if (!main) return
+      event.preventDefault()
+      event.stopPropagation()
+      main.focus()
+      main.click()
+    }
+    // Captured: a focused menu button would open on Enter first.
+    window.addEventListener('keydown', press, true)
+    return () => window.removeEventListener('keydown', press, true)
+  }, [])
+  return ref
+}
+
+/** The invoice draft stays possible; issuing it is what the block of the payer refuses (AUT-3361, AUT-3337). */
+function isInvoiceRefused({ bill_to_customer: payer, customer }: SalesOrder): boolean {
+  return isCustomerBlocked((payer ?? customer).block_level)
+}
+
+function useReason(order: SalesOrder, { next, supply }: SalesOrderBarActions): string | null {
+  const { t, i18n } = useTranslation('sales')
+  if (next.reason === 'onTheWay' && supply.kind === 'ordered') {
+    if (!supply.expected) return t('orders.detail.next.reason.onTheWay')
+    const date = formatIsoDatePartsLocalized(supply.expected, i18n.language, { weekday: 'short', day: '2-digit', month: '2-digit' })
+    return t(supply.late ? 'orders.detail.next.reason.late' : 'orders.detail.next.reason.arrives', { date })
+  }
+  if (next.reason) return t(`orders.detail.next.reason.${next.reason}`)
+  if ((next.main === 'createInvoice' || next.main === 'openInvoiceDraft') && isInvoiceRefused(order)) {
+    return t('orders.detail.createInvoiceBlocked')
+  }
+  return null
+}
+
+/** Down payments and what is left; nothing while neither differs from gross. */
+function useDue(order: SalesOrder, gross: number | null, outstanding: number | null) {
+  const { t } = useTranslation('sales')
+  const access = useAccess()
+  const { data: payments = [] } = useDownPayments({ salesOrderId: order.id }, can(access, 'invoice.read'))
+  if (gross === null) return undefined
+  const { paid, requested, due } = salesOrderAmountDue(gross, payments, outstanding)
+  if (paid === 0 && requested === 0 && outstanding === null) return undefined
+  const lines: DocumentTotalLine[] = []
+  if (paid > 0) lines.push({ id: 'paid', label: t('orders.totals.downPayment'), text: `−${formatCurrency(paid)}`, testId: 'order-total-down-payment' })
+  if (requested > 0) {
+    lines.push({ id: 'requested', label: t('orders.totals.downPaymentOpen'), text: formatCurrency(requested), testId: 'order-total-down-payment-open' })
+  }
+  const total: DocumentTotalLine = {
+    id: 'due',
+    label: t(due < 0 ? 'orders.totals.credit' : 'orders.totals.due'),
+    text: formatCurrency(Math.abs(due)),
+    testId: 'order-total-due',
+  }
+  return { lines, total }
+}
+
+function MainArea({ order, actions, describedBy }: ButtonProps): ReactNode {
+  const { next } = actions
+  const ref = useMainActionShortcut()
+  if (order.status === 'CANCELLED') return null
+  return (
+    <div className="flex min-h-10 flex-wrap items-center gap-2 md:justify-end">
+      {next.beside === 'partialInvoice' ? <PartialInvoiceButton order={order} actions={actions} /> : null}
+      {next.beside === 'advance' ? <AdvanceButton order={order} /> : null}
+      <div ref={ref} className="contents" data-testid="sales-order-main-action">
+        {next.main ? <MainButton kind={next.main} order={order} actions={actions} describedBy={describedBy} /> : null}
+      </div>
+    </div>
+  )
+}
+
+/** End of the sales order: the amounts, what is still to pay, and the one main action of the page (AUT-4741). */
+export function SalesOrderTotalsBar({
+  order,
+  totals: { summary, subtotal, discount },
+  actions,
+}: {
+  order: SalesOrder
+  totals: SalesOrderTotals
+  actions: SalesOrderBarActions
+}) {
+  const { t } = useTranslation('sales')
+  const due = useDue(order, summary.complete ? summary.gross : null, actions.outstanding)
+  const reason = useReason(order, actions)
+  return (
+    <DocumentTotalsBar
+      label={t('orders.totals.label')}
+      compactOnPhone
+      className="mt-auto"
+      leading={
+        discount > 0.004
+          ? [
+              { id: 'subtotal', label: t('orders.create.subtotal'), text: formatCurrency(subtotal) },
+              { id: 'discount', label: t('orders.create.columns.discount'), text: `−${formatCurrency(discount)}`, testId: 'sales-order-discount-total' },
+            ]
+          : undefined
+      }
+      net={{ id: 'net', label: t('orders.totals.net'), text: formatCurrency(summary.net), testId: 'order-total-net' }}
+      netStands={order.customer.type === 'COMPANY'}
+      vat={vatLinesFromTaxSummary(summary, (rate) => t('orders.totals.tax', { rate }), formatCurrency).map((line) => ({
+        ...line,
+        testId: `order-total-tax-${line.id}`,
+      }))}
+      gross={{
+        id: 'gross',
+        label: t('orders.totals.gross'),
+        text: summary.complete ? formatCurrency(summary.gross) : '–',
+        testId: 'order-total-gross',
+      }}
+      due={due}
+      hint={
+        summary.complete ? null : (
+          <p className="text-xs text-muted-foreground" data-testid="order-total-gross-reason">
+            {t('orders.totals.grossPendingLine')}
+          </p>
+        )
+      }
+      primaryAction={<MainArea order={order} actions={actions} describedBy={reason ? REASON_ID : undefined} />}
+      disabledReason={{ id: REASON_ID, text: reason }}
+    />
+  )
+}

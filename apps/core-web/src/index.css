@@ -207,6 +207,9 @@
     html:has([data-sticky-totals]) {
       scroll-padding-bottom: 6rem;
     }
+    html:has([data-sticky-entry]) {
+      scroll-padding-bottom: 9rem;
+    }
   }
 
   /* The supplier file's save bar (and the phone navigation below it) cover the bottom edge (AUT-3710). */

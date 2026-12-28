@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { useAccess } from '@/access/use-access'
 import type { SalesOrder } from '@/api/types'
 import { useCompanyCountry } from '@/components/customers/use-company-country'
-import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { DocumentFactsBar, type DocumentFact } from '@/components/document/DocumentFactsBar'
 import { Button } from '@/components/ui/button'
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
@@ -16,8 +15,7 @@ import { useStableRun } from '@/features/actions/use-stable-run'
 import { formatCountryName } from '@/pages/customers/customer-country'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
 import { vehicleOptionLabel } from './sales-order-form'
-import { SalesOrderBillToEditor, SalesOrderBillToWarnings } from './SalesOrderBillTo'
-import { SalesOrderBlockNotice } from './SalesOrderBlockNotice'
+import { SalesOrderBillToEditor } from './SalesOrderBillTo'
 import { isSalesOrderEditable } from './SalesOrderLinesEditor'
 import { SalesOrderRecipientControls } from './SalesOrderRecipientControls'
 import { WalkInCompanyInvoice } from './WalkInCompanyInvoice'
@@ -200,11 +198,6 @@ export function SalesOrderParties({ order }: { order: SalesOrder }) {
           action={customer.is_walk_in ? <WalkInCompanyInvoice order={order} /> : null}
         />
       )}
-      <div className="flex flex-col items-start gap-2 empty:hidden">
-        <OverdueInvoicesHint customerId={customer.id} />
-        <SalesOrderBlockNotice blockLevel={customer.block_level} blockReason={customer.block_reason} />
-        <SalesOrderBillToWarnings billTo={order.bill_to_customer} />
-      </div>
     </div>
   )
 }

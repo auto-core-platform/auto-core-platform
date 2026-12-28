@@ -11,13 +11,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { LineDecimalInput } from '@/components/sales/LineDecimalInput'
 import { useCustomer } from '@/api/customers'
-import { ArrowLeft, Trash2 } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import type { Customer, SalesOrderItem } from '@/api/types'
+import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { LinePartFacts, LinePickedCell } from './sales-order-line-cells'
+import { LinePartFacts, LineStateCell } from './sales-order-line-cells'
 import { PageHeader } from '@/components/layout/PageHeader'
 import {
   calculateOrderDiscount,
@@ -29,7 +30,8 @@ import {
   lineNetAmount,
   type SalesOrderForm,
 } from './sales-order-form'
-import { allowedRatesFor, summarizeTax } from './sales-order-tax'
+import { allowedRatesFor, hasMixedRates, summarizeTax } from './sales-order-tax'
+import type { SalesOrderTotals } from './SalesOrderTotalsBar'
 import { OrderTotalsFooter } from '@/components/sales/OrderTotalsFooter'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SalesOrderItemSearch } from './SalesOrderItemSearch'
@@ -52,14 +54,13 @@ import {
   LINE_NUMBER,
   LINE_ROW,
   LINE_TEXT,
-  LINE_TOTAL_BESIDE_PICKED,
+  LINE_TOTAL_BESIDE_STATE,
   LineHeaderRow,
   LineUnit,
   StickyTotals,
 } from './sales-order-line-layout'
 import { formatLineDecimal } from '@/lib/line-decimal'
 import { useUnitLabel } from '@/lib/inventory-unit'
-import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import type { PartStock } from './sales-order-stock'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 import { useSalesOrderCreateGuards } from './useSalesOrderCreateGuards'
@@ -67,9 +68,7 @@ import { OnOrderRemoveDialog } from '@/features/part-cancellations/OnOrderRemove
 import { SalesOrderPickedRemoveDialog } from './SalesOrderPickedRemoveDialog'
 import { useSalesOrderOnOrderRemoval } from './useSalesOrderOnOrderRemoval'
 import { useSalesOrderFinishAction, type SalesOrderLineRemoval } from './useSalesOrderLineActions'
-import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
-import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { lineRemoveChildId } from '@/features/actions/page-control-actions'
+import { SalesOrderLineMenu } from './SalesOrderLineMenu'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { useSalesOrderCreateHold } from './useSalesOrderCreateHold'
 import { initialQuoteValidUntil } from './sales-quote'
@@ -88,7 +87,7 @@ export type SalesOrderLinePicks = {
   onReleaseLine?: (itemId: string) => void
   onPickLine?: (itemId: string) => void
   /** False for a quote: nothing is set aside yet. */
-  showPicked: boolean
+  showState: boolean
 }
 
 type Lines = UseFieldArrayReturn<SalesOrderForm, 'items'>
@@ -161,18 +160,100 @@ function DiscountCell({
   )
 }
 
-function EditablePickedCell({ form, index, picks }: { form: UseFormReturn<SalesOrderForm>; index: number; picks: SalesOrderLinePicks }) {
+function EditableStateCell({
+  form,
+  index,
+  picks,
+  stock,
+}: {
+  form: UseFormReturn<SalesOrderForm>
+  index: number
+  picks: SalesOrderLinePicks
+  stock?: PartStock
+}) {
   const line = form.watch(`items.${index}`)
   const item = picks.storedItems[line.order_item_id ?? '']
   return (
-    <LinePickedCell
+    <LineStateCell
       item={item}
-      quantity={Number(line.quantity) || 0}
-      hasPart={Boolean(line.catalog_item_id || item?.catalog_item)}
+      line={{
+        catalogItemId: line.catalog_item_id,
+        hasPart: Boolean(line.catalog_item_id || item?.catalog_item),
+        quantity: Number(line.quantity) || 0,
+      }}
+      stock={stock}
       className={LINE_TEXT}
-      onReleaseLine={picks.onReleaseLine}
       onPickLine={picks.onPickLine}
     />
+  )
+}
+
+/** VAT rate of one line; shown only while the lines have different rates. */
+function TaxCell({ form, index, rates }: { form: UseFormReturn<SalesOrderForm>; index: number; rates: readonly number[] }) {
+  const { t } = useTranslation('sales')
+  return (
+    <div role="cell" className="min-w-0">
+      <FormField
+        control={form.control}
+        name={`items.${index}.tax_rate`}
+        render={({ field }) => (
+          <>
+            <CardLabel>{t('orders.create.columns.tax')}</CardLabel>
+            <Select
+              value={field.value === undefined ? '' : String(field.value)}
+              onValueChange={(value) => field.onChange(Number(value))}
+              disabled={rates.length === 0}
+            >
+              <SelectTrigger
+                className={cn(LINE_FIELD, LINE_NUMBER, 'min-w-[5.5rem] line-table:min-w-0 line-table:justify-end line-table:gap-1 line-quiet:[&>svg]:hidden')}
+                aria-label={t('orders.create.taxRateAria', { index: index + 1 })}
+                data-testid={`sales-order-tax-rate-${index}`}
+              >
+                <SelectValue placeholder="–" />
+              </SelectTrigger>
+              <SelectContent>
+                {rates.map((rate) => (
+                  <SelectItem key={rate} value={String(rate)}>
+                    {rate} %
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        )}
+      />
+    </div>
+  )
+}
+
+/** Below the description: part number, notes about the price, and what a replaced part was. */
+function LineFacts({
+  form,
+  index,
+  part,
+  stock,
+  item,
+  priceNote,
+  priceWarning,
+}: {
+  form: UseFormReturn<SalesOrderForm>
+  index: number
+  part?: LineParts[string]
+  /** Only where no column says where the part stands. */
+  stock?: PartStock
+  item?: SalesOrderItem
+  priceNote: PriceNoteProps
+  priceWarning?: PriceWarning
+}) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-2 mt-1 line-table:mt-0 line-table:pl-[7px]">
+      <LaborLineMark isLabor={form.getValues(`items.${index}.is_labor`)} />
+      <LinePartFacts sku={part?.sku} stock={stock} testId={`sales-order-line-sku-${index}`} />
+      {/* "Below cost" of the resolved price is said by the warning below. */}
+      <PriceNote {...priceNote} belowCost={false} />
+      <PriceWarningNote warning={priceWarning} />
+      <ReplacedPartNote replacesItemNo={item?.replaces_item_no} listPrice={item?.replacement_list_price} unitPrice={item?.unit_price} />
+    </div>
   )
 }
 
@@ -182,7 +263,7 @@ function LineRow({
   removal,
   columns,
   picks,
-  allowedRates,
+  tax,
   stock,
   part,
   priceNote,
@@ -195,7 +276,8 @@ function LineRow({
   /** Column tracks, the same as in the header row. */
   columns: string
   picks?: SalesOrderLinePicks
-  allowedRates: readonly number[]
+  /** Rates the line may carry, and whether they have a column. */
+  tax: { rates: readonly number[]; shown: boolean }
   /** Stock of the picked part against all lines of it; unset for free-text lines. */
   stock?: PartStock
   /** The picked part: its number stands under the description, its unit behind the quantity. */
@@ -233,6 +315,7 @@ function LineRow({
     }
   const unitLabel = useUnitLabel()
   const unit = part ? unitLabel(part.unit) : ''
+  const item = picks?.storedItems[form.getValues(`items.${index}.order_item_id`) ?? '']
 
   return (
     <div role="row" className={cn(LINE_ROW, columns)}>
@@ -258,16 +341,15 @@ function LineRow({
                 aria-invalid={Boolean(errors.description)}
               />
               {fieldError('description')}
-              <div className="flex flex-wrap items-baseline gap-x-2 mt-1 line-table:mt-0 line-table:pl-[7px]">
-                <LaborLineMark isLabor={form.getValues(`items.${index}.is_labor`)} />
-                <LinePartFacts sku={part?.sku} stock={stock} testId={`sales-order-line-sku-${index}`} />
-                {/* "Below cost" of the resolved price is said by the warning below. */}
-                <PriceNote {...priceNote} belowCost={false} />
-                <PriceWarningNote warning={priceWarning} />
-              </div>
-              <div className="line-table:pl-[7px]">
-                <LineSupplyInfo lineId={form.getValues(`items.${index}.order_item_id`)} />
-              </div>
+              <LineFacts
+                form={form}
+                index={index}
+                part={part}
+                stock={picks?.showState ? undefined : stock}
+                item={item}
+                priceNote={priceNote}
+                priceWarning={priceWarning}
+              />
             </>
           )}
         />
@@ -306,56 +388,21 @@ function LineRow({
         />
       </div>
       <DiscountCell form={form} index={index} typedOver={typedOver} error={fieldError('discount')} />
-      {picks?.showPicked && <EditablePickedCell form={form} index={index} picks={picks} />}
-      <div role="cell" className="min-w-0">
-        <FormField
-          control={form.control}
-          name={`items.${index}.tax_rate`}
-          render={({ field }) => (
-            <>
-              <CardLabel>{t('orders.create.columns.tax')}</CardLabel>
-              <Select
-                value={field.value === undefined ? '' : String(field.value)}
-                onValueChange={(value) => field.onChange(Number(value))}
-                disabled={allowedRates.length === 0}
-              >
-                <SelectTrigger
-                  className={cn(LINE_FIELD, LINE_NUMBER, 'min-w-[5.5rem] line-table:min-w-0 line-table:justify-end line-table:gap-1 line-quiet:[&>svg]:hidden')}
-                  aria-label={t('orders.create.taxRateAria', { index: index + 1 })}
-                  data-testid={`sales-order-tax-rate-${index}`}
-                >
-                  <SelectValue placeholder="–" />
-                </SelectTrigger>
-                <SelectContent>
-                  {allowedRates.map((rate) => (
-                    <SelectItem key={rate} value={String(rate)}>
-                      {rate} %
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </>
-          )}
-        />
-      </div>
-      <div role="cell" className={cn('min-w-0 font-medium', picks?.showPicked && LINE_TOTAL_BESIDE_PICKED, LINE_NUMBER)}>
+      {picks?.showState && <EditableStateCell form={form} index={index} picks={picks} stock={stock} />}
+      {tax.shown && <TaxCell form={form} index={index} rates={tax.rates} />}
+      <div role="cell" className={cn('min-w-0 font-medium', picks?.showState && LINE_TOTAL_BESIDE_STATE, LINE_NUMBER)}>
         <CardLabel>{t('orders.create.columns.total')}</CardLabel>
         <div className={cn(LINE_TEXT, 'line-table:justify-end')}>{formatLineDecimal('price', lineTotal)}</div>
       </div>
       <div role="cell" className="col-start-3 row-start-1 justify-self-end line-table:col-start-auto line-table:row-start-auto">
-        <RegistryActionByIdButton
-          definitions={removal.definitions}
-          actionId={lineRemoveChildId(ENTITY_ACTION_IDS.salesOrderRemoveLine, removal.lineKey)}
-          record={removal.record}
-          runContext={removal.context}
-          access={removal.access}
-          variant="ghost"
-          size="icon"
-          label=""
-          icon={Trash2}
-          iconClassName="mr-0"
-          className="min-h-11 min-w-11 text-muted-foreground hover:text-destructive focus-visible:text-destructive line-table:pointer-fine:size-8 line-table:pointer-fine:min-h-8 line-table:pointer-fine:min-w-8"
-          aria-label={t('orders.create.removeLineAria', { label })}
+        <SalesOrderLineMenu
+          form={form}
+          index={index}
+          label={label}
+          removal={removal}
+          rates={tax.rates}
+          item={item}
+          onReleaseLine={picks?.onReleaseLine}
         />
       </div>
     </div>
@@ -392,11 +439,12 @@ function linePriceProps(
   return { priceNote, priceWarning: linePriceWarning(line, checkedLines, priceNote.belowCost) }
 }
 
-function tableLayout(picks: SalesOrderLinePicks | undefined) {
-  const showPicked = Boolean(picks?.showPicked)
+function tableLayout(picks: SalesOrderLinePicks | undefined, mixedRates: boolean) {
+  const showState = Boolean(picks?.showState)
   // A stored order reads like the invoice; a new one keeps its frames, everything there is still to be filled in.
   const quiet = picks ? '' : undefined
-  return { showPicked, quiet, columns: showPicked ? LINE_COLUMNS.editablePicked : LINE_COLUMNS.editable }
+  const columns = showState ? LINE_COLUMNS.editableState : LINE_COLUMNS.editable
+  return { showState, quiet, columns: columns[mixedRates ? 'withTax' : 'plain'] }
 }
 
 /** Line items of the new sales order: part search, editable rows and the running total. */
@@ -411,6 +459,7 @@ export function SalesOrderLinesCard({
   checkedLines,
   searchRef,
   headerAction,
+  renderTotals,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
@@ -428,6 +477,8 @@ export function SalesOrderLinesCard({
   searchRef?: RefObject<PartSearchHandle | null>
   /** Next to "add line", e.g. an action on all lines. */
   headerAction?: ReactNode
+  /** Totals outside the card, e.g. in the bar of the page; without it they stick to the end of the card. */
+  renderTotals?: (totals: SalesOrderTotals) => ReactNode
 }) {
   const { t } = useTranslation('sales')
   const { fields, append } = lines
@@ -447,7 +498,8 @@ export function SalesOrderLinesCard({
   )
 
   const prices = usePartLinePrices(form)
-  const { showPicked, quiet, columns } = tableLayout(picks)
+  const mixedRates = hasMixedRates(items.map((item) => item?.tax_rate))
+  const { showState, quiet, columns } = tableLayout(picks, mixedRates)
 
   const { partSearch, addPart, openNext, parts, stocks } = useCounterEntry({
     form,
@@ -473,16 +525,15 @@ export function SalesOrderLinesCard({
 
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4 py-3">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4 py-2">
         <CardTitle className="text-base">{t('orders.create.lineItems')}</CardTitle>
         <div className="flex flex-wrap items-center gap-2">
           {headerAction}
-          <SalesOrderItemSearch orderId={orderId} handleRef={partSearch} onPick={addPart} onPickFree={addFreeLine} onPickLabor={addLaborLine} />
         </div>
       </CardHeader>
       <CardContent className="@container p-0">
         <div role="table" aria-label={t('orders.create.tableAria')} data-quiet-lines={quiet}>
-          <LineHeaderRow columns={columns} picked={showPicked} editable />
+          <LineHeaderRow columns={columns} state={showState} tax={mixedRates} editable />
           {fields.length === 0 ? (
             <div role="row">
               <div role="cell" className="py-8 text-center text-muted-foreground">
@@ -498,7 +549,7 @@ export function SalesOrderLinesCard({
                 removal={{ ...removal, lineKey: item.id }}
                 columns={columns}
                 picks={picks}
-                allowedRates={allowedRates}
+                tax={{ rates: allowedRates, shown: mixedRates }}
                 stock={stocks.get(item.catalog_item_id ?? '')}
                 part={item.catalog_item_id ? parts[item.catalog_item_id] : undefined}
                 {...linePriceProps(items[index], prices, storedReasons, checkedLines)}
@@ -507,11 +558,25 @@ export function SalesOrderLinesCard({
             ))
           )}
         </div>
+        <div
+          data-sticky-entry={renderTotals ? '' : undefined}
+          className={cn(
+            'border-b bg-card px-2 py-1.5',
+            // Next to the lines while they scroll; a touch screen needs the room for its keyboard.
+            renderTotals && 'pointer-fine:md:sticky pointer-fine:md:bottom-[var(--sticky-bottom-chrome-exact-h,0px)] pointer-fine:md:z-10',
+          )}
+        >
+          <SalesOrderItemSearch orderId={orderId} handleRef={partSearch} onPick={addPart} onPickFree={addFreeLine} onPickLabor={addLaborLine} />
+        </div>
         <SalesOrderBulkDiscount form={form} />
-        <StickyTotals>
-          <DiscountSummary items={items} />
-          <OrderTotalsFooter summary={summary} stored={Boolean(orderId)} />
-        </StickyTotals>
+        {renderTotals ? (
+          renderTotals({ summary, subtotal: calculateOrderSubtotal(items), discount: calculateOrderDiscount(items) })
+        ) : (
+          <StickyTotals>
+            <DiscountSummary items={items} />
+            <OrderTotalsFooter summary={summary} stored={Boolean(orderId)} />
+          </StickyTotals>
+        )}
       </CardContent>
       <OnOrderRemoveDialog {...onOrderDialog} />
       <SalesOrderPickedRemoveDialog {...pickedDialog} />

@@ -101,6 +101,28 @@ describe('counter part helpers (AUT-4512)', () => {
     expect(progress.storagePlace).toBe('KOM · Kommissionierung');
   });
 
+  it('WHEN the supplier order has not been sent THEN the line is prepared, not ordered, and not bought again (AUT-4741)', () => {
+    const draft = { status: PurchaseOrderStatus.DRAFT, sent_at: null };
+    const prepared = line('a', 2, {
+      purchase_order_items: [supplier(2, 0, { purchase_order: draft })],
+    });
+    expect(lineProgress(prepared).state).toBe('PREPARED');
+    expect(short([prepared], 0)).toEqual([]);
+    const sent = line('b', 2, {
+      purchase_order_items: [
+        supplier(2, 0, { purchase_order: { ...draft, sent_at: new Date() } }),
+      ],
+    });
+    expect(lineProgress(sent).state).toBe('ORDERED');
+    const mixed = line('c', 3, {
+      purchase_order_items: [
+        supplier(1, 0),
+        supplier(2, 0, { purchase_order: draft }),
+      ],
+    });
+    expect(lineProgress(mixed).state).toBe('PREPARED');
+  });
+
   it('WHEN the pick was consumed by the invoice THEN the line is collected', () => {
     const progress = lineProgress(
       line('a', 1, {
