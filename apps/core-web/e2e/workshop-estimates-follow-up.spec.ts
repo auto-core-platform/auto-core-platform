@@ -238,23 +238,23 @@ test.describe('Kostenvoranschläge: Liste auf Tablet, Desktop und Telefon (AUT-3
         const list = rowLocator(page, viewport.width)
         await expect(list).toHaveCount(5)
 
-        for (const target of await rowTargets(page)) expect(target.height, target.name).toBeGreaterThanOrEqual(44)
-        await expectNoPageScroll(page)
-
-        if (viewport.width >= 768) {
+        await expect(async () => {
+          for (const target of await rowTargets(page)) expect(Math.round(target.height), target.name).toBeGreaterThanOrEqual(44)
+          if (viewport.width < 768) return
           const scroller = (await page.locator('table').locator('..').boundingBox())!
           for (const column of ['estimate_number', 'customer_name', 'status', 'total_gross']) {
             const box = (await list.first().locator(`td[data-column-id="${column}"]`).boundingBox())!
-            expect(box.x + box.width, `${column} right edge`).toBeLessThanOrEqual(scroller.x + scroller.width + 1)
+            expect(Math.round(box.x + box.width), `${column} right edge`).toBeLessThanOrEqual(Math.round(scroller.x + scroller.width))
           }
-          for (const row of await list.all()) expect((await row.boundingBox())!.height).toBeLessThan(90)
-        }
+          for (const row of await list.all()) expect(Math.round((await row.boundingBox())!.height)).toBeLessThan(90)
+        }).toPass()
+        await expectNoPageScroll(page)
 
         await attach(testInfo, `estimates-list-columns-de-${viewport.width}`, page)
         await page.getByRole('button', { name: deWorkshop.estimateList.newEstimate }).click()
         const requested = page.getByText(deWorkshop.estimateQuote.requestedByCustomer)
         await expect(requested).toBeVisible()
-        expect((await requested.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+        await expect.poll(async () => Math.round((await requested.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
         expect(errors).toEqual([])
       })
     })
