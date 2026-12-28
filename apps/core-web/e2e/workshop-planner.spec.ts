@@ -122,6 +122,8 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
 
     await mockEmptyPayerProposal(page)
+    // AUT-3682: the create sheet asks for the chosen vehicle's open notices; none unless a test overrides it.
+    await page.route(/\/api\/vehicles\/[^/]+\/notices(\?.*)?$/, (route) => route.fulfill({ json: { data: [], open_count: 0 } }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), async (route) => {
       await route.fulfill({
         status: 200,
@@ -1483,6 +1485,52 @@ test.describe('Blueprint: Workshop Planner', () => {
       await expect(page).toHaveURL(/\/workshop\/orders\/order-83/)
     })
   }
+
+  test('AUT-3682: WHEN the advisor books a vehicle with an open recall THEN the sheet shows it checked and saving adds it as a task at 375px', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const corePage = new AutoCorePage(page, P.page.title)
+    await setupPlannerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-gw'), (route) =>
+      route.fulfill({ json: { id: 'veh-gw', make: 'VW', model: 'Golf', year: 2020, plate: 'DEMO-GW-2Y', customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' } } }),
+    )
+    const recall = { id: 'notice-recall', vehicle_id: 'veh-gw', type: 'RECALL', title: 'Synthetic brake line recall', body: null, status: 'OPEN', external_ref: 'SYN-R1', workshop_order_id: null, workshop_order_number: null }
+    const campaign = { ...recall, id: 'notice-campaign', type: 'CAMPAIGN', title: 'Synthetic software campaign', external_ref: 'SYN-C1' }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-gw/notices'), (route) =>
+      route.fulfill({ json: { data: [recall, campaign], open_count: 2 } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      return route.fulfill({ status: 201, json: { id: 'order-new', order_number: 'WO-2026-0200', status: 'SCHEDULED' } })
+    })
+    const taskBodies: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/order-new/notice-tasks'), (route) => {
+      taskBodies.push(route.request().postDataJSON())
+      return route.fulfill({ status: 201, json: { id: 'task-1' } })
+    })
+
+    const start = encodeURIComponent('2026-08-21T07:30:00.000Z')
+    const end = encodeURIComponent('2026-08-21T08:30:00.000Z')
+    await corePage.navigate(`/workshop/planner?date=2026-08-21&action=create&vehicleId=veh-gw&bayId=${BAY_ID}&start=${start}&end=${end}`)
+
+    const banner = page.getByTestId('vehicle-notice-banner')
+    await expect(banner).toContainText(recall.title)
+    await expect(banner).toContainText(campaign.title)
+    const boxes = banner.getByRole('checkbox', { name: deWorkshop.vehicleNotices.takeAsTask })
+    await expect(boxes.first()).toBeChecked()
+    await expect(boxes.last()).not.toBeChecked()
+    // The sheet makes every button 44px on phones; the checkbox must stay a square box.
+    await expect.poll(async () => (await boxes.first().boundingBox())?.height).toBe(16)
+    await expectNoPageScroll(page)
+    await banner.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-3682-planner-open-recall-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('button', { name: P.createSheet.createButton }).filter({ visible: true }).click()
+    await expect(page.getByText(P.createSheet.toastScheduled)).toBeVisible()
+    await expect.poll(() => taskBodies).toEqual([{ notice_id: recall.id }])
+    expect(problems).toEqual([])
+  })
 
   test('AUT-1926: orderId schedules the existing order instead of creating a second one', { tag: ['@golden-workshop'] }, async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
