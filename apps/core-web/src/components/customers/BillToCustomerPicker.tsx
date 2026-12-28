@@ -53,6 +53,10 @@ function LoadingRow({ label }: { label: string }) {
   )
 }
 
+function PickerEmpty({ loading, labels }: { loading: boolean; labels: BillToCustomerPickerLabels }) {
+  return <CommandEmpty>{loading ? labels.loading : labels.empty}</CommandEmpty>
+}
+
 function ClearButton({ label, onClear }: { label?: string; onClear: () => void }) {
   return (
     <Button
@@ -115,7 +119,7 @@ export function BillToCustomerPicker({
             disabled={disabled}
             className="min-h-11 min-w-0 flex-1 justify-between sm:min-h-9"
           >
-            <span className="truncate">{value ? value.name : labels.none}</span>
+            <span className="truncate">{value?.name ?? labels.none}</span>
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
@@ -123,7 +127,7 @@ export function BillToCustomerPicker({
           <Command shouldFilter={false}>
             <CommandInput value={input} onValueChange={setInput} placeholder={labels.search} />
             <CommandList>
-              <CommandEmpty>{isLoading ? labels.loading : labels.empty}</CommandEmpty>
+              <PickerEmpty loading={isLoading} labels={labels} />
               <CommandGroup>
                 {offersNone && <PickerOption value="none" label={labels.none} selected={!value} onSelect={() => pick(null)} />}
                 {offersNone && isLoading && <LoadingRow label={labels.loading} />}
