@@ -17,6 +17,8 @@ export function createWorkshopBoardDragHandlers(
   performBoardAssign: (orderId: string, target: BoardAssignmentTarget | null) => void,
   /** Column id → resource name, so the move toast names the mechanic or bay instead of its id. */
   columnLabels: ReadonlyMap<string, string> = new Map(),
+  /** Status view: a drop runs the card's next step instead of assigning. */
+  onStatusDrop: (orderId: string, columnId: string) => void = () => undefined,
 ) {
   return {
     onDragStart(event: DragStartEvent) {
@@ -27,7 +29,12 @@ export function createWorkshopBoardDragHandlers(
     },
     onDragEnd(event: DragEndEvent) {
       const { active, over } = event
-      if (viewMode === 'status' || !over || active.id === over.id) {
+      if (!over || active.id === over.id) {
+        setActiveId(null)
+        return
+      }
+      if (viewMode === 'status') {
+        onStatusDrop(String(active.id), String(over.id))
         setActiveId(null)
         return
       }

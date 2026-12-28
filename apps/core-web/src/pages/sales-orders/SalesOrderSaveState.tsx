@@ -14,7 +14,7 @@ export function SalesOrderSaveState({
   onRetry: () => void
 }) {
   return (
-    <div className="flex items-center justify-end gap-2">
+    <div className="flex items-center justify-end gap-2 empty:hidden">
       <DocumentSaveIndicator status={status} />
       {status === 'error' && canRetry && <SalesOrderRetrySaveButton onRetry={onRetry} />}
     </div>

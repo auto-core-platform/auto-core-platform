@@ -483,6 +483,9 @@ describe('PublicEstimateApprovalService.decide', () => {
         pdf_sha256: 'pdf-sha',
         legal_text_version: 'kv-legal-de-v1',
         legal_text_sha256: 'legal-sha',
+        legal_language: null,
+        legal_translation_version: null,
+        legal_translation_sha256: null,
         recipient_email: 'max.mustermann@example.at',
         typed_full_name: 'Max Mustermann',
         legal_blocks_accepted: true,
@@ -496,6 +499,27 @@ describe('PublicEstimateApprovalService.decide', () => {
       },
       select: { id: true },
     });
+  });
+
+  it('records German when the page had no translation to show (AUT-3884)', async () => {
+    const { service, tx } = build();
+
+    await service.decide(
+      TOKEN,
+      approval({ legal_language: 'en' }),
+      REQUEST,
+      NOW,
+    );
+
+    expect(tx.workshopEstimateApproval.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          legal_language: 'de',
+          legal_translation_version: null,
+          legal_translation_sha256: null,
+        }),
+      }),
+    );
   });
 
   it('emits one ESTIMATE realtime event for the decided version after the commit (AUT-2530)', async () => {

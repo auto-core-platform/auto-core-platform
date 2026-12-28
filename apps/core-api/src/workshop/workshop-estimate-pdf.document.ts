@@ -87,6 +87,25 @@ function taxBreakdownBlocks(
 
 function legalBlocks(snapshot: WorkshopEstimateSnapshot): TypstBlock[] {
   const locale = resolveDocumentLanguage(snapshot);
+  const paragraphBlock = (paragraphs: string[]): TypstBlock => ({
+    type: 'keep',
+    blocks: paragraphs.map((text): TypstBlock => ({
+      type: 'text',
+      text,
+      style: 'small',
+    })),
+  });
+  // AUT-3884: the translation ends with the "German applies" notice; the German original follows it.
+  if (locale === 'en' && snapshot.legal_en) {
+    return [
+      paragraphBlock(snapshot.legal_en.paragraphs),
+      {
+        type: 'section',
+        text: createPdfTranslator(locale)('estimate.germanLegalHeading'),
+      },
+      paragraphBlock(snapshot.legal.paragraphs),
+    ];
+  }
   const notice: TypstBlock[] =
     locale === 'de'
       ? []
@@ -104,17 +123,7 @@ function legalBlocks(snapshot: WorkshopEstimateSnapshot): TypstBlock[] {
             ],
           },
         ];
-  return [
-    ...notice,
-    {
-      type: 'keep',
-      blocks: snapshot.legal.paragraphs.map((text): TypstBlock => ({
-        type: 'text',
-        text,
-        style: 'small',
-      })),
-    },
-  ];
+  return [...notice, paragraphBlock(snapshot.legal.paragraphs)];
 }
 
 /** The frozen (or draft) estimate version as a document. */

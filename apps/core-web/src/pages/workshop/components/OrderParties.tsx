@@ -58,7 +58,6 @@ function OrderBillToEditor({ order, value, onDone }: { order: WorkshopOrder; val
         search: t('orderParties.search'),
         loading: t('orderParties.loading'),
         empty: t('orderParties.empty'),
-        clear: t('orderParties.clear'),
         ariaLabel: t('orderParties.billTo'),
       }}
       exceptionLabel={t('orderParties.saveException')}

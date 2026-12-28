@@ -107,12 +107,12 @@ export function SalesOrderLinesEditor({
   )
 }
 
-/** Read-only lines with the reason: an invoice already exists. */
-export function SalesOrderLockedNotice() {
+/** Beside the title of read-only lines: an invoice already exists. The status says it once the order is invoiced. */
+export function SalesOrderLockedNotice({ order }: { order: Pick<SalesOrder, 'status'> }) {
   const { t } = useTranslation('sales')
   return (
     <div className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="sales-order-locked-notice">
-      <span>{t('orders.detail.lockedTitle')}</span>
+      {order.status === 'INVOICED' ? null : <span>{t('orders.detail.lockedTitle')}</span>}
       <InfoHint label={t('orders.detail.lockedAria')}>{t('orders.detail.lockedHint')}</InfoHint>
     </div>
   )

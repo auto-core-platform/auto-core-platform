@@ -282,6 +282,24 @@
     "bayUnassigned": "Bay unassigned",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Undo",
+    "step": {
+      "menu": "Status",
+      "menuAria": "Change status of {{orderNumber}}",
+      "finish": "Mark finished",
+      "changed": "The order changed in the meantime",
+      "loadFailed": "Could not load the order",
+      "blocked": {
+        "noReturn": "No way back",
+        "derived": "Follows from the work",
+        "automatic": "Set automatically",
+        "acceptFirst": "Accept first",
+        "openTasks_one": "{{count}} task open",
+        "openTasks_other": "{{count}} tasks open",
+        "noTasks": "No task",
+        "carAway": "Car is with the customer",
+        "noPermission": "No permission"
+      }
+    },
     "a11y": {
       "orderFallback": "Workshop order",
       "unknownColumn": "an unknown column",
@@ -3861,6 +3879,9 @@
     }
   },
   "publicEstimateApproval": {
+    "languageSwitchAria": "Language",
+    "showGermanOriginal": "German original (this version applies)",
+    "englishUnavailable": "No approved English translation is available for this legal text. The German version is included.",
     "nextStep": "We will contact you about the appointment.",
     "approvedAmount": "Amount: {{amount}}",
     "call": "Call: {{phone}}",
@@ -4327,6 +4348,10 @@
     "slotRequested": "Requested slot",
     "slotReleased": "Requested slot (released)",
     "attachTitle": "Add to order?",
+    "attachOtherPerson": "{{customer}}'s order, requested by {{requester}}",
+    "attachNoCustomer": "Order without customer, requested by {{requester}}",
+    "attachOtherConfirm": "Different person, add anyway",
+    "attachOtherReason": "Confirm the different person first.",
     "attachConfirm": "Add",
     "attached": "Added to order {{orderNumber}}",
     "openOrderAction": "Open order",
