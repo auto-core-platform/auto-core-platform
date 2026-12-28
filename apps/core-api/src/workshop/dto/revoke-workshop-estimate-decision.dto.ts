@@ -5,7 +5,8 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Length,
+  MaxLength,
+  MinLength,
 } from 'class-validator';
 
 /** AUT-3892: withdraw the recorded decision of an estimate version. */
@@ -22,7 +23,8 @@ export class RevokeWorkshopEstimateDecisionDto {
     typeof value === 'string' ? value.trim() : value,
   )
   @IsString()
-  @Length(1, 500)
+  @MinLength(1)
+  @MaxLength(500)
   reason!: string;
 
   @ApiPropertyOptional({

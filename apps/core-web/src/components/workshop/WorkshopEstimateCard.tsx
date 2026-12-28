@@ -671,6 +671,17 @@ function DownloadVersionButton({
   )
 }
 
+const DECISION_ACTION_IDS = [
+  ENTITY_ACTION_IDS.workOrderRecordEstimateDecision,
+  ENTITY_ACTION_IDS.workOrderChangeEstimateDecision,
+]
+
+/** Opens the dialog that records, or changes, the customer's decision on a version. */
+interface DecisionHandlers {
+  record: (version: WorkshopEstimateVersionSummary) => void
+  change: (version: WorkshopEstimateVersionSummary) => void
+}
+
 interface VersionRowProps {
   version: WorkshopEstimateVersionSummary
   isLatest: boolean
@@ -686,8 +697,7 @@ interface VersionRowProps {
   runContext: WorkOrderEstimateActionContext
   access: Access
   onSend: () => void
-  onRecordDecision: () => void
-  onChangeDecision: () => void
+  decision: DecisionHandlers
   onDownload: () => void
 }
 
@@ -765,8 +775,7 @@ function VersionRow({
   runContext,
   access,
   onSend,
-  onRecordDecision,
-  onChangeDecision,
+  decision,
   onDownload,
 }: VersionRowProps) {
   const isDraft = version.status === 'DRAFT'
@@ -774,9 +783,13 @@ function VersionRow({
   const decisionContext = useMemo<WorkOrderEstimateActionContext>(
     () => ({
       ...runContext,
-      page: { ...runContext.page, recordEstimateDecision: onRecordDecision, changeEstimateDecision: onChangeDecision },
+      page: {
+        ...runContext.page,
+        recordEstimateDecision: () => decision.record(version),
+        changeEstimateDecision: () => decision.change(version),
+      },
     }),
-    [onChangeDecision, onRecordDecision, runContext],
+    [decision, runContext, version],
   )
 
   return (
@@ -804,34 +817,22 @@ function VersionRow({
           runContext={runContext}
           access={access}
         />
-        {isLatest && (
-          <RegistryActionByIdButton
-            definitions={actions}
-            actionId={ENTITY_ACTION_IDS.workOrderRecordEstimateDecision}
-            record={actionRecord}
-            runContext={decisionContext}
-            access={access}
-            size='sm'
-            variant='outline'
-            showIcon={false}
-            disabled={busy}
-            className={estimatePhoneButton}
-          />
-        )}
-        {isLatest && (
-          <RegistryActionByIdButton
-            definitions={actions}
-            actionId={ENTITY_ACTION_IDS.workOrderChangeEstimateDecision}
-            record={actionRecord}
-            runContext={decisionContext}
-            access={access}
-            size='sm'
-            variant='outline'
-            showIcon={false}
-            disabled={busy}
-            className={estimatePhoneButton}
-          />
-        )}
+        {isLatest &&
+          DECISION_ACTION_IDS.map((actionId) => (
+            <RegistryActionByIdButton
+              key={actionId}
+              definitions={actions}
+              actionId={actionId}
+              record={actionRecord}
+              runContext={decisionContext}
+              access={access}
+              size='sm'
+              variant='outline'
+              showIcon={false}
+              disabled={busy}
+              className={estimatePhoneButton}
+            />
+          ))}
         {!isDraft && (
           <DownloadVersionButton
             isDownloading={isDownloading}
@@ -865,8 +866,7 @@ interface EstimateVersionsProps {
   actionRecord: WorkOrderEstimateActionRecord
   runContext: WorkOrderEstimateActionContext
   access: Access
-  onRecordDecision: (version: WorkshopEstimateVersionSummary) => void
-  onChangeDecision: (version: WorkshopEstimateVersionSummary) => void
+  decision: DecisionHandlers
   onSend: (version: WorkshopEstimateVersionSummary) => void
   onDownload: (version: WorkshopEstimateVersionSummary) => void
 }
@@ -961,8 +961,7 @@ function EstimateVersions({
   actionRecord,
   runContext,
   access,
-  onRecordDecision,
-  onChangeDecision,
+  decision,
   onSend,
   onDownload,
 }: EstimateVersionsProps) {
@@ -992,8 +991,7 @@ function EstimateVersions({
               canSend={canSendLatest && version.id === latest?.id}
               orderClosed={orderClosed}
               busy={busy}
-              onRecordDecision={() => onRecordDecision(version)}
-              onChangeDecision={() => onChangeDecision(version)}
+              decision={decision}
               isDownloading={downloadingVersionId === version.id}
               isDownloadBusy={downloadingVersionId !== null}
               actions={actions}
@@ -1441,8 +1439,7 @@ export function WorkshopEstimateCard({
           actionRecord={actionRecord}
           runContext={runContext}
           access={access}
-          onRecordDecision={setDecisionTarget}
-          onChangeDecision={setChangeTarget}
+          decision={{ record: setDecisionTarget, change: setChangeTarget }}
           onSend={setSendTarget}
           onDownload={onDownloadSync}
         />
