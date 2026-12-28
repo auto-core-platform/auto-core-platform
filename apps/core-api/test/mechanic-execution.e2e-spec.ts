@@ -1449,6 +1449,112 @@ describe('Mechanic Execution Engine (e2e)', () => {
       .expect(403);
   });
 
+  it('GET /tasks/:taskId/check-in returns the vehicle state without signature or customer data (AUT-3936)', async () => {
+    const stamp = Date.now();
+    const seeded = await runWithTenantContext(tenantId, async () => {
+      const base = await basePrisma.workshopOrder.findFirstOrThrow({
+        where: { id: orderId, tenant_id: tenantId },
+        select: { customer_id: true, vehicle_id: true },
+      });
+      const order = await basePrisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          order_number: `CI-${stamp}`,
+          site_id: mainSiteId,
+          customer_id: base.customer_id,
+          vehicle_id: base.vehicle_id,
+          status: 'IN_PROGRESS',
+          approval_limit_cents: 123456,
+          tasks: {
+            create: [
+              {
+                tenant_id: tenantId,
+                title: 'Current job',
+                mechanic_id: mechanicId,
+                sequence: 1,
+              },
+            ],
+          },
+        },
+        include: { tasks: true },
+      });
+      const checkIn = await basePrisma.workshopCheckIn.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: order.id,
+          key_count: 2,
+          odometer: 61000,
+          warning_lights: ['Motorleuchte'],
+          signed_by_name: 'Secret Signer',
+          damage_markers_json: [],
+        },
+      });
+      return {
+        taskId: order.tasks[0].id,
+        checkInId: checkIn.id,
+      };
+    });
+
+    const url = `/api/mechanic/tasks/${seeded.taskId}/check-in`;
+    const get = (token: string) =>
+      request(app.getHttpServer())
+        .get(url)
+        .set('Authorization', `Bearer ${token}`);
+
+    // A draft is not the record yet.
+    expect((await get(authToken).expect(200)).body).toEqual({ checkIn: null });
+
+    await runWithTenantContext(tenantId, () =>
+      basePrisma.workshopCheckIn.updateMany({
+        where: { id: seeded.checkInId, tenant_id: tenantId },
+        data: {
+          status: 'COMPLETED',
+          completed_at: new Date(),
+          damage_markers_json: [
+            {
+              id: 'd1',
+              zone_id: 'BONNET',
+              type: 'SCRATCH',
+              note: 'alt',
+              media_ids: [],
+            },
+          ],
+        },
+      }),
+    );
+
+    const res = await get(authToken).expect(200);
+    expect(res.body).toEqual({
+      checkIn: {
+        warningLights: ['Motorleuchte'],
+        keyCount: 2,
+        odometer: 61000,
+        damages: [
+          {
+            id: 'd1',
+            zoneId: 'BONNET',
+            type: 'SCRATCH',
+            note: 'alt',
+            photoUrls: [],
+          },
+        ],
+      },
+    });
+    expect(JSON.stringify(res.body)).not.toMatch(
+      /signature|signer|123456|customer|phone|email/i,
+    );
+
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    await get(adminToken).expect(403);
+    // The advisor's check-in stays closed to the mechanic, also for writing.
+    const checkInUrl = `/api/workshop/orders/${orderId}/check-in`;
+    await request(app.getHttpServer())
+      .patch(checkInUrl)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ expected_revision: 1, key_count: 3 })
+      .expect(403);
+  });
+
   // ─── Parts handover (AUT-2039) ────────────────────────────────────────────
 
   /** A task of the assigned mechanic with one catalog part line, fully STAGED in the order's job tote. */

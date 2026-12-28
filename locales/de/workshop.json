@@ -755,6 +755,19 @@
         },
         "notices": "Hinweise",
         "noticesFailed": "Hinweise nicht geladen"
+      },
+      "checkIn": {
+        "line": "Bei Annahme: {{summary}}",
+        "odometer": "Kilometer",
+        "odometerUnreadable": "nicht ablesbar",
+        "warningLights": "Warnleuchten",
+        "noWarningLights": "Keine",
+        "keys": "Schlüssel",
+        "damages": "Schäden",
+        "noDamages": "Keine Schäden erfasst",
+        "photo": "Foto {{number}}: {{zone}}",
+        "loadFailed": "Annahme nicht geladen",
+        "retry": "Erneut laden"
       }
     }
   },
