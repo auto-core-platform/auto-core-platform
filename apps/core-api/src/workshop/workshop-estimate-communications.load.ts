@@ -170,6 +170,10 @@ export async function loadWorkshopOrderCommunications(
             decision: true,
             decided_at: true,
             typed_full_name: true,
+            revoked_at: true,
+            revoked_by_user: {
+              select: { firstName: true, lastName: true },
+            },
           },
         }),
     prisma.workshopEstimateOverrun.findMany({
@@ -254,7 +258,10 @@ export async function loadWorkshopOrderCommunications(
       readyPhones,
       rescheduleEmails,
       rescheduleDecisions,
-      approvals,
+      approvals: approvals.map(({ revoked_by_user, ...approval }) => ({
+        ...approval,
+        revoked_by_name: actorName(revoked_by_user ?? null),
+      })),
       overrunRecords,
       versionNumbers,
     }),

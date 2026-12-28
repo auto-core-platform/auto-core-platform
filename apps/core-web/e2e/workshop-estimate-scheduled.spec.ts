@@ -193,6 +193,10 @@ test.describe('Workshop order: Kostenvoranschlag by order status', () => {
 
     await page.getByRole('button', { name: 'Bestätigung erfassen' }).click()
     const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox', { name: 'Entscheidung' }).click()
+    await page.getByRole('option', { name: 'Angenommen' }).click()
+    await dialog.getByRole('combobox', { name: 'Entscheidung' }).click()
+    await page.getByRole('option', { name: 'Angenommen' }).click()
     await dialog.getByRole('combobox', { name: 'Kanal' }).click()
     await page.getByRole('option', { name: 'Telefon' }).click()
     await dialog.getByRole('combobox', { name: 'Reaktion des Kunden' }).click()

@@ -106,6 +106,33 @@ export class WorkshopEstimateApprovalDto {
   recorded_by_user_id!: string | null;
 }
 
+/** A decision that staff withdrew (AUT-3892). It stays in the history of the version. */
+export class WorkshopEstimateRevokedApprovalDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: EstimateApprovalChannel })
+  channel!: EstimateApprovalChannel;
+
+  @ApiProperty({ enum: EstimateApprovalDecision })
+  decision!: EstimateApprovalDecision;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  decided_at!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  revoked_at!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  revoked_by_name!: string | null;
+
+  @ApiProperty()
+  revoke_reason!: string;
+
+  @ApiProperty()
+  revoked_by_customer!: boolean;
+}
+
 export class WorkshopEstimateVersionSummaryDto {
   @ApiProperty()
   id!: string;
@@ -163,6 +190,12 @@ export class WorkshopEstimateVersionSummaryDto {
 
   @ApiProperty({ type: WorkshopEstimateApprovalDto, nullable: true })
   approval!: WorkshopEstimateApprovalDto | null;
+
+  @ApiProperty({
+    type: [WorkshopEstimateRevokedApprovalDto],
+    description: 'Withdrawn decisions, newest first.',
+  })
+  revoked_approvals!: WorkshopEstimateRevokedApprovalDto[];
 }
 
 export class WorkshopEstimateResponseDto {

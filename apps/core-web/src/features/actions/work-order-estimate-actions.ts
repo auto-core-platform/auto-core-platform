@@ -9,6 +9,7 @@ import {
   PlayCircle,
   Plus,
   Send,
+  Undo2,
 } from 'lucide-react'
 
 import type {
@@ -43,6 +44,7 @@ export type WorkOrderEstimatePageHandlers = {
   reviseAndSendEstimate?: () => void
   sendEstimate?: () => void
   recordEstimateDecision?: () => void
+  changeEstimateDecision?: () => void
   previewEstimate?: () => void
   downloadEstimatePdf?: () => void
 }
@@ -231,6 +233,19 @@ export function createWorkOrderEstimateActions(
       run: pageOrLink(
         ENTITY_ACTION_IDS.workOrderRecordEstimateDecision,
         (page) => page.recordEstimateDecision,
+      ),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderChangeEstimateDecision,
+      kind: 'dialog',
+      label: t('estimateCard.changeDecision'),
+      icon: Undo2,
+      isAllowed: canOpenEstimate,
+      isEnabled: (record) =>
+        canEditEstimate(record) && Boolean(latestEstimateVersion(record.estimate)?.approval),
+      run: pageOrLink(
+        ENTITY_ACTION_IDS.workOrderChangeEstimateDecision,
+        (page) => page.changeEstimateDecision,
       ),
     },
     {

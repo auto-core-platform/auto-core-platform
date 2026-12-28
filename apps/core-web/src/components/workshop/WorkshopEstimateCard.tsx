@@ -16,7 +16,9 @@ import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDial
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateSendDialog, PENDING_REVISION_ID } from '@/components/workshop/EstimateSendDialog'
 import { EstimateSignatureSection } from '@/components/workshop/EstimateSignatureSection'
+import { ChangeEstimateDecisionDialog } from '@/components/workshop/ChangeEstimateDecisionDialog'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
+import { RevokedDecisions } from '@/components/workshop/RevokedDecisions'
 import { EstimateSendBlockedReason } from '@/components/workshop/EstimateSendBlockedReason'
 import { focusInvalidLineField, useHasInvalidLineField } from '@/features/workshop/invalid-line-fields'
 import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -628,6 +630,7 @@ interface VersionRowProps {
   access: Access
   onSend: () => void
   onRecordDecision: () => void
+  onChangeDecision: () => void
   onDownload: () => void
 }
 
@@ -671,6 +674,7 @@ function VersionDetails({
           {version.approval.note ? t('estimateCard.approvalNote', { note: version.approval.note }) : ''}
         </p>
       )}
+      <RevokedDecisions approvals={version.revoked_approvals} />
       {version.pdf_generation_error && (
         <div className='flex flex-wrap items-center gap-2'>
           <p className='text-xs text-destructive' role='alert'>{t('estimateCard.pdfGenerationFailed')}</p>
@@ -705,6 +709,7 @@ function VersionRow({
   access,
   onSend,
   onRecordDecision,
+  onChangeDecision,
   onDownload,
 }: VersionRowProps) {
   const isDraft = version.status === 'DRAFT'
@@ -712,9 +717,9 @@ function VersionRow({
   const decisionContext = useMemo<WorkOrderEstimateActionContext>(
     () => ({
       ...runContext,
-      page: { ...runContext.page, recordEstimateDecision: onRecordDecision },
+      page: { ...runContext.page, recordEstimateDecision: onRecordDecision, changeEstimateDecision: onChangeDecision },
     }),
-    [onRecordDecision, runContext],
+    [onChangeDecision, onRecordDecision, runContext],
   )
 
   return (
@@ -746,6 +751,20 @@ function VersionRow({
           <RegistryActionByIdButton
             definitions={actions}
             actionId={ENTITY_ACTION_IDS.workOrderRecordEstimateDecision}
+            record={actionRecord}
+            runContext={decisionContext}
+            access={access}
+            size='sm'
+            variant='outline'
+            showIcon={false}
+            disabled={busy}
+            className={estimatePhoneButton}
+          />
+        )}
+        {isLatest && (
+          <RegistryActionByIdButton
+            definitions={actions}
+            actionId={ENTITY_ACTION_IDS.workOrderChangeEstimateDecision}
             record={actionRecord}
             runContext={decisionContext}
             access={access}
@@ -790,6 +809,7 @@ interface EstimateVersionsProps {
   runContext: WorkOrderEstimateActionContext
   access: Access
   onRecordDecision: (version: WorkshopEstimateVersionSummary) => void
+  onChangeDecision: (version: WorkshopEstimateVersionSummary) => void
   onSend: (version: WorkshopEstimateVersionSummary) => void
   onDownload: (version: WorkshopEstimateVersionSummary) => void
 }
@@ -885,6 +905,7 @@ function EstimateVersions({
   runContext,
   access,
   onRecordDecision,
+  onChangeDecision,
   onSend,
   onDownload,
 }: EstimateVersionsProps) {
@@ -915,6 +936,7 @@ function EstimateVersions({
               orderClosed={orderClosed}
               busy={busy}
               onRecordDecision={() => onRecordDecision(version)}
+              onChangeDecision={() => onChangeDecision(version)}
               isDownloading={downloadingVersionId === version.id}
               isDownloadBusy={downloadingVersionId !== null}
               actions={actions}
@@ -948,6 +970,7 @@ function useEstimateCardActionBinding({
   onReviseAndSend,
   onOpenSend,
   onOpenDecision,
+  onOpenChange,
   onPreview,
   onDownload,
 }: {
@@ -967,6 +990,7 @@ function useEstimateCardActionBinding({
   onReviseAndSend: () => void
   onOpenSend: (version: WorkshopEstimateVersionSummary) => void
   onOpenDecision: (version: WorkshopEstimateVersionSummary) => void
+  onOpenChange: (version: WorkshopEstimateVersionSummary) => void
   onPreview: (version: WorkshopEstimateVersionSummary) => void
   onDownload: (version: WorkshopEstimateVersionSummary) => void
 }) {
@@ -994,6 +1018,9 @@ function useEstimateCardActionBinding({
         recordEstimateDecision: () => {
           if (latest?.status === 'SENT') onOpenDecision(latest)
         },
+        changeEstimateDecision: () => {
+          if (latest?.approval) onOpenChange(latest)
+        },
         previewEstimate: () => {
           if (latest?.status === 'DRAFT') onPreview(latest)
         },
@@ -1003,7 +1030,7 @@ function useEstimateCardActionBinding({
         },
       },
     }),
-    [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenDecision, onOpenSend, onPreview, onRevise, onReviseAndSend],
+    [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenChange, onOpenDecision, onOpenSend, onPreview, onRevise, onReviseAndSend],
   )
   useRegistryActionParam(actions, isLoading || draftLoading ? null : actionRecord, runContext, access)
   return { access, actions, actionRecord, runContext }
@@ -1114,6 +1141,7 @@ function useEstimateCardHandlers({
   const { downloadingVersionId, onDownloadSync } = useEstimatePdfDownload(estimate, t)
   const [sendTarget, setSendTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
   const [decisionTarget, setDecisionTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
+  const [changeTarget, setChangeTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
   const [previewTarget, setPreviewTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
   const [noticeOpen, setNoticeOpen] = useState(false)
   const recordDecision = useRecordWorkshopEstimateDecision()
@@ -1174,6 +1202,8 @@ function useEstimateCardHandlers({
     setSendTarget,
     decisionTarget,
     setDecisionTarget,
+    changeTarget,
+    setChangeTarget,
     previewTarget,
     setPreviewTarget,
     noticeOpen,
@@ -1238,6 +1268,8 @@ export function WorkshopEstimateCard({
     setSendTarget,
     decisionTarget,
     setDecisionTarget,
+    changeTarget,
+    setChangeTarget,
     previewTarget,
     setPreviewTarget,
     noticeOpen,
@@ -1274,6 +1306,7 @@ export function WorkshopEstimateCard({
     onReviseAndSend: onReviseAndSendSync,
     onOpenSend: setSendTarget,
     onOpenDecision: setDecisionTarget,
+    onOpenChange: setChangeTarget,
     onPreview: setPreviewTarget,
     onDownload: onDownloadSync,
   })
@@ -1343,6 +1376,7 @@ export function WorkshopEstimateCard({
           runContext={runContext}
           access={access}
           onRecordDecision={setDecisionTarget}
+          onChangeDecision={setChangeTarget}
           onSend={setSendTarget}
           onDownload={onDownloadSync}
         />
@@ -1362,6 +1396,8 @@ export function WorkshopEstimateCard({
         onSubmit={handleRecordDecision}
         onClose={() => setDecisionTarget(null)}
       />
+
+      <ChangeEstimateDecisionDialog orderId={orderId} version={changeTarget} onClose={() => setChangeTarget(null)} />
 
       <EstimatePreviewDialog version={previewTarget} onClose={() => setPreviewTarget(null)} />
 

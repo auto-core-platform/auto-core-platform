@@ -311,6 +311,34 @@ export function useRecordWorkshopEstimateDecision() {
   })
 }
 
+export type RevokeWorkshopEstimateDecisionBody = components['schemas']['RevokeWorkshopEstimateDecisionDto']
+
+/** Withdraws a recorded decision (AUT-3892). Also reads again after a refusal, since someone else may have changed it. */
+export function useRevokeWorkshopEstimateDecision() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      versionId,
+      body,
+    }: {
+      orderId: string
+      versionId: string
+      body: RevokeWorkshopEstimateDecisionBody
+    }) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/${versionId}/revoke-decision`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      return readJson<WorkshopEstimateVersionDetail>(response, 'Entscheidung konnte nicht geändert werden.')
+    },
+    onSettled: (_version, _error, { orderId, versionId }) => {
+      void queryClient.invalidateQueries({ queryKey: workshopEstimateKeys.version(versionId) })
+      return invalidateEstimate(queryClient, orderId)
+    },
+  })
+}
+
 /** The advisor informed the customer about the overrun of the approved baseline (AUT-355). */
 export function useRecordWorkshopOverrunNotice() {
   const queryClient = useQueryClient()

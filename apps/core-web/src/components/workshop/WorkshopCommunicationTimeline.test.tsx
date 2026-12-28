@@ -256,6 +256,17 @@ describe('describeCommunication for AUT-355 entries', () => {
     ).toBe('Die Ablehnung des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (E-Mail)')
   })
 
+  it.each([
+    ['Sam Berater', 'Sam Berater hat die Entscheidung zu'],
+    [null, 'Die Entscheidung zu'],
+  ])('describes a withdrawn decision, actor %s (AUT-3892)', (actor, start) => {
+    const text = describeCommunication(
+      entry({ kind: 'ESTIMATE_APPROVAL_REVOKED', channel: null, decision: 'APPROVED', actor_name: actor, version: 1, status: null }),
+    )
+    expect(text.startsWith(start)).toBe(true)
+    expect(text).toContain('zurückgenommen')
+  })
+
   it('describes an overrun notice with its channel', () => {
     expect(
       describeCommunication(

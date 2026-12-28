@@ -826,4 +826,159 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
       });
     });
   });
+
+  describe('changing a decision (AUT-3892)', () => {
+    async function activeApproval(versionId: string) {
+      return prisma.workshopEstimateApproval.findFirstOrThrow({
+        where: { workshop_estimate_version_id: versionId, revoked_at: null },
+      });
+    }
+
+    function revoke(versionId: string, body: Record<string, unknown>) {
+      return api()
+        .post(`/api/workshop/estimates/${versionId}/revoke-decision`)
+        .set(adminAuth())
+        .send(body);
+    }
+
+    async function advisorDecide(versionId: string, decision: string) {
+      const version = await prisma.workshopEstimateVersion.findFirstOrThrow({
+        where: { id: versionId },
+      });
+      return api()
+        .post(`/api/workshop/estimates/${versionId}/approve-advisor`)
+        .set(adminAuth())
+        .send({
+          decision,
+          channel: 'PHONE',
+          amount_quoted_gross: version.total_gross!.toFixed(2),
+          note: 'Telefonisch besprochen.',
+        });
+    }
+
+    async function declinedByAdvisor() {
+      const sent = await estimateSentByEmail();
+      await advisorDecide(sent.versionId, 'DECLINED').then((res) =>
+        expect(res.status).toBe(201),
+      );
+      return { ...sent, approval: await activeApproval(sent.versionId) };
+    }
+
+    it('WHEN the advisor changes a decision with a reason THEN the version waits again, keeps the old row and takes a new decision', async () => {
+      const { orderId, versionId, approval } = await declinedByAdvisor();
+
+      const changed = await revoke(versionId, {
+        approval_id: approval.id,
+        reason: '  Kunde sagt doch zu  ',
+      }).expect(201);
+
+      expect(changed.body.status).toBe('SENT');
+      expect(changed.body.approval).toBeNull();
+      expect(changed.body.revoked_approvals).toEqual([
+        expect.objectContaining({
+          id: approval.id,
+          decision: 'DECLINED',
+          revoke_reason: 'Kunde sagt doch zu',
+          revoked_by_customer: false,
+          revoked_at: expect.any(String),
+        }),
+      ]);
+      const row = await prisma.workshopEstimateApproval.findFirstOrThrow({
+        where: { id: approval.id },
+      });
+      expect(row.revoked_by_user_id).not.toBeNull();
+
+      const second = await advisorDecide(versionId, 'APPROVED');
+      expect(second.status).toBe(201);
+      expect(second.body.approval.decision).toBe('APPROVED');
+      expect(second.body.revoked_approvals).toHaveLength(1);
+
+      const timeline = await api()
+        .get(`/api/workshop/orders/${orderId}/communications`)
+        .set(adminAuth())
+        .expect(200);
+      const kinds = (timeline.body.data as Array<{ kind: string }>).map(
+        (entry) => entry.kind,
+      );
+      expect(kinds).toContain('ESTIMATE_APPROVAL_REVOKED');
+      expect(kinds.filter((k) => k === 'ESTIMATE_APPROVAL')).toHaveLength(2);
+    });
+
+    it('WHEN the reason is missing THEN the change is refused', async () => {
+      const { versionId, approval } = await declinedByAdvisor();
+      await revoke(versionId, { approval_id: approval.id, reason: '   ' }).expect(
+        400,
+      );
+    });
+
+    it('WHEN the customer approved over the link THEN only a withdrawal by the customer changes it, and the used link dies', async () => {
+      const { versionId, rawToken } = await estimateSentByEmail();
+      await publicDecide(rawToken, APPROVE).expect(200);
+      const approval = await activeApproval(versionId);
+
+      const refused = await revoke(versionId, {
+        approval_id: approval.id,
+        reason: 'Irrtum',
+      }).expect(422);
+      expect(refused.body.code).toBe('ESTIMATE_CUSTOMER_REVOCATION_REQUIRED');
+
+      const changed = await revoke(versionId, {
+        approval_id: approval.id,
+        reason: 'Kunde zieht zurück',
+        revoked_by_customer: true,
+      }).expect(201);
+      expect(changed.body.status).toBe('SENT');
+      expect(changed.body.revoked_approvals[0].revoked_by_customer).toBe(true);
+      await publicRead(rawToken).expect(410);
+    });
+
+    it.each(['COMPLETED', 'INVOICED'] as const)(
+      'WHEN the order is %s THEN the decision cannot be changed',
+      async (status) => {
+        const { orderId, versionId, approval } = await declinedByAdvisor();
+        await prisma.workshopOrder.update({
+          where: { id: orderId },
+          data: { status },
+        });
+
+        const res = await revoke(versionId, {
+          approval_id: approval.id,
+          reason: 'Zu spät',
+        }).expect(409);
+        expect(res.body.code).toBe('ESTIMATE_DECISION_ORDER_COMPLETED');
+      },
+    );
+
+    it('WHEN two changes run at once THEN one wins and the other is told the decision changed', async () => {
+      const { versionId, approval } = await declinedByAdvisor();
+      const body = { approval_id: approval.id, reason: 'Doch anders' };
+
+      const results = await Promise.all([
+        revoke(versionId, body),
+        revoke(versionId, body),
+      ]);
+
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+      expect(results.find((r) => r.status === 409)?.body.code).toBe(
+        'ESTIMATE_DECISION_CHANGED',
+      );
+      expect(
+        await prisma.workshopEstimateApproval.count({
+          where: { workshop_estimate_version_id: versionId },
+        }),
+      ).toBe(1);
+    });
+
+    it('WHEN another tenant asks THEN the version is not found', async () => {
+      const { versionId, approval } = await declinedByAdvisor();
+      const other = await createTestTenant(basePrisma);
+      const token = createTestAuthToken(app.get(AuthService), other);
+
+      await api()
+        .post(`/api/workshop/estimates/${versionId}/revoke-decision`)
+        .set({ Authorization: `Bearer ${token}` })
+        .send({ approval_id: approval.id, reason: 'Fremd' })
+        .expect(404);
+    });
+  });
 });

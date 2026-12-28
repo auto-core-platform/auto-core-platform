@@ -80,6 +80,7 @@ function summary(overrides: Partial<WorkshopEstimateVersionSummary>): WorkshopEs
   return {
     id: 'v1',
     approval: null,
+    revoked_approvals: [],
     version: 1,
     status: 'DRAFT',
     sent_at: null,
@@ -560,6 +561,53 @@ describe('WorkshopEstimateCard', () => {
     expect(within(banner).getByRole('button', { name: 'Bestätigung erfassen' })).toBeTruthy()
     expect(within(banner).queryByRole('button', { name: 'Überarbeiteten Kostenvoranschlag senden' })).toBeNull()
     expect(within(banner).queryByRole('button', { name: 'Kunde informiert' })).toBeNull()
+  })
+
+  it('opens "Entscheidung ändern" on a decided version and shows the withdrawn decision (AUT-3892)', async () => {
+    store.versions = [
+      sentVersion('v1', 1, {
+        status: 'DECLINED',
+        approval: {
+          id: 'ap-2',
+          channel: 'PHONE',
+          decision: 'DECLINED',
+          decided_at: SENT_AT,
+          amount_quoted_gross: '216.00',
+          customer_reaction: null,
+          note: 'Abgesagt',
+          recorded_by_user_id: 'u1',
+        },
+        revoked_approvals: [
+          {
+            id: 'ap-1',
+            channel: 'PHONE',
+            decision: 'APPROVED',
+            decided_at: SENT_AT,
+            revoked_at: SENT_AT,
+            revoked_by_name: 'Sam Berater',
+            revoke_reason: 'Falsch erfasst',
+            revoked_by_customer: false,
+          },
+        ],
+      }),
+    ]
+    renderCard()
+
+    expect(screen.getByTestId('estimate-revoked-decisions').textContent).toContain('Sam Berater: Falsch erfasst')
+    fireEvent.click(screen.getByRole('button', { name: 'Entscheidung ändern' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: 'Entscheidung ändern · Version 1' })).toBeTruthy()
+  })
+
+  it('offers no change of a decision on a completed order (AUT-3892)', () => {
+    store.versions = [
+      sentVersion('v1', 1, {
+        status: 'APPROVED',
+        approval: { id: 'ap-1', channel: 'PHONE', decision: 'APPROVED', decided_at: SENT_AT } as WorkshopEstimateVersionSummary['approval'],
+      }),
+    ]
+    renderCard('COMPLETED')
+    expect(screen.queryByRole('button', { name: 'Entscheidung ändern' })).toBeNull()
   })
 
   it('offers no one-step revision while customer sending is off', () => {
