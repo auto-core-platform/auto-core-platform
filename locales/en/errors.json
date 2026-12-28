@@ -2052,6 +2052,8 @@
     "WORKSHOP_KPI_TARGET_SITE_NOT_FOUND": "The site for these targets was not found.",
     "WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED": "This line is on an issued invoice. Create a credit note first.",
     "WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE": "Undo the part issue first before reducing the quantity or removing the line.",
+    "WORKSHOP_LINE_DISCOUNT_AMBIGUOUS": "Enter the discount either in percent or in EUR, not both.",
+    "WORKSHOP_LINE_DISCOUNT_TOO_HIGH": "The discount is higher than the line amount.",
     "WORKSHOP_LINE_HAS_STAGED_PARTS": "Parts are staged or on order. Return or cancel them before reducing the quantity or removing the line.",
     "WORKSHOP_LINE_ITEMS_VERSION_CONFLICT": "This order was updated by another user. Data was refreshed — please review and try again.",
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": "A task is already planned for this notice.",

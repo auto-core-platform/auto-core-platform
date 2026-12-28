@@ -116,6 +116,19 @@ export class ReplaceWorkshopTaskLineItemDto {
   lineDiscountPercent?: number | null;
 
   @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    description:
+      'Line discount as a net EUR amount, at most the line amount; 0 or null removes it, omit to keep it.',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @MaxLineItemPrice()
+  lineDiscountAmount?: number | null;
+
+  @ApiPropertyOptional({
     enum: PriceSource,
     enumName: 'PriceSource',
     description:

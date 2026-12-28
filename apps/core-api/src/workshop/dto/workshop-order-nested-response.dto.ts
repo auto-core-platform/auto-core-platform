@@ -269,6 +269,9 @@ export class WorkshopTaskLineItemResponseDto {
   })
   lineDiscountPercent?: number;
 
+  @ApiPropertyOptional({ type: Number })
+  lineDiscountAmount?: number;
+
   @ApiProperty({ enum: PriceSource, enumName: 'PriceSource', required: false })
   priceSource?: PriceSource;
 

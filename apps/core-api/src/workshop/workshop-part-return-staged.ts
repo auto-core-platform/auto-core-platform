@@ -1,4 +1,5 @@
 import { syncLinkedCoreLines } from './workshop-core-lines.js';
+import { keepFlatDiscountShare } from './workshop-line-discount.js';
 import {
   ConflictException,
   UnprocessableEntityException,
@@ -245,6 +246,7 @@ async function updateLineItemAfterReturn(
     lineStatus,
   });
 
+  await keepFlatDiscountShare(tx, tenantId, lineItemId, newLineQuantity);
   await tx.workshopTaskLineItem.updateMany({
     where: { tenant_id: tenantId, id: lineItemId },
     data: {
