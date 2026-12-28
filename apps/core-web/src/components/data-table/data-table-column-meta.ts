@@ -47,6 +47,8 @@ type DataTableColumnMeta = {
    * stays in the CSV, so links and saved views mean the same on every width. The column menu cannot show it below 2xl.
    */
   hideBelow2xl?: boolean
+  /** Not a table column from md up: another cell shows the value there. The phone list and the column menu keep it. */
+  listOnly?: boolean
 }
 
 export function getDataTableColumnMeta(columnDef: { meta?: unknown }): DataTableColumnMeta {
@@ -60,12 +62,12 @@ export function splitFilterValue(value: unknown): string[] {
 
 export function getDataTableHeadClassName(columnDef: { meta?: unknown }): string | undefined {
   const meta = getDataTableColumnMeta(columnDef)
-  return cn(meta.numeric && 'text-right [&>div]:justify-end', meta.hideBelow2xl && 'max-2xl:hidden') || undefined
+  return cn(meta.numeric && 'text-right [&>div]:justify-end', meta.hideBelow2xl && 'max-2xl:hidden', meta.listOnly && 'md:hidden') || undefined
 }
 
 export function getDataTableCellClassName(columnDef: { meta?: unknown }, clickable: boolean): string | undefined {
   const meta = getDataTableColumnMeta(columnDef)
-  return cn(clickable && 'cursor-pointer', meta.numeric && 'text-right tabular-nums', meta.hideBelow2xl && 'max-2xl:hidden') || undefined
+  return cn(clickable && 'cursor-pointer', meta.numeric && 'text-right tabular-nums', meta.hideBelow2xl && 'max-2xl:hidden', meta.listOnly && 'md:hidden') || undefined
 }
 
 /** Maps column ids to list-mode slots: the first column per `meta.mobile` role wins; without any role the first two data columns become title and subtitle. */
