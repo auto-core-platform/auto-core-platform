@@ -55,4 +55,11 @@ export class PartSupplyDto {
     description: 'Only lines with something on the way.',
   })
   lines!: PartSupplyLineDto[];
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'Open part lines that free stock of the site cannot cover (requested or on order); empty for sales orders.',
+  })
+  missingLineIds!: string[];
 }

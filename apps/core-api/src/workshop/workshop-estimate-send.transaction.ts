@@ -195,6 +195,7 @@ export async function commitSendVersionInTx(
     vehicle: order.vehicle,
     customer,
     sellerName: legalEntity.name,
+    workshopPhone: legalEntity.phone,
     estimateNumber: version.estimate.estimate_number,
     approvalBaseUrl,
     validUntil,

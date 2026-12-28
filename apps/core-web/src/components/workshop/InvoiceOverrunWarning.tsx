@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useAccess } from '@/access/use-access'
 import { useWorkshopOrderEstimate } from '@/api/workshop-estimates'
-import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
+import { canOpenEstimate } from '@/features/actions/action-role-predicates'
 import { formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
 
 export interface InvoiceOverrunWarningProps {
@@ -19,7 +19,7 @@ export interface InvoiceOverrunWarningProps {
  */
 export function InvoiceOverrunWarning({ orderId, canIssueInvoice }: InvoiceOverrunWarningProps) {
   const access = useAccess()
-  if (!canIssueInvoice || !canManageWorkshopEstimates(access)) {
+  if (!canIssueInvoice || !canOpenEstimate(access)) {
     return null
   }
   return <OverrunWarningAlert orderId={orderId} />

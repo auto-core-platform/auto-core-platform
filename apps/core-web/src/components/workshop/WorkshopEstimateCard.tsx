@@ -12,6 +12,7 @@ import {
   customerBlockOf,
   useCustomerBlockOverrideDraft,
 } from '@/components/customers/CustomerBlockOverrideControl'
+import { EstimateCustomerFeedback } from '@/components/workshop/EstimateCustomerFeedback'
 import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDialog'
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateVersionDraftActions } from '@/components/workshop/EstimateVersionDraftActions'
@@ -305,7 +306,7 @@ interface EstimateLoadStateProps {
 }
 
 /** Loading, failure, or the empty state when the order has no estimate yet. Nothing when an estimate is shown. */
-function EstimateLoadState({ isLoading, isError, error, hasEstimate, canEdit, orderStatus }: EstimateLoadStateProps) {
+export function EstimateLoadState({ isLoading, isError, error, hasEstimate, canEdit, orderStatus }: EstimateLoadStateProps) {
   const { t } = useTranslation('workshop')
   if (isLoading) {
     return <p className='text-sm text-muted-foreground'>{t('estimateCard.loading')}</p>
@@ -533,7 +534,7 @@ function versionSubline(version: WorkshopEstimateVersionSummary, t: TFunction<'w
 }
 
 /** The gross total of a version. A draft shows the live preview, since its total is not fixed until it is sent. */
-function VersionTotal({ version, liveDraftTotal }: { version: WorkshopEstimateVersionSummary; liveDraftTotal: string | null }) {
+export function VersionTotal({ version, liveDraftTotal }: { version: WorkshopEstimateVersionSummary; liveDraftTotal: string | null }) {
   const { t } = useTranslation('workshop')
   if (version.status !== 'DRAFT') {
     return (
@@ -726,14 +727,15 @@ function useVersionAnchor(version: number) {
   return { id, ref, className }
 }
 
-function VersionDetails({
+export function VersionDetails({
   version,
   isRetryBusy,
   onRetry,
 }: {
   version: WorkshopEstimateVersionSummary
-  isRetryBusy: boolean
-  onRetry: () => void
+  isRetryBusy?: boolean
+  /** Omitted for members who only read estimates: they cannot generate the PDF again. */
+  onRetry?: () => void
 }) {
   const { t } = useTranslation('workshop')
   return (
@@ -749,20 +751,23 @@ function VersionDetails({
           {version.approval.note ? t('estimateCard.approvalNote', { note: version.approval.note }) : ''}
         </p>
       )}
+      <EstimateCustomerFeedback version={version} />
       <RevokedDecisions approvals={version.revoked_approvals} />
       {version.pdf_generation_error && (
         <div className='flex flex-wrap items-center gap-2'>
           <p className='text-xs text-destructive' role='alert'>{t('estimateCard.pdfGenerationFailed')}</p>
-          <Button
-            type='button'
-            size='sm'
-            variant='outline'
-            className={estimatePhoneButton}
-            disabled={isRetryBusy}
-            onClick={onRetry}
-          >
-            {t('estimateCard.pdfRetry')}
-          </Button>
+          {onRetry && (
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              className={estimatePhoneButton}
+              disabled={isRetryBusy}
+              onClick={onRetry}
+            >
+              {t('estimateCard.pdfRetry')}
+            </Button>
+          )}
         </div>
       )}
     </div>

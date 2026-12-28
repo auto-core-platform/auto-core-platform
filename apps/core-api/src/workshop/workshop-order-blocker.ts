@@ -21,6 +21,7 @@ export const WORKSHOP_ORDER_BLOCKER_KINDS = [
   'WAITING_PARTS',
   'WAITING_CUSTOMER',
   'PARTS_MISSING',
+  'PARTS_TO_PICK',
   'READY_FOR_BILLING',
   'PICKUP_OVERDUE',
   'NO_MECHANIC',
@@ -39,7 +40,7 @@ export interface WorkshopOrderBlocker {
   kind: WorkshopOrderBlockerKind;
   /** `null` while nothing is waiting yet: the appointment is still ahead. */
   since: Date | null;
-  /** Missing parts (PARTS_MISSING) or finished tasks (WORK_RUNNING). */
+  /** Missing parts (PARTS_MISSING), parts to pick (PARTS_TO_PICK) or finished tasks (WORK_RUNNING). */
   count?: number;
   /** All tasks of the order (WORK_RUNNING). */
   total?: number;
@@ -58,6 +59,7 @@ type BlockerTask = {
   mechanic_id: string | null;
   status_changed_at: Date;
   line_items: Array<{
+    id?: string;
     type: string;
     part_execution_status: WorkshopPartLineExecutionStatus | null;
     createdAt: Date;
@@ -74,6 +76,8 @@ export interface WorkshopOrderBlockerInput {
   mechanic_id: string | null;
   check_in: { status: WorkshopCheckInStatus; createdAt: Date } | null;
   tasks: BlockerTask[];
+  /** From `findMissingPartLineIds`; without it (sorting by `since` only) every open line counts as missing. */
+  missingPartLineIds?: ReadonlySet<string>;
   estimates: Array<{
     versions: Array<
       Omit<EstimateStateVersion, 'overruns'> & {
@@ -159,15 +163,8 @@ const waitingTask: Rule = (order) => {
   return null;
 };
 
-type PartLine = {
-  type: string;
-  part_execution_status: WorkshopPartLineExecutionStatus | null;
-};
-
-function openPartLines<L extends PartLine>(
-  tasks: ReadonlyArray<{ status: WorkshopTaskStatus; line_items: L[] }>,
-): L[] {
-  return tasks
+function openPartLines(order: WorkshopOrderBlockerInput) {
+  return order.tasks
     .filter((task) => task.status !== WorkshopTaskStatus.DONE)
     .flatMap((task) => task.line_items)
     .filter(
@@ -177,11 +174,12 @@ function openPartLines<L extends PartLine>(
     );
 }
 
-/** Part lines of unfinished tasks that are not there yet. */
-export function openPartLineCount(
-  tasks: ReadonlyArray<{ status: WorkshopTaskStatus; line_items: PartLine[] }>,
-): number {
-  return openPartLines(tasks).length;
+function missingPartLines(order: WorkshopOrderBlockerInput) {
+  const open = openPartLines(order);
+  const missing = order.missingPartLineIds;
+  return missing
+    ? open.filter((line) => line.id && missing.has(line.id))
+    : open;
 }
 
 /**
@@ -191,24 +189,28 @@ export function openPartLineCount(
 const carAway: Rule = (order) => {
   if (!order.car_with_customer_since || !isOpen(order)) return null;
   const call =
-    order.scheduled_start_at === null && openPartLineCount(order.tasks) === 0;
+    order.scheduled_start_at === null && missingPartLines(order).length === 0;
   return {
     kind: call ? 'CALL_CUSTOMER' : 'CAR_WITH_CUSTOMER',
     since: order.car_with_customer_since,
   };
 };
 
-/** A planned part is no wait before the appointment: a new part line starts as `PENDING_PICK`. */
-const missingParts: Rule = (order, now) => {
-  const lines = openPartLines(order.tasks);
+/**
+ * Missing parts first, else parts that only need picking. A planned part is no wait before the appointment: a new part
+ * line starts as `PENDING_PICK`. `since` is the same for both, so sorting needs no stock data.
+ */
+const openParts: Rule = (order, now) => {
+  const lines = openPartLines(order);
   if (lines.length === 0) return null;
   const appointment = waitingSince(order, now);
+  const missing = missingPartLines(order).length;
   return {
-    kind: 'PARTS_MISSING',
+    kind: missing > 0 ? 'PARTS_MISSING' : 'PARTS_TO_PICK',
     since:
       appointment &&
       latest([appointment, earliest(lines.map((line) => line.createdAt))]),
-    count: lines.length,
+    count: missing || lines.length,
   };
 };
 
@@ -260,7 +262,7 @@ const RULES: Rule[] = [
   estimateBlocker,
   carAway,
   waitingTask,
-  missingParts,
+  openParts,
   readyForBilling,
   pickupOverdue,
   noMechanic,

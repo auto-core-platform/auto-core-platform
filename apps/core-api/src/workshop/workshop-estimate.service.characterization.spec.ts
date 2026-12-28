@@ -72,6 +72,7 @@ describe('WorkshopEstimateService characterization', () => {
           legal_hold: false,
           pdf_generated_at: null,
           pdf_generation_error: null,
+          customer_questions: [],
           snapshot: {},
           estimate_id: HARNESS_ESTIMATE_ID,
           estimate: {

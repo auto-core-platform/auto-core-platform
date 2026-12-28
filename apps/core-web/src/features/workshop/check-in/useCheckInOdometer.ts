@@ -30,7 +30,8 @@ export function useCheckInOdometer({ vehicleId, value, readOnly, onChange }: {
   const parsed = parseOdometer(state.text)
   const typed = parsed.value ?? null
   const edited = !readOnly && typed !== state.opened
-  const needsConfirm = edited && confirmation.warning === 'lower' && !confirmation.confirmed
+  const needsConfirm =
+    edited && (confirmation.warning === 'lower' || confirmation.warning === 'zero') && !confirmation.confirmed
   const held = !parsed.valid || needsConfirm || (edited && typed !== null && confirmation.isLoading)
   const next = held ? state.baseline : typed
   const pending = !readOnly && (held || typed !== value)

@@ -125,8 +125,15 @@ describe('permission resolver (legacy adapter)', () => {
   // One permission, one legacy role set: otherwise the role->permission union widens the narrower operation.
   // DEMO is left out: it is a baseline whose requests the mask decides.
   it('maps every permission to exactly one legacy role set', () => {
+    // AUT-3896: these admit either subject permission and their handler checks the subject's own one, so
+    // accounting (estimate read, no consent read) passes them for an estimate without being listed.
+    const perSubject = new Set([
+      'SignatureRequestController.detail',
+      'SignatureRequestController.signedDocument',
+    ]);
     const sets = new Map<string, Set<string>>();
-    for (const [, entry] of PROTECTED_ENTRIES) {
+    for (const [id, entry] of PROTECTED_ENTRIES) {
+      if (perSubject.has(id)) continue;
       const roles = entry.legacy
         .filter((role) => role !== 'DEMO')
         .sort()

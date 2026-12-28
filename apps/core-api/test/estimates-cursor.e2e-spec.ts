@@ -9,6 +9,7 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -102,9 +103,7 @@ describe('Workshop estimates cursor list (AUT-959 e2e)', () => {
       },
       select: { id: true, order_number: true },
     });
-    const orderIdByNum = new Map(
-      orders.map((o) => [o.order_number, o.id]),
-    );
+    const orderIdByNum = new Map(orders.map((o) => [o.order_number, o.id]));
 
     const estimatesData = ordersData.map((o, index) => ({
       tenant_id: tenant.tenantId,
@@ -144,10 +143,7 @@ describe('Workshop estimates cursor list (AUT-959 e2e)', () => {
       .set(SCOPE_CONTEXT_HEADER, context);
   }
 
-  function count(
-    query: Record<string, string> = {},
-    context = scopeContext,
-  ) {
+  function count(query: Record<string, string> = {}, context = scopeContext) {
     return request(app.getHttpServer())
       .get(COUNT)
       .query(query)
@@ -258,6 +254,98 @@ describe('Workshop estimates cursor list (AUT-959 e2e)', () => {
       .expect(403);
   });
 
+  // AUT-3896: accounting reads the estimates of its own tenant and changes none of them.
+  it('lets ACCOUNTING read but not send, decide or revise, within its tenant', async () => {
+    await seedEstimateVersions([new Date()], WorkshopEstimateStatus.SENT);
+    const version = await prisma.workshopEstimateVersion.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId },
+      include: { estimate: true },
+    });
+    const accounting = await createSiteMemberBearer(
+      basePrisma,
+      app.get(AuthService),
+      tenant,
+      'ACCOUNTING',
+      siteId,
+    );
+    const server = app.getHttpServer();
+    const versionUrl = `${ESTIMATES}/${version.id}`;
+    const orderUrl = `/api/workshop/orders/${version.estimate.workshop_order_id}/estimates`;
+
+    const read = await request(server)
+      .get(orderUrl)
+      .set('Authorization', accounting)
+      .expect(200);
+    expect(read.body.data).toHaveLength(1);
+    for (const url of [
+      versionUrl,
+      `${versionUrl}/follow-ups`,
+      `${versionUrl}/signature-requests`,
+      ESTIMATES,
+    ]) {
+      await request(server)
+        .get(url)
+        .set('Authorization', accounting)
+        .expect(200);
+    }
+    const handshake = await request(server)
+      .post('/api/auth/scope-context')
+      .set('Authorization', accounting)
+      .expect(200);
+    for (const [url, query] of [
+      [ESTIMATES, { pagination: 'cursor' }],
+      [COUNT, {}],
+    ] as const) {
+      await request(server)
+        .get(url)
+        .query(query)
+        .set('Authorization', accounting)
+        .set(SCOPE_CONTEXT_HEADER, handshake.body.scopeContext as string)
+        .expect(200);
+    }
+    // No PDF is stored for the seeded version: 404, not 403.
+    await request(server)
+      .get(`${versionUrl}/pdf`)
+      .set('Authorization', accounting)
+      .expect(404);
+
+    for (const url of [
+      `${versionUrl}/send`,
+      `${versionUrl}/approve-advisor`,
+      `${versionUrl}/follow-ups`,
+      `${orderUrl}/revisions`,
+    ]) {
+      await request(server)
+        .post(url)
+        .set('Authorization', accounting)
+        .send({})
+        .expect(403);
+    }
+
+    const other = await createTestTenant(basePrisma, 'est-cursor-other');
+    try {
+      const foreign = await createSiteMemberBearer(
+        basePrisma,
+        app.get(AuthService),
+        other,
+        'ACCOUNTING',
+        await resolveTestMainSiteId(
+          createTenantAwarePrisma(basePrisma, other.tenantId),
+          other.tenantId,
+        ),
+      );
+      await request(server)
+        .get(versionUrl)
+        .set('Authorization', foreign)
+        .expect(404);
+    } finally {
+      await cleanupTestTenantGraph(
+        createTenantAwarePrisma(basePrisma, other.tenantId),
+        other.tenantId,
+      );
+    }
+  });
+
   // Regression: offset params silently mixed into a cursor chain.
   it('forbidden page param', async () => {
     const queries: Record<string, string>[] = [
@@ -278,10 +366,7 @@ describe('Workshop estimates cursor list (AUT-959 e2e)', () => {
     }
     const [payload, signature] = scopeContext.split('.');
     const tampered = `${payload}.${signature.slice(1)}x`;
-    for (const call of [
-      () => list({}, tampered),
-      () => count({}, tampered),
-    ]) {
+    for (const call of [() => list({}, tampered), () => count({}, tampered)]) {
       const response = await call().expect(412);
       expect(response.body.code).toBe('CONTEXT_MISMATCH');
     }
@@ -300,32 +385,38 @@ describe('Workshop estimates cursor list (AUT-959 e2e)', () => {
     it.each([
       ['cursor mode', { pagination: 'cursor' }],
       ['load-more mode', {}],
-    ])('WHEN cursor=garbage THEN 400 LIST_CURSOR_INVALID (%s)', async (_name, mode) => {
-      await seedEstimateVersions([new Date()]);
-      const response = await request(app.getHttpServer())
-        .get(ESTIMATES)
-        .query({ ...mode, cursor: 'garbage' })
-        .set('Authorization', bearer)
-        .set(SCOPE_CONTEXT_HEADER, scopeContext);
-      expect(response.status).toBe(400);
-      expect(response.body.code).toBe('LIST_CURSOR_INVALID');
-    });
+    ])(
+      'WHEN cursor=garbage THEN 400 LIST_CURSOR_INVALID (%s)',
+      async (_name, mode) => {
+        await seedEstimateVersions([new Date()]);
+        const response = await request(app.getHttpServer())
+          .get(ESTIMATES)
+          .query({ ...mode, cursor: 'garbage' })
+          .set('Authorization', bearer)
+          .set(SCOPE_CONTEXT_HEADER, scopeContext);
+        expect(response.status).toBe(400);
+        expect(response.body.code).toBe('LIST_CURSOR_INVALID');
+      },
+    );
 
     it.each([
       ['cursor mode', { pagination: 'cursor' }],
       ['load-more mode', {}],
-    ])('WHEN limit is abc, 0 or -5 THEN 400 INVALID_PAGINATION (%s)', async (_name, mode) => {
-      await seedEstimateVersions([new Date()]);
-      for (const limit of ['abc', '0', '-5']) {
-        const response = await request(app.getHttpServer())
-          .get(ESTIMATES)
-          .query({ ...mode, limit })
-          .set('Authorization', bearer)
-          .set(SCOPE_CONTEXT_HEADER, scopeContext);
-        expect(response.status).toBe(400);
-        expect(response.body.code).toBe('INVALID_PAGINATION');
-      }
-    });
+    ])(
+      'WHEN limit is abc, 0 or -5 THEN 400 INVALID_PAGINATION (%s)',
+      async (_name, mode) => {
+        await seedEstimateVersions([new Date()]);
+        for (const limit of ['abc', '0', '-5']) {
+          const response = await request(app.getHttpServer())
+            .get(ESTIMATES)
+            .query({ ...mode, limit })
+            .set('Authorization', bearer)
+            .set(SCOPE_CONTEXT_HEADER, scopeContext);
+          expect(response.status).toBe(400);
+          expect(response.body.code).toBe('INVALID_PAGINATION');
+        }
+      },
+    );
 
     it('WHEN limit=2 in load-more mode THEN the page holds 2 entries', async () => {
       await seedEstimateVersions([new Date(), new Date(), new Date()]);

@@ -11,6 +11,7 @@ import { OrderNextStep } from '@/pages/workshop/components/OrderNextStep'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { LineSupplyInfo } from './LineSupplyInfo'
 import { markAfterPromised } from './mark-after-promised'
+import { partLinesRevision } from './part-lines-revision'
 import { PartSupplyLoadError } from './PartSupplyLoadError'
 import { PartSupplyProvider } from './PartSupplyProvider'
 import { supplyHeadline } from './supply-headline'
@@ -20,6 +21,7 @@ registerGermanUiForTests()
 const authRole = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(authRole.role) }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
+vi.mock('@/components/workshop/MechanicFindingAdvisorPanel', () => ({ useOrderMechanicFindings: () => ({ data: [], isLoading: false }) }))
 vi.mock('@/api/workshop-check-in', () => ({ useWorkshopCheckIn: () => ({ isSuccess: true, data: { status: 'COMPLETED' } }) }))
 vi.mock('@/api/workshop-estimates', async () => ({
   ...(await vi.importActual<typeof import('@/api/workshop-estimates')>('@/api/workshop-estimates')),
@@ -27,7 +29,8 @@ vi.mock('@/api/workshop-estimates', async () => ({
 }))
 
 const fetchMock = vi.mocked(fetchWithAuth)
-const answer = (lines: PartSupplyLine[]) => fetchMock.mockImplementation(async () => new Response(JSON.stringify({ lines })))
+const answer = (lines: PartSupplyLine[], missingLineIds = ['line-1']) =>
+  fetchMock.mockImplementation(async () => new Response(JSON.stringify({ lines, missingLineIds })))
 
 const purchase = (over: Partial<PartSupplyOrder> = {}): PartSupplyOrder => ({
   purchaseOrderId: 'po-1',
@@ -150,7 +153,13 @@ describe('part supply on an order (AUT-3297)', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/sales-orders/o1/part-supply'))
     expect(screen.queryByTestId('line-supply')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(header().textContent).toBe('Wartet auf 1 Teil')
+    expect(header().textContent).toBe('1 Teil offen')
+  })
+
+  it('says to pick the part that lies on the shelf', async () => {
+    answer([], [])
+    renderSupply()
+    await waitFor(() => expect(header().textContent).toBe('1 Teil kommissionieren'))
   })
 
   it('says that the days did not load and loads them again', async () => {
@@ -158,11 +167,45 @@ describe('part supply on an order (AUT-3297)', () => {
     renderSupply()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Liefertermine nicht geladen.')
+    expect(header().textContent).toBe('1 Teil offen')
     answer([supply([purchase()])])
     fireEvent.click(screen.getByRole('button', { name: 'Erneut laden' }))
 
     expect(await screen.findByTestId('line-supply')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('reload after a part line changes (AUT-4742)', () => {
+  const tasks = (partExecutionStatus: string, qty: number) =>
+    [{ status: 'IN_PROGRESS', lineItems: [{ id: 'line-1', type: 'PART', partExecutionStatus, qty }] }] as unknown as WorkshopOrder['tasks']
+
+  it.each([
+    ['status', tasks('PENDING_PICK', 1)],
+    ['quantity', tasks('REQUESTED', 3)],
+  ])('asks again when the %s changes and says "open" until the answer is there', async (_name, changed) => {
+    answer([])
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const tree = (list: WorkshopOrder['tasks']) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PartSupplyProvider kind="workshop" orderId="o1" revision={partLinesRevision(list)}>
+            <OrderNextStep order={{ id: 'o1', status: 'IN_PROGRESS', tasks: list } as unknown as WorkshopOrder} checkInHref={null} />
+          </PartSupplyProvider>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const view = render(tree(tasks('REQUESTED', 1)))
+    await waitFor(() => expect(header().textContent).toBe('Wartet auf 1 Teil'))
+
+    let respond: (response: Response) => void = () => {}
+    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => (respond = resolve)))
+    view.rerender(tree(changed))
+    expect(header().textContent).toBe('1 Teil offen')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    respond(new Response(JSON.stringify({ lines: [], missingLineIds: [] })))
+    await waitFor(() => expect(header().textContent).toBe('1 Teil kommissionieren'))
   })
 })
 
@@ -186,17 +229,15 @@ describe('supplyHeadline', () => {
   const lines = (...entries: PartSupplyLine[]) => new Map(entries.map((entry) => [entry.lineId, markAfterPromised(entry, null)]))
   const later = supply([purchase({ expectedDate: '2026-12-29' })], [], 'line-2')
 
+  const missing = (...ids: string[]) => new Set(ids)
+
   it('takes the last day of all ordered parts', () => {
-    expect(supplyHeadline([task('REQUESTED', 'REQUESTED')], lines(supply([purchase()]), later))?.date).toBe('2026-12-29')
+    expect(supplyHeadline(missing('line-1', 'line-2'), lines(supply([purchase()]), later))?.date).toBe('2026-12-29')
   })
 
-  it('has no day while a requested part is not ordered, but ignores a part that only waits to be picked', () => {
-    expect(supplyHeadline([task('REQUESTED', 'REQUESTED')], lines(supply([purchase()])))?.date).toBeNull()
-    expect(supplyHeadline([task('REQUESTED', 'PENDING_PICK')], lines(supply([purchase()])))?.date).toBe('2026-12-24')
-  })
-
-  it('counts only the open part lines of unfinished tasks', () => {
-    expect(supplyHeadline([{ ...task('REQUESTED'), status: 'DONE' }], lines(supply([purchase()])))).toBeNull()
-    expect(supplyHeadline([task('ISSUED')], lines(supply([purchase()])))).toBeNull()
+  it('has no day while a missing part is not ordered, and ignores parts that are not missing', () => {
+    expect(supplyHeadline(missing('line-1', 'line-2'), lines(supply([purchase()])))?.date).toBeNull()
+    expect(supplyHeadline(missing('line-1'), lines(supply([purchase()]), later))?.date).toBe('2026-12-24')
+    expect(supplyHeadline(missing(), lines(supply([purchase()])))).toBeNull()
   })
 })

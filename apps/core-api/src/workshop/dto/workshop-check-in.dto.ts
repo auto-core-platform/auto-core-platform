@@ -205,6 +205,20 @@ export class UpdateWorkshopCheckInDto {
   @Min(0)
   @Max(100)
   fuel_level?: number;
+
+  @ApiPropertyOptional({
+    description: 'The odometer cannot be read; clears the number.',
+  })
+  @ValidateIf((_obj, value) => value !== undefined)
+  @IsBoolean()
+  odometer_unreadable?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'The fuel level cannot be read; clears the number.',
+  })
+  @ValidateIf((_obj, value) => value !== undefined)
+  @IsBoolean()
+  fuel_level_unreadable?: boolean;
 }
 
 export class WorkshopCheckInResponseDto {
@@ -240,6 +254,12 @@ export class WorkshopCheckInResponseDto {
 
   @ApiProperty({ type: Number, nullable: true })
   fuel_level!: number | null;
+
+  @ApiProperty()
+  odometer_unreadable!: boolean;
+
+  @ApiProperty()
+  fuel_level_unreadable!: boolean;
 
   @ApiPropertyOptional({ type: String, nullable: true, format: 'uuid' })
   inspection_id!: string | null;

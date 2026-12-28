@@ -113,7 +113,7 @@ const SEARCH_TYPE_ROLES: Record<SearchResultType, readonly SearchRole[]> = {
   mechanic_task: ['TECH'],
   appointment: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
   booking_request: ['OWNER', 'ADMIN', 'SALES'],
-  estimate: ['OWNER', 'ADMIN', 'SALES'],
+  estimate: ['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING'],
   sales_order: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],
   vehicle_sale: ['OWNER', 'ADMIN', 'SALES', 'DEMO'],
   invoice: ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'],

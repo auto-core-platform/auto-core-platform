@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
 import { useWorkshopOrderEstimate } from '@/api/workshop-estimates'
 import { overApprovedAmount } from '@/features/workshop/estimate-over-approval'
-import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
+import { canOpenEstimate } from '@/features/actions/action-role-predicates'
 import { formatCurrency } from '@/lib/utils'
 
 export interface CheckoutOverrunHintProps {
@@ -17,7 +17,7 @@ export interface CheckoutOverrunHintProps {
  */
 export function CheckoutOverrunHint({ orderId, orderStatus }: CheckoutOverrunHintProps) {
   const access = useAccess()
-  if (!canManageWorkshopEstimates(access) || orderStatus === 'INVOICED' || orderStatus === 'CANCELLED') {
+  if (!canOpenEstimate(access) || orderStatus === 'INVOICED' || orderStatus === 'CANCELLED') {
     return null
   }
   return <OverrunHintLine orderId={orderId} />

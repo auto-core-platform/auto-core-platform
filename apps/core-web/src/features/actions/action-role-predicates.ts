@@ -237,6 +237,14 @@ export function canReadTyreSetsByVehicle(access: Access | null | undefined): boo
   return can(access, 'tyre.set.read') || isMechanicProfile(access)
 }
 
+/**
+ * The tyre measurements of an order: the API serves them to the tyre storage roles only (`assertTyreStorageRead`),
+ * although the operation table lists every role (AUT-3896).
+ */
+export function canReadOrderTyreMeasurements(access: Access | null | undefined): boolean {
+  return canReadTyreSetsByVehicle(access)
+}
+
 /** Mirrors backend `vehicle.read` (`GET /vehicles/:id`) (AUT-2406). */
 export function canReadVehicle(access: Access | null | undefined): boolean {
   return can(access, 'vehicle.read')

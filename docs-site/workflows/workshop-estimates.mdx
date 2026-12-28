@@ -5,7 +5,7 @@ description: "Alle KVAs am Standort durchsuchen, filtern und vom Listeneintrag z
 
 **Kostenvoranschläge** in der Seitenleiste (`/workshop/estimates`) ist die standortbezogene Übersicht aller Kostenvoranschläge — nicht der Editor am einzelnen Werkstattauftrag. Untertitel in der App: *Alle Kostenvoranschläge des Standorts. Ein Klick öffnet den Auftrag mit der Version.*
 
-OWNER, ADMIN und SALES sehen den Menüpunkt unter **Werkstatt**.
+OWNER, ADMIN, SALES und ACCOUNTING sehen den Menüpunkt unter **Werkstatt**. ACCOUNTING liest nur: Am Auftrag stehen freigegebener Betrag, Abweichung und die Versionen mit PDF; Anlegen, Senden, Entscheiden und neue Versionen sind gesperrt.
 
 <Steps>
   <Step title="Liste öffnen">
@@ -45,5 +45,7 @@ Die Freigabeseite und die E-Mail folgen der bevorzugten Sprache des Kunden. Auf 
 Das mit dem Versand gespeicherte **Reifengutachten** erscheint auf der öffentlichen Freigabeseite. Der Einzelpreis dort ist **(netto)**. Vor Abschluss oder Abrechnung ohne Freigabe: **Der Kostenvoranschlag … wurde vom Kunden nicht freigegeben. Freigabe erfassen oder mit Begründung fortfahren.**
 
 Nach einer Freigabe per Link oder Telefon erhält der Kunde eine Bestätigungs-Mail mit Nummer, Version, Betrag und Zeitpunkt, in seiner Sprache. Ohne bestätigte E-Mail-Adresse geht keine Mail hinaus; das steht unter **Kommunikation mit dem Kunden**. Auf der Freigabeseite sieht der Kunde den nächsten Schritt, den Betrag, die Telefonnummer der Werkstatt und **PDF speichern**.
+
+Auf der Freigabeseite kann der Kunde außerdem die Werkstatt anrufen (wenn eine Telefonnummer hinterlegt ist), eine Frage stellen und beim Ablehnen freiwillig einen Grund nennen. Eine Frage ändert den Status nicht: Sie steht als Aufgabe beim Absender, am Auftrag und in der Kostenvoranschlagsliste unter **Nachfassen**. Der Ablehnungsgrund steht auf der Auftragskarte.
 
 Die Versionszeile im Auftrag nennt bei Freigabe und Ablehnung den Zeitpunkt und den Namen: den Kunden bei einer Freigabe am Link oder an der Theke, und wer eine vom Berater erfasste Entscheidung aufgenommen hat. Wurde sie später eingetragen, steht auch die Erfassungszeit dabei.

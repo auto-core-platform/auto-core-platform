@@ -31,6 +31,7 @@ const INPUT: EstimateEmailInput = {
     email: 'max.muster@example.at',
   } as EstimateEmailInput['customer'],
   sellerName: 'Werkstatt Muster',
+  workshopPhone: null,
   estimateNumber: 'KV-2026-0001',
   approvalBaseUrl: 'https://portal.example.at',
   validUntil: VALID_UNTIL,

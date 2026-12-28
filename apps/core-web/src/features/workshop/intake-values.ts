@@ -41,6 +41,18 @@ export function intakeValueText(field: IntakeValueField, value: IntakeValue): st
   return String(value)
 }
 
+type UnreadableFlags = { odometer_unreadable?: boolean; fuel_level_unreadable?: boolean }
+
+/** AUT-3912: km or fuel ticked "not readable" and not entered since. */
+export function missingReading(
+  order: UnreadableFlags & { odometer?: number | null; fuel_level?: number | null },
+  field: IntakeValueField,
+): 'odometer' | 'fuel' | null {
+  if (field === 'odometer') return order.odometer_unreadable && order.odometer == null ? 'odometer' : null
+  if (field === 'fuelLevel') return order.fuel_level_unreadable && order.fuel_level == null ? 'fuel' : null
+  return null
+}
+
 /** Text the editor starts with. */
 export function intakeInputText(field: IntakeValueField, value: IntakeValue): string {
   if (value === null) return ''

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
 import type { WorkshopEstimate } from '@/api/workshop-estimates'
-import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
+import { canOpenEstimate } from '@/features/actions/action-role-predicates'
 import { formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
 import { formatEstimateDeviation } from '@/pages/workshop/EstimateDeviationCell'
 import { BudgetFrame } from '@/components/document/BudgetFrame'
@@ -20,7 +20,7 @@ function signedMoney(current: string, approved: string): string {
 export function EstimateCostFrame({ estimate }: { estimate: WorkshopEstimate | null }) {
   const { t } = useTranslation('workshop')
   const access = useAccess()
-  if (!estimate || !canManageWorkshopEstimates(access)) return null
+  if (!estimate || !canOpenEstimate(access)) return null
   const approved = approvedTotalOf(estimate)
   const current = estimate.current_total_gross
   if (approved === null || current == null) {

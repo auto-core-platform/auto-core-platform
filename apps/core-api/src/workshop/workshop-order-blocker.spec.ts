@@ -108,6 +108,46 @@ describe('deriveWorkshopOrderBlocker (AUT-4022)', () => {
     ).toEqual({ kind: 'PARTS_MISSING', since: at(9), count: 2 });
   });
 
+  it.each([
+    ['all parts are on the shelf', [], 'PARTS_TO_PICK', 2],
+    ['one of two is missing', ['a'], 'PARTS_MISSING', 1],
+  ])('when %s: %s', (_name, missing, kind, count) => {
+    const line = (id: string) => ({
+      id,
+      type: 'PART',
+      part_execution_status: 'PENDING_PICK' as const,
+      createdAt: at(9),
+    });
+    expect(
+      reason({
+        tasks: [task('IN_PROGRESS', { line_items: [line('a'), line('b')] })],
+        missingPartLineIds: new Set(missing),
+      }),
+    ).toEqual({ kind, since: at(9), count });
+  });
+
+  it('calls the customer of an absent car when the parts are on the shelf', () => {
+    const tasks = [
+      task('IN_PROGRESS', {
+        line_items: [
+          {
+            id: 'a',
+            type: 'PART',
+            part_execution_status: 'PENDING_PICK',
+            createdAt: at(9),
+          },
+        ],
+      }),
+    ];
+    const away = { car_with_customer_since: at(4), tasks };
+    expect(reason({ ...away, missingPartLineIds: new Set() })?.kind).toBe(
+      'CALL_CUSTOMER',
+    );
+    expect(reason({ ...away, missingPartLineIds: new Set(['a']) })?.kind).toBe(
+      'CAR_WITH_CUSTOMER',
+    );
+  });
+
   it('is ready for billing once all tasks are done, also when completed', () => {
     expect(reason({ tasks: [task('DONE')] })?.kind).toBe('READY_FOR_BILLING');
     expect(reason({ status: 'COMPLETED', tasks: [] })).toEqual({

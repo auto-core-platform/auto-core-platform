@@ -225,4 +225,21 @@ describe('intake form helpers', () => {
     expect(canSubmitOrder(input)).toBe(false)
     expect(canSubmitOrder({ ...input, pickerlMode: true })).toBe(true)
   })
+  it('AUT-3912: "nicht ablesbar" sends the flag instead of a number and needs none', () => {
+    const unreadable = { odometer: true, fuel: true }
+    expect(buildIntakeValuesPayload('', '', false, unreadable)).toEqual({ odometerUnreadable: true, fuelLevelUnreadable: true })
+    const input = {
+      tab: 'existing' as const,
+      selectedVehicleId: 'veh-1',
+      selectedVehicleCustomerId: 'c-1',
+      newVehicle: emptyVehicleForm(),
+      newCustomer: emptyCustomerForm(),
+      customerMode: 'existing' as const,
+      odometer: '',
+      fuelLevel: '',
+    }
+    expect(intakeSubmitReason({ ...input, unreadable })).toBeNull()
+    expect(intakeSubmitReason({ ...input, unreadable: { odometer: true } })).toBe('fuel')
+  })
+
 })

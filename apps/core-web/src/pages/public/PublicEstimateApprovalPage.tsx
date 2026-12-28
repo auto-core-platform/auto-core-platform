@@ -5,6 +5,10 @@ import type { TFunction } from 'i18next'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import type { UiLanguage } from '@/lib/i18n/constants'
 import { ensureMeta } from './ensure-meta'
+import { DeclineReasonFields, type DeclineReasonValue } from '@/components/public-estimate/DeclineReasonFields'
+import { QuestionForm } from '@/components/public-estimate/QuestionForm'
+import { LinkError } from '@/components/public-estimate/LinkError'
+import { WorkshopCallButton } from '@/components/public-estimate/WorkshopCallButton'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -24,7 +28,7 @@ import { formatCurrency, formatDateTimeInLanguage, formatNumber } from '@/lib/fo
 import { LanguageSwitch, showPageLanguage } from './public-estimate-language'
 import { PublicEstimateLegalText } from './PublicEstimateLegalText'
 import { EstimateApprovedNextSteps } from './EstimateApprovedNextSteps'
-import { DecisionOutcomeUnknownError, mayHaveArrived, recoverFailedDecision } from './public-estimate-recovery'
+import { DecisionOutcomeUnknownError, mayHaveArrived, recoverFailedDecision, isTerminal } from './public-estimate-recovery'
 
 const MAX_NAME_LENGTH = 120
 const MIN_NAME_LENGTH = 2
@@ -321,6 +325,7 @@ function DecisionForm({ token, view, onDecided, onTerminalError, onRecorded }: D
   const [b2cAccepted, setB2cAccepted] = useState(false)
   const [name, setName] = useState('')
   const [confirmingDecline, setConfirmingDecline] = useState(false)
+  const [declineReason, setDeclineReason] = useState<DeclineReasonValue>({ reason: null, comment: '' })
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<{ cause: unknown } | null>(null)
 
@@ -349,6 +354,8 @@ function DecisionForm({ token, view, onDecided, onTerminalError, onRecorded }: D
               legal_blocks_accepted: false,
               b2c_declaration_accepted: false,
               legal_language: instance.language === 'en' ? 'en' : 'de',
+              ...(declineReason.reason ? { decline_reason: declineReason.reason } : {}),
+              ...(declineReason.comment.trim() ? { decline_comment: declineReason.comment.trim() } : {}),
             },
       )
       onDecided(result)
@@ -416,11 +423,12 @@ function DecisionForm({ token, view, onDecided, onTerminalError, onRecorded }: D
         {confirmingDecline ? (
           <div className='space-y-2 rounded-md border p-3'>
             <p className='text-sm'>{t('publicEstimateApproval.declineConfirm')}</p>
+            <DeclineReasonFields value={declineReason} disabled={submitting} onChange={setDeclineReason} />
             <div className='flex flex-col gap-2 sm:flex-row'>
-              <Button variant='destructive' disabled={submitting} onClick={() => void submit('DECLINE')}>
+              <Button variant='destructive' className='min-h-11' disabled={submitting} onClick={() => void submit('DECLINE')}>
                 {t('publicEstimateApproval.declineYes')}
               </Button>
-              <Button variant='outline' disabled={submitting} onClick={() => setConfirmingDecline(false)}>
+              <Button variant='outline' className='min-h-11' disabled={submitting} onClick={() => setConfirmingDecline(false)}>
                 {t('publicEstimateApproval.back')}
               </Button>
             </div>
@@ -476,12 +484,94 @@ function recordedState(view: PublicEstimateView, attempted: 'APPROVE' | 'DECLINE
   return { kind: 'view', view, keptEarlier: view.decision?.decision !== tapped }
 }
 
+/** The estimate behind a readable link: the recorded answer, or the decision and question forms. */
+function OpenEstimateCard({
+  token,
+  view,
+  keptEarlier,
+  onDecided,
+  onTerminalError,
+  onRecorded,
+}: Pick<DecisionFormProps, 'token' | 'view' | 'onDecided' | 'onTerminalError' | 'onRecorded'> & {
+  keptEarlier?: boolean
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Card>
+      <CardHeader className='space-y-1'>
+        <CardTitle className='text-xl break-words'>
+          {t('publicEstimateApproval.estimateTitle', { number: view.document.estimate_number })}
+        </CardTitle>
+        <p className='text-sm text-slate-500'>{t('publicEstimateApproval.version', { version: view.document.version })}</p>
+      </CardHeader>
+      <CardContent className='space-y-5'>
+        {/* An approved estimate has its own call link in the next steps (AUT-3882). */}
+        {view.decision?.decision !== 'APPROVED' && <WorkshopCallButton phone={view.workshop_phone ?? null} />}
+        {view.decision && <RecordedDecision decision={view.decision} keptEarlier={keptEarlier} />}
+        {view.decision?.decision === 'APPROVED' && <EstimateApprovedNextSteps token={token} view={view} />}
+        <EstimateSummary token={token} view={view} />
+        {!view.decision && (
+          <>
+            <DecisionForm
+              token={token}
+              view={view}
+              onDecided={onDecided}
+              onTerminalError={onTerminalError}
+              onRecorded={onRecorded}
+            />
+            <QuestionForm
+              token={token}
+              describeError={describeError}
+              onTerminalError={(error) => {
+                if (isTerminal(error)) onTerminalError(error)
+              }}
+            />
+          </>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** Shown right after the customer decided, without reading the estimate again. */
+function DecidedCard({
+  token,
+  view,
+  result,
+}: {
+  token: string
+  view: PublicEstimateView
+  result: PublicEstimateDecisionResult
+}) {
+  const { t, i18n: instance } = useTranslation('workshop')
+  const approved = result.decision === 'APPROVED'
+  const date = formatDateTimeInLanguage(result.decided_at, instance.language)
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className='text-xl'>{t('publicEstimateApproval.thankYou')}</CardTitle>
+      </CardHeader>
+      <CardContent className='space-y-1 text-sm' role='status'>
+        <p className='font-medium'>{approved ? t('publicEstimateApproval.approved') : t('publicEstimateApproval.declined')}</p>
+        <p className='text-slate-600'>
+          {approved ? t('publicEstimateApproval.approvedAt', { date }) : t('publicEstimateApproval.decidedAt', { date })}
+        </p>
+        {approved ? (
+          <EstimateApprovedNextSteps token={token} view={view} />
+        ) : (
+          <WorkshopCallButton phone={view.workshop_phone ?? null} />
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 /**
  * Public approval page for a sent Kostenvoranschlag. It renders outside AuthProvider and the app shell and
  * has no link into the app. The token is read once per mount, and the page refetches only after a failed decision.
  */
 export function PublicEstimateApprovalPage({ token, errorLanguage }: PublicEstimateApprovalPageProps) {
-  const { t, i18n: instance } = useTranslation('workshop')
+  const { t } = useTranslation('workshop')
   const [workshopLocaleReady, setWorkshopLocaleReady] = useState(() =>
     i18n.hasResourceBundle(i18n.language, 'workshop'),
   )
@@ -521,56 +611,21 @@ export function PublicEstimateApprovalPage({ token, errorLanguage }: PublicEstim
         )}
 
         {state.kind === 'error' && (
-          <Alert variant='destructive'>
-            <AlertDescription>{describeError(state.error)}</AlertDescription>
-          </Alert>
+          <LinkError token={token} message={describeError(state.error)} />
         )}
 
         {state.kind === 'view' && (
-          <Card>
-            <CardHeader className='space-y-1'>
-              <CardTitle className='text-xl break-words'>
-                {t('publicEstimateApproval.estimateTitle', { number: state.view.document.estimate_number })}
-              </CardTitle>
-              <p className='text-sm text-slate-500'>{t('publicEstimateApproval.version', { version: state.view.document.version })}</p>
-            </CardHeader>
-            <CardContent className='space-y-5'>
-              {state.view.decision && <RecordedDecision decision={state.view.decision} keptEarlier={state.keptEarlier} />}
-              {state.view.decision?.decision === 'APPROVED' && (
-                <EstimateApprovedNextSteps token={token} view={state.view} />
-              )}
-              <EstimateSummary token={token} view={state.view} />
-              {!state.view.decision && (
-                <>
-                  <DecisionForm
-                    token={token}
-                    view={state.view}
-                    onDecided={(result) => setState({ kind: 'decided', result, view: state.view })}
-                    onTerminalError={(error) => setState({ kind: 'error', error })}
-                    onRecorded={(view, attempted) => setState(recordedState(view, attempted))}
-                  />
-                </>
-              )}
-            </CardContent>
-          </Card>
+          <OpenEstimateCard
+            token={token}
+            view={state.view}
+            keptEarlier={state.keptEarlier}
+            onDecided={(result) => setState({ kind: 'decided', result, view: state.view })}
+            onTerminalError={(error) => setState({ kind: 'error', error })}
+            onRecorded={(view, attempted) => setState(recordedState(view, attempted))}
+          />
         )}
 
-        {state.kind === 'decided' && (
-          <Card>
-            <CardHeader>
-              <CardTitle className='text-xl'>{t('publicEstimateApproval.thankYou')}</CardTitle>
-            </CardHeader>
-            <CardContent className='space-y-1 text-sm' role='status'>
-              <p className='font-medium'>{state.result.decision === 'APPROVED' ? t('publicEstimateApproval.approved') : t('publicEstimateApproval.declined')}</p>
-              <p className='text-slate-600'>
-                {state.result.decision === 'APPROVED'
-                  ? t('publicEstimateApproval.approvedAt', { date: formatDateTimeInLanguage(state.result.decided_at, instance.language) })
-                  : t('publicEstimateApproval.decidedAt', { date: formatDateTimeInLanguage(state.result.decided_at, instance.language) })}
-              </p>
-              {state.result.decision === 'APPROVED' && <EstimateApprovedNextSteps token={token} view={state.view} />}
-            </CardContent>
-          </Card>
-        )}
+        {state.kind === 'decided' && <DecidedCard token={token} view={state.view} result={state.result} />}
       </div>
     </main>
   )
