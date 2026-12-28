@@ -50,6 +50,55 @@ test.describe('AUT-1844 price list import access', () => {
     expect(errors).toEqual([])
   })
 
+  test('AUT-3730: from the file of supplier 2,500 the import is prefilled and needs no detour', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const source = DE_SETTINGS.dataImport.source
+    const vendorName = 'Teile Beispiel GmbH'
+    const suppliers = [
+      ...Array.from({ length: 2499 }, (_, index) => createMockVendor({ id: `v-${index + 1}`, name: `Lieferant ${index + 1}` })),
+      createMockVendor({ id: VENDOR_ID, name: vendorName }),
+    ]
+    const sources: { id: string; key: string; label: string; is_default: boolean }[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
+      route.fulfill(json({ data: suppliers, meta: { total: suppliers.length, page: 1, pageSize: suppliers.length, pageCount: 1 } })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/sources'), (route) => {
+      if (route.request().method() !== 'POST') return route.fulfill(json({ data: sources }))
+      const created = { ...(route.request().postDataJSON() as { key: string; label: string }), id: 'source-1', is_default: true }
+      sources.push(created)
+      return route.fulfill(json(created))
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), (route) =>
+      route.fulfill(json({ data: [{ entity_type: 'SUPPLIER_PRICE_LIST', wizard: true, required_fields: [] }] })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/SUPPLIER_PRICE_LIST'), (route) =>
+      route.fulfill(json({ entity_type: 'SUPPLIER_PRICE_LIST', fields: [], csv: '' })),
+    )
+    const errors = await openAs(page, 'ADMIN', `/vendors/${VENDOR_ID}`)
+
+    await page.getByRole('link', { name: DE_FINANCE.vendors.detail.importPriceList }).click()
+    const vendor = page.getByRole('combobox', { name: source.vendorLabel })
+    await expect(vendor).toHaveText(vendorName)
+
+    await vendor.click()
+    await page.getByPlaceholder(DE_FINANCE.purchaseInvoices.vendorCombobox.searchPlaceholder).fill('Lieferant 2499')
+    await page.getByRole('option', { name: 'Lieferant 2499' }).click()
+    await expect(vendor).toHaveText('Lieferant 2499')
+    await vendor.click()
+    await page.getByPlaceholder(DE_FINANCE.purchaseInvoices.vendorCombobox.searchPlaceholder).fill(vendorName)
+    await page.getByRole('option', { name: vendorName }).click()
+
+    await page.getByRole('button', { name: source.newSource }).click()
+    await expect(page.getByLabel(source.newSourceName)).toHaveValue(vendorName)
+    await page.getByRole('button', { name: source.newSourceCreate, exact: true }).click()
+
+    await expect(page.getByRole('combobox', { name: source.sourceSystemLabel })).toHaveText(vendorName)
+    await expect(page.getByRole('button', { name: source.continue })).toBeEnabled()
+    expect(sources.map((entry) => entry.key)).toEqual(['teile-beispiel-gmbh'])
+    await shot(page, testInfo, 'price-list-import-from-vendor-file-de-375')
+    expect(errors).toEqual([])
+  })
+
   test('SALES sees no import button at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     const errors = await openAs(page, 'SALES', `/vendors/${VENDOR_ID}`)

@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 
 import { useImportEntityTypes, useImportSources, useImportTemplate } from '@/api/imports'
 import { usePriceJumpThreshold } from '@/api/margin-rules'
-import { useVendors } from '@/api/vendors'
+import { useVendor } from '@/api/vendors'
 import { isImportEntityTypeUi, wizardImportEntityTypes } from '@/lib/i18n/enum-registry'
 
 import type { ImportEntityTypeUi } from './import-field-labels'
@@ -53,7 +53,8 @@ export function useDataImportSettingsTabCore() {
     () => wizardImportEntityTypes(entityTypeEntries ?? []),
     [entityTypeEntries],
   )
-  const { data: vendorsData } = useVendors({ page: 1, pageSize: 100, filters: [] })
+  // By id, so the vendor of a supplier file is known however many vendors there are.
+  const { data: selectedVendor } = useVendor(wizard.selectedVendorId)
   const { data: template } = useImportTemplate(wizard.entityType)
   const thresholdQuery = usePriceJumpThreshold()
   const configuredThreshold =
@@ -72,7 +73,7 @@ export function useDataImportSettingsTabCore() {
     entityTypes,
     entityTypesFailed: entityTypesQuery.isError,
     retryEntityTypes: () => void entityTypesQuery.refetch(),
-    vendors: vendorsData?.data ?? [],
+    selectedVendor,
     template,
     configuredThreshold,
   }
