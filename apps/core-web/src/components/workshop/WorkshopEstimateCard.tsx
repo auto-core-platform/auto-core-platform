@@ -15,6 +15,7 @@ import {
 import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDialog'
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { EstimateSendDialog, PENDING_REVISION_ID } from '@/components/workshop/EstimateSendDialog'
+import type { IntakeChannel } from '@/components/workshop/EstimateIntakeQuestion'
 import { EstimateSignatureSection } from '@/components/workshop/EstimateSignatureSection'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
 import { EstimateSendBlockedReason } from '@/components/workshop/EstimateSendBlockedReason'
@@ -1141,6 +1142,7 @@ function useEstimateCardHandlers({
     version: WorkshopEstimateVersionSummary,
     channel: EstimateSendChannel,
     signature?: SignatureInput,
+    intakeChannel?: IntakeChannel,
   ) => {
     const notifyCustomerByEmail = channel === 'EMAIL'
     if (version.id === PENDING_REVISION_ID && !createdRevision.current) {
@@ -1149,7 +1151,7 @@ function useEstimateCardHandlers({
     const target = version.id === PENDING_REVISION_ID ? createdRevision.current : version
     if (!target) return
     const expectedTotalGross = estimate?.live_total_gross
-    await sendVersion.mutateAsync({ orderId, versionId: target.id, notifyCustomerByEmail, signature, expectedTotalGross })
+    await sendVersion.mutateAsync({ orderId, versionId: target.id, notifyCustomerByEmail, signature, expectedTotalGross, intakeChannel })
     createdRevision.current = null
     setSendTarget(null)
     if (channel === 'AUTOSIGN') {
@@ -1378,6 +1380,7 @@ export function WorkshopEstimateCard({
         isSending={isSending}
         totalGross={estimate?.live_total_gross}
         totalRefreshing={estimateQuery.isFetching}
+        intakeQuestionRequired={estimate?.intake_question_required}
         onSend={handleSend}
         onClose={() => setSendTarget(null)}
       />

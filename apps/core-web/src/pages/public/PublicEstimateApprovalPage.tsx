@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -9,20 +9,25 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   PublicEstimateApprovalError,
   fetchPublicEstimate,
   publicTyrePhotoUrl,
-  submitPublicEstimateDecision,
 } from '@/api/public-estimate-approvals'
 import type { PublicEstimateDecisionResult, PublicEstimateView, PublicTyreReportView } from '@/api/public-estimate-approvals'
 import { TyreReport, type TyreReportMeasurement } from '@/features/tyre-report/TyreReport'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
+import {
+  OrderSummary,
+  OrdererNameFields,
+  RemoteOnlyNotice,
+  fullName,
+  isCompleteName,
+  proposedName,
+} from './estimate-order'
+import { useEstimateDecision } from './use-estimate-decision'
 
-const MAX_NAME_LENGTH = 120
-const MIN_NAME_LENGTH = 2
 
 function loadErrorFallback() {
   return i18n.t('workshop:publicEstimateApproval.loadFailed')
@@ -39,8 +44,6 @@ function errorMessageForStatus(status: number): string {
     defaultValue: loadErrorFallback(),
   })
 }
-/** After these statuses the link can no longer be used, so the page shows only the message. */
-const TERMINAL_STATUSES = new Set([404, 409, 410])
 
 const formatMoney = (value: string) => formatCurrency(Number(value))
 const formatQuantity = (value: string) => formatNumber(Number(value), { maximumFractionDigits: 3 })
@@ -239,16 +242,16 @@ function ConfirmRow({ id, checked, disabled, label, onChange }: ConfirmRowProps)
 
 function missingItems(
   t: TFunction<'workshop'>,
-  state: { legalAccepted: boolean; b2cAccepted: boolean; nameLength: number },
+  state: { legalAccepted: boolean; b2cAccepted: boolean; nameComplete: boolean },
 ): string[] {
   const items: string[] = []
   if (!state.legalAccepted) items.push(t('publicEstimateApproval.missingLegal'))
   if (!state.b2cAccepted) items.push(t('publicEstimateApproval.missingB2c'))
-  if (state.nameLength < MIN_NAME_LENGTH) items.push(t('publicEstimateApproval.missingName'))
+  if (!state.nameComplete) items.push(t('publicEstimateApproval.missingName'))
   return items
 }
 
-/** Tells the customer what keeps "accept" disabled; renders nothing once nothing is missing. */
+/** Tells the customer what keeps the order button disabled; renders nothing once nothing is missing. */
 function MissingHint({ items }: { items: string[] }) {
   const { t } = useTranslation('workshop')
   if (items.length === 0) return null
@@ -261,70 +264,37 @@ function MissingHint({ items }: { items: string[] }) {
 
 interface DecisionFormProps {
   token: string
-  paragraphs: string[]
+  view: PublicEstimateView
   onDecided: (result: PublicEstimateDecisionResult) => void
   onTerminalError: (message: string) => void
 }
 
-function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: DecisionFormProps) {
+/** The order itself: confirmations, name, statement with price and the button. */
+function OrderForm({
+  view,
+  submitting,
+  ordering,
+  alert,
+  onOrder,
+}: {
+  view: PublicEstimateView
+  submitting: boolean
+  ordering: boolean
+  alert: ReactNode
+  onOrder: (typedFullName: string) => void
+}) {
   const { t } = useTranslation('workshop')
   const [legalAccepted, setLegalAccepted] = useState(false)
   const [b2cAccepted, setB2cAccepted] = useState(false)
-  const [name, setName] = useState('')
-  const [confirmingDecline, setConfirmingDecline] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [name, setName] = useState(() => proposedName(view.customer))
 
-  const trimmedName = name.trim()
-  // Draft wording, pending lawyer sign-off (ADR-0025 §7): the confirmation labels and button text may change.
-  const canApprove = legalAccepted && b2cAccepted && trimmedName.length >= MIN_NAME_LENGTH && !submitting
-
-  const missing = missingItems(t, { legalAccepted, b2cAccepted, nameLength: trimmedName.length })
-
-  const submit = async (decision: 'APPROVE' | 'DECLINE') => {
-    setError(null)
-    setSubmitting(true)
-    try {
-      const result = await submitPublicEstimateDecision(
-        token,
-        decision === 'APPROVE'
-          ? {
-              decision,
-              typed_full_name: trimmedName,
-              legal_blocks_accepted: legalAccepted,
-              b2c_declaration_accepted: b2cAccepted,
-            }
-          : { decision, legal_blocks_accepted: false, b2c_declaration_accepted: false },
-      )
-      onDecided(result)
-    } catch (submitError: unknown) {
-      if (submitError instanceof PublicEstimateApprovalError && TERMINAL_STATUSES.has(submitError.status)) {
-        onTerminalError(describeError(submitError))
-        return
-      }
-      setConfirmingDecline(false)
-      setError(
-        submitError instanceof PublicEstimateApprovalError && submitError.status === 422
-          ? t('publicEstimateApproval.validation422')
-          : submitError instanceof PublicEstimateApprovalError
-            ? errorMessageForStatus(submitError.status)
-            : t('publicEstimateApproval.submitFailed'),
-      )
-    } finally {
-      setSubmitting(false)
-    }
-  }
+  // Draft wording, pending lawyer sign-off (ADR-0025 §7): the confirmation labels may change.
+  const nameComplete = isCompleteName(name)
+  const canApprove = legalAccepted && b2cAccepted && nameComplete && !submitting
+  const missing = missingItems(t, { legalAccepted, b2cAccepted, nameComplete })
 
   return (
-    <section className='space-y-4' aria-label={t('publicEstimateApproval.decisionSectionAria')}>
-      <div className='space-y-2 rounded-md border bg-white p-3 text-sm' data-testid='legal-paragraphs'>
-        {paragraphs.map((paragraph, index) => (
-          <p key={`${index}-${paragraph.slice(0, 16)}`} className='break-words'>
-            {paragraph}
-          </p>
-        ))}
-      </div>
-
+    <>
       <div className='space-y-3'>
         <ConfirmRow
           id='approval-legal'
@@ -340,55 +310,119 @@ function DecisionForm({ token, paragraphs, onDecided, onTerminalError }: Decisio
           onChange={setB2cAccepted}
           label={t('publicEstimateApproval.b2cAccepted')}
         />
-        <div className='space-y-1.5'>
-          <Label htmlFor='approval-name'>{t('publicEstimateApproval.fullName')}</Label>
-          <Input
-            id='approval-name'
-            value={name}
-            maxLength={MAX_NAME_LENGTH}
-            autoComplete='name'
-            disabled={submitting}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
+        <OrdererNameFields name={name} disabled={submitting} onChange={setName} />
       </div>
 
-      {error && (
-        <Alert variant='destructive'>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      {alert}
 
       <div className='flex flex-col gap-2'>
-        <MissingHint items={missing} />
+        <OrderSummary view={view} />
         <Button
-          className='w-full'
+          className='min-h-11 w-full'
           disabled={!canApprove}
-          aria-describedby={missing.length > 0 ? 'approval-missing' : undefined}
-          onClick={() => void submit('APPROVE')}
+          aria-describedby={missing.length > 0 ? 'approval-missing approval-order-summary' : 'approval-order-summary'}
+          onClick={() => onOrder(fullName(name))}
         >
-          {submitting && !confirmingDecline ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : null}
+          {ordering ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : null}
           {t('publicEstimateApproval.approve')}
         </Button>
-
-        {confirmingDecline ? (
-          <div className='space-y-2 rounded-md border p-3'>
-            <p className='text-sm'>{t('publicEstimateApproval.declineConfirm')}</p>
-            <div className='flex flex-col gap-2 sm:flex-row'>
-              <Button variant='destructive' disabled={submitting} onClick={() => void submit('DECLINE')}>
-                {t('publicEstimateApproval.declineYes')}
-              </Button>
-              <Button variant='outline' disabled={submitting} onClick={() => setConfirmingDecline(false)}>
-                {t('publicEstimateApproval.back')}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <Button variant='outline' className='w-full' disabled={submitting} onClick={() => setConfirmingDecline(true)}>
-            {t('publicEstimateApproval.decline')}
-          </Button>
-        )}
+        <MissingHint items={missing} />
       </div>
+    </>
+  )
+}
+
+/** Declining takes a second, confirming click. */
+function DeclineControls({
+  confirming,
+  submitting,
+  onConfirming,
+  onDecline,
+}: {
+  confirming: boolean
+  submitting: boolean
+  onConfirming: (confirming: boolean) => void
+  onDecline: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  if (!confirming) {
+    return (
+      <Button variant='outline' className='min-h-11 w-full' disabled={submitting} onClick={() => onConfirming(true)}>
+        {t('publicEstimateApproval.decline')}
+      </Button>
+    )
+  }
+  return (
+    <div className='space-y-2 rounded-md border p-3'>
+      <p className='text-sm'>{t('publicEstimateApproval.declineConfirm')}</p>
+      <div className='flex flex-col gap-2 sm:flex-row'>
+        <Button variant='destructive' className='min-h-11' disabled={submitting} onClick={onDecline}>
+          {t('publicEstimateApproval.declineYes')}
+        </Button>
+        <Button variant='outline' className='min-h-11' disabled={submitting} onClick={() => onConfirming(false)}>
+          {t('publicEstimateApproval.back')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function DecisionForm({ token, view, onDecided, onTerminalError }: DecisionFormProps) {
+  const { t } = useTranslation('workshop')
+  const [confirmingDecline, setConfirmingDecline] = useState(false)
+  const { submit, submitting, error, refusedRemote } = useEstimateDecision({
+    token,
+    describeStatus: (failure) => errorMessageForStatus((failure as PublicEstimateApprovalError).status),
+    onDecided,
+    onTerminalError: (failure) => onTerminalError(describeError(failure)),
+    onRefused: () => setConfirmingDecline(false),
+  })
+  const alert = error ? (
+    <Alert variant='destructive'>
+      <AlertDescription>{error}</AlertDescription>
+    </Alert>
+  ) : null
+
+  const order = (typedFullName: string) =>
+    void submit({
+      decision: 'APPROVE',
+      typed_full_name: typedFullName,
+      legal_blocks_accepted: true,
+      b2c_declaration_accepted: true,
+    })
+  const decline = () => void submit({ decision: 'DECLINE', legal_blocks_accepted: false, b2c_declaration_accepted: false })
+
+  return (
+    <section className='space-y-4' aria-label={t('publicEstimateApproval.decisionSectionAria')}>
+      <div className='space-y-2 rounded-md border bg-white p-3 text-sm' data-testid='legal-paragraphs'>
+        {view.legal.paragraphs.map((paragraph, index) => (
+          <p key={`${index}-${paragraph.slice(0, 16)}`} className='break-words'>
+            {paragraph}
+          </p>
+        ))}
+      </div>
+
+      {refusedRemote || view.online_order_available === false ? (
+        <>
+          <RemoteOnlyNotice seller={view.seller} />
+          {alert}
+        </>
+      ) : (
+        <OrderForm
+          view={view}
+          submitting={submitting}
+          ordering={submitting && !confirmingDecline}
+          alert={alert}
+          onOrder={order}
+        />
+      )}
+
+      <DeclineControls
+        confirming={confirmingDecline}
+        submitting={submitting}
+        onConfirming={setConfirmingDecline}
+        onDecline={decline}
+      />
     </section>
   )
 }
@@ -482,7 +516,7 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
                 <>
                   <DecisionForm
                     token={token}
-                    paragraphs={state.view.legal.paragraphs}
+                    view={state.view}
                     onDecided={(result) => setState({ kind: 'decided', result })}
                     onTerminalError={(message) => setState({ kind: 'error', message })}
                   />
@@ -495,7 +529,11 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
         {state.kind === 'decided' && (
           <Card>
             <CardHeader>
-              <CardTitle className='text-xl'>{t('publicEstimateApproval.thankYou')}</CardTitle>
+              <CardTitle className='text-xl'>
+                {state.result.decision === 'APPROVED'
+                  ? t('publicEstimateApproval.thankYouOrdered')
+                  : t('publicEstimateApproval.thankYou')}
+              </CardTitle>
             </CardHeader>
             <CardContent className='space-y-1 text-sm' role='status'>
               <p className='font-medium'>{state.result.decision === 'APPROVED' ? t('publicEstimateApproval.approved') : t('publicEstimateApproval.declined')}</p>

@@ -24,6 +24,8 @@ import {
 } from './workshop-estimate-overrun.helpers.js';
 import type { WorkshopEstimateOverrunService } from './workshop-estimate-overrun.service.js';
 import { findOrderInScope } from './workshop-estimate-order-access.js';
+import { needsIntakeQuestion } from './workshop-estimate-online-order.js';
+import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import {
   WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT,
@@ -167,6 +169,10 @@ export async function readWorkshopEstimate(
     overrun,
     deviation,
     sendEnabled: isCustomerEstimateSendEnabled(),
+    intakeQuestionRequired: needsIntakeQuestion(
+      resolveEstimateRecipient(order)?.type,
+      order,
+    ),
     thresholdPct,
     liveTotalGross,
     customerSendBlockers,

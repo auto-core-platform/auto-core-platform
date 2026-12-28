@@ -68,13 +68,13 @@ describe('isRecordableNote', () => {
 describe('describeApproval', () => {
   it('says a customer link decision is electronically confirmed, never digitally signed', () => {
     const text = describeApproval(approval({ channel: 'LINK' }))
-    expect(text).toBe('Elektronisch bestätigt über den Kundenlink')
+    expect(text).toBe('Elektronisch beauftragt über den Kundenlink')
     expect(text).not.toMatch(/signiert/i)
   })
 
   it('names the advisor and the channel for an advisor-recorded decision', () => {
-    expect(describeApproval(approval({ channel: 'PHONE' }))).toBe('Vom Berater erfasst: Freigabe telefonisch')
-    expect(describeApproval(approval({ channel: 'EMAIL' }))).toBe('Vom Berater erfasst: Freigabe per E-Mail')
+    expect(describeApproval(approval({ channel: 'PHONE' }))).toBe('Vom Berater erfasst: Auftrag telefonisch')
+    expect(describeApproval(approval({ channel: 'EMAIL' }))).toBe('Vom Berater erfasst: Auftrag per E-Mail')
     expect(describeApproval(approval({ channel: 'IN_PERSON', decision: 'DECLINED' }))).toBe(
       'Vom Berater erfasst: Ablehnung persönlich',
     )
@@ -84,7 +84,7 @@ describe('describeApproval', () => {
 describe('estimateBadgeLabel', () => {
   it('shows the customer side of a sent estimate and its final state', () => {
     expect(estimateBadgeLabel('SENT')).toBe('Kunde ausstehend')
-    expect(estimateBadgeLabel('APPROVED')).toBe('Freigegeben')
+    expect(estimateBadgeLabel('APPROVED')).toBe('Beauftragt')
     expect(estimateBadgeLabel('SUPERSEDED')).toBe('Ersetzt')
   })
 })

@@ -124,11 +124,11 @@ describe('customer email templates (AUT-356 phase 3)', () => {
     });
 
     expect(draft.subject).toBe(
-      'Bestätigung Ihrer Freigabe: Kostenvoranschlag KV-2026-0001',
+      'Bestätigung Ihrer Beauftragung: Kostenvoranschlag KV-2026-0001',
     );
     // In UTC this is still 13 October; in Vienna it is already 14 October.
     expect(draft.text).toContain(
-      'Freigabe des Kostenvoranschlags KV-2026-0001 am 14.10.2026.',
+      'Beauftragung zum Kostenvoranschlag KV-2026-0001 am 14.10.2026.',
     );
     expect(draft.text).toMatch(/\bIhre\b/);
     expect(draft.text).not.toMatch(INFORMAL_FORM);

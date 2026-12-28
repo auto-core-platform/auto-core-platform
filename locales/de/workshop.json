@@ -619,7 +619,7 @@
           "taskPauseFailed": "Aufgabe konnte nicht pausiert werden",
           "taskCompleted": "Aufgabe als erledigt markiert",
           "taskCompleteFailed": "Aufgabe konnte nicht abgeschlossen werden",
-          "estimateNotApproved": "Kostenvoranschlag noch nicht freigegeben – Serviceberater informiert",
+          "estimateNotApproved": "Kostenvoranschlag noch nicht beauftragt – Serviceberater informiert",
           "taskSwitched": "Zu Aufgabe gewechselt — Stempelung erfasst",
           "taskSwitchFailed": "Wechsel zur Aufgabe fehlgeschlagen",
           "taskAlreadyInProgress": "An dieser Aufgabe wird bereits gearbeitet. Bitte aktualisieren.",
@@ -741,14 +741,14 @@
     "short": {
       "DRAFT": "Entwurf",
       "PENDING": "ausstehend",
-      "APPROVED": "freigegeben",
+      "APPROVED": "beauftragt",
       "DECLINED": "abgelehnt",
       "EXPIRED": "abgelaufen",
       "DEVIATES": "weicht ab"
     },
     "DRAFT": "KVA Entwurf",
     "PENDING": "KVA ausstehend",
-    "APPROVED": "KVA freigegeben",
+    "APPROVED": "KVA beauftragt",
     "DECLINED": "KVA abgelehnt",
     "EXPIRED": "KVA abgelaufen",
     "DEVIATES": "KVA weicht ab",
@@ -1680,7 +1680,7 @@
       "noTime": "Keine Arbeitszeit gestempelt (Ist 0,00 h).",
       "openHeading": "Offene Punkte",
       "openLoaner": "Ersatzwagen noch nicht zurückgegeben.",
-      "openEstimate": "KVA {{number}} nicht freigegeben.",
+      "openEstimate": "KVA {{number}} nicht beauftragt.",
       "notifyHintLabel": "Hinweis zur Kundenbenachrichtigung",
       "notifyLabel": "Kunde benachrichtigen",
       "notify": "Der Kunde bekommt nur dann eine E-Mail, wenn Sie das hier ausdrücklich ankreuzen und seine Adresse bestätigt ist.",
@@ -1809,7 +1809,12 @@
       "infoText": "Die Erklärung geht als zweite, eigene Anfrage direkt nach dem KVA ans selbe Tablet. Der Datenschutzhinweis informiert, er ist keine Einwilligung.",
       "sent": "DSGVO ans Tablet gesendet",
       "failed": "DSGVO konnte nicht mitgesendet werden."
-    }
+    },
+    "visitQuestion": "War der Kunde für diesen Auftrag im Betrieb?",
+    "visitYes": "Ja",
+    "visitNo": "Nein",
+    "visitNoHint": "Bei Nein kein Online-Auftrag.",
+    "visitRequired": "Frage zum Besuch beantworten."
   },
   "kpi": {
     "title": "Werkstatt diesen Monat",
@@ -2341,13 +2346,13 @@
     "badge": {
       "DRAFT": "Entwurf",
       "SENT": "Kunde ausstehend",
-      "APPROVED": "Freigegeben",
+      "APPROVED": "Beauftragt",
       "DECLINED": "Abgelehnt",
       "EXPIRED": "Abgelaufen",
       "SUPERSEDED": "Ersetzt"
     },
     "approval": {
-      "linkApproved": "Elektronisch bestätigt über den Kundenlink",
+      "linkApproved": "Elektronisch beauftragt über den Kundenlink",
       "linkDeclined": "Über den Kundenlink abgelehnt",
       "channelPhrase": {
         "PHONE": "telefonisch",
@@ -2355,10 +2360,10 @@
         "EMAIL": "per E-Mail"
       },
       "advisorRecorded": {
-        "approved": "Vom Berater erfasst: Freigabe{{via}}",
+        "approved": "Vom Berater erfasst: Auftrag{{via}}",
         "declined": "Vom Berater erfasst: Ablehnung{{via}}"
       },
-      "autosign": "Freigegeben – elektronisch unterschrieben (autosign), {{at}}"
+      "autosign": "Beauftragt – elektronisch unterschrieben (autosign), {{at}}"
     },
     "errors": {
       "record": {
@@ -2470,7 +2475,7 @@
       "linkDeclined": "Der Kunde hat {{accusative}} über den Link abgelehnt",
       "advisorApproved": "Die Freigabe {{genitive}} wurde vom Berater erfasst{{channel}}",
       "advisorDeclined": "Die Ablehnung {{genitive}} wurde vom Berater erfasst{{channel}}",
-      "counterApproved": "Der Kunde {{name}} hat {{accusative}} am Gerät freigegeben",
+      "counterApproved": "Der Kunde {{name}} hat {{accusative}} am Gerät beauftragt",
       "counterDeclined": "Der Kunde {{name}} hat {{accusative}} am Gerät abgelehnt"
     },
     "overrunDetected": "Mehrbedarf gegenüber {{dative}} festgestellt",
@@ -3161,7 +3166,7 @@
     "status": {
       "DRAFT": "Entwurf",
       "SENT": "Gesendet",
-      "APPROVED": "Freigegeben",
+      "APPROVED": "Beauftragt",
       "DECLINED": "Abgelehnt",
       "EXPIRED": "Abgelaufen",
       "SUPERSEDED": "Ersetzt"
@@ -3208,10 +3213,10 @@
   },
   "costFrame": {
     "title": "Kostenrahmen (brutto)",
-    "approved": "Freigegeben (KVA)",
+    "approved": "Beauftragt (KVA)",
     "current": "Aktuell",
     "difference": "Differenz",
-    "noApproval": "Noch kein KVA freigegeben"
+    "noApproval": "Noch kein KVA beauftragt"
   },
   "orderProgress": {
     "label": "Auftragsfortschritt"
@@ -3812,13 +3817,14 @@
     "loadFailed": "Der Kostenvoranschlag konnte nicht geladen werden. Bitte versuchen Sie es später erneut.",
     "errors": {
       "404": "Dieser Link ist nicht gültig.",
-      "409": "Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.",
+      "409": "Dieser Kostenvoranschlag kann nicht mehr beauftragt oder abgelehnt werden.",
       "410": "Dieser Link ist abgelaufen oder wurde bereits verwendet.",
       "429": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.",
         "ESTIMATE_ORDER_CLOSED": "Dieser Kostenvoranschlag ist nicht mehr gültig. Bitte wenden Sie sich an die Werkstatt.",
-        "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail."
+        "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail.",
+        "ESTIMATE_ORDER_REMOTE_ONLY": "Online kann dieser Auftrag nicht erteilt werden."
       }
     },
     "workshop": "Werkstatt",
@@ -3840,26 +3846,32 @@
     "missing": "Noch nötig: {{items}}",
     "missingLegal": "Hinweise bestätigen",
     "missingB2c": "Erklärung bestätigen",
-    "missingName": "Namen eintragen",
-    "fullName": "Vollständiger Name",
-    "approve": "Kostenvoranschlag annehmen",
-    "decline": "Ablehnen",
-    "declineConfirm": "Möchten Sie den Kostenvoranschlag wirklich ablehnen?",
-    "declineYes": "Ja, ablehnen",
+    "missingName": "Vor- und Nachname eintragen",
+    "approve": "Zahlungspflichtig beauftragen",
+    "decline": "Nicht beauftragen",
+    "declineConfirm": "Möchten Sie die Arbeiten wirklich nicht beauftragen?",
+    "declineYes": "Ja, nicht beauftragen",
     "back": "Zurück",
-    "validation422": "Bitte bestätigen Sie die Hinweise und geben Sie Ihren vollständigen Namen an.",
+    "validation422": "Bitte bestätigen Sie die Hinweise und geben Sie Vor- und Nachnamen an.",
     "submitFailed": "Ihre Entscheidung konnte nicht gespeichert werden. Bitte versuchen Sie es später erneut.",
     "loading": "Kostenvoranschlag wird geladen…",
     "estimateTitle": "Kostenvoranschlag {{number}}",
     "version": "Version {{version}}",
     "thankYou": "Vielen Dank. Ihre Entscheidung wurde gespeichert.",
-    "approved": "Angenommen",
-    "declined": "Abgelehnt",
+    "approved": "Beauftragt",
+    "declined": "Nicht beauftragt",
     "approvedAt": "Elektronisch bestätigt am {{date}} Uhr",
     "decidedAt": "Entschieden am {{date}} Uhr",
     "uid": "UID {{vatId}}",
-    "decidedApproved": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr angenommen.",
-    "decidedDeclined": "Sie haben diesen Kostenvoranschlag am {{date}} Uhr abgelehnt."
+    "decidedApproved": "Sie haben die Arbeiten am {{date}} Uhr beauftragt.",
+    "decidedDeclined": "Sie haben die Arbeiten am {{date}} Uhr nicht beauftragt.",
+    "firstName": "Vorname",
+    "lastName": "Nachname",
+    "orderStatement": "Sie beauftragen damit {{business}}, die oben aufgeführten Arbeiten am Fahrzeug {{plate}} durchzuführen.",
+    "orderStatementNoPlate": "Sie beauftragen damit {{business}}, die oben aufgeführten Arbeiten am Fahrzeug {{vehicle}} durchzuführen.",
+    "orderPrice": "Voraussichtlicher Gesamtpreis: {{amount}} inkl. USt. Der Kostenvoranschlag ist unverbindlich, siehe Hinweise.",
+    "remoteOnly": "Möchten Sie das machen lassen? Dann rufen Sie uns an oder bringen Sie das Fahrzeug: {{contact}}. Den Auftrag schließen wir bei der Übergabe ab.",
+    "thankYouOrdered": "Danke, Ihr Auftrag ist bei uns."
   },
   "estimateList": {
     "title": "Kostenvoranschläge",
@@ -4309,7 +4321,7 @@
     "requestBy": "Anfrage von {{name}}, nicht Halter"
   },
   "estimateGate": {
-    "title": "KVA {{number}} nicht freigegeben",
+    "title": "KVA {{number}} nicht beauftragt",
     "recordApproval": "Freigabe erfassen",
     "proceedWithoutApproval": "Ohne Freigabe fortfahren",
     "confirmProceed": "Fortfahren",
@@ -4667,7 +4679,7 @@
       "AUTOSIGN_CONNECTION_PAUSED": "Die autosign-Verbindung ist pausiert.",
       "ESTIMATE_VERSION_NOT_DECIDABLE": "Diese Version ist nicht mehr offen."
     },
-    "infoText": "Die Unterschrift des Kunden gilt als Freigabe dieser Version."
+    "infoText": "Die Unterschrift des Kunden gilt als Auftrag für diese Version."
   },
   "moveAppointment": {
     "title": "Termin verschieben",

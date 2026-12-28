@@ -151,7 +151,9 @@ function build() {
       .fn()
       .mockResolvedValue('https://storage.example.test/signed/fl.jpg'),
   };
-  const estimateRealtime = { emitVersion: jest.fn().mockResolvedValue(undefined) };
+  const estimateRealtime = {
+    emitVersion: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new PublicEstimateApprovalService(
     lookup as never,
     tenantContext as never,
@@ -850,7 +852,9 @@ describe('PublicEstimateApprovalService on a closed order (AUT-3873)', () => {
         closedVersion('SENT', orderStatus),
       );
 
-      const error = await failureOf(service.decide(TOKEN, approval(), REQUEST, NOW));
+      const error = await failureOf(
+        service.decide(TOKEN, approval(), REQUEST, NOW),
+      );
 
       expect(error).toBeInstanceOf(GoneException);
       expect((error as GoneException).getResponse()).toMatchObject({
@@ -862,9 +866,13 @@ describe('PublicEstimateApprovalService on a closed order (AUT-3873)', () => {
 
   it('refuses when the order closes between the link check and the transaction', async () => {
     const { service, tx } = build();
-    tx.workshopOrder.findFirstOrThrow.mockResolvedValue({ status: 'CANCELLED' });
+    tx.workshopOrder.findFirstOrThrow.mockResolvedValue({
+      status: 'CANCELLED',
+    });
 
-    const error = await failureOf(service.decide(TOKEN, approval(), REQUEST, NOW));
+    const error = await failureOf(
+      service.decide(TOKEN, approval(), REQUEST, NOW),
+    );
 
     expect((error as GoneException).getResponse()).toMatchObject({
       code: 'ESTIMATE_ORDER_CLOSED',
@@ -872,4 +880,91 @@ describe('PublicEstimateApprovalService on a closed order (AUT-3873)', () => {
     expect(tx.workshopEstimateApprovalToken.updateMany).not.toHaveBeenCalled();
     expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
   });
+});
+
+describe('PublicEstimateApprovalService online order (AUT-3885)', () => {
+  const orderFacts = (overrides: Record<string, unknown> = {}) => ({
+    status: 'INTAKE',
+    vehicle_handed_over_at: null,
+    intake_channel: 'REMOTE_ONLY',
+    check_in: null,
+    ...overrides,
+  });
+
+  function withOrder(facts: ReturnType<typeof orderFacts>) {
+    const built = build();
+    const row = versionRow();
+    built.prisma.workshopEstimateVersion.findFirst.mockResolvedValue({
+      ...row,
+      estimate: { ...row.estimate, workshop_order: facts },
+    });
+    built.tx.workshopOrder.findFirstOrThrow.mockResolvedValue(facts);
+    return built;
+  }
+
+  it('WHEN a private customer was never in the shop THEN read offers no online order', async () => {
+    const { service } = withOrder(orderFacts());
+
+    const view = await service.read(TOKEN, NOW);
+
+    expect(view.online_order_available).toBe(false);
+  });
+
+  it('WHEN a private customer was never in the shop THEN the API refuses the order with its own code', async () => {
+    const { service, tx } = withOrder(orderFacts());
+
+    const error = await failureOf(
+      service.decide(TOKEN, approval(), REQUEST, NOW),
+    );
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      code: 'ESTIMATE_ORDER_REMOTE_ONLY',
+    });
+    expect(tx.workshopEstimateApprovalToken.updateMany).not.toHaveBeenCalled();
+    expect(tx.workshopEstimateApproval.create).not.toHaveBeenCalled();
+  });
+
+  it('WHEN a private customer was never in the shop THEN declining still works', async () => {
+    const { service } = withOrder(orderFacts());
+
+    await expect(
+      service.decide(
+        TOKEN,
+        approval({ decision: PublicEstimateDecision.DECLINE }),
+        REQUEST,
+        NOW,
+      ),
+    ).resolves.toMatchObject({ decision: 'DECLINED' });
+  });
+
+  it('WHEN the car is checked in after the send THEN the same link orders', async () => {
+    const { service } = withOrder(
+      orderFacts({ check_in: { status: 'COMPLETED' } }),
+    );
+
+    expect((await service.read(TOKEN, NOW)).online_order_available).toBe(true);
+    await expect(
+      service.decide(TOKEN, approval(), REQUEST, NOW),
+    ).resolves.toMatchObject({ decision: 'APPROVED' });
+  });
+
+  it.each(['xx', 'Mustermann', 'Max M'])(
+    'WHEN the typed name is %p THEN the order is refused as incomplete',
+    async (name) => {
+      const { service, tx } = build();
+
+      const error = await failureOf(
+        service.decide(
+          TOKEN,
+          approval({ typed_full_name: name }),
+          REQUEST,
+          NOW,
+        ),
+      );
+
+      expect(error).toBeInstanceOf(UnprocessableEntityException);
+      expect(tx.workshopEstimateApproval.create).not.toHaveBeenCalled();
+    },
+  );
 });

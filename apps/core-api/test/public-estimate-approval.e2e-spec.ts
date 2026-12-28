@@ -93,11 +93,11 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     return orderId;
   }
 
-  async function sendWithEmail(versionId: string) {
+  async function sendWithEmail(versionId: string, intakeChannel?: string) {
     await api()
       .post(`/api/workshop/estimates/${versionId}/send`)
       .set(adminAuth())
-      .send({ notifyCustomerByEmail: true })
+      .send({ notifyCustomerByEmail: true, ...(intakeChannel && { intakeChannel }) })
       .expect(200);
     const row = await prisma.notificationOutbox.findFirstOrThrow({
       where: { source_entity_id: versionId },
@@ -825,5 +825,34 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
         version: 'APPROVED',
       });
     });
+  });
+
+  it('keeps online ordering off for a private customer who was never in the shop, until work starts (AUT-3885)', async () => {
+    const orderId = await createOrderWithLabor(2, 80);
+    const created = await api()
+      .post(`/api/workshop/orders/${orderId}/estimates`)
+      .set(adminAuth())
+      .expect(201);
+    expect(created.body.intake_question_required).toBe(true);
+    const versionId = created.body.versions[0].id as string;
+    const rawToken = await sendWithEmail(versionId, 'REMOTE_ONLY');
+
+    const answered = await api()
+      .get(`/api/workshop/orders/${orderId}/estimates`)
+      .set(adminAuth())
+      .expect(200);
+    expect(answered.body.data[0].intake_question_required).toBe(false);
+    const read = await publicRead(rawToken).expect(200);
+    expect(read.body.online_order_available).toBe(false);
+    const refused = await publicDecide(rawToken, APPROVE).expect(409);
+    expect(refused.body.code).toBe('ESTIMATE_ORDER_REMOTE_ONLY');
+
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { status: 'IN_PROGRESS' },
+    });
+    const arrived = await publicRead(rawToken).expect(200);
+    expect(arrived.body.online_order_available).toBe(true);
+    await publicDecide(rawToken, APPROVE).expect(200);
   });
 });

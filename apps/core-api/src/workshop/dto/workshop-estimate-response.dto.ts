@@ -193,6 +193,12 @@ export class WorkshopEstimateResponseDto {
   })
   send_enabled!: boolean;
 
+  @ApiProperty({
+    description:
+      'The send dialog must ask whether the customer was in the shop: private recipient, car never in the shop, not answered yet (AUT-3885).',
+  })
+  intake_question_required!: boolean;
+
   @ApiProperty({ type: String })
   overrun_threshold_pct!: string;
 

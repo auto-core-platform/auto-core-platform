@@ -82,6 +82,7 @@ function makeEstimate(
     current_total_gross: null,
     deviation_pct: null,
     deviates: false,
+    intake_question_required: false,
     overrun_threshold_pct: '15.00',
     ...overrides,
   }

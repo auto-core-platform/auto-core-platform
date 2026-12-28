@@ -355,7 +355,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
 
   for (const { status, versionBadge, headerBadge } of [
     { status: 'SENT', versionBadge: 'Gesendet', headerBadge: 'Kunde ausstehend' },
-    { status: 'APPROVED', versionBadge: 'Freigegeben', headerBadge: 'Freigegeben' },
+    { status: 'APPROVED', versionBadge: 'Beauftragt', headerBadge: 'Beauftragt' },
   ] as const) {
     test(`AUT-2625 DE 1280px: a ${status} estimate shows its status once and never Noch nicht gesendet`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 900 })

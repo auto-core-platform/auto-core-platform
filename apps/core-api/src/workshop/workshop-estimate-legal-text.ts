@@ -11,10 +11,10 @@ import { createHash } from 'node:crypto';
  * CUSTOMER_ESTIMATE_SEND_ENABLED until the lawyer approves; the next approved
  * wording must ship as a new version id.
  */
-export const WORKSHOP_ESTIMATE_LEGAL_TEXT_VERSION = 'kv-legal-de-v1';
+export const WORKSHOP_ESTIMATE_LEGAL_TEXT_VERSION = 'kv-legal-de-v2';
 
 export const WORKSHOP_ESTIMATE_NON_BINDING_DECLARATION_DE =
-  'Dieser Kostenvoranschlag ist unverbindlich. Er beruht auf der Einschätzung der Arbeiten und Teile zum Zeitpunkt der Erstellung und verpflichtet Sie nicht zur Beauftragung.';
+  'Dieser Kostenvoranschlag ist unverbindlich. Er beruht auf der Einschätzung der Arbeiten und Teile zum Zeitpunkt der Erstellung. Sie müssen die Arbeiten nicht beauftragen; beauftragen Sie sie, ist der Auftrag zahlungspflichtig.';
 
 export const WORKSHOP_ESTIMATE_FREE_OF_CHARGE_DE =
   'Die Erstellung dieses Kostenvoranschlags ist für Sie kostenlos.';

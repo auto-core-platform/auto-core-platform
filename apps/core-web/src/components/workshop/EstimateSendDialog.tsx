@@ -27,6 +27,11 @@ import {
   EstimatePrivacyAlongsideHint,
   useEstimatePrivacyAlongside,
 } from '@/components/workshop/EstimatePrivacyAlongside'
+import {
+  EstimateIntakeQuestion,
+  useIntakeQuestion,
+  type IntakeChannel,
+} from '@/components/workshop/EstimateIntakeQuestion'
 import { getErrorBody } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { EstimateSendBlockedReason } from '@/components/workshop/EstimateSendBlockedReason'
@@ -66,11 +71,12 @@ function SendErrorAlert({
   missingFields,
   customerId,
 }: {
-  message: string
+  message: string | null
   missingFields: MissingCustomerField[]
   customerId?: string
 }) {
   const { t } = useTranslation('workshop')
+  if (!message) return null
   return (
     <Alert variant='destructive'>
       <AlertDescription>{message}</AlertDescription>
@@ -105,8 +111,15 @@ interface EstimateSendDialogProps {
   totalGross?: string | null
   /** The total is being read again. */
   totalRefreshing?: boolean
+  /** Ask once per order whether the private customer was in the shop (AUT-3885). */
+  intakeQuestionRequired?: boolean
   /** Sends the version. Rejects with the API error, which the dialog shows. */
-  onSend: (version: WorkshopEstimateVersionSummary, channel: EstimateSendChannel, signature?: SignatureInput) => Promise<void>
+  onSend: (
+    version: WorkshopEstimateVersionSummary,
+    channel: EstimateSendChannel,
+    signature?: SignatureInput,
+    intakeChannel?: IntakeChannel,
+  ) => Promise<void>
   onClose: () => void
 }
 
@@ -134,15 +147,18 @@ function SendRecipientSummary({ email }: { email: string }) {
 }
 
 function EmailConfirmation({
+  required,
   checked,
   disabled,
   onChange,
 }: {
+  required: boolean
   checked: boolean
   disabled: boolean
   onChange: (checked: boolean) => void
 }) {
   const { t } = useTranslation('workshop')
+  if (!required) return null
   return (
     <div className='flex items-start gap-2'>
       <Checkbox
@@ -162,8 +178,9 @@ function useEstimateSend({
   version,
   customer,
   needsConfirmation,
+  intakeChannel,
   onSend,
-}: Pick<BodyProps, 'version' | 'customer' | 'onSend'> & { needsConfirmation: boolean }) {
+}: Pick<BodyProps, 'version' | 'customer' | 'onSend'> & { needsConfirmation: boolean; intakeChannel?: IntakeChannel }) {
   const { t } = useTranslation('workshop')
   const updateCustomer = useUpdateCustomer()
   const [error, setError] = useState<string | null>(null)
@@ -178,7 +195,7 @@ function useEstimateSend({
       if (channel === 'EMAIL' && needsConfirmation && customer) {
         await updateCustomer.mutateAsync({ id: customer.id, data: { contact_email_ok: true } })
       }
-      await onSend(version, channel, signature)
+      await onSend(version, channel, signature, intakeChannel)
     } catch (sendError: unknown) {
       const missing = getMissingCustomerFields(sendError)
       setMissingFields(missing)
@@ -294,11 +311,12 @@ function useDialogSendGate({
   totalGross = null,
   totalRefreshing = false,
   busy,
+  unanswered,
   onClose,
-}: Pick<BodyProps, 'totalGross' | 'totalRefreshing' | 'onClose'> & { busy: boolean }) {
+}: Pick<BodyProps, 'totalGross' | 'totalRefreshing' | 'onClose'> & { busy: boolean; unanswered: string | null }) {
   const gate = useEstimateSendGate(totalRefreshing)
   // While a send runs, the buttons read "Wird gesendet…" and need no second reason.
-  const reason = busy ? null : gate.reason
+  const reason = busy ? null : (gate.reason ?? unanswered)
   const jumpRequested = useRef(false)
   const jump = () => {
     jumpRequested.current = true
@@ -325,6 +343,7 @@ function EstimateSendDialogBody({
   isSending,
   totalGross,
   totalRefreshing,
+  intakeQuestionRequired,
   onSend,
   onClose,
 }: BodyProps) {
@@ -334,10 +353,17 @@ function EstimateSendDialogBody({
   const { email, needsConfirmation } = recipient
   const autosign = useEstimateAutosignOptions(version.id, version.id !== PENDING_REVISION_ID)
   const alongside = useEstimatePrivacyAlongside(customer?.id, workshopOrderId, autosign.options?.legalEntityId, autosign.options !== null)
-  const { error, missingFields, working, handleSend } = useEstimateSend({ version, customer, needsConfirmation, onSend: alongside.after(onSend) })
+  const visit = useIntakeQuestion(intakeQuestionRequired)
+  const { error, missingFields, working, handleSend } = useEstimateSend({
+    version,
+    customer,
+    needsConfirmation,
+    intakeChannel: visit.answer,
+    onSend: alongside.after(onSend),
+  })
   const busy = working !== null || isSending
   const canEmail = !busy && canSendByEmail(recipient, emailConfirmed)
-  const gate = useDialogSendGate({ totalGross, totalRefreshing, busy, onClose })
+  const gate = useDialogSendGate({ totalGross, totalRefreshing, busy, unanswered: visit.unanswered, onClose })
 
   return (
     <DialogContent onCloseAutoFocus={gate.onCloseAutoFocus}>
@@ -349,10 +375,11 @@ function EstimateSendDialogBody({
       <div className='space-y-4 text-sm'>
         <SendAmount version={version.version} totalGross={gate.shownTotal} />
         <SendRecipientSummary email={email} />
-        {needsConfirmation && <EmailConfirmation checked={emailConfirmed} disabled={busy} onChange={setEmailConfirmed} />}
+        <EmailConfirmation required={needsConfirmation} checked={emailConfirmed} disabled={busy} onChange={setEmailConfirmed} />
+        <EstimateIntakeQuestion question={visit} disabled={busy} />
         <AutosignTabletChoice autosign={autosign} disabled={busy} />
         <EstimatePrivacyAlongsideHint alongside={alongside} disabled={busy} />
-        {error && <SendErrorAlert message={error} missingFields={missingFields} customerId={customer?.id} />}
+        <SendErrorAlert message={error} missingFields={missingFields} customerId={customer?.id} />
         <EstimateSendBlockedReason id={SEND_BLOCKED_REASON_ID} reason={gate.reason} onJump={gate.jump} />
       </div>
 

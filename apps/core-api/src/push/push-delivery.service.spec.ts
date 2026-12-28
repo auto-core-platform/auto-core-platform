@@ -528,7 +528,7 @@ describe('PushDeliveryService', () => {
 
     const { message, targets } = gateway.sent[0];
     expect(message).toEqual({
-      title: 'Estimate approved',
+      title: 'Estimate ordered',
       body: 'Order WO-2026-0007',
       eventType: 'CUSTOMER_ESTIMATE_DECIDED',
       orderId: 'order-1',
@@ -680,7 +680,7 @@ describe('PushDeliveryService', () => {
       await service.deliver(digest(), NOW, ENV_ON);
 
       expect(gateway.sent[0].message).toMatchObject({
-        title: 'Kostenvoranschlag freigegeben',
+        title: 'Kostenvoranschlag beauftragt',
         url: '/workshop/orders/order-1?pushTenant=tenant-1&pushSite=site-1',
       });
     });

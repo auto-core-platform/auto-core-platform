@@ -234,7 +234,7 @@ describe('describeCommunication for AUT-355 entries', () => {
           customer_name: 'Maria Muster',
         }),
       ),
-    ).toBe('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät freigegeben')
+    ).toBe('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät beauftragt')
     expect(
       describeCommunication(
         entry({

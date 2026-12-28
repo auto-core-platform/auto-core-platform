@@ -200,8 +200,8 @@ test.describe('Workshop order: Kostenvoranschlag by order status', () => {
     await dialog.getByLabel('Notiz (Pflicht)').fill('Telefonisch bestätigt, Termin nächste Woche.')
     await dialog.getByRole('button', { name: 'Bestätigung speichern' }).click()
 
-    await expect(page.getByTestId('estimate-derived-badge')).toContainText('Freigegeben')
-    await expect(page.getByTestId('estimate-approval-1')).toContainText('Vom Berater erfasst: Freigabe telefonisch')
+    await expect(page.getByTestId('estimate-derived-badge')).toContainText('Beauftragt')
+    await expect(page.getByTestId('estimate-approval-1')).toContainText('Vom Berater erfasst: Auftrag telefonisch')
     await page.getByTestId('estimate-derived-badge').scrollIntoViewIfNeeded()
     await testInfo.attach('estimate-scheduled-decision-recorded-de-375', {
       body: await page.screenshot(),

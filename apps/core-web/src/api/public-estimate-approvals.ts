@@ -31,6 +31,7 @@ export interface PublicEstimateView {
     address_street: string | null
     address_zip: string | null
     address_city: string | null
+    phone: string | null
     country_iso: string
     vat_id: string | null
     tax_number: string | null
@@ -86,6 +87,8 @@ export interface PublicEstimateView {
   tyre_report: PublicTyreReportView | null
   /** Null while the estimate can still be decided; otherwise the recorded answer of this link. */
   decision: PublicEstimateDecisionResult | null
+  /** False for a private customer who was never in the shop: no online order (AUT-3885). */
+  online_order_available: boolean
 }
 
 type TyreWheelDto = components['schemas']['TyreWheelResponseDto']

@@ -60,7 +60,7 @@ export function useEstimatePrivacyAlongside(
   }
   /** Wraps the dialog's send: after a tablet send of the KVA folder the declaration follows. */
   const after =
-    <Args extends [unknown, string, { channel?: string; clientId?: string }?]>(send: (...args: Args) => Promise<void>) =>
+    <Args extends [unknown, string, { channel?: string; clientId?: string }?, unknown?]>(send: (...args: Args) => Promise<void>) =>
     async (...args: Args) => {
       await send(...args)
       const [, channel, signature] = args

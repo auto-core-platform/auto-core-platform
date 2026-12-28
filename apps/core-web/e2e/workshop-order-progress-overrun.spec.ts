@@ -306,7 +306,7 @@ test.describe('AUT-2719: order progress and overrun hint', () => {
       await mockOrder(page, [estimate([version(1, 'SENT')])], 'IN_PROGRESS')
       await openOrder(page)
       const none = page.getByTestId('cost-frame-none')
-      await expect(none).toHaveText('Noch kein KVA freigegeben')
+      await expect(none).toHaveText('Noch kein KVA beauftragt')
       await expect(page.getByTestId('cost-frame')).toHaveCount(0)
       await expectUncovered(none)
       await testInfo.attach(`aut2719-cost-frame-no-approval-de-${viewport.name}`, { body: await none.screenshot(), contentType: 'image/png' })

@@ -7415,6 +7415,11 @@ enum WorkshopAbortCharge {
   TIME
 }
 
+enum WorkshopIntakeChannel {
+  IN_PERSON
+  REMOTE_ONLY
+}
+
 enum WorkshopOrderStatus {
   SCHEDULED
   INTAKE
@@ -7917,6 +7922,8 @@ model WorkshopOrder {
   billing_round Int                 @default(0)
   /// AUT-4590: when billing recall work to the customer was confirmed; asked once per order.
   recall_billing_confirmed_at DateTime?
+  /// AUT-3885: asked once at send ("was the customer in the shop?"); REMOTE_ONLY blocks online ordering.
+  intake_channel              WorkshopIntakeChannel?
 
   customer_id               String?
   customer                  Customer?               @relation("WorkshopOrderCustomer", fields: [customer_id], references: [id])

@@ -619,7 +619,7 @@
           "taskPauseFailed": "Failed to pause task",
           "taskCompleted": "Task marked as complete",
           "taskCompleteFailed": "Failed to complete task",
-          "estimateNotApproved": "Estimate not approved yet – service advisor informed",
+          "estimateNotApproved": "Estimate not ordered yet – service advisor informed",
           "taskSwitched": "Switched to task — punch-in recorded",
           "taskSwitchFailed": "Failed to switch task",
           "taskAlreadyInProgress": "This task is already being worked on. Please refresh.",
@@ -741,14 +741,14 @@
     "short": {
       "DRAFT": "Draft",
       "PENDING": "Pending",
-      "APPROVED": "Approved",
+      "APPROVED": "Ordered",
       "DECLINED": "Declined",
       "EXPIRED": "Expired",
       "DEVIATES": "Deviates"
     },
     "DRAFT": "Estimate draft",
     "PENDING": "Estimate pending",
-    "APPROVED": "Estimate approved",
+    "APPROVED": "Estimate ordered",
     "DECLINED": "Estimate declined",
     "EXPIRED": "Estimate expired",
     "DEVIATES": "Estimate deviates",
@@ -1680,7 +1680,7 @@
       "noTime": "No labor time clocked (actual 0.00 h).",
       "openHeading": "Open items",
       "openLoaner": "Loaner car not returned yet.",
-      "openEstimate": "Estimate {{number}} not approved.",
+      "openEstimate": "Estimate {{number}} not ordered.",
       "notifyHintLabel": "Customer notification hint",
       "notifyLabel": "Notify customer",
       "notify": "The customer only gets an email if you tick this and the address is confirmed.",
@@ -1809,7 +1809,12 @@
       "infoText": "The notice goes to the same tablet as a second, separate request right after the estimate. The privacy notice informs; it is not a consent.",
       "sent": "Privacy notice sent to the tablet",
       "failed": "The privacy notice could not be sent along."
-    }
+    },
+    "visitQuestion": "Has the customer been in the shop for this job?",
+    "visitYes": "Yes",
+    "visitNo": "No",
+    "visitNoHint": "With No there is no online order.",
+    "visitRequired": "Answer the visit question."
   },
   "kpi": {
     "title": "Workshop this month",
@@ -2341,13 +2346,13 @@
     "badge": {
       "DRAFT": "Draft",
       "SENT": "Awaiting customer",
-      "APPROVED": "Approved",
+      "APPROVED": "Ordered",
       "DECLINED": "Declined",
       "EXPIRED": "Expired",
       "SUPERSEDED": "Superseded"
     },
     "approval": {
-      "linkApproved": "Electronically confirmed via customer link",
+      "linkApproved": "Electronically ordered via customer link",
       "linkDeclined": "Declined via customer link",
       "channelPhrase": {
         "PHONE": "by phone",
@@ -2355,10 +2360,10 @@
         "EMAIL": "by email"
       },
       "advisorRecorded": {
-        "approved": "Recorded by advisor: approval{{via}}",
+        "approved": "Recorded by advisor: order{{via}}",
         "declined": "Recorded by advisor: decline{{via}}"
       },
-      "autosign": "Approved – signed electronically (autosign), {{at}}"
+      "autosign": "Ordered – signed electronically (autosign), {{at}}"
     },
     "errors": {
       "record": {
@@ -2470,7 +2475,7 @@
       "linkDeclined": "Customer declined {{accusative}} via link",
       "advisorApproved": "Approval of {{genitive}} recorded by advisor{{channel}}",
       "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}",
-      "counterApproved": "Customer {{name}} approved {{accusative}} on device",
+      "counterApproved": "Customer {{name}} ordered {{accusative}} on device",
       "counterDeclined": "Customer {{name}} declined {{accusative}} on device"
     },
     "overrunDetected": "Overrun vs {{dative}} detected",
@@ -3161,7 +3166,7 @@
     "status": {
       "DRAFT": "Draft",
       "SENT": "Sent",
-      "APPROVED": "Approved",
+      "APPROVED": "Ordered",
       "DECLINED": "Declined",
       "EXPIRED": "Expired",
       "SUPERSEDED": "Superseded"
@@ -3208,10 +3213,10 @@
   },
   "costFrame": {
     "title": "Cost frame (gross)",
-    "approved": "Approved (estimate)",
+    "approved": "Ordered (estimate)",
     "current": "Current",
     "difference": "Difference",
-    "noApproval": "No estimate approved yet"
+    "noApproval": "No estimate ordered yet"
   },
   "orderProgress": {
     "label": "Order progress"
@@ -3812,13 +3817,14 @@
     "loadFailed": "The estimate could not be loaded. Please try again later.",
     "errors": {
       "404": "This link is not valid.",
-      "409": "This estimate can no longer be approved or declined.",
+      "409": "This estimate can no longer be ordered or declined.",
       "410": "This link has expired or was already used.",
       "429": "Too many requests. Please try again later.",
       "codes": {
         "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired. Please contact the workshop.",
         "ESTIMATE_ORDER_CLOSED": "This estimate is no longer valid. Please contact the workshop.",
-        "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email."
+        "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email.",
+        "ESTIMATE_ORDER_REMOTE_ONLY": "This work cannot be ordered online."
       }
     },
     "workshop": "Workshop",
@@ -3840,26 +3846,32 @@
     "missing": "Still needed: {{items}}",
     "missingLegal": "confirm notices",
     "missingB2c": "confirm declaration",
-    "missingName": "enter name",
-    "fullName": "Full name",
-    "approve": "Accept estimate",
-    "decline": "Decline",
-    "declineConfirm": "Do you really want to decline this estimate?",
-    "declineYes": "Yes, decline",
+    "missingName": "enter first and last name",
+    "approve": "Order with obligation to pay",
+    "decline": "Do not order",
+    "declineConfirm": "Do you really not want to order this work?",
+    "declineYes": "Yes, do not order",
     "back": "Back",
-    "validation422": "Please confirm the notices and enter your full name.",
+    "validation422": "Please confirm the notices and enter your first and last name.",
     "submitFailed": "Your decision could not be saved. Please try again later.",
     "loading": "Loading estimate…",
     "estimateTitle": "Estimate {{number}}",
     "version": "Version {{version}}",
     "thankYou": "Thank you. Your decision has been saved.",
-    "approved": "Approved",
-    "declined": "Declined",
+    "approved": "Ordered",
+    "declined": "Not ordered",
     "approvedAt": "Electronically confirmed on {{date}}",
     "decidedAt": "Decided on {{date}}",
     "uid": "VAT ID {{vatId}}",
-    "decidedApproved": "You approved this estimate on {{date}}.",
-    "decidedDeclined": "You declined this estimate on {{date}}."
+    "decidedApproved": "You ordered the work on {{date}}.",
+    "decidedDeclined": "You did not order the work on {{date}}.",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "orderStatement": "You are ordering {{business}} to carry out the work listed above on vehicle {{plate}}.",
+    "orderStatementNoPlate": "You are ordering {{business}} to carry out the work listed above on vehicle {{vehicle}}.",
+    "orderPrice": "Estimated total price: {{amount}} incl. VAT. The estimate is non-binding, see the notices.",
+    "remoteOnly": "Would you like to have this done? Then call us or bring the vehicle in: {{contact}}. We will conclude the order at handover.",
+    "thankYouOrdered": "Thank you, we have your order."
   },
   "estimateList": {
     "title": "Estimates",
@@ -4309,7 +4321,7 @@
     "requestBy": "Request from {{name}}, not the holder"
   },
   "estimateGate": {
-    "title": "Estimate {{number}} not approved",
+    "title": "Estimate {{number}} not ordered",
     "recordApproval": "Record approval",
     "proceedWithoutApproval": "Continue without approval",
     "confirmProceed": "Continue",
@@ -4667,7 +4679,7 @@
       "AUTOSIGN_CONNECTION_PAUSED": "The autosign connection is paused.",
       "ESTIMATE_VERSION_NOT_DECIDABLE": "This version is no longer open."
     },
-    "infoText": "The customer signature counts as approval of this version."
+    "infoText": "The customer signature counts as the order for this version."
   },
   "moveAppointment": {
     "title": "Move appointment",

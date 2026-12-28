@@ -32,7 +32,7 @@ describe('EstimateCostFrame (AUT-2719)', () => {
 
   it('says no estimate is approved yet and shows no numbers', () => {
     render(<EstimateCostFrame estimate={estimate({}, null)} />)
-    expect(screen.getByTestId('cost-frame-none')).toHaveTextContent('Noch kein KVA freigegeben')
+    expect(screen.getByTestId('cost-frame-none')).toHaveTextContent('Noch kein KVA beauftragt')
     expect(screen.queryByTestId('cost-frame')).not.toBeInTheDocument()
   })
 

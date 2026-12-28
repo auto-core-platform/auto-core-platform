@@ -124,7 +124,7 @@ describe('FinishOrderDialog (AUT-2026)', () => {
     fetchEstimate.mockResolvedValue({ estimate_number: 'KV-2026-0004', versions: [{ status: 'DRAFT' }] })
     renderDialog(BLOCKED)
     const items = await screen.findByTestId('finish-order-open-items')
-    expect(await within(items).findByText('KVA KV-2026-0004 nicht freigegeben.')).toBeInTheDocument()
+    expect(await within(items).findByText('KVA KV-2026-0004 nicht beauftragt.')).toBeInTheDocument()
     expect(within(items).queryByText(/Teil noch nicht entnommen/)).not.toBeInTheDocument()
   })
 

@@ -249,6 +249,7 @@ export function useSendWorkshopEstimateVersion() {
       notifyCustomerByEmail,
       signature,
       expectedTotalGross,
+      intakeChannel,
     }: {
       orderId: string
       versionId: string
@@ -257,11 +258,14 @@ export function useSendWorkshopEstimateVersion() {
       signature?: SendWorkshopEstimateVersionBody['signature']
       /** The gross total the advisor saw; the server refuses another one. */
       expectedTotalGross?: string
+      /** The answer whether the customer was in the shop (AUT-3885). */
+      intakeChannel?: SendWorkshopEstimateVersionBody['intakeChannel']
     }) => {
-      // Without any of the three the request has no body: the advisor records the send and nothing is emailed.
+      // Without any of these the request has no body: the advisor records the send and nothing is emailed.
       const fields: SendWorkshopEstimateVersionBody = {
         ...(signature ? { signature } : notifyCustomerByEmail ? { notifyCustomerByEmail: true } : {}),
         ...(expectedTotalGross ? { expectedTotalGross } : {}),
+        ...(intakeChannel ? { intakeChannel } : {}),
       }
       const body = Object.keys(fields).length > 0 ? fields : null
       const response = await fetchWithAuth(
