@@ -122,6 +122,7 @@ function describeApprovalEntry(
   }
   return approved
     ? t('communicationTimeline.approval.advisorApproved', {
+        dative: wording.dative,
         genitive: wording.genitive,
         channel,
       })

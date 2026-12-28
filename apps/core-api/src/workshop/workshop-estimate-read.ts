@@ -32,7 +32,10 @@ import {
 } from './workshop-estimate-sent-change.js';
 import type { WorkshopEstimateOverrunService } from './workshop-estimate-overrun.service.js';
 import { findOrderInScope } from './workshop-estimate-order-access.js';
-import { needsIntakeQuestion } from './workshop-estimate-online-order.js';
+import {
+  isOnlineOrderAllowed,
+  needsIntakeQuestion,
+} from './workshop-estimate-online-order.js';
 import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import {
@@ -191,6 +194,10 @@ export async function readWorkshopEstimate(
     sendEnabled: isCustomerEstimateSendEnabled(),
     intakeQuestionRequired: needsIntakeQuestion(
       resolveEstimateRecipient(order)?.type,
+      order,
+    ),
+    remoteLinkBlocked: !isOnlineOrderAllowed(
+      resolveEstimateRecipient(order)?.type ?? '',
       order,
     ),
     thresholdPct,

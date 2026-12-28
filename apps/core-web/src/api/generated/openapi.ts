@@ -28196,6 +28196,8 @@ export interface components {
             send_enabled: boolean;
             /** @description The send dialog must ask whether the customer was in the shop: private recipient, car never in the shop, not answered yet (AUT-3885). */
             intake_question_required: boolean;
+            /** @description AUT-3885: a private customer who was never in the shop, so no signing link may be created. */
+            remote_link_blocked: boolean;
             overrun_threshold_pct: string;
             /** @description Gross total of the order lines as they are now, i.e. what sending the draft or a new version would freeze (AUT-3874). */
             live_total_gross: string;

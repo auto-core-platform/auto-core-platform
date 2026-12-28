@@ -1813,6 +1813,7 @@
     },
     "genericError": "Kostenvoranschlag konnte nicht gesendet werden.",
     "errors": {
+      "ESTIMATE_ORDER_REMOTE_ONLY": "Kein Link: Der Kunde war nicht im Betrieb.",
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Die E-Mail-Adresse des Kunden ist noch nicht für die Auftragskommunikation bestätigt.",
       "ESTIMATE_CUSTOMER_EMAIL_MISSING": "Für den E-Mail-Versand fehlt die E-Mail-Adresse des Kunden.",
       "ESTIMATE_CUSTOMER_EMAIL_INVALID": "Die E-Mail-Adresse des Kunden ist ungültig.",
@@ -2538,9 +2539,9 @@
       "by": "{{nominative}} wurde ohne E-Mail übergeben (von {{actor}})"
     },
     "approval": {
-      "linkApproved": "Der Kunde hat {{accusative}} über den Link freigegeben",
+      "linkApproved": "Der Kunde hat {{accusative}} über den Link beauftragt",
       "linkDeclined": "Der Kunde hat {{accusative}} über den Link abgelehnt",
-      "advisorApproved": "Die Freigabe {{genitive}} wurde vom Berater erfasst{{channel}}",
+      "advisorApproved": "Der Auftrag zu {{dative}} wurde vom Berater erfasst{{channel}}",
       "advisorDeclined": "Die Ablehnung {{genitive}} wurde vom Berater erfasst{{channel}}",
       "counterApproved": "Der Kunde {{name}} hat {{accusative}} am Gerät beauftragt",
       "counterDeclined": "Der Kunde {{name}} hat {{accusative}} am Gerät abgelehnt"
@@ -4679,6 +4680,7 @@
       "pdfPending": "KVA-PDF wird noch erstellt",
       "noTablet": "Kein Tablet aktiv",
       "linksOff": "Externe Links in autosign nicht eingerichtet",
+      "remoteOnly": "Kunde war nicht im Betrieb.",
       "noEmail": "Kunde hat keine E-Mail-Adresse",
       "linkPreparing": "Link wird noch vorbereitet",
       "remindLimit": "Höchstens 3 Erinnerungen",
@@ -4747,6 +4749,7 @@
       "resent": "Neu gesendet"
     },
     "errors": {
+      "ESTIMATE_ORDER_REMOTE_ONLY": "Kein Link: Der Kunde war nicht im Betrieb.",
       "generic": "Aktion nicht möglich. Bitte erneut versuchen.",
       "SIGNATURE_REQUEST_OPEN": "Für diese Version läuft schon eine Anfrage.",
       "AUTOSIGN_NOT_CONFIGURED": "autosign ist für diese Firma nicht eingerichtet.",

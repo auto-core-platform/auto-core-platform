@@ -113,6 +113,8 @@ interface EstimateSendDialogProps {
   totalRefreshing?: boolean
   /** Ask once per order whether the private customer was in the shop (AUT-3885). */
   intakeQuestionRequired?: boolean
+  /** The stored answer already closes signing links for this order (AUT-3885). */
+  remoteLinkBlocked?: boolean
   /** Sends the version. Rejects with the API error, which the dialog shows. */
   onSend: (
     version: WorkshopEstimateVersionSummary,
@@ -253,9 +255,11 @@ function SendFooter({
   busy,
   canEmail,
   blockedReasonId,
+  remoteBlocked,
   onSend,
   onClose,
 }: {
+  remoteBlocked: boolean
   /** Set while nothing can be sent; the id of the line that says why. */
   blockedReasonId?: string
   autosign: ReturnType<typeof useEstimateAutosignOptions>
@@ -288,7 +292,12 @@ function SendFooter({
         describedBy={blockedReasonId}
         onSend={(channel) => void onSend(channel)}
       />
-      <AutosignSendButtons autosign={autosign} busy={busy || blockedReasonId !== undefined} onSend={(signature) => void onSend('AUTOSIGN', signature)} />
+      <AutosignSendButtons
+        autosign={autosign}
+        busy={busy || blockedReasonId !== undefined}
+        remoteBlocked={remoteBlocked}
+        onSend={(signature) => void onSend('AUTOSIGN', signature)}
+      />
     </DialogFooter>
   )
 }
@@ -344,6 +353,7 @@ function EstimateSendDialogBody({
   totalGross,
   totalRefreshing,
   intakeQuestionRequired,
+  remoteLinkBlocked,
   onSend,
   onClose,
 }: BodyProps) {
@@ -383,7 +393,16 @@ function EstimateSendDialogBody({
         <EstimateSendBlockedReason id={SEND_BLOCKED_REASON_ID} reason={gate.reason} onJump={gate.jump} />
       </div>
 
-      <SendFooter autosign={autosign} working={working} busy={busy} canEmail={canEmail} blockedReasonId={gate.reasonId} onSend={handleSend} onClose={onClose} />
+      <SendFooter
+        autosign={autosign}
+        working={working}
+        busy={busy}
+        canEmail={canEmail}
+        blockedReasonId={gate.reasonId}
+        remoteBlocked={remoteLinkBlocked || visit.answer === 'REMOTE_ONLY'}
+        onSend={handleSend}
+        onClose={onClose}
+      />
     </DialogContent>
   )
 }

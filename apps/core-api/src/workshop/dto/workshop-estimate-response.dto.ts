@@ -212,6 +212,12 @@ export class WorkshopEstimateResponseDto {
   })
   intake_question_required!: boolean;
 
+  @ApiProperty({
+    description:
+      'AUT-3885: a private customer who was never in the shop, so no signing link may be created.',
+  })
+  remote_link_blocked!: boolean;
+
   @ApiProperty({ type: String })
   overrun_threshold_pct!: string;
 

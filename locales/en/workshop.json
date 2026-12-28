@@ -1813,6 +1813,7 @@
     },
     "genericError": "Could not send estimate.",
     "errors": {
+      "ESTIMATE_ORDER_REMOTE_ONLY": "No link: the customer was not in the shop.",
       "ESTIMATE_CUSTOMER_EMAIL_NOT_CONFIRMED": "Customer email is not confirmed for job communication.",
       "ESTIMATE_CUSTOMER_EMAIL_MISSING": "Customer email is missing for email send.",
       "ESTIMATE_CUSTOMER_EMAIL_INVALID": "Customer email is invalid.",
@@ -2538,9 +2539,9 @@
       "by": "{{nominative}} was handed over without email (by {{actor}})"
     },
     "approval": {
-      "linkApproved": "Customer approved {{accusative}} via link",
+      "linkApproved": "Customer ordered {{accusative}} via link",
       "linkDeclined": "Customer declined {{accusative}} via link",
-      "advisorApproved": "Approval of {{genitive}} recorded by advisor{{channel}}",
+      "advisorApproved": "Order for {{genitive}} recorded by advisor{{channel}}",
       "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}",
       "counterApproved": "Customer {{name}} ordered {{accusative}} on device",
       "counterDeclined": "Customer {{name}} declined {{accusative}} on device"
@@ -4679,6 +4680,7 @@
       "pdfPending": "Estimate PDF is still being created",
       "noTablet": "No tablet active",
       "linksOff": "External links not set up in autosign",
+      "remoteOnly": "Customer was not in the shop.",
       "noEmail": "Customer has no email address",
       "linkPreparing": "Link is still being prepared",
       "remindLimit": "At most 3 reminders",
@@ -4747,6 +4749,7 @@
       "resent": "Sent again"
     },
     "errors": {
+      "ESTIMATE_ORDER_REMOTE_ONLY": "No link: the customer was not in the shop.",
       "generic": "Action not possible. Please try again.",
       "SIGNATURE_REQUEST_OPEN": "This version already has an open request.",
       "AUTOSIGN_NOT_CONFIGURED": "autosign is not set up for this company.",

@@ -1447,6 +1447,7 @@ export function WorkshopEstimateCard({
         totalGross={estimate?.live_total_gross}
         totalRefreshing={estimateQuery.isFetching}
         intakeQuestionRequired={estimate?.intake_question_required}
+        remoteLinkBlocked={estimate?.remote_link_blocked}
         onSend={handleSend}
         onClose={() => setSendTarget(null)}
       />

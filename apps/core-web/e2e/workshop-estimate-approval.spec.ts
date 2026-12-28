@@ -277,7 +277,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
 
     await expect(page.getByTestId('estimate-derived-badge')).toContainText('Beauftragt')
     await expect(page.getByTestId('estimate-approval-1')).toContainText('Vom Berater erfasst: Auftrag telefonisch')
-    await expect(page.getByText('Die Freigabe des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (Telefon)')).toBeVisible()
+    await expect(page.getByText('Der Auftrag zu dem Kostenvoranschlag (Version 1) wurde vom Berater erfasst (Telefon)')).toBeVisible()
 
     const planButton = page.getByTestId('estimate-next-steps').getByRole('button', { name: 'Termin planen' })
     await expect(planButton).toBeVisible()
