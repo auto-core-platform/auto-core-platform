@@ -29,6 +29,7 @@ import type { Request, Response } from 'express';
 import { MAX_IMAGE_BYTES } from '../mechanic/dto/media.dto.js';
 import {
   CompleteWorkshopCheckInDto,
+  CompleteWorkshopCheckInWithoutCustomerDto,
   CreateWorkshopCheckInDto,
   UpdateWorkshopCheckInDto,
   UpdateWorkshopCheckInInspectionDto,
@@ -173,6 +174,20 @@ export class WorkshopCheckInController {
     @Req() req: Request,
   ): Promise<WorkshopCheckInResponseDto> {
     return this.checkIns.complete(orderId, dto, {
+      userAgent: req.headers['user-agent'],
+      ip: req.ip,
+    });
+  }
+
+  @Post('complete-without-customer')
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({ type: WorkshopCheckInResponseDto })
+  completeWithoutCustomer(
+    @Param('orderId', ResourceIdPipe) orderId: string,
+    @Body() dto: CompleteWorkshopCheckInWithoutCustomerDto,
+    @Req() req: Request,
+  ): Promise<WorkshopCheckInResponseDto> {
+    return this.checkIns.completeWithoutCustomer(orderId, dto, {
       userAgent: req.headers['user-agent'],
       ip: req.ip,
     });

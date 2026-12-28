@@ -1,6 +1,7 @@
 import type { DisplayLanguage } from '@prisma/client';
 import type { PdfRenderMode } from '../common/i18n/pdf-render-mode.js';
 import type { TypstBlock } from '../pdf-typst/typst-document.js';
+import type { CheckInCustomerAbsentEvidence } from './workshop-check-in-evidence-snapshot.js';
 import { getWorkshopCheckInPdfCopy } from './workshop-pdf-check-in-copy.js';
 import { prepareCheckInPictures } from './workshop-pdf-check-in.pictures.js';
 import {
@@ -132,12 +133,61 @@ function checklistBlocks(
   ];
 }
 
+/** Stands where the signature would be when the customer was not there (AUT-3913); no empty signature box. */
+export function customerAbsentBlock(
+  absent: CheckInCustomerAbsentEvidence,
+  copy: Copy,
+  recordedAt: string,
+): TypstBlock {
+  return {
+    type: 'keep',
+    blocks: [
+      subtitle(copy.customerAbsentTitle),
+      {
+        type: 'fields',
+        label_width_mm: 55,
+        rows: [
+          {
+            label: copy.absenceReasonLabel,
+            value: copy.absenceReasonLabelValue(absent.reason),
+          },
+          {
+            label: copy.recordedByLabel,
+            value: absent.recorded_by_name ?? '—',
+          },
+          { label: copy.recordedAtLabel, value: recordedAt },
+        ],
+      },
+      {
+        type: 'box',
+        blocks: [
+          { type: 'text', text: absent.acknowledgement_text, style: 'small' },
+        ],
+      },
+    ],
+  };
+}
+
 function signatureBlocks(
   { snapshot, time_zone }: WorkshopCheckInForPdf,
-  signature: string,
+  image: string | null,
   copy: Copy,
   documentLocale: DisplayLanguage,
 ): TypstBlock[] {
+  if (snapshot.customer_absent) {
+    return [
+      customerAbsentBlock(
+        snapshot.customer_absent,
+        copy,
+        formatCheckInTimestamp(
+          snapshot.completed_at,
+          documentLocale,
+          time_zone,
+        ),
+      ),
+    ];
+  }
+  if (!snapshot.signature || !image) return [];
   const { signed_by_name, signed_at, acknowledgement_text } =
     snapshot.signature;
   return [
@@ -154,7 +204,7 @@ function signatureBlocks(
         },
         {
           type: 'signature',
-          image: signature,
+          image,
           caption: `${copy.signedByLabel}: ${signed_by_name}\n${copy.signedAtLabel}: ${formatCheckInTimestamp(signed_at, documentLocale, time_zone)}`,
         },
       ],

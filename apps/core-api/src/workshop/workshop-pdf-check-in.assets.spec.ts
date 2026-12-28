@@ -47,7 +47,7 @@ describe('embedWorkshopCheckInPdfMedia', () => {
     expect(prisma.workshopMedia.findFirst).toHaveBeenCalledWith({
       where: {
         tenant_id: tenantId,
-        id: snapshot.signature.media_id,
+        id: snapshot.signature!.media_id,
         check_in_id: checkInId,
         purpose: WorkshopMediaPurpose.CHECK_IN_SIGNATURE,
       },
@@ -59,7 +59,7 @@ describe('embedWorkshopCheckInPdfMedia', () => {
     });
     expect(embedded.photoDataUrls['photo-1']).toBe(CHECK_IN_PHOTO_DATA_URL);
     expect(embedded.signatureDataUrl).toBe(CHECK_IN_SIGNATURE_DATA_URL);
-    expect(snapshot.signature.content_sha256).toBe(
+    expect(snapshot.signature!.content_sha256).toBe(
       CHECK_IN_FIXTURE_SIGNATURE_SHA256,
     );
   });

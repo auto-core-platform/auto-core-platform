@@ -6,6 +6,8 @@ import type {
 } from '@/api/workshop-check-in'
 import { CheckInChecklistSummary } from './CheckInChecklistSummary'
 import { CheckInSignatureSlot } from './CheckInSignatureSlot'
+import { CheckInAbsentChoice, CheckInAbsentRecord } from './CheckInAbsentChoice'
+import type { CheckInAbsence } from './useCheckInAbsence'
 import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
 import type { CheckInDraftSnapshot } from './check-in-draft'
 import type { SignatureInk } from './signature-ink'
@@ -37,6 +39,7 @@ type Props = {
   onReloadMedia?: () => void
   signatureInkRef: RefObject<SignatureInk>
   signatureBasis: string
+  absence: CheckInAbsence
 }
 
 function VehicleFacts({ draft }: { draft: CheckInDraftSnapshot }) {
@@ -153,6 +156,7 @@ export function CheckInReviewStep({
   onReloadMedia = () => undefined,
   signatureInkRef,
   signatureBasis,
+  absence,
 }: Props) {
   const { t } = useTranslation('workshop')
   // A completed check-in shows the frozen record; whatever is still queued never became part of it.
@@ -184,27 +188,33 @@ export function CheckInReviewStep({
       </section>
 
       <CheckInChecklistSummary orderId={orderId} />
-      <CheckInSignatureSlot
-        readOnly={readOnly}
-        signedByName={signedByName}
-        onSignedByNameChange={onSignedByNameChange}
-        acknowledged={acknowledged}
-        onAcknowledgedChange={onAcknowledgedChange}
-        padRef={signaturePadRef}
-        signaturePreviewUrl={signaturePreviewUrl}
-        onInkChange={onInkChange}
-        inkRef={signatureInkRef}
-        inkBasis={signatureBasis}
-        missing={
-          readOnly
-            ? undefined
-            : {
-                acknowledged: missing.includes('acknowledged'),
-                name: missing.includes('name'),
-                signature: missing.includes('signature'),
-              }
-        }
-      />
+      {!readOnly && <CheckInAbsentChoice absence={absence} missingReason={missing.includes('absenceReason')} />}
+      {record.customer_absent_reason && (
+        <CheckInAbsentRecord reason={record.customer_absent_reason} recordedByName={record.recorded_by_name} />
+      )}
+      {!absence.absent && (
+        <CheckInSignatureSlot
+          readOnly={readOnly}
+          signedByName={signedByName}
+          onSignedByNameChange={onSignedByNameChange}
+          acknowledged={acknowledged}
+          onAcknowledgedChange={onAcknowledgedChange}
+          padRef={signaturePadRef}
+          signaturePreviewUrl={signaturePreviewUrl}
+          onInkChange={onInkChange}
+          inkRef={signatureInkRef}
+          inkBasis={signatureBasis}
+          missing={
+            readOnly
+              ? undefined
+              : {
+                  acknowledged: missing.includes('acknowledged'),
+                  name: missing.includes('name'),
+                  signature: missing.includes('signature'),
+                }
+          }
+        />
+      )}
     </div>
   )
 }

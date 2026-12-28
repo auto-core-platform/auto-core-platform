@@ -5,6 +5,10 @@ export type CheckInCompleteBlocker =
   | { messageKey: 'tyreReport.unsavedCheckIn' }
   | { messageKey: 'checkIn.errors.CHECK_IN_VEHICLE_VALUES_REQUIRED'; step: 'vehicle' }
   | { messageKey: 'checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED' }
+  | { messageKey: 'checkIn.absent.reasonRequired' }
+
+/** "Customer not present" (AUT-3913): a reason replaces acknowledgement, name and signature. */
+export type CheckInAbsenceInput = { absent: boolean; reason: string | null }
 
 /** What stops "complete" before anything is sent, in the order the advisor should fix it. */
 export function checkInCompleteBlocker(input: {
@@ -13,10 +17,14 @@ export function checkInCompleteBlocker(input: {
   acknowledged: boolean
   signedByName: string
   hasSignature: boolean
+  absence?: CheckInAbsenceInput
 }): CheckInCompleteBlocker | null {
   if (input.tyreMeasurementPending) return { messageKey: 'tyreReport.unsavedCheckIn' }
   if (!hasVehicleValues(input.draft)) {
     return { messageKey: 'checkIn.errors.CHECK_IN_VEHICLE_VALUES_REQUIRED', step: 'vehicle' }
+  }
+  if (input.absence?.absent) {
+    return input.absence.reason ? null : { messageKey: 'checkIn.absent.reasonRequired' }
   }
   if (!input.acknowledged || !input.signedByName.trim() || !input.hasSignature) {
     return { messageKey: 'checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED' }
@@ -30,6 +38,7 @@ export type CheckInMissingField =
   | 'acknowledged'
   | 'name'
   | 'signature'
+  | 'absenceReason'
 
 /** Every required entry still missing, so each field can show its own reason inline. */
 export function checkInMissingFields(input: {
@@ -38,10 +47,15 @@ export function checkInMissingFields(input: {
   acknowledged: boolean
   signedByName: string
   hasSignature: boolean
+  absence?: CheckInAbsenceInput
 }): CheckInMissingField[] {
   const missing: CheckInMissingField[] = []
   if (input.requiredChecksOpen > 0) missing.push('checklist')
   if (!hasVehicleValues(input.draft)) missing.push('vehicle')
+  if (input.absence?.absent) {
+    if (!input.absence.reason) missing.push('absenceReason')
+    return missing
+  }
   if (!input.acknowledged) missing.push('acknowledged')
   if (!input.signedByName.trim()) missing.push('name')
   if (!input.hasSignature) missing.push('signature')

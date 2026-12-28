@@ -19,6 +19,7 @@ import type { CheckInProtocolFacts } from './workshop-check-in-protocol-facts.js
 import type { WorkshopCheckInPdfEmbeddedMedia } from './workshop-pdf-check-in.assets.js';
 import { getWorkshopCheckInPdfCopy } from './workshop-pdf-check-in-copy.js';
 import {
+  customerAbsentBlock,
   damageBlocks,
   loadCheckInPictures,
   photoRows,
@@ -197,32 +198,41 @@ function commitmentBlocks(
   ];
 }
 
-function signatureBlock(
+/** The signature, or "customer not present" in its place (AUT-3913). */
+function confirmationBlocks(
   { snapshot, documentLocale }: WorkshopCheckInProtocolInput,
-  image: string,
-  signedAt: string,
-): TypstBlock {
+  image: string | null,
+  completedAt: string,
+): TypstBlock[] {
   const copy = getWorkshopCheckInPdfCopy(documentLocale, 'localized');
+  if (snapshot.customer_absent) {
+    return [customerAbsentBlock(snapshot.customer_absent, copy, completedAt)];
+  }
+  if (!snapshot.signature || !image) return [];
   const { signed_by_name, acknowledgement_text } = snapshot.signature;
-  return {
-    type: 'keep',
-    blocks: [
-      subtitle(copy.signatureTitle),
-      {
-        type: 'box',
-        blocks: [{ type: 'text', text: acknowledgement_text, style: 'small' }],
-      },
-      {
-        type: 'signature',
-        image,
-        caption: `${copy.signedByLabel}: ${signed_by_name}\n${copy.signedAtLabel}: ${signedAt}`,
-      },
-    ],
-  };
+  return [
+    {
+      type: 'keep',
+      blocks: [
+        subtitle(copy.signatureTitle),
+        {
+          type: 'box',
+          blocks: [
+            { type: 'text', text: acknowledgement_text, style: 'small' },
+          ],
+        },
+        {
+          type: 'signature',
+          image,
+          caption: `${copy.signedByLabel}: ${signed_by_name}\n${copy.signedAtLabel}: ${completedAt}`,
+        },
+      ],
+    },
+  ];
 }
 
 /**
- * The customer copy of the Annahme (AUT-3907). Built only from the signed snapshot: no internal notes,
+ * The customer copy of the Annahme (AUT-3907). Built only from the frozen snapshot: no internal notes,
  * no tasks, no checklist and no internal-document badge.
  */
 export async function buildWorkshopCheckInProtocolDocument(
@@ -234,27 +244,29 @@ export async function buildWorkshopCheckInProtocolDocument(
   const { images, photos, signature, unattached } =
     await loadCheckInPictures(input);
   const loosePhotos = photoRows(unattached.map((id) => photos[id]));
-  const signedAt = dateTimeFormatter(
+  // Without the customer (AUT-3913) there is no signature time.
+  const frozenAt = snapshot.signature?.signed_at ?? snapshot.completed_at;
+  const completedAt = dateTimeFormatter(
     documentLocale,
     facts.time_zone,
-  )(snapshot.signature.signed_at);
+  )(frozenAt);
   const title = `${copy.title} ${input.orderNumber}`;
   return {
     logoPng: branding?.logo ? input.logoPng : undefined,
     images,
-    // Signed by the customer and frozen: nobody can correct the text any more.
+    // Frozen on completion: nobody can correct the text any more.
     substituteUnsupported: true,
     snapshot: {
       schema_version: 2,
       tenant_id: input.tenantId,
       locale: documentLocale,
       title,
-      issued_on: isoDay(snapshot.signature.signed_at),
+      issued_on: isoDay(frozenAt),
       footer: { label: title, page_numbers: true },
       watermark: null,
       branding: branding ? letterheadBranding(branding) : plainBranding(),
       blocks: [
-        ...headBlocks(input, copy, signedAt),
+        ...headBlocks(input, copy, completedAt),
         partyBlocks(facts, copy),
         ...(input.commitmentsRecorded
           ? [
@@ -271,7 +283,7 @@ export async function buildWorkshopCheckInProtocolDocument(
           ? [subtitle(checkInCopy.photosTitle), ...loosePhotos]
           : []),
         ...(input.commitmentsRecorded ? commitmentBlocks(input, copy) : []),
-        signatureBlock(input, signature, signedAt),
+        ...confirmationBlocks(input, signature, completedAt),
       ],
     },
   };

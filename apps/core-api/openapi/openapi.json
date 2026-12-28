@@ -23637,6 +23637,46 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/check-in/complete-without-customer": {
+      "post": {
+        "operationId": "WorkshopCheckInController_completeWithoutCustomer",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteWorkshopCheckInWithoutCustomerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/check-in/protocol/pdf": {
       "get": {
         "operationId": "WorkshopCheckInProtocolController_getPdf",
@@ -90422,6 +90462,14 @@
           "id"
         ]
       },
+      "WorkshopCheckInAbsenceReason": {
+        "type": "string",
+        "enum": [
+          "KEY_DROP",
+          "TOWING",
+          "DRIVER"
+        ]
+      },
       "WorkshopCheckInResponseDto": {
         "type": "object",
         "properties": {
@@ -90503,6 +90551,18 @@
             "type": "string",
             "nullable": true,
             "format": "uuid"
+          },
+          "customer_absent_reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCheckInAbsenceReason"
+              }
+            ]
+          },
+          "recorded_by_name": {
+            "type": "string",
+            "nullable": true
           },
           "created_at": {
             "type": "string"
@@ -90823,6 +90883,39 @@
           "acknowledgement_version",
           "acknowledgement_locale",
           "acknowledged"
+        ]
+      },
+      "CompleteWorkshopCheckInWithoutCustomerDto": {
+        "type": "object",
+        "properties": {
+          "expected_revision": {
+            "type": "number",
+            "minimum": 1
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCheckInAbsenceReason"
+              }
+            ]
+          },
+          "acknowledgement_version": {
+            "type": "string",
+            "example": "check-in-customer-absent-v1"
+          },
+          "acknowledgement_locale": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "expected_revision",
+          "reason",
+          "acknowledgement_version",
+          "acknowledgement_locale"
         ]
       },
       "WorkshopCheckInProtocolEmailResponseDto": {
