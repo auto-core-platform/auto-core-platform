@@ -33,6 +33,18 @@ function offerOf(preview: SalesOrderCheckout | undefined, access: Access) {
   return can(access, right) ? { ...preview, paymentWay: way } : null
 }
 
+/** A quote, a cancelled or an empty order has nothing to take. */
+function hasSale(order: SalesOrder): boolean {
+  return order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status) && order.items.length > 0
+}
+
+/** Why an offered "Kassieren" cannot run now. */
+function reasonKeyOf(offer: ReturnType<typeof offerOf>, short: boolean, saving: boolean) {
+  if (!offer) return null
+  if (short) return 'parts'
+  return saving ? 'saving' : offer.blocker
+}
+
 type Opened = {
   summary: CheckoutSummary
   draftId: string | null
@@ -54,16 +66,15 @@ function openedFrom(offer: NonNullable<ReturnType<typeof offerOf>>): Opened {
 export function useSalesOrderCheckout(order: SalesOrder, saving: boolean) {
   const { t } = useTranslation('sales')
   const access = useAccess()
-  const relevant =
-    order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status) && order.items.length > 0
+  const relevant = hasSale(order)
   const preview = useSalesOrderCheckoutPreview(order, relevant && mayInvoice(access))
   const offer = relevant ? offerOf(preview.data, access) : null
   const short = [...useOpenSalesOrderStock(order).values()].some((stock) => missingQuantity(stock) > 0)
   // The snapshot the dialog opened with: the order changes while it runs.
   const [opened, setOpened] = useState<Opened | null>(null)
 
-  const reasonKey = short ? 'parts' : saving ? 'saving' : (offer?.blocker ?? null)
-  const reason = offer && reasonKey ? t(`orders.detail.checkout.reason.${reasonKey}`) : null
+  const reasonKey = reasonKeyOf(offer, short, saving)
+  const reason = reasonKey ? t(`orders.detail.checkout.reason.${reasonKey}`) : null
 
   const open = async () => {
     if (!(await flushOrderEdits(order.id))) return

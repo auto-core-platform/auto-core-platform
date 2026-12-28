@@ -1,6 +1,4 @@
 export const salesDefaults: Readonly<Record<string, unknown>> = {
-  // AUT-3297: the sales order page asks what is on the way; nothing is on order.
-  '/api/sales-orders/:id/part-supply': { lines: [] },
   // AUT-4731: what "Kassieren" would take; no payment way, so it is not offered.
   '/api/sales-orders/:id/checkout': {
     recipientName: '',
@@ -13,4 +11,6 @@ export const salesDefaults: Readonly<Record<string, unknown>> = {
     blocker: null,
     invoice: null,
   },
+  // AUT-3297: the sales order page asks what is on the way; nothing is on order.
+  '/api/sales-orders/:id/part-supply': { lines: [] },
 }

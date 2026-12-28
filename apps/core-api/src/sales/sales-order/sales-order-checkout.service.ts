@@ -109,10 +109,11 @@ export class SalesOrderCheckoutService {
       ? { ...issuedMoney(invoice), blocker: null }
       : await this.upcomingMoney(tenantId, orderId, order, payer);
     const way = await this.paymentWay(tenantId, order);
-    const registers =
-      way === 'REGISTER'
-        ? await this.registerOptions.registers(tenantId, order.site_id)
-        : [];
+    const { registers, blocker } = await this.registersFor(
+      tenantId,
+      order.site_id,
+      way,
+    );
 
     return {
       recipientName: payerName(payer),
@@ -122,9 +123,7 @@ export class SalesOrderCheckoutService {
       amountToPay: money.amountToPay.toFixed(2),
       paymentWay: way,
       registers,
-      blocker:
-        money.blocker ??
-        (way === 'REGISTER' && registers.length === 0 ? 'NO_REGISTER' : null),
+      blocker: money.blocker ?? blocker,
       invoice: invoice
         ? {
             id: invoice.id,
@@ -133,6 +132,20 @@ export class SalesOrderCheckoutService {
           }
         : null,
     };
+  }
+
+  /** Only a company with an ACP register needs one this person may take money at. */
+  private async registersFor(
+    tenantId: string,
+    siteId: string,
+    way: CheckoutPaymentWay | null,
+  ) {
+    if (way !== 'REGISTER') return { registers: [], blocker: null };
+    const registers = await this.registerOptions.registers(tenantId, siteId);
+    const blocker: CheckoutBlocker | null = registers.length
+      ? null
+      : 'NO_REGISTER';
+    return { registers, blocker };
   }
 
   /** Before issue: the invoice total less the down payments that issuing deducts. */

@@ -10,6 +10,7 @@ import { salesOrderKeys } from '@/api/sales-orders'
 import { SettlementMutationError, type RecordSettlementInput } from '@/api/useInvoiceSettlement'
 import { readPaymentWarnings, type PaymentWarning } from '@/components/finance/payment-checks'
 import { getErrorMessage, throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import type { CheckoutSummary, IssueInvoice, IssuedInvoice } from './checkout-types'
 import { useManualCheckout } from './use-manual-checkout'
 import { useRegisterCheckout } from './use-register-checkout'
@@ -17,7 +18,7 @@ import { useRegisterCheckout } from './use-register-checkout'
 /** The invoice as the server has it now. */
 export async function readIssuedInvoice(invoiceId: string): Promise<IssuedInvoice & { status: string }> {
   const response = await fetchWithAuth(`/api/sales/invoices/${invoiceId}`)
-  if (!response.ok) await throwHttpError(response, 'Failed to load invoice')
+  if (!response.ok) await throwHttpError(response, i18n.t('finance:checkout.failed'))
   const invoice = (await response.json()) as {
     invoice_number: string | null
     status: string
