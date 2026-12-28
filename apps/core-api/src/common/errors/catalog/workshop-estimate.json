@@ -9,6 +9,11 @@
     "de": "Der Betrag stimmt nicht mit dem Gesamtbetrag des Kostenvoranschlags überein.",
     "public": true
   },
+  "ESTIMATE_APPROVAL_NUMBER_REQUIRED": {
+    "en": "Enter the approval number of the payer.",
+    "de": "Bitte tragen Sie die Freigabenummer des Zahlers ein.",
+    "public": true
+  },
   "ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE": {
     "en": "Bitte bestätigen Sie die Hinweise und die Erklärung und geben Sie Ihren vollständigen Namen an.",
     "de": "Bitte bestätigen Sie noch die Hinweise und die Erklärung und tragen Sie Ihren vollständigen Namen ein.",

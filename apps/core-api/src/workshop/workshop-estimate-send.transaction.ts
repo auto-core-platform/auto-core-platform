@@ -30,6 +30,8 @@ export type CommitSendVersionParams = {
   outbox: NotificationOutboxService;
   /** Cancels the open signature requests of superseded versions and creates the request of a signature send. */
   signatures?: WorkshopEstimateSignatureService;
+  /** AUT-4737: freeze as approved on a phone call. The version is never marked as sent. */
+  unsent?: boolean;
 };
 
 export type CommittedSend = {
@@ -141,11 +143,8 @@ export async function commitSendVersionInTx(
       status: WorkshopEstimateStatus.DRAFT,
     },
     data: {
-      status: WorkshopEstimateStatus.SENT,
+      ...sendFields(params, issuedAt),
       legal_entity_id: legalEntity.id,
-      sent_at: issuedAt,
-      sent_by_user_id: sentByUserId,
-      sent_channel: sendChannelOf(options),
       valid_from: validFrom,
       valid_until: validUntil,
       total_net: new Prisma.Decimal(totals.total_net),
@@ -224,6 +223,17 @@ function assertExpectedTotal(
     code: 'ESTIMATE_TOTAL_CHANGED',
     message: 'The estimate total changed. Check the amount and send it again.',
   });
+}
+
+/** How the frozen version left the workshop; an unsent one (AUT-4737) has neither time nor channel. */
+function sendFields(params: CommitSendVersionParams, issuedAt: Date) {
+  if (params.unsent) return { status: WorkshopEstimateStatus.APPROVED };
+  return {
+    status: WorkshopEstimateStatus.SENT,
+    sent_at: issuedAt,
+    sent_by_user_id: params.sentByUserId,
+    sent_channel: sendChannelOf(params.options),
+  };
 }
 
 function sendChannelOf(options: EstimateSendOptions): EstimateSendChannel {

@@ -25,6 +25,9 @@ export const WORKSHOP_ESTIMATE_APPROVAL_SELECT = {
   customer_reaction: true,
   note: true,
   recorded_by_user_id: true,
+  typed_full_name: true,
+  without_send: true,
+  recorded_by_user: { select: { firstName: true, lastName: true } },
 } satisfies Prisma.WorkshopEstimateApprovalSelect;
 
 export const WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT = {
@@ -78,6 +81,13 @@ function toMoney(value: Prisma.Decimal | null): string | null {
   return value ? value.toFixed(2) : null;
 }
 
+function personName(
+  user: { firstName: string | null; lastName: string | null } | null,
+): string | null {
+  const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+  return name || null;
+}
+
 /** The decision of a version. A link decision carries the version total, since its amount is not stored apart. */
 function toWorkshopEstimateApprovalDto(
   approval: WorkshopEstimateApprovalRow | undefined,
@@ -95,6 +105,9 @@ function toWorkshopEstimateApprovalDto(
     customer_reaction: approval.customer_reaction,
     note: approval.note,
     recorded_by_user_id: approval.recorded_by_user_id,
+    recorded_by_name: personName(approval.recorded_by_user),
+    customer_name: approval.typed_full_name,
+    without_send: approval.without_send,
   };
 }
 

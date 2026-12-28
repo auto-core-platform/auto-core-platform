@@ -70,6 +70,7 @@ export interface EstimateApprovalRecord {
   decided_at: Date;
   /** Name the customer typed on the device at the counter (AUT-1931). */
   typed_full_name?: string | null;
+  without_send?: boolean;
 }
 
 /**
@@ -334,9 +335,11 @@ export function buildWorkshopOrderCommunications({
         status: null,
         decision: row.decision,
         actor_name: null,
-        ...(row.channel === 'IN_PERSON' && row.typed_full_name
+        ...((row.channel === 'IN_PERSON' || row.without_send) &&
+        row.typed_full_name
           ? { customer_name: row.typed_full_name }
           : {}),
+        ...(row.without_send ? { without_send: true } : {}),
       },
     })),
   ];

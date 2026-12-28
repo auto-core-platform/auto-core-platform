@@ -77,6 +77,11 @@ export function estimateBadgeLabel(status: WorkshopEstimateStatus): string {
   return i18n.t(`estimateDecision.badge.${status}`, { ns: 'workshop' })
 }
 
+function channelPhrase(channel: EstimateApprovalSummary['channel']): string {
+  const key = `estimateDecision.approval.channelPhrase.${channel}`
+  return channel && i18n.exists(key, { ns: 'workshop' }) ? workshopT(key) : ''
+}
+
 /**
  * One line about how a decision was reached. A customer link decision is electronically confirmed (never digitally
  * signed); an advisor-recorded decision says who recorded it and how the customer answered.
@@ -91,12 +96,18 @@ export function describeApproval(approval: EstimateApprovalSummary): string {
       ? i18n.t('estimateDecision.approval.linkApproved', { ns: 'workshop' })
       : i18n.t('estimateDecision.approval.linkDeclined', { ns: 'workshop' })
   }
+  if (approval.without_send) {
+    return i18n.t('estimateDecision.approval.withoutSend', {
+      ns: 'workshop',
+      via: channelPhrase(approval.channel),
+      name: approval.customer_name ?? '—',
+      amount: formatEstimateMoney(approval.amount_quoted_gross),
+      at: formatDateTime(approval.decided_at),
+      recorder: approval.recorded_by_name ?? '—',
+    })
+  }
   const outcomeKey = approved ? 'approved' : 'declined'
-  const channelPhraseKey = `estimateDecision.approval.channelPhrase.${approval.channel}`
-  const viaPhrase =
-    approval.channel && i18n.exists(channelPhraseKey, { ns: 'workshop' })
-      ? workshopT(channelPhraseKey)
-      : ''
+  const viaPhrase = channelPhrase(approval.channel)
   const via = viaPhrase ? ` ${viaPhrase}` : ''
   return i18n.t(`estimateDecision.approval.advisorRecorded.${outcomeKey}`, {
     ns: 'workshop',

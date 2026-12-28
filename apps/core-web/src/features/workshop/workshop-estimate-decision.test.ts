@@ -31,6 +31,9 @@ const approval = (overrides: Partial<Parameters<typeof describeApproval>[0]>) =>
   customer_reaction: null,
   note: null,
   recorded_by_user_id: 'user-1',
+  recorded_by_name: 'Anna Berger',
+  customer_name: null,
+  without_send: false,
   ...overrides,
 })
 
@@ -102,6 +105,13 @@ describe('isRecordableNote', () => {
 })
 
 describe('describeApproval', () => {
+  it('names customer, amount and recorder of a phone approval that was never sent', () => {
+    const text = describeApproval(approval({ without_send: true, customer_name: 'Erika Muster' }))
+    expect(text).toContain('Zugestimmt telefonisch von Erika Muster')
+    expect(text).toContain('erfasst von Anna Berger')
+    expect(text).toContain('nicht versendet')
+  })
+
   it('says a customer link decision is electronically confirmed, never digitally signed', () => {
     const text = describeApproval(approval({ channel: 'LINK' }))
     expect(text).toBe('Elektronisch bestätigt über den Kundenlink')

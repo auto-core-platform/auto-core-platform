@@ -2035,7 +2035,9 @@
       "taskDone": "The task is already done",
       "linesBlocked": "Lines cannot be added here",
       "acceptChoice": "Accept finding: {{task}}",
-      "rejectChoice": "Reject finding: {{task}}"
+      "rejectChoice": "Reject finding: {{task}}",
+      "phoneAnswer": "Answer by phone",
+      "phoneChoice": "Answer by phone: {{task}}"
     },
     "heading": "Open findings",
     "loadFailed": "Findings not checked. Please reload."
@@ -2407,7 +2409,8 @@
         "approved": "Recorded by advisor: approval{{via}}",
         "declined": "Recorded by advisor: decline{{via}}"
       },
-      "autosign": "Approved – signed electronically (autosign), {{at}}"
+      "autosign": "Approved – signed electronically (autosign), {{at}}",
+      "withoutSend": "Agreed {{via}} by {{name}} · {{amount}} · {{at}} · recorded by {{recorder}} · not sent"
     },
     "errors": {
       "record": {
@@ -2538,7 +2541,8 @@
       "advisorApproved": "Approval of {{genitive}} recorded by advisor{{channel}}",
       "advisorDeclined": "Decline of {{genitive}} recorded by advisor{{channel}}",
       "counterApproved": "Customer {{name}} approved {{accusative}} on device",
-      "counterDeclined": "Customer {{name}} declined {{accusative}} on device"
+      "counterDeclined": "Customer {{name}} declined {{accusative}} on device",
+      "phoneApproved": "{{name}} agreed {{channel}}, without sending {{genitive}}"
     },
     "overrunDetected": "Overrun vs {{dative}} detected",
     "overrunNotice": "Customer notified about overrun vs {{dative}}{{channel}}",
@@ -5033,6 +5037,45 @@
       "PARTLY_ARRIVED": "Partly arrived, bin {{bin}}",
       "CLARIFICATION": "Being clarified",
       "RETURNING": "Going back to {{site}}"
+    }
+  },
+  "phoneAnswer": {
+    "title": "Record the answer",
+    "answer": "Answer",
+    "answers": {
+      "YES": "Yes",
+      "NO": "No",
+      "NOT_REACHED": "Not reached"
+    },
+    "loading": "Calculating amounts…",
+    "photo": "Photo of the finding",
+    "noPhone": "No phone number",
+    "extra": "Extra (gross)",
+    "oldTotal": "So far (gross)",
+    "newTotal": "New total (gross)",
+    "name": "Name",
+    "time": "Time",
+    "channel": "Channel",
+    "amount": "Amount (gross)",
+    "approvalNumber": "Approval number",
+    "note": "Note (optional)",
+    "resume": "Continue the task",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saveCallback": "Add callback",
+    "saved": "Approval saved",
+    "declined": "Finding declined",
+    "callbackSaved": "Callback in “My tasks”",
+    "declinedReason": "Declined by phone by {{name}} on {{at}}.",
+    "callbackText": "Call back {{name}}: {{finding}}",
+    "failed": "Answer not saved",
+    "totalChanged": "Amount changed: now €{{total}}. Nothing saved.",
+    "blocked": {
+      "answer": "Choose an answer",
+      "name": "Name is missing",
+      "amount": "Amount is below the new total",
+      "approvalNumber": "Approval number is missing",
+      "preview": "Amounts not calculated yet"
     }
   }
 }

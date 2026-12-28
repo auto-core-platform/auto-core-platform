@@ -1724,6 +1724,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_APPROVAL_NUMBER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_APPROVAL_RATE_LIMITED": {
       "public": true,
       "params": []

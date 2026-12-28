@@ -77,6 +77,8 @@ export class WorkshopMechanicFindingService {
             AgentProposalStatus.PENDING,
             AgentProposalStatus.APPROVED,
             AgentProposalStatus.EXECUTED,
+            // AUT-4737: a finding the customer declined stays on the order.
+            AgentProposalStatus.REJECTED,
           ],
         },
       },

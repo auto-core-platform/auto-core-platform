@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next'
 import { createOrderBillToAction } from '../bill-to-actions'
 import { createBoardReassignAction } from '../workshop-board-actions'
 import { createBookingRequestActions } from '../booking-request-actions'
-import { createMechanicFindingAdoptAction, createMechanicFindingAnswerActions } from '../mechanic-finding-actions'
+import { createMechanicFindingAdoptAction, createMechanicFindingAnswerActions, createMechanicFindingPhoneAction } from '../mechanic-finding-actions'
 import { createWorkOrderCreateAction } from '../page-control-actions'
 import { createPayerApprovalActions } from '../payer-approval-actions'
 import { createPlannerNavActions } from '../planner-nav-actions'
@@ -32,6 +32,7 @@ export const registeredWorkshopActions = () => [
   ...createBookingRequestActions(tWorkshop),
   createMechanicFindingAdoptAction('Adopt'),
   ...createMechanicFindingAnswerActions({ accept: 'Accept finding', reject: 'Reject finding' }),
+  createMechanicFindingPhoneAction('Answer by phone'),
   createOrderBillToAction(tWorkshop),
   createBoardReassignAction('Reassign orders', 'Reassign orders of a mechanic'),
   ...createPayerApprovalActions(tWorkshop),

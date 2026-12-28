@@ -2035,7 +2035,9 @@
       "taskDone": "Aufgabe ist schon erledigt",
       "linesBlocked": "Positionen hier nicht übernehmbar",
       "acceptChoice": "Befund übernehmen: {{task}}",
-      "rejectChoice": "Befund ablehnen: {{task}}"
+      "rejectChoice": "Befund ablehnen: {{task}}",
+      "phoneAnswer": "Telefonisch klären",
+      "phoneChoice": "Telefonisch klären: {{task}}"
     },
     "heading": "Offene Befunde",
     "loadFailed": "Befunde nicht geprüft. Bitte neu laden."
@@ -2407,7 +2409,8 @@
         "approved": "Vom Berater erfasst: Freigabe{{via}}",
         "declined": "Vom Berater erfasst: Ablehnung{{via}}"
       },
-      "autosign": "Freigegeben – elektronisch unterschrieben (autosign), {{at}}"
+      "autosign": "Freigegeben – elektronisch unterschrieben (autosign), {{at}}",
+      "withoutSend": "Zugestimmt {{via}} von {{name}} · {{amount}} · {{at}} · erfasst von {{recorder}} · nicht versendet"
     },
     "errors": {
       "record": {
@@ -2538,7 +2541,8 @@
       "advisorApproved": "Die Freigabe {{genitive}} wurde vom Berater erfasst{{channel}}",
       "advisorDeclined": "Die Ablehnung {{genitive}} wurde vom Berater erfasst{{channel}}",
       "counterApproved": "Der Kunde {{name}} hat {{accusative}} am Gerät freigegeben",
-      "counterDeclined": "Der Kunde {{name}} hat {{accusative}} am Gerät abgelehnt"
+      "counterDeclined": "Der Kunde {{name}} hat {{accusative}} am Gerät abgelehnt",
+      "phoneApproved": "{{name}} hat {{channel}} zugestimmt, ohne Versand {{genitive}}"
     },
     "overrunDetected": "Mehrbedarf gegenüber {{dative}} festgestellt",
     "overrunNotice": "Der Kunde wurde über den Mehrbedarf gegenüber {{dative}} informiert{{channel}}",
@@ -5033,6 +5037,45 @@
       "PARTLY_ARRIVED": "Teilweise da, Fach {{bin}}",
       "CLARIFICATION": "In Klärung",
       "RETURNING": "Geht zurück nach {{site}}"
+    }
+  },
+  "phoneAnswer": {
+    "title": "Antwort erfassen",
+    "answer": "Antwort",
+    "answers": {
+      "YES": "Ja",
+      "NO": "Nein",
+      "NOT_REACHED": "Nicht erreicht"
+    },
+    "loading": "Beträge werden berechnet…",
+    "photo": "Foto zum Befund",
+    "noPhone": "Keine Telefonnummer",
+    "extra": "Mehrbetrag (brutto)",
+    "oldTotal": "Bisher (brutto)",
+    "newTotal": "Neu (brutto)",
+    "name": "Name",
+    "time": "Zeitpunkt",
+    "channel": "Kanal",
+    "amount": "Betrag (brutto)",
+    "approvalNumber": "Freigabenummer",
+    "note": "Notiz (optional)",
+    "resume": "Aufgabe weiterarbeiten",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "saveCallback": "Rückruf anlegen",
+    "saved": "Freigabe gespeichert",
+    "declined": "Befund abgelehnt",
+    "callbackSaved": "Rückruf in „Meine Aufgaben“",
+    "declinedReason": "Telefonisch abgelehnt von {{name}} am {{at}}.",
+    "callbackText": "Rückruf {{name}}: {{finding}}",
+    "failed": "Antwort nicht gespeichert",
+    "totalChanged": "Betrag geändert: jetzt {{total}} €. Nichts gespeichert.",
+    "blocked": {
+      "answer": "Antwort wählen",
+      "name": "Name fehlt",
+      "amount": "Betrag unter dem neuen Gesamtbetrag",
+      "approvalNumber": "Freigabenummer fehlt",
+      "preview": "Beträge noch nicht berechnet"
     }
   }
 }

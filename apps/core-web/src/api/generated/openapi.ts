@@ -16766,6 +16766,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/findings/{proposalId}/phone-approval/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FindingPhoneAnswerController_preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/findings/{proposalId}/phone-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["FindingPhoneAnswerController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/commands/interpret": {
         parameters: {
             query?: never;
@@ -28122,6 +28154,11 @@ export interface components {
             note: string | null;
             /** @description The user who recorded an advisor decision. Null for a customer link decision. */
             recorded_by_user_id: string | null;
+            recorded_by_name: string | null;
+            /** @description Who agreed or declined, where it was recorded. */
+            customer_name: string | null;
+            /** @description Agreed by phone or in person on a version that was never sent (AUT-4737). */
+            without_send: boolean;
         };
         WorkshopEstimateSentChangeDto: {
             /** @description Gross total of the order now, priced like the sent version. Can equal the sent total when only lines changed. */
@@ -28230,8 +28267,10 @@ export interface components {
             decision: "APPROVED" | "DECLINED" | null;
             /** @description Name of the advisor who sent the estimate version or recorded the phone call. Set for an estimate handover and a phone ready notice; null when unknown. */
             actor_name: string | null;
-            /** @description Name the customer typed on the device at the counter. Set for an in-person approval only. */
+            /** @description Who decided: the name typed on the device at the counter, or recorded with a phone approval. */
             customer_name?: string | null;
+            /** @description Agreed on a version that was never sent (AUT-4737). */
+            without_send?: boolean;
         };
         WorkshopOrderCommunicationsResponseDto: {
             data: components["schemas"]["WorkshopOrderCommunicationDto"][];
@@ -39433,6 +39472,53 @@ export interface components {
             slotEndAt: string;
             /** Format: date-time */
             holdExpiresAt: string;
+        };
+        FindingPhonePreviewDto: {
+            /** @description The task lines including the proposed ones. Left out when the task has them already. */
+            line_items?: components["schemas"]["ReplaceWorkshopTaskLineItemDto"][];
+            /** @description Required with line_items. */
+            line_items_version?: number;
+        };
+        FindingPhonePreviewResponseDto: {
+            current_total_gross: string;
+            extra_gross: string;
+            new_total_gross: string;
+            /** @description Who approves for the order (AUT-4588). */
+            approver_name: string;
+            approver_phone: string | null;
+            /** @description The payer approves and needs a number. */
+            approval_number_required: boolean;
+            approval_number: string | null;
+            task_waiting: boolean;
+        };
+        ApproveFindingByPhoneDto: {
+            /** @description The task lines including the proposed ones. Left out when the task has them already. */
+            line_items?: components["schemas"]["ReplaceWorkshopTaskLineItemDto"][];
+            /** @description Required with line_items. */
+            line_items_version?: number;
+            /**
+             * @description The new gross total the dialog showed.
+             * @example 420.00
+             */
+            expected_total_gross: string;
+            /**
+             * @description The gross amount agreed.
+             * @example 420.00
+             */
+            amount_gross: string;
+            customer_name: string;
+            /** @enum {string} */
+            channel: "PHONE" | "IN_PERSON" | "EMAIL";
+            /** Format: date-time */
+            decided_at?: string;
+            note?: string;
+            approval_number?: string;
+            /** @description Let the waiting task of the finding go on. */
+            resume_task?: boolean;
+        };
+        FindingPhoneApprovalResponseDto: {
+            version_id: string;
+            total_gross: string;
         };
         WorkshopCommandPositionLineDto: {
             preset_key?: string;
@@ -70739,6 +70825,58 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    FindingPhoneAnswerController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindingPhonePreviewDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingPhonePreviewResponseDto"];
+                };
+            };
+        };
+    };
+    FindingPhoneAnswerController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveFindingByPhoneDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingPhoneApprovalResponseDto"];
+                };
             };
         };
     };

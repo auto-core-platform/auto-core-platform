@@ -8278,6 +8278,8 @@ model WorkshopEstimateApproval {
   signature_request                SignatureRequest?              @relation(fields: [tenant_id, signature_request_id], references: [tenant_id, id], onDelete: Restrict, map: "wea_signature_request_fkey")
   recorded_by_user_id              String?
   recorded_by_user                 User?                          @relation("WorkshopEstimateApprovalRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
+  /// AUT-4737: agreed by phone (or in person) on a version that was never sent to the customer.
+  without_send                     Boolean                        @default(false)
   createdAt                        DateTime                       @default(now())
 
   @@unique([tenant_id, id], map: "wea_tenant_id_uq")

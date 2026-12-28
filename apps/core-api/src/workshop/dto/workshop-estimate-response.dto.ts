@@ -104,6 +104,22 @@ export class WorkshopEstimateApprovalDto {
       'The user who recorded an advisor decision. Null for a customer link decision.',
   })
   recorded_by_user_id!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  recorded_by_name!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Who agreed or declined, where it was recorded.',
+  })
+  customer_name!: string | null;
+
+  @ApiProperty({
+    description:
+      'Agreed by phone or in person on a version that was never sent (AUT-4737).',
+  })
+  without_send!: boolean;
 }
 
 export class WorkshopEstimateSentChangeDto {

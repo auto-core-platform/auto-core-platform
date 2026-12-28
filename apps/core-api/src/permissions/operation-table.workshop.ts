@@ -516,6 +516,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'FindingPhoneAnswerController.preview': op(
+    'workshop.estimate.decide',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'FindingPhoneAnswerController.approve': op(
+    'workshop.estimate.decide',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopEstimateController.recordOverrunNotice': op(
     'workshop.overrun.notify',
     BACK_OFFICE,

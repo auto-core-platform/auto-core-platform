@@ -207,3 +207,52 @@ test('WHEN the advisor rejects the open finding on a phone THEN the dialog asks 
   await expect(page.getByTestId('open-findings-banner')).toHaveCount(0)
   expect(errors, 'console or network errors').toEqual([])
 })
+
+/** AUT-4737: the customer's yes on the phone, keyboard only, on a phone screen. */
+test('WHEN the advisor records a yes on the phone with the keyboard at 390 px THEN the dialog saves it in one call', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const errors = trackErrors(page)
+  await openOrder(page, { open: true, viewport: { width: 390, height: 844 } })
+  const base = `/api/workshop/orders/${ORDER_ID}/findings/p-lines/phone-approval`
+  await page.route(AutoCorePage.apiRouteMatcher(`${base}/preview`), (route) =>
+    route.fulfill(
+      json({
+        current_total_gross: '45.60',
+        extra_gross: '337.20',
+        new_total_gross: '382.80',
+        approver_name: 'Erika Musterfrau',
+        approver_phone: '+43 660 1234567',
+        approval_number_required: false,
+        approval_number: null,
+        task_waiting: true,
+      }, 201),
+    ),
+  )
+  const approvals: Array<Record<string, unknown>> = []
+  await page.route(AutoCorePage.apiRouteMatcher(base), (route) => {
+    approvals.push(route.request().postDataJSON())
+    return route.fulfill(json({ version_id: 'v1', total_gross: '382.80' }, 201))
+  })
+
+  const phone = deWorkshop.phoneAnswer
+  await page.getByTestId('finding-phone-p-lines').focus()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByTestId('phone-answer-totals')).toContainText('382,80')
+  const yes = dialog.getByRole('radio', { name: phone.answers.YES })
+  await yes.focus()
+  await page.keyboard.press('Space')
+  await expect(dialog.getByLabel(phone.name)).toHaveValue('Erika Musterfrau')
+  for (const control of [yes, dialog.getByRole('button', { name: phone.save }), dialog.getByLabel(phone.amount)]) {
+    await expect.poll(async () => Math.round((await control.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  }
+  await expectNoPageScroll(page)
+  await testInfo.attach('finding-phone-answer-dialog-de-390', { body: await page.screenshot(), contentType: 'image/png' })
+
+  await dialog.getByRole('button', { name: phone.save }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(approvals).toHaveLength(1)
+  expect(approvals[0]).toMatchObject({ expected_total_gross: '382.80', channel: 'PHONE', resume_task: true })
+  expect(errors, 'console or network errors').toEqual([])
+})

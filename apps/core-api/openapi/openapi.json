@@ -50880,6 +50880,102 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/findings/{proposalId}/phone-approval/preview": {
+      "post": {
+        "operationId": "FindingPhoneAnswerController_preview",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "proposalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindingPhonePreviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingPhonePreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/findings/{proposalId}/phone-approval": {
+      "post": {
+        "operationId": "FindingPhoneAnswerController_approve",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "proposalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveFindingByPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingPhoneApprovalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/commands/interpret": {
       "post": {
         "description": "Local resolution only. No provider call and no domain write; one replay row is stored for the command.",
@@ -87916,6 +88012,19 @@
             "type": "string",
             "nullable": true,
             "description": "The user who recorded an advisor decision. Null for a customer link decision."
+          },
+          "recorded_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who agreed or declined, where it was recorded."
+          },
+          "without_send": {
+            "type": "boolean",
+            "description": "Agreed by phone or in person on a version that was never sent (AUT-4737)."
           }
         },
         "required": [
@@ -87926,7 +88035,10 @@
           "amount_quoted_gross",
           "customer_reaction",
           "note",
-          "recorded_by_user_id"
+          "recorded_by_user_id",
+          "recorded_by_name",
+          "customer_name",
+          "without_send"
         ]
       },
       "WorkshopEstimateSentChangeDto": {
@@ -88335,7 +88447,11 @@
           "customer_name": {
             "type": "string",
             "nullable": true,
-            "description": "Name the customer typed on the device at the counter. Set for an in-person approval only."
+            "description": "Who decided: the name typed on the device at the counter, or recorded with a phone approval."
+          },
+          "without_send": {
+            "type": "boolean",
+            "description": "Agreed on a version that was never sent (AUT-4737)."
           }
         },
         "required": [
@@ -125403,6 +125519,141 @@
           "slotStartAt",
           "slotEndAt",
           "holdExpiresAt"
+        ]
+      },
+      "FindingPhonePreviewDto": {
+        "type": "object",
+        "properties": {
+          "line_items": {
+            "description": "The task lines including the proposed ones. Left out when the task has them already.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplaceWorkshopTaskLineItemDto"
+            }
+          },
+          "line_items_version": {
+            "type": "number",
+            "description": "Required with line_items."
+          }
+        }
+      },
+      "FindingPhonePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "current_total_gross": {
+            "type": "string"
+          },
+          "extra_gross": {
+            "type": "string"
+          },
+          "new_total_gross": {
+            "type": "string"
+          },
+          "approver_name": {
+            "type": "string",
+            "description": "Who approves for the order (AUT-4588)."
+          },
+          "approver_phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "approval_number_required": {
+            "type": "boolean",
+            "description": "The payer approves and needs a number."
+          },
+          "approval_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "task_waiting": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current_total_gross",
+          "extra_gross",
+          "new_total_gross",
+          "approver_name",
+          "approver_phone",
+          "approval_number_required",
+          "approval_number",
+          "task_waiting"
+        ]
+      },
+      "ApproveFindingByPhoneDto": {
+        "type": "object",
+        "properties": {
+          "line_items": {
+            "description": "The task lines including the proposed ones. Left out when the task has them already.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplaceWorkshopTaskLineItemDto"
+            }
+          },
+          "line_items_version": {
+            "type": "number",
+            "description": "Required with line_items."
+          },
+          "expected_total_gross": {
+            "type": "string",
+            "example": "420.00",
+            "description": "The new gross total the dialog showed."
+          },
+          "amount_gross": {
+            "type": "string",
+            "example": "420.00",
+            "description": "The gross amount agreed."
+          },
+          "customer_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "PHONE",
+              "IN_PERSON",
+              "EMAIL"
+            ]
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "approval_number": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "resume_task": {
+            "type": "boolean",
+            "description": "Let the waiting task of the finding go on."
+          }
+        },
+        "required": [
+          "expected_total_gross",
+          "amount_gross",
+          "customer_name",
+          "channel"
+        ]
+      },
+      "FindingPhoneApprovalResponseDto": {
+        "type": "object",
+        "properties": {
+          "version_id": {
+            "type": "string"
+          },
+          "total_gross": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "total_gross"
         ]
       },
       "WorkshopCommandPositionLineDto": {
