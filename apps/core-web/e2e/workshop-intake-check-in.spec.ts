@@ -142,6 +142,9 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
     expect(created).toHaveLength(1)
     expect(created[0]).toMatchObject({ odometerUnreadable: true, fuelLevelUnreadable: true })
     expect(created[0]).not.toHaveProperty('odometer')
+    // The "order created" toast sits over the footer; it stays while the pointer rests on it.
+    await page.mouse.move(0, 0)
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
     await expect(page.getByRole('checkbox', { name: DE_WORKSHOP.orderIntake.unreadableOdometer })).toBeChecked()
     await page.getByTestId('check-in-next').click()
     await page.getByTestId('check-in-next').click()
@@ -158,9 +161,6 @@ test.describe('AUT-1952: Annahme führt in den Check-in', () => {
     await page.mouse.up()
     await page.getByTestId('check-in-step-review').scrollIntoViewIfNeeded()
     await testInfo.attach('aut-3912-check-in-not-readable-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
-    // The "order created" toast sits over the footer; it stays while the pointer rests on it.
-    await page.mouse.move(0, 0)
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
     await page.getByTestId('check-in-complete').click()
 
     await expect.poll(() => completed).toBe(true)
