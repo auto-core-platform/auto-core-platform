@@ -26515,6 +26515,15 @@ export interface components {
             year: number;
             plate?: string | null;
         };
+        BoardNextStepDto: {
+            /** @enum {string} */
+            kind: "ACCEPT" | "FINISH";
+            /** @description The last open task; checking it off finishes the order. */
+            taskId: string | null;
+            /** @enum {string|null} */
+            blockedReason: "NO_TASKS" | "OPEN_TASKS" | "CAR_WITH_CUSTOMER" | null;
+            openTaskCount: number;
+        };
         BoardMechanicHoursDto: {
             /** @description Null: the order's mechanic. */
             mechanicId: string | null;
@@ -26592,6 +26601,8 @@ export interface components {
              * @example 2.5
              */
             plannedLaborHours?: number;
+            /** @description The status step the board offers (AUT-3757). */
+            nextStep?: components["schemas"]["BoardNextStepDto"] | null;
             /**
              * @description Open LABOR hours (tasks not DONE) that fall on the board day, by the capacity grid's day rule (later orders 0, multi-day orders their share, overdue orders carried over).
              * @example 1.5

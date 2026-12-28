@@ -82917,6 +82917,41 @@
           "year"
         ]
       },
+      "BoardNextStepDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ACCEPT",
+              "FINISH"
+            ]
+          },
+          "taskId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The last open task; checking it off finishes the order."
+          },
+          "blockedReason": {
+            "type": "string",
+            "enum": [
+              "NO_TASKS",
+              "OPEN_TASKS",
+              "CAR_WITH_CUSTOMER"
+            ],
+            "nullable": true
+          },
+          "openTaskCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "taskId",
+          "blockedReason",
+          "openTaskCount"
+        ]
+      },
       "BoardMechanicHoursDto": {
         "type": "object",
         "properties": {
@@ -83156,6 +83191,16 @@
             "type": "number",
             "example": 2.5,
             "description": "Sum of the LABOR hours of all tasks, counted like the capacity grid."
+          },
+          "nextStep": {
+            "nullable": true,
+            "description": "The status step the board offers (AUT-3757).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BoardNextStepDto"
+              }
+            ]
           },
           "plannedLaborHoursOnDay": {
             "type": "number",

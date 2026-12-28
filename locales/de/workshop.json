@@ -282,6 +282,24 @@
     "bayUnassigned": "Arbeitsplatzzuweisung entfernt",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Rückgängig",
+    "step": {
+      "menu": "Status",
+      "menuAria": "Status von {{orderNumber}} ändern",
+      "finish": "Fertigmelden",
+      "changed": "Auftrag wurde inzwischen geändert",
+      "loadFailed": "Auftrag konnte nicht geladen werden",
+      "blocked": {
+        "noReturn": "Kein Zurück",
+        "derived": "Folgt aus der Arbeit",
+        "automatic": "Folgt automatisch",
+        "acceptFirst": "Zuerst annehmen",
+        "openTasks_one": "{{count}} Aufgabe offen",
+        "openTasks_other": "{{count}} Aufgaben offen",
+        "noTasks": "Keine Aufgabe",
+        "carAway": "Auto ist beim Kunden",
+        "noPermission": "Keine Berechtigung"
+      }
+    },
     "a11y": {
       "orderFallback": "Werkstattauftrag",
       "unknownColumn": "eine unbekannte Spalte",
