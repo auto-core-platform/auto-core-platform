@@ -17,6 +17,11 @@
     "saveViewTitle": "Fahrzeugbestand",
     "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Kunde",
     "statusFilterAria": "Status filtern",
+    "filters": {
+      "make": "Marke",
+      "priceMax": "Preis bis (€)",
+      "standingOver": "Standtage über"
+    },
     "allStatuses": "Alle Status",
     "deleteDraftTitle": "Ankauf-Entwurf löschen",
     "deleteDraftConfirm": "Diesen Ankauf-Entwurf wirklich löschen?",

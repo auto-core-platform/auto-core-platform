@@ -55861,7 +55861,10 @@ export interface operations {
     VehicleStockController_cappedCount: {
         parameters: {
             query: {
+                make?: string;
+                price_max?: string;
                 search: string;
+                standing_days_over?: string;
                 stock_status: string;
             };
             header: {
@@ -55888,13 +55891,16 @@ export interface operations {
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
                 limit?: number;
+                make?: string;
                 page?: number;
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                price_max?: string;
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
+                standing_days_over?: string;
                 stock_status?: "ON_ORDER" | "IN_STOCK" | "RESERVED" | "IN_PREP" | "SOLD" | "PURCHASE_DRAFT" | "RESERVATION_EXPIRED" | "SALE_DRAFT";
             };
             header?: {

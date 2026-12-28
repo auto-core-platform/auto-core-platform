@@ -6,6 +6,9 @@ import {
   seedTestTenantMember,
 } from './tenant-test-utils.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { randomBytes } from 'node:crypto';
+import { SCOPE_CONTEXT_HEADER } from '../src/auth/scope-context/scope-context.constants.js';
+import { mintListScopeContext } from './helpers/list-scope-context.js';
 import {
   createVehicleStockSuite,
   disposeVehicleStockSuite,
@@ -198,6 +201,225 @@ describe('Vehicle stock trading (e2e)', () => {
       expect(
         listRes.body.data.some((item: { id: string }) => item.id === flaggedId),
       ).toBe(false);
+    });
+  });
+
+  describe('price sort and list filters (AUT-3603)', () => {
+    const DAY_MS = 86_400_000;
+    const make = `Preisfilter${randomBytes(3).toString('hex')}`;
+    const ids: Record<'cheap' | 'dear' | 'old' | 'unpriced', string> = {
+      cheap: '',
+      dear: '',
+      old: '',
+      unpriced: '',
+    };
+
+    beforeAll(async () => {
+      const cars = [
+        { key: 'cheap', price: 9900, days: 5 },
+        { key: 'dear', price: 31000, days: 40 },
+        { key: 'old', price: 15000, days: 200 },
+        { key: 'unpriced', price: null, days: 120 },
+      ] as const;
+      for (const car of cars) {
+        const created = await createAndReceive({
+          vin: vin(`PF-${car.key}`),
+          sellerType: 'VENDOR',
+        });
+        ids[car.key] = created.received.vehicle_id;
+        const vehicle = await prisma.vehicle.update({
+          where: { id: ids[car.key] },
+          data: {
+            make,
+            stock_received_at: new Date(Date.now() - car.days * DAY_MS),
+          },
+        });
+        if (car.price === null) continue;
+        await prisma.vehicleListing.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: vehicle.site_id as string,
+            vehicle_id: vehicle.id,
+            stock_purchase_id: created.purchase.id,
+            listing_ref: `L${randomBytes(16).toString('hex')}`,
+            content_sha256: randomBytes(32).toString('hex'),
+            price_gross_eur: car.price,
+          },
+        });
+      }
+    });
+
+    async function listIds(query: Record<string, string>, token = authToken) {
+      const res = await request(app.getHttpServer())
+        .get('/api/vehicle-stock')
+        .query({ limit: '100', ...query })
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      return (res.body.data as { id: string }[]).map((row) => row.id);
+    }
+
+    it('sorts by the asking price with unpriced cars last in both directions', async () => {
+      const query = { make, sortField: 'listing_price' };
+      expect(await listIds({ ...query, sortDirection: 'asc' })).toEqual([
+        ids.cheap,
+        ids.old,
+        ids.dear,
+        ids.unpriced,
+      ]);
+      expect(await listIds({ ...query, sortDirection: 'desc' })).toEqual([
+        ids.dear,
+        ids.old,
+        ids.cheap,
+        ids.unpriced,
+      ]);
+      // Pages cut the same order.
+      expect(
+        await listIds({
+          ...query,
+          sortDirection: 'asc',
+          limit: '2',
+          page: '2',
+        }),
+      ).toEqual([ids.dear, ids.unpriced]);
+    });
+
+    it('filters by price, make and standing days, alone and combined', async () => {
+      const sorted = { sortField: 'listing_price', sortDirection: 'asc' };
+      expect(
+        await listIds({
+          ...sorted,
+          make: make.toUpperCase(),
+          price_max: '15000',
+        }),
+      ).toEqual([ids.cheap, ids.old]);
+      expect(
+        await listIds({ ...sorted, make, standing_days_over: '90' }),
+      ).toEqual([ids.old, ids.unpriced]);
+      expect(
+        await listIds({
+          make,
+          price_max: '15000',
+          standing_days_over: '90',
+          stock_status: 'IN_STOCK',
+        }),
+      ).toEqual([ids.old]);
+      // "Over 40" starts at day 41, like the Standtage column counts.
+      expect(await listIds({ make, standing_days_over: '40' })).not.toContain(
+        ids.dear,
+      );
+      expect(await listIds({ make, standing_days_over: '39' })).toContain(
+        ids.dear,
+      );
+      expect(await listIds({ make, price_max: '100' })).toEqual([]);
+    });
+
+    it('applies the filters to the cursor list and its count', async () => {
+      const { scopeContext } = await mintListScopeContext(app, authToken);
+      const query = {
+        stock_status: 'IN_STOCK',
+        make,
+        price_max: '15000',
+      };
+      const get = (path: string, extra: Record<string, string>) =>
+        request(app.getHttpServer())
+          .get(path)
+          .query({ ...query, ...extra })
+          .set('Authorization', `Bearer ${authToken}`)
+          .set(SCOPE_CONTEXT_HEADER, scopeContext)
+          .expect(200);
+
+      const first = await get('/api/vehicle-stock', {
+        pagination: 'cursor',
+        limit: '1',
+      });
+      const second = await get('/api/vehicle-stock', {
+        pagination: 'cursor',
+        limit: '1',
+        cursor: first.body.meta.nextCursor,
+      });
+      expect(
+        [...first.body.data, ...second.body.data]
+          .map((row: { id: string }) => row.id)
+          .sort(),
+      ).toEqual([ids.cheap, ids.old].sort());
+      const count = await get('/api/vehicle-stock/capped-count', {});
+      expect(count.body.count).toBe(2);
+    });
+
+    it('finds an accented make without accents and takes % and _ literally', async () => {
+      const created = await createAndReceive({
+        vin: vin('PF-ACCENT'),
+        sellerType: 'VENDOR',
+      });
+      const accentedId = created.received.vehicle_id;
+      await prisma.vehicle.update({
+        where: { id: accentedId },
+        data: { make: 'Škoda' },
+      });
+      const draft = await request(app.getHttpServer())
+        .post('/api/vehicle-purchases')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          seller_type: 'VENDOR',
+          vendor_id: created.purchase.vendor_id,
+          vin: vin('PF-DRAFT'),
+          make: 'Škoda',
+          model: 'Fabia',
+          year: 2019,
+          purchase_price: 5000,
+        })
+        .expect(201);
+
+      expect(await listIds({ make: 'skoda' })).toEqual([accentedId]);
+      expect(
+        await listIds({ make: 'skoda', stock_status: 'PURCHASE_DRAFT' }),
+      ).toEqual([draft.body.id]);
+      for (const wildcard of ['%', '_']) {
+        expect(await listIds({ make: wildcard })).toEqual([]);
+      }
+
+      const { scopeContext } = await mintListScopeContext(app, authToken);
+      const get = (path: string, query: Record<string, string>) =>
+        request(app.getHttpServer())
+          .get(path)
+          .query({ stock_status: 'IN_STOCK', ...query })
+          .set('Authorization', `Bearer ${authToken}`)
+          .set(SCOPE_CONTEXT_HEADER, scopeContext)
+          .expect(200);
+      const cursor = await get('/api/vehicle-stock', {
+        make: 'skoda',
+        pagination: 'cursor',
+      });
+      expect(cursor.body.data.map((row: { id: string }) => row.id)).toEqual([
+        accentedId,
+      ]);
+      const count = await get('/api/vehicle-stock/capped-count', {
+        make: 'skoda',
+      });
+      expect(count.body.count).toBe(1);
+    });
+
+    it("never returns another tenant's cars", async () => {
+      expect(
+        await listIds(
+          { make, price_max: '50000', sortField: 'listing_price' },
+          otherAuthToken,
+        ),
+      ).toEqual([]);
+    });
+
+    it('rejects a price or day bound that is not a number with 400', async () => {
+      for (const query of [
+        { price_max: 'abc' },
+        { standing_days_over: '-1' },
+      ]) {
+        const res = await request(app.getHttpServer())
+          .get('/api/vehicle-stock')
+          .query(query)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(400);
+        expect(res.body.code).toBe('VEHICLE_STOCK_FILTER_INVALID');
+      }
     });
   });
 

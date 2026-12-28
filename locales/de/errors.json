@@ -1880,6 +1880,7 @@
     "VEHICLE_STOCK_ACCOUNT_MISSING": "Das Fahrzeugbestandskonto fehlt im Exportprofil.",
     "VEHICLE_STOCK_AS_OF_INVALID": "Der Stichtag ist kein gültiges Datum.",
     "VEHICLE_STOCK_AS_OF_IN_FUTURE": "Der Stichtag darf nicht in der Zukunft liegen.",
+    "VEHICLE_STOCK_FILTER_INVALID": "Ungültiger Filterwert. Bitte eine Zahl ab 0 eingeben.",
     "VEHICLE_STOCK_LOCATION_NOT_FOUND": "Der Lagerort wurde nicht gefunden. Bitte einen anderen wählen.",
     "VEHICLE_STOCK_LOCATION_SITE_MISMATCH": "Der Lagerort gehört zu einem anderen Standort. Bitte Standort wechseln oder anderen Ort wählen.",
     "VEHICLE_STOCK_PREP_FEE_LINE_NOT_FOUND": "Die Pauschalenposition wurde nicht gefunden. Bitte den Auftrag neu laden.",

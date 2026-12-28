@@ -1225,6 +1225,11 @@
     "de": "Unbekannter Bestandsstatus. Bitte einen Status aus dem Filter wählen.",
     "public": true
   },
+  "VEHICLE_STOCK_FILTER_INVALID": {
+    "en": "Invalid filter value. Enter a number of 0 or more.",
+    "de": "Ungültiger Filterwert. Bitte eine Zahl ab 0 eingeben.",
+    "public": true
+  },
   "VEHICLE_EXPECTED_LOCATION_REQUIRED": {
     "en": "The current lot is missing. Reload the page and try again.",
     "de": "Der bisherige Stellplatz fehlt. Bitte neu laden und erneut versuchen.",

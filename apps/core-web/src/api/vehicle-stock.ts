@@ -9,6 +9,12 @@ import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { useCursorList, type CursorListQueryParams } from './cursor-list'
 import { readOffsetPage } from './cursor-recovery'
 import { buildDataTableUrl, resolveListSearch } from './data-table-query'
+import {
+  VEHICLE_STOCK_FILTER_PARAMS,
+  vehicleStockEpisodeKey,
+  vehicleStockFilterParams,
+  withUsableVehicleStockFilters,
+} from './vehicle-stock-filters'
 import type { components } from './generated/openapi'
 import { vehicleKeys } from './vehicles'
 import type { VehicleSaleFinancing } from './vehicle-sale-financing'
@@ -700,9 +706,9 @@ export function useVehicleStock(
     enabled: options?.enabled ?? true,
     ...(options?.fresh ? { staleTime: 0 } : {}),
     queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(offsetEpisodeKey, queryParams?.page, async () => {
-      const url = buildDataTableUrl('/api/vehicle-stock', queryParams, {
+      const url = buildDataTableUrl('/api/vehicle-stock', withUsableVehicleStockFilters(queryParams), {
         searchFallbackFilterFields: VEHICLE_STOCK_SEARCH_FILTER_FIELDS,
-        exactFilterMap: { stock_status: 'stock_status' },
+        exactFilterMap: { stock_status: 'stock_status', ...VEHICLE_STOCK_FILTER_PARAMS },
       })
       const response = await fetchWithAuth(url, withScopeContextHeader())
       if (!response.ok) throw new Error('Failed to fetch vehicle stock')
@@ -711,27 +717,19 @@ export function useVehicleStock(
   })
 }
 
-function vehicleStockCursorEpisodeKey(params: Record<string, string | undefined>) {
-  return JSON.stringify({
-    search: params.search ?? '',
-    stock_status: params.stock_status ?? '',
-    sortField: params.sortField ?? '',
-    sortDirection: params.sortDirection ?? '',
-  })
-}
-
 /** Infinite dealer-stock list (cap 2,000 rows) with its capped count; idle while the offset list is in charge. */
 export function useVehicleStockCursorList(queryParams: DataTableQueryParams, enabled: boolean) {
   const filters = {
     search: resolveListSearch(queryParams, VEHICLE_STOCK_SEARCH_FILTER_FIELDS),
     stock_status: queryParams.filters.find((filter) => filter.field === 'stock_status')?.value,
+    ...vehicleStockFilterParams(queryParams),
   }
   const params = { ...filters, sortField: queryParams.sortField, sortDirection: queryParams.sortDirection }
   return useCursorList<VehicleStockRow>({
     enabled,
     path: '/api/vehicle-stock',
     countPath: '/api/vehicle-stock/capped-count',
-    semanticEpisodeKey: vehicleStockCursorEpisodeKey(params),
+    semanticEpisodeKey: vehicleStockEpisodeKey(params),
     listKey: vehicleStockKeys.cursorList(params),
     countKey: vehicleStockKeys.cappedCount(filters),
     params,

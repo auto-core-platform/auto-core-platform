@@ -27347,8 +27347,32 @@
         "operationId": "VehicleStockController_cappedCount",
         "parameters": [
           {
+            "name": "make",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "price_max",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "standing_days_over",
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -27412,6 +27436,14 @@
             }
           },
           {
+            "name": "make",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -27443,6 +27475,14 @@
             }
           },
           {
+            "name": "price_max",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -27464,6 +27504,14 @@
           },
           {
             "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "standing_days_over",
             "required": false,
             "in": "query",
             "schema": {

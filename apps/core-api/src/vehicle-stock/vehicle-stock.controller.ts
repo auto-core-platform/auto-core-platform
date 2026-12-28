@@ -92,13 +92,29 @@ export class VehicleStockController {
   })
   @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
   @ApiOkResponse({ type: CappedListCountResponseDto })
+  @ApiQuery({ name: 'make', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'price_max', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'standing_days_over',
+    required: false,
+    schema: { type: 'string' },
+  })
   cappedCount(
     @Query('search') search?: string,
     @Query('stock_status') stockStatus?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+    @Query('make') make?: string,
+    @Query('price_max') priceMax?: string,
+    @Query('standing_days_over') standingDaysOver?: string,
   ) {
     return this.stock.cappedListCount(
-      { search, stock_status: stockStatus },
+      {
+        search,
+        stock_status: stockStatus,
+        make,
+        price_max: priceMax,
+        standing_days_over: standingDaysOver,
+      },
       scopeContext,
     );
   }
@@ -125,6 +141,13 @@ export class VehicleStockController {
     description: 'Required in cursor mode (ADR-0038).',
   })
   @ApiListCursorModeQuery()
+  @ApiQuery({ name: 'make', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'price_max', required: false, schema: { type: 'string' } })
+  @ApiQuery({
+    name: 'standing_days_over',
+    required: false,
+    schema: { type: 'string' },
+  })
   list(
     @Query('search') search?: string,
     @Query('stock_status') stockStatus?: string,
@@ -136,6 +159,9 @@ export class VehicleStockController {
     @Query('pagination') pagination?: string,
     @Query('cursor') cursor?: string,
     @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+    @Query('make') make?: string,
+    @Query('price_max') priceMax?: string,
+    @Query('standing_days_over') standingDaysOver?: string,
   ) {
     return this.costVisibility.project(
       dispatchVehicleStockList(
@@ -150,6 +176,9 @@ export class VehicleStockController {
           sortDirection,
           pagination,
           cursor,
+          make,
+          price_max: priceMax,
+          standing_days_over: standingDaysOver,
         },
         scopeContext,
       ),
