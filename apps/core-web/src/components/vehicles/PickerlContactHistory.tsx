@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { HistorySection } from '@/components/follow-up/HistorySection'
+import { useFollowUpLabels } from '@/components/follow-up/follow-up-labels'
 import type { components } from '@/api/generated/openapi'
 import type { usePickerlContacts } from '@/api/vehicles'
 import { formatDate, formatDateTime } from '@/lib/format'
@@ -8,11 +9,12 @@ type PickerlContactEntry = components['schemas']['PickerlContactHistoryEntryDto'
 
 function HistoryEntry({ entry }: { entry: PickerlContactEntry }) {
   const { t } = useTranslation('vehicles')
+  const labels = useFollowUpLabels()
   return (
     <li className="rounded-md border p-2 text-sm">
       <p className="font-medium">
         {t(`pickerlDue.contactDialog.channels.${entry.channel}`)}
-        {entry.outcome ? ` · ${t(`pickerlDue.contactDialog.outcomes.${entry.outcome}`)}` : ''}
+        {entry.outcome ? ` · ${labels.outcome(entry.outcome)}` : ''}
       </p>
       <p className="text-muted-foreground">
         {formatDateTime(entry.contacted_at)}
