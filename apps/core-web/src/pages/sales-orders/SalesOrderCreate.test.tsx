@@ -786,6 +786,7 @@ describe('SalesOrderCreate as a quote (AUT-3370)', () => {
   it('WHEN a quote is captured THEN it is saved with a validity 14 days ahead', async () => {
     renderQuote()
     expect(screen.getByRole('heading', { name: deSales.orders.quote.createTitle })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deSales.orders.create.doneQuote })).toBeInTheDocument()
     expect(validity()).toHaveValue(defaultQuoteValidUntil().split('-').reverse().join('.'))
 
     await fill()

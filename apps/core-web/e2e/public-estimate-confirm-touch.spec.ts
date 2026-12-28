@@ -41,3 +41,45 @@ test('approval confirmations are 44px tap rows and the hint lists what is missin
   await testInfo.attach('approval-confirm-ready-de-390', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors).toEqual([])
 })
+
+test.describe('English customer (AUT-3884)', () => {
+  test.use({ locale: 'en-GB', viewport: { width: 375, height: 844 } })
+
+  test('WHEN an English customer opens the link THEN page and notices are English and switching keeps the input', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const view = createMockPublicEstimateView()
+    const body = JSON.stringify({
+      ...view,
+      document: { ...view.document, language: 'en' },
+      legal_en: { text_version: 'kv-legal-en-v1', text_sha256: 'def', paragraphs: ['This cost estimate is non-binding.'] },
+    })
+    await page.route('**/api/public/estimate-approvals/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body }))
+    await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
+    await page.goto(`/approve/${TOKEN}`)
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    await expect(page.getByText('This cost estimate is non-binding.')).toBeVisible()
+    await page.getByRole('checkbox', { name: /read the notices/ }).click()
+    await page.getByLabel('Full name').fill('Erika Beispiel')
+
+    const german = page.getByRole('button', { name: 'DE', exact: true })
+    await expect(async () => {
+      const box = await german.boundingBox()
+      expect(Math.round(box?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(44)
+    }).toPass()
+    await german.tap()
+    await expect(page.getByRole('checkbox', { name: /Hinweise gelesen/ })).toBeChecked()
+    await expect(page.getByLabel('Vollständiger Name')).toHaveValue('Erika Beispiel')
+    await page.getByRole('button', { name: 'EN', exact: true }).tap()
+
+    await page.getByText('German original (this version applies)').click()
+    await expect(page.getByTestId('legal-paragraphs').locator('[lang="de"]')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    expect(errors).toEqual([])
+    await testInfo.attach('approval-english-with-german-original-en-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+})

@@ -282,6 +282,24 @@
     "bayUnassigned": "Bay unassigned",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Undo",
+    "step": {
+      "menu": "Status",
+      "menuAria": "Change status of {{orderNumber}}",
+      "finish": "Mark finished",
+      "changed": "The order changed in the meantime",
+      "loadFailed": "Could not load the order",
+      "blocked": {
+        "noReturn": "No way back",
+        "derived": "Follows from the work",
+        "automatic": "Set automatically",
+        "acceptFirst": "Accept first",
+        "openTasks_one": "{{count}} task open",
+        "openTasks_other": "{{count}} tasks open",
+        "noTasks": "No task",
+        "carAway": "Car is with the customer",
+        "noPermission": "No permission"
+      }
+    },
     "a11y": {
       "orderFallback": "Workshop order",
       "unknownColumn": "an unknown column",
@@ -2130,7 +2148,21 @@
       "search": "Search",
       "empty": "No free slot in the next 8 weeks.",
       "error": "Search failed.",
-      "invalidHours": "Enter {{min}} to {{max}} hours."
+      "invalidHours": "Enter {{min}} to {{max}} hours.",
+      "timeOfDay": "Time of day",
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "weekdays": "Weekdays",
+      "weekday": {
+        "1": "Mon",
+        "2": "Tue",
+        "3": "Wed",
+        "4": "Thu",
+        "5": "Fri",
+        "6": "Sat",
+        "7": "Sun"
+      },
+      "more": "More slots"
     },
     "move": {
       "trigger": "Move {{number}}",
@@ -3168,6 +3200,11 @@
     "overrunBannerTitle": "Job exceeds approved estimate",
     "notifyCustomer": "Customer notified",
     "reviseAndSend": "Send revised estimate",
+    "sentChange": {
+      "sameTotal": "Lines changed since sending, total {{sent}}",
+      "sendNewVersion": "Send new version",
+      "total": "Job changed since sending: {{sent}} → {{current}}"
+    },
     "versionDraftSubline": "Not sent yet",
     "versionSentSubline": "Sent {{sent}} · valid until {{validUntil}}",
     "versionSentSublineChannel": "Sent {{sent}} ({{channel}}) · valid until {{validUntil}}",
@@ -3845,6 +3882,9 @@
     }
   },
   "publicEstimateApproval": {
+    "languageSwitchAria": "Language",
+    "showGermanOriginal": "German original (this version applies)",
+    "englishUnavailable": "No approved English translation is available for this legal text. The German version is included.",
     "nextStep": "We will contact you about the appointment.",
     "approvedAmount": "Amount: {{amount}}",
     "call": "Call: {{phone}}",
@@ -3908,6 +3948,7 @@
     "lineDiscountAmount": "Discount −{{amount}}"
   },
   "estimateList": {
+    "changedSinceSend": "Job changed",
     "title": "Estimates",
     "description": "All estimates of the site. A click opens the work order at that version.",
     "searchPlaceholder": "No., customer, plate",
@@ -4295,6 +4336,10 @@
     "slotRequested": "Requested slot",
     "slotReleased": "Requested slot (released)",
     "attachTitle": "Add to order?",
+    "attachOtherPerson": "{{customer}}'s order, requested by {{requester}}",
+    "attachNoCustomer": "Order without customer, requested by {{requester}}",
+    "attachOtherConfirm": "Different person, add anyway",
+    "attachOtherReason": "Confirm the different person first.",
     "attachConfirm": "Add",
     "attached": "Added to order {{orderNumber}}",
     "openOrderAction": "Open order",

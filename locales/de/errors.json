@@ -1074,6 +1074,7 @@
     "NUMERIC_VALUE_OUT_OF_RANGE": "Eine eingegebene Zahl ist zu groß.",
     "ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN": "Eine Terminart mit diesem Namen existiert bereits.",
     "ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND": "Die Terminart wurde nicht gefunden.",
+    "ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH": "Die anfragende Person ist nicht der Auftragskunde. Bitte bestätigen.",
     "ONLINE_BOOKING_CAPTCHA_INVALID": "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
     "ONLINE_BOOKING_CONTACT_WORKSHOP": "Diese Anfrage ist online nicht möglich. Bitte rufen Sie die Werkstatt an.",
     "ONLINE_BOOKING_CUSTOMER_CANDIDATES": "Es gibt bereits passende Kunden. Bitte einen Kunden auswählen.",

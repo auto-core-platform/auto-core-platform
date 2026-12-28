@@ -76,16 +76,25 @@ export function estimateMetaRows(
   snapshot: WorkshopEstimateSnapshot,
   t: TFunction | null,
 ): { label: string; value: string }[] {
-  const suffix = t ? t('estimate.validUntilTimeSuffix') : ' Uhr';
+  // AUT-3884: versions with an English translation write the month out in English. Older ones keep
+  // their printed form. The long English form names the time zone itself, so it takes no suffix.
+  const dateLocale = snapshot.legal_en
+    ? resolveDocumentLanguage(snapshot)
+    : 'de';
+  const timeSuffix = t ? t('estimate.validUntilTimeSuffix') : ' Uhr';
+  const suffix = dateLocale === 'en' ? '' : timeSuffix;
   const { odometer, order_number } = snapshot.order;
   return [
     {
       label: t ? t('estimate.dateLabel') : 'Datum',
-      value: formatWorkshopEstimateDate(new Date(snapshot.document.issued_at)),
+      value: formatWorkshopEstimateDate(
+        new Date(snapshot.document.issued_at),
+        dateLocale,
+      ),
     },
     {
       label: t ? t('estimate.validUntilLabel') : 'Gültig bis',
-      value: `${formatWorkshopEstimateValidUntil(new Date(snapshot.document.valid_until))}${suffix}`,
+      value: `${formatWorkshopEstimateValidUntil(new Date(snapshot.document.valid_until), dateLocale)}${suffix}`,
     },
     { label: t ? t('estimate.orderLabel') : 'Auftrag', value: order_number },
     {

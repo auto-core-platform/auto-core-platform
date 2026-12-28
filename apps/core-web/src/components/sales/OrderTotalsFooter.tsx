@@ -3,7 +3,14 @@ import { formatCurrency } from '@/lib/utils'
 import type { TaxSummary } from '@/pages/sales-orders/sales-order-tax'
 
 /** Footer of a document: net, VAT per rate and bold gross, as on the invoice. */
-export function OrderTotalsFooter({ summary }: { summary: TaxSummary }) {
+export function OrderTotalsFooter({
+  summary,
+  stored = true,
+}: {
+  summary: TaxSummary
+  /** False on the page of a new order, where the customer may still be missing. */
+  stored?: boolean
+}) {
   const { t } = useTranslation('sales')
   return (
     <dl
@@ -26,6 +33,12 @@ export function OrderTotalsFooter({ summary }: { summary: TaxSummary }) {
           {summary.complete ? formatCurrency(summary.gross) : '–'}
         </dd>
       </div>
+      {summary.complete ? null : (
+        <div className="basis-full text-right text-xs text-muted-foreground">
+          <dt className="sr-only">{t('orders.totals.gross')}</dt>
+          <dd data-testid="order-total-gross-reason">{t(stored ? 'orders.totals.grossPendingLine' : 'orders.totals.grossPending')}</dd>
+        </div>
+      )}
     </dl>
   )
 }
