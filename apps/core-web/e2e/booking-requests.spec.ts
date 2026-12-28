@@ -546,6 +546,24 @@ test.describe('Booking requests (AUT-1153)', () => {
     expect(failedResponses).toEqual([])
   })
 
+  test('WHEN a company name with a legal form is accepted THEN the company checkbox is preticked and accept sends newCustomerCompany', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    const decisions = await mockRequests(page, { match: NEW_MATCH, items: [{ ...REQUEST, customerName: 'Elektro Huber GmbH' }] })
+    const { consoleErrors, failedResponses } = collectErrors(page)
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/workshop/booking-requests')
+    await page.getByTestId('booking-request-card').getByRole('button', { name: de.accept }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('checkbox', { name: de.newCustomerCompany })).toBeChecked()
+    await attach(page, testInfo, 'booking-requests-company-preticked-de-375')
+    await dialog.getByRole('button', { name: de.acceptConfirm }).click()
+    await expect(page.getByText(de.empty)).toBeVisible()
+    expect(decisions[0]?.body).toEqual({ newCustomerCompany: true })
+    expect(consoleErrors).toEqual([])
+    expect(failedResponses).toEqual([])
+  })
+
   test('WHEN the advisor searches another customer and vehicle THEN accept sends the searched ids', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     const decisions = await mockRequests(page, { match: NEW_MATCH })
