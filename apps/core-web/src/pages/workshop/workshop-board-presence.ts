@@ -54,9 +54,9 @@ export function boardAbsentAssignedMessage(
   name: string,
   presence: BoardPresence | undefined,
   /** The order's appointment, if it has one: no hint when the mechanic is back by then. */
-  scheduledStartAt?: string | null,
+  order?: { scheduledStartAt?: string | null },
 ): string | null {
-  if (!presence || !isBoardPresenceAbsent(presence) || isBackForAppointment(presence, scheduledStartAt)) return null
+  if (!presence || !isBoardPresenceAbsent(presence) || isBackForAppointment(presence, order?.scheduledStartAt)) return null
   const key = presence.presenceStatus === 'ON_LEAVE' ? 'board.presence.leaveAssigned' : 'board.presence.absentAssigned'
   return t(key, { name, status: boardPresenceText(t, presence) })
 }

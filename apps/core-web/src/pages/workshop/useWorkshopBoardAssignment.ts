@@ -188,7 +188,7 @@ export function useWorkshopBoardAssignment(
       mutateAsync(payload)
         .then((updated) => {
           const previous = orders.find((candidate) => candidate.id === orderId)
-          const absentMessage = boardAbsentAssignedMessage(t, target?.label ?? '', presence, previous?.scheduledStartAt)
+          const absentMessage = boardAbsentAssignedMessage(t, target?.label ?? '', presence, previous)
           if (absentMessage) {
             toastWarningWithUndo(absentMessage, buildWarningUndo(previous, payload, undoable))
             return

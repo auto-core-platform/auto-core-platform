@@ -80,13 +80,13 @@ describe('absence warning and the appointment (AUT-3752)', () => {
 
   it('not clocked in: warns for an appointment today, not for a later day (Vienna date)', () => {
     const late = { ...base, presenceStatus: 'NOT_PRESENT' as const }
-    expect(boardAbsentAssignedMessage(t, 'Cem', late, '2026-12-10T12:00:00.000Z')).not.toBeNull()
-    expect(boardAbsentAssignedMessage(t, 'Cem', late, '2026-12-10T23:30:00.000Z')).toBeNull()
+    expect(boardAbsentAssignedMessage(t, 'Cem', late, { scheduledStartAt: '2026-12-10T12:00:00.000Z' })).not.toBeNull()
+    expect(boardAbsentAssignedMessage(t, 'Cem', late, { scheduledStartAt: '2026-12-10T23:30:00.000Z' })).toBeNull()
   })
 
   it('on leave without an appointment or a leave end still warns', () => {
     const leave = { ...base, presenceStatus: 'ON_LEAVE' as const }
-    expect(boardAbsentAssignedMessage(t, 'Cem', leave, null)).not.toBeNull()
-    expect(boardAbsentAssignedMessage(t, 'Cem', leave, '2026-12-30T08:00:00.000Z')).not.toBeNull()
+    expect(boardAbsentAssignedMessage(t, 'Cem', leave, { scheduledStartAt: null })).not.toBeNull()
+    expect(boardAbsentAssignedMessage(t, 'Cem', leave, { scheduledStartAt: '2026-12-30T08:00:00.000Z' })).not.toBeNull()
   })
 })
