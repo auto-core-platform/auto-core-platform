@@ -113,7 +113,20 @@ function getBoardMovedMessage(
 
 type BoardMoveAnswer = AssignedOverlaps & { bayNextBookedAt?: string | null }
 
-/** Success toast of a confirmed move, with "Rückgängig" where the move can be taken back. */
+/** "Rückgängig" on the absence warning, under the same limits as the move toast (AUT-3752). */
+function showAbsenceWarning(
+  t: TFunction<'workshop'>,
+  message: string,
+  overlapHint: string | undefined,
+  payload: AssignBoardPayload,
+  movable: BoardOrder | undefined,
+  undo: (previous: BoardOrder) => void,
+) {
+  const warningUndo = movable && !payload.handover ? { label: t('board.undoMove'), onClick: () => undo(movable) } : undefined
+  toastWarningWithUndo(message, warningUndo, overlapHint)
+}
+
+/** Toast of a confirmed move, with "Rückgängig" where the move can be taken back. */
 function showBoardMovedToast({
   t,
   target,
@@ -143,8 +156,7 @@ function showBoardMovedToast({
   const movable = undoable ? previous : undefined
   const absentMessage = boardAbsentAssignedMessage(t, target?.label ?? '', presence, previous)
   if (absentMessage) {
-    const warningUndo = movable && !payload.handover ? { label: t('board.undoMove'), onClick: () => undo(movable) } : undefined
-    toastWarningWithUndo(absentMessage, warningUndo, overlapHint)
+    showAbsenceWarning(t, absentMessage, overlapHint, payload, movable, undo)
     return
   }
   const successMessage = t(getBoardAssignSuccessKey(target, viewMode, clearKind))
