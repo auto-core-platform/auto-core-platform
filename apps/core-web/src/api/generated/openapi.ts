@@ -24929,6 +24929,11 @@ export interface components {
             /** @example 10.00 */
             total: string;
             tax_rate: number;
+            /**
+             * @description Set on a line that is billed at a gross price (loaner fee); totals must add up this price.
+             * @example 35.00
+             */
+            gross_unit_price?: string | null;
             /** @description The net value of the line is under the cost of the part. The cost itself needs stock.cost.read. */
             below_cost?: boolean;
             replaces_item_no?: string | null;
