@@ -35,13 +35,15 @@ type FollowUpDialogProps = {
   onOpenChange: (open: boolean) => void
   /** Extra block of the subject (e.g. the call rules of an estimate), shown above the history. */
   extra?: React.ReactNode
+  /** Further cases that the same result is recorded for. */
+  alsoSubjectIds?: string[]
 }
 
 /**
  * Contact result of one due-list case (result, note, optional resubmission day) with the history of earlier entries.
  * Generic: a due list passes its subject type and id (AUT-1769).
  */
-export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpenChange, extra }: FollowUpDialogProps) {
+export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpenChange, extra, alsoSubjectIds }: FollowUpDialogProps) {
   const { t } = useTranslation(['vehicles', 'common'])
   const labels = useFollowUpLabels()
   const [outcome, setOutcome] = useState<FollowUpOutcome | ''>('')
@@ -63,6 +65,7 @@ export function FollowUpDialog({ subjectType, subjectId, caseLabel, open, onOpen
         outcome,
         note: note.trim() || undefined,
         follow_up_on: followUpOn || undefined,
+        also_subject_ids: alsoSubjectIds?.length ? alsoSubjectIds : undefined,
       })
       toast.success(t('vehicles:followUp.saveSuccess'))
       onOpenChange(false)
