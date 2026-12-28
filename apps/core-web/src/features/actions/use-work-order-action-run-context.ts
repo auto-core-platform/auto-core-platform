@@ -1,27 +1,22 @@
-import { estimateApprovalGate } from '@/features/workshop/estimate-approval-gate'
 import { useCallback, useMemo } from 'react'
-import { confirmFinishForTaskStatus } from '@/features/workshop/finish-order-gate'
-import { askStockPrepFeeCosts } from '@/features/workshop/stock-prep-fee-costs'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
-import type { WorkshopTaskStatus } from '@/api/types'
 import {
   useAssignBoard,
   useGenerateWorkshopPdf,
   useUpdateWorkshopOrder,
-  useUpdateWorkshopTask,
   useWorkshopResources,
 } from '@/api/workshop'
 import { boardAbsentAssignedMessage } from '@/pages/workshop/workshop-board-presence'
 import {
   runAssignWorkshopOrderMechanic,
   runRescheduleWorkshopOrder,
-  runUpdateWorkshopOrderTaskStatus,
   type WorkshopOrderRescheduleRequest,
   type WorkshopOrderRowActionContext,
 } from './work-order-row-actions'
 import { useLoanerRunHandlers } from './use-loaner-run-handlers'
+import { useChangeTaskStatus } from './use-change-task-status'
 import {
   getUndoEligibleEntry,
   runLatestEligibleUndoFromShortcut,
@@ -37,7 +32,7 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
   const generatePdf = useGenerateWorkshopPdf()
   const assignBoard = useAssignBoard()
   const updateOrder = useUpdateWorkshopOrder()
-  const updateTask = useUpdateWorkshopTask()
+  const updateTaskStatus = useChangeTaskStatus()
   const workshopResourcesQuery = useWorkshopResources()
   const { cancelLoanerBooking, markLoanerNoShow } = useLoanerRunHandlers()
 
@@ -62,45 +57,6 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
       })
     },
     [assignBoard, mechanics, t],
-  )
-
-  const updateTaskStatus = useCallback(
-    async (
-      orderId: string,
-      taskId: string,
-      status: WorkshopTaskStatus,
-      previousStatus?: WorkshopTaskStatus,
-    ): Promise<void> => {
-      // Completing the last task finishes the order: ask first, like the order page (AUT-2026).
-      const choice = await confirmFinishForTaskStatus({ orderId, taskId, status })
-      if (!choice) return
-      const run = async (reasonText?: string): Promise<void> => {
-        await runUpdateWorkshopOrderTaskStatus(
-          orderId,
-          taskId,
-          status,
-          updateTask.mutateAsync,
-          t,
-          previousStatus,
-          {
-            reason: reasonText,
-            onFeeCostMissing: (resume) => askStockPrepFeeCosts(orderId, resume),
-            // The server refused: the shared warning offers the options (AUT-2023).
-            onNotApproved: (estimateNumber) =>
-              void estimateApprovalGate.request({
-                orderId,
-                estimateNumber,
-                resume: (text) => run(text ?? ''),
-              }),
-          },
-          choice.notifyCustomer,
-          undefined,
-          choice.safetyDefectAnswer,
-        )
-      }
-      await run(choice.estimateOverrideReason)
-    },
-    [t, updateTask],
   )
 
   const reschedule = useCallback(

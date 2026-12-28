@@ -15,6 +15,11 @@ import {
 } from '../workshop-order-estimate-state.js';
 
 import { BoardPresenceStatus } from '../workshop-board-presence.helpers.js';
+import {
+  BOARD_NEXT_STEP_BLOCKS,
+  BOARD_NEXT_STEP_KINDS,
+  type BoardNextStep,
+} from '../workshop-board-next-step.helpers.js';
 
 // ─── Resources Endpoint DTOs ─────────────────────────────────────────────────
 
@@ -232,6 +237,24 @@ export class BoardMechanicHoursDto {
   hours!: number;
 }
 
+export class BoardNextStepDto {
+  @ApiProperty({ enum: BOARD_NEXT_STEP_KINDS })
+  kind!: BoardNextStep['kind'];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The last open task; checking it off finishes the order.',
+  })
+  taskId!: string | null;
+
+  @ApiProperty({ enum: BOARD_NEXT_STEP_BLOCKS, nullable: true })
+  blockedReason!: BoardNextStep['blockedReason'];
+
+  @ApiProperty()
+  openTaskCount!: number;
+}
+
 export class BoardOrderDto {
   @ApiProperty()
   id!: string;
@@ -283,6 +306,14 @@ export class BoardOrderDto {
       'Sum of the LABOR hours of all tasks, counted like the capacity grid.',
   })
   plannedLaborHours?: number;
+
+  @ApiProperty({
+    type: () => BoardNextStepDto,
+    nullable: true,
+    required: false,
+    description: 'The status step the board offers (AUT-3757).',
+  })
+  nextStep?: BoardNextStepDto | null;
 
   @ApiProperty({
     required: false,

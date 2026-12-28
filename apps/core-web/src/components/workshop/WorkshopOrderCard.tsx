@@ -29,6 +29,8 @@ import {
 import { BoardDoneSince } from './BoardDoneSince'
 import { useNowMinute } from '@/pages/workshop/useNowMinute'
 import { PickupPromise } from './PickupPromise'
+import { BoardStepMenu } from './BoardStepMenu'
+import { useBoardStep } from '@/pages/workshop/board-step-context'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { EstimateStateBadge } from './EstimateStateBadge'
@@ -294,7 +296,7 @@ function QuickAssignMenu({
             variant="outline"
             size="sm"
             aria-label={t('orderCard.assignAria', { orderNumber: orderNumber })}
-            className="ml-auto min-h-11 min-w-11 px-3"
+            className="min-h-11 min-w-11 px-3"
             disabled={isMoving}
             onMouseDown={stopEventFromStartingDrag}
             onPointerDown={stopEventFromStartingDrag}
@@ -377,14 +379,17 @@ function OrderBadgesRow({
       <PartsStatusBadge order={order} />
       <EstimateStateBadge state={order.estimateState} orderId={order.id} />
       <CarWithCustomerBadge show={order.carWithCustomer === true} />
-      <QuickAssignMenu
-        orderNumber={order.orderNumber}
-        targets={readOnly ? [] : targets}
-        isMoving={isMoving}
-        currentIds={order}
-        onQuickAssign={onQuickAssign}
-        onQuickUnassign={onQuickUnassign}
-      />
+      <div className="ml-auto flex gap-1.5 empty:hidden">
+        <BoardStepMenu order={order} />
+        <QuickAssignMenu
+          orderNumber={order.orderNumber}
+          targets={readOnly ? [] : targets}
+          isMoving={isMoving}
+          currentIds={order}
+          onQuickAssign={onQuickAssign}
+          onQuickUnassign={onQuickUnassign}
+        />
+      </div>
     </div>
   )
 }
@@ -491,6 +496,7 @@ interface WorkshopOrderCardProps {
 }
 
 export function WorkshopOrderCard({ canAssign = true, searchMatch, ...props }: WorkshopOrderCardProps) {
+  const stepDraggable = useBoardStep().draggable(props.order)
   // Board search hides cards that do not match; dimming alone left them looking actionable.
   if (searchMatch === false) return null
   return (
@@ -499,8 +505,8 @@ export function WorkshopOrderCard({ canAssign = true, searchMatch, ...props }: W
       data-search-match={searchMatch === undefined ? undefined : String(searchMatch)}
       className={cn('rounded-md', searchMatch === true && 'ring-2 ring-primary')}
     >
-      {canAssign ? (
-        <DraggableWorkshopOrderCard {...props} />
+      {canAssign || stepDraggable ? (
+        <DraggableWorkshopOrderCard {...props} quickAssignTargets={canAssign ? props.quickAssignTargets : []} />
       ) : (
         <WorkshopOrderCardContent
           order={props.order}

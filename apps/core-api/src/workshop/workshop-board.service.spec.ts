@@ -90,6 +90,29 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
   });
 
+  it('offers the next status step from the order and task states (AUT-3757)', async () => {
+    const { service } = build(
+      jest
+        .fn()
+        .mockResolvedValueOnce([
+          {
+            ...baseOrder,
+            tasks: [{ id: 't1', status: 'NOT_STARTED', line_items: [] }],
+          },
+        ])
+        .mockResolvedValue([]),
+    );
+
+    const result = await service.getBoardActive();
+
+    expect(result.data[0].nextStep).toEqual({
+      kind: 'FINISH',
+      taskId: 't1',
+      blockedReason: null,
+      openTaskCount: 1,
+    });
+  });
+
   it('adds the KVA state of the newest estimate version in the same query', async () => {
     const { service, findMany } = build(
       jest

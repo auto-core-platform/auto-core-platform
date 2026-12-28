@@ -247,6 +247,24 @@
     "bayUnassigned": "Bay unassigned",
     "movedToast": "{{orderNumber}} → {{target}}",
     "undoMove": "Undo",
+    "step": {
+      "menu": "Status",
+      "menuAria": "Change status of {{orderNumber}}",
+      "finish": "Mark finished",
+      "changed": "The order changed in the meantime",
+      "loadFailed": "Could not load the order",
+      "blocked": {
+        "noReturn": "No way back",
+        "derived": "Follows from the work",
+        "automatic": "Set automatically",
+        "acceptFirst": "Accept first",
+        "openTasks_one": "{{count}} task open",
+        "openTasks_other": "{{count}} tasks open",
+        "noTasks": "No task",
+        "carAway": "Car is with the customer",
+        "noPermission": "No permission"
+      }
+    },
     "a11y": {
       "orderFallback": "Workshop order",
       "unknownColumn": "an unknown column",

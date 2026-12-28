@@ -36,6 +36,9 @@ import { useWorkshopBoardData } from './useWorkshopBoardData'
 import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
 import { BoardHandoverDialog } from './BoardHandoverDialog'
 import { BoardBayRemovalDialog } from './BoardBayRemovalDialog'
+import { BoardStepContext } from './board-step-context'
+import { useWorkshopBoardNextStep } from './useWorkshopBoardNextStep'
+import { BoardAcceptDialog } from './BoardAcceptDialog'
 
 function WorkshopBoardDragPreview({ order }: { order: BoardOrder | null }) {
   if (!order) return null
@@ -140,9 +143,12 @@ export default function WorkshopBoard() {
     () => new Map(columns.map((column) => [column.id, column.label])),
     [columns],
   )
+  const nextStep = useWorkshopBoardNextStep(viewMode, orders)
+  const { onStatusDrop } = nextStep
   const dragHandlers = React.useMemo(
-    () => createWorkshopBoardDragHandlers(viewMode, orders, setActiveId, performBoardAssign, columnLabels),
-    [viewMode, orders, performBoardAssign, columnLabels],
+    () =>
+      createWorkshopBoardDragHandlers(viewMode, orders, setActiveId, performBoardAssign, columnLabels, onStatusDrop),
+    [viewMode, orders, performBoardAssign, columnLabels, onStatusDrop],
   )
 
   return (
@@ -176,49 +182,54 @@ export default function WorkshopBoard() {
 
           {showEmptyResources && <WorkshopBoardEmptyResources mode={viewMode} />}
 
-          <DndContext
-            sensors={sensors}
-            accessibility={accessibility}
-            collisionDetection={workshopBoardCollisionDetection}
-            autoScroll={workshopBoardAutoScroll}
-            measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-            onDragStart={dragHandlers.onDragStart}
-            onDragEnd={dragHandlers.onDragEnd}
-            onDragCancel={dragHandlers.onDragCancel}
-          >
-            <HorizontalScrollArea
-              layout="workshop-board"
-              className={workshopBoardScrollerClassName(activeId !== null)}
-              contentClassName="gap-4"
-              ariaLabel={t('board.columnsAriaLabel')}
+          <BoardStepContext.Provider value={nextStep.step}>
+            <DndContext
+              sensors={sensors}
+              accessibility={accessibility}
+              collisionDetection={workshopBoardCollisionDetection}
+              autoScroll={workshopBoardAutoScroll}
+              measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+              onDragStart={dragHandlers.onDragStart}
+              onDragEnd={dragHandlers.onDragEnd}
+              onDragCancel={dragHandlers.onDragCancel}
             >
-              {columns.map((col) => (
-                <WorkshopBoardColumn
-                  key={col.id}
-                  id={col.id}
-                  label={col.label}
-                  presence={col.presence}
-                  orders={col.orders}
-                  activeId={activeId}
-                  matchingIds={matchingIds}
-                  quickAssignTargets={quickAssignTargets}
-                  assignmentHintKind={viewMode === 'mechanic' ? 'bay' : viewMode === 'bay' ? 'mechanic' : null}
-                  pendingMoves={pendingMoves}
-                  mechanicNameById={mechanicNameById}
-                  onQuickAssign={performBoardAssign}
-                  onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
-                  canAssign={lanesAssignable}
-                  targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
-                  loadOrders={mechanicLoadOrders(orders, col.id)}
-                />
-              ))}
-              <WorkshopBoardCompletedSection orders={visibleCompleted} filtered={matchCount !== null} />
-            </HorizontalScrollArea>
+              <HorizontalScrollArea
+                layout="workshop-board"
+                className={workshopBoardScrollerClassName(activeId !== null)}
+                contentClassName="gap-4"
+                ariaLabel={t('board.columnsAriaLabel')}
+              >
+                {columns.map((col) => (
+                  <WorkshopBoardColumn
+                    key={col.id}
+                    id={col.id}
+                    label={col.label}
+                    presence={col.presence}
+                    orders={col.orders}
+                    activeId={activeId}
+                    matchingIds={matchingIds}
+                    quickAssignTargets={quickAssignTargets}
+                    assignmentHintKind={viewMode === 'mechanic' ? 'bay' : viewMode === 'bay' ? 'mechanic' : null}
+                    pendingMoves={pendingMoves}
+                    mechanicNameById={mechanicNameById}
+                    onQuickAssign={performBoardAssign}
+                    onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
+                    canAssign={lanesAssignable}
+                    targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
+                    loadOrders={mechanicLoadOrders(orders, col.id)}
+                    blockedText={nextStep.dropBlockText(activeOrder, col.id)}
+                  />
+                ))}
+                <WorkshopBoardCompletedSection orders={visibleCompleted} filtered={matchCount !== null} />
+              </HorizontalScrollArea>
 
-            <DragOverlay dropAnimation={null}>
-              <WorkshopBoardDragPreview order={activeOrder} />
-            </DragOverlay>
-          </DndContext>
+              <DragOverlay dropAnimation={null}>
+                <WorkshopBoardDragPreview order={activeOrder} />
+              </DragOverlay>
+            </DndContext>
+          </BoardStepContext.Provider>
+
+          <BoardAcceptDialog order={nextStep.accepting} onClose={nextStep.closeAccept} />
 
           <BoardHandoverDialog request={handoverRequest} onConfirm={confirmHandover} onCancel={cancelHandover} />
           <BoardBayRemovalDialog orderNumber={bayRemovalOrderNumber} onConfirm={confirmBayRemoval} onCancel={cancelBayRemoval} />
