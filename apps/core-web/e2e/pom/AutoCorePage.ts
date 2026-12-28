@@ -124,6 +124,16 @@ export class AutoCorePage {
           body: '{"lockDay":null}',
         }),
     );
+    // AUT-3923: the intake day list reads who was accepted; specs not about it have nobody.
+    await this.page.context().route(
+      AutoCorePage.apiRouteMatcher("/api/workshop/planner/intake-day"),
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: '{"timezone":"Europe/Vienna","orders":[]}',
+        }),
+    );
     // AUT-2779: vendor, bill and payables pages list supplier credit; specs not about it get none.
     await this.page.context().route(
       AutoCorePage.apiRouteMatcher("/api/vendor-credit-notes"),

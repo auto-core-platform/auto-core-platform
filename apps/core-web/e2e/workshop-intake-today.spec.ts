@@ -50,6 +50,21 @@ const DAY = [
   booking('1003', 'INTAKE', -2 * HOUR, 'Bernd Angenommen', 'G-1956B'),
 ]
 
+function taken(id: string, offsetMs: number, name: string, plate: string, extra: Record<string, unknown> = {}) {
+  return {
+    orderId: id,
+    orderNumber: `WO-${id}`,
+    acceptedAt: new Date(NOW.getTime() + offsetMs).toISOString(),
+    customer: { id: `cus-${id}`, displayName: name },
+    vehicle: { id: `veh-${id}`, make: 'Skoda', model: 'Octavia', year: 2020, plate },
+    checkInOpen: false,
+    loanerCar: false,
+    ...extra,
+  }
+}
+
+const ACCEPTED = [taken('1003', -2 * HOUR, 'Bernd Angenommen', 'G-1956B')]
+
 async function mockShell(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
@@ -65,6 +80,7 @@ async function open(
   viewport = { width: 1280, height: 900 },
   permissions?: string[],
   unassigned: unknown[] = [],
+  accepted: { acceptedAt: string }[] = ACCEPTED,
 ) {
   await page.clock.setFixedTime(NOW)
   await page.setViewportSize(viewport)
@@ -73,6 +89,13 @@ async function open(
     await page.addInitScript((p) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(p)), permissions)
   }
   let plannerRange = ''
+  // Like the API: accepted orders (walk-ins included) by the time of acceptance.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner/intake-day'), (route) => {
+    const url = new URL(route.request().url())
+    const [from, to] = [Date.parse(url.searchParams.get('from') ?? ''), Date.parse(url.searchParams.get('to') ?? '')]
+    const orders = accepted.filter((order) => Date.parse(order.acceptedAt) >= from && Date.parse(order.acceptedAt) < to)
+    return route.fulfill({ json: { timezone: 'Europe/Vienna', orders } })
+  })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) => {
     const url = new URL(route.request().url())
     plannerRange = url.search
@@ -101,7 +124,7 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     await expect(open1).toContainText('W-1956A')
     await expect(open1).toContainText('Erwartet')
     await expect(page.getByRole('button', { name: /Clara Verspätet/ })).toContainText('Überfällig')
-    await expect(page.getByRole('link', { name: /Bernd Angenommen/ })).toContainText('Angenommen')
+    await expect(page.getByRole('link', { name: /Bernd Angenommen/ })).toContainText('G-1956B')
     expect(range()).toContain('from=')
     expect(errors).toEqual([])
     await testInfo.attach('aut-1956-intake-today-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -183,7 +206,7 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
 
   test('WHEN no appointments exist THEN both sections show an empty text', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
-    await open(page, [])
+    await open(page, [], undefined, undefined, [], [])
     await expect(page.getByText('Keine offenen Termine.')).toBeVisible()
     await expect(page.getByText('Noch nichts angenommen.')).toBeVisible()
     expect(errors).toEqual([])
@@ -285,5 +308,24 @@ test.describe('AUT-1956: Annahme zeigt Heute erwartet', () => {
     await expect(dialog.getByRole('radio', { name: 'Termin annehmen' })).toBeChecked()
     await expect(dialog.getByLabel('Kilometerstand (km)', { exact: true })).toHaveAttribute('aria-required', 'true')
     await testInfo.attach('aut2836-intake-without-bay-accept-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a walk-in was accepted THEN it is listed at once with concern, loaner car and a one-click check-in (AUT-3923)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const walkIn = taken('3001', -HOUR / 2, 'Lena Laufkunde', 'W-3923L', { checkInOpen: true, loanerCar: true, reportedIssue: 'Bremsen quietschen' })
+    await open(page, [{ ...DAY[0], reportedIssue: 'Jahresservice', loanerCar: true }], { width: 375, height: 800 }, undefined, [], [...ACCEPTED, walkIn])
+    await expect(page.getByRole('heading', { name: /Heute angenommen \(2\)/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Anna Muster/ })).toContainText('Jahresservice')
+    await expect(page.getByRole('button', { name: /Anna Muster/ })).toContainText('Ersatzwagen')
+    const row = page.getByRole('link', { name: /^\d{2}:\d{2} Lena Laufkunde/ })
+    await expect(row).toContainText('Bremsen quietschen')
+    await expect(row).toContainText('Ersatzwagen')
+    const checkIn = page.getByRole('link', { name: 'Check-in offen: Lena Laufkunde W-3923L' })
+    expect((await checkIn.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut3923-intake-walk-in-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    await checkIn.click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/3001\/check-in$/)
   })
 })

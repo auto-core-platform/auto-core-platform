@@ -2289,6 +2289,8 @@
       "loadError": "Could not load appointments.",
       "truncated": "Not all appointments without a bay fit in this list.",
       "allOrders": "All orders",
+      "checkInOpen": "Check-in open",
+      "loanerCar": "Loaner car",
       "state": {
         "expected": "Expected",
         "overdue": "Overdue",
