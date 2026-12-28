@@ -45,7 +45,7 @@ describe('GewaehrleistungDueListReadService', () => {
           where: {
             tenant_id: 'tenant-a',
             site_id: { in: ['site-a'] },
-            vehicle: { is: { tenant_id: 'tenant-a' } },
+            vehicle: { is: { tenant_id: 'tenant-a', decommissioned_at: null } },
             customer: { is: { tenant_id: 'tenant-a' } },
             status: 'INVOICED',
             buyer_is_consumer: true,
@@ -66,7 +66,7 @@ describe('GewaehrleistungDueListReadService', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           site_id: { in: ['site-a', 'site-b'] },
-          vehicle: { is: { tenant_id: 'tenant-a' } },
+          vehicle: { is: { tenant_id: 'tenant-a', decommissioned_at: null } },
         }),
       }),
     );

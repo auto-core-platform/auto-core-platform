@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { normalizeApiError } from '@/api/api-error'
-import { useUpdateVendor, useVendorBankHistory } from '@/api/vendors'
-import type { Vendor, VendorBankChange } from '@/api/types'
+import { useUpdateVendor } from '@/api/vendors'
+import type { Vendor } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -11,7 +11,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { reportInvalidDateField } from '@/components/ui/date-field'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
-import { formatDate, formatDateTime } from '@/lib/format/display'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { diffVendorFields, useVendorConflict, useVendorFieldDraft } from './vendor-concurrent-edit'
 import { VendorConflictNotice } from './VendorConflictNotice'
@@ -32,41 +31,6 @@ import { useVendorUnsaved } from './vendor-unsaved'
 import { VendorUnsavedBadge } from './VendorUnsavedGuard'
 
 const NO_CONFIRMATION: VendorBankConfirmation = { contactName: '', confirmedOn: '' }
-
-function BankHistory({ vendorId }: { vendorId: string }) {
-  const { t } = useTranslation('finance')
-  const { data, isLoading, isError } = useVendorBankHistory(vendorId)
-  const render = (change: VendorBankChange) => (
-    <li key={`${change.field}-${change.occurredAt}`} className='text-sm text-muted-foreground'>
-      {t('vendors.detail.bank.change', {
-        field: t(`vendors.detail.bank.fields.${change.field}`),
-        date: formatDateTime(change.occurredAt),
-        actor: change.actorEmail ?? t('vendors.detail.bank.unknownActor'),
-        from: change.oldValue ?? t('vendors.detail.bank.empty'),
-        to: change.newValue ?? t('vendors.detail.bank.empty'),
-      })}
-      {change.confirmation ? (
-        <span className='block'>
-          {t('vendors.detail.bank.confirmedBy', {
-            name: change.confirmation.contactName,
-            date: formatDate(change.confirmation.confirmedOn),
-          })}
-        </span>
-      ) : null}
-    </li>
-  )
-  let body
-  if (isLoading) body = null
-  else if (isError) body = <p role='alert' className='text-sm text-destructive'>{t('vendors.detail.bank.historyLoadFailed')}</p>
-  else if (!data?.length) body = <p className='text-sm text-muted-foreground'>{t('vendors.detail.bank.historyEmpty')}</p>
-  else body = <ul className='grid gap-1' data-testid='vendor-bank-history'>{data.map(render)}</ul>
-  return (
-    <div className='mt-4 grid gap-2 border-t pt-4'>
-      <h3 className='text-sm font-medium'>{t('vendors.detail.bank.historyTitle')}</h3>
-      {body}
-    </div>
-  )
-}
 
 /** Field errors where the API names a field, else a toast. */
 function reportSaveError(error: unknown, setErrors: (errors: VendorBankErrors) => void, fallback: string) {
@@ -208,7 +172,6 @@ export function VendorBankCard({ vendor, canEdit }: { vendor: Vendor; canEdit: b
             <p className='text-sm text-muted-foreground'>{t('vendors.detail.bank.readOnlyHint', { ns: 'finance' })}</p>
           )}
         </form>
-        <BankHistory vendorId={vendor.id} />
       </CardContent>
     </Card>
   )

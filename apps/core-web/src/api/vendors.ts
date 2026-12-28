@@ -9,7 +9,7 @@ import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { buildDataTableUrl } from './data-table-query'
-import type { Vendor, VendorArticle, VendorBankChange, VendorOpenOrders } from './types'
+import type { Vendor, VendorArticle, VendorHistoryEntry, VendorOpenOrders } from './types'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { vendorKeys } from './vendor-keys'
@@ -198,6 +198,7 @@ export function useUpdateVendor() {
         },
         // An optimistic edit is reconciled by the helper on settle. Brands stay server-confirmed and refetch here.
         onSuccess: (_data, variables) => {
+            void queryClient.invalidateQueries({ queryKey: vendorKeys.history(variables.id) })
             if (!isVendorUpdateOptimisticEligible(variables)) {
                 // The migrated cursor lists are not refetched on invalidation ("Liste aktualisieren"), so the status shows at once.
                 if (variables.data.isActive !== undefined) {
@@ -288,10 +289,10 @@ export function useVendorDuplicates({ name, email, vatId, iban, excludeId }: Ven
     })
 }
 
-/** Who changed the IBAN or BIC and when (AUT-1828). Values come masked from the API. */
-export function useVendorBankHistory(vendorId: string | null | undefined, options?: { fresh?: boolean }) {
+/** Who created the vendor and changed its master data (AUT-3726). IBAN and BIC come masked from the API. */
+export function useVendorHistory(vendorId: string | null | undefined, options?: { fresh?: boolean }) {
     return useQuery({
-        queryKey: vendorKeys.bankHistory(vendorId ?? ''),
+        queryKey: vendorKeys.history(vendorId ?? ''),
         enabled: Boolean(vendorId),
         ...(options?.fresh ? { staleTime: 0, refetchOnMount: 'always' as const } : {}),
         queryFn: async () => {
@@ -299,7 +300,7 @@ export function useVendorBankHistory(vendorId: string | null | undefined, option
             if (!res.ok) {
                 await throwHttpError(res, i18n.t('common:apiErrors.vendors.bankHistoryLoadFailed'))
             }
-            return res.json() as Promise<VendorBankChange[]>
+            return res.json() as Promise<VendorHistoryEntry[]>
         },
     })
 }

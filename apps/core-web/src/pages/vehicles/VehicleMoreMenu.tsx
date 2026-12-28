@@ -15,7 +15,7 @@ import { executeEntityAction } from '@/features/actions/entity-action'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import type { VehicleDetailResponse } from './vehicle-detail-model'
 
-/** Phone header: the secondary actions behind one "..." button, so only the primary action takes a full-width row. */
+/** Phone only: the secondary actions behind one "..." button, so only the primary action takes a full-width row. */
 export function VehicleMoreMenu({ vehicle }: { vehicle: VehicleDetailResponse }) {
   const { t } = useTranslation('vehicles')
   const { t: tc } = useTranslation('common')
@@ -27,7 +27,10 @@ export function VehicleMoreMenu({ vehicle }: { vehicle: VehicleDetailResponse })
     (action) => action.isAllowed(access) && action.isEnabled(vehicle),
   )
   const showAudit = audit.isAllowed(access)
-  if (runnable.length === 0 && !showAudit) return null
+  const lifecycle = [actions.decommission, actions.delete].filter(
+    (action) => action.isAllowed(access) && action.isEnabled(vehicle),
+  )
+  if (runnable.length === 0 && !showAudit && lifecycle.length === 0) return null
 
   return (
     <DropdownMenu>
@@ -54,6 +57,16 @@ export function VehicleMoreMenu({ vehicle }: { vehicle: VehicleDetailResponse })
             </Link>
           </DropdownMenuItem>
         ) : null}
+        {lifecycle.map((action) => (
+          <DropdownMenuItem
+            key={action.id}
+            data-action-id={action.id}
+            className="min-h-11"
+            onSelect={() => executeEntityAction(action, vehicle, runContext)}
+          >
+            {action.label}
+          </DropdownMenuItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   )

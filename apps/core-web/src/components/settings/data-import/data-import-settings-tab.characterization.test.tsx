@@ -38,6 +38,7 @@ import {
 
 vi.mock('@/api/vendors', () => ({
   useVendors: vi.fn(),
+  useVendor: vi.fn(() => ({ data: undefined })),
 }))
 
 vi.mock('@/api/margin-rules', () => ({

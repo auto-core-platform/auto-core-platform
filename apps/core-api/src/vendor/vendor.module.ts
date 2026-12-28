@@ -5,11 +5,12 @@ import { VendorListService } from './vendor-list.service.js';
 import { VendorController } from './vendor.controller.js';
 import { VendorArticleService } from './vendor-article.service.js';
 import { VendorArticleController } from './vendor-article.controller.js';
+import { AuditModule } from '../audit/audit.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 
 @Module({
-  imports: [PrismaModule, ScopeContextModule],
+  imports: [PrismaModule, ScopeContextModule, AuditModule],
   controllers: [VendorController, VendorArticleController],
   providers: [
     VendorService,
