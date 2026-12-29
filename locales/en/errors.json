@@ -1184,6 +1184,7 @@
     "PICKERL_NO_CONSENT_REASON_REQUIRED": "A reason is required when logging a phone contact without active phone consent.",
     "PICKERL_ORDER_AT_OTHER_SITE": "A §57a order is already open for this vehicle ({{orderNumber}}, {{siteName}}).",
     "PICKUP_DELAY_EMAIL_BLOCKED": "The customer cannot be emailed: confirmed address, contact permission or workshop details are missing.",
+    "PICK_NOT_FOUND_NOTHING_MISSING": "The bin holds no less than that.",
     "PICK_STOCK_SHORTAGE": "{{itemNo}}: {{requested}} needed, {{pickable}} available.",
     "PLANNER_RANGE_INVALID": "The selected time range is invalid.",
     "PLANNER_RANGE_TOO_LARGE": "The selected time range is too long (max. 8 days).",

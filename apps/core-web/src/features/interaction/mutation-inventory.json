@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "workshop.pick-line.not-found",
+      "owningHook": "useReportPickNotFound",
+      "sourceFile": "api/workshop-pick-not-found.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reporting a missing part releases reservations and opens a recount; the server decides what is still on the bin."
+    },
+    {
       "operationId": "workshop.order.intake-undo",
       "owningHook": "useUndoIntake",
       "sourceFile": "api/workshop-intake-undo.ts",

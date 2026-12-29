@@ -1422,6 +1422,22 @@
         "MECHANIC": "Mechanic"
       }
     },
+    "notFound": {
+      "action": "Not found",
+      "title": "{{itemNo}} not in {{bin}}",
+      "question": "How many are there?",
+      "invalid": "Enter 0 or more",
+      "report": "Report",
+      "failed": "Report failed",
+      "reported": "Reported. Recount {{count}}",
+      "correct": "Correct stock to {{qty}}",
+      "corrected": "Stock corrected",
+      "correctFailed": "Correction failed",
+      "note": "Not found · order {{order}} · {{bin}}",
+      "useBin": "Use {{bin}} ({{qty}})",
+      "order": "Order",
+      "done": "Done"
+    },
     "staged": {
       "search": "Box, order, mechanic",
       "empty": "No staged boxes.",

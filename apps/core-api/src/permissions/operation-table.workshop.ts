@@ -375,6 +375,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrderTasksController.reportPickNotFound': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.confirmPickBoxReturned': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
