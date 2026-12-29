@@ -373,6 +373,13 @@
     }
   },
   "mechanic": {
+    "orderView": {
+      "title": "Order {{orderNumber}}",
+      "fallbackTitle": "Order",
+      "noTask": "You have no open task on this order.",
+      "planned": "Planned, not in your queue yet.",
+      "loadError": "Tasks not loaded."
+    },
     "accessDenied": {
       "title": "Office access restricted",
       "description": "You don't have access to office tools from a mechanic account.",

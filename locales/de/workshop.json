@@ -373,6 +373,13 @@
     }
   },
   "mechanic": {
+    "orderView": {
+      "title": "Auftrag {{orderNumber}}",
+      "fallbackTitle": "Auftrag",
+      "noTask": "Für Sie steht hier keine offene Aufgabe an.",
+      "planned": "Geplant, noch nicht in Ihrer Warteschlange.",
+      "loadError": "Aufgaben nicht geladen."
+    },
     "accessDenied": {
       "title": "Bürozugang eingeschränkt",
       "description": "Mit einem Mechaniker-Konto haben Sie keinen Zugriff auf Bürowerkzeuge.",

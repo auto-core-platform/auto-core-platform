@@ -94,6 +94,8 @@ for (const viewport of [
       await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}\\?taskId=${TASK_ID}$`))
       const back = page.getByRole('link', { name: deWorkshop.tyreReport.backToTask })
       await expect(back).toBeVisible()
+      await expect(page.getByTestId('tyre-report-subject')).toContainText(vehicle.plate)
+      await expect(page.getByTestId('tyre-report-subject')).toContainText(task.orderNumber)
       await expect(page.getByText(deWorkshop.tyreReport.title, { exact: true }).first()).toBeVisible()
       await testInfo.attach(`mechanic-tyre-report-back-to-task-de-${viewport.name}`, {
         body: await page.screenshot(),
@@ -127,3 +129,31 @@ for (const viewport of [
     })
   })
 }
+
+/** AUT-4036: an order link leads the mechanic to their tasks of that order. */
+test.describe('Mechanic order link (AUT-4036, 375px)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('order link lists the own tasks and opens one', async ({ page }, testInfo) => {
+    const problems = collectProblems(page)
+    await mockApis(page)
+    const queued = (taskId: string, taskTitle: string) => ({
+      ...task, taskId, taskTitle, hasWorkshopNote: false, partLines: [],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) =>
+      route.fulfill(json({ data: [queued(TASK_ID, task.taskTitle), queued('t2', 'Ölservice')], planned: [], doneToday: [] })),
+    )
+    await new AutoCorePage(page, '').navigate(`/workshop/orders/${ORDER_ID}`)
+
+    const own = page.getByRole('link', { name: task.taskTitle })
+    await expect(own).toBeVisible()
+    await expect(page.getByRole('heading', { name: new RegExp(task.orderNumber) })).toBeVisible()
+    expect((await own.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('mechanic-order-tasks-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await own.click()
+    await expect(page).toHaveURL(new RegExp(`/mechanic/tasks/${TASK_ID}$`))
+    await expect(page.getByRole('heading', { name: task.taskTitle })).toBeVisible()
+    expect(problems, 'console, page and request errors').toEqual([])
+  })
+})
