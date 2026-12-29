@@ -552,7 +552,7 @@ export function TaskLineRow({ merged, mixedVat, arrangement, ...line }: TaskLine
         <CardLabel>{t('taskLineEditor.colQty')}</CardLabel>
         <QuantityCell {...cell} merged={merged} />
       </div>
-      <div role="cell" ref={priceRef} className="min-w-0">
+      <div role="cell" ref={priceRef} data-line-price className="min-w-0">
         <CardLabel>{t('taskLineEditor.colUnitPrice')}</CardLabel>
         <PriceCell {...cell} />
       </div>
