@@ -1647,7 +1647,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await page.getByText(mockedOrder.order_number).first().click();
     const drawer = page.getByRole('dialog', { name: PICK.drawer.title });
     const action = drawer.getByRole('button', { name: PICK.notFound.action, exact: true });
-    expect((await action.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => Math.round((await action.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
 
     await action.click();
     const dialog = page.getByRole('dialog', {
