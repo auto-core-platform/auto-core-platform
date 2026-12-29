@@ -8,9 +8,8 @@ import {
   useRegisterPayments,
   type RegisterPayment,
 } from '@/api/register-payments'
-import { FinanceLocaleGate } from '@/components/finance/FinanceLocaleGate'
+import { SIDE_ACTION } from '@/components/document/SideCardHeader'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Label } from '@/components/ui/label'
@@ -20,7 +19,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createRegisterPaymentActions } from '@/features/actions/invoice-settlement-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { getErrorMessage } from '@/lib/error-utils'
-import { formatCurrency, formatIsoDateTimeInZone } from '@/lib/format'
+import { formatCurrency, formatDateTime } from '@/lib/format'
 import { generateId } from '@/lib/id'
 import { openDocumentInNewTab } from '@/lib/open-document'
 import { REGISTER_DIALOG_CLASS } from './RegisterPaymentDialog'
@@ -148,7 +147,8 @@ function usePublishEntryActions(
   )
 }
 
-function RegisterPaymentsList({ siteId, invoiceId, timeZone = 'Europe/Berlin' }: Props) {
+/** The register entries of one invoice, with reprint and correction. */
+export function RegisterPaymentRows({ siteId, invoiceId, timeZone = 'Europe/Berlin' }: Props) {
   const { t } = useTranslation('finance')
   const access = useAccess()
   const list = useRegisterPayments(siteId, invoiceId)
@@ -172,63 +172,61 @@ function RegisterPaymentsList({ siteId, invoiceId, timeZone = 'Europe/Berlin' }:
   if (entries.length === 0 && !correcting) return null
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('register.list.title')}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ul className="divide-y">
-          {entries.map((entry) => {
-            const signed = entry.state !== 'PENDING'
-            const record = { id: entry.id }
-            return (
-              <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                <div>
-                  <p>
-                    {t('register.list.entry', {
-                      number: entry.number,
-                      date: formatIsoDateTimeInZone(Date.parse(entry.createdAt), timeZone),
-                      register: entry.registerName,
-                    })}
-                  </p>
-                  <p className="tabular-nums">
-                    {[
-                      Number(entry.cash) !== 0 ? `${t('register.cash')} ${formatCurrency(Number(entry.cash))}` : null,
-                      Number(entry.card) !== 0 ? `${t('register.card')} ${formatCurrency(Number(entry.card))}` : null,
-                      ...statusNotes(entry).map((note) => t(note)),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
-                {signed ? (
-                  <div className="flex gap-2">
+    <div className="border-t pt-2 first:border-t-0 first:pt-0">
+      <h3 className="font-medium">{t('register.list.title')}</h3>
+      <ul className="divide-y">
+        {entries.map((entry) => {
+          const signed = entry.state !== 'PENDING'
+          const record = { id: entry.id }
+          return (
+            <li key={entry.id} className="space-y-1 py-2">
+              <div>
+                <p>
+                  {t('register.list.entry', {
+                    number: entry.number,
+                    date: formatDateTime(entry.createdAt, { timeZone }),
+                    register: entry.registerName,
+                  })}
+                </p>
+                <p className="tabular-nums">
+                  {[
+                    Number(entry.cash) !== 0 ? `${t('register.cash')} ${formatCurrency(Number(entry.cash))}` : null,
+                    Number(entry.card) !== 0 ? `${t('register.card')} ${formatCurrency(Number(entry.card))}` : null,
+                    ...statusNotes(entry).map((note) => t(note)),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              </div>
+              {signed ? (
+                <div className="flex flex-wrap gap-2">
+                  <RegistryActionButton
+                    action={actions.printRegisterReceipt}
+                    record={record}
+                    runContext={{ run: () => void print(entry) }}
+                    access={access}
+                    size="sm"
+                    className={SIDE_ACTION}
+                    variant="outline"
+                    disabled={printing}
+                  />
+                  {!entry.isCorrection && !entry.corrected ? (
                     <RegistryActionButton
-                      action={actions.printRegisterReceipt}
+                      action={actions.correctRegisterPayment}
                       record={record}
-                      runContext={{ run: () => void print(entry) }}
+                      runContext={{ run: () => setCorrecting(entry) }}
                       access={access}
                       size="sm"
-                      className="min-h-11"
-                      disabled={printing}
+                      className={SIDE_ACTION}
+                      variant="outline"
                     />
-                    {!entry.isCorrection && !entry.corrected ? (
-                      <RegistryActionButton
-                        action={actions.correctRegisterPayment}
-                        record={record}
-                        runContext={{ run: () => setCorrecting(entry) }}
-                        access={access}
-                        size="sm"
-                        className="min-h-11"
-                      />
-                    ) : null}
-                  </div>
-                ) : null}
-              </li>
-            )
-          })}
-        </ul>
-      </CardContent>
+                  ) : null}
+                </div>
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
       {correcting ? (
         <CorrectDialog
           siteId={siteId}
@@ -238,15 +236,6 @@ function RegisterPaymentsList({ siteId, invoiceId, timeZone = 'Europe/Berlin' }:
           onClose={() => setCorrecting(null)}
         />
       ) : null}
-    </Card>
-  )
-}
-
-/** The register entries of one invoice, with reprint and correction. */
-export function RegisterPaymentsCard(props: Props) {
-  return (
-    <FinanceLocaleGate>
-      <RegisterPaymentsList {...props} />
-    </FinanceLocaleGate>
+    </div>
   )
 }

@@ -19,9 +19,9 @@ const invoice = {
   status: 'FINALIZED',
   date: '2026-09-21T00:00:00.000Z',
   due_date: '2026-10-05T00:00:00.000Z',
-  total_net: '144.00',
-  total_tax: '28.80',
-  total_gross: '172.80',
+  total_net: '154.00',
+  total_tax: '29.80',
+  total_gross: '183.80',
   tax_mode: 'STANDARD',
   allowed_tax_rates: [20, 13, 10, 0],
   customer_id: customer.id,
@@ -76,20 +76,23 @@ for (const width of [375, 390]) {
     await page.goto(`/sales/invoices/${INVOICE_ID}`)
     await expect(page.getByRole('heading', { level: 1, name: INVOICE_NUMBER })).toBeVisible()
 
-    await expect(page.getByRole('table')).toHaveCount(0)
-    const lines = page.getByTestId('invoice-phone-line')
+    // Each line is a card; its values carry the column names.
+    const lines = page.getByRole('table', { name: deSales.invoices.detail.lineItems }).getByRole('row').filter({ hasText: /€/ })
+    const value = (line: number, name: string) => lines.nth(line).locator(`[data-label="${name}:"]`)
+    const columns = deSales.invoices.detail.columns
     await expect(lines).toHaveCount(2)
     await expect(lines.first()).toContainText('Bremsscheiben & Beläge vorne komplett')
-    await expect(lines.first()).toContainText(/2\s×\s€\s80,00/)
+    await expect(lines.first()).toContainText(/2.*€\s80,00/)
     await expect(lines.first()).toContainText(/€\s144,00/)
     await expect(lines.nth(1)).toContainText(/€\s10,00/)
     // Rabatt appears only for the discounted line, USt only for the line off the standard rate.
-    await expect(lines.first()).toContainText(deSales.invoices.detail.columns.discount)
-    await expect(lines.first()).not.toContainText(deSales.invoices.detail.columns.tax)
-    await expect(lines.nth(1)).toContainText(`${deSales.invoices.detail.columns.tax} 10%`)
+    await expect(value(0, columns.discount)).toBeVisible()
+    await expect(value(1, columns.discount)).toBeHidden()
+    await expect(value(0, columns.tax)).toBeHidden()
+    await expect(value(1, columns.tax)).toHaveText('10%')
     // Rest only for the partly credited line, never for an uncredited one.
-    await expect(lines.first()).not.toContainText(deSales.invoices.detail.columns.remaining)
-    await expect(lines.nth(1)).toContainText(`${deSales.invoices.detail.columns.remaining} 0,5`)
+    await expect(value(0, columns.remaining)).toBeHidden()
+    await expect(value(1, columns.remaining)).toContainText('0,5')
     for (const index of [0, 1]) {
       const box = (await lines.nth(index).boundingBox())!
       expect(box.x + box.width).toBeLessThanOrEqual(width)
@@ -133,7 +136,6 @@ test('WHEN the invoice detail opens at 1280px THEN the Positionen table keeps al
   for (const name of [description, qty, remaining, unitPrice, discount, tax, total]) {
     await expect(table.getByRole('columnheader', { name })).toBeVisible()
   }
-  await expect(page.getByTestId('invoice-phone-line')).toHaveCount(0)
   await expectNoPageScroll(page)
   await testInfo.attach('invoice-detail-table-de-1280', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 })

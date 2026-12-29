@@ -1,10 +1,9 @@
 import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
-import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
-import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
@@ -53,8 +52,8 @@ const openRequest = {
 }
 
 const LOCALES = {
-  de: { sales: deSales, finance: deFinance },
-  en: { sales: enSales, finance: enFinance },
+  de: { finance: deFinance },
+  en: { finance: enFinance },
 } as const
 type Lang = keyof typeof LOCALES
 
@@ -101,7 +100,7 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
 }
 
 for (const [lang, width] of [['de', 375], ['en', 1280]] as const) {
-  const { sales, finance } = LOCALES[lang]
+  const { finance } = LOCALES[lang]
   const texts = finance.creditNotes.requests
 
   test(`WHEN SALES requests a position with a reason (${lang}, ${width}px) THEN the invoice shows it as requested`, async ({ page }, testInfo) => {
@@ -117,9 +116,9 @@ for (const [lang, width] of [['de', 375], ['en', 1280]] as const) {
     await page.goto(`/sales/invoices/${INVOICE_ID}`)
 
     // SALES may ask but not create.
-    await expect(page.getByRole('button', { name: sales.invoices.detail.creditNote, exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: sales.invoices.detail.requestCreditNote })).toBeVisible()
-    await page.getByRole('button', { name: sales.invoices.detail.requestCreditNote }).click()
+    await new RecordPagePOM(page).expectNotOffered('invoice.createCreditNote')
+    await new RecordPagePOM(page).expectOffered('invoice.requestCreditNote')
+    await new RecordPagePOM(page).run('invoice.requestCreditNote')
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel(finance.columns.reason).fill('Filter returned')
     await dialog.getByRole('combobox').click()
@@ -178,7 +177,7 @@ test('WHEN SALES picks the request in Strg+K THEN the request dialog opens (de)'
   // The palette reads the workshop resources when it opens.
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill({ json: { mechanics: [], bays: [] } }))
   await page.goto(`/sales/invoices/${INVOICE_ID}`)
-  await expect(page.getByRole('button', { name: deSales.invoices.detail.requestCreditNote })).toBeVisible()
+  await new RecordPagePOM(page).expectOffered('invoice.requestCreditNote')
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('option').and(page.locator('[data-action-id="invoice.requestCreditNote"]')).click()
 
@@ -252,7 +251,7 @@ test('WHEN the request fails THEN the dialog stays open and says so (de, 375px)'
     route.fulfill({ status: 409, json: { statusCode: 409, code: 'CREDIT_LIMIT_EXCEEDED', message: 'No remaining creditable quantity is available.' } }),
   )
   await page.goto(`/sales/invoices/${INVOICE_ID}`)
-  await page.getByRole('button', { name: deSales.invoices.detail.requestCreditNote }).click()
+  await new RecordPagePOM(page).run('invoice.requestCreditNote')
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel(deFinance.columns.reason).fill('Reklamation')
   await dialog.getByRole('button', { name: deFinance.creditNotes.requests.dialog.submit }).click()

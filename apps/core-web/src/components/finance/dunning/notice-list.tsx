@@ -10,6 +10,7 @@ import {
   type DunningNotice,
   type DunningSubject,
 } from '@/api/dunning'
+import { useSideButton } from '@/components/document/use-side-button'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -19,11 +20,17 @@ import { triggerBlobDownload, openBlobInNewTab } from '@/lib/download'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateShort } from '@/lib/format'
 import { translateEnumWithGenericFallback } from '@/lib/i18n'
-import { formatCurrency } from '@/lib/utils'
+import { cn, formatCurrency } from '@/lib/utils'
 import { MarkSentDialog } from './mark-sent-dialog'
 import { useNoticeActions } from './use-notice-actions'
 
 const STATUS_VARIANT = { APPROVED: 'secondary', SENT: 'default', CANCELLED: 'outline' } as const
+
+/** A box of its own on the dunning page and the customer page, a line in the side panel of an invoice. */
+function useNoticeLook() {
+  const { isSide, button } = useSideButton()
+  return { button, rowClass: cn('space-y-2', isSide ? 'border-t pt-2' : 'rounded-lg border p-3') }
+}
 
 /** Notices of one invoice or customer, or the latest ones (page), with PDF, send and cancel. */
 export function DunningNoticeList({ subject }: { subject?: DunningSubject }) {
@@ -33,6 +40,7 @@ export function DunningNoticeList({ subject }: { subject?: DunningSubject }) {
   const cancel = useCancelDunningNotice()
   const actions = createDunningActions(t)
   const [sending, setSending] = useState<DunningNotice | null>(null)
+  const { rowClass, button } = useNoticeLook()
 
   const withPdf = async (notice: { id: string; noticeNumber: string }, onBlob: (blob: Blob) => void) => {
     try {
@@ -76,7 +84,7 @@ export function DunningNoticeList({ subject }: { subject?: DunningSubject }) {
     <>
       <ul className='space-y-2'>
         {query.data.map((notice) => (
-          <li key={notice.id} className='space-y-2 rounded-lg border p-3' data-testid='dunning-notice'>
+          <li key={notice.id} className={rowClass} data-testid='dunning-notice'>
             <div className='flex flex-wrap items-center justify-between gap-2'>
               <div className='min-w-0'>
                 <p className='font-medium'>
@@ -100,11 +108,11 @@ export function DunningNoticeList({ subject }: { subject?: DunningSubject }) {
               <Badge variant={STATUS_VARIANT[notice.status]}>{t(`dunning.status.${notice.status}`)}</Badge>
             </div>
             <div className='flex flex-wrap gap-2'>
-              <RegistryActionButton className='min-h-11' action={actions.openPdf} record={notice} runContext={context} access={access} />
-              <RegistryActionButton className='min-h-11' action={actions.downloadPdf} record={notice} runContext={context} access={access} />
-              <RegistryActionButton className='min-h-11' action={actions.markSent} record={notice} runContext={context} access={access} />
+              <RegistryActionButton {...button} action={actions.openPdf} record={notice} runContext={context} access={access} />
+              <RegistryActionButton {...button} action={actions.downloadPdf} record={notice} runContext={context} access={access} />
+              <RegistryActionButton {...button} action={actions.markSent} record={notice} runContext={context} access={access} />
               <RegistryActionButton
-                className='min-h-11'
+                {...button}
                 variant='outline'
                 action={actions.cancelNotice}
                 record={notice}

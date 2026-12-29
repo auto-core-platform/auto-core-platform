@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { pageOverflow } from './utils/phone-layout'
@@ -177,7 +178,7 @@ for (const width of [1280, 375]) {
   })
 }
 
-test('WHEN an invoice draft is issued THEN "Rest" shows the creditable quantity without a reload (not a dash)', async ({ page }, testInfo) => {
+test('WHEN an invoice draft is issued THEN the credit note offers the creditable quantity without a reload', async ({ page }, testInfo) => {
   await setup(page, 'de', 1280)
   let issued = false
   const draft = { ...invoice, status: 'DRAFT', sales_order_id: 'so-2550', invoice_number: null, customer: { ...invoice.customer, block_level: 'NONE' } }
@@ -203,9 +204,13 @@ test('WHEN an invoice draft is issued THEN "Rest" shows the creditable quantity 
   await page.getByRole('alertdialog').getByRole('button', { name: deSales.invoiceEditor.finalizeDialog.confirm }).click()
 
   await expect(page).toHaveURL(new RegExp(`/sales/invoices/${INVOICE_ID}$`))
-  const row = page.getByRole('row', { name: /Oil Filter/ })
-  await expect(row).toBeVisible()
-  // Menge 2, Rest 2: the creditable quantity appears in the second numeric cell.
-  await expect(row.getByRole('cell').nth(2)).toHaveText('2')
+  await expect(page.getByRole('row', { name: /Oil Filter/ })).toBeVisible()
+  // The invoice names the rest only once something was credited; the credit note itself needs it at once.
+  await new RecordPagePOM(page).run('invoice.createCreditNote')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox').first().click()
+  await page.getByRole('option', { name: deFinance.creditNotes.createDialog.modePartial }).click()
+  const row = dialog.getByRole('row', { name: /Oil Filter/ })
+  await expect(row.getByRole('cell').nth(1)).toHaveText('2')
   await testInfo.attach('invoice-issued-rest-shown-without-reload-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })

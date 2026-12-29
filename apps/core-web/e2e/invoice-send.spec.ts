@@ -2,6 +2,7 @@ import { expect, test, type Page, type Route } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
 /** AUT-3332: an invoice is issued, sent by e-mail from its detail page and sent again; the history shows both. */
@@ -82,14 +83,15 @@ test('WHEN an invoice is issued, sent and sent again at 375px THEN the history l
 
   const history = page.getByTestId('invoice-delivery-history')
   await expect(history).toContainText(t.history.empty)
-  await page.getByRole('button', { name: t.send, exact: true }).click()
+  const invoicePage = new RecordPagePOM(page)
+  await invoicePage.run('invoice.send')
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByLabel(t.dialog.email)).toHaveValue('jane@example.com')
   await testInfo.attach('invoice-send-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   await dialog.getByRole('button', { name: t.send, exact: true }).click()
   await expect(history.getByRole('listitem')).toHaveCount(1)
 
-  await page.getByRole('button', { name: t.resend }).click()
+  await invoicePage.run('invoice.send')
   await dialog.getByRole('button', { name: t.send, exact: true }).click()
 
   await expect(history.getByRole('listitem')).toHaveCount(2)

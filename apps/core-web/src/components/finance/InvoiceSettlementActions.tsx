@@ -1,18 +1,14 @@
-import { useId } from 'react'
-import { Link } from 'react-router-dom'
+import { useContext, useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { can, type Access } from '@/access/access'
+import type { Access } from '@/access/access'
 import {
   useCancelFiscalReceipt,
-  useInvoiceSettlement,
-  type FiscalisationBlocker,
   useReconcileSettlement,
 } from '@/api/useInvoiceSettlement'
 import type { ComponentProps } from 'react'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createInvoiceSettlementActions } from '@/features/actions/invoice-settlement-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
-import { openBankAmountHref, useCanOpenBank } from '@/lib/bank-transaction-links'
 import { getFieldIssueMessage } from '@/api/api-error'
 import { DateField } from '@/components/ui/date-field'
 import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
@@ -21,7 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
-import { cn } from '@/lib/utils'
+import { CardPlaceContext, cn } from '@/lib/utils'
 import {
   Select,
   SelectContent,
@@ -29,22 +25,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { FinanceLocaleGate } from '@/components/finance/FinanceLocaleGate'
+import { SIDE_ACTION } from '@/components/document/SideCardHeader'
+import { InfoHint } from '@/components/ui/info-hint'
 import { PaymentDeliveryNotice } from './PaymentDeliveryNotice'
-import { isSettleableStatus, settlementState, settlementVisibility } from './invoice-settlement-state'
-import { RegisterPaymentButton } from './register-payment/RegisterPaymentButton'
-import { useRegisterInvoice } from './register-payment/use-register-invoice'
+import { paymentBlocker, type InvoicePayments } from './use-invoice-payments'
 import { useRecordSettlementForm } from './useRecordSettlementForm'
 import { useSettlementToasts } from './useSettlementToasts'
 import { PaymentWarningDialog } from './PaymentWarningDialog'
-
-type Props = {
-  invoiceId: string
-  invoiceStatus: string
-  access: Access
-  /** The site of the invoice; needed for the German register. */
-  siteId?: string | null
-}
 
 function AmountField({ form }: { form: ReturnType<typeof useRecordSettlementForm> }) {
   const { t } = useTranslation('finance')
@@ -55,7 +42,7 @@ function AmountField({ form }: { form: ReturnType<typeof useRecordSettlementForm
       <Label htmlFor={id} className={cn(REQUIRED_LABEL_CLASS, 'text-xs')}>{t('settlement.transfer.amount')}</Label>
       <Input
         id={id}
-        className="h-9 w-32 max-sm:h-11 max-sm:w-full"
+        className="h-9 max-sm:h-11"
         inputMode="decimal"
         aria-required
         value={form.amount}
@@ -68,12 +55,17 @@ function AmountField({ form }: { form: ReturnType<typeof useRecordSettlementForm
   )
 }
 
+/** Two fields side by side; in a side panel each one takes its own line where both do not fit. */
 export function ExternalReceiptFields({
   form,
+  hint,
 }: {
   form: Pick<ReturnType<typeof useRecordSettlementForm>, 'receipt' | 'submit'>
+  /** Behind the label of the receipt number. */
+  hint?: ReactNode
 }) {
   const { t } = useTranslation('finance')
+  const isSide = useContext(CardPlaceContext) === 'side'
   const { receipt } = form
   const { number: numberId, date: dateId } = receipt.ids
   const numberError = receipt.numberIssue ? getFieldIssueMessage(receipt.numberIssue) : null
@@ -81,11 +73,14 @@ export function ExternalReceiptFields({
 
   return (
     <>
-      <div className="space-y-1">
-        <Label htmlFor={numberId} className={cn(REQUIRED_LABEL_CLASS, 'text-xs')}>{t('settlement.externalReceiptNo')}</Label>
+      <div className={cn('space-y-1', isSide && 'min-w-0 flex-1 basis-30')}>
+        <div className={cn('flex items-center gap-1', isSide && 'h-5')}>
+          <Label htmlFor={numberId} className={cn(REQUIRED_LABEL_CLASS, 'text-xs')}>{t('settlement.externalReceiptNo')}</Label>
+          {hint}
+        </div>
         <Input
           id={numberId}
-          className="h-9 w-36 max-sm:h-11 max-sm:w-full"
+          className={cn('h-9 max-sm:h-11', !isSide && 'w-36 max-sm:w-full')}
           maxLength={40}
           aria-required
           {...fieldInvalidProps(`${numberId}-error`, numberError)}
@@ -95,13 +90,15 @@ export function ExternalReceiptFields({
             if (event.key === 'Enter') form.submit()
           }}
         />
-        <div className="w-36 max-sm:w-full">
+        <div className={cn(!isSide && 'w-36 max-sm:w-full')}>
           <FieldError id={`${numberId}-error`} message={numberError} />
         </div>
       </div>
-      <div className="space-y-1">
-        <Label htmlFor={dateId} className={cn(REQUIRED_LABEL_CLASS, 'text-xs')}>{t('settlement.receiptDate')}</Label>
-        <div className="w-44 space-y-1 max-sm:w-full">
+      <div className={cn('space-y-1', isSide && 'min-w-0 flex-1 basis-42')}>
+        <div className={cn('flex items-center', isSide && 'h-5')}>
+          <Label htmlFor={dateId} className={cn(REQUIRED_LABEL_CLASS, 'text-xs')}>{t('settlement.receiptDate')}</Label>
+        </div>
+        <div className={cn('space-y-1', !isSide && 'w-44 max-sm:w-full')}>
           <DateField
             id={dateId}
             className="h-9"
@@ -127,11 +124,10 @@ type SettlementActionProps = {
   variant?: ComponentProps<typeof RegistryActionButton>['variant']
   /** Visible reason that keeps the button disabled; null or unset when it may run. */
   disabledReason?: string | null
-  size?: ComponentProps<typeof RegistryActionButton>['size']
 }
 
 function SettlementActionButton({
-  invoiceId, access, action, run, pending, paletteEnabled = true, variant, size, disabledReason,
+  invoiceId, access, action, run, pending, paletteEnabled = true, variant = 'outline', disabledReason,
 }: SettlementActionProps) {
   const reasonId = useId()
   const record = { id: invoiceId }
@@ -140,33 +136,32 @@ function SettlementActionButton({
     'invoice', record, !pending && paletteEnabled ? [action] : [], runContext, access, '',
   )
   return (
-    <div className="flex flex-col items-end gap-1 max-sm:items-stretch">
+    <div className="flex flex-col items-start gap-1">
       <RegistryActionButton
         action={action}
         record={record}
         runContext={runContext}
         access={access}
         variant={variant}
-        size={size}
+        size="sm"
         disabled={pending || Boolean(disabledReason)}
         aria-busy={pending}
         aria-describedby={disabledReasonDescribedBy(reasonId, disabledReason)}
-        className="max-sm:min-h-11"
+        className={SIDE_ACTION}
       />
       <DisabledReason id={reasonId} reason={disabledReason} />
     </div>
   )
 }
 
-function RecordControls({
-  invoiceId, access, form,
-}: Pick<SettlementActionProps, 'invoiceId' | 'access'> & { form: ReturnType<typeof useRecordSettlementForm> }) {
+function MethodField({ form }: { form: ReturnType<typeof useRecordSettlementForm> }) {
   const { t } = useTranslation('finance')
-
+  const id = useId()
   return (
-    <>
+    <div className="space-y-1">
+      <Label htmlFor={id} className="text-xs">{t('settlement.methodLabel')}</Label>
       <Select value={form.method} onValueChange={(value) => form.setMethod(value as 'CASH' | 'CARD')}>
-        <SelectTrigger className="h-9 w-[120px] max-sm:min-h-11 max-sm:w-full" aria-label={t('settlement.methodLabel')}>
+        <SelectTrigger id={id} className="h-9 max-sm:min-h-11">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -174,16 +169,26 @@ function RecordControls({
           <SelectItem value="CARD">{t('settlement.methodCard')}</SelectItem>
         </SelectContent>
       </Select>
-      <SettlementActionButton
-        invoiceId={invoiceId}
-        access={access}
-        action={createInvoiceSettlementActions(t).record}
-        run={form.submit}
-        pending={form.isPending}
-        paletteEnabled={form.canSubmit}
-        variant="default"
-        disabledReason={form.amountBlocker ? t(`settlement.transfer.disabled.${form.amountBlocker}`) : null}
-      />
+    </div>
+  )
+}
+
+function RecordFields({ form, needsExternalReceipt }: { form: ReturnType<typeof useRecordSettlementForm>; needsExternalReceipt: boolean }) {
+  const { t } = useTranslation('finance')
+  return (
+    <>
+      <div className="grid grid-cols-2 items-start gap-2">
+        <AmountField form={form} />
+        <MethodField form={form} />
+      </div>
+      {needsExternalReceipt ? (
+        <div className="flex flex-wrap items-start gap-2">
+          <ExternalReceiptFields
+            form={form}
+            hint={<InfoHint label={t('settlement.externalReversal.hintLabel')}>{t('settlement.externalKasseHint')}</InfoHint>}
+          />
+        </div>
+      ) : null}
     </>
   )
 }
@@ -200,7 +205,6 @@ function ReconcileButton({
       invoiceId={invoiceId}
       access={access}
       action={createInvoiceSettlementActions(t).reconcile}
-      size="sm"
       pending={reconcile.isPending}
       run={() => reconcile.mutate(undefined, { onSuccess: toasts.onReconcileSuccess, onError: toasts.onError })}
     />
@@ -219,226 +223,44 @@ function CancelReceiptButton({
       invoiceId={invoiceId}
       access={access}
       action={createInvoiceSettlementActions(t).cancel}
-      size="sm"
       pending={cancel.isPending}
       run={() => cancel.mutate(receiptId, { onSuccess: toasts.onCancelSuccess, onError: toasts.onError })}
     />
   )
 }
 
-const BANK_LINK_CLASS =
-  'inline-flex min-h-11 items-center justify-end font-medium text-primary underline-offset-4 hover:underline max-sm:justify-start'
-
-function BankReconciliationLink({ label, outstanding }: { label: string; outstanding: string | undefined }) {
-  const { i18n } = useTranslation()
-  return (
-    <Link to={openBankAmountHref(outstanding, i18n.language)} className={BANK_LINK_CLASS}>
-      {label}
-    </Link>
-  )
-}
-
-function SettlementFiscalOffNotice({ canOpenBank, outstanding }: { canOpenBank: boolean; outstanding: string | undefined }) {
+/** Cash and card taken outside the ACP register dialog: the form, and the repair of an open or signed receipt. */
+export function InvoiceSettlementActions({ payments, quiet }: { payments: InvoicePayments; quiet: boolean }) {
   const { t } = useTranslation('finance')
-  const label = t('settlement.fiscalOff')
-  return (
-    <div className="flex max-w-sm flex-col items-end gap-1 text-right text-xs text-muted-foreground max-sm:max-w-none max-sm:items-stretch max-sm:text-left">
-      {canOpenBank ? <BankReconciliationLink label={label} outstanding={outstanding} /> : <p>{label}</p>}
-    </div>
-  )
-}
-
-function SettlementAdminOnlyNotice() {
-  const { t } = useTranslation('finance')
-  return (
-    <p className="max-w-sm text-right text-xs text-muted-foreground max-sm:max-w-none max-sm:text-left">
-      {t('settlement.adminOnly')}
-    </p>
-  )
-}
-
-function SettlementBlockedNotice({ blocker }: { blocker: FiscalisationBlocker }) {
-  const { t } = useTranslation('finance')
-  return (
-    <p className="max-w-sm text-right text-sm text-muted-foreground max-sm:max-w-none max-sm:text-left">
-      {t(`settlement.blocked.${blocker}`)}
-    </p>
-  )
-}
-
-type SettlementUiState = ReturnType<typeof settlementState>
-
-type InvoiceSettlementActionsBodyProps = {
-  invoiceId: string
-  access: Access
-  needsExternalReceipt: boolean
-  form: ReturnType<typeof useRecordSettlementForm>
-  payment: Parameters<typeof settlementState>[1]
-} & SettlementUiState
-
-function InvoiceSettlementActionsBody({
-  invoiceId,
-  access,
-  needsExternalReceipt,
-  form,
-  payment,
-  hasOpenReceipt,
-  signedNormal,
-  showRecord,
-  showReconcile,
-  showCancel,
-}: InvoiceSettlementActionsBodyProps) {
-  return (
-    <div className="flex flex-col items-end gap-2 max-sm:items-stretch">
-      {showRecord ? (
-        <div className="flex flex-wrap items-start justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
-          <AmountField form={form} />
-          {needsExternalReceipt ? <ExternalReceiptFields form={form} /> : null}
-        </div>
-      ) : null}
-      <div className="flex flex-wrap items-start justify-end gap-2 max-sm:flex-col max-sm:items-stretch">
-        {showRecord ? (
-          <RecordControls
-            invoiceId={invoiceId}
-            access={access}
-            form={form}
-          />
-        ) : null}
-        {showReconcile ? (
-          <ReconcileButton
-            invoiceId={invoiceId}
-            access={access}
-            idempotencyKey={hasOpenReceipt ? payment?.idempotencyKey : undefined}
-          />
-        ) : null}
-        {showCancel && signedNormal ? <CancelReceiptButton invoiceId={invoiceId} access={access} receiptId={signedNormal.id} /> : null}
-      </div>
-      <PaymentDeliveryNotice key={invoiceId} phase={form.phase} onCancel={form.cancelQueued} />
-    </div>
-  )
-}
-
-/** AUT-4344: where ACP's own register cannot take the invoice, say so instead of showing the form. */
-function FiscalisationGate(props: InvoiceSettlementActionsBodyProps) {
-  const blocker = useInvoiceSettlement(props.invoiceId).data?.fiscalisationBlocker
-  const blocked = props.showRecord ? blocker : null
-  return (
-    <div className="flex flex-col items-end gap-2 max-sm:items-stretch">
-      {blocked ? <SettlementBlockedNotice blocker={blocked} /> : null}
-      <PaymentWarningDialog {...props.form.warningDialog} />
-      <InvoiceSettlementActionsBody {...props} showRecord={props.showRecord && !blocked} />
-    </div>
-  )
-}
-
-/** AUT-4489: a cash register has its own "Kassieren" dialog. */
-function takesAtRegister({
-  siteId,
-  rksvMode,
-  access,
-  invoiceStatus,
-  outstanding,
-}: {
-  siteId: string | null | undefined
-  rksvMode: string | undefined
-  access: Access
-  invoiceStatus: string
-  outstanding: string | undefined
-}) {
-  return (
-    Boolean(siteId) &&
-    rksvMode === 'REQUIRED_ACP_TSE' &&
-    can(access, 'cash_register.payment.take') &&
-    isSettleableStatus(invoiceStatus) &&
-    Number(outstanding) > 0
-  )
-}
-
-export function InvoiceSettlementActions(props: Props) {
-  return (
-    <FinanceLocaleGate>
-      <InvoiceSettlementActionsLoaded {...props} />
-    </FinanceLocaleGate>
-  )
-}
-
-/** The register button stays mounted: its dialog must outlive the open balance it settles. */
-function InvoiceSettlementActionsLoaded(props: Props) {
-  const { invoiceId, invoiceStatus, access, siteId } = props
-  const { t } = useTranslation('finance')
-  const { data } = useInvoiceSettlement(invoiceId)
-  const { rksvMode, outstanding } = useRegisterInvoice(siteId, invoiceId, access, data)
-  const canOpenBank = useCanOpenBank(access)
-  const atRegister = takesAtRegister({ siteId, rksvMode, access, invoiceStatus, outstanding })
-
+  const { invoice, access, state, settlement, register } = payments
+  const shared = { invoiceId: invoice.id, access }
+  const needsExternalReceipt = register.rksvMode === 'REQUIRED_EXTERNAL_KASSE'
+  const form = useRecordSettlementForm(invoice.id, needsExternalReceipt, register.outstanding)
+  // AUT-4344: where ACP's own register cannot take the invoice, the page says why instead of showing the form.
+  const showRecord = state.showRecord && !paymentBlocker(payments)
+  const receiptId = state.showCancel ? state.signedNormal?.id : undefined
   return (
     <>
-      {siteId ? (
-        <RegisterPaymentButton siteId={siteId} invoiceId={invoiceId} access={access} visible={atRegister}>
-          {canOpenBank ? <BankReconciliationLink label={t('settlement.fiscalOffNext')} outstanding={outstanding} /> : null}
-        </RegisterPaymentButton>
-      ) : null}
-      {atRegister ? null : <ManualSettlement {...{ invoiceId, invoiceStatus, access, data, rksvMode, outstanding, canOpenBank }} />}
-    </>
-  )
-}
-
-function ManualSettlement({
-  invoiceId,
-  invoiceStatus,
-  access,
-  data,
-  rksvMode,
-  outstanding,
-  canOpenBank,
-}: Pick<Props, 'invoiceId' | 'invoiceStatus' | 'access'> & {
-  data: ReturnType<typeof useInvoiceSettlement>['data']
-  rksvMode: string | undefined
-  outstanding: string | undefined
-  canOpenBank: boolean
-}) {
-  const { t } = useTranslation('finance')
-  const payment = data?.payment
-  const needsExternalReceipt = rksvMode === 'REQUIRED_EXTERNAL_KASSE'
-  const form = useRecordSettlementForm(invoiceId, needsExternalReceipt, outstanding)
-  const { hasOpenReceipt, signedNormal, showRecord, showReconcile, showCancel } = settlementState(
-    invoiceStatus,
-    payment,
-    outstanding,
-  )
-  const visibility = settlementVisibility({
-    canManage: can(access, 'invoice.settlement.record'),
-    rksvMode,
-    invoiceStatus,
-    canIssue: can(access, 'invoice.issue'),
-    outstanding,
-    canOpenBank,
-  })
-  if (visibility === 'hidden') return null
-  if (visibility === 'adminOnly') return <SettlementAdminOnlyNotice />
-  if (visibility === 'bankLink') {
-    return (
-      <div className="flex flex-col items-end max-sm:items-stretch">
-        <BankReconciliationLink label={t('settlement.fiscalOffNext')} outstanding={outstanding} />
+      {showRecord ? <RecordFields form={form} needsExternalReceipt={needsExternalReceipt} /> : null}
+      <div className="flex flex-wrap items-start gap-2 empty:hidden">
+        {state.showReconcile ? (
+          <ReconcileButton {...shared} idempotencyKey={state.hasOpenReceipt ? settlement?.payment?.idempotencyKey : undefined} />
+        ) : null}
+        {receiptId ? <CancelReceiptButton {...shared} receiptId={receiptId} /> : null}
+        {showRecord ? (
+          <SettlementActionButton
+            {...shared}
+            action={createInvoiceSettlementActions(t).record}
+            run={form.submit}
+            pending={form.isPending}
+            paletteEnabled={form.canSubmit}
+            variant={quiet ? 'outline' : 'default'}
+            disabledReason={form.amountBlocker ? t(`settlement.transfer.disabled.${form.amountBlocker}`) : null}
+          />
+        ) : null}
       </div>
-    )
-  }
-  if (visibility === 'fiscalOff') {
-    return <SettlementFiscalOffNotice canOpenBank={canOpenBank} outstanding={outstanding} />
-  }
-
-  return (
-    <FiscalisationGate
-      invoiceId={invoiceId}
-      access={access}
-      needsExternalReceipt={needsExternalReceipt}
-      form={form}
-      payment={payment}
-      hasOpenReceipt={hasOpenReceipt}
-      signedNormal={signedNormal}
-      showRecord={showRecord}
-      showReconcile={showReconcile}
-      showCancel={showCancel}
-    />
+      <PaymentDeliveryNotice phase={form.phase} onCancel={form.cancelQueued} />
+      <PaymentWarningDialog {...form.warningDialog} />
+    </>
   )
 }

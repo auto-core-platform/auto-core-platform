@@ -1,12 +1,11 @@
 import type { FiscalisationBlocker } from '@/api/useInvoiceSettlement'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { todayInputValue } from '@/lib/date-utils'
-import { MemoryRouter } from 'react-router-dom'
+import type { Access } from '@/access/access'
 import { accessForRole } from '@/access/test-access'
 import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
-import { InvoiceSettlementActions } from './InvoiceSettlementActions'
-import { InvoiceSettlementPanel } from './InvoiceSettlementPanel'
+import { renderInvoicePayments } from '@/test/invoice-payments-on-page'
 import type { SettlementPaymentSummary } from '@/api/useInvoiceSettlement'
 import deFinance from '../../../../../locales/de/finance.json'
 
@@ -23,6 +22,14 @@ vi.mock('@/api/useInvoiceSettlement', () => ({
 
 vi.mock('@/api/register-payments', () => ({ useRegisterPayments: () => ({ data: undefined }) }))
 
+vi.mock('@/api/useCustomerAdvances', () => ({
+  useAdvanceCandidates: () => ({ data: undefined }),
+  useOffsetCustomerAdvance: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
+
+let currentAccess: Access = accessForRole('OWNER')
+vi.mock('@/access/use-access', () => ({ useAccess: () => currentAccess }))
+
 let bankEnabled = true
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ data: { bankReconciliationEnabled: bankEnabled } }),
@@ -34,32 +41,44 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+function show(status: string, access: Access, mainId?: string) {
+  currentAccess = access
+  return renderInvoicePayments({ status, mainId })
+}
+
+/** The settlement as the server sends it; the page shows its payment card or the reason why there is none. */
+function showSettlement(data: object, status = 'ISSUED') {
+  vi.mocked(useInvoiceSettlement).mockReturnValue({ data, isLoading: false } as unknown as ReturnType<typeof useInvoiceSettlement>)
+  return show(status, accessForRole('OWNER'))
+}
+
 describe('fiscal settlement disabled (AUT-844)', () => {
-  it('shows the compact fiscal-off line to settlement managers', () => {
+  it('offers settlement managers the bank reconciliation instead of a cash form', () => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({
       data: { rksvMode: 'OFF', payment: null },
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} /></MemoryRouter>)
+    show('ISSUED', accessForRole('OWNER'))
 
-    expect(screen.getByText('Zahlung über Bankabgleich')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: deFinance.settlement.fiscalOffNext })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.actions.recordSettlement })).not.toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/fiskalisier/i)
   })
 
-  it('AUT-2548: shows no settings link to ADMIN, only the one bank line', () => {
+  it('AUT-2548: shows no settings link to ADMIN, only the one bank link', () => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({
       data: { rksvMode: 'OFF', payment: null },
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('ADMIN')} /></MemoryRouter>)
+    show('ISSUED', accessForRole('ADMIN'))
 
-    expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
+    expect(screen.getAllByRole('link')).toEqual([screen.getByRole('link', { name: deFinance.settlement.fiscalOffNext })])
     expect(screen.queryByRole('link', { name: /fiskalisier/i })).not.toBeInTheDocument()
   })
 
-  it('AUT-2548: shows the single line without member.update', () => {
+  it('AUT-2548: shows the single bank link without member.update', () => {
     vi.mocked(useInvoiceSettlement).mockReturnValue({
       data: { rksvMode: 'OFF', payment: null },
       isLoading: false,
@@ -68,10 +87,25 @@ describe('fiscal settlement disabled (AUT-844)', () => {
     const permissions = new Set(base.permissions)
     permissions.delete('member.update')
 
-    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={{ ...base, permissions }} /></MemoryRouter>)
+    show('ISSUED', { ...base, permissions })
+
+    expect(screen.getAllByRole('link')).toEqual([screen.getByRole('link', { name: deFinance.settlement.fiscalOffNext })])
+    expect(screen.queryByRole('link', { name: /fiskalisier/i })).not.toBeInTheDocument()
+  })
+
+  it('says where the money is booked when the member has no way to do it', () => {
+    bankEnabled = false
+    const base = accessForRole('ADMIN')
+    const permissions = new Set(base.permissions)
+    permissions.delete('invoice.transfer.record')
+    vi.mocked(useInvoiceSettlement).mockReturnValue({
+      data: { rksvMode: 'OFF', payment: null, outstanding: '80.00' },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useInvoiceSettlement>)
+    show('ISSUED', { ...base, permissions })
 
     expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /fiskalisier/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('renders nothing for roles that cannot issue invoices while fiscal settlement is off', () => {
@@ -80,17 +114,16 @@ describe('fiscal settlement disabled (AUT-844)', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    const { container } = render(
-      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('TECH')} />,
-    )
+    const { container } = show('ISSUED', accessForRole('TECH'))
 
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('keeps the settlement panel hidden while fiscal settlement is off', () => {
-    render(<InvoiceSettlementPanel outstanding={100} payment={null} rksvMode="OFF" />)
+  it('keeps the cash form hidden while fiscal settlement is off', () => {
+    showSettlement({ rksvMode: 'OFF', payment: null, outstanding: '100.00' })
 
-    expect(screen.queryByText(deFinance.settlement.title)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(deFinance.settlement.transfer.amount)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.actions.recordSettlement })).not.toBeInTheDocument()
   })
 })
 
@@ -101,20 +134,16 @@ describe('ACCOUNTING without settlement record permission (AUT-1352, AUT-2633)',
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
   const renderFor = (role: Parameters<typeof accessForRole>[0], status: string) =>
-    render(
-      <MemoryRouter>
-        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus={status} access={accessForRole(role)} />
-      </MemoryRouter>,
-    )
+    show(status, accessForRole(role))
 
-  it('shows one bank reconciliation link on an open issued invoice, no record button', () => {
+  it('shows one bank reconciliation link on an open issued invoice, no cash form', () => {
     mockSettlement('80.00')
     renderFor('ACCOUNTING', 'ISSUED')
 
     const link = screen.getByRole('link', { name: deFinance.settlement.fiscalOffNext })
     // AUT-2931: the outstanding amount travels along as the bank search.
     expect(link.getAttribute('href')).toBe('/finance/bank-reconciliation?q=80%2C00')
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.actions.recordSettlement })).not.toBeInTheDocument()
   })
 
   it('shows no link when bank reconciliation is disabled for the tenant', () => {
@@ -132,11 +161,7 @@ describe('fiscal-off notice follows invoice state and role (AUT-2633)', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
   const renderAdmin = (status: string) =>
-    render(
-      <MemoryRouter>
-        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus={status} access={accessForRole('ADMIN')} />
-      </MemoryRouter>,
-    )
+    show(status, accessForRole('ADMIN'))
 
   const hiddenCases = [
     ...(['ADMIN', 'ACCOUNTING'] as const).flatMap((role) =>
@@ -147,18 +172,14 @@ describe('fiscal-off notice follows invoice state and role (AUT-2633)', () => {
   ]
   it.each(hiddenCases)('renders nothing for $role on a $status invoice with $outstanding open', ({ role, status, outstanding }) => {
     mockOff(outstanding)
-    const { container } = render(
-      <MemoryRouter>
-        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus={status} access={accessForRole(role)} />
-      </MemoryRouter>,
-    )
+    const { container } = show(status, accessForRole(role))
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('turns the bank line into a link on an open invoice', () => {
+  it('links to the bank reconciliation with the open amount on an open invoice', () => {
     mockOff('80.00')
     renderAdmin('ISSUED')
-    expect(screen.getByRole('link', { name: deFinance.settlement.fiscalOff }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: deFinance.settlement.fiscalOffNext }).getAttribute('href')).toBe(
       '/finance/bank-reconciliation?q=80%2C00',
     )
   })
@@ -171,7 +192,7 @@ describe('SALES may issue but not collect (AUT-1602)', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('SALES')} />)
+    show('ISSUED', accessForRole('SALES'))
 
     expect(screen.getByText(deFinance.settlement.adminOnly)).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
@@ -183,7 +204,7 @@ describe('SALES may issue but not collect (AUT-1602)', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus={status} access={accessForRole('SALES')} />)
+    show(status, accessForRole('SALES'))
 
     expect(screen.getByText(deFinance.settlement.adminOnly)).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
@@ -195,9 +216,7 @@ describe('SALES may issue but not collect (AUT-1602)', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    const { container } = render(
-      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="PAID" access={accessForRole('SALES')} />,
-    )
+    const { container } = show('PAID', accessForRole('SALES'))
 
     expect(container).toBeEmptyDOMElement()
   })
@@ -210,42 +229,27 @@ describe('role without invoice permissions (AUT-852)', () => {
       isLoading: true,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    const { container } = render(
-      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="PAID" access={accessForRole('SALES')} />,
-    )
+    const { container } = show('PAID', accessForRole('SALES'))
 
     expect(container).toBeEmptyDOMElement()
   })
 })
 
-describe('compact settlement card (AUT-1036)', () => {
-  it('shows the outstanding EUR amount without the explanatory sentence', () => {
-    render(
-      <InvoiceSettlementPanel
-        outstanding={96}
-        payment={null}
-        rksvMode="REQUIRED_EXTERNAL_KASSE"
-      />,
-    )
+describe('outstanding amount after a finalized credit note (AUT-1036, AUT-1069)', () => {
+  const amountInput = () => screen.queryByLabelText(deFinance.settlement.transfer.amount)
 
-    expect(screen.getByText('Offen: € 96,00')).toBeInTheDocument()
+  it('fills in the open amount and explains nothing', () => {
+    showSettlement({ rksvMode: 'REQUIRED_EXTERNAL_KASSE', payment: null, outstanding: '96.00' })
+
+    expect(amountInput()).toHaveValue('96,00')
     expect(screen.queryByText(/für die Werkstattrechnung/)).not.toBeInTheDocument()
   })
-})
 
-describe('outstanding amount after a finalized credit note (AUT-1069)', () => {
-  it('labels the outstanding amount, not the invoice gross, on the settlement panel', () => {
-    render(<InvoiceSettlementPanel outstanding={100} payment={null} rksvMode="REQUIRED_EXTERNAL_KASSE" />)
+  it('shows no form and no amount when nothing is outstanding', () => {
+    showSettlement({ rksvMode: 'REQUIRED_EXTERNAL_KASSE', payment: null, outstanding: '0.00' })
 
-    expect(screen.getByText('Offen: € 100,00')).toBeInTheDocument()
-    expect(screen.queryByText(/120,00/)).not.toBeInTheDocument()
-  })
-
-  it('shows a short status label instead of an amount when nothing is outstanding', () => {
-    render(<InvoiceSettlementPanel outstanding={0} payment={null} rksvMode="REQUIRED_EXTERNAL_KASSE" />)
-
-    expect(screen.getByText(deFinance.settlement.nothingOutstanding)).toBeInTheDocument()
-    expect(screen.queryByText(/Offen:/)).not.toBeInTheDocument()
+    expect(amountInput()).not.toBeInTheDocument()
+    expect(screen.queryByText(/Offen|€/)).not.toBeInTheDocument()
   })
 
   it.each([
@@ -257,7 +261,7 @@ describe('outstanding amount after a finalized credit note (AUT-1069)', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} />)
+    show('ISSUED', accessForRole('OWNER'))
 
     const record = screen.queryByRole('button', { name: deFinance.actions.recordSettlement })
     expect(record !== null).toBe(offered)
@@ -276,85 +280,62 @@ const fullEurPayment: SettlementPaymentSummary = {
   fiscalReceipts: [],
 }
 
-describe('full EUR settlement card (AUT-1091)', () => {
-  it('WHEN the settlement card shows a full EUR payment THEN the amount is not a helper sentence under the title', () => {
-    render(
-      <InvoiceSettlementPanel outstanding={0} payment={fullEurPayment} rksvMode="REQUIRED_EXTERNAL_KASSE" />,
-    )
+/** The payment as the history of the invoice lists it. */
+const listed = ({ id, method, status, amount, currency }: SettlementPaymentSummary) => ({
+  id, method, status, amount, currency, bookingDate: '2026-12-09', reference: null, manual: false, reversalReason: null,
+})
 
-    expect(screen.getByRole('heading', { name: deFinance.settlement.title })).toBeInTheDocument()
-    expect(screen.getByText('Zahlung Abgerechnet')).toBeInTheDocument()
-    expect(screen.queryByText(/96,00/)).not.toBeInTheDocument()
+describe('full EUR settlement card (AUT-1091)', () => {
+  it('WHEN the card shows a full EUR payment THEN its row names the amount once and no helper sentence repeats it', () => {
+    showSettlement({ rksvMode: 'REQUIRED_EXTERNAL_KASSE', outstanding: '0.00', payment: fullEurPayment, bankPayments: [listed(fullEurPayment)] }, 'PAID')
+
+    expect(screen.getByText(deFinance.settlement.payments.title)).toBeInTheDocument()
+    expect(screen.getAllByText(/96,00/)).toHaveLength(1)
     expect(screen.queryByText(/Volle EUR|EUR-Abrechnung/)).not.toBeInTheDocument()
-    expect(screen.queryByText(deFinance.settlement.nothingOutstanding)).not.toBeInTheDocument()
   })
 
-  it('WHEN external Kasse and an open receipt apply THEN those hints still render', () => {
-    render(
-      <InvoiceSettlementPanel
-        outstanding={0}
-        payment={{
-          ...fullEurPayment,
-          externalReceiptNumber: null,
-          externalReceiptDate: null,
-          fiscalReceipts: [
-            {
-              id: 'rcpt-1',
-              providerReceiptId: 'prov-1',
-              receiptType: 'NORMAL',
-              state: 'PENDING',
-              receiptNumber: null,
-              timeSignature: null,
-              cashRegisterSerialNumber: null,
-              qrCodeData: null,
-              signed: null,
-              hints: null,
-              providerRequestId: null,
-            },
-          ],
-        }}
-        rksvMode="REQUIRED_EXTERNAL_KASSE"
-      />,
-    )
+  it('WHEN a payment waits for its signature THEN its state, amount and the open receipt show', () => {
+    const receipt = {
+      id: 'rcpt-1', providerReceiptId: 'prov-1', receiptType: 'NORMAL', state: 'PENDING', receiptNumber: null, timeSignature: null,
+      cashRegisterSerialNumber: null, qrCodeData: null, signed: null, hints: null, providerRequestId: null,
+    }
+    showSettlement({
+      rksvMode: 'REQUIRED_ACP_RKSV',
+      outstanding: '96.00',
+      payment: { ...fullEurPayment, status: 'PENDING', externalReceiptNumber: null, externalReceiptDate: null, fiscalReceipts: [receipt] },
+    })
 
-    expect(screen.getByText(deFinance.settlement.externalKasseHint)).toBeInTheDocument()
+    expect(screen.getByText(/^Zahlung /)).toBeInTheDocument()
+    expect(screen.getByText(/96,00/)).toBeInTheDocument()
     expect(screen.getByText(deFinance.settlement.openReceiptHint)).toBeInTheDocument()
-    expect(screen.queryByText(/96,00/)).not.toBeInTheDocument()
+  })
+
+  it('WHEN the receipt of an external Kasse is asked for THEN the hint stands behind the label of its number', () => {
+    showSettlement({ rksvMode: 'REQUIRED_EXTERNAL_KASSE', payment: null, outstanding: '96.00' })
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.settlement.externalReversal.hintLabel }))
+    expect(screen.getAllByText(deFinance.settlement.externalKasseHint).length).toBeGreaterThan(0)
   })
 })
 
 describe('settlement payment details (AUT-2381)', () => {
-  it('WHEN a card payment is settled externally THEN method, receipt number, Austrian date and recorder show and the input hint is gone', () => {
-    render(
-      <InvoiceSettlementPanel
-        outstanding={0}
-        payment={{
-          ...fullEurPayment,
-          method: 'CARD',
-          externalReceiptNumber: 'K-4711',
-          externalReceiptDate: '2026-12-09',
-          recordedByName: 'Anna Berger',
-        }}
-        rksvMode="REQUIRED_EXTERNAL_KASSE"
-      />,
-    )
+  const showPaid = (payment: SettlementPaymentSummary) =>
+    showSettlement({ rksvMode: 'REQUIRED_EXTERNAL_KASSE', outstanding: '0.00', payment, bankPayments: [listed(payment)] }, 'PAID')
+  const row = () => screen.getByTestId('invoice-payment-row')
 
-    expect(screen.getByTestId('settlement-payment-details')).toHaveTextContent(
-      'Karte · Kassenbeleg K-4711 vom 09.12.2026 · erfasst von Anna Berger',
-    )
-    expect(screen.queryByText(deFinance.settlement.externalKasseHint)).not.toBeInTheDocument()
+  it('WHEN a card payment is settled externally THEN method, receipt number, Austrian date and recorder show and the input hint is gone', () => {
+    showPaid({ ...fullEurPayment, method: 'CARD', externalReceiptNumber: 'K-4711', externalReceiptDate: '2026-12-09', recordedByName: 'Anna Berger' })
+
+    expect(within(row()).getByText(deFinance.settlement.methodCard)).toBeInTheDocument()
+    expect(screen.getByTestId('settlement-payment-details')).toHaveTextContent('Kassenbeleg K-4711 vom 09.12.2026 · erfasst von Anna Berger')
+    expect(screen.queryByRole('button', { name: deFinance.settlement.externalReversal.hintLabel })).not.toBeInTheDocument()
   })
 
   it('WHEN the payment has no receipt data or recorder THEN only the method shows', () => {
-    render(
-      <InvoiceSettlementPanel
-        outstanding={0}
-        payment={{ ...fullEurPayment, externalReceiptNumber: null, externalReceiptDate: null }}
-        rksvMode="REQUIRED_EXTERNAL_KASSE"
-      />,
-    )
+    showPaid({ ...fullEurPayment, externalReceiptNumber: null, externalReceiptDate: null })
 
-    expect(screen.getByTestId('settlement-payment-details')).toHaveTextContent(/^Bar$/)
+    expect(within(row()).getByText(deFinance.settlement.methodCash)).toBeInTheDocument()
+    expect(screen.queryByTestId('settlement-payment-details')).not.toBeInTheDocument()
   })
 })
 
@@ -364,11 +345,7 @@ describe('AUT-2382: external Kasse receipt date defaults to today', () => {
       data: { rksvMode: 'REQUIRED_EXTERNAL_KASSE', payment: null, outstanding: '80.00' },
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
-    render(
-      <MemoryRouter>
-        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('ADMIN')} />
-      </MemoryRouter>,
-    )
+    show('ISSUED', accessForRole('ADMIN'))
   }
 
   it('WHEN the cash form opens THEN the receipt date is today, not empty', () => {
@@ -470,7 +447,7 @@ describe('SALES with the payment right (AUT-3326)', () => {
       permissions: new Set([...base.permissions, 'invoice.settlement.read', 'invoice.settlement.record'] as const),
     }
 
-    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={access} /></MemoryRouter>)
+    show('ISSUED', access)
 
     expect(screen.getByRole('button', { name: deFinance.actions.recordSettlement })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deFinance.actions.reconcile })).not.toBeInTheDocument()
@@ -485,11 +462,7 @@ describe('split payment (AUT-3318)', () => {
       data: { rksvMode: 'REQUIRED_EXTERNAL_KASSE', payment, outstanding },
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
-    render(
-      <MemoryRouter>
-        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus={status} access={accessForRole('OWNER')} />
-      </MemoryRouter>,
-    )
+    show(status, accessForRole('OWNER'))
   }
   const amountInput = () => screen.getByLabelText(deFinance.settlement.transfer.amount) as HTMLInputElement
   const recordButton = () => screen.getByRole('button', { name: deFinance.actions.recordSettlement })
@@ -566,13 +539,9 @@ describe('ACP register cannot take the invoice (AUT-4344)', () => {
       },
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
-    render(
-      <MemoryRouter>
-        <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} />
-      </MemoryRouter>,
-    )
+    show('ISSUED', accessForRole('OWNER'))
   }
-  const recordButton = () => screen.queryByRole('button', { name: 'Abrechnung erfassen' })
+  const recordButton = () => screen.queryByRole('button', { name: deFinance.actions.recordSettlement })
 
   it.each(['ACP_COUNTRY', 'ACP_VAT_RATE', 'ACP_REGISTER_NOT_READY', 'ACP_TEST_REGISTER'] as const)('%s: says so instead of showing the form', (blocker) => {
     renderWith(blocker)

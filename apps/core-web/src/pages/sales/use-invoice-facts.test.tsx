@@ -3,7 +3,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toAccess } from '@/access/access'
 import type { Invoice } from '@/api/types'
-import { InvoiceCustomerRow, InvoiceOriginOrderRow, InvoiceVehicleRow } from './invoice-info-links'
+import { RecordPage } from '@/components/page/RecordPage'
+import { useInvoiceFacts } from './use-invoice-facts'
+import { useInvoiceLines } from './use-invoice-lines'
 
 let mockPermissions: string[] = []
 vi.mock('@/access/use-access', () => ({
@@ -26,19 +28,24 @@ const invoice = {
   vehicle_id: 'veh-1',
   vehicle: { id: 'veh-1', make: 'VW', model: 'Golf', plate: 'W-12345A' },
   workshop_order_id: 'wo-1',
+  items: [],
+  due_date: '2099-01-05T00:00:00.000Z',
 } as unknown as Invoice
 
-function renderRows(value: Invoice) {
-  render(
-    <MemoryRouter>
-      <InvoiceCustomerRow invoice={value} name="Ada Lovelace" />
-      <InvoiceOriginOrderRow invoice={value} />
-      <InvoiceVehicleRow invoice={value} />
-    </MemoryRouter>,
-  )
+function Page({ value }: { value: Invoice }) {
+  const { order } = useInvoiceLines(value)
+  const facts = useInvoiceFacts(value, order?.order_number)
+  return <RecordPage back={{ to: '/', label: 'Zurück' }} title="RE-1" facts={facts}>{null}</RecordPage>
 }
 
-describe('invoice info links', () => {
+function renderFacts(value: Invoice) {
+  render(<MemoryRouter><Page value={value} /></MemoryRouter>)
+}
+
+/** The links of the facts, without the way back in the title line. */
+const factLinks = () => screen.queryAllByRole('link').filter((link) => link.getAttribute('href') !== '/')
+
+describe('invoice facts', () => {
   afterEach(() => {
     cleanup()
     mockPermissions = []
@@ -47,7 +54,7 @@ describe('invoice info links', () => {
 
   it('links customer (with phone), workshop order and vehicle for members with read access', () => {
     mockPermissions = ['customer.read', 'workshop.order.read', 'vehicle.read']
-    renderRows(invoice)
+    renderFacts(invoice)
     expect(screen.getByRole('link', { name: 'Ada Lovelace · +43 660 1234' })).toHaveAttribute('href', '/customers/cust-1')
     expect(screen.getByRole('link', { name: 'WO-2026-0006' })).toHaveAttribute('href', '/workshop/orders/wo-1')
     expect(screen.getByRole('link', { name: 'W-12345A · VW Golf' })).toHaveAttribute('href', '/vehicles/veh-1')
@@ -55,13 +62,13 @@ describe('invoice info links', () => {
 
   it('links the sales order when the invoice has no workshop order', () => {
     mockPermissions = ['sales.order.read']
-    renderRows({ ...invoice, workshop_order_id: null, sales_order_id: 'so-1' })
+    renderFacts({ ...invoice, workshop_order_id: null, sales_order_id: 'so-1' })
     expect(screen.getByRole('link', { name: 'SO-2026-4' })).toHaveAttribute('href', '/sales-orders/so-1')
   })
 
   it('shows plain text without links when the member lacks read access', () => {
-    renderRows(invoice)
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    renderFacts(invoice)
+    expect(factLinks()).toHaveLength(0)
     expect(screen.getByText('Ada Lovelace · +43 660 1234')).toBeInTheDocument()
     expect(screen.getByText('W-12345A · VW Golf')).toBeInTheDocument()
     expect(screen.queryByText('WO-2026-0006')).not.toBeInTheDocument()
@@ -69,15 +76,15 @@ describe('invoice info links', () => {
 
   it('renders nothing for vehicle and order when the invoice has none', () => {
     mockPermissions = ['customer.read']
-    renderRows({ ...invoice, vehicle: null, vehicle_id: null, workshop_order_id: null })
-    expect(screen.getAllByRole('link')).toHaveLength(1)
+    renderFacts({ ...invoice, vehicle: null, vehicle_id: null, workshop_order_id: null })
+    expect(factLinks()).toHaveLength(1)
     expect(screen.queryByText('Fahrzeug')).not.toBeInTheDocument()
   })
 
   it('AUT-2848: at another site the order number comes with the invoice and no order read is made', () => {
     mockPermissions = ['workshop.order.read']
     mockOtherSite = true
-    renderRows({ ...invoice, workshop_order: { order_number: 'WO-GRAZ-1' } } as Invoice)
+    renderFacts({ ...invoice, workshop_order: { order_number: 'WO-GRAZ-1' } } as Invoice)
     expect(screen.getByRole('link', { name: 'WO-GRAZ-1' })).toHaveAttribute('href', '/workshop/orders/wo-1')
     expect(screen.queryByText('WO-2026-0006')).not.toBeInTheDocument()
   })

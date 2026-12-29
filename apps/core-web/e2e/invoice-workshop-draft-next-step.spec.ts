@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -63,10 +64,10 @@ for (const width of [375]) {
     await page.setViewportSize({ width, height: 812 })
     await openDraft(page)
 
-    const card = page.getByTestId('invoice-workshop-order-card')
-    await expect(card.getByText('WO-2026-0005')).toBeVisible()
-    const next = card.getByRole('button', { name: deSales.invoices.detail.issueInOrder })
-    await expect(next).toBeVisible()
+    await expect(page.getByRole('link', { name: 'WO-2026-0005' })).toBeVisible()
+    const next = await new RecordPagePOM(page).step('invoice.openWorkshopOrder')
+    await expect(next).toHaveText(deSales.invoices.detail.issueInOrder)
+    await expect(new RecordPagePOM(page).mainAction).toHaveAttribute('data-action-id', 'invoice.openWorkshopOrder')
     const box = (await next.boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(width)
     if (width < 768) expect(box.height).toBeGreaterThanOrEqual(44)

@@ -13,7 +13,7 @@
     "markAsPaid": "Zahlung erfassen",
     "markAsSent": "Als gesendet markieren",
     "receiveGoods": "Wareneingang buchen",
-    "recordSettlement": "Abrechnung erfassen",
+    "recordSettlement": "Bar/Karte erfassen",
     "reconcile": "Abgleichen",
     "add": "Hinzufügen",
     "addLine": "Position hinzufügen",
@@ -648,11 +648,9 @@
         "note": "Das Entgelt mindert sich um den genannten Betrag. Ein Vorsteuerabzug ist entsprechend zu berichtigen."
       }
     },
-    "title": "Abrechnung",
     "payments": {
       "title": "Zahlungen",
       "sourceBank": "Bankabgleich",
-      "booked": "Verbucht",
       "reversed": "Storniert",
       "sourceTradeIn": "Inzahlungnahme",
       "sourceTransfer": "Überweisung (manuell)",
@@ -671,8 +669,6 @@
     },
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
-    "outstanding": "Offen: {{amount}}",
-    "nothingOutstanding": "Nichts offen",
     "openReceiptHint": "Dieselbe Kassen-Beleg-ID wird vor jeder neuen Signierung per GET gelesen. Nutzen Sie „Abgleichen“, um diesen Versuch abzuschließen.",
     "externalKasseHint": "ACP ist nicht die Registrierkasse. Erfassen Sie bei der Bestätigung der Abrechnung die externe Kassen-Belegnummer (1–40) und das Datum.",
     "receiptLabel": "Beleg {{number}}",
@@ -683,9 +679,7 @@
     "paymentBadge": "Zahlung {{status}}",
     "receiptBadge": "Beleg {{status}}",
     "methodLabel": "Zahlungsart",
-    "methodBank": "Überweisung",
-    "paymentDetails": "{{method}} · Kassenbeleg {{number}} vom {{date}}",
-    "paymentDetailsNoReceipt": "{{method}}",
+    "receiptOf": "Kassenbeleg {{number}} vom {{date}}",
     "recordedBy": "erfasst von {{name}}",
     "methodCash": "Bar",
     "methodCard": "Karte",
@@ -756,6 +750,7 @@
       }
     },
     "credit": {
+      "fromInvoice": "Guthaben aus dieser Rechnung",
       "payoutAction": "Auszahlung erfassen",
       "offsetAction": "Mit Rechnung verrechnen",
       "payoutTitle": "Auszahlung erfassen",
