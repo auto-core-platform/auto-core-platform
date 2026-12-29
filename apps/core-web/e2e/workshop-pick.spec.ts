@@ -2678,11 +2678,11 @@ test.describe('Parts pick queue on a tablet (AUT-4102, mocked)', () => {
         await expect(card.getByText(value, { exact: true })).toBeInViewport({ ratio: 1 });
       }
       await expect(card.locator(`[data-label="${PICK.queue.columns.neededFrom}"]`)).toBeInViewport({ ratio: 1 });
-      expect(await overlappingControls(page), `overlap at ${width}px`).toEqual([]);
+      await expect.poll(() => overlappingControls(page), `overlap at ${width}px`).toEqual([]);
       const title = page.getByRole('heading', { name: PICK.queue.title, exact: true });
-      expect(await title.evaluate((node) => node.scrollWidth - node.clientWidth), `title clipped at ${width}px`).toBeLessThanOrEqual(0);
-      const search = await page.getByPlaceholder(PICK.queue.searchPlaceholder).boundingBox();
-      expect(search?.width ?? 0, `search at ${width}px`).toBeGreaterThanOrEqual(240);
+      await expect.poll(() => title.evaluate((node) => node.scrollWidth - node.clientWidth), `title clipped at ${width}px`).toBeLessThanOrEqual(0);
+      const search = page.getByPlaceholder(PICK.queue.searchPlaceholder);
+      await expect.poll(async () => Math.round((await search.boundingBox())?.width ?? 0), `search at ${width}px`).toBeGreaterThanOrEqual(240);
     }
     await testInfo.attach('pick-queue-tablet-de-768', { body: await page.screenshot(), contentType: 'image/png' });
     expect(flowErrors).toEqual([]);
