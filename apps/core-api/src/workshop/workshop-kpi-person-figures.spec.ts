@@ -1,5 +1,7 @@
+import { Prisma } from '@prisma/client';
 import {
   addPerson,
+  addShare,
   enoughPeople,
   type PeopleBySlice,
   type PersonBasis,
@@ -54,9 +56,35 @@ describe('enoughPeople (AUT-3975)', () => {
   it('hides sold figures of one person even when three clocked', () => {
     const data = people([
       ['productive', week1, ['a', 'b', 'c']],
-      ['sold', week1, ['a']],
     ]);
+    addShare(data, 'laborRevenue', week1, 'a', new Prisma.Decimal(400));
     expect(enoughPeople(data, [week1])).toBe(false);
+  });
+
+  it.each(['partsRevenue', 'feesRevenue'] as const)(
+    'needs three people behind %s as well',
+    (basis) => {
+      const data = people([['productive', week1, ['a', 'b', 'c']]]);
+      addShare(data, basis, week1, 'a', new Prisma.Decimal(50));
+      expect(enoughPeople(data, [week1])).toBe(false);
+    },
+  );
+
+  it('counts nobody for a share that is credited again, also in a later week', () => {
+    const data = people([
+      ['productive', week1, ['a', 'b', 'c']],
+      ['productive', week2, ['a', 'b', 'c']],
+    ]);
+    const share = (date: string, id: string, amount: number) =>
+      addShare(data, 'soldHours', date, id, new Prisma.Decimal(amount));
+    for (const id of ['a', 'b', 'c']) share(week1, id, 4);
+    for (const id of ['a', 'b', 'c']) share(week2, id, 1);
+    expect(enoughPeople(data, [week1, week2])).toBe(true);
+
+    share(week2, 'b', -5);
+    share(week2, 'c', -5);
+
+    expect(enoughPeople(data, [week1, week2])).toBe(false);
   });
 
   it('hides when one or two of the clocked people have no productive share, or are the only ones', () => {

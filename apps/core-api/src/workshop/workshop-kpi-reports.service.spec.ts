@@ -3798,6 +3798,55 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
       expect(report.data[0]).toMatchObject(revenueOnly);
     });
 
+    /** m1 invoices 4 h for 400.00; m2 and m3 each clock on an order with the given labor line. */
+    const besideM1 = (quantity: string, net: string) => {
+      const base = invoiced([task('LABOR', '4', ['m1'])]);
+      const others = ['m2', 'm3'].map((id) => {
+        const tasks = [task('LABOR', quantity, [id])];
+        return {
+          entries: tasks[0].labor_entries,
+          invoice: {
+            id: `invoice-${id}`,
+            date: new Date('2026-03-03T10:00:00.000Z'),
+            total_net: new Prisma.Decimal(net),
+            workshop_order: { id: `order-${id}`, mechanic_id: null, tasks },
+            items: [
+              invoiceItem('1', net, net, lineId('LABOR', 'LABOR')),
+            ].map((item) => ({
+              ...item,
+              quantity: new Prisma.Decimal(quantity),
+            })),
+          },
+        };
+      });
+      return {
+        closedEntries: [
+          ...base.closedEntries,
+          ...others.flatMap((other) => other.entries),
+        ],
+        invoices: [...base.invoices, ...others.map((other) => other.invoice)],
+      };
+    };
+
+    it.each([
+      ['a free operation (hours, no revenue)', '0.5', '0.00', '400.00'],
+      ['a fixed price without hours (revenue, no hours)', '0', '50.00', '500.00'],
+    ])(
+      'hides the figures when two of three mechanics only have %s',
+      async (_name, quantity, net, total) => {
+        const report = await sales({
+          ...fixture(mechanics, 'SALES', []),
+          ...besideM1(quantity, net),
+        });
+
+        expect(report.totals).toMatchObject({
+          ...revenueOnly,
+          net_revenue: total,
+          closed_orders: 3,
+        });
+      },
+    );
+
     it.each([
       ['one mechanic and two without productive share', ['m1'], ['a1', 'a2']],
       ['three mechanics and one without productive share', mechanics, ['a1']],

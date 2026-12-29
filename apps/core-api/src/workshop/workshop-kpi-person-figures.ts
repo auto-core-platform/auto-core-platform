@@ -3,7 +3,10 @@ import type { TenantContextService } from '../common/services/tenant-context.ser
 import { callerHoldsPermission } from '../permissions/customer-read-access.js';
 import type { PermissionResolver } from '../permissions/permission-resolver.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { orderWeights } from './workshop-kpi-labor-allocation.js';
+import {
+  orderWeights,
+  splitByWeights,
+} from './workshop-kpi-labor-allocation.js';
 import {
   enumerateDates,
   localDateForInstant,
@@ -18,17 +21,49 @@ const MIN_PEOPLE = 3;
  * Clocked people are split by productive share: utilisation counts productive time only, so
  * each group must be large enough alone, or its hours can be read or subtracted.
  */
-export type PersonBasis = 'productive' | 'nonProductive' | 'available' | 'sold';
+export type PersonBasis = 'productive' | 'nonProductive' | 'available';
+
+/** Figures from invoices and credit notes; each needs its own people behind it. */
+const AMOUNT_BASES = [
+  'soldHours',
+  'laborRevenue',
+  'partsRevenue',
+  'feesRevenue',
+] as const;
+export type AmountBasis = (typeof AMOUNT_BASES)[number];
+
+/** Net share of an amount per person, so a share that is credited again counts for nobody. */
+type Shares = Map<string, Prisma.Decimal>;
+
+type Slice = Record<PersonBasis, Set<string>> & Record<AmountBasis, Shares>;
 
 /**
  * Who stands behind the figures, per slice of one calendar week within one month. Week rows,
  * month rows and the total are all unions of these slices, so subtracting one view from
  * another cannot leave a slice with one or two people.
  */
-export type PeopleBySlice = Map<string, Record<PersonBasis, Set<string>>>;
+export type PeopleBySlice = Map<string, Slice>;
 
 function sliceKey(isoDate: string): string {
   return `${reportPeriodKey(isoDate, 'week')}|${isoDate.slice(0, 7)}`;
+}
+
+function sliceOf(people: PeopleBySlice, isoDate: string): Slice {
+  const key = sliceKey(isoDate);
+  let slice = people.get(key);
+  if (!slice) {
+    slice = {
+      productive: new Set(),
+      nonProductive: new Set(),
+      available: new Set(),
+      soldHours: new Map(),
+      laborRevenue: new Map(),
+      partsRevenue: new Map(),
+      feesRevenue: new Map(),
+    };
+    people.set(key, slice);
+  }
+  return slice;
 }
 
 export function addPerson(
@@ -37,18 +72,21 @@ export function addPerson(
   isoDate: string,
   employeeId: string,
 ): void {
-  const key = sliceKey(isoDate);
-  let slice = people.get(key);
-  if (!slice) {
-    slice = {
-      productive: new Set(),
-      nonProductive: new Set(),
-      available: new Set(),
-      sold: new Set(),
-    };
-    people.set(key, slice);
-  }
-  slice[basis].add(employeeId);
+  sliceOf(people, isoDate)[basis].add(employeeId);
+}
+
+function addTo(shares: Shares, employeeId: string, amount: Prisma.Decimal) {
+  shares.set(employeeId, shares.get(employeeId)?.plus(amount) ?? amount);
+}
+
+export function addShare(
+  people: PeopleBySlice,
+  basis: AmountBasis,
+  isoDate: string,
+  employeeId: string,
+  amount: Prisma.Decimal,
+): void {
+  addTo(sliceOf(people, isoDate)[basis], employeeId, amount);
 }
 
 type PeopleBuckets = {
@@ -76,7 +114,7 @@ export function addWorkedPerson(
   }
 }
 
-/** Records who stands behind the labor time and labor revenue of an invoice or credit note. */
+/** Records each person's share of the amounts of an invoice or credit note, split like the report. */
 export function addSoldPeople(
   buckets: PeopleBuckets,
   order: {
@@ -85,19 +123,25 @@ export function addSoldPeople(
     }>;
   },
   laborByMechanic: Map<string, Prisma.Decimal>,
-  amounts: { soldHours: Prisma.Decimal; laborRevenue: Prisma.Decimal },
+  amounts: Record<AmountBasis, Prisma.Decimal>,
   isoDate: string,
 ): void {
-  if (amounts.soldHours.isZero() && amounts.laborRevenue.isZero()) return;
   const { weights } = orderWeights(
     laborByMechanic,
     order.tasks.flatMap((task) => task.labor_entries),
     (employeeId) => buckets.mechanics.has(employeeId),
   );
-  for (const [employeeId, weight] of weights) {
-    // Clocked on a task without labor lines: nothing of the sold figures is theirs.
-    if (weight.isZero()) continue;
-    addPerson(buckets.people, 'sold', isoDate, employeeId);
+  if (weights.length === 0) return;
+  // Same order as the report's split, so a credit note cancels its invoice to the cent.
+  weights.sort(([a], [b]) => a.localeCompare(b));
+  for (const basis of AMOUNT_BASES) {
+    const shares = splitByWeights(
+      amounts[basis],
+      weights.map(([, weight]) => weight),
+    );
+    weights.forEach(([employeeId], index) =>
+      addShare(buckets.people, basis, isoDate, employeeId, shares[index]),
+    );
   }
 }
 
@@ -121,6 +165,25 @@ export async function mayEvaluatePeople(
   return tenant?.person_report_enabled_at != null;
 }
 
+function contributors(shares: Shares): number {
+  return [...shares.values()].filter(
+    (amount) => !amount.toDecimalPlaces(2).isZero(),
+  ).length;
+}
+
+/** Net contributors per amount over all slices together: a credit in one week can cancel a share. */
+function contributorsOverall(slices: readonly Slice[]): number[] {
+  return AMOUNT_BASES.map((basis) => {
+    const net: Shares = new Map();
+    for (const slice of slices) {
+      for (const [employeeId, amount] of slice[basis]) {
+        addTo(net, employeeId, amount);
+      }
+    }
+    return contributors(net);
+  });
+}
+
 /**
  * True when the figures of these days may be shown without the per-person right: every slice
  * has no one or at least three people per basis, and at least one slice has someone.
@@ -129,10 +192,18 @@ export function enoughPeople(
   people: PeopleBySlice,
   dates: readonly string[],
 ): boolean {
-  const sizes = [...new Set(dates.map(sliceKey))].flatMap((key) => {
-    const slice = people.get(key);
-    return slice ? Object.values(slice).map((group) => group.size) : [];
-  });
+  const slices = [...new Set(dates.map(sliceKey))].flatMap(
+    (key) => people.get(key) ?? [],
+  );
+  const sizes = [
+    ...slices.flatMap((slice) => [
+      slice.productive.size,
+      slice.nonProductive.size,
+      slice.available.size,
+      ...AMOUNT_BASES.map((basis) => contributors(slice[basis])),
+    ]),
+    ...contributorsOverall(slices),
+  ];
   return (
     sizes.some((size) => size >= MIN_PEOPLE) &&
     sizes.every((size) => size === 0 || size >= MIN_PEOPLE)
