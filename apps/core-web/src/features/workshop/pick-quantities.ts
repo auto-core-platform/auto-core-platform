@@ -2,7 +2,7 @@ import type { WorkshopOrder } from '@/api/types'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
 import { getOrderedQuantity } from '@/features/workshop/pick-availability'
 import type { PickLineError } from '@/features/workshop/pick-failure'
-import { getPickQuantityReadings, isFractionalUnit, parsePickQuantity } from '@/features/workshop/pick-units'
+import { isFractionalUnit, parsePickQuantity } from '@/features/workshop/pick-units'
 import { formatQuantity } from '@/lib/format/display'
 import { getRequiredPartLines, type WorkshopRequiredPartLine } from './pick-utils'
 
@@ -63,16 +63,7 @@ function overOpenLineError(
 export interface PickQuantityTexts {
   invalid: (itemNo: string) => string
   invalidDecimal: (itemNo: string) => string
-  ambiguous: (values: { itemNo: string; grouped: string; decimal: string }) => string
   exceedsOpen: (values: { itemNo: string; requested: string; open: string }) => string
-}
-
-/** Why a typed quantity cannot be read. */
-function unreadableLineError(line: WorkshopPickDrawerLine, raw: string, texts: PickQuantityTexts, language: string): string {
-  const readings = getPickQuantityReadings(raw, language)
-  if (!readings) return (isFractionalUnit(line.unit) ? texts.invalidDecimal : texts.invalid)(line.itemNo)
-  // Plain digits, so that neither reading can be taken for the other.
-  return texts.ambiguous({ itemNo: line.itemNo, grouped: String(readings.grouped), decimal: String(readings.decimal) })
 }
 
 export interface NormalizedPickItems {
@@ -86,15 +77,16 @@ export function normalizePickItems(
   lines: WorkshopPickDrawerLine[],
   quantitiesByLineId: Record<string, string>,
   texts: PickQuantityTexts,
-  language: string,
 ): NormalizedPickItems {
   const items = new Map<string, { workshopTaskLineItemId: string; quantity: number }>()
   for (const line of lines) {
     const id = line.workshopTaskLineItemId
     const rawValue = quantitiesByLineId[id]?.trim() ?? ''
     if (line.openQuantity <= 0 || !rawValue) continue
-    const quantity = parsePickQuantity(rawValue, line.unit, language)
-    if (quantity === null) return { items: [], error: unreadableLineError(line, rawValue, texts, language) }
+    const quantity = parsePickQuantity(rawValue, line.unit)
+    if (quantity === null) {
+      return { items: [], error: (isFractionalUnit(line.unit) ? texts.invalidDecimal : texts.invalid)(line.itemNo) }
+    }
     if (quantity === 0) continue
     const overLine = overOpenLineError(line, quantity, texts.exceedsOpen)
     if (overLine) return { items: [], error: null, overLine }

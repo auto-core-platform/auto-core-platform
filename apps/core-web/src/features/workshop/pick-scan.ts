@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { parseLocalizedNumber } from '@/lib/localized-number'
-import { formatQuantityLocalized } from '@/lib/format/display'
+import { formatQuantity, formatQuantityInput } from '@/lib/format/display'
+import { parseGermanQuantity } from '@/lib/german-quantity'
 import { compactSearchText } from '@/lib/search-normalize'
-import { formatPickQuantityDraft, isFractionalUnit, parsePickQuantity } from './pick-units'
+import { isFractionalUnit, parsePickQuantity } from './pick-units'
 import type { WorkshopPickDrawerLine } from './pick-quantities'
 
 type CountedResult = { kind: 'counted'; line: WorkshopPickDrawerLine; count: number }
@@ -21,10 +21,7 @@ export function findScanLines(lines: WorkshopPickDrawerLine[], code: string): Wo
   )
 }
 
-const parseCount = (value: string | undefined, language: string): number => {
-  const parsed = parseLocalizedNumber(value ?? '', language)
-  return parsed.status === 'ok' ? Math.max(0, parsed.value) : 0
-}
+const parseCount = (value: string | undefined): number => Math.max(0, parseGermanQuantity(value ?? '') || 0)
 
 /** The most a scan or a typed number may set: the "Offen" quantity (without ordered parts), in whole units for pieces. */
 const scanLimit = (line: WorkshopPickDrawerLine) =>
@@ -41,12 +38,11 @@ export function resolveScan(
   lines: WorkshopPickDrawerLine[],
   quantities: Record<string, string>,
   code: string,
-  language: string,
 ): PickScanResult {
   const matches = findScanLines(lines, code)
   if (matches.length === 0) return { kind: 'unknown', code: code.trim() }
   const open = matches
-    .map((line) => ({ line, current: parseCount(quantities[line.workshopTaskLineItemId], language) }))
+    .map((line) => ({ line, current: parseCount(quantities[line.workshopTaskLineItemId]) }))
     .filter(({ line, current }) => current < scanLimit(line))
   // An entered litre quantity stays; another untouched line of the same part is filled first.
   const next = open.find(({ line, current }) => current === 0 || !isFractionalUnit(line.unit)) ?? open[0]
@@ -54,8 +50,8 @@ export function resolveScan(
   return { kind: 'counted', line: next.line, count: nextCount(next.line, next.current) }
 }
 
-/** A quantity has at most four digits before the comma; barcodes (EAN) are longer. */
-const TYPED_QUANTITY_PATTERN = /^\d{1,4}([.,]\d*)?$/
+/** A quantity is short ("1500", "1.200,5"); barcodes (EAN) are longer. */
+const TYPED_QUANTITY_PATTERN = /^(\d{1,4}([.,]\d*)?|[1-9]\d{0,2}\.\d{3},\d+)$/
 
 export type PickTypedQuantity = CountedResult | { kind: 'complete' | 'invalid'; line: WorkshopPickDrawerLine }
 
@@ -67,14 +63,13 @@ export function resolveTypedQuantity(
   lines: WorkshopPickDrawerLine[],
   lastLineId: string | null,
   input: string,
-  language: string,
 ): PickTypedQuantity | null {
   const raw = input.trim()
   const line = lines.find((entry) => entry.workshopTaskLineItemId === lastLineId)
   if (!line || !TYPED_QUANTITY_PATTERN.test(raw) || findScanLines(lines, raw).length > 0) return null
   // Nothing can be picked on a fully picked or fully ordered line.
   if (scanLimit(line) <= 0) return { kind: 'complete', line }
-  const quantity = parsePickQuantity(raw, line.unit, language)
+  const quantity = parsePickQuantity(raw, line.unit)
   if (quantity === null) return { kind: 'invalid', line }
   return { kind: 'counted', line, count: Math.min(quantity, scanLimit(line)) }
 }
@@ -117,7 +112,6 @@ export function usePickScan(
   edits: Record<string, string>,
   setEdits: (update: Record<string, string>) => void,
   texts: PickScanTexts,
-  language: string,
 ) {
   const [started, setStarted] = useState(false)
   const [lastLineId, setLastLineId] = useState<string | null>(null)
@@ -129,12 +123,12 @@ export function usePickScan(
         ? defaults
         : Object.fromEntries(lines.map((line) => [line.workshopTaskLineItemId, '0']))
       const base: Record<string, string> = { ...untouched, ...typed }
-      const result = resolveTypedQuantity(lines, lastLineId, code, language) ?? resolveScan(lines, base, code, language)
+      const result = resolveTypedQuantity(lines, lastLineId, code) ?? resolveScan(lines, base, code)
       setLastLineId(result.kind === 'unknown' ? null : result.line.workshopTaskLineItemId)
       if (result.kind === 'counted') {
         setStarted(true)
-        // Written the way the field reads it back in this UI language.
-        setEdits({ ...base, [result.line.workshopTaskLineItemId]: formatPickQuantityDraft(result.count, language) })
+        // Litre fields are text fields in German notation; piece fields are number inputs.
+        setEdits({ ...base, [result.line.workshopTaskLineItemId]: formatQuantityInput(result.count) })
         setFeedback({ ok: true, text: texts.counted(result) })
         return
       }
@@ -144,7 +138,7 @@ export function usePickScan(
         text: result.kind === 'unknown' ? texts.unknown(result.code) : texts[result.kind](result.line),
       })
     },
-    [started, lastLineId, defaults, edits, lines, setEdits, texts, language],
+    [started, lastLineId, defaults, edits, lines, setEdits, texts],
   )
 
   return { scan, feedback }
@@ -157,14 +151,14 @@ export function usePickScanMode(
   edits: Record<string, string>,
   onQuantities: (quantities: Record<string, string>) => void,
 ) {
-  const { t, i18n } = useTranslation('workshop')
+  const { t } = useTranslation('workshop')
   const texts = useMemo<PickScanTexts>(
     () => ({
       counted: ({ line, count }) =>
         t('pick.drawer.scanCounted', {
           itemNo: line.itemNo,
-          counted: formatQuantityLocalized(count, i18n.language),
-          open: formatQuantityLocalized(line.displayOpenQuantity, i18n.language),
+          counted: formatQuantity(count),
+          open: formatQuantity(line.displayOpenQuantity),
         }),
       complete: (line) => t('pick.drawer.scanComplete', { itemNo: line.itemNo }),
       unknown: (code) => t('pick.drawer.scanUnknown', { code }),
@@ -173,7 +167,7 @@ export function usePickScanMode(
           itemNo: line.itemNo,
         }),
     }),
-    [t, i18n.language],
+    [t],
   )
-  return usePickScan(lines, defaults, edits, onQuantities, texts, i18n.language)
+  return usePickScan(lines, defaults, edits, onQuantities, texts)
 }

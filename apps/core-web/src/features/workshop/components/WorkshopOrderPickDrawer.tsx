@@ -57,11 +57,12 @@ import { getOrderedQuantity, getPickableQuantity } from '@/features/workshop/pic
 import { usePickTakeFromStock } from '@/features/workshop/use-pick-take-from-stock'
 import { getPickDrawerLines, getPickRowDoneProps, isPickConfirmDisabled, getTotalOpenQuantity, normalizePickItems } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
-import { formatPickQuantityDraft, getPickQuantityInputProps, hasPickQuantity } from '@/features/workshop/pick-units'
+import { getPickQuantityInputProps } from '@/features/workshop/pick-units'
 import { PickQuantityReadback } from '@/features/workshop/components/PickQuantityReadback'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
-import { formatQuantity, formatQuantityLocalized } from '@/lib/format/display'
+import { parseGermanQuantity } from '@/lib/german-quantity'
+import { formatQuantity, formatQuantityInput } from '@/lib/format/display'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { usePickScanMode } from '@/features/workshop/pick-scan'
@@ -199,7 +200,7 @@ function PickLineErrorNotice({
   available: number | null
   onUseAvailable: () => void
 }) {
-  const { t, i18n } = useTranslation('workshop')
+  const { t } = useTranslation('workshop')
   return (
     <div role='alert' className='mt-1 flex flex-col items-end gap-1 text-right text-xs text-destructive'>
       <span>{message}</span>
@@ -209,7 +210,7 @@ function PickLineErrorNotice({
           className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'min-h-11 sm:min-h-8')}
           onClick={onUseAvailable}
         >
-          {t('pick.drawer.useAvailable', { available: formatQuantityLocalized(available, i18n.language) })}
+          {t('pick.drawer.useAvailable', { available: formatQuantity(available) })}
         </button>
       ) : null}
     </div>
@@ -483,7 +484,7 @@ function WorkshopOrderPickDrawerBody({
   order,
   mechanicName,
 }: WorkshopOrderPickDrawerBodyProps) {
-  const { t, i18n } = useTranslation('workshop')
+  const { t } = useTranslation('workshop')
   const navigate = useNavigate()
   const withUnit = useQuantityWithUnit()
   useEffect(() => {
@@ -513,11 +514,11 @@ function WorkshopOrderPickDrawerBody({
         availabilityByLineId.get(line.workshopTaskLineItemId),
       )
       if (pickable > 0) {
-        defaults[line.workshopTaskLineItemId] = formatPickQuantityDraft(pickable, i18n.language)
+        defaults[line.workshopTaskLineItemId] = formatQuantityInput(pickable)
       }
     })
     return defaults
-  }, [requiredPartLines, availabilityByLineId, i18n.language])
+  }, [requiredPartLines, availabilityByLineId])
 
   const assignedStagingLocationId = getAssignedToteId(order)
   const [chosenStagingLocationId, setSelectedStagingLocationId] = useState<string | null>(
@@ -550,9 +551,9 @@ function WorkshopOrderPickDrawerBody({
     () =>
       requiredPartLines.some((line) => {
         if (line.openQuantity <= 0) return false
-        return hasPickQuantity(quantitiesByLineId[line.workshopTaskLineItemId] ?? '', i18n.language)
+        return parseGermanQuantity(quantitiesByLineId[line.workshopTaskLineItemId] ?? '') > 0
       }),
-    [requiredPartLines, quantitiesByLineId, i18n.language],
+    [requiredPartLines, quantitiesByLineId],
   )
 
   const { scan: handleScan, feedback: scanFeedback } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, (quantities) => {
@@ -590,9 +591,8 @@ function WorkshopOrderPickDrawerBody({
   const normalizeItems = () => normalizePickItems(requiredPartLines, quantitiesByLineId, {
       invalid: (itemNo) => t('pick.drawer.qtyInvalid', { itemNo }),
       invalidDecimal: (itemNo) => t('pick.drawer.qtyInvalidDecimal', { itemNo }),
-      ambiguous: (values) => t('pick.drawer.qtyAmbiguous', values),
       exceedsOpen: (values) => t('pick.drawer.qtyExceedsOpen', values),
-    }, i18n.language)
+    })
 
   const handleConfirmPick = async () => {
     if (!orderId || !order || pickPartsMutation.isPending) {

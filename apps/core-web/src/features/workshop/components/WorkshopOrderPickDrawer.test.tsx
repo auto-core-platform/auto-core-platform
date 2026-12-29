@@ -565,17 +565,30 @@ describe('WorkshopOrderPickDrawer', () => {
       expect(mutateAsync).toHaveBeenCalledWith(booked(4.5))
     })
 
-    it('asks which value "1.200" means in the English UI and books nothing', async () => {
-      await changeUiLanguage('en')
-      const { mutateAsync, input } = renderLine('l', 3)
-      fireEvent.change(input, { target: { value: '1.200' } })
-      expect(screen.getByTestId('pick-quantity-readback')).toHaveTextContent('1200 or 1.2?')
-      await act(async () => {
-        fireEvent.submit(input.closest('form') as HTMLFormElement)
-      })
-      expect(mutateAsync).not.toHaveBeenCalled()
-      expect(screen.getByText('PART-001: enter 1200 or 1.2.')).toBeInTheDocument()
-      await changeUiLanguage('de')
+    it.each(['de', 'en'] as const)('shows open quantity, error and button in one number format (%s)', async (language) => {
+      await changeUiLanguage(language)
+      try {
+        const { mutateAsync, input } = renderLine('pcs', 1500)
+        expect(input).toHaveValue('1500')
+        expect(screen.getByRole('table')).toHaveTextContent('1.500')
+        expect(screen.getByRole('table')).not.toHaveTextContent('1,500')
+        fireEvent.change(input, { target: { value: '2.000' } })
+        expect(screen.getByTestId('pick-quantity-readback')).toHaveTextContent('= 2.000')
+        await act(async () => {
+          fireEvent.submit(input.closest('form') as HTMLFormElement)
+        })
+        expect(mutateAsync).not.toHaveBeenCalled()
+        expect(screen.getByRole('alert')).toHaveTextContent(/2\.000.*max\. 1\.500/)
+        fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: /1\.500/ }))
+        expect(input).toHaveValue('1500')
+        fireEvent.change(input, { target: { value: '1.200' } })
+        await act(async () => {
+          fireEvent.submit(input.closest('form') as HTMLFormElement)
+        })
+        expect(mutateAsync).toHaveBeenCalledWith(booked(1200))
+      } finally {
+        await changeUiLanguage('de')
+      }
     })
   })
 
