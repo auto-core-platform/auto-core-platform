@@ -5727,6 +5727,7 @@
     "closeFailed": "Abschluss fehlgeschlagen"
   },
   "orderPage": {
+    "appointmentSaved": "Termin gespeichert",
     "back": "Zurück zu den Werkstattaufträgen",
     "changeStatus": "Status: {{status}}, ändern",
     "documents": "Belege",
