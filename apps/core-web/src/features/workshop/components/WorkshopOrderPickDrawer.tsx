@@ -15,6 +15,8 @@ import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
 import { PickLineStock, PickSortToggle, usePickLineOrder } from '@/features/workshop/components/PickLineStock'
+import { usePickBinChoices } from '@/features/workshop/components/PickLineBins'
+import { applyPickBins } from '@/features/workshop/pick-bins'
 import { PickLineSuccessor } from '@/features/workshop/components/PickLineSuccessor'
 import { SuccessorPalette } from '@/features/workshop/SuccessorPalette'
 import type { WorkshopOrder, WorkshopPickPartsPayload } from '@/api/types'
@@ -513,6 +515,7 @@ function WorkshopOrderPickDrawerBody({
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
   const requiredPartLines = useMemo(() => getPickDrawerLines(order, availabilityByLineId), [order, availabilityByLineId])
   const { displayedLines, sortByLocation, toggleSort } = usePickLineOrder(requiredPartLines, availabilityByLineId)
+  const binChoices = usePickBinChoices()
   const takeFromStock = usePickTakeFromStock(orderId, open, requiredPartLines, availabilityByLineId)
   const requiredLineCount = requiredPartLines.length
   const totalOpenQuantity = getTotalOpenQuantity(requiredPartLines)
@@ -644,7 +647,11 @@ function WorkshopOrderPickDrawerBody({
       return
     }
 
-    const payload = { destinationLocationId: selectedStagingLocationId, items }
+    // Bins are fixed at confirm time, so a pick that waits for the network books what was on screen.
+    const payload = {
+      destinationLocationId: selectedStagingLocationId,
+      items: applyPickBins(items, availabilityByLineId, binChoices.chosen),
+    }
     await waiting.book((wasHeld) => sendPick(orderId, payload, wasHeld ? order.order_number : null))
   }
 
@@ -843,7 +850,16 @@ function WorkshopOrderPickDrawerBody({
                       <div className='text-xs text-muted-foreground'>{stripLeadingNoBrand(line.description)}</div>
                       <RequestedTextNote requestedText={line.requestedText} description={line.description} />
                       <ReplacedPartNote replacesItemNo={line.replacesItemNo} />
-                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} lineId={line.workshopTaskLineItemId} takeFromStock={takeFromStock} />
+                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} lineId={line.workshopTaskLineItemId} takeFromStock={takeFromStock} binChoice={{
+                        chosenId: binChoices.chosen[line.workshopTaskLineItemId],
+                        rawQuantity: quantitiesByLineId[line.workshopTaskLineItemId] ?? '',
+                        unit: line.unit,
+                        disabled: !isPickEligible || isBusy,
+                        onChoose: (binId) => {
+                          binChoices.choose(line.workshopTaskLineItemId, binId)
+                          setLineError(null)
+                        },
+                      }} />
                       <PickLineSuccessor order={order} lineId={line.workshopTaskLineItemId} ordered={getOrderedQuantity(availabilityByLineId.get(line.workshopTaskLineItemId))} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
                         {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.displayOpenQuantity)}

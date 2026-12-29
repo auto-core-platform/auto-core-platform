@@ -26,7 +26,11 @@ export class PickWorkshopPartsLineDto {
   @Min(0.001)
   quantity!: number;
 
-  @ApiPropertyOptional({ format: 'uuid' })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Storage bin to take this quantity from; one line may be listed once per bin. Without it the bin is chosen by the server.',
+  })
   @IsOptional()
   @IsUUID()
   sourceLocationId?: string;

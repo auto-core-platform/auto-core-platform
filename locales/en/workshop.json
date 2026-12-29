@@ -1295,6 +1295,9 @@
       "conflict": "This order was updated by another user. Data was refreshed.",
       "notFound": "Order data was not found. The drawer was closed.",
       "failed": "Failed to pick parts",
+      "chooseBin": "Choose bin",
+      "binSuggested": "Suggested",
+      "binOption": "{{bin}} · {{qty}} available",
       "locationNone": "No bin",
       "reserved": "Reserved",
       "available": "Available",
@@ -3419,6 +3422,18 @@
   },
   "taskLineEditor": {
     "supersededBy": "Superseded by {{sku}} · Stock {{qty}}",
+    "conflict": {
+      "changed": "{{line}} – saved {{field}}: {{saved}}. Your entry: {{mine}}",
+      "removed": "The line was removed. Your entry ({{field}}): {{mine}}",
+      "apply": "Apply",
+      "discard": "Discard",
+      "fields": {
+        "qty": "quantity",
+        "unitPrice": "price",
+        "actualHours": "actual hours",
+        "discount": "discount"
+      }
+    },
     "bearer": {
       "label": "Cost bearer",
       "aria": "Cost bearer {{name}}",

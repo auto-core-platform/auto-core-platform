@@ -1295,6 +1295,9 @@
       "conflict": "Auftrag wurde von einem anderen Benutzer aktualisiert. Daten wurden aktualisiert.",
       "notFound": "Auftragsdaten nicht gefunden. Schublade wurde geschlossen.",
       "failed": "Kommissionierung fehlgeschlagen",
+      "chooseBin": "Fach wählen",
+      "binSuggested": "Vorschlag",
+      "binOption": "{{bin}} · {{qty}} verfügbar",
       "locationNone": "Kein Lagerplatz",
       "reserved": "Reserviert",
       "available": "Verfügbar",
@@ -3419,6 +3422,18 @@
   },
   "taskLineEditor": {
     "supersededBy": "Ersetzt durch {{sku}} · Bestand {{qty}}",
+    "conflict": {
+      "changed": "{{line}} – {{field}} gespeichert: {{saved}}. Ihre Eingabe: {{mine}}",
+      "removed": "Position wurde entfernt. Ihre Eingabe ({{field}}): {{mine}}",
+      "apply": "Übernehmen",
+      "discard": "Verwerfen",
+      "fields": {
+        "qty": "Menge",
+        "unitPrice": "Preis",
+        "actualHours": "Ist-Stunden",
+        "discount": "Rabatt"
+      }
+    },
     "bearer": {
       "label": "Kostenträger",
       "aria": "Kostenträger {{name}}",

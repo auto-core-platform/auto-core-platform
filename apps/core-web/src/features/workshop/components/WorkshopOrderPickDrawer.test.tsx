@@ -485,6 +485,116 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(toast.error).toHaveBeenCalledWith(deWorkshop.pick.drawer.failed)
   })
 
+  describe('source bins (AUT-4086)', () => {
+    const bin = (id: string, name: string, planned: string, available: string) => ({
+      id,
+      code: id,
+      name,
+      parentName: null,
+      planned,
+      available,
+    })
+
+    function renderWithBins(bins: ReturnType<typeof bin>[]) {
+      const mutateAsync = vi.fn().mockResolvedValue({})
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
+      mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({
+        data: {
+          lines: [
+            {
+              workshopTaskLineItemId: 'line-1',
+              remaining: '2',
+              shortage: '0',
+              reserved: '0',
+              available: '4',
+              ordered: '0',
+              releasable: '0',
+              purchaseOrder: null,
+              location: null,
+              bins,
+            },
+          ],
+        },
+      } as never)
+      render(
+        <MemoryRouter>
+          <QueryClientProvider client={createQueryClient()}>
+            <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+          </QueryClientProvider>
+        </MemoryRouter>,
+      )
+      return mutateAsync
+    }
+
+    const shownBins = () => screen.getAllByTestId('pick-line-bin').map((entry) => entry.textContent)
+    const confirmPick = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+    const twoBins = [bin('b03', 'Fach 03', '1', '1'), bin('b12', 'Fach 12', '1', '1'), bin('b20', 'Fach 20', '0', '2')]
+
+    it('names every needed bin with its quantity and follows the typed quantity', () => {
+      renderWithBins(twoBins)
+
+      expect(shownBins()).toEqual(['Fach 03: 1', 'Fach 12: 1'])
+      fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '1' } })
+      expect(shownBins()).toEqual(['Fach 03: 1'])
+    })
+
+    it('books the chosen bin', async () => {
+      const mutateAsync = renderWithBins(twoBins)
+
+      fireEvent.keyDown(screen.getByTestId('pick-line-location'), { key: 'Enter' })
+      const option = deWorkshop.pick.drawer.binOption.replace('{{bin}}', 'Fach 20').replace('{{qty}}', '2')
+      fireEvent.click(screen.getByRole('menuitemradio', { name: option }))
+      expect(shownBins()).toEqual(['Fach 20: 2'])
+      await confirmPick()
+
+      expect(mutateAsync.mock.calls[0][0].payload.items).toEqual([
+        { workshopTaskLineItemId: 'line-1', quantity: 2, sourceLocationId: 'b20' },
+      ])
+    })
+
+    it('sends no bin without a choice', async () => {
+      const mutateAsync = renderWithBins(twoBins)
+
+      await confirmPick()
+
+      expect(mutateAsync.mock.calls[0][0].payload.items).toEqual([{ workshopTaskLineItemId: 'line-1', quantity: 2 }])
+    })
+
+    // AUT-4083: a pick that waits for the network keeps the bin it was confirmed with.
+    it('locks the bin while waiting and books the chosen one on reconnect', async () => {
+      let online = false
+      const onLine = vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
+      const mutateAsync = renderWithBins(twoBins)
+      fireEvent.keyDown(screen.getByTestId('pick-line-location'), { key: 'Enter' })
+      const option = deWorkshop.pick.drawer.binOption.replace('{{bin}}', 'Fach 20').replace('{{qty}}', '2')
+      fireEvent.click(screen.getByRole('menuitemradio', { name: option }))
+
+      await confirmPick()
+      expect(screen.getByTestId('pick-line-location')).toBeDisabled()
+
+      await act(async () => {
+        online = true
+        window.dispatchEvent(new Event('online'))
+      })
+
+      expect(mutateAsync.mock.calls[0][0].payload.items).toEqual([
+        { workshopTaskLineItemId: 'line-1', quantity: 2, sourceLocationId: 'b20' },
+      ])
+      onLine.mockRestore()
+    })
+
+    it('shows a single bin without a choice', () => {
+      renderWithBins([bin('b03', 'Fach 03', '2', '5')])
+
+      expect(screen.getByTestId('pick-line-location')).toHaveTextContent('Fach 03: 2')
+      expect(screen.queryByRole('button', { name: /Fach 03/ })).not.toBeInTheDocument()
+    })
+  })
+
   // AUT-2058: the success toast offers the tote slip with order, mechanic and tote.
   it('offers a print action for the tote slip after a successful pick', async () => {
     mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })

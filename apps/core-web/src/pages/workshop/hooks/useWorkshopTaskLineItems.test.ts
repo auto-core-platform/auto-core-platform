@@ -12,6 +12,7 @@ import * as workshopApi from '@/api/workshop'
 import { toast } from 'sonner'
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
 import { deWorkshop } from '@/test/de-workshop'
+import { clearTaskLineConflicts, useTaskLineConflicts } from '@/lib/task-line-conflicts'
 
 const taskLineItemsToast = deWorkshop.taskLineItems.toast
 
@@ -61,6 +62,7 @@ describe('useWorkshopTaskLineItems', () => {
   const mockMutateAsync = vi.fn().mockResolvedValue({})
 
   beforeEach(() => {
+    clearTaskLineConflicts('task-1')
     vi.clearAllMocks()
     vi.mocked(workshopApi.useReplaceWorkshopTaskLineItems).mockReturnValue({
       mutateAsync: mockMutateAsync,
@@ -487,6 +489,7 @@ describe('useWorkshopTaskLineItems', () => {
 
       const conflictError = Object.assign(new Error('Line items version conflict'), {
         status: 409,
+        data: { code: 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT' },
       })
       const retryItems: TaskLineItemInput[] = [
         {
@@ -549,6 +552,7 @@ describe('useWorkshopTaskLineItems', () => {
     it('clears overrides, invalidates order, and shows toast on 409 conflict', async () => {
       const conflictError = Object.assign(new Error('Line items version conflict'), {
         status: 409,
+        data: { code: 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT' },
       })
       mockMutateAsync.mockRejectedValueOnce(conflictError)
 
@@ -577,6 +581,101 @@ describe('useWorkshopTaskLineItems', () => {
       expect(mockInvalidateQueries).toHaveBeenCalledWith({
         queryKey: ['workshop', 'order', 'order-1'],
       })
+      expect(result.current.taskLineItemOverrides['task-1']).toBeUndefined()
+    })
+
+    it('keeps the typed price of a refused save for the choice (AUT-4067)', async () => {
+      mockMutateAsync.mockRejectedValueOnce(
+        Object.assign(new Error('conflict'), { status: 409, data: { code: 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT' } }),
+      )
+      const { result } = renderHook(() => ({
+        lines: useWorkshopTaskLineItems({ orderId: 'order-1', isLocked: false, getTasks: () => mockTasks }),
+        conflicts: useTaskLineConflicts('task-1'),
+      }))
+      const first = mockTasks[0].lineItems![0]
+
+      await act(async () => {
+        await result.current.lines.handleTaskLineItemsChange('task-1', [{ ...first, unitPrice: 120 }])
+      })
+
+      expect(result.current.conflicts).toEqual([{ lineId: first.id, field: 'unitPrice', mine: 120 }])
+      act(() => result.current.lines.clearTaskLineItemOverrides('task-1'))
+      expect(result.current.conflicts).toEqual([])
+    })
+
+    const versionConflict = () =>
+      Object.assign(new Error('conflict'), { status: 409, data: { code: 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT' } })
+    const renderWithConflicts = () =>
+      renderHook(() => ({
+        lines: useWorkshopTaskLineItems({ orderId: 'order-1', isLocked: false, getTasks: () => mockTasks }),
+        conflicts: useTaskLineConflicts('task-1'),
+      }))
+
+    it('keeps everything typed while the refused save was running, latest value first (AUT-4067)', async () => {
+      let refuse!: () => void
+      mockMutateAsync.mockImplementationOnce(() => new Promise((_resolve, reject) => (refuse = () => reject(versionConflict()))))
+      const { result } = renderWithConflicts()
+      const first = mockTasks[0].lineItems![0]
+
+      await act(async () => {
+        const saves = [
+          result.current.lines.handleTaskLineItemsChange('task-1', [{ ...first, unitPrice: 120 }]),
+          result.current.lines.handleTaskLineItemsChange('task-1', [{ ...first, unitPrice: 130 }]),
+          result.current.lines.handleTaskLineItemsChange('task-1', [{ ...first, unitPrice: 130, qty: 7 }]),
+        ]
+        await Promise.resolve()
+        refuse()
+        await Promise.all(saves)
+      })
+
+      expect(mockMutateAsync).toHaveBeenCalledTimes(1)
+      expect(result.current.conflicts).toEqual([
+        { lineId: first.id, field: 'unitPrice', mine: 130 },
+        { lineId: first.id, field: 'qty', mine: 7 },
+      ])
+    })
+
+    it('records no typed value for an added quantity that is refused (AUT-4067)', async () => {
+      mockMutateAsync.mockRejectedValueOnce(versionConflict())
+      const { result } = renderWithConflicts()
+
+      let saved: boolean | undefined
+      await act(async () => {
+        saved = await result.current.lines.updateTaskLineItems('task-1', (lines) =>
+          (lines as TaskLineItemInput[]).map((item) => ({ ...item, qty: item.qty + 1 })),
+        )
+      })
+
+      expect(saved).toBe(false)
+      expect(result.current.conflicts).toEqual([])
+    })
+
+    it('does not call a 409 without the version code a change by another person (AUT-4067)', async () => {
+      mockMutateAsync.mockRejectedValueOnce(Object.assign(new Error('Refused'), { status: 409, data: { code: 'HTTP_409' } }))
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({ orderId: 'order-1', isLocked: false, getTasks: () => mockTasks }),
+      )
+
+      await act(async () => {
+        await result.current.handleTaskLineItemsChange('task-1', [])
+      })
+
+      expect(toast.error).toHaveBeenCalledTimes(1)
+      expect(toast.error).not.toHaveBeenCalledWith(taskLineItemsToast.conflictStale)
+    })
+
+    it('reloads the order after "not found", so a deleted task disappears (AUT-4067)', async () => {
+      mockMutateAsync.mockRejectedValueOnce(Object.assign(new Error('Not found'), { status: 404, data: { code: 'HTTP_404' } }))
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({ orderId: 'order-1', isLocked: false, getTasks: () => mockTasks }),
+      )
+
+      await act(async () => {
+        await result.current.handleTaskLineItemsChange('task-1', [])
+      })
+
+      expect(toast.error).toHaveBeenCalledTimes(1)
+      expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: ['workshop', 'order', 'order-1'] })
       expect(result.current.taskLineItemOverrides['task-1']).toBeUndefined()
     })
 
