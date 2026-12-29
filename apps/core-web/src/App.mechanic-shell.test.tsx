@@ -38,6 +38,10 @@ vi.mock('./pages/DashboardPage', () => ({
 vi.mock('./pages/platform/PlatformTenantsPage', () => ({
   default: () => <div>Platform tenants page</div>,
 }))
+vi.mock('./pages/mechanic/MechanicOrderTasks', () => ({
+  MechanicOrderTasks: () => <h1>Mechanic order tasks</h1>,
+}))
+
 vi.mock('./pages/mechanic/MechanicTyreReportPage', () => ({
   default: () => <h1>Mechanic tyre report</h1>,
 }))
@@ -310,7 +314,8 @@ describe('role-aware shell route guards', () => {
   )
 
   it.each([
-    ['/workshop/orders/order-1', 'Mechanic tyre report'],
+    ['/workshop/orders/order-1', 'Mechanic order tasks'],
+    ['/workshop/orders/order-1?taskId=task-1', 'Mechanic tyre report'],
     ['/workshop/tyre-storage', 'Mechanic tyre search'],
     ['/workshop/orders/order-1?action=recordTyreMeasurement', 'Mechanic tyre report'],
     ['/workshop/tyre-storage/set-1', 'Tyre hotel detail'],
