@@ -18,6 +18,7 @@ type DataTableSurfaceExtras<TData extends object> = {
   enableMobileCsvExport?: boolean
   exportAllRows?: DataTableExportAll<TData>
   toolbarFilters?: React.ReactNode
+  toolbarMarks?: React.ReactNode
   actionsInMenu?: boolean
   emptyState?: DataTableEmptyState
   onRetry?: () => void
@@ -37,6 +38,7 @@ export function DataTableSurface<TData extends object>({
   enableMobileCsvExport,
   exportAllRows,
   toolbarFilters,
+  toolbarMarks,
   actionsInMenu,
   emptyState,
   onRetry,
@@ -61,6 +63,7 @@ export function DataTableSurface<TData extends object>({
           enableMobileCsvExport={enableMobileCsvExport}
           exportAllRows={exportAllRows}
           toolbarFilters={toolbarFilters}
+          toolbarMarks={toolbarMarks}
           actionsInMenu={actionsInMenu}
           getRoot={() => rootRef.current}
           isLoading={presentation.showFirstLoadSkeleton}

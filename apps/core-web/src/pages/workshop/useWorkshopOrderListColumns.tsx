@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo } from 'react'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
@@ -7,15 +7,11 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { DataTablePendingIcon, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { EstimateStateBadge, useEstimateStateText } from '@/components/workshop/EstimateStateBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { formatCurrency, formatDateTime } from '@/lib/format'
 import { isWorkshopOrderOverdue, isWorkshopPickupOverdue } from './workshop-order-list-fields'
 import { WorkshopOrderBlockerCell } from './WorkshopOrderBlockerCell'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
-
-/** One line from 1024 px on, so ten orders fit on a desktop screen (AUT-4033); cards and tablets may wrap. */
-function OneLine({ children }: { children: ReactNode }) {
-  return <span className="lg:whitespace-nowrap">{children}</span>
-}
 
 /** The order number, marked while the order has an open safety defect (AUT-3197). */
 function OrderNumberCell({ orderNo, safetyDefects, t }: { orderNo: string; safetyDefects: number; t: TFunction<'workshop'> }) {
@@ -28,12 +24,23 @@ function OrderNumberCell({ orderNo, safetyDefects, t }: { orderNo: string; safet
   )
 }
 
+/** The plate; on a phone card the vehicle follows it in the same line, so two cards fit on the screen (AUT-4033). */
+function PlateCell({ plate, vehicle }: { plate?: string | null; vehicle?: string | null }) {
+  return (
+    <>
+      <span className="font-medium">{plate || '–'}</span>
+      {vehicle ? <span> · {vehicle}</span> : null}
+    </>
+  )
+}
+
 export function useWorkshopOrderListColumns(
   t: TFunction<'workshop'>,
   tCommon: TFunction<'common'>,
   mechanicNameById: ReadonlyMap<string, string> | null,
 ): ColumnDef<WorkshopOrderListRow>[] {
   const estimateText = useEstimateStateText()
+  const isMobile = useIsMobile()
   return useMemo(
     () => [
       {
@@ -58,7 +65,7 @@ export function useWorkshopOrderListColumns(
         enableSorting: false,
         cell: ({ row }) =>
           isDataTablePendingRow(row.original) ? null : (
-            <span className="font-medium">{row.original.plate || '–'}</span>
+            <PlateCell plate={row.original.plate} vehicle={isMobile ? row.original.vehicle : undefined} />
           ),
       },
       {
@@ -69,7 +76,7 @@ export function useWorkshopOrderListColumns(
         ),
         cell: ({ row }) =>
           isDataTablePendingRow(row.original) ? null : (
-            <div className="flex flex-wrap items-center gap-1 lg:flex-nowrap">
+            <div className="flex flex-wrap items-center gap-1 max-md:flex-col max-md:items-end lg:flex-nowrap">
               <StatusBadge status={row.original.status} />
               {(row.original.waitingStates ?? []).map((state) => (
                 <StatusBadge key={state} status={state} />
@@ -92,7 +99,7 @@ export function useWorkshopOrderListColumns(
           if (isDataTablePendingRow(order)) return '–'
           if (!order.scheduledStartAt) return <span className="text-muted-foreground">{t('orders.list.noAppointment')}</span>
           return (
-            <span className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:whitespace-nowrap">
+            <span className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
               <span>{formatDateTime(order.scheduledStartAt)}</span>
               {isWorkshopOrderOverdue(order) ? (
                 <Badge variant="destructive">{t('orders.list.overdue')}</Badge>
@@ -112,7 +119,7 @@ export function useWorkshopOrderListColumns(
                 <DataTableColumnHeader column={column} title={t('orders.list.columns.mechanic')} />
               ),
               enableSorting: false,
-              cell: ({ getValue }) => <OneLine>{getValue<string>() || '–'}</OneLine>,
+              cell: ({ getValue }) => getValue<string>() || '–',
             } satisfies ColumnDef<WorkshopOrderListRow>,
           ]
         : []),
@@ -122,15 +129,13 @@ export function useWorkshopOrderListColumns(
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('orders.list.columns.customer')} />
         ),
-        cell: ({ row }) => <OneLine>{row.original.customer}</OneLine>,
       },
       {
         accessorKey: 'vehicle',
-        meta: { mobile: 'additional', label: t('orders.list.columns.vehicle') },
+        meta: { mobile: 'hidden', label: t('orders.list.columns.vehicle') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('orders.list.columns.vehicle')} />
         ),
-        cell: ({ row }) => <OneLine>{row.original.vehicle}</OneLine>,
       },
       {
         accessorKey: 'estimate_state',
@@ -162,7 +167,7 @@ export function useWorkshopOrderListColumns(
         id: 'blockerSince',
         // Not the duration itself: a reason without one must still show on the phone card.
         accessorFn: (row) => row.blocker?.kind ?? '',
-        meta: { mobile: 'additional', label: t('orders.list.columns.reason') },
+        meta: { mobile: 'additional', mobileWide: true, label: t('orders.list.columns.reason') },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('orders.list.columns.reason')} />
         ),
@@ -185,7 +190,7 @@ export function useWorkshopOrderListColumns(
           const order = row.original
           if (isDataTablePendingRow(order) || !order.pickupPromisedAt) return '–'
           return (
-            <span className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:whitespace-nowrap">
+            <span className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
               <span>{formatDateTime(order.pickupPromisedAt)}</span>
               {isWorkshopPickupOverdue(order) ? (
                 <Badge variant="destructive">{t('orders.list.overdue')}</Badge>
@@ -205,6 +210,6 @@ export function useWorkshopOrderListColumns(
           isDataTablePendingRow(row.original) || row.original.total == null ? '–' : formatCurrency(row.original.total),
       },
     ],
-    [t, tCommon, estimateText, mechanicNameById],
+    [t, tCommon, estimateText, mechanicNameById, isMobile],
   )
 }

@@ -119,33 +119,33 @@ export default function WorkshopOrderList() {
   return (
     <div className='space-y-6'>
       <PageHeader
+        className='max-md:mb-4'
         title={t('orders.list.title')}
         actions={<WorkshopOrderListActions openCreate={openCreate} />}
       />
-      <DataTable
-        columns={columns}
-        data={rows.loadedRows}
-        saveViewTitle={t('orders.list.saveViewTitle')}
-        csvFileName={orderCsvFileName(t('orders.list.saveViewTitle'))}
-        dashboardSource={DASHBOARD_WIDGET_SOURCE_WORKSHOP_ORDERS}
-        {...list.tableProps}
-        actionsInMenu
-        exportAllRows={toWorkshopOrderRowExport(list.exportAllOrders)}
-        isPlaceholderData={list.tableProps.isPlaceholderData || rows.showingStaleError}
-        presentationLatencyRef={presentationLatencyRef}
-        searchPlaceholder={t('orders.list.searchPlaceholder')}
-        suggestionType='customer'
-        suggestionsApplySearch
-        toolbarFilters={
-          <>
-            <WorkshopOrderQuickFilters active={quick.active} counts={quick.counts} onSelect={quick.select} t={t} />
-            <WorkshopOrderFilterMarks filters={queryParams.filters} onRemove={quick.remove} />
-          </>
-        }
-        emptyState={quick.emptyState(list.isError, <WorkshopOrderListEmptyAction openCreate={openCreate} />)}
-        rowBehaviour={rowBehaviour}
-        {...tableState}
-      />
+      {/* From 1024 px on every cell is one line, so ten orders fit on a desktop screen (AUT-4033). */}
+      <div className='lg:[&_tbody_td]:whitespace-nowrap'>
+        <DataTable
+          columns={columns}
+          data={rows.loadedRows}
+          saveViewTitle={t('orders.list.saveViewTitle')}
+          csvFileName={orderCsvFileName(t('orders.list.saveViewTitle'))}
+          dashboardSource={DASHBOARD_WIDGET_SOURCE_WORKSHOP_ORDERS}
+          {...list.tableProps}
+          actionsInMenu
+          exportAllRows={toWorkshopOrderRowExport(list.exportAllOrders)}
+          isPlaceholderData={list.tableProps.isPlaceholderData || rows.showingStaleError}
+          presentationLatencyRef={presentationLatencyRef}
+          searchPlaceholder={t('orders.list.searchPlaceholder')}
+          suggestionType='customer'
+          suggestionsApplySearch
+          toolbarFilters={<WorkshopOrderQuickFilters active={quick.active} counts={quick.counts} onSelect={quick.select} t={t} />}
+          toolbarMarks={<WorkshopOrderFilterMarks filters={queryParams.filters} onRemove={quick.remove} />}
+          emptyState={quick.emptyState(list.isError, <WorkshopOrderListEmptyAction openCreate={openCreate} />)}
+          rowBehaviour={rowBehaviour}
+          {...tableState}
+        />
+      </div>
       <WorkshopOrderIntakeDialog {...dialogProps} />
       <WorkshopOrderPeekSheet t={t} peekId={peek.peekId} isPeekOpen={peek.isPeekOpen} closePeek={peek.closePeek} />
     </div>

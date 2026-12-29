@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { ColumnFiltersState } from '@tanstack/react-table'
 import type { TFunction } from 'i18next'
 
@@ -48,6 +48,24 @@ function ViewCount({ count }: { count: CappedListCount | undefined }) {
   )
 }
 
+/** Brings the pressed view into the sideways-scrolling row of the phone, on load and on change (AUT-4033). */
+function usePressedViewInSight(active: WorkshopOrderQuickFilter | undefined, counts: WorkshopOrderViewCounts) {
+  const groupRef = useRef<HTMLDivElement>(null)
+  // Counts widen the tabs when they arrive, so the position is checked again.
+  const shownCounts = WORKSHOP_ORDER_QUICK_FILTERS.map((key) => counts[key]?.count).join()
+  useEffect(() => {
+    const pressed = groupRef.current?.querySelector('[aria-pressed="true"]')
+    const row = groupRef.current?.closest('[data-toolbar-scroll]')
+    if (!pressed || !row) return
+    const tab = pressed.getBoundingClientRect()
+    const view = row.getBoundingClientRect()
+    // From 768 px on the row has no box of its own and nothing scrolls.
+    if (view.width === 0) return
+    row.scrollLeft += tab.left < view.left ? tab.left - view.left : Math.max(0, tab.right - view.right)
+  }, [active, shownCounts])
+  return groupRef
+}
+
 /** One quick filter at a time; the default "open" leaves the URL clean, every other choice is `filter_status`. */
 export function WorkshopOrderQuickFilters({
   active,
@@ -60,8 +78,9 @@ export function WorkshopOrderQuickFilters({
   onSelect: (key: WorkshopOrderQuickFilter) => void
   t: TFunction<'workshop'>
 }) {
+  const groupRef = usePressedViewInSight(active, counts)
   return (
-    <div role='group' aria-label={t('orders.list.quickFilters.label')} className='flex flex-wrap gap-1 max-md:flex-nowrap'>
+    <div ref={groupRef} role='group' aria-label={t('orders.list.quickFilters.label')} className='flex flex-wrap gap-1 max-md:flex-nowrap'>
       {WORKSHOP_ORDER_QUICK_FILTERS.map((key) => (
         <StatusQuickFilterToggle
           key={key}

@@ -43,6 +43,7 @@ interface DataTableToolbarProps<TData extends object> {
   enableMobileCsvExport?: boolean
   exportAllRows?: DataTableExportAll<TData>
   toolbarFilters?: React.ReactNode
+  toolbarMarks?: React.ReactNode
   getRoot?: () => Element | null
   isLoading?: boolean
   infiniteView?: DataTableInfiniteView
@@ -329,14 +330,13 @@ function DataTableToolbarActions<TData extends object>({
 }
 
 export function DataTableToolbar<TData extends object>(props: DataTableToolbarProps<TData>) {
-  const { table, searchColumn, hideSearch, placeholder, toolbarFilters, refreshIndicator, actionsInMenu } = props
+  const { table, searchColumn, hideSearch, placeholder, toolbarFilters, toolbarMarks, refreshIndicator, actionsInMenu } = props
   // In a one-row toolbar the view tabs come right after the search, before the column filters.
   const columnFilters = <DataTableColumnFilters table={table} />
   const filters = (
     <>
       {actionsInMenu ? toolbarFilters : columnFilters}
       {actionsInMenu ? columnFilters : toolbarFilters}
-      <DataTableFilterReset table={table} />
     </>
   )
   return (
@@ -353,14 +353,19 @@ export function DataTableToolbar<TData extends object>(props: DataTableToolbarPr
           hidden={hideSearch}
           className={actionsInMenu ? 'max-md:basis-full md:w-56' : undefined}
         />
-        {/* With the "…" menu, phones show the views in one row that scrolls sideways. */}
+        {/* With the "…" menu, phones show the views in one row that scrolls sideways; marks and reset stay outside it. */}
         {actionsInMenu ? (
-          <div className="contents max-md:flex max-md:min-w-0 max-md:basis-full max-md:items-center max-md:gap-2 max-md:overflow-x-auto max-md:p-0.5">
+          <div
+            className="contents max-md:flex max-md:min-w-0 max-md:basis-full max-md:items-center max-md:gap-2 max-md:overflow-x-auto max-md:p-0.5"
+            data-toolbar-scroll
+          >
             {filters}
           </div>
         ) : (
           filters
         )}
+        {toolbarMarks}
+        <DataTableFilterReset table={table} />
       </div>
       <div className={cn('flex flex-wrap items-center gap-2', actionsInMenu && 'shrink-0')} data-testid="data-table-toolbar-actions">
         {refreshIndicator}

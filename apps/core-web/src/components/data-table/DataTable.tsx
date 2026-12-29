@@ -39,6 +39,7 @@ function DataTableContent<TData extends object>({ props, url }: { props: DataTab
       enableMobileCsvExport={props.enableMobileCsvExport}
       exportAllRows={props.exportAllRows}
       toolbarFilters={props.toolbarFilters}
+      toolbarMarks={props.toolbarMarks}
       actionsInMenu={props.actionsInMenu}
       emptyState={props.emptyState}
       onRetry={props.onRetry}

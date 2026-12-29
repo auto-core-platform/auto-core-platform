@@ -39,6 +39,29 @@ describe('workshop order view tabs with counts (AUT-4033)', () => {
     expect(screen.getByTestId('workshop-order-quick-filter-today').textContent).toBe(labels.today)
   })
 
+  it('scrolls the pressed view into the phone row, on load and on change', () => {
+    const box = (left: number, width: number) => ({ left, right: left + width, width }) as DOMRect
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.hasAttribute('data-toolbar-scroll')) return box(0, 300)
+      return this.getAttribute('data-testid') === 'workshop-order-quick-filter-pickup' ? box(400, 100) : box(0, 100)
+    })
+    const tabs = (active: 'open' | 'pickup') => (
+      <div data-toolbar-scroll>
+        <WorkshopOrderQuickFilters active={active} counts={{}} onSelect={() => {}} t={t} />
+      </div>
+    )
+    const { container, rerender } = render(tabs('pickup'))
+    const row = container.querySelector('[data-toolbar-scroll]')!
+    expect(row.scrollLeft).toBe(200)
+
+    row.scrollLeft = 0
+    rerender(tabs('open'))
+    expect(row.scrollLeft).toBe(0)
+    rerender(tabs('pickup'))
+    expect(row.scrollLeft).toBe(200)
+    rects.mockRestore()
+  })
+
   it('counts every view with the search and keeps the other numbers when one request fails', async () => {
     vi.mocked(fetchCursorListCount).mockImplementation(async (path: string) => {
       if (path.includes('readyForPickup')) throw new Error('offline')

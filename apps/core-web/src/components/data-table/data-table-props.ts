@@ -86,6 +86,8 @@ export type DataTableCoreProps<TData extends object> = {
   /** Offset lists with several pages: CSV export of all matches (up to the row cap) instead of the current page. */
   exportAllRows?: DataTableExportAll<TData>
   toolbarFilters?: React.ReactNode
+  /** Marks of active filters; with `actionsInMenu` they stay outside the sideways-scrolling row of the phone. */
+  toolbarMarks?: React.ReactNode
   /** Saved views, dashboard, export and columns go into one "…" menu next to the search. */
   actionsInMenu?: boolean
 }

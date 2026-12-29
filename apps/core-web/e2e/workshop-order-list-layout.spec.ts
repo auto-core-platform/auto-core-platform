@@ -8,39 +8,43 @@ import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** Ordinary data: every open order has a reason, some wait, plates are long and one has no appointment (AUT-4033). */
 function orders() {
   return Array.from({ length: 24 }, (_, index) => {
     const base = createMockWorkshopOrder()
+    const since = new Date(Date.now() - 3 * DAY_MS).toISOString()
     return createMockWorkshopOrder({
       id: `order-${index}`,
       order_number: `WO-2026-${String(index + 1).padStart(4, '0')}`,
       status: index % 3 === 0 ? 'SCHEDULED' : 'IN_PROGRESS',
       customer: createMockCustomer({ first_name: 'Maximiliane', last_name: `Oberhuber-${index}` }),
-      vehicle: { ...base.vehicle, plate: `W-${1000 + index}AB` },
+      vehicle: { ...base.vehicle, plate: `SK-${2000 + index}-OCT` },
+      tasks: index % 4 === 2 ? [{ ...base.tasks[0], status: 'WAITING_PARTS' }] : base.tasks,
       mechanic_id: 'mech-1',
-      scheduled_start_at: new Date(Date.now() + (index % 5 === 0 ? -2 : 2) * DAY_MS).toISOString(),
+      scheduled_start_at: index === 3 ? null : new Date(Date.now() + (index % 5 === 0 ? -2 : 2) * DAY_MS).toISOString(),
+      blocker: index % 2 === 0 ? { kind: 'CHECK_IN_OPEN', since } : { kind: 'WORK_RUNNING', count: 1, total: 3 },
     } as never)
   })
 }
 
-async function setup(page: Page) {
+async function setup(page: Page, query: string) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
     route.fulfill({ json: { mechanics: [{ id: 'mech-1', name: 'Alexander Novak' }], bays: [] } }),
   )
   await mockCursorList(page, { path: '/api/workshop/orders', rows: orders() })
-  await new AutoCorePage(page, 'Order').navigate('/workshop/orders')
+  await new AutoCorePage(page, 'Order').navigate(`/workshop/orders${query}`)
 }
 
 const LIST = deWorkshop.orders.list
 const rows = (page: Page) => page.locator('[data-table-row="true"]')
 
 /** Opens the list at one screen size; returns the console and network errors collected from then on. */
-async function open(page: Page, width: number, height: number) {
+async function open(page: Page, width: number, height: number, query = '') {
   const errors = trackErrors(page)
   await page.setViewportSize({ width, height })
-  await setup(page)
+  await setup(page, query)
   await expect(rows(page).first()).toBeVisible()
   return errors
 }
@@ -74,6 +78,15 @@ test.describe('AUT-4033: workshop order list layout', () => {
     await expect.poll(async () => rowsAbove(page, (await bar.boundingBox())?.y ?? 0)).toBeGreaterThanOrEqual(2)
     expect(errors).toEqual([])
     await testInfo.attach('order-list-layout-phone-de-390', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a deep link opens at 375px THEN the pressed view or the filter mark is on screen', async ({ page }, testInfo) => {
+    const errors = await open(page, 375, 812, '?filter_status=pickup')
+    await expect(page.getByTestId('workshop-order-quick-filter-pickup')).toBeInViewport({ ratio: 0.9 })
+    await testInfo.attach('order-list-layout-deep-link-view-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.goto('/workshop/orders?filter_statuses=COMPLETED,INVOICED')
+    await expect(page.getByTestId('workshop-order-filter-mark-statuses')).toBeInViewport({ ratio: 1 })
+    expect(errors).toEqual([])
   })
 
   test('WHEN the list menu is used with the keyboard THEN save, dashboard, export and columns are reachable', async ({ page }, testInfo) => {
