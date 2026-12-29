@@ -381,6 +381,19 @@ describe('Workshop KPI reports (e2e)', () => {
         enabled_by_name: expect.stringContaining('kpi-owner'),
       });
       expect(Date.parse(body.enabled_at)).not.toBeNaN();
+      await expect(
+        prisma.tenant.findUniqueOrThrow({ where: { id: foreignTenantId } }),
+      ).resolves.toMatchObject({ person_report_enabled_at: null });
+      await expect(
+        runWithTenantContext(tenantId, () =>
+          prisma.auditLog.count({
+            where: {
+              tenant_id: tenantId,
+              source: 'workshop-kpi-person-report',
+            },
+          }),
+        ),
+      ).resolves.toBeGreaterThan(0);
       const after = await totalsOf(ownerToken, MECHANICS_PATH);
       expect(after.totals.figures_hidden).toBe(false);
       expect(after.data).toHaveLength(1);
