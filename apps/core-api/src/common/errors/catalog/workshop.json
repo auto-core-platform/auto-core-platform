@@ -1172,6 +1172,12 @@
     "de": "Teile sind ausgegeben. Zuerst die Ausgabe zurücknehmen, dann abbrechen.",
     "public": true
   },
+  "WORKSHOP_ORDER_REOPEN_UNAVAILABLE": {
+    "en": "This cancellation cannot be taken back.",
+    "de": "Dieses Storno kann nicht aufgehoben werden.",
+    "public": true,
+    "note": "AUT-4028: the order is not cancelled, or was cancelled without a way back."
+  },
   "WORKSHOP_ORDER_WORK_STARTED": {
     "en": "Work has started. Use “Stop work” instead.",
     "de": "Arbeit begonnen. Bitte „Arbeit abbrechen“ verwenden.",

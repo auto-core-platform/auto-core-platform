@@ -427,6 +427,12 @@
       "serverConfirmedReason": "Version-checked inverse restore; concurrency and authorization are enforced on the server."
     },
     {
+      "operationId": "workshop.order.reopen-cancelled",
+      "owningHook": "useReopenCancelledOrder",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Taking a cancellation back re-checks the bay and reserves parts again; only the server knows the result."
+    },
+    {
       "operationId": "workshop.order.ready-email.resend",
       "owningHook": "useReadyEmailResend",
       "classification": "server-confirmed",

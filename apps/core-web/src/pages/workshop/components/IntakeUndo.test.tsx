@@ -23,7 +23,10 @@ vi.mock('@/api/workshop-intake-undo', () => ({
 vi.mock('@/api/workshop-free-slots', () => ({
   useWorkshopFreeSlots: (search: unknown) => ({ data: search ? { slots: api.slots } : undefined, isLoading: false, isError: false }),
 }))
-vi.mock('@/api/workshop', () => ({ useCancelWorkshopOrder: () => ({ mutateAsync: api.cancel, isPending: false }) }))
+vi.mock('@/api/workshop', () => ({
+  useCancelWorkshopOrder: () => ({ mutateAsync: api.cancel, isPending: false }),
+  useReopenCancelledOrder: () => ({ mutateAsync: vi.fn() }),
+}))
 vi.mock('../hooks/useOrderReturnParts', () => ({
   useOrderReturnParts: () => ({
     previewQuery: { data: undefined, refetch: vi.fn() },
@@ -59,7 +62,7 @@ function SlotHarness() {
 async function openMenu(value: WorkshopOrder) {
   render(
     <MemoryRouter>
-      <OrderStatusMenu order={value} onRequestCancel={vi.fn()} onRequestAbort={vi.fn()} onRequestIntakeUndo={vi.fn()} />
+      <OrderStatusMenu order={value} onRequestCancel={vi.fn()} onRequestAbort={vi.fn()} onRequestIntakeUndo={vi.fn()} onRequestReopenCancelled={vi.fn()} />
     </MemoryRouter>,
   )
   fireEvent.keyDown(screen.getByTestId('order-status-trigger'), { key: 'Enter' })
@@ -141,9 +144,10 @@ describe('taking back an intake (AUT-3915)', () => {
 
     act(() => result.current.request())
     act(() => result.current.keepAppointment?.onChange(false))
+    act(() => result.current.reason.onReasonChange('CUSTOMER_CANCELLED'))
     await act(() => result.current.confirm())
 
-    expect(api.cancel).toHaveBeenCalledWith('wo-1')
+    expect(api.cancel).toHaveBeenCalledWith({ id: 'wo-1', reason: 'CUSTOMER_CANCELLED' })
     expect(run).not.toHaveBeenCalled()
   })
 })

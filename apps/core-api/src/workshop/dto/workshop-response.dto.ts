@@ -9,6 +9,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
 import {
   WorkshopAbortCharge,
+  WorkshopCancelReason,
   WorkshopOrderPriority,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
@@ -418,6 +419,29 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'AUT-3915: the order came from an accepted appointment that can be put back.',
   })
   intakeUndoOffered?: boolean;
+
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description: 'AUT-4028: the cancellation can be taken back.',
+  })
+  cancelReopenOffered?: boolean;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancelled_at?: string | Date | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancelledByName?: string | null;
+
+  @ApiProperty({
+    enum: WorkshopCancelReason,
+    required: false,
+    nullable: true,
+  })
+  cancel_reason?: WorkshopCancelReason | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancel_note?: string | null;
 
   @ApiProperty({ type: () => WorkshopVehicleSummaryDto })
   vehicle!: WorkshopVehicleSummaryDto;

@@ -18,6 +18,8 @@ import {
 } from '@/components/document/document-line-layout'
 import { SIDE_ACTION } from '@/components/document/SideCardHeader'
 import { PriceNote } from '@/components/parts/PriceNote'
+import { canReplaceWithSuccessor } from '@/features/workshop/replace-with-successor'
+import { PartSuccessorNotice } from './PartSuccessorNotice'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { changedRowTone, efficiencyTone, missingValueTone, partStateTone } from '@/components/status/tones'
 import { Badge } from '@/components/ui/badge'
@@ -176,6 +178,22 @@ function LineNotes({ item }: { item: TaskLineItem }) {
       <DeductionLineDetails item={item} />
       <LineSupplyInfo lineId={item.id} />
     </>
+  )
+}
+
+/** AUT-4058: a superseded part says so, with the successor's stock. */
+function LineSuccessor({ item, readOnly, orderId }: Pick<TaskLineRowProps, 'item' | 'readOnly' | 'orderId'>) {
+  const supply = usePartSupplyState()
+  if (item.type !== 'PART' || !item.catalogItemId) return null
+  const ordered = (supply?.lines.get(item.id)?.orders.length ?? 0) > 0
+  return (
+    <PartSuccessorNotice
+      orderId={orderId}
+      lineId={item.id}
+      catalogItemId={item.catalogItemId}
+      replaceable={!readOnly && !ordered && canReplaceWithSuccessor(item)}
+      lineName={lineName(item)}
+    />
   )
 }
 
@@ -514,6 +532,7 @@ export function TaskLineRow({ merged, mixedVat, arrangement, ...line }: TaskLine
         </div>
         <LineMeta item={item} mixedVat={mixedVat} taskCostBearer={line.taskCostBearer} onEnterPrice={cell.readOnly ? undefined : enterPrice} />
         <LineNotes item={item} />
+        <LineSuccessor item={item} readOnly={readOnly} orderId={line.orderId} />
       </div>
       <div role="cell" className="min-w-0">
         <CardLabel>{t('taskLineEditor.colQty')}</CardLabel>

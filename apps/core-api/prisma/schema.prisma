@@ -7424,6 +7424,13 @@ model RegistrationIntakeBytePurge {
   @@map("registration_intake_byte_purges")
 }
 
+enum WorkshopCancelReason {
+  CUSTOMER_CANCELLED
+  NO_SHOW
+  DUPLICATE
+  OTHER
+}
+
 enum WorkshopAbortCharge {
   NOTHING
   TIME
@@ -8021,6 +8028,15 @@ model WorkshopOrder {
   aborted_at   DateTime?
   abort_reason String?              @db.VarChar(500)
   abort_charge WorkshopAbortCharge?
+  /// AUT-4028: who cancelled the order, when and why; cleared when the cancellation is taken back.
+  cancelled_at    DateTime?
+  cancelled_by    String?
+  cancel_reason   WorkshopCancelReason?
+  cancel_note     String?               @db.VarChar(500)
+  /// AUT-4028: what the cancellation released, so it can be taken back.
+  cancel_snapshot Json?
+  /// AUT-4028: how often a cancellation was taken back; keeps each cancelled event unique.
+  cancel_round    Int                   @default(0)
   /// AUT-4621: set while the customer has taken the car although the order stays open.
   car_with_customer_since         DateTime?
   /// AUT-4621: the order has at least one ended visit; the order page only then reads them.
@@ -12946,6 +12962,8 @@ model VehicleDocument {
   vehicle             Vehicle                 @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Cascade)
   workshop_order_id   String?
   workshop_order      WorkshopOrder?          @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Cascade)
+  /// AUT-3649: the holder when the file was added; another holder now means it may name the previous one.
+  holder_customer_id  String?
   category            VehicleDocumentCategory @default(OTHER)
   file_name           String                  @db.VarChar(255)
   mime_type           String                  @db.VarChar(100)

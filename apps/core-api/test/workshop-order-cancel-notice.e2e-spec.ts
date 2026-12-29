@@ -86,7 +86,7 @@ describe('Cancel mail for orders from an online booking (AUT-3784 e2e)', () => {
     request(app.getHttpServer())
       .post(`/api/workshop/orders/${orderId}/cancel`)
       .set(headers())
-      .send(body);
+      .send({ reason: 'DUPLICATE', ...body });
 
   const cancelMails = (orderId: string) =>
     prisma.notificationOutbox.findMany({
@@ -219,7 +219,11 @@ describe('Cancel mail for orders from an online booking (AUT-3784 e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/workshop/orders/${orderId}/cancel`)
       .set(foreignHeaders)
-      .send({ notifyCustomer: true })
+      .send({ reason: 'DUPLICATE', notifyCustomer: true })
+      .expect(404);
+    await request(app.getHttpServer())
+      .post(`/api/workshop/orders/${orderId}/reopen-cancelled`)
+      .set(foreignHeaders)
       .expect(404);
     expect(await cancelMails(orderId)).toHaveLength(0);
   });

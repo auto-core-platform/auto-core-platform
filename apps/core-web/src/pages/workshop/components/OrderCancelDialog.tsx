@@ -8,6 +8,8 @@ export function OrderCancelDialog({ cancel }: { cancel: ReturnType<typeof useWor
       open={cancel.open}
       isCancelling={cancel.isCancelling}
       hasStagedParts={cancel.hasStagedParts}
+      reason={cancel.reason}
+      losses={cancel.losses}
       keepAppointment={cancel.keepAppointment}
       stagedParts={cancel.stagedParts}
       bins={cancel.bins}

@@ -3,6 +3,7 @@ import { useAccess } from '@/access/use-access'
 import type { Access } from '@/access/access'
 import type { GlobalSearchRecordRef } from '@/components/global-search/global-search-record-route'
 import { menuEntry, type MenuEntry } from '@/components/document/DocumentMoreMenu'
+import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import type { EntityActionDefinition } from '@/features/actions/entity-action'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 
@@ -15,8 +16,12 @@ export type PageActionPlace = 'main' | 'status' | 'documents' | 'new' | 'more'
 export type PageAction = MenuEntry & {
   place: PageActionPlace
   loading?: boolean
+  /** The button waits for unsaved input. */
+  pending?: boolean
   /** Why it cannot run now: one short line under the main button, the second line of a menu entry. */
   reason?: string | null
+  /** The reason stands under the buttons of the title line, not in the menu entry. */
+  reasonOnPage?: boolean
 }
 
 /** One step of a page: a definition of the action registry and where it belongs. */
@@ -26,17 +31,29 @@ export interface PageStep<TRecord, TContext> {
   /** Blocks the step with its visible reason. */
   reason?: string | null
   loading?: boolean
+  /** The button waits for unsaved input. Cmd+K keeps the step, because its run saves first. */
+  pending?: boolean
+  /** Red and last, for a step that ends something although the registry does not mark it. */
+  danger?: boolean
+  /** For a step the user looks for: its reason is readable without opening the menu. */
+  reasonOnPage?: boolean
 }
 
+/** Id of the visible reason of a step in the title line. */
+export const pageReasonId = (actionId: string) => `${actionId}-reason`
+
 function toPageAction<TRecord, TContext>(step: PageStep<TRecord, TContext>, record: TRecord, context: TContext, access: Access): PageAction[] {
-  const { place, action, loading } = step
+  const { place, action, loading, pending, reasonOnPage, danger = action.destructive } = step
   const reason = step.reason ?? (action.isEnabled(record) ? null : action.unavailableReason?.(record)) ?? null
-  return menuEntry(action, record, context, access, { disabled: loading || Boolean(reason), danger: action.destructive }).map((entry) => ({
+  const describedBy = reasonOnPage ? disabledReasonDescribedBy(pageReasonId(action.id), reason) : undefined
+  return menuEntry(action, record, context, access, { disabled: loading || pending || Boolean(reason), danger, describedBy }).map((entry) => ({
     ...entry,
     place,
     loading,
+    pending,
     reason,
-    note: entry.note ?? reason,
+    reasonOnPage,
+    note: entry.note ?? (reasonOnPage ? null : reason),
   }))
 }
 
@@ -69,5 +86,6 @@ export function placePageActions(actions: readonly PageAction[], hasOwnMain = fa
   const mains = at('main')
   const main = hasOwnMain ? undefined : mains[0]
   const more = [...mains.filter((entry) => entry !== main), ...at('more')]
-  return { main, status: at('status'), documents: at('documents'), create: at('new'), more: [...more.filter((entry) => !entry.danger), ...more.filter((entry) => entry.danger)] }
+  const reasonOf = actions.find((entry) => entry.reasonOnPage && entry.reason)
+  return { main, reasonOf, status: at('status'), documents: at('documents'), create: at('new'), more: [...more.filter((entry) => !entry.danger), ...more.filter((entry) => entry.danger)] }
 }

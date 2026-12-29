@@ -4,7 +4,7 @@ import type { SalesOrder } from '@/api/types'
 import { useLegacyOpenItemOverdueFlag } from '@/api/useLegacyOpenItems'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
-import { DocumentNotices, type DocumentNotice } from '@/components/document/DocumentNotices'
+import type { DocumentNotice } from '@/components/document/DocumentNotices'
 import { Button } from '@/components/ui/button'
 import { PartSupplyLoadError } from '@/features/part-supply/PartSupplyLoadError'
 import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
@@ -60,7 +60,7 @@ function SupplyUnknown({ onRetry }: { onRetry: () => void }) {
 }
 
 /** What stands against the order, the most serious first; one line, the rest behind "+n" (AUT-4741). */
-export function SalesOrderNotices({ order, supply: { missing, retry } }: { order: SalesOrder; supply: Pick<SalesOrderSupply, 'missing' | 'retry'> }) {
+export function useSalesOrderNotices(order: SalesOrder, { missing, retry }: Pick<SalesOrderSupply, 'missing' | 'retry'>): DocumentNotice[] {
   const { customer, bill_to_customer: billTo } = order
   const access = useAccess()
   const overdue = useLegacyOpenItemOverdueFlag(customer.id, canSeeLegacyOverdueFlag(access))
@@ -80,5 +80,5 @@ export function SalesOrderNotices({ order, supply: { missing, retry } }: { order
     { id: 'supply-error', applies: Boolean(supplyFailed), content: <PartSupplyLoadError /> },
     { id: 'overdue', applies: Boolean(overdue.data?.has_overdue), content: <OverdueInvoicesHint customerId={customer.id} /> },
   ]
-  return <DocumentNotices notices={candidates.filter(({ applies }) => applies)} />
+  return candidates.filter(({ applies }) => applies)
 }

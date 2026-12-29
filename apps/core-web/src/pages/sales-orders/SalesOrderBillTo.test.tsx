@@ -8,11 +8,16 @@ import * as customersApi from '@/api/customers'
 import * as salesOrdersApi from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { DocumentNotices } from '@/components/document/DocumentNotices'
 import { createHttpError } from '@/lib/error-utils'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { deSales } from '@/test/de-sales'
-import { SalesOrderNotices } from './SalesOrderNotices'
+import { useSalesOrderNotices } from './use-sales-order-notices'
 import { SalesOrderParties } from './SalesOrderParties'
+
+function Notices({ order }: { order: SalesOrder }) {
+  return <DocumentNotices notices={useSalesOrderNotices(order, { missing: [], retry: null })} />
+}
 
 vi.mock('@/api/customers')
 vi.mock('@/api/sales-orders')
@@ -194,7 +199,7 @@ describe('sales order invoice recipient (AUT-3337)', () => {
     const blocked = order({ ...withFirm, bill_to_customer: { ...FIRM, block_level: 'INVOICING', block_reason: 'Mahnstufe 3' } })
     render(
       <MemoryRouter>
-        <SalesOrderNotices order={blocked} supply={{ missing: [], retry: null }} />
+        <Notices order={blocked} />
       </MemoryRouter>,
     )
 

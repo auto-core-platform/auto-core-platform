@@ -22,7 +22,7 @@ describe('notice queries after an order releases its planned notices (AUT-3659)'
 
   it('cancelling an order invalidates the notice queries', async () => {
     const { result } = renderHook(() => useCancelWorkshopOrder(), { wrapper })
-    await result.current.mutateAsync('o-1')
+    await result.current.mutateAsync({ id: 'o-1', reason: 'DUPLICATE' })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: vehicleNoticeKeys.all })
   })
 
@@ -35,7 +35,7 @@ describe('notice queries after an order releases its planned notices (AUT-3659)'
   it('a refused cancel leaves the notice queries alone', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response('{}', { status: 409 }))
     const { result } = renderHook(() => useCancelWorkshopOrder(), { wrapper })
-    await expect(result.current.mutateAsync('o-1')).rejects.toThrow()
+    await expect(result.current.mutateAsync({ id: 'o-1', reason: 'DUPLICATE' })).rejects.toThrow()
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: vehicleNoticeKeys.all })
   })
 })

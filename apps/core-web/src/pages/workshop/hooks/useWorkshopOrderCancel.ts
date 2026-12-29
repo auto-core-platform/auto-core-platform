@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import {
   useCancelWorkshopOrder,
+  type CancelReason,
   type CancelWorkshopOrderInput,
 } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
@@ -11,6 +12,7 @@ import { isIntakeUndoOffered } from '@/features/workshop/intake-undo'
 import { useOnOrderWish } from '@/features/part-cancellations/use-on-order-wish'
 import { getErrorMessage } from '@/lib/error-utils'
 import { useOrderReturnParts } from './useOrderReturnParts'
+import { useReopenCancelled } from './useReopenCancelledOrder'
 
 export function hasOrderStagedParts(order: Pick<WorkshopOrder, 'tasks'>): boolean {
   return Boolean(
@@ -26,13 +28,13 @@ export function hasOrderStagedParts(order: Pick<WorkshopOrder, 'tasks'>): boolea
 
 function buildCancelPayload(
   orderId: string,
+  why: { reason: CancelReason; note?: string },
   returnLocations: Array<{ reservationId: string; locationId: string }>,
   hasParts: boolean,
   notice: { customerMessage?: string } | null,
 ): CancelWorkshopOrderInput {
   const customer = notice ? { notifyCustomer: true, ...notice } : {}
-  if (!hasParts) return notice ? { id: orderId, ...customer } : orderId
-  return { id: orderId, returnLocations, ...customer }
+  return { id: orderId, ...why, ...(hasParts ? { returnLocations } : {}), ...customer }
 }
 
 /** Preselected offer to email the customer; the advisor unticks it, for example when the customer called in. */
@@ -49,6 +51,21 @@ function useCancelCustomerNotice(email: string | undefined) {
     reset: () => {
       setChecked(true)
       setMessage('')
+    },
+  }
+}
+
+/** AUT-4028: why the order is cancelled; a no-show card already knows the reason. */
+function useCancelReason(initial: CancelReason | null) {
+  const [reason, setReason] = useState(initial)
+  const [note, setNote] = useState('')
+  const trimmed = note.trim()
+  return {
+    choice: { reason, note, onReasonChange: setReason, onNoteChange: setNote },
+    why: reason ? { reason, ...(trimmed ? { note: trimmed } : {}) } : null,
+    reset: () => {
+      setReason(initial)
+      setNote('')
     },
   }
 }
@@ -77,8 +94,11 @@ export function useWorkshopOrderCancel(
   hasStagedParts = false,
   initiallyOpen = false,
   accepted?: AcceptedAppointment,
+  initialReason: CancelReason | null = null,
 ) {
   const { t } = useTranslation('workshop')
+  const reason = useCancelReason(initialReason)
+  const reopen = useReopenCancelled()
   const [open, setOpen] = useState(initiallyOpen)
   const { mutateAsync, isPending } = useCancelWorkshopOrder()
   // A double click arrives before the button re-renders as disabled.
@@ -93,6 +113,7 @@ export function useWorkshopOrderCancel(
     parts.resetReturnLocations()
     customerNotice.reset()
     keepAppointment.reset()
+    reason.reset()
     setOpen(true)
   }
 
@@ -107,14 +128,16 @@ export function useWorkshopOrderCancel(
       await keepAppointment.run()
       return
     }
-    if (submitting.current) return
+    if (submitting.current || !reason.why) return
     submitting.current = true
     try {
-      const payload = buildCancelPayload(orderId, parts.returnLocations, parts.stagedParts.length > 0, customerNotice.request)
+      const payload = buildCancelPayload(orderId, reason.why, parts.returnLocations, parts.stagedParts.length > 0, customerNotice.request)
       // Before the cancellation: afterwards the parts no longer belong to the job.
       await onOrder.send(onOrder.parts)
       await mutateAsync(payload)
-      toast.success(t(customerNotice.request ? 'statusMenu.toast.cancelledNotified' : 'statusMenu.toast.cancelled'))
+      toast.success(t(customerNotice.request ? 'statusMenu.toast.cancelledNotified' : 'statusMenu.toast.cancelled'), {
+        action: { label: t('cancelUndo.undoShort'), onClick: () => void reopen(orderId) },
+      })
       close()
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('statusMenu.toast.failed')))
@@ -132,6 +155,8 @@ export function useWorkshopOrderCancel(
     confirm,
     isCancelling: isPending,
     hasStagedParts,
+    reason: reason.choice,
+    losses: parts.previewQuery.data,
     keepAppointment: keepAppointment.choice,
     stagedParts: parts.stagedParts,
     bins: parts.bins,

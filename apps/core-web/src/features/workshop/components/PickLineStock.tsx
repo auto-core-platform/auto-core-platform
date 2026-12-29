@@ -5,6 +5,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { formatQuantityLocalized } from '@/lib/format/display'
 import { cn } from '@/lib/utils'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
 import {
@@ -17,13 +18,13 @@ import {
 
 /** "Bestellt 4 · PO-…" with a link to the purchase order, never prefilled (AUT-2762). */
 function PickLineOrdered({ entry }: { entry: WorkshopPickAvailabilityLine }) {
-  const { t } = useTranslation('workshop')
+  const { t, i18n } = useTranslation('workshop')
   const ordered = getOrderedQuantity(entry)
   if (ordered <= 0) return null
   const purchaseOrder = entry.purchaseOrder
   return (
     <div className='text-muted-foreground tabular-nums' data-testid='pick-line-ordered'>
-      {t('pick.drawer.ordered', { qty: ordered })}
+      {t('pick.drawer.ordered', { qty: formatQuantityLocalized(ordered, i18n.language) })}
       {purchaseOrder ? (
         <>
           {' · '}
@@ -47,8 +48,9 @@ type PickLineStockProps = {
 
 /** Source bin, reserved/available/ordered quantity and the reason a line cannot be picked in full. */
 export function PickLineStock({ entry, lineId, takeFromStock }: PickLineStockProps) {
-  const { t } = useTranslation('workshop')
+  const { t, i18n } = useTranslation('workshop')
   if (!entry) return null
+  const quantity = (value: string) => formatQuantityLocalized(value, i18n.language)
   const location = formatPickLocation(entry.location)
   const reason = getPickLineReason(entry)
   return (
@@ -57,7 +59,7 @@ export function PickLineStock({ entry, lineId, takeFromStock }: PickLineStockPro
         {location ?? t('pick.drawer.locationNone')}
       </div>
       <div className='text-muted-foreground tabular-nums'>
-        {t('pick.drawer.reserved')}: {entry.reserved} · {t('pick.drawer.available')}: {entry.available}
+        {t('pick.drawer.reserved')}: {quantity(entry.reserved)} · {t('pick.drawer.available')}: {quantity(entry.available)}
       </div>
       <PickLineOrdered entry={entry} />
       {canTakeFromStock(entry) ? (
@@ -77,7 +79,7 @@ export function PickLineStock({ entry, lineId, takeFromStock }: PickLineStockPro
         <div data-testid='pick-line-blocked'>
           <StatusBadge
             status='OUT_OF_STOCK'
-            label={`${t('pick.drawer.shortage', { qty: entry.shortage })} · ${t(`pick.drawer.reason.${reason}`)}`}
+            label={`${t('pick.drawer.shortage', { qty: quantity(entry.shortage) })} · ${t(`pick.drawer.reason.${reason}`)}`}
             className='whitespace-normal text-left'
           />
         </div>

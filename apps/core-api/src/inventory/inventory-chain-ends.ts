@@ -4,6 +4,9 @@ type LinkReader = {
   catalogItem: Pick<Prisma.TransactionClient['catalogItem'], 'findMany'>;
 };
 
+/** Longest supersession chain that is followed to its end. */
+export const MAX_SUPERSESSION_HOPS = 10;
+
 interface Walk {
   startId: string;
   nextId: string;

@@ -51,8 +51,12 @@ describe('projectCustomerDetail', () => {
     });
   });
 
-  it('keeps the intake snapshot out of every order row (AUT-3915)', () => {
-    const row = { id: 'order-1', intake_snapshot: { order: {} } };
+  it('keeps both order snapshots out of every order row (AUT-3915, AUT-4028)', () => {
+    const row = {
+      id: 'order-1',
+      intake_snapshot: { order: {} },
+      cancel_snapshot: { lines: [] },
+    };
 
     const result = projectCustomerDetail(
       { id: 'customer-1', workshop_orders: [row] } as never,
@@ -65,10 +69,7 @@ describe('projectCustomerDetail', () => {
     expect([
       ...(result.workshop_orders ?? []),
       ...(result.open_workshop_orders ?? []),
-    ]).toEqual([
-      expect.not.objectContaining({ intake_snapshot: expect.anything() }),
-      expect.not.objectContaining({ intake_snapshot: expect.anything() }),
-    ]);
+    ]).toEqual([{ id: 'order-1' }, { id: 'order-1' }]);
   });
 
   it('projects vehicle parties with day strings and the active flag', () => {

@@ -258,6 +258,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrdersController.reopenCancelledOrder': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrdersController.partyChangeStatus': op(
     'workshop.order.update',
     BACK_OFFICE_DEMO,
@@ -324,6 +330,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopOrderTasksController.getPickAvailability': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.getPartSuccessors': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
     'site',

@@ -497,6 +497,7 @@ describe('Gewährleistung follow-up (e2e, AUT-1769)', () => {
 
       await request(app.getHttpServer())
         .post(`/api/workshop/orders/${order.id}/cancel`)
+        .send({ reason: 'DUPLICATE' })
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
       expect((await rowOf(saleId, 'ACTIVE'))?.stand).toBe('OPEN');

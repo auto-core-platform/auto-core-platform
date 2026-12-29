@@ -164,6 +164,13 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
     });
   }
 
+  function cancel(orderId: string, body: object = { reason: 'DUPLICATE' }) {
+    return http()
+      .post(`/api/workshop/orders/${orderId}/cancel`)
+      .set('Authorization', staff)
+      .send(body);
+  }
+
   async function createEndpoint() {
     const res = await http()
       .post('/api/webhook-endpoints')
@@ -300,6 +307,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
 
       const res = await http()
         .post(`/api/workshop/orders/${orderId}/cancel`)
+        .send({ reason: 'DUPLICATE' })
         .set('Authorization', staff)
         .expect(200);
       expect(res.body.status).toBe('CANCELLED');
@@ -322,11 +330,13 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
       const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(51));
       await http()
         .post(`/api/workshop/orders/${orderId}/cancel`)
+        .send({ reason: 'DUPLICATE' })
         .set('Authorization', staff)
         .expect(200);
 
       const again = await http()
         .post(`/api/workshop/orders/${orderId}/cancel`)
+        .send({ reason: 'DUPLICATE' })
         .set('Authorization', staff)
         .expect(409);
       expect(again.body.code).toBe('WORKSHOP_ORDER_NOT_CANCELLABLE');
@@ -350,10 +360,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
         },
       });
 
-      const res = await http()
-        .post(`/api/workshop/orders/${orderId}/cancel`)
-        .set('Authorization', staff)
-        .expect(409);
+      const res = await cancel(orderId).expect(409);
       expect(res.body.code).toBe('WORKSHOP_ORDER_WORK_STARTED');
 
       expect(await eventsOf(orderId, CANCELLED)).toHaveLength(0);
@@ -406,6 +413,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
 
       await http()
         .post(`/api/workshop/orders/${orderId}/cancel`)
+        .send({ reason: 'DUPLICATE' })
         .set('Authorization', staff)
         .expect(200);
 
@@ -427,10 +435,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
         data: { stock_status: 'IN_PREP' },
       });
 
-      const res = await http()
-        .post(`/api/workshop/orders/${orderId}/cancel`)
-        .set('Authorization', staff)
-        .expect(409);
+      const res = await cancel(orderId).expect(409);
       expect(res.body.code).toBe('WORKSHOP_ORDER_NOT_CANCELLABLE');
 
       expect(await eventsOf(orderId, CANCELLED)).toHaveLength(0);
@@ -452,6 +457,7 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
 
       const res = await http()
         .post(`/api/workshop/orders/${orderId}/cancel?dry_run=true`)
+        .send({ reason: 'DUPLICATE' })
         .set('Authorization', staff)
         .expect(200);
       expect(res.body.dry_run).toBe(true);
@@ -465,6 +471,68 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
         where: { id: orderId },
       });
       expect(order.status).toBe('SCHEDULED');
+    });
+  });
+
+  describe('AUT-4028: cancel with a reason and take it back', () => {
+    const reopen = (orderId: string) =>
+      http()
+        .post(`/api/workshop/orders/${orderId}/reopen-cancelled`)
+        .set('Authorization', staff);
+    const orderRow = (orderId: string) =>
+      tenantPrisma.workshopOrder.findFirstOrThrow({ where: { id: orderId } });
+
+    it('WHEN no reason is sent THEN the order is not cancelled', async () => {
+      const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(60));
+
+      await cancel(orderId, {}).expect(400);
+
+      expect((await orderRow(orderId)).status).toBe('SCHEDULED');
+    });
+
+    it('WHEN a cancellation is taken back THEN the appointment returns and it can be cancelled again', async () => {
+      const orderId = await scheduleOrder((await newVehicle()).id, dayAgo(61));
+
+      await cancel(orderId, { reason: 'NO_SHOW' }).expect(200);
+      const cancelled = await http()
+        .get(`/api/workshop/orders/${orderId}`)
+        .set('Authorization', staff)
+        .expect(200);
+      expect(cancelled.body).toMatchObject({
+        status: 'CANCELLED',
+        cancel_reason: 'NO_SHOW',
+        cancelReopenOffered: true,
+      });
+      expect(cancelled.body.cancelled_at).toEqual(expect.any(String));
+      expect(cancelled.body).not.toHaveProperty('cancel_snapshot');
+
+      const res = await reopen(orderId).expect(200);
+      expect(res.body.conflicts).toMatchObject({ bayName: null, parts: [] });
+      expect(await orderRow(orderId)).toMatchObject({
+        status: 'SCHEDULED',
+        bay_id: bayId,
+        cancelled_at: null,
+        cancel_reason: null,
+      });
+      await reopen(orderId).expect(409);
+
+      await cancel(orderId, { reason: 'DUPLICATE' }).expect(200);
+      expect(await eventsOf(orderId, CANCELLED)).toHaveLength(2);
+    });
+
+    it('WHEN the bay was taken meanwhile THEN the order returns without bay and names it', async () => {
+      const day = dayAgo(62);
+      const orderId = await scheduleOrder((await newVehicle()).id, day);
+      await cancel(orderId, { reason: 'CUSTOMER_CANCELLED' }).expect(200);
+      await scheduleOrder((await newVehicle()).id, day);
+
+      const res = await reopen(orderId).expect(200);
+
+      expect(res.body.conflicts.bayName).toBe('Change bay A');
+      expect(await orderRow(orderId)).toMatchObject({
+        status: 'SCHEDULED',
+        bay_id: null,
+      });
     });
   });
 

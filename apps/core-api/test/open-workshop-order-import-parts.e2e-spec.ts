@@ -57,7 +57,8 @@ describe('Parts issued before the cutover, used in ACP (AUT-631, e2e)', () => {
       tote,
       cancelOrder: async () =>
         expect(
-          (await api('post', `${order.id}/cancel`, {})).status,
+          (await api('post', `${order.id}/cancel`, { reason: 'DUPLICATE' }))
+            .status,
         ).toBeLessThan(300),
       undo: (returnLocationId?: string) =>
         api('post', `${linePath}/undo-issue`, { returnLocationId }),

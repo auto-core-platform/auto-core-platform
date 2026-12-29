@@ -25,6 +25,9 @@ const report = {
   uploadedBy: 'Sabine Berater',
   deletedAt: null,
   deletedBy: null,
+  workshopOrderId: 'wo-1' as string | null,
+  workshopOrderNumber: 'WO-1' as string | null,
+  previousHolder: false,
 }
 const removed = { ...report, id: 'doc-2', fileName: 'alt.pdf', deletedAt: '2026-01-06T10:00:00.000Z', deletedBy: 'Max Chef' }
 const intakePhoto = { id: 'media-1', source: 'CHECK_IN', taskTitle: null, mimeType: 'image/jpeg', uploadedAt: '2026-01-05T08:00:00.000Z', uploadedBy: 'Tom Mechanik' }
@@ -100,6 +103,20 @@ describe('OrderDocumentsCard (AUT-4038)', () => {
     const photos = screen.getAllByTestId('order-photo')
     expect(photos.map((photo) => photo.textContent)).toEqual([expect.stringContaining('Foto · Annahme'), expect.stringContaining('Foto · Stoßfänger')])
     expect(within(photos[0]).queryByRole('button', { name: 'Löschen' })).toBeNull()
+  })
+
+  it('reads the files of the vehicle and marks a previous holder, without changing them', async () => {
+    listed = { documents: [{ ...report, workshopOrderId: null, workshopOrderNumber: null, previousHolder: true }], photos: [] }
+    renderCard()
+    const row = await screen.findByTestId('order-document')
+    expect(row.textContent).toContain('Fahrzeugakte')
+    expect(row.textContent).toContain('Vorbesitzer')
+    expect(within(row).getByRole('button', { name: 'Herunterladen' })).toBeTruthy()
+    expect(within(row).queryByRole('button', { name: 'Löschen' })).toBeNull()
+    expect(within(row).queryByRole('combobox')).toBeNull()
+    const palette = renderHook(() => useCurrentRecordActions({ entity: 'workshop_order', id: 'wo-1' }))
+    await waitFor(() => expect(palette.result.current.find((action) => action.id === 'orderDocument.open')?.children).toHaveLength(1))
+    expect(palette.result.current.map((action) => action.id)).not.toContain('orderDocument.delete')
   })
 
   it('uploads several chosen or dropped files one by one', async () => {

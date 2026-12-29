@@ -13,7 +13,7 @@ import {
   type LaborResolveContext,
   type LaborTimeCandidate,
 } from './labor-resolution'
-import { activeOptionIndex, lineOptions, partMeant, wasReplaced, type LineOption } from './line-suggestion-options'
+import { activeOptionIndex, lineOptions, partMeant, pickedPart, wasReplaced, type LineOption } from './line-suggestion-options'
 import { useLineEntries, type EntryRow, type PartScan } from './line-entries-context'
 import type { LineSearchState } from './LineSuggestions'
 import { standardFeeDraft, useStandardFeeSuggestions } from './standard-fee-lines'
@@ -191,7 +191,7 @@ export function useTaskLineEntry({ taskId, workshopOrderId, laborContext, taskCo
 
   function pick(option: LineOption) {
     if (option.kind === 'labor') stageLabor(option.operation)
-    else if (option.kind === 'part') stagePart(option.part)
+    else if (option.kind === 'part') stagePart(pickedPart(option.part, search.options))
     else if (option.kind === 'fee') stageFee(option.fee)
     else stageFreeText(option.type, typed)
   }

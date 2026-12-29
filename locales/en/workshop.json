@@ -1261,7 +1261,7 @@
       "shortage": "Shortage {{qty}}",
       "scanLabel": "Scan",
       "scanPlaceholder": "Scan part number",
-      "scanCounted": "{{itemNo}}: {{count}} of {{open}}",
+      "scanCounted": "{{itemNo}}: {{counted}} of {{open}}",
       "scanComplete": "{{itemNo}}: already complete",
       "scanUnknown": "{{code}}: not needed, nothing booked",
       "pickAll": "Pick All",
@@ -1366,6 +1366,7 @@
         "waiting": "Waiting (parts/customer)",
         "pickup": "Ready for pickup",
         "ready": "Done – not invoiced",
+        "cancelled": "Cancelled",
         "all": "All"
       },
       "noAppointment": "No appointment",
@@ -3384,7 +3385,17 @@
       "running": "running"
     }
   },
+  "partSuccessor": {
+    "supersededBy": "Superseded by {{sku}} · Stock {{qty}}",
+    "bin": "Bin {{bin}}",
+    "replace": "Replace with successor",
+    "replaceAria": "{{name}}: replace with successor",
+    "replaced": "Successor {{sku}} applied",
+    "failed": "Replacing failed",
+    "paletteHeading": "Successor"
+  },
   "taskLineEditor": {
+    "supersededBy": "Superseded by {{sku}} · Stock {{qty}}",
     "bearer": {
       "label": "Cost bearer",
       "aria": "Cost bearer {{name}}",
@@ -5828,6 +5839,36 @@
       "NO_REGISTER": "No register available"
     }
   },
+  "cancelUndo": {
+    "action": "Undo cancellation",
+    "undoShort": "Undo",
+    "reason": "Reason",
+    "reasonMissing": "Choose a reason.",
+    "note": "Note (optional)",
+    "reasons": {
+      "CUSTOMER_CANCELLED": "Customer cancelled",
+      "NO_SHOW": "No-show",
+      "DUPLICATE": "Duplicate",
+      "OTHER": "Other"
+    },
+    "losses": "Will be dropped:",
+    "appointment": "Appointment {{when}}",
+    "estimate": {
+      "SENT": "Estimate v{{version}} (sent)",
+      "APPROVED": "Estimate v{{version}} (approved)"
+    },
+    "reservedPart": "Reserved: {{quantity}} {{part}}",
+    "cancelledBy": "Cancelled on {{date}} by {{name}}",
+    "cancelledOn": "Cancelled on {{date}}",
+    "done": "Cancellation undone",
+    "doneWithConflicts": "Cancellation undone – please check",
+    "failed": "Undo failed",
+    "bayTaken": "Bay {{bay}} taken: plan again",
+    "appointmentPast": "Appointment is in the past",
+    "partMissing": "Not reserved: {{quantity}} {{part}}",
+    "estimateWithdrawn": "Send the estimate again",
+    "customerNotified": "Customer got the cancellation"
+  },
   "orderDocuments": {
     "title": "Documents",
     "internal": "Internal",
@@ -5860,7 +5901,10 @@
       "INSURANCE": "Insurance",
       "PHOTO": "Photo",
       "OTHER": "Other"
-    }
+    },
+    "previousHolder": "Previous holder",
+    "fromVehicle": "Vehicle file",
+    "order": "Order {{number}}"
   },
   "orderPartyChange": {
     "changeCustomer": "Change customer",

@@ -25,6 +25,8 @@ vi.mock('react-i18next', () => ({
   }),
 }))
 
+const chosen = { reason: 'DUPLICATE' as const, note: '', onReasonChange: vi.fn(), onNoteChange: vi.fn() }
+
 describe('CancelOrderDialog customer notice (AUT-3784)', () => {
   const notice = (checked: boolean) => ({
     email: 'kunde@example.com',
@@ -34,7 +36,7 @@ describe('CancelOrderDialog customer notice (AUT-3784)', () => {
     onMessageChange: vi.fn(),
   })
   const renderDialog = (props: Partial<Parameters<typeof CancelOrderDialog>[0]>) =>
-    render(<CancelOrderDialog open isCancelling={false} onClose={vi.fn()} onConfirm={vi.fn()} {...props} />)
+    render(<CancelOrderDialog reason={chosen} open isCancelling={false} onClose={vi.fn()} onConfirm={vi.fn()} {...props} />)
 
   it('names the address and offers a message while ticked', () => {
     const value = notice(true)
@@ -51,7 +53,7 @@ describe('CancelOrderDialog customer notice (AUT-3784)', () => {
     renderDialog({ customerNotice: notice(false) })
 
     expect(screen.getByRole('checkbox')).not.toBeChecked()
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'statusMenu.dialog.message' })).not.toBeInTheDocument()
   })
 
   it('offers nothing without a notice', () => {
@@ -76,6 +78,7 @@ describe('CancelOrderDialog (AUT-3124)', () => {
     const onConfirm = vi.fn()
     render(
       <CancelOrderDialog
+        reason={chosen}
         open
         isCancelling={false}
         hasStagedParts
@@ -115,6 +118,7 @@ describe('CancelOrderDialog (AUT-3124)', () => {
   it('disables confirm with DisabledReason when a staged part has no selected bin', () => {
     render(
       <CancelOrderDialog
+        reason={chosen}
         open
         isCancelling={false}
         hasStagedParts
@@ -163,7 +167,7 @@ describe('CancelOrderDialog parts on order (AUT-4593)', () => {
 
   it('lists the part with its supplier and takes the wish', () => {
     const onWishChange = vi.fn()
-    render(<CancelOrderDialog open isCancelling={false} onClose={vi.fn()} onConfirm={vi.fn()} onOrder={{ parts: [part], wish: 'CANCEL', onWishChange }} />)
+    render(<CancelOrderDialog reason={chosen} open isCancelling={false} onClose={vi.fn()} onConfirm={vi.fn()} onOrder={{ parts: [part], wish: 'CANCEL', onWishChange }} />)
 
     expect(screen.getByTestId('on-order-parts')).toHaveTextContent('Stahlgruber')
     fireEvent.click(screen.getByRole('radio', { name: 'partCancellation.wish.ANY' }))
@@ -174,7 +178,7 @@ describe('CancelOrderDialog parts on order (AUT-4593)', () => {
 describe('CancelOrderDialog for an accepted appointment (AUT-3915)', () => {
   const renderDialog = (checked: boolean, onChange = vi.fn()) =>
     render(
-      <CancelOrderDialog open isCancelling={false} isLoadingPreview keepAppointment={{ checked, onChange }} onClose={vi.fn()} onConfirm={vi.fn()} />,
+      <CancelOrderDialog reason={chosen} open isCancelling={false} isLoadingPreview keepAppointment={{ checked, onChange }} onClose={vi.fn()} onConfirm={vi.fn()} />,
     )
 
   it('asks whether the appointment stays; staying needs no preview and takes the intake back', () => {
@@ -191,5 +195,50 @@ describe('CancelOrderDialog for an accepted appointment (AUT-3915)', () => {
     renderDialog(false)
 
     expect(screen.getByRole('button', { name: 'statusMenu.dialog.confirm' })).toBeDisabled()
+  })
+})
+
+describe('CancelOrderDialog reason and losses (AUT-4028)', () => {
+  const renderDialog = (props: Partial<Parameters<typeof CancelOrderDialog>[0]> = {}) =>
+    render(<CancelOrderDialog reason={chosen} open isCancelling={false} onClose={vi.fn()} onConfirm={vi.fn()} {...props} />)
+
+  it('requires a reason and says so under the button', () => {
+    renderDialog({ reason: { ...chosen, reason: null } })
+
+    expect(screen.getByRole('button', { name: 'statusMenu.dialog.confirm' })).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent('cancelUndo.reasonMissing')
+  })
+
+  it('takes a reason with one click and an optional note', () => {
+    const value = { reason: null, note: '', onReasonChange: vi.fn(), onNoteChange: vi.fn() }
+    renderDialog({ reason: value })
+
+    expect(screen.getAllByRole('radio')).toHaveLength(4)
+    fireEvent.click(screen.getByRole('radio', { name: 'cancelUndo.reasons.NO_SHOW' }))
+    expect(value.onReasonChange).toHaveBeenCalledWith('NO_SHOW')
+    fireEvent.change(screen.getByRole('textbox', { name: 'cancelUndo.note' }), { target: { value: 'Anruf' } })
+    expect(value.onNoteChange).toHaveBeenCalledWith('Anruf')
+  })
+
+  it('names appointment, estimate and reserved parts that go away', () => {
+    renderDialog({
+      losses: {
+        stagedParts: [],
+        appointment: { startAt: '2030-01-08T08:00:00Z', bayName: 'Lift 2' },
+        estimates: [{ versionNumber: 2, status: 'SENT' }],
+        reservedParts: [{ lineItemId: 'line-1', description: 'Bremsbelagsatz', quantity: 2, unit: 'pcs' }],
+      },
+    })
+
+    const losses = screen.getByTestId('cancel-order-losses')
+    expect(losses).toHaveTextContent('Lift 2')
+    expect(losses).toHaveTextContent('cancelUndo.estimate.SENT')
+    expect(losses).toHaveTextContent('cancelUndo.reservedPart')
+  })
+
+  it('lists nothing when the order holds nothing', () => {
+    renderDialog({ losses: { stagedParts: [], appointment: null, estimates: [], reservedParts: [] } })
+
+    expect(screen.queryByTestId('cancel-order-losses')).not.toBeInTheDocument()
   })
 })
