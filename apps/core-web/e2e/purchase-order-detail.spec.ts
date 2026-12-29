@@ -17,7 +17,7 @@ import {
 } from "./utils/mock-factories";
 import { mockDeliveryTargets } from "./utils/mock-delivery-targets";
 import { heightOf } from "./utils/height-of";
-import { chooseOrderStep, openOrderMenu, orderMainButton, orderMenuButton } from "./utils/purchase-order-steps";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 test.beforeEach(async ({ page }) => mockDeliveryTargets(page));
 
@@ -149,7 +149,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
 
     await corePage.navigate(`/purchase-orders/${PO_ID}`);
 
-    await chooseOrderStep(page, "status", DE_FINANCE.actions.markAsSent);
+    await new RecordPagePOM(page).run("purchaseOrder.markAsSent");
     await expect(page.getByText(DE_STATUS.SENT, { exact: true })).toBeVisible();
   });
 
@@ -195,16 +195,10 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       await page.goto(`/purchase-orders/${PO_ID}`);
       await expect(page.getByRole("heading", { name: "PO-2026-0005", exact: true })).toBeVisible();
 
-      const reason = DE_FINANCE.purchaseOrders.detail.noItemsReason;
-      await expect(orderMainButton(page)).toHaveText(DE_FINANCE.actions.send);
-      await expect(orderMainButton(page)).toBeDisabled();
-      await expect(orderMainButton(page)).toHaveAccessibleDescription(reason);
-      for (const [menu, name] of [["status", DE_FINANCE.actions.markAsSent], ["more", DE_FINANCE.actions.receiveGoods]] as const) {
-        const entry = (await openOrderMenu(page, menu)).getByRole("menuitem", { name });
-        await expect(entry).toBeDisabled();
-        await expect(entry).toContainText(reason);
-        await page.keyboard.press("Escape");
-        await expect(page.getByRole("menu")).toHaveCount(0);
+      const recordPage = new RecordPagePOM(page);
+      await expect(recordPage.mainAction).toHaveText(DE_FINANCE.actions.send);
+      for (const id of ["purchaseOrder.send", "purchaseOrder.markAsSent", "purchaseOrder.receive"]) {
+        await recordPage.expectBlocked(id, DE_FINANCE.purchaseOrders.detail.noItemsReason);
       }
       await expect(page.getByTestId("po-no-items-hint")).toBeVisible();
       expect(problems, "no console, page or API errors while the empty order loads").toEqual([]);
@@ -217,9 +211,14 @@ test.describe("Blueprint: Purchase Order Detail", () => {
 
     // AUT-659 scenario 5: the purchase order header (PageHeader migration) keeps the phone layout.
     await test.step("header actions fit 375px with 44px targets", async () => {
-      for (const target of [orderMainButton(page), orderMenuButton(page, "status"), orderMenuButton(page, "more")]) {
-        await expect.poll(heightOf(target)).toBeGreaterThanOrEqual(44);
-        await expect(target).toBeInViewport({ ratio: 1 });
+      const recordPage = new RecordPagePOM(page);
+      for (const id of ["purchaseOrder.send", "purchaseOrder.markAsSent", "purchaseOrder.receive"]) {
+        // The button on the page first, then the step itself, which can be an entry in its menu.
+        for (const find of [() => recordPage.opener(id), () => recordPage.step(id)]) {
+          const target = await find();
+          await expect.poll(heightOf(target), id).toBeGreaterThanOrEqual(44);
+          await expect(target, id).toBeInViewport({ ratio: 1 });
+        }
       }
       await expectNoPageScroll(page);
     });
@@ -331,7 +330,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await corePage.navigate(`/purchase-orders/${PO_ID}`);
     await expect(page.getByRole("heading", { name: "PO-2026-0003", exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+    await new RecordPagePOM(page).run("purchaseOrder.receive");
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).fill("6");
@@ -344,7 +343,9 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await expect(row.locator("td").nth(3)).toHaveText("10");
     await expect(row.locator("td").nth(4)).toHaveText("0");
     // AUT-1564: the header count refreshes without reloading; the toast offers the bill.
-    await expect(page.getByRole("button", { name: /Eingangsrechnung anlegen \(1 Position\)/ })).toBeEnabled();
+    const createBill = await new RecordPagePOM(page).step("purchaseOrder.createBill");
+    await expect(createBill).toBeEnabled();
+    await expect(createBill).toHaveText(/Eingangsrechnung anlegen \(1 Position\)/);
     await expect(page.getByRole("button", { name: DE_FINANCE.purchaseOrders.detail.toast.createBill })).toBeVisible();
     expect(flowErrors.consoleErrors).toEqual([]);
     expect(flowErrors.failedResponses).toEqual([]);
@@ -430,12 +431,12 @@ test.describe("Blueprint: Purchase Order Detail", () => {
 
       await page.goto(`/purchase-orders/${PO_ID}`);
       const receiptsTitle = DE_FINANCE.purchaseOrders.detail.receipts.title;
-      await expect(orderMainButton(page)).toBeEnabled();
+      await expect(await new RecordPagePOM(page).step("purchaseOrder.receive")).toBeEnabled();
       // Nothing received yet: the side panel has no card for it.
       await expect(page.getByTestId("purchase-order-receipts-card")).toHaveCount(0);
 
       const bookReceipt = async (fields: { deliveryNote: string; date: string; note: string; quantity: string }) => {
-        await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+        await new RecordPagePOM(page).run("purchaseOrder.receive");
         const dialog = page.getByRole("dialog");
         await dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).fill(fields.quantity);
         await dialog.getByLabel(DE_FINANCE.purchaseOrders.detail.receiveDialog.deliveryNoteNumber).fill(fields.deliveryNote);
@@ -496,7 +497,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
 
     await page.goto(`/purchase-orders/${PO_ID}`);
     await expect(page.getByRole("alert").filter({ hasText: DE_FINANCE.purchaseOrders.detail.receipts.loadError })).toBeVisible();
-    await expect(page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods })).toBeVisible();
+    await new RecordPagePOM(page).expectOffered("purchaseOrder.receive");
     await testInfo.attach("receipts-list-error-de-1280", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   });
 
@@ -578,7 +579,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       );
 
       await page.goto(`/purchase-orders/${PO_ID}`);
-      await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+      await new RecordPagePOM(page).run("purchaseOrder.receive");
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).fill("10");
       const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
@@ -713,6 +714,20 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       body: await page.screenshot(),
       contentType: "image/png",
     });
+  });
+
+  test("AUT-4766: WHEN the order does not load THEN expectNotOffered fails instead of passing on an empty page", async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), (route) =>
+      route.fulfill({ status: 500, json: {} }),
+    );
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => route.fulfill({ json: [] }));
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`/purchase-orders/${PO_ID}`);
+    await expect(page.getByRole("button", { name: deCommon.recordPage.retry })).toBeVisible({ timeout: 15_000 });
+
+    await expect(new RecordPagePOM(page).expectNotOffered("purchaseOrder.receive")).rejects.toThrow("the record page is loaded");
+    await testInfo.attach("po-detail-load-error-de-375", { body: await page.screenshot(), contentType: "image/png" });
   });
 
   // AUT-707: TECH cannot run purchasing actions, and the mechanic shell still opens Cmd+K on these URLs.
@@ -1069,7 +1084,7 @@ test.describe('Purchase order on one page', () => {
 
       await expect(page.getByRole('heading', { name: 'PO-2026-0815', exact: true })).toBeVisible();
       await expect(page.locator('html')).toHaveClass(dark ? /dark/ : /^(?!.*dark)/);
-      await expect(orderMainButton(page)).toHaveText(DE_FINANCE.actions.receiveGoods);
+      await expect(new RecordPagePOM(page).mainAction).toHaveText(DE_FINANCE.actions.receiveGoods);
       await expect(page.getByTestId('po-vendor-link')).toHaveAttribute('href', `/vendors/${vendor.id}`);
       await expect(page.getByTestId('po-total-net')).toContainText('221,00');
       await expect(page.getByTestId('po-open-value')).toContainText('75,00');

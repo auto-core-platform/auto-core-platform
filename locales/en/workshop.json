@@ -1261,7 +1261,7 @@
       "shortage": "Shortage {{qty}}",
       "scanLabel": "Scan",
       "scanPlaceholder": "Scan part number",
-      "scanCounted": "{{itemNo}}: {{count}} of {{open}}",
+      "scanCounted": "{{itemNo}}: {{counted}} of {{open}}",
       "scanComplete": "{{itemNo}}: already complete",
       "scanUnknown": "{{code}}: not needed, nothing booked",
       "pickAll": "Pick All",
@@ -3419,7 +3419,7 @@
       "FEE": "Add “{{text}}” as fee"
     },
     "freeText": "Free text, not in stock",
-    "stock": "Stock: {{qty}}",
+    "stockFree": "{{free}} of {{total}} free",
     "searching": "Searching...",
     "qtyPlaceholder": "Qty",
     "hoursPlaceholder": "Hours",
@@ -3515,6 +3515,9 @@
     "hoursUnit": "h",
     "partInStock": "In stock",
     "partMissing": "Not in stock",
+    "partReserved": "Reserved",
+    "partPartial": "Partial · {{qty}} short",
+    "partShort": "{{qty}} short",
     "partOrdered": "Ordered",
     "enterPriceAria": "No price, enter price: {{name}}",
     "colTotal": "Total",
@@ -3650,6 +3653,16 @@
     "difference": "Difference"
   },
   "partSupply": {
+    "pendingTransfer": {
+      "REQUESTED": "Transfer requested from {{site}}",
+      "APPROVED": "Transfer approved from {{site}}"
+    },
+    "order": "Order",
+    "transfer": "Transfer",
+    "siteFree": "{{site}} {{qty}} free",
+    "orderAria": "Order missing part {{name}}",
+    "transferAria": "Transfer {{name}} from {{site}}",
+    "otherSitesFailed": "Other sites not loaded.",
     "orderedFrom": "Ordered from {{vendor}}",
     "arrives": "due {{date}}",
     "noDate": "no date",
@@ -5890,7 +5903,10 @@
       "INSURANCE": "Insurance",
       "PHOTO": "Photo",
       "OTHER": "Other"
-    }
+    },
+    "previousHolder": "Previous holder",
+    "fromVehicle": "Vehicle file",
+    "order": "Order {{number}}"
   },
   "orderPartyChange": {
     "changeCustomer": "Change customer",

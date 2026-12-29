@@ -3,7 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockPurchaseOrder, createMockVendor } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
-import { expectNoOrderSteps, orderMenuButton } from './utils/purchase-order-steps'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 
 /**
  * AUT-1554: purchase orders follow purchase.order.read. ACCOUNTING holds none, so list and detail close to the
@@ -54,9 +54,9 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     test('ACCOUNTING detail by link shows no-access and no action', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
       const result = await openAs(page, 'ACCOUNTING', '/purchase-orders/po-1')
       await expect(page.getByRole('status')).toBeVisible()
-      // The page itself does not open: no bar with a main button, no menu that could hide a step.
-      await expect(page.getByTestId('document-totals')).toHaveCount(0)
-      for (const menu of ['status', 'more'] as const) await expect(orderMenuButton(page, menu)).toHaveCount(0)
+      // No record page here, so no menu that could hide a step; any step of an order anywhere would be one too many.
+      await expect(new RecordPagePOM(page).header).toHaveCount(0)
+      await expect(page.locator('[data-action-id^="purchaseOrder."]')).toHaveCount(0)
       expect(result.purchaseOrderRequests).toBe(0)
       expect(result.consoleErrors).toEqual([])
       await testInfo.attach(`purchase-orders-accounting-detail-no-access-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -89,9 +89,10 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
         const result = await openAs(page, 'DEMO', '/purchase-orders/po-demo-1')
         await expect(page.getByRole('heading', { name: 'PO-2026-0101', exact: true })).toBeVisible()
         await expect(page.getByText('OF-1043').first()).toBeVisible()
-        // Looking at the paper is all that is left: no main button and no menu that could hide a step.
-        await expect(page.getByRole('button', { name: 'PDF ansehen' })).toBeVisible()
-        await expectNoOrderSteps(page)
+        const recordPage = new RecordPagePOM(page)
+        await expect(recordPage.header).toContainText('PO-2026-0101')
+        // Looking at the paper is all that is left.
+        await recordPage.expectOnlyOffered(['purchaseOrder.viewPdf'])
         await expect(page.getByRole('button', { name: 'Bestellung ändern' })).toHaveCount(0)
         await expect(page.getByTestId('po-edit-order')).toHaveCount(0)
         await expect(page.getByPlaceholder('Teilenummer oder Bezeichnung suchen…')).toHaveCount(0)

@@ -87,6 +87,9 @@ const actions = useRecordActions('invoice', { record, context, name: invoice.inv
 4. Call `usePageBreadcrumbs` next to the query of the page, so that the path also stands while the record loads.
 5. Delete the line of the page in `record-page.guard.test.ts`.
 6. Search `apps/core-web/e2e` for the old test ids, button names and reason texts. A step that moved into a menu needs its menu opened first; a check that something is absent must name the new place, or it passes without checking.
+7. In the browser tests of the page, run and check the steps only through `apps/core-web/e2e/pom/RecordPagePOM.ts`
+   (`run`, `expectOffered`, `expectNotOffered`, `expectOnlyOffered`, `expectBlocked`, all by `data-action-id`), never by
+   button name or test id; then a step can move without a change in a spec. Every menu entry carries `data-action-id`.
 
 Slots for special cases: `mainAction` (own main button, e.g. a split button), `factsBar` (facts edited in place), `noticeDetails` (the notices in full), `unsaved` (Ctrl+Enter saves first).
 

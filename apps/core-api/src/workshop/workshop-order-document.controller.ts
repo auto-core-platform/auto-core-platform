@@ -12,13 +12,8 @@ import {
   StreamableFile,
   UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import {
-  ApiBody,
-  ApiConsumes,
-  ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
@@ -27,17 +22,17 @@ import {
 } from '@nestjs/swagger';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
-import {
-  VEHICLE_DOCUMENT_MAX_BYTES,
-  type VehicleDocumentUpload,
-} from '../vehicle-document/vehicle-document-file.js';
+import type { VehicleDocumentUpload } from '../vehicle-document/vehicle-document-file.js';
 import {
   SetVehicleDocumentCategoryDto,
   UploadVehicleDocumentDto,
   VehicleDocumentDto,
   WorkshopOrderDocumentsDto,
 } from '../vehicle-document/vehicle-document.dto.js';
-import { VehicleDocumentUploadInterceptor } from '../vehicle-document/vehicle-document-upload.interceptor.js';
+import {
+  documentStream,
+  UploadDocumentEndpoint,
+} from '../vehicle-document/vehicle-document.http.js';
 import { WorkshopOrderDocumentService } from './workshop-order-document.service.js';
 
 /** AUT-4038: the files of a workshop order. They are internal and never go onto customer documents. */
@@ -56,30 +51,7 @@ export class WorkshopOrderDocumentController {
     return this.documents.list(id);
   }
 
-  @Post('documents')
-  @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(
-    VehicleDocumentUploadInterceptor,
-    FileInterceptor('file', {
-      limits: { fileSize: VEHICLE_DOCUMENT_MAX_BYTES },
-    }),
-  )
-  @ApiOperation({ operationId: 'WorkshopController_uploadDocument' })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['file'],
-      properties: {
-        file: { type: 'string', format: 'binary' },
-        category: {
-          type: 'string',
-          enum: ['REPORT', 'INSURANCE', 'PHOTO', 'OTHER'],
-        },
-      },
-    },
-  })
-  @ApiCreatedResponse({ type: VehicleDocumentDto })
+  @UploadDocumentEndpoint('WorkshopController_uploadDocument')
   upload(
     @Param('id', ResourceIdPipe) id: string,
     @Body() dto: UploadVehicleDocumentDto,
@@ -131,11 +103,7 @@ export class WorkshopOrderDocumentController {
     @Param('id', ResourceIdPipe) id: string,
     @Param('documentId', ResourceIdPipe) documentId: string,
   ): Promise<StreamableFile> {
-    const file = await this.documents.content(id, documentId);
-    return new StreamableFile(file.bytes, {
-      type: file.mimeType,
-      disposition: `inline; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
-    });
+    return documentStream(await this.documents.content(id, documentId));
   }
 
   @Get('photos/:mediaId/content')

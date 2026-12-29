@@ -1,8 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import {
-  WorkshopMediaPurpose,
-  type VehicleDocumentCategory,
-} from '@prisma/client';
+import type { VehicleDocumentCategory } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -11,22 +8,17 @@ import type { VehicleDocumentUpload } from '../vehicle-document/vehicle-document
 import type {
   VehicleDocumentDto,
   WorkshopOrderDocumentsDto,
-  WorkshopOrderPhotoDto,
 } from '../vehicle-document/vehicle-document.dto.js';
 import {
   VehicleDocumentService,
-  type VehicleDocumentScope,
+  type VehicleDocumentOrderScope,
 } from '../vehicle-document/vehicle-document.service.js';
 import { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.storage.js';
+import {
+  listWorkshopPhotos,
+  readWorkshopPhoto,
+} from '../vehicle-document/workshop-photos.js';
 import { resolveActorUserId } from './workshop-estimate-scope.js';
-
-/** Pictures of intake and tasks; the customer's signature is not one. */
-const PHOTO_WHERE = {
-  purpose: {
-    in: [WorkshopMediaPurpose.GENERAL, WorkshopMediaPurpose.CHECK_IN],
-  },
-  mime_type: { startsWith: 'image/' },
-};
 
 /** AUT-4038: the files of one workshop order, scoped to the active site. */
 @Injectable()
@@ -47,7 +39,10 @@ export class WorkshopOrderDocumentService {
     const scope = await this.scope(orderId);
     const [documents, photos] = await Promise.all([
       this.documents.list(scope),
-      this.photos(scope),
+      listWorkshopPhotos(this.prisma, {
+        tenant_id: scope.tenantId,
+        workshop_order_id: scope.workshopOrderId,
+      }),
     ]);
     return { documents, photos };
   }
@@ -90,59 +85,14 @@ export class WorkshopOrderDocumentService {
 
   async photoContent(orderId: string, mediaId: string) {
     const scope = await this.scope(orderId);
-    const media = await this.prisma.workshopMedia.findFirst({
-      where: {
-        ...PHOTO_WHERE,
-        id: mediaId,
-        tenant_id: scope.tenantId,
-        workshop_order_id: scope.workshopOrderId,
-      },
-      select: { storage_bucket: true, storage_key: true, mime_type: true },
+    return readWorkshopPhoto(this.prisma, this.storage, {
+      id: mediaId,
+      tenant_id: scope.tenantId,
+      workshop_order_id: scope.workshopOrderId,
     });
-    if (!media) {
-      throw new NotFoundException({
-        code: 'VEHICLE_DOCUMENT_NOT_FOUND',
-        message: 'File not found. Reload the page.',
-      });
-    }
-    const bytes = await this.storage.read({
-      bucket: media.storage_bucket,
-      key: media.storage_key,
-    });
-    return { bytes, mimeType: media.mime_type };
   }
 
-  private async photos(
-    scope: VehicleDocumentScope,
-  ): Promise<WorkshopOrderPhotoDto[]> {
-    const rows = await this.prisma.workshopMedia.findMany({
-      where: {
-        ...PHOTO_WHERE,
-        tenant_id: scope.tenantId,
-        workshop_order_id: scope.workshopOrderId,
-      },
-      select: {
-        id: true,
-        purpose: true,
-        mime_type: true,
-        createdAt: true,
-        workshop_task: { select: { title: true } },
-        uploaded_by_employee: { select: { name: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-    return rows.map((row) => ({
-      id: row.id,
-      source:
-        row.purpose === WorkshopMediaPurpose.CHECK_IN ? 'CHECK_IN' : 'TASK',
-      taskTitle: row.workshop_task?.title ?? null,
-      mimeType: row.mime_type,
-      uploadedAt: row.createdAt,
-      uploadedBy: row.uploaded_by_employee.name,
-    }));
-  }
-
-  private async scope(orderId: string): Promise<VehicleDocumentScope> {
+  private async scope(orderId: string): Promise<VehicleDocumentOrderScope> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     await assertSiteReadAccess(
@@ -159,7 +109,7 @@ export class WorkshopOrderDocumentService {
     return { tenantId, vehicleId: order.vehicle_id, workshopOrderId: order.id };
   }
 
-  private actor(scope: VehicleDocumentScope): Promise<string> {
+  private actor(scope: VehicleDocumentOrderScope): Promise<string> {
     return resolveActorUserId({
       prisma: this.prisma,
       tenantContext: this.tenantContext,

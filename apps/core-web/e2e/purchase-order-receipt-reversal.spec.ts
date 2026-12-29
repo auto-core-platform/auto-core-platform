@@ -3,7 +3,7 @@ import deErrors from "../../../locales/de/errors.json" with { type: "json" };
 import deFinance from "../../../locales/de/finance.json" with { type: "json" };
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
-import { orderMainButton } from "./utils/purchase-order-steps";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 import { expectNoPageScroll } from "./utils/phone-layout";
 import {
   createMockPurchaseOrder,
@@ -316,7 +316,7 @@ test.describe("AUT-3287: take back and correct a goods receipt", () => {
     await openOrder(page, 1280);
     await receiptsAnswered;
 
-    await expect(orderMainButton(page)).toHaveText(deFinance.actions.receiveGoods);
+    await expect(await new RecordPagePOM(page).step("purchaseOrder.receive")).toHaveText(deFinance.actions.receiveGoods);
     await expect(receiptsCard(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: receipts.reverse })).toHaveCount(0);
     await attach(testInfo, "goods-receipt-none-de-1280", await page.screenshot());

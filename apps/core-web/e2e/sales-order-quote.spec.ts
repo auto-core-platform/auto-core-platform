@@ -4,8 +4,8 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockSalesOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { pageOverflow } from './utils/phone-layout'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
-import { openOrderMenu } from './utils/sales-order-more-menu'
 
 const ORDER_ID = 'so-quote'
 const NUMBER = 'SO-2026-70'
@@ -69,31 +69,32 @@ test('WHEN a quote is printed and converted THEN the order can be invoiced', asy
   await setSession(page)
   const calls = await mockQuote(page)
   await page.goto(`/sales-orders/${ORDER_ID}`)
-  const action = (id: string) => page.locator(`[data-action-id="${id}"]`)
+  const recordPage = new RecordPagePOM(page)
 
-  await expect(action('salesQuote.convert')).toBeVisible()
-  await expect(action('salesOrder.createInvoice')).toHaveCount(0)
-  const expectTouchSize = (id: string) =>
-    expect.poll(async () => Math.round((await action(id).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
-  for (const id of ['salesQuote.pdf', 'salesQuote.convert']) await expectTouchSize(id)
-  await openOrderMenu(page)
-  for (const id of ['salesQuote.send', 'salesQuote.reject']) await expectTouchSize(id)
+  await recordPage.expectOffered('salesQuote.convert')
+  await recordPage.expectNotOffered('salesOrder.createInvoice')
+  const expectTouchSize = async (id: string) => {
+    const control = await recordPage.step(id)
+    await expect.poll(async () => Math.round((await control.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  }
+  // The last one leaves its menu open for the screenshot.
+  for (const id of ['salesQuote.pdf', 'salesQuote.convert', 'salesQuote.send', 'salesQuote.reject']) await expectTouchSize(id)
   await testInfo.attach('sales-quote-more-menu-de-375', { body: await page.screenshot(), contentType: 'image/png' })
-  await page.keyboard.press('Escape')
+  await recordPage.close()
   expect(await pageOverflow(page)).toBe(0)
 
   const download = page.waitForEvent('download')
-  await action('salesQuote.pdf').click()
+  await recordPage.run('salesQuote.pdf')
   expect((await download).suggestedFilename()).toBe(`${NUMBER}.pdf`)
   await testInfo.attach('sales-quote-detail-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
-  await action('salesQuote.convert').click()
+  await recordPage.run('salesQuote.convert')
   const confirm = page.getByRole('alertdialog')
   await expect(confirm).toContainText(deSales.orders.quote.convertConfirm)
   await confirm.getByRole('button', { name: deSales.orders.quote.convert }).click()
 
-  await expect(action('salesQuote.convert')).toHaveCount(0)
-  await action('salesOrder.createInvoice').click()
+  await recordPage.expectNotOffered('salesQuote.convert')
+  await recordPage.run('salesOrder.createInvoice')
   await page.getByRole('alertdialog').getByRole('button', { name: deSales.orders.detail.createInvoice }).click()
   await expect.poll(() => calls).toEqual(['pdf', 'convert', 'create-invoice'])
   await expect(page).not.toHaveURL(new RegExp(`/sales-orders/${ORDER_ID}$`))

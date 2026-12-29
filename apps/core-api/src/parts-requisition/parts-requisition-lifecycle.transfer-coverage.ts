@@ -155,8 +155,8 @@ function addTransfer(
   result.set(key, entries);
 }
 
-async function loadOpenTransfers(
-  prisma: TransferCoverageClient,
+export async function loadOpenTransfers(
+  prisma: Pick<TransferCoverageClient, 'stockTransferLine'>,
   scope: TransferScope,
 ): Promise<TransferCoverage['transfers']> {
   const result: TransferCoverage['transfers'] = new Map();

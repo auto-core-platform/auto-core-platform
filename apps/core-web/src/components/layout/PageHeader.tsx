@@ -17,6 +17,8 @@ type PageHeaderProps = {
   children?: ReactNode
   /** Below 640px the actions move under `children`, e.g. so a "next step" line stays above large stacked buttons. */
   actionsLastOnMobile?: boolean
+  /** The page shows one record; browser tests find its steps in this header (`e2e/pom/RecordPagePOM.ts`). */
+  record?: boolean
   className?: string
 }
 
@@ -29,10 +31,11 @@ export function PageHeader({
   actions,
   children,
   actionsLastOnMobile = false,
+  record = false,
   className,
 }: PageHeaderProps) {
   return (
-    <header className={cn('mb-8 flex flex-col gap-4', className)}>
+    <header className={cn('mb-8 flex flex-col gap-4', className)} data-testid={record ? 'record-page-header' : undefined}>
       {breadcrumbs}
       <div className={cn('flex flex-wrap items-center justify-between gap-4', actionsLastOnMobile && 'max-sm:contents')}>
         <div className="flex min-w-0 items-center gap-4">

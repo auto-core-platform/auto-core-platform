@@ -12218,6 +12218,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vehicles/{vehicleId}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleDocumentController_list"];
+        put?: never;
+        post: operations["VehicleDocumentController_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{vehicleId}/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["VehicleDocumentController_remove"];
+        options?: never;
+        head?: never;
+        patch: operations["VehicleDocumentController_setCategory"];
+        trace?: never;
+    };
+    "/api/vehicles/{vehicleId}/documents/{documentId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["VehicleDocumentController_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{vehicleId}/documents/{documentId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleDocumentController_content"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{vehicleId}/workshop-photos/{mediaId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VehicleDocumentController_photoContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inspection-source-connections": {
         parameters: {
             query?: never;
@@ -26164,11 +26244,32 @@ export interface components {
             orders: components["schemas"]["PartSupplyOrderDto"][];
             transfers: components["schemas"]["PartSupplyTransferDto"][];
         };
+        PartSupplyOpenTransferDto: {
+            transferId: string;
+            transferNumber: string;
+            fromSiteName: string;
+            /** @enum {string} */
+            status: "REQUESTED" | "APPROVED" | "SHIPPED";
+        };
+        PartLineStockDto: {
+            lineId: string;
+            /**
+             * @description RESERVED: held for the line. PARTIAL: only part is covered. MISSING: nothing is.
+             * @enum {string}
+             */
+            state: "RESERVED" | "PARTIAL" | "MISSING";
+            /** @description Quantity neither reservation nor free stock of the site covers. */
+            missingQty: number;
+            /** @description Open transfers of this work order for the article; empty for a covered line. */
+            openTransfers: components["schemas"]["PartSupplyOpenTransferDto"][];
+        };
         PartSupplyDto: {
             /** @description Only lines with something on the way. */
             lines: components["schemas"]["PartSupplyLineDto"][];
             /** @description Open part lines that free stock of the site cannot cover (requested or on order); empty for sales orders. */
             missingLineIds: string[];
+            /** @description Where open part lines of a work order stand (AUT-4057); empty for sales orders. */
+            stock: components["schemas"]["PartLineStockDto"][];
         };
         PublicEstimateQuestionDto: {
             question: string;
@@ -28596,6 +28697,8 @@ export interface components {
             description: string;
             brand: string | null;
             quantityOnHand: number;
+            /** @description Unreserved stock in the bins of the active site (AUT-4057). */
+            quantityFree: number;
             binLocation: string | null;
             costPrice: number | null;
             retailPrice: number | null;
@@ -29912,12 +30015,19 @@ export interface components {
             /** Format: date-time */
             deletedAt: string | null;
             deletedBy: string | null;
+            /** @description Null for a file added at the vehicle itself. */
+            workshopOrderId: string | null;
+            workshopOrderNumber: string | null;
+            /** @description Added while someone else held the vehicle; may name the previous holder. */
+            previousHolder: boolean;
         };
         WorkshopOrderPhotoDto: {
             id: string;
             /** @enum {string} */
             source: "CHECK_IN" | "TASK";
             taskTitle: string | null;
+            workshopOrderId: string;
+            workshopOrderNumber: string;
             mimeType: string;
             /** Format: date-time */
             uploadedAt: string;
@@ -64857,6 +64967,166 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    VehicleDocumentController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderDocumentsDto"];
+                };
+            };
+        };
+    };
+    VehicleDocumentController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @enum {string} */
+                    category?: "REPORT" | "INSURANCE" | "PHOTO" | "OTHER";
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleDocumentDto"];
+                };
+            };
+        };
+    };
+    VehicleDocumentController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleDocumentController_setCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVehicleDocumentCategoryDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleDocumentController_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleDocumentController_content: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                };
+            };
+        };
+    };
+    VehicleDocumentController_photoContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
             };
         };
     };

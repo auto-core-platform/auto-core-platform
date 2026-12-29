@@ -414,6 +414,7 @@ export class CatalogService {
         description: part.description,
         brand: part.brand,
         quantityOnHand: 0,
+        quantityFree: 0,
         binLocation: null,
         costPrice: null,
         retailPrice: null,
