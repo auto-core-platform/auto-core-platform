@@ -1120,6 +1120,11 @@ const DEFINITIONS = [
   ['workshop.holiday.manage', 'Feiertage verwalten', 'Manage holidays'],
   ['workshop.holiday.read', 'Feiertage ansehen', 'View holidays'],
   [
+    'workshop.kpi_person_report.manage',
+    'Auswertung je Person ein- und ausschalten',
+    'Turn per-person KPI evaluation on or off',
+  ],
+  [
     'workshop.kpi_target.manage',
     'Werkstatt-Zielwerte pflegen',
     'Manage workshop KPI targets',

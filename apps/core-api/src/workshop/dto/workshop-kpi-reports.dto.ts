@@ -61,9 +61,20 @@ export class WorkshopKpiReportRowDto {
   mechanic_productive_percent!: number | null;
   @ApiProperty({
     description:
+      'True when fewer than 3 people stand behind the figures and the caller may not see them per person: hours, percentages, labor, parts and fee revenue and hourly rates are null.',
+  })
+  figures_hidden!: boolean;
+  @ApiProperty({
+    description: 'Total net revenue of the row; shown to every report reader.',
+  })
+  net_revenue!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
       'Clocked hours of days with a productive share: the basis of utilisation_percent.',
   })
-  utilisation_clocked_hours!: string;
+  utilisation_clocked_hours!: string | null;
   @ApiProperty() period!: string;
   @ApiProperty({
     description:
@@ -78,7 +89,8 @@ export class WorkshopKpiReportRowDto {
     description: 'True when the report range cuts the week or month short.',
   })
   period_partial!: boolean;
-  @ApiProperty() available_hours!: string;
+  @ApiProperty({ type: String, nullable: true }) available_hours!:
+    string | null;
   @ApiProperty({
     type: String,
     nullable: true,
@@ -86,11 +98,14 @@ export class WorkshopKpiReportRowDto {
       'Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. Null without hr.attendance.read.',
   })
   attended_hours!: string | null;
-  @ApiProperty() clocked_hours!: string;
-  @ApiProperty() sold_hours!: string;
-  @ApiProperty() labor_net_revenue!: string;
-  @ApiProperty() parts_net_revenue!: string;
-  @ApiProperty() fees_net_revenue!: string;
+  @ApiProperty({ type: String, nullable: true }) clocked_hours!: string | null;
+  @ApiProperty({ type: String, nullable: true }) sold_hours!: string | null;
+  @ApiProperty({ type: String, nullable: true }) labor_net_revenue!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) parts_net_revenue!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) fees_net_revenue!:
+    string | null;
   @ApiProperty({ type: String, nullable: true }) utilisation_percent!:
     string | null;
   @ApiProperty({
@@ -208,8 +223,13 @@ export class WorkshopKpiThroughputDto {
 
 export class WorkshopKpiUnbilledWorkDto {
   @ApiProperty() order_count!: number;
-  @ApiProperty({ description: 'Labor hours on the orders, 2 decimals.' })
-  labor_hours!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Labor hours on the orders, 2 decimals. Null when the report totals hide person figures.',
+  })
+  labor_hours!: string | null;
   @ApiProperty({ description: 'Estimated net value of all order lines.' })
   estimated_net!: string;
 }

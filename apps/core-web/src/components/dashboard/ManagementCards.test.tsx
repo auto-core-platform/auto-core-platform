@@ -168,6 +168,18 @@ describe('receivables card (AUT-2862)', () => {
 })
 
 describe('workshop sites card (AUT-2862)', () => {
+  it('shows total revenue instead of labour revenue and says why figures are hidden (AUT-3975)', async () => {
+    mocks.fetchWithAuth.mockImplementation((url: string) => {
+      if (url.includes('me/sites')) return Promise.resolve(json(SITES))
+      return Promise.resolve(json({ totals: { figures_hidden: true, utilisation_percent: null, productivity_percent: null, sold_hours: null, labor_net_revenue: null, net_revenue: '4321.00', closed_orders: 3 } }))
+    })
+    renderCard(<WorkshopSitesDashboardCard />)
+    await settle()
+    expect(screen.getAllByText('Ausgeblendet: weniger als 3 Personen.')).toHaveLength(2)
+    expect(screen.getAllByText('Umsatz netto')).toHaveLength(2)
+    expect(screen.queryByText('Arbeit netto')).not.toBeInTheDocument()
+  })
+
   it('shows every site side by side, each asking for its own figures', async () => {
     answer()
     renderCard(<WorkshopSitesDashboardCard />)
