@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { formatCurrency } from '@/lib/format'
 import { discountPatch, isDiscountAllowed, parseDiscount, type DiscountMode, type LineDiscountPatch } from './line-discount'
+import { useDiscountMode } from './use-discount-mode'
 import { formatLineNumberText } from './line-number-input'
 
 export function DiscountModeSelect({ mode, label, onChange }: { mode: DiscountMode; label: string; onChange: (mode: DiscountMode) => void }) {
@@ -18,17 +19,6 @@ export function DiscountModeSelect({ mode, label, onChange }: { mode: DiscountMo
       <option value="FLAT_AMOUNT">€</option>
     </select>
   )
-}
-
-/** The kind the field shows: the one picked in the select, until the stored discount changes. */
-function useDiscountMode(stored: DiscountMode, saved: string) {
-  const [chosen, setChosen] = useState<DiscountMode | null>(null)
-  const [seen, setSeen] = useState(saved)
-  if (seen !== saved) {
-    setSeen(saved)
-    setChosen(null)
-  }
-  return [chosen ?? stored, setChosen] as const
 }
 
 /**

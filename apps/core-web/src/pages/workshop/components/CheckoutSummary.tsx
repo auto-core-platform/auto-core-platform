@@ -6,6 +6,8 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { useTranslation } from 'react-i18next'
 import { CostBearerTotals } from './CostBearerTotals'
+import { CheckoutInvoiceDiscount } from './CheckoutInvoiceDiscount'
+import type { UpdateInvoiceDiscountPayload } from '@/api/invoices'
 import { CheckoutDiscountInput } from './CheckoutDiscountInput'
 import { UnpricedLinesNote } from './UnpricedLinesNote'
 import { unpricedCheckoutLines } from './unpriced-lines'
@@ -74,6 +76,10 @@ export interface CheckoutSummaryProps {
   /** AUT-4047: set when others than the customer pay a part of the order. */
   costBearers?: CostBearerView | null
   orderInvoices?: WorkshopInvoiceSummary[]
+  /** AUT-4064: stores the invoice discount or final price on the draft. */
+  onSaveInvoiceDiscount?: (payload: UpdateInvoiceDiscountPayload) => Promise<boolean>
+  /** True while the total discount or final price shows a refused entry: it blocks the invoice buttons. */
+  onInvoiceDiscountInvalid?: (invalid: boolean) => void
 }
 
 /** The page passes the registry binding next to the props the checkout hook builds. */
@@ -586,6 +592,7 @@ export function CheckoutSummary(
           </Table>
         </div>
 
+        <CheckoutInvoiceDiscount invoice={fetchedInvoice} locked={isLocked} onSave={props.onSaveInvoiceDiscount} onInvalid={props.onInvoiceDiscountInvalid} />
         <CheckoutTotals {...props} />
     </section>
   )

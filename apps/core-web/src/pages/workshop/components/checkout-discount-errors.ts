@@ -27,8 +27,11 @@ export function hasInvalidDiscount(
   groups: GroupedCheckoutTask[],
   taskOverrides: Record<string, string>,
   isLocked: boolean,
+  /** AUT-4064: "Rabatt gesamt" or the final price shows an error. */
+  invalidInvoiceDiscount = false,
 ): boolean {
   if (isLocked) return false
+  if (invalidInvoiceDiscount) return true
   return groups.some((group) => isInvalidTask(group, taskOverrides[group.task.id] ?? '') || group.lines.some(isInvalidLine))
 }
 

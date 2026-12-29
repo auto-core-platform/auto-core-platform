@@ -18,6 +18,8 @@ interface World {
   draft: boolean
   issued: boolean
   percent: number | null
+  /** AUT-4064: the agreed gross final price the server has applied. */
+  target: number | null
   patches: unknown[]
   /** The next discount PATCH is refused. */
   refuseDiscount: boolean
@@ -27,6 +29,7 @@ const newWorld = (over: Partial<World> = {}): World => ({
   draft: false,
   issued: false,
   percent: null,
+  target: null,
   patches: [],
   refuseDiscount: false,
   ...over,
@@ -34,8 +37,11 @@ const newWorld = (over: Partial<World> = {}): World => ({
 
 /** One labor line of 500 net: the invoice as the server would answer it with the stored discount. */
 function invoiceOf(world: World) {
-  const net = 500 * (1 - (world.percent ?? 0) / 100)
+  const net = world.target !== null ? world.target / 1.2 : 500 * (1 - (world.percent ?? 0) / 100)
   return {
+    tax_mode: 'STANDARD',
+    global_discount_type: world.target !== null ? 'FLAT_AMOUNT' : null,
+    global_discount_value: world.target !== null ? (500 - net).toFixed(2) : null,
     id: invoiceId,
     status: world.issued ? 'ISSUED' : 'DRAFT',
     invoice_number: world.issued ? 'RE-2026-4046' : null,
@@ -82,12 +88,13 @@ async function mockWorld(page: Page, world: World) {
     return invoiceOf(world)
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/discounts`), (route) => {
-    const body = route.request().postDataJSON() as { lineItems: Array<{ discountValue: number | null }> }
+    const body = route.request().postDataJSON() as { lineItems?: Array<{ discountValue: number | null }>; targetGross?: number }
     world.patches.push(body)
     if (world.refuseDiscount) {
       return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ code: 'INVOICE_DISCOUNT_INVALID' }) })
     }
-    world.percent = body.lineItems[0].discountValue
+    if (body.targetGross !== undefined) world.target = body.targetGross
+    else world.percent = body.lineItems![0].discountValue
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(invoiceOf(world)) })
   })
   await answer(`/api/invoices/${invoiceId}/regenerate`, () => invoiceOf(world))
@@ -221,6 +228,34 @@ for (const width of [1280, 375]) {
       await orderListLink(page).click()
       await dialog.getByRole('button', { name: leave.discard }).click()
       await expect(page).toHaveURL(/\/workshop\/orders$/)
+      expect(errors()).toEqual([])
+    })
+
+    test('WHEN € 300 is agreed as final price THEN the server gets it and the draft is issued at € 300,00', async ({ page }) => {
+      const world = newWorld({ draft: true })
+      const errors = flowErrors(page)
+      await mockWorld(page, world)
+      await openCheckout(page)
+
+      const price = page.getByRole('textbox', { name: deWorkshop.invoiceDiscount.finalPrice })
+      await price.fill('300')
+      await price.press('Enter')
+
+      await expect(gross(page)).toContainText('300,00')
+      expect(world.patches[0]).toEqual({ targetGross: 300 })
+      await expect(page.getByRole('textbox', { name: deWorkshop.invoiceDiscount.label })).toHaveValue('250')
+      expect(await pageOverflow(page)).toBe(0)
+      if (width < 768) expect(await controlsShorterThan44(price)).toEqual([])
+      await price.scrollIntoViewIfNeeded()
+      await test.info().attach(`aut-4064-final-price-300-de-${width}`, {
+        body: await page.screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      })
+
+      await page.getByRole('button', { name: copy.issue, exact: true }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: copy.issue, exact: true }).click()
+      await expectIssuedInvoice(page, { id: invoiceId, number: 'RE-2026-4046' })
+      await expect(gross(page)).toContainText('300,00')
       expect(errors()).toEqual([])
     })
 

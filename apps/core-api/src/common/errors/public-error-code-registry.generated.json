@@ -3679,6 +3679,12 @@
       "public": true,
       "params": []
     },
+    "INVOICE_DISCOUNT_TARGET_TOO_HIGH": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
     "INVOICE_DRAFT_COST_BEARER_MISSING": {
       "public": true,
       "params": []

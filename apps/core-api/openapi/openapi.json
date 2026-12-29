@@ -70012,6 +70012,11 @@
             "type": "number",
             "nullable": true
           },
+          "targetGross": {
+            "type": "number",
+            "nullable": true,
+            "description": "Final gross price; the server computes the invoice discount. Not with the global discount fields."
+          },
           "lineItems": {
             "type": "array",
             "items": {

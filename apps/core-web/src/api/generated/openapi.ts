@@ -22821,6 +22821,8 @@ export interface components {
         UpdateInvoiceDiscountsDto: {
             globalDiscountType?: components["schemas"]["DiscountType"] | null;
             globalDiscountValue?: number | null;
+            /** @description Final gross price; the server computes the invoice discount. Not with the global discount fields. */
+            targetGross?: number | null;
             lineItems?: components["schemas"]["UpdateInvoiceDiscountLineDto"][];
         };
         TaxCaseOptionDto: {

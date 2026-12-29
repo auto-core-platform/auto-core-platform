@@ -382,11 +382,13 @@ export function calculateInvoiceTotals(
   lineItems: TotalledDraftLine[],
   globalDiscountType: DiscountType | null = null,
   globalDiscountValue: Prisma.Decimal | null = null,
+  agreedGross: Prisma.Decimal | null = null,
 ): InvoiceTotals {
   const totals = computeStandardInvoiceTotals(
     billedInvoiceLines(lineItems),
     globalDiscountType,
     globalDiscountValue,
+    agreedGross,
   );
   return {
     ...totals,

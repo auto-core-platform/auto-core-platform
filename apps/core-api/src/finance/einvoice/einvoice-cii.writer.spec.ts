@@ -113,6 +113,22 @@ describe('STANDARD invoice to CII (AUT-4293)', () => {
     });
   });
 
+  it('accepts an agreed final price that has no discount (AUT-4064)', () => {
+    const input = invoiceInput(zugferd, {
+      lines: [{ quantity: '1', unit: 'pcs', price: '84.03' }],
+      targetGross: '99.99',
+    });
+    expect(input.facts.globalDiscount).toBeNull();
+    expect(
+      transaction(write(input)).ApplicableHeaderTradeSettlement
+        .SpecifiedTradeSettlementHeaderMonetarySummation,
+    ).toMatchObject({
+      RoundingAmount: '-0.01',
+      GrandTotalAmount: '100.00',
+      DuePayableAmount: '99.99',
+    });
+  });
+
   it.each([
     ['pcs', 'H87'],
     ['h', 'HUR'],

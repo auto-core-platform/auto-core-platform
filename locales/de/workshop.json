@@ -2406,6 +2406,16 @@
       "missingComplaint": "Beanstandung eintragen, um zu speichern."
     }
   },
+  "invoiceDiscount": {
+    "label": "Rabatt gesamt",
+    "mode": "Art des Gesamtrabatts",
+    "finalPrice": "Endpreis brutto",
+    "hintLabel": "Info zu Gesamtrabatt und Endpreis",
+    "info": "Gilt für die ganze Rechnung, zusätzlich zu den Rabatten je Zeile. Beim Endpreis berechnet das System den Rabatt; ein Restcent steht unter Rundung.",
+    "afterDraft": "Gesamtrabatt und Endpreis ab Rechnungsentwurf",
+    "invalid": "0–100 % oder Betrag, max. 2 Nachkommastellen",
+    "invalidPrice": "Betrag über 0, max. 2 Nachkommastellen"
+  },
   "checkoutSummary": {
     "previewDraft": "Vorschau",
     "shopSupplies": "Kleinmaterial",

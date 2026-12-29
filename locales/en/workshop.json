@@ -2406,6 +2406,16 @@
       "missingComplaint": "Enter the complaint to save."
     }
   },
+  "invoiceDiscount": {
+    "label": "Total discount",
+    "mode": "Total discount type",
+    "finalPrice": "Final gross price",
+    "hintLabel": "About total discount and final price",
+    "info": "Applies to the whole invoice, on top of the line discounts. For a final price the system computes the discount; a leftover cent shows as rounding.",
+    "afterDraft": "Total discount and final price after the draft",
+    "invalid": "0–100 % or an amount, max. 2 decimals",
+    "invalidPrice": "Amount above 0, max. 2 decimals"
+  },
   "checkoutSummary": {
     "previewDraft": "Preview",
     "shopSupplies": "Shop supplies",
