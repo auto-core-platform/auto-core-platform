@@ -757,6 +757,40 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   });
 
+  test('WHEN a box holds part of a line THEN the phone card says Teilweise and 1 started (AUT-4093)', async ({ page }, testInfo) => {
+    const flowErrors = collectWorkshopFlowErrors(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockQueueOrders(page, [
+      createMockWorkshopOrder({
+        id: 'ws-begun',
+        order_number: 'WO-2026-0006',
+        status: 'IN_PROGRESS',
+        tasks: pickTask([
+          { ...pickPart('l-begun', 'BEGUN-1', 'PENDING_PICK'), pickedQty: 1 },
+          pickPart('l-open-1', 'OPEN-1', 'PENDING_PICK'),
+          pickPart('l-open-2', 'OPEN-2', 'PENDING_PICK'),
+        ]),
+      }),
+    ]);
+
+    await page.goto('/workshop/pick-list');
+
+    const card = page.locator('[data-table-row="true"]').filter({ hasText: 'WO-2026-0006' });
+    const progress = card.getByTestId('pick-queue-progress');
+    await expect(progress.getByText(PICK.queue.progress.state.partial, { exact: true })).toBeVisible();
+    await expect(progress.getByText('0 von 3 Positionen fertig, 1 begonnen', { exact: true })).toBeVisible();
+    await expect(async () => {
+      const cardBox = (await card.boundingBox())!;
+      const progressBox = (await progress.boundingBox())!;
+      expect(Math.round(progressBox.x + progressBox.width)).toBeLessThanOrEqual(Math.round(cardBox.x + cardBox.width));
+    }).toPass();
+    expect(flowErrors).toEqual([]);
+    await testInfo.attach('pick-queue-progress-started-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('filters the queue by pick progress and keeps the list without Fehlmenge data', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const flowErrors = collectFlowErrors(page);
