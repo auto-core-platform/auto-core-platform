@@ -2,6 +2,7 @@ import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsISO8601,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Matches,
@@ -28,6 +29,7 @@ export class LoanerHandOverDriverDto {
   @IsOptional()
   @trimmed()
   @IsString()
+  @IsNotEmpty()
   @MaxLength(200)
   name?: string;
 
