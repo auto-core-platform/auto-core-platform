@@ -66,6 +66,7 @@ import { prepareTaskMechanicChange } from './workshop-task-mechanic.js';
 import type { CreateWorkshopTaskDto } from './dto/create-workshop-task.dto.js';
 import {
   assertSplitInvoicingAllowedFor,
+  defaultTaskBearerFields,
   assertTaskPayerChange,
   assertWarrantyClaimBelongsToOrder,
   taskPayerFields,
@@ -435,7 +436,14 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
       sequence:
         order.tasks.reduce((max, t) => Math.max(max, t.sequence), 0) + 1,
       scheduled_date: scheduledDate,
-      ...(dto.isPickerl ? { is_pickerl: true } : {}),
+      // The statutory §57a inspection is the customer's, whatever pays the repair.
+      ...(dto.isPickerl
+        ? { is_pickerl: true }
+        : await defaultTaskBearerFields(
+            tx,
+            tenantId,
+            order.default_cost_bearer,
+          )),
       ...(params.fromRecall ? await recallTaskFields(tx, tenantId) : {}),
     },
     include: {

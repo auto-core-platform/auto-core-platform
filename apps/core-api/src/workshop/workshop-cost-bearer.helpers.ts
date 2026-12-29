@@ -30,6 +30,22 @@ export async function assertSplitInvoicingAllowedFor(
   }
 }
 
+/** AUT-3911: what a new task takes over from "Wer zahlt?" on the order; nothing while split invoicing is off. */
+export async function defaultTaskBearerFields(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  bearer: CostBearer | null | undefined,
+): Promise<{ cost_bearer?: CostBearer }> {
+  if (!bearer || bearer === CostBearer.CUSTOMER) return {};
+  const settings = await tx.financeSettings.findFirst({
+    where: { tenant_id: tenantId },
+    select: { split_invoicing_enabled: true },
+  });
+  return settings?.split_invoicing_enabled === true
+    ? { cost_bearer: bearer }
+    : {};
+}
+
 /** The warranty claim linked to a task must belong to the same workshop order. */
 export async function assertWarrantyClaimBelongsToOrder(
   tx: Prisma.TransactionClient,

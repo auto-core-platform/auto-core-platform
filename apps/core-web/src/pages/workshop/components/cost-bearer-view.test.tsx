@@ -22,6 +22,7 @@ const group = (cost_bearer: 'CUSTOMER' | 'WARRANTY' | 'GOODWILL', net: number) =
   total_tax: (net * 0.2).toFixed(2),
   total_gross: (net * 1.2).toFixed(2),
   payer_missing: false,
+  payer_names: [],
 })
 
 const summary: OrderCostBearerSummary = {

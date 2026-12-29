@@ -78,6 +78,10 @@ import { WorkshopCarAwayController } from './workshop-car-away.controller.js';
 import { WorkshopCarAwayService } from './workshop-car-away.service.js';
 import { WorkshopOrderHandoverController } from './workshop-order-handover.controller.js';
 import { WorkshopOrderHandoverService } from './workshop-order-handover.service.js';
+import { WorkshopOrderDocumentController } from './workshop-order-document.controller.js';
+import { WorkshopOrderDocumentService } from './workshop-order-document.service.js';
+import { VehicleDocumentService } from '../vehicle-document/vehicle-document.service.js';
+import { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.storage.js';
 import { WorkshopPayerApprovalController } from './workshop-payer-approval.controller.js';
 import { WorkshopPayerApprovalService } from './workshop-payer-approval.service.js';
 import { WorkshopOrderReadyEmailController } from './workshop-order-ready-email.controller.js';
@@ -175,6 +179,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopOrderHandoverController,
     WorkshopCarAwayController,
     WorkshopPayerApprovalController,
+    WorkshopOrderDocumentController,
     WorkshopOrderRescheduleNoticeController,
     WorkshopAppointmentConfirmationController,
     WorkshopCheckInController,
@@ -225,6 +230,9 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopOrderHandoverService,
     WorkshopCarAwayService,
     WorkshopPayerApprovalService,
+    VehicleDocumentStorage,
+    VehicleDocumentService,
+    WorkshopOrderDocumentService,
     WorkshopOrderRescheduleNoticeService,
     WorkshopAppointmentConfirmationService,
     WorkshopEstimatePdfService,

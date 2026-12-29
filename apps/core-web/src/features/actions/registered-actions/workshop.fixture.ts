@@ -2,11 +2,13 @@ import type { TFunction } from 'i18next'
 
 import { createOrderBillToAction } from '../bill-to-actions'
 import { createOrderPartyChangeAction } from '../work-order-party-actions'
+import { createApplyClockedHoursAction } from '../apply-clocked-hours-actions'
 import { createBoardReassignAction } from '../workshop-board-actions'
 import { createBookingRequestActions } from '../booking-request-actions'
 import { createMechanicFindingAdoptAction, createMechanicFindingAnswerActions, createMechanicFindingPhoneAction } from '../mechanic-finding-actions'
 import { createWorkOrderCreateAction, createWorkshopDiscountAllAction } from '../page-control-actions'
 import { createPayerApprovalActions } from '../payer-approval-actions'
+import { createOrderDocumentAddActions, createOrderDocumentRowActions } from '../order-document-actions'
 import { createPlannerNavActions } from '../planner-nav-actions'
 import { createCoreLinesAction } from '../core-line-actions'
 import { createTaskCostBearerAction } from '../task-cost-bearer-actions'
@@ -34,6 +36,7 @@ const tWorkshop = ((key: string) => key) as TFunction<'workshop'>
 const tReports = ((key: string) => key) as TFunction<'reports'>
 
 export const registeredWorkshopActions = () => [
+  createApplyClockedHoursAction('Apply clocked time'),
   ...createBookingRequestActions(tWorkshop),
   createMechanicFindingAdoptAction('Adopt'),
   ...createMechanicFindingAnswerActions({ accept: 'Accept finding', reject: 'Reject finding' }),
@@ -43,6 +46,8 @@ export const registeredWorkshopActions = () => [
   createOrderPartyChangeAction(tWorkshop, 'vehicle'),
   createBoardReassignAction('Reassign orders', 'Reassign orders of a mechanic'),
   ...createPayerApprovalActions(tWorkshop),
+  ...createOrderDocumentAddActions(tWorkshop),
+  ...createOrderDocumentRowActions(tWorkshop),
   ...createPlannerNavActions(tWorkshop),
   createCoreLinesAction('Core / deposit'),
   createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),

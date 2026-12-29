@@ -17,6 +17,9 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
 import { taskPartsState } from '@/features/workshop/task-part-count'
 import { formatNumber } from '@/lib/format'
+import { useNow } from '@/hooks/use-now'
+import { actualHoursNow, HOURS_FORMAT, isClockRunning } from '@/features/workshop/clocked-time'
+import { TaskClockedLine } from './TaskClockedLine'
 import { formatCurrency } from '@/lib/utils'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { CoreLineSettingsContext, LineTaxRatesContext, TaskCoreLinesContext } from '@/components/workshop/line-tax-rates-context'
@@ -237,13 +240,16 @@ function RepairTasksCard({
       header: t('taskList.columns.task'),
       mobileArea: 'title',
       cell: (task, state) => (
-        <TaskTitleCell
-          task={task}
-          unsafe={unsafeTasks.has(task.id)}
-          expanded={state.expanded}
-          detailId={state.detailId}
-          onToggleExpanded={state.toggle}
-        />
+        <div className='min-w-0'>
+          <TaskTitleCell
+            task={task}
+            unsafe={unsafeTasks.has(task.id)}
+            expanded={state.expanded}
+            detailId={state.detailId}
+            onToggleExpanded={state.toggle}
+          />
+          <TaskClockedLine task={task} />
+        </div>
       ),
     },
     {
@@ -257,7 +263,7 @@ function RepairTasksCard({
       header: t('taskList.columns.hoursShort'),
       align: 'end',
       className: 'w-26',
-      cell: (task) => <TaskHoursCell totals={totalsOf(task)} />,
+      cell: (task) => <TaskHoursCell task={task} totals={totalsOf(task)} />,
     },
     {
       id: 'parts',
@@ -393,11 +399,10 @@ function TaskNoteMark({ notes }: { notes: string | null | undefined }) {
   )
 }
 
-const HOURS_FORMAT = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
-
 /** Worked and planned hours; from the planned time on in yellow. */
-function TaskHoursCell({ totals: { laborActualHours: actual, laborStandardHours: standard } }: { totals: TaskTotals }) {
+function TaskHoursCell({ task, totals: { laborStandardHours: standard } }: { task: WorkshopTask; totals: TaskTotals }) {
   const { t } = useTranslation('workshop')
+  const actual = actualHoursNow(task, useNow(isClockRunning(task)))
   if (!(standard > 0) && !(actual > 0)) return <span data-nothing='' aria-label={t('taskList.noHours')}>–</span>
   const hours = { actual: formatNumber(actual, HOURS_FORMAT), standard: formatNumber(standard, HOURS_FORMAT) }
   const over = standard > 0 && actual >= standard

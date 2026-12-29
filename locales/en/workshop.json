@@ -1762,7 +1762,9 @@
       "noBillable": "No billable items (€ 0.00).",
       "notifyAddress": "To {{email}}",
       "notifyNoAddress": "No confirmed email address",
-      "notifyUnconfirmed": "{{email}} (not confirmed)"
+      "notifyUnconfirmed": "{{email}} (not confirmed)",
+      "running": "running",
+      "billed": "Billed {{value}} h"
     },
     "deleteTaskTitle": "Delete task?",
     "deleteTaskDescription": "Delete \"{{title}}\" from this workshop order? This also removes its parts and labor lines.",
@@ -3339,6 +3341,10 @@
       "parts": "Matching parts",
       "package": "Package",
       "deduction": "Deduction"
+    },
+    "clocked": {
+      "line": "Planned {{planned}} · Clocked {{clocked}} · Billed {{billed}}",
+      "running": "running"
     }
   },
   "taskLineEditor": {
@@ -5537,6 +5543,34 @@
     "declinedOn": "declined on {{date}}",
     "loadFailed": "Could not load declined work."
   },
+  "whoPays": {
+    "title": "Who pays?",
+    "info": "Applies to new tasks of the order. Changeable per task. For insurance claims, choose the insurer as invoice recipient.",
+    "missing": "No payer on file.",
+    "ambiguous": "Several payers on file. Choose on the task.",
+    "settingsLink": "Add in settings",
+    "askAdmin": "An admin adds it.",
+    "recipient": "Other invoice recipient (e.g. insurer)",
+    "recipientNone": "As stored for the customer",
+    "recipientClear": "Remove invoice recipient"
+  },
+  "orderPayers": {
+    "label": "Payers",
+    "customer": "Customer: {{name}}",
+    "bearer": "{{bearer}}: {{name}}",
+    "unknown": "Payer open",
+    "open": "Open points",
+    "noClaim": "Warranty lines without claim: {{count}}",
+    "missingFor": "Payer missing for {{bearer}}",
+    "onlyInternal": "Only internal work: no invoice.",
+    "close": "Close without invoice",
+    "confirmTitle": "Close without invoice?",
+    "confirmBody": "The order then counts as billed and is locked.",
+    "confirm": "Close order",
+    "cancel": "Cancel",
+    "closed": "Order closed without invoice",
+    "closeFailed": "Closing failed"
+  },
   "orderPage": {
     "back": "Back to the work orders",
     "changeStatus": "Status: {{status}}, change",
@@ -5738,6 +5772,40 @@
       "NO_REGISTER": "No register available"
     }
   },
+  "orderDocuments": {
+    "title": "Documents",
+    "internal": "Internal",
+    "add": "Add file",
+    "camera": "Take photo",
+    "dropHint": "Drop files here",
+    "uploading": "Uploading…",
+    "uploadFailed": "Upload failed",
+    "tooLarge": "Larger than 20 MB",
+    "empty": "No documents yet",
+    "loading": "Loading…",
+    "loadFailed": "Documents not loaded",
+    "retry": "Try again",
+    "downloadFile": "Download file",
+    "deleteFile": "Delete file",
+    "restoreFile": "Restore file",
+    "download": "Download",
+    "delete": "Delete",
+    "undo": "Undo",
+    "deletedBy": "Deleted: {{meta}}",
+    "kind": "Kind: {{name}}",
+    "openFailed": "File not loaded",
+    "deleteFailed": "Delete failed",
+    "restoreFailed": "Restore failed",
+    "categoryFailed": "Kind not changed",
+    "fromCheckIn": "Intake",
+    "fromTask": "Task",
+    "category": {
+      "REPORT": "Expert report",
+      "INSURANCE": "Insurance",
+      "PHOTO": "Photo",
+      "OTHER": "Other"
+    }
+  },
   "orderPartyChange": {
     "changeCustomer": "Change customer",
     "changeVehicle": "Change vehicle",
@@ -5760,5 +5828,13 @@
       "INVOICE": "Invoice exists – can no longer be changed",
       "VEHICLE_RECORDS": "Vehicle data recorded – car stays"
     }
+  },
+  "missingWork": {
+    "title": "What is missing?",
+    "noLine": "{{clocked}} h clocked, no labor",
+    "overBilled": "{{clocked}} h clocked, {{billed}} h billed",
+    "running": "running",
+    "apply": "Apply",
+    "applyFor": "Apply clocked time: {{task}}"
   }
 }
