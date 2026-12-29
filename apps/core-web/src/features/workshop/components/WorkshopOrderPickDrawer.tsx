@@ -1,6 +1,6 @@
 import { stripLeadingNoBrand } from '@/lib/part-line-text'
 import { getErrorBody, getErrorCode, getErrorStatus } from '@/lib/error-utils'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronsUpDown, Loader2, MapPin, Package, ScanLine } from 'lucide-react'
@@ -589,19 +589,15 @@ function WorkshopOrderPickDrawerBody({
     [requiredPartLines, quantitiesByLineId],
   )
 
-  const selectTote = useCallback((id: string) => {
+  const selectTote = (id: string) => {
     setSelectedStagingLocationId(id)
     setFormError(null)
-  }, [])
-  const scanTotes = useMemo(
-    () => ({ list: stagingTotes, occupiedBy: occupiedByTote, assignedId: assignedStagingLocationId, select: selectTote }),
-    [stagingTotes, occupiedByTote, assignedStagingLocationId, selectTote],
-  )
+  }
   const { scan: handleScan, choose: chooseScanned, feedback: scanFeedback, reset: resetScan } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, scanStarted, (quantities, lineId) => {
     pickDraft.update((current) => withScannedQuantities(current, quantities, lineId))
     setFormError(null)
     setLineError(null)
-  }, orderId, scanTotes)
+  }, orderId, { list: stagingTotes, occupiedBy: occupiedByTote, assignedId: assignedStagingLocationId, select: selectTote })
 
   useEffect(() => {
     if (!open) return
