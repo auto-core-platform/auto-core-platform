@@ -54863,7 +54863,10 @@ export interface operations {
     WorkshopController_pickParts: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Key of one booking, chosen by the device. A repeat with the same key and body books nothing and returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };

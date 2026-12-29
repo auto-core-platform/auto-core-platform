@@ -1,6 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { i18n } from '@/lib/i18n'
+import { generateId } from '@/lib/id'
 import { fetchWithAuth } from '../client'
 import { buildDataTableUrl } from '../data-table-query'
 import type { WorkshopPickPartsPayload, WorkshopPickPartsResponse } from '../types'
@@ -117,12 +119,17 @@ export function useWorkshopPickShortages(orderIds: string[], allowed = true) {
   })
 }
 
-async function postPickRequest<T>(url: string, fallbackMessage: string, payload?: unknown): Promise<T> {
+async function postPickRequest<T>(
+  url: string,
+  fallbackMessage: string,
+  payload?: unknown,
+  headers?: Record<string, string>,
+): Promise<T> {
   const response = await fetchWithAuth(
     url,
     payload === undefined
       ? { method: 'POST' }
-      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) },
+      : { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(payload) },
   )
   if (!response.ok) throw await parseErrorResponse(response, fallbackMessage)
   return response.json()
@@ -134,12 +141,33 @@ function invalidatePickQueries(queryClient: QueryClient, orderId: string) {
   queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
 }
 
+/**
+ * One idempotency key per booking (AUT-4085): sending the same booking again after a lost answer books nothing.
+ * `clear` after a success, so the next booking of the same quantity is a new one.
+ */
+function useBookingKeys() {
+  const keys = useRef(new Map<string, string>())
+  return {
+    keyFor: (booking: unknown) => {
+      const signature = JSON.stringify(booking)
+      const key = keys.current.get(signature) ?? generateId()
+      keys.current.set(signature, key)
+      return key
+    },
+    clear: () => keys.current.clear(),
+  }
+}
+
 export const usePickWorkshopParts = () => {
   const queryClient = useQueryClient()
+  const bookingKeys = useBookingKeys()
   return useMutation<WorkshopPickPartsResponse, WorkshopApiError, { orderId: string; payload: WorkshopPickPartsPayload }>({
     mutationFn: ({ orderId, payload }) =>
-      postPickRequest(`${WORKSHOP_API}/orders/${orderId}/pick-parts`, i18n.t('workshop:pick.drawer.failed'), payload),
+      postPickRequest(`${WORKSHOP_API}/orders/${orderId}/pick-parts`, i18n.t('workshop:pick.drawer.failed'), payload, {
+        'Idempotency-Key': bookingKeys.keyFor([orderId, payload]),
+      }),
     onSuccess: (_result, { orderId }) => {
+      bookingKeys.clear()
       invalidatePickQueries(queryClient, orderId)
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
     },

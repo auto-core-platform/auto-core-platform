@@ -21409,6 +21409,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Key of one booking, chosen by the device. A repeat with the same key and body books nothing and returns the first answer.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
