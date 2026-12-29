@@ -1667,7 +1667,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       const drawer = page.getByRole('dialog', { name: PICK.drawer.title });
       const source = drawer.getByTestId('pick-line-location');
       await expect(drawer.getByTestId('pick-line-bin')).toHaveText(['Regal B · Fach 03: 1', 'Regal B · Fach 12: 1']);
-      expect((await source.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await expect.poll(async () => Math.round((await source.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
       await source.click();
       const option = page.getByRole('menuitemradio', {
         name: PICK.drawer.binOption.replace('{{bin}}', 'Regal B · Fach 20').replace('{{qty}}', '2'),
