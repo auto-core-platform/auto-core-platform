@@ -3,7 +3,15 @@
     "authoritativeGermanNotice": "The German version of the legal texts is authoritative. The English translation is provided for information. If this translation contains an error, that will not be to your disadvantage as a consumer. Mandatory statutory rights remain unaffected."
   },
   "workshop": {
-    "jobCardTitle": "Job Card",
+    "jobCardTitle": "Job card",
+    "pickupLabel": "Ready by",
+    "appointmentLabel": "Appointment",
+    "priorityLabel": "Priority",
+    "priorityNormal": "Normal",
+    "priorityHigh": "High",
+    "priorityUrgent": "URGENT",
+    "mechanicLabel": "Mechanic",
+    "bayLabel": "Bay",
     "internalDocumentBadge": "Internal Document",
     "orderLabel": "Order",
     "customerSectionTitle": "Customer",
@@ -27,7 +35,7 @@
     "mechanicNotesLabel": "Mechanic Notes",
     "workshopNoteTitle": "Note to the workshop",
     "footerSignatureLine": "Mechanic's signature: ___________________________ &nbsp;&nbsp;&nbsp;&nbsp; Date: ________________",
-    "footerDocumentLabel": "Job Card {{orderNumber}}",
+    "footerDocumentLabel": "Job card {{orderNumber}}",
     "checkIn": {
       "sectionTitle": "Vehicle check-in",
       "signedAtLabel": "Signed at",

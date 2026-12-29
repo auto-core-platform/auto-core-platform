@@ -20,8 +20,8 @@ const VIEWPORTS = [
   { name: '375', width: 375, height: 812 },
 ]
 const LABELS = {
-  de: { documents: deWorkshop.orderPage.documents, name: 'Werkstattkarte (PDF)', generating: 'Werkstattkarte (PDF) wird erstellt…', done: 'Werkstattkarte (PDF) heruntergeladen', errorToast: 'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.' },
-  en: { documents: enWorkshop.orderPage.documents, name: 'Job card (PDF)', generating: 'Creating job card (PDF)…', done: 'Job card (PDF) downloaded', errorToast: 'An unexpected server error occurred.' },
+  de: { documents: deWorkshop.orderPage.documents, name: 'Werkstattkarte (PDF)', file: 'werkstattkarte_wo_2026_0071.pdf', generating: 'Werkstattkarte (PDF) wird erstellt…', done: 'Werkstattkarte (PDF) heruntergeladen', errorToast: 'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.' },
+  en: { documents: enWorkshop.orderPage.documents, name: 'Job card (PDF)', file: 'job_card_wo_2026_0071.pdf', generating: 'Creating job card (PDF)…', done: 'Job card (PDF) downloaded', errorToast: 'An unexpected server error occurred.' },
 } as const
 const MORE_ACTIONS = { de: 'Weitere Aktionen', en: 'More actions' } as const
 const PDF = Buffer.from('%PDF-1.4\n%%EOF\n')
@@ -157,7 +157,7 @@ for (const lang of ['de', 'en'] as const) {
         const again = await openEntry(page, copy)
         await expect(again).toBeDisabled()
         await testInfo.attach(`aut2502-loading-${suffix}`, { body: await page.screenshot(), contentType: 'image/png' })
-        expect((await download).suggestedFilename()).toBe('job_card_wo_2026_0071.pdf')
+        expect((await download).suggestedFilename()).toBe(copy.file)
         await expect(page.getByText(copy.done)).toBeVisible()
         await expect(again).toBeEnabled()
         expect(calls.post, 'one generate request').toBe(1)
