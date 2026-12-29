@@ -17,6 +17,7 @@ const planner = {
   bays: [BAY],
   openings: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, isClosed: false, openTime: '08:00', closeTime: '16:00' })),
   holidays: [],
+  mechanicDays: [{ mechanicId: FREE.id, date: DATE, freeMinutes: 480, orderCount: 0 }],
   employeesAway: [{ employeeId: SICK.id, name: SICK.name, startOn: DATE, endOn: '2026-12-08', leaveId: 'leave-1' }],
   bookings: [
     createMockPlannerBooking({

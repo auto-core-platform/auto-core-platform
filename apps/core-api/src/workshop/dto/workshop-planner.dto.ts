@@ -315,6 +315,22 @@ export class PlannerUnassignedOrderDto {
   loanerCar?: boolean;
 }
 
+export class PlannerMechanicDayDto {
+  @ApiProperty()
+  mechanicId!: string;
+
+  @ApiProperty({ description: 'Site-local date (YYYY-MM-DD).' })
+  date!: string;
+
+  @ApiProperty({
+    description: 'Free minutes, the same figure as on the capacity grid.',
+  })
+  freeMinutes!: number;
+
+  @ApiProperty({ description: 'Orders counted against that day.' })
+  orderCount!: number;
+}
+
 export class PlannerGridResponseDto {
   @ApiProperty()
   timezone!: string;
@@ -339,6 +355,13 @@ export class PlannerGridResponseDto {
 
   @ApiProperty({ type: [PlannerBookingDto] })
   bookings!: PlannerBookingDto[];
+
+  @ApiProperty({
+    type: [PlannerMechanicDayDto],
+    description:
+      'Per mechanic of the site and local date of the range, independent of the bay filter.',
+  })
+  mechanicDays!: PlannerMechanicDayDto[];
 
   @ApiProperty({ type: [PlannerOnlineRequestDto] })
   onlineRequests!: PlannerOnlineRequestDto[];

@@ -95,6 +95,7 @@ type WorkshopPlannerPageViewProps = {
   holidays: PlannerHoliday[]
   bookings: PlannerBooking[]
   employeesAway: components['schemas']['PlannerEmployeeAwayDto'][]
+  mechanicDays: components['schemas']['PlannerMechanicDayDto'][]
   onlineRequests: components['schemas']['PlannerOnlineRequestDto'][]
   unassignedOrders: PlannerUnassignedOrder[]
   unassignedTotal: number
@@ -139,6 +140,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     holidays,
     bookings,
     employeesAway,
+    mechanicDays,
     onlineRequests,
     unassignedOrders,
     unassignedTotal,
@@ -247,6 +249,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
               holidays={holidays}
               bookings={bookings}
               employeesAway={employeesAway}
+              mechanicDays={mechanicDays}
               onlineRequests={onlineRequests}
               plannerTimezone={plannerTimezone}
               weekDates={weekDates}
@@ -292,6 +295,7 @@ type WorkshopPlannerBoardProps = Pick<
   | 'holidays'
   | 'bookings'
   | 'employeesAway'
+  | 'mechanicDays'
   | 'onlineRequests'
   | 'plannerTimezone'
   | 'weekDates'
@@ -369,6 +373,7 @@ function WorkshopPlannerBoard({
   holidays,
   bookings,
   employeesAway,
+  mechanicDays,
   onlineRequests,
   plannerTimezone,
   weekDates,
@@ -386,7 +391,7 @@ function WorkshopPlannerBoard({
       focusedOrderIds={away.focusedIds}
     >
       <PlannerMechanicContext.Provider
-        value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}
+        value={{ bookings, employeesAway, mechanicDays, timezone: plannerTimezone }}
       >
       <div className="space-y-6">
       <PlannerOnlineRequestBar

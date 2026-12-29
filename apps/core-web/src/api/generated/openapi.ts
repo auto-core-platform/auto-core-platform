@@ -26738,6 +26738,15 @@ export interface components {
             /** @description Stored tyre sets of the vehicle; only with tyre.set.read. */
             tyreSets?: components["schemas"]["PlannerTyreSetDto"][];
         };
+        PlannerMechanicDayDto: {
+            mechanicId: string;
+            /** @description Site-local date (YYYY-MM-DD). */
+            date: string;
+            /** @description Free minutes, the same figure as on the capacity grid. */
+            freeMinutes: number;
+            /** @description Orders counted against that day. */
+            orderCount: number;
+        };
         PlannerOnlineRequestDto: {
             /** Format: uuid */
             requestId: string;
@@ -26777,6 +26786,8 @@ export interface components {
             holidays: components["schemas"]["PlannerHolidayDto"][];
             employeesAway: components["schemas"]["PlannerEmployeeAwayDto"][];
             bookings: components["schemas"]["PlannerBookingDto"][];
+            /** @description Per mechanic of the site and local date of the range, independent of the bay filter. */
+            mechanicDays: components["schemas"]["PlannerMechanicDayDto"][];
             onlineRequests: components["schemas"]["PlannerOnlineRequestDto"][];
             /** @description Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. Limited to the first 20; see unassignedTotal. */
             unassignedOrders: components["schemas"]["PlannerUnassignedOrderDto"][];
