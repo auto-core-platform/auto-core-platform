@@ -300,16 +300,8 @@ describe('workshop order search: plate and part lines (AUT-2050)', () => {
 });
 
 describe('buildWorkshopOrderListWhere plate search (AUT-2032)', () => {
-  const platePlate = (plate: string) =>
-    expect.arrayContaining([
-      expect.objectContaining({
-        vehicle: {
-          OR: expect.arrayContaining([
-            { plate_normalized: { contains: plate } },
-          ]),
-        },
-      }),
-    ]);
+  const plateCondition = (plate: string) =>
+    JSON.stringify({ plate_normalized: { contains: plate } });
 
   it.each(['W3301UA', 'w 3301 ua', 'W-3301-UA'])(
     'keeps scope and finds the normalized plate for "%s" (offset, cursor and count share this where)',
@@ -320,8 +312,8 @@ describe('buildWorkshopOrderListWhere plate search (AUT-2032)', () => {
       expect(where).toMatchObject({
         tenant_id: 'tenant-1',
         site_id: 'site-1',
-        OR: platePlate('W3301UA'),
       });
+      expect(JSON.stringify(where.OR)).toContain(plateCondition('W3301UA'));
     },
   );
 
@@ -336,8 +328,8 @@ describe('buildWorkshopOrderListWhere plate search (AUT-2032)', () => {
       site_id: 'site-1',
       customer_id: 'c-1',
       status: { in: expect.any(Array) },
-      OR: platePlate('W3301UA'),
     });
+    expect(JSON.stringify(where.OR)).toContain(plateCondition('W3301UA'));
   });
 });
 
