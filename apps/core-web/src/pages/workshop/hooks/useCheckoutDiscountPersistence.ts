@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
@@ -59,6 +59,18 @@ function useDiscountLeaveGuard(save: () => Promise<boolean>, hasUnsaved: () => b
   }
 }
 
+/** For preview and regenerate: they would drop an invalid entry, so they wait until it is corrected. */
+function useCompleteSave(save: () => Promise<boolean>, state: RefObject<CheckoutDiscountState | null>) {
+  const { t } = useTranslation('workshop')
+  return useCallback(async () => {
+    if (!(await save())) return false
+    const current = state.current
+    if (!current || !hasInvalidEntry(current.overrides, current.groups)) return true
+    toast.error(t('checkoutSummary.disabledInvalidDiscount'))
+    return false
+  }, [save, state, t])
+}
+
 /**
  * AUT-4046: a discount belongs to the draft as soon as it is entered. Saves run one after another, a discount
  * entered before the draft exists is written right after the draft is created, and leaving with a discount
@@ -107,14 +119,7 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
     return queue.current
   }, [send, storedInvoice])
 
-  /** For preview and regenerate: they would drop an invalid entry, so they wait until it is corrected. */
-  const saveComplete = useCallback(async () => {
-    if (!(await save())) return false
-    const current = state.current
-    if (!current || !hasInvalidEntry(current.overrides, current.groups)) return true
-    toast.error(t('checkoutSummary.disabledInvalidDiscount'))
-    return false
-  }, [save, t])
+  const saveComplete = useCompleteSave(save, state)
 
   /** For the issue flow: waits for a running save, sends only what the draft lacks and passes a failure on. */
   const saveForIssue = useCallback(
