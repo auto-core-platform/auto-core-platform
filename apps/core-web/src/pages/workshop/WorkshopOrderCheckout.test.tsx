@@ -252,6 +252,13 @@ describe('Abrechnen und kassieren on the workshop order (AUT-4738)', () => {
     expect(writes()).toEqual([])
   })
 
+  it('WHEN the order is stock preparation THEN nothing is asked or offered', async () => {
+    renderPage({ ...order, purpose: 'STOCK_PREP' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(screen.queryByRole('button', { name: text.pay })).toBeNull()
+    expect(calls).toHaveLength(0)
+  })
+
   it('offers "Rechnung erstellen" without payment beside it and the action in Cmd+K', async () => {
     renderPage()
     expect(await screen.findByTestId('palette-workOrder.checkoutAndPay')).toBeTruthy()

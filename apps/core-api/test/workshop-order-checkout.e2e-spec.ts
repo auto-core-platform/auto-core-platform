@@ -78,6 +78,21 @@ describe('Workshop order checkout (e2e)', () => {
     unitPrice,
   });
 
+  async function addDoneTask(
+    orderId: string,
+    unitPrice: number,
+    costBearer?: 'WARRANTY',
+  ) {
+    const base = `/workshop/orders/${orderId}/tasks`;
+    const { body } = await post(base, { title: 'Labor' }).expect(201);
+    await patch(`${base}/${body.id}/line-items`, {
+      expectedLineItemsVersion: 0,
+      items: [laborLine(unitPrice)],
+    });
+    await patch(`${base}/${body.id}`, { status: 'DONE', costBearer });
+    return body.id as string;
+  }
+
   /** A completed order with one labor task per price; `bearer` says who pays it. */
   async function completedOrder(
     ...tasks: Array<[unitPrice: number, bearer?: 'WARRANTY']>
@@ -91,13 +106,7 @@ describe('Workshop order checkout (e2e)', () => {
     });
     const orderId = order.body.id as string;
     for (const [unitPrice, costBearer] of tasks) {
-      const base = `/workshop/orders/${orderId}/tasks`;
-      const { body } = await post(base, { title: 'Labor' }).expect(201);
-      await patch(`${base}/${body.id}/line-items`, {
-        expectedLineItemsVersion: 0,
-        items: [laborLine(unitPrice)],
-      });
-      await patch(`${base}/${body.id}`, { status: 'DONE', costBearer });
+      await addDoneTask(orderId, unitPrice, costBearer);
     }
     await prisma.workshopOrder.update({
       where: { id: orderId },
@@ -226,6 +235,67 @@ describe('Workshop order checkout (e2e)', () => {
       'ORDER_NUMBER_MISSING',
     ]);
     expect(await invoicesOf(orderId)).toHaveLength(0);
+
+    await prisma.customer.update({
+      where: { id: customerId },
+      data: { address_street: null },
+    });
+    const incomplete = await preview(orderId).expect(200);
+    await prisma.customer.update({
+      where: { id: customerId },
+      data: { address_street: 'Musterstraße 1' },
+    });
+    expect(incomplete.body.blockers).toEqual(['CUSTOMER_DATA_INCOMPLETE']);
+  });
+
+  it('WHEN lines changed after the draft THEN the preview says so before the confirmation', async () => {
+    await setSplit(true);
+    const payer = await createCompanyPayer(prisma, tenant.tenantId, 'Leasing');
+    await asAdmin(api().put('/api/finance/cost-bearer-payers'))
+      .send({ cost_bearer: 'WARRANTY', payer_customer_id: payer.id })
+      .expect(200);
+    const draftFor = (orderId: string) =>
+      post('/invoices/drafts', { workshopOrderId: orderId }).expect(201);
+
+    const moved = await completedOrder([100], [60]);
+    await draftFor(moved);
+    const task = await prisma.workshopTask.findFirstOrThrow({
+      where: { workshop_order_id: moved },
+      orderBy: { createdAt: 'desc' },
+    });
+    await patch(`/workshop/orders/${moved}/tasks/${task.id}`, {
+      costBearer: 'WARRANTY',
+    });
+    const stale = await preview(moved).expect(200);
+    expect(stale.body).toMatchObject({
+      blockers: ['DRAFT_STALE'],
+      createsDrafts: false,
+      openDrafts: [],
+    });
+
+    const added = await completedOrder([100]);
+    await draftFor(added);
+    await addDoneTask(added, 60, 'WARRANTY');
+    await prisma.workshopOrder.update({
+      where: { id: added },
+      data: { status: 'COMPLETED' },
+    });
+    const missing = await preview(added).expect(200);
+    expect(missing.body).toMatchObject({
+      blockers: ['DRAFT_BEARER_MISSING'],
+      openDrafts: [],
+    });
+  });
+
+  it('WHEN the order is stock preparation THEN the preview is a coded 409', async () => {
+    await setSplit(false);
+    const orderId = await completedOrder([100]);
+    await prisma.workshopOrder.update({
+      where: { id: orderId },
+      data: { purpose: 'STOCK_PREP', customer_id: null },
+    });
+    const res = await preview(orderId).expect(409);
+    expect(res.body.code).toBe('WORKSHOP_CHECKOUT_NO_CUSTOMER');
   });
 
   it('WHEN a role may not invoice THEN the preview is refused with 403', async () => {

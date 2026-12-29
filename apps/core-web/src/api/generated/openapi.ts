@@ -39573,7 +39573,7 @@ export interface components {
              */
             paymentWay: "REGISTER" | "EXTERNAL_KASSE" | "SIGNED" | null;
             registers: components["schemas"]["RegisterPaymentRegisterDto"][];
-            blockers: ("PARTS_INCOMPLETE" | "ESTIMATE_NOT_APPROVED" | "EXTRA_WORK_UNCONFIRMED" | "PAYER_MISSING" | "CUSTOMER_BLOCKED" | "ORDER_NUMBER_MISSING" | "APPROVAL_MISSING" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER")[];
+            blockers: ("PARTS_INCOMPLETE" | "ESTIMATE_NOT_APPROVED" | "EXTRA_WORK_UNCONFIRMED" | "PAYER_MISSING" | "CUSTOMER_BLOCKED" | "ORDER_NUMBER_MISSING" | "APPROVAL_MISSING" | "CUSTOMER_DATA_INCOMPLETE" | "BILL_TO_CHANGED" | "DRAFT_STALE" | "DRAFT_BEARER_MISSING" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER")[];
             /** @description The customer's invoice of this billing round. */
             invoice: components["schemas"]["CheckoutInvoiceDto"] | null;
             /** @description Creating the drafts is still to be done. */

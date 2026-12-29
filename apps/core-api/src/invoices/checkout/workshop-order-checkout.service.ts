@@ -1,4 +1,9 @@
-import { HttpException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  HttpException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   CostBearer,
   InvoiceStatus,
@@ -15,6 +20,7 @@ import {
 import { isCustomerBlockedForAction } from '../../customer/customer-block.helpers.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
+import { INVOICE_ITEM_LINE_ORDER } from '../../sales/helpers/document-line-order.js';
 import { assertEstimateApprovedOrAcknowledged } from '../../workshop/workshop-estimate-approval-gate.js';
 import { invoicesOfCurrentRound } from '../invoice-billing-rounds.helpers.js';
 import {
@@ -24,12 +30,15 @@ import {
   findWorkshopOrderForDraftInvoice,
   type WorkshopOrderForDraftInvoice,
 } from '../invoice-creation.helpers.js';
+import { assertDraftMatchesOrder } from '../invoice-draft-staleness.helpers.js';
+import { assertInvoicePayerMatchesOrder } from '../invoice-issue.helpers.js';
 import { missingPayerReferences } from '../invoice-payer-reference.helpers.js';
 import {
   isSplitInvoicingEnabled,
   previewCostBearerTotals,
 } from '../invoice-split-creation.helpers.js';
 import { loadLineTaxContext, withLineTaxRates } from '../line-tax-rate.js';
+import { collectCustomerMissingFields } from '../invoice-snapshot-v2.helpers.js';
 import { orderPayerRecordOf } from '../payer/order-payer.js';
 import { loadShopSuppliesSettings } from '../shop-supplies.helpers.js';
 import {
@@ -55,6 +64,15 @@ const REFUSAL_BLOCKERS: Record<string, WorkshopCheckoutBlocker> = {
   WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED: 'EXTRA_WORK_UNCONFIRMED',
 };
 
+/** The refusals of issuing an existing draft (AUT-2422). */
+const DRAFT_BLOCKERS: Record<string, WorkshopCheckoutBlocker> = {
+  INVOICE_BILL_TO_CHANGED: 'BILL_TO_CHANGED',
+  INVOICE_DRAFT_PAYER_CHANGED: 'BILL_TO_CHANGED',
+  INVOICE_DRAFT_STALE: 'DRAFT_STALE',
+  INVOICE_DRAFT_COST_BEARER_MISSING: 'DRAFT_BEARER_MISSING',
+  COST_BEARER_PAYER_MISSING: 'PAYER_MISSING',
+};
+
 const NOTHING_TO_BILL = [
   'WORKSHOP_ORDER_NO_BILLABLE_LINES',
   'WORKSHOP_ORDER_NOTHING_NEW_TO_BILL',
@@ -77,6 +95,15 @@ function hasSomethingToCreate(planned: Planned): boolean {
   return planned.customerGross !== null || planned.others.length > 0;
 }
 
+/** An invoice over nothing asks for no customer data (AUT-4738). */
+function customerDataBlocker(
+  payer: Parameters<typeof collectCustomerMissingFields>[0],
+  gross: Prisma.Decimal,
+): WorkshopCheckoutBlocker | null {
+  const incomplete = collectCustomerMissingFields(payer).length > 0;
+  return gross.greaterThan(0) && incomplete ? 'CUSTOMER_DATA_INCOMPLETE' : null;
+}
+
 function invoiceSummary(
   invoice: {
     id: string;
@@ -88,6 +115,13 @@ function invoiceSummary(
   const { id, invoice_number: number, status } = invoice;
   return { id, number, status };
 }
+
+/** The customer's invoice exists: the confirmation creates no further draft. */
+const NOTHING_PLANNED: Planned = {
+  customerGross: null,
+  others: [],
+  payerMissing: false,
+};
 
 /** AUT-4738: what "Abrechnen und kassieren" on a workshop order would do. Read only. */
 @Injectable()
@@ -104,7 +138,9 @@ export class WorkshopOrderCheckoutService {
     const { siteId, rksvMode, order } = await this.load(tenantId, orderId);
 
     const invoice = await this.customerInvoice(tenantId, order);
-    const planned = await this.planned(tenantId, siteId, order, !!invoice);
+    const planned = invoice
+      ? NOTHING_PLANNED
+      : await this.planned(tenantId, siteId, order);
     const { payer, issued, money } = await this.customerSide(
       tenantId,
       order,
@@ -125,6 +161,8 @@ export class WorkshopOrderCheckoutService {
         createsDrafts,
         billsCustomer,
       })),
+      await this.draftBlocker(tenantId, order, invoice),
+      billsCustomer ? customerDataBlocker(payer, money.gross) : null,
       planned.payerMissing ? ('PAYER_MISSING' as const) : null,
       billsCustomer ? money.blocker : null,
       registerBlocker,
@@ -167,6 +205,13 @@ export class WorkshopOrderCheckoutService {
         )
       : null;
     if (!order) throw new NotFoundException('Workshop order not found');
+    // Stock preparation has no customer: nothing to invoice or to take.
+    if (!orderPayerRecordOf(order)) {
+      throw new ConflictException({
+        code: 'WORKSHOP_CHECKOUT_NO_CUSTOMER',
+        message: 'The workshop order has no customer to invoice.',
+      });
+    }
     return {
       siteId: scope!.site_id!,
       rksvMode: scope!.site!.legal_entity.rksv_mode,
@@ -234,6 +279,33 @@ export class WorkshopOrderCheckoutService {
     return { way, registers, registerBlocker: blocker };
   }
 
+  /** Would issuing the customer's draft be refused? Asked with the checks of issuing, writes nothing. */
+  private async draftBlocker(
+    tenantId: string,
+    order: WorkshopOrderForDraftInvoice,
+    invoice: { id: string; status: InvoiceStatus } | null,
+  ): Promise<WorkshopCheckoutBlocker | null> {
+    if (invoice?.status !== InvoiceStatus.DRAFT) return null;
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const draft = await tx.invoice.findFirstOrThrow({
+          where: { id: invoice.id, tenant_id: tenantId },
+          include: {
+            items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
+            workshop_order: true,
+          },
+        });
+        assertInvoicePayerMatchesOrder(draft);
+        await assertDraftMatchesOrder(tx, tenantId, draft, order);
+      });
+      return null;
+    } catch (error) {
+      const blocker = DRAFT_BLOCKERS[errorCodeOf(error) ?? ''];
+      if (!blocker) throw error;
+      return blocker;
+    }
+  }
+
   private async blockers(
     tenantId: string,
     order: WorkshopOrderForDraftInvoice,
@@ -253,14 +325,9 @@ export class WorkshopOrderCheckoutService {
     tenantId: string,
     siteId: string,
     order: WorkshopOrderForDraftInvoice,
-    customerInvoiced: boolean,
   ): Promise<Planned> {
     return this.prisma.$transaction(async (tx) => {
       const split = await isSplitInvoicingEnabled(tx, tenantId);
-      // Without split invoicing the one invoice carries everything.
-      if (!split && customerInvoiced) {
-        return { customerGross: null, others: [], payerMissing: false };
-      }
       const shopSupplies = await loadShopSuppliesSettings(tx, tenantId, siteId);
       const tax = await loadLineTaxContext(tx, tenantId, siteId);
       if (!split) {

@@ -8858,6 +8858,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_CHECKOUT_NO_CUSTOMER": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_CLOSE_BEFORE_OPEN": {
       "public": true,
       "params": [],

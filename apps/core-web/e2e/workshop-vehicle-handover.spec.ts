@@ -524,6 +524,37 @@ async function tabTo(page: Page, target: ReturnType<Page['getByRole']>) {
 test.describe('AUT-4738 invoice, payment and handover in one dialog', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
+  test('WHEN the customer pays nothing THEN "Abschließen" names the draft that stays and has no payment part', async ({ page }, testInfo) => {
+    await mockOrder(page, null)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/workshop-orders/${ORDER_ID}/checkout`), (route) =>
+      route.fulfill(
+        json({
+          siteId: 'site-1',
+          recipientName: 'Erika Muster',
+          recipientEmail: null,
+          gross: '0.00',
+          downPayments: '0.00',
+          amountToPay: '0.00',
+          paymentWay: null,
+          registers: [],
+          blockers: [],
+          invoice: null,
+          createsDrafts: true,
+          openDrafts: [{ costBearer: 'WARRANTY', gross: '312.00' }],
+        }),
+      ),
+    )
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+
+    await page.getByRole('button', { name: deWorkshop.checkoutPay.close, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByTestId('checkout-open-drafts')).toContainText('bleibt als Entwurf')
+    await expect(dialog.getByTestId('checkout-amount')).toHaveCount(0)
+    await expect(dialog.getByRole('checkbox', { name: ACTION })).not.toBeChecked()
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-4738-close-dialog-de-390', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+  })
+
   test('WHEN only the keyboard is used THEN a finished order is invoiced, paid and handed over on the order page', async ({ page }, testInfo) => {
     const crashes: string[] = []
     page.on('pageerror', (error) => crashes.push(error.message))

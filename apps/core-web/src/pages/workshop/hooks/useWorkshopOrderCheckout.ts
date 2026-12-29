@@ -45,7 +45,8 @@ function useCustomerInvoice(orderId: string, createDraft: CreateDraft) {
 
 /** Whether the button is offered, and the snapshot the dialog opened with: the order changes while it runs. */
 function useCheckoutOffer(order: WorkshopOrder, access: Access) {
-  const relevant = (order.status === 'COMPLETED' || order.status === 'INVOICED') && mayCheckOutWorkshopOrder(access)
+  // Stock preparation has no customer to invoice.
+  const relevant = order.purpose !== 'STOCK_PREP' && (order.status === 'COMPLETED' || order.status === 'INVOICED') && mayCheckOutWorkshopOrder(access)
   const preview = useWorkshopOrderCheckoutPreview(order, relevant)
   const offerOf = (data: typeof preview.data) =>
     workshopCheckoutOffer({ preview: data, access, status: order.status, handedOver: Boolean(order.vehicle_handed_over_at) })

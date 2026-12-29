@@ -125611,6 +125611,10 @@
                 "CUSTOMER_BLOCKED",
                 "ORDER_NUMBER_MISSING",
                 "APPROVAL_MISSING",
+                "CUSTOMER_DATA_INCOMPLETE",
+                "BILL_TO_CHANGED",
+                "DRAFT_STALE",
+                "DRAFT_BEARER_MISSING",
                 "DOWN_PAYMENT_UNPAID",
                 "DOWN_PAYMENT_EXCEEDS_TOTAL",
                 "NO_REGISTER"

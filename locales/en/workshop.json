@@ -5464,6 +5464,10 @@
       "CUSTOMER_BLOCKED": "Payer blocked for invoices",
       "ORDER_NUMBER_MISSING": "Order number missing",
       "APPROVAL_MISSING": "Approval number missing",
+      "CUSTOMER_DATA_INCOMPLETE": "Customer data incomplete",
+      "BILL_TO_CHANGED": "Invoice recipient has changed",
+      "DRAFT_STALE": "Invoice draft no longer matches the order",
+      "DRAFT_BEARER_MISSING": "Warranty or goodwill draft missing",
       "DOWN_PAYMENT_UNPAID": "Down payment still open",
       "DOWN_PAYMENT_EXCEEDS_TOTAL": "Down payment exceeds the invoice",
       "NO_REGISTER": "No register available"
