@@ -17,6 +17,7 @@ import { formatDateTime } from '@/lib/format'
 import { LoanerActualTimes } from '../LoanerActualTimes'
 import { LoanerBookingNote } from '../LoanerBookingNote'
 import { LoanerDailyRateField } from '../LoanerDailyRateField'
+import { LoanerClaimDeadline } from '../LoanerPrintProtocol'
 import { LoanerBookingActionButtons, type LoanerBookingButtonProps } from '../use-loaner-page-actions'
 
 function BookingOrderLink({ booking }: { booking: LoanerBooking }) {
@@ -102,6 +103,7 @@ export function LoanerVehicleBookingsCard({
                     <p className='font-medium'>{getLoanerBookingCustomerLabel(booking)}</p>
                     <BookingOrderLink booking={booking} />
                     <LoanerBookingNote booking={booking} />
+                    <LoanerClaimDeadline booking={booking} />
                   </div>
                   <div className='space-y-2'>
                     {vehicle.status === 'PREPARATION' && booking.status === 'RESERVED' ? (

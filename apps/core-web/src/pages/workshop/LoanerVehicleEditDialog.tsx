@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { loanerLimitIssues, loanerLimitMessage } from './loaner-limit-issues'
+import { LoanerRateHint } from './loaner-rate-hint'
 import { LoanerPrepareField } from './LoanerPrepareField'
 import { buildLoanerVehicleEdit, loanerVehicleEditFields } from './loaner-vehicle-edit'
 
@@ -89,6 +90,7 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
                 {rateError}
               </p>
             ) : null}
+            <LoanerRateHint entered={rate} stored={vehicle?.dailyRateCents} />
           </div>
           <div className='space-y-2'>
             <Label htmlFor='loaner-edit-insurance'>{t('loaner.manage.insuranceNote')}</Label>

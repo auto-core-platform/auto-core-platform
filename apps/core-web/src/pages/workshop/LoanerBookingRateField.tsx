@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { LoanerRateHint } from './loaner-rate-hint'
 import type { useLoanerBookingRate } from './use-loaner-booking-rate'
 
 /** Agreed daily rate of the booking; 0 makes the loan free and asks for the reason. */
@@ -27,6 +28,7 @@ export function LoanerBookingRateField({ rate }: { rate: ReturnType<typeof useLo
         <p id='booking-daily-rate-hint' className={invalid ? 'text-sm text-destructive' : 'text-xs text-muted-foreground'}>
           {invalid ? t('loaner.toast.rateInvalid') : t('loaner.bookingForm.freeHint')}
         </p>
+        <LoanerRateHint entered={state.text} stored={rate.storedCents} />
       </div>
       {state.free ? (
         <div className='space-y-2'>
