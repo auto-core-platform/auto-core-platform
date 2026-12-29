@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 
 /** Says that counts are saved on this device, warns when the order moved on, and offers to drop them. */
@@ -19,13 +20,9 @@ export function PickDraftNotice({
   return (
     <div className='space-y-2'>
       {hasOrderChanged ? (
-        <div
-          role='alert'
-          data-testid='pick-draft-changed'
-          className='rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning'
-        >
+        <Alert data-testid='pick-draft-changed' className='border-warning/30 px-3 py-2 text-warning'>
           {t('pick.drawer.draftChanged')}
-        </div>
+        </Alert>
       ) : null}
       <div className='flex items-center justify-between gap-2 text-sm text-muted-foreground'>
         <span>{t('pick.drawer.draftSaved')}</span>
