@@ -50,7 +50,7 @@ function Page({ value }: { value: SalesOrder }) {
     onCreateInvoice: vi.fn(),
     onCreatePartialInvoice: vi.fn(),
   })
-  return <RecordPage back={{ to: '/sales-orders', label: 'back' }} title={value.order_number} actions={actions} documentsExtra={documentsExtra}>lines</RecordPage>
+  return <RecordPage back={{ to: '/sales-orders', label: 'back' }} title={value.order_number} status={value.status} statusLabel="Status" actions={actions} documentsExtra={documentsExtra}>lines</RecordPage>
 }
 const show = (value: SalesOrder) =>
   render(
@@ -193,9 +193,8 @@ describe('Scanner code in the documents menu (AUT-1205, AUT-4741)', () => {
 })
 
 it('cancelling stands last at the status, in red', () => {
-  const page = show(order())
-  const status = page.container.querySelector<HTMLElement>('header button[aria-haspopup="menu"]')!
-  fireEvent.keyDown(status, { key: 'Enter' })
+  show(order())
+  openMenu('Status')
   expect(entries()).toEqual([deSales.orders.detail.advance.start, deSales.orders.detail.cancel.action])
   expect(screen.getByRole('menuitem', { name: deSales.orders.detail.cancel.action })).toHaveClass('text-destructive')
 })

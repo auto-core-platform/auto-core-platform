@@ -17,6 +17,7 @@ import {
   createSalesOrderRowActions,
   type SalesOrderRowActionContext,
 } from '@/features/actions/sales-order-row-actions'
+import { useStableRun } from '@/features/actions/use-stable-run'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
 import type { SalesOrderMainAction } from './sales-order-main-action'
@@ -71,9 +72,18 @@ function useStepContext({ onCreateInvoice, onCreatePartialInvoice }: Situation, 
   const onAdvanceStatus = useSalesOrderAdvanceStatusHandler()
   const onReleasePicks = useSalesOrderReleasePicksHandler()
   const onDelete = useSalesOrderDeleteHandler({ onDeleted: () => navigate(APP_ROUTE_PATHS.salesOrders) })
+  // The same functions on every render, so that Cmd+K does not get the steps again each time.
+  const advance = useStableRun(onAdvanceStatus)
+  const release = useStableRun((id: string) => void onReleasePicks(id))
+  const remove = useStableRun(onDelete)
+  const invoice = useStableRun(onCreateInvoice)
+  const partial = useStableRun(onCreatePartialInvoice)
   return useMemo<SalesOrderRowActionContext>(
-    () => ({ t, navigate, onAdvanceStatus, onReleasePicks: (id) => onReleasePicks(id), onDelete, onCreateInvoice, onCreatePartialInvoice, onCancel }),
-    [t, navigate, onAdvanceStatus, onReleasePicks, onDelete, onCreateInvoice, onCreatePartialInvoice, onCancel],
+    () => ({
+      t, navigate, onAdvanceStatus: advance, onReleasePicks: release, onDelete: remove,
+      onCreateInvoice: invoice, onCreatePartialInvoice: partial, onCancel,
+    }),
+    [t, navigate, advance, release, remove, invoice, partial, onCancel],
   )
 }
 
