@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
 import { useWorkshopStagedBoxes, type WorkshopStagedBox } from '@/api/workshop'
-import { Badge } from '@/components/ui/badge'
+import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
@@ -31,9 +31,7 @@ function StagedBoxCard({ box }: { box: WorkshopStagedBox }) {
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <h2 className='min-w-0 break-words text-base font-semibold'>{toteLabel}</h2>
         {box.overdue ? (
-          <Badge variant='outline' className='border-warning/40 bg-warning/10 text-warning'>
-            {t('pick.staged.overdue')}
-          </Badge>
+          <StatusBadge status='NOT_COLLECTED' label={t('pick.staged.overdue')} />
         ) : null}
       </div>
       <Link

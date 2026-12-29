@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { PickQueueView } from '../use-pick-queue-view'
+import { StagedBoxList } from './StagedBoxList'
 
 const VIEW_LABEL_KEYS = {
   open: 'pick.queue.view.open',
@@ -10,7 +12,7 @@ const VIEW_LABEL_KEYS = {
 
 const VIEWS = Object.keys(VIEW_LABEL_KEYS) as PickQueueView[]
 
-export function PickQueueViewToggle({ value, onChange }: { value: PickQueueView; onChange: (next: PickQueueView) => void }) {
+function PickQueueViewToggle({ value, onChange }: { value: PickQueueView; onChange: (next: PickQueueView) => void }) {
   const { t } = useTranslation('workshop')
   return (
     <ToggleGroup
@@ -28,5 +30,23 @@ export function PickQueueViewToggle({ value, onChange }: { value: PickQueueView;
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
+  )
+}
+
+/** The switch and what it shows: the staged boxes, else the open queue passed as children. */
+export function PickQueueViews({
+  view,
+  onViewChange,
+  children,
+}: {
+  view: PickQueueView
+  onViewChange: (next: PickQueueView) => void
+  children: ReactNode
+}) {
+  return (
+    <>
+      <PickQueueViewToggle value={view} onChange={onViewChange} />
+      {view === 'staged' ? <StagedBoxList /> : children}
+    </>
   )
 }
