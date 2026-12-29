@@ -53,6 +53,12 @@ export class PreviewAppointmentConfirmationDto {
   @IsBoolean()
   keyDrop?: boolean;
 
+  /** Promised pickup typed for a new booking (AUT-4130). */
+  @ApiPropertyOptional({ type: String, format: 'date-time' })
+  @IsOptional()
+  @IsISO8601()
+  pickupPromisedAt?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

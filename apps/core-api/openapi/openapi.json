@@ -21277,6 +21277,28 @@
         ]
       }
     },
+    "/api/workshop/pick-staged": {
+      "get": {
+        "operationId": "WorkshopController_getStagedBoxes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopStagedBoxesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Boxes of the active site that still hold staged parts, longest standing first (AUT-4092)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/pick-shortages": {
       "get": {
         "operationId": "WorkshopController_getPickShortages",
@@ -89809,6 +89831,66 @@
           "stillNeeded"
         ]
       },
+      "WorkshopStagedBoxDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "toteCode": {
+            "type": "string"
+          },
+          "toteName": {
+            "type": "string"
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "stagedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Last booking of parts into the box."
+          },
+          "stagedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "Standing for more than two days."
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "toteCode",
+          "toteName",
+          "mechanicName",
+          "stagedAt",
+          "stagedByName",
+          "overdue"
+        ]
+      },
+      "WorkshopStagedBoxesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopStagedBoxDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "WorkshopPickShortagesResponseDto": {
         "type": "object",
         "properties": {
@@ -89835,11 +89917,19 @@
           "number": {
             "type": "string",
             "example": "PO-2026-0007"
+          },
+          "expectedDeliveryDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "example": "2026-12-22",
+            "description": "Expected delivery day of the purchase order."
           }
         },
         "required": [
           "id",
-          "number"
+          "number",
+          "expectedDeliveryDate"
         ]
       },
       "WorkshopPickAvailabilityLocationDto": {
@@ -89940,7 +90030,12 @@
           "ordered": {
             "type": "string",
             "example": "4",
-            "description": "Quantity bound to an open requisition or purchase order. Not pickable until released (AUT-2762)."
+            "description": "Quantity bound to an open requisition or purchase order, without delivered pieces. Not pickable until released (AUT-2762)."
+          },
+          "requested": {
+            "type": "string",
+            "example": "1",
+            "description": "Part of `ordered` not ordered yet: only requisitioned or on a draft purchase order."
           },
           "releasable": {
             "type": "string",
@@ -89949,7 +90044,7 @@
           },
           "purchaseOrder": {
             "nullable": true,
-            "description": "Purchase order carrying the ordered quantity; null while only requisitioned.",
+            "description": "Sent purchase order carrying the ordered quantity; null while nothing has been sent.",
             "type": "object",
             "allOf": [
               {
@@ -89982,6 +90077,7 @@
           "reserved",
           "available",
           "ordered",
+          "requested",
           "releasable",
           "purchaseOrder",
           "location",
@@ -94575,6 +94671,10 @@
           },
           "keyDrop": {
             "type": "boolean"
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "reportedIssue": {
             "type": "string"

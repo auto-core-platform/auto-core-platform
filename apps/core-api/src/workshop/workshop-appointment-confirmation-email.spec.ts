@@ -79,6 +79,17 @@ describe('buildAppointmentConfirmationEmail', () => {
     expect(draft.text).not.toMatch(/Kennzeichen|Anlass|Telefon|null/);
   });
 
+  it('names the promised pickup only when there is one', () => {
+    expect(built().text).not.toContain('Abholung');
+    const withPickup = buildAppointmentConfirmationEmail({
+      ...base,
+      pickupAt: new Date('2026-12-10T15:00:00.000Z'),
+    });
+    expect(withPickup.ok && withPickup.draft.text).toContain(
+      'Abholung zugesagt: Donnerstag, 10.12.2026, 16:00 Uhr.',
+    );
+  });
+
   it.each([
     ['NO_CUSTOMER', { customer: null as never }],
     [

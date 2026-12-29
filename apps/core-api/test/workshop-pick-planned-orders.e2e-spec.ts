@@ -328,6 +328,60 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
     await pick(fixture, freeTote.id).expect(201);
   });
 
+  const stagedBoxes = async (token = bearer()) =>
+    (
+      await api()
+        .get('/api/workshop/pick-staged')
+        .set('Authorization', token)
+        .expect(200)
+    ).body.data as { orderId: string }[];
+
+  const stagedBox = async (orderId: string) =>
+    (await stagedBoxes()).find((box) => box.orderId === orderId);
+
+  it('lists a staged box until its parts are taken out, only for its tenant (AUT-4092)', async () => {
+    const fixture = await createPlannedOrder(tomorrow());
+    expect(await stagedBox(fixture.orderId)).toBeUndefined();
+
+    await pick(fixture).expect(201);
+    expect(await stagedBox(fixture.orderId)).toMatchObject({
+      toteCode: expect.stringMatching(/^PLAN-TOTE-/),
+      toteName: 'Planned tote',
+      stagedAt: expect.any(String),
+      overdue: false,
+    });
+
+    const tech = await createRoleBearer(
+      app,
+      basePrisma,
+      { tenantId } as Parameters<typeof createRoleBearer>[2],
+      siteId,
+      'TECH',
+    );
+    await api()
+      .get('/api/workshop/pick-staged')
+      .set('Authorization', `Bearer ${tech}`)
+      .expect(403);
+
+    const foreign = await createTestTenant(basePrisma);
+    const foreignToken = createTestAuthToken(app.get(AuthService), foreign);
+    expect(await stagedBoxes(`Bearer ${foreignToken}`)).toEqual([]);
+    await cleanupTestTenantGraph(
+      createTenantAwarePrisma(basePrisma, foreign.tenantId),
+      foreign.tenantId,
+    ).catch(() => undefined);
+
+    // Entnahme: the mechanic takes all parts out of the box.
+    await api()
+      .post(
+        `/api/workshop/orders/${fixture.orderId}/tasks/${fixture.taskId}/line-items/${fixture.lineId}/issue`,
+      )
+      .set('Authorization', bearer())
+      .send({})
+      .expect(200);
+    expect(await stagedBox(fixture.orderId)).toBeUndefined();
+  });
+
   const cancel = (fixture: Fixture) =>
     api()
       .post(`/api/workshop/orders/${fixture.orderId}/cancel`)

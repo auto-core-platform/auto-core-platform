@@ -24,6 +24,7 @@ import {
   APPOINTMENT_ORDER_SELECT,
   appointmentVisit,
   loadAppointmentSeller,
+  pickupOfAppointment,
 } from './workshop-appointment-mail.load.js';
 import { effectiveBringAt } from './workshop-bring-time.js';
 import { wakeUpAfterCommit } from './workshop-estimate-email-queue.js';
@@ -92,6 +93,7 @@ export class WorkshopAppointmentConfirmationService {
       workshop: seller.workshop,
       orderNumber: order.order_number,
       startAt: effectiveBringAt(order),
+      pickupAt: pickupOfAppointment(order),
       timeZone: seller.timeZone,
       tenantDefaultLocale: seller.locale,
     });

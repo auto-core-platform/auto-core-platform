@@ -84,6 +84,17 @@ describe('WorkshopAppointmentConfirmationPreviewService (AUT-4132)', () => {
     );
   });
 
+  it('names the promised pickup of the form, like the sent mail (AUT-4130)', async () => {
+    const { service } = build();
+    const preview = await service.preview({
+      ...DTO,
+      pickupPromisedAt: '2026-12-10T15:00:00.000Z',
+    });
+    expect(preview.text).toContain(
+      'Abholung zugesagt: Donnerstag, 10.12.2026, 16:00 Uhr.',
+    );
+  });
+
   it('is empty when no mail can be built', async () => {
     const { service } = build({
       vehicle: { make: 'Opel', model: 'Astra', plate: null, customer: null },

@@ -243,6 +243,8 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
         `/api/workshop/orders/${WORKSHOP_ORDER_ID}`,
         createMockWorkshopOrder({ id: WORKSHOP_ORDER_ID, order_number: 'WO-2026-0901' }),
       );
+      // Without labels in the URL the slip reads mechanic and box from the staged boxes (AUT-4092).
+      await mockApi(page, '/api/workshop/pick-staged', { data: [] });
     },
     ready: titleReady('Behälterzettel'),
   },

@@ -6,6 +6,8 @@ type Input = {
   search: string
   vehicle: { id: string } | null
   reportedIssue: string
+  /** AUT-4130: the typed pickup, also while it is still incomplete. */
+  pickup: string
   appointmentTypeId: string
   payerChanged: boolean
   confirmationChosen: boolean

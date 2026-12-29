@@ -10,6 +10,7 @@ export const APPOINTMENT_ORDER_SELECT = {
   scheduled_start_at: true,
   bring_at: true,
   key_drop: true,
+  pickup_promised_at: true,
   car_with_customer_since: true,
   reported_issue: true,
   tasks: {
@@ -40,6 +41,18 @@ export const APPOINTMENT_ORDER_SELECT = {
 export type AppointmentOrder = Prisma.WorkshopOrderGetPayload<{
   select: typeof APPOINTMENT_ORDER_SELECT;
 }>;
+
+/**
+ * AUT-4130: a promise before the confirmed start belongs to an earlier visit (the car left and came back, AUT-4621),
+ * so the mail leaves it out.
+ */
+export function pickupOfAppointment(order: {
+  pickup_promised_at: Date | null;
+  scheduled_start_at: Date;
+}): Date | null {
+  const pickup = order.pickup_promised_at;
+  return pickup && pickup > order.scheduled_start_at ? pickup : null;
+}
 
 export function appointmentVisit(order: AppointmentOrder): AppointmentVisit {
   return {

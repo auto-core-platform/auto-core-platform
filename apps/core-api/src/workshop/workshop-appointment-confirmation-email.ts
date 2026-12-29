@@ -34,6 +34,8 @@ export interface AppointmentConfirmationEmailInput {
   orderNumber: string;
   /** The time the customer brings the car (AUT-4622). */
   startAt: Date;
+  /** Promised pickup (AUT-4130); left out of the mail without one. */
+  pickupAt?: Date | null;
   timeZone: string;
   tenantDefaultLocale: DisplayLanguage;
   now?: Date;
@@ -81,6 +83,15 @@ export function buildAppointmentConfirmationEmail(
         locale: documentLocale,
         now: input.now ?? new Date(),
       }),
+      ...(input.pickupAt
+        ? {
+            pickupLabel: formatAppointmentLabel(
+              input.pickupAt,
+              input.timeZone,
+              documentLocale,
+            ),
+          }
+        : {}),
       documentLocale,
       greeting: appointmentGreeting(customer, documentLocale),
     });

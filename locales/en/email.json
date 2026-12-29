@@ -71,6 +71,7 @@
     "appointmentConfirmation": {
       "subject": "Appointment confirmation {{orderNumber}}",
       "body": "we confirm your workshop appointment.",
+      "pickup": "Promised pickup: {{pickup}}.",
       "footer": "This email relates to your order no. {{orderNumber}}."
     },
     "privacyDeclarationSignatureLink": {

@@ -19,6 +19,8 @@ export const workshopKeys = {
   /** AUT-4132: the mail text of a visit, by what it is built from. */
   appointmentMailPreview: (request: object) => [...workshopKeys.all, 'appointment-mail-preview', request] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
+  /** Under `pickList()`: a pick refreshes the staged boxes too (AUT-4092). */
+  stagedBoxes: () => [...workshopKeys.pickList(), 'staged'] as const,
   partRequests: () => [...workshopKeys.all, 'part-requests'] as const,
   pickListPage: (queryParams?: DataTableQueryParams, when?: PickListWhen) =>
     [...workshopKeys.pickList(), queryParams, when] as const,

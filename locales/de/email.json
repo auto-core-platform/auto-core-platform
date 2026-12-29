@@ -71,6 +71,7 @@
     "appointmentConfirmation": {
       "subject": "Terminbestätigung {{orderNumber}}",
       "body": "wir bestätigen Ihren Werkstatttermin.",
+      "pickup": "Abholung zugesagt: {{pickup}}.",
       "footer": "Diese E-Mail betrifft Ihren Auftrag Nr. {{orderNumber}}."
     },
     "privacyDeclarationSignatureLink": {

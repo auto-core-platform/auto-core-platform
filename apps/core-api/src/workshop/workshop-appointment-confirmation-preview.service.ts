@@ -19,6 +19,7 @@ import {
   APPOINTMENT_ORDER_SELECT,
   appointmentVisit,
   loadAppointmentSeller,
+  pickupOfAppointment,
 } from './workshop-appointment-mail.load.js';
 import type { AppointmentVisit } from './workshop-appointment-mail.js';
 import { planBringTime } from './workshop-bring-plan.js';
@@ -87,6 +88,12 @@ export class WorkshopAppointmentConfirmationPreviewService {
           bring_at: columns?.bring_at,
           scheduled_start_at: start,
         }),
+        pickupAt: pickupOfAppointment({
+          pickup_promised_at: dto.pickupPromisedAt
+            ? new Date(dto.pickupPromisedAt)
+            : booking.pickupPromisedAt,
+          scheduled_start_at: start,
+        }),
         timeZone: seller.timeZone,
         tenantDefaultLocale: seller.locale,
       });
@@ -105,6 +112,7 @@ type Booking = {
   }>['customer'];
   visit: AppointmentVisit;
   existing: Parameters<typeof planBringTime>[0]['existing'];
+  pickupPromisedAt: Date | null;
 };
 
 async function existingBooking(
@@ -128,6 +136,7 @@ async function existingBooking(
     customer: order.customer,
     visit: appointmentVisit(order),
     existing: order,
+    pickupPromisedAt: order.pickup_promised_at,
   };
 }
 
@@ -166,6 +175,7 @@ async function newBooking(
       taskTitles: type ? [type.name] : [],
     },
     existing: null,
+    pickupPromisedAt: null,
   };
 }
 

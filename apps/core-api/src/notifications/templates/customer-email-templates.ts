@@ -146,6 +146,8 @@ export interface AppointmentConfirmationInput extends CustomerMessageContext {
   details: AppointmentMailDetails;
   /** The appointment start, already formatted in the site time zone (AUT-2079). */
   appointmentLabel: string;
+  /** Promised pickup, already formatted (AUT-4130). */
+  pickupLabel?: string;
   calendar: string;
 }
 
@@ -579,6 +581,13 @@ export function renderAppointmentConfirmationEmail(
             t('customer.appointmentDetails.appointment', {
               value: appointment,
             }),
+            ...(input.pickupLabel
+              ? [
+                  t('customer.appointmentConfirmation.pickup', {
+                    pickup: requiredText('pickupLabel', input.pickupLabel),
+                  }),
+                ]
+              : []),
           ]),
           ...workshopBlock(t, input),
           t('customer.appointmentDetails.calendar'),
