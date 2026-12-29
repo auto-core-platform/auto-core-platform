@@ -127,6 +127,7 @@ export const mockPrisma = {
   },
   standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
   workshopTask: {
+    findFirstOrThrow: jest.fn(),
     findFirst: jest.fn(),
     findMany: jest.fn(),
     create: jest.fn(),
@@ -201,7 +202,9 @@ export const mockPrisma = {
   },
   laborOperation: {
     count: jest.fn(),
+    findMany: jest.fn(async () => []),
   },
+  laborCategory: { findMany: jest.fn(async () => []) },
   $queryRaw: jest.fn(),
   $executeRaw: jest.fn(),
   $transaction: jest.fn(),

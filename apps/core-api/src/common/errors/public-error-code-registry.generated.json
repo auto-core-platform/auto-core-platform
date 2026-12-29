@@ -9260,6 +9260,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_PAYER_CHANGE_STALE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_PAYER_REFERENCE_MISSING": {
       "public": true,
       "params": []

@@ -67,15 +67,22 @@ function shareFraction(
   return pct.div(100);
 }
 
-/** Hourly labor the payer's price group re-prices (packages and fixed prices keep their price). */
+/**
+ * Hourly labor the payer's price group re-prices. Packages and fixed prices keep their price, and so does a
+ * line ACP already priced (AUT-4749, `priced_at`): the order shows that price and invoicing keeps it.
+ * Imported lines are marked manual but never priced, so the payer's rate still applies to them.
+ */
 function isHourlyLabor(
   line: Pick<
     DraftInvoiceLineItemInput,
-    'type' | 'package_group_id' | 'is_fixed_price'
+    'type' | 'package_group_id' | 'is_fixed_price' | 'priced_at'
   >,
 ) {
   return (
-    line.type === 'LABOR' && !line.package_group_id && !line.is_fixed_price
+    line.type === 'LABOR' &&
+    !line.package_group_id &&
+    !line.is_fixed_price &&
+    !line.priced_at
   );
 }
 

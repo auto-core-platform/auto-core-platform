@@ -13,6 +13,7 @@ export * from './workshop/documents'
 export * from './workshop/keys'
 export * from './workshop/normalize-order'
 export * from './workshop/order-mutations'
+export * from './workshop/payer-change'
 export {
   fetchAllWorkshopOrders,
   fetchLatestWorkshopOrder,

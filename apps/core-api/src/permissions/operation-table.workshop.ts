@@ -357,6 +357,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.previewPayerChange': op(
+    'workshop.task.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.undoPayerChange': op(
+    'workshop.task.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopOrderTasksController.listTaskLaborEntries': op(
     'workshop.labor_entry.correct',
     ADMINS,

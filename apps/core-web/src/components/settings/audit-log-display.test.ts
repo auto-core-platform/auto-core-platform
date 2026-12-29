@@ -87,6 +87,9 @@ describe('audit log display helpers', () => {
     expect(value('removed_lines', [])).toBe('—')
     expect(value('moved_lines', ['Bremsbelag'])).toBe('Bremsbelag')
     expect(value('moved_to_cost_bearer', 'INTERNAL')).toBe('Intern')
+    // AUT-4749: a payer change writes all four bearers.
+    expect(value('moved_to_cost_bearer', 'CUSTOMER')).toBe('Kunde')
+    expect(value('moved_to_cost_bearer', 'WARRANTY')).toBe('Garantie')
     expect(formatAuditValue(t, 'PHONE', { entityType: 'Customer', field: 'channel', timezone: 'Europe/Vienna' })).toBe('PHONE')
   })
 

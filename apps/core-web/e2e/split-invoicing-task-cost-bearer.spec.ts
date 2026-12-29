@@ -52,6 +52,8 @@ async function openOrderTask(
     flag: boolean;
     costBearer?: string;
     onPatch?: (body: unknown) => void;
+    /** AUT-4749: lines whose price would change; none = no question. */
+    priceLines?: unknown[];
   },
 ) {
   let current = options.costBearer ?? "CUSTOMER";
@@ -86,6 +88,24 @@ async function openOrderTask(
       });
     },
   );
+  await page.route(
+    AutoCorePage.apiRouteMatcher(
+      `/api/workshop/orders/${ORDER_ID}/tasks/${TASK_ID}/price-change/preview`,
+    ),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          state: "state-1",
+          lines: options.priceLines ?? [],
+          oldTotal: "300.00",
+          newTotal: "232.00",
+          unresolved: [],
+        newTotalWithManual: "232.00",
+        }),
+      }),
+  );
   await mockJson(page, `/api/workshop/orders/${ORDER_ID}/estimates`, {
     data: [],
   });
@@ -111,6 +131,29 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
     contentType: "image/png",
   });
 }
+
+const PRICE_LINES = [
+  {
+    lineId: "PAD",
+    itemNo: "PAD",
+    description: "Bremsbelag vorne, Originalteil",
+    manual: false,
+    oldUnitPrice: "100.00",
+    newUnitPrice: "92.00",
+    oldDiscountPercent: null,
+    newDiscountPercent: null,
+  },
+  {
+    lineId: "LAB",
+    itemNo: "LAB",
+    description: "Bremsbeläge erneuern",
+    manual: false,
+    oldUnitPrice: "100.00",
+    newUnitPrice: "70.00",
+    oldDiscountPercent: null,
+    newDiscountPercent: null,
+  },
+];
 
 const VIEWPORTS = [
   { width: 375, height: 812 },
@@ -143,6 +186,7 @@ test.describe("Cost bearer per task (AUT-640)", () => {
         .getByRole("option", { name: deEnums.costBearer.WARRANTY })
         .click();
       await expect(select).toHaveText(deEnums.costBearer.WARRANTY);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       expect(patches).toContainEqual(
         expect.objectContaining({ costBearer: "WARRANTY" }),
       );
@@ -156,6 +200,50 @@ test.describe("Cost bearer per task (AUT-640)", () => {
       }
     });
   }
+
+  test("375px: a changed price is asked about with old and new amount before the payer changes (DE)", async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize(VIEWPORTS[0]);
+    const patches: unknown[] = [];
+    await openOrderTask(page, {
+      flag: true,
+      priceLines: PRICE_LINES,
+      onPatch: (body) => patches.push(body),
+    });
+
+    await page
+      .getByTestId(`task-cost-bearer-${TASK_ID}`)
+      .getByRole("combobox", { name: deWorkshop.taskList.costBearer })
+      .click();
+    await page
+      .getByRole("option", { name: deEnums.costBearer.WARRANTY })
+      .click();
+
+    const dialog = page.getByRole("dialog");
+    const take = dialog.getByRole("button", {
+      name: deWorkshop.payerPrices.take,
+    });
+    await expect(take).toBeFocused();
+    await expect(dialog.getByTestId("payer-prices-lines")).toContainText(
+      "Bremsbelag vorne, Originalteil",
+    );
+    expect(patches).toEqual([]);
+    expect(await controlsShorterThan44(dialog)).toEqual([]);
+    await attach(page, testInfo, "payer-prices-dialog-de-375");
+
+    await take.click();
+    await expect(dialog).toHaveCount(0);
+    expect(patches).toContainEqual(
+      expect.objectContaining({
+        costBearer: "WARRANTY",
+        priceDecision: expect.objectContaining({
+          choice: "NEW",
+          state: "state-1",
+        }),
+      }),
+    );
+  });
 
   test("flag OFF keeps today's screen without the cost bearer", async ({
     page,
