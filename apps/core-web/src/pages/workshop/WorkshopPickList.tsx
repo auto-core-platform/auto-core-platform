@@ -20,6 +20,9 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 import { PickQueueWhenFilter } from '@/features/workshop/components/PickQueueWhenFilter'
+import { PickQueueViewToggle } from '@/features/workshop/components/PickQueueViewToggle'
+import { StagedBoxList } from '@/features/workshop/components/StagedBoxList'
+import { usePickQueueView } from '@/features/workshop/use-pick-queue-view'
 import { usePickBoxReturn } from '@/features/workshop/use-pick-box-return'
 import { usePickQueueWhen } from '@/features/workshop/use-pick-queue-when'
 
@@ -40,6 +43,7 @@ export default function WorkshopPickList() {
   const access = useAccess()
   const canPick = canManageWorkshopTasks(access)
   const drawer = usePickQueueDrawer()
+  const [view, setView] = usePickQueueView()
 
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { setPagination } = tableState
@@ -204,21 +208,29 @@ export default function WorkshopPickList() {
 
       <WorkshopPartRequestsPanel />
 
-      <PickQueueWhenFilter value={when} onChange={setWhen} />
+      <PickQueueViewToggle value={view} onChange={setView} />
 
-      <DataTable
-        columns={columns}
-        data={rows}
-        saveViewTitle={t('pick.queue.saveViewTitle')}
-        pageCount={responseData?.meta?.pageCount ?? 1}
-        isLoading={isLoading}
-        searchPlaceholder={t('pick.queue.searchPlaceholder')}
-        rowBehaviour={{
-          // Read-only roles cannot pick: no click target without a reaction (the drawer renders nothing for them).
-          onRowClick: canPick ? drawer.openRow : undefined,
-        }}
-        {...tableState}
-      />
+      {view === 'staged' ? (
+        <StagedBoxList />
+      ) : (
+        <>
+          <PickQueueWhenFilter value={when} onChange={setWhen} />
+
+          <DataTable
+            columns={columns}
+            data={rows}
+            saveViewTitle={t('pick.queue.saveViewTitle')}
+            pageCount={responseData?.meta?.pageCount ?? 1}
+            isLoading={isLoading}
+            searchPlaceholder={t('pick.queue.searchPlaceholder')}
+            rowBehaviour={{
+              // Read-only roles cannot pick: no click target without a reaction (the drawer renders nothing for them).
+              onRowClick: canPick ? drawer.openRow : undefined,
+            }}
+            {...tableState}
+          />
+        </>
+      )}
 
       <WorkshopOrderPickDrawer
         open={drawer.isOpen}

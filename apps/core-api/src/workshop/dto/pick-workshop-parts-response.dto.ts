@@ -167,6 +167,42 @@ export class WorkshopPickShortagesResponseDto {
   shortageOrderIds!: string[];
 }
 
+export class WorkshopStagedBoxDto {
+  @ApiProperty({ format: 'uuid' })
+  orderId!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty()
+  toteCode!: string;
+
+  @ApiProperty()
+  toteName!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  mechanicName!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Last booking of parts into the box.',
+  })
+  stagedAt!: Date | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  stagedByName!: string | null;
+
+  @ApiProperty({ description: 'Standing for more than two days.' })
+  overdue!: boolean;
+}
+
+export class WorkshopStagedBoxesResponseDto {
+  @ApiProperty({ type: [WorkshopStagedBoxDto] })
+  data!: WorkshopStagedBoxDto[];
+}
+
 export class WorkshopStagingToteDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;

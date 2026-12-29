@@ -46,6 +46,7 @@ import {
   WorkshopPickAvailabilityResponseDto,
   WorkshopPickShortagesQueryDto,
   WorkshopPickShortagesResponseDto,
+  WorkshopStagedBoxesResponseDto,
   WorkshopStagingTotesResponseDto,
   WorkshopTaskResponseDto,
 } from './dto/index.js';
@@ -281,6 +282,18 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('returnStagedPartLine');
     return this.partLineActions.returnStaged(orderId, taskId, lineId, dto);
+  }
+
+  @Get('pick-staged')
+  @ApiOperation({
+    operationId: 'WorkshopController_getStagedBoxes',
+    summary:
+      'Boxes of the active site that still hold staged parts, longest standing first (AUT-4092)',
+  })
+  @ApiOkResponse({ type: WorkshopStagedBoxesResponseDto })
+  getStagedBoxes() {
+    this.logAction('getStagedBoxes');
+    return this.pickPartsService.getStagedBoxes();
   }
 
   @Get('pick-shortages')

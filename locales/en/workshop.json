@@ -1234,6 +1234,11 @@
       "approval": {
         "waiting": "Awaiting approval",
         "declined": "Estimate declined"
+      },
+      "view": {
+        "label": "View",
+        "open": "Open",
+        "staged": "Staged"
       }
     },
     "drawer": {
@@ -1321,6 +1326,15 @@
         "cancelled": "Cancelled (7 days)"
       },
       "cancelledAt": "cancelled {{date}}"
+    },
+    "staged": {
+      "search": "Box, order, mechanic",
+      "empty": "No staged boxes.",
+      "noMatch": "No matches.",
+      "loadFailed": "Could not load the boxes.",
+      "overdue": "Over 2 days",
+      "stagedAt": "Staged at",
+      "stagedBy": "Staged by"
     }
   },
   "orders": {

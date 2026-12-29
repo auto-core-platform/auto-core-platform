@@ -1234,6 +1234,11 @@
       "approval": {
         "waiting": "Wartet auf Freigabe",
         "declined": "KVA abgelehnt"
+      },
+      "view": {
+        "label": "Ansicht",
+        "open": "Offen",
+        "staged": "Bereitgelegt"
       }
     },
     "drawer": {
@@ -1321,6 +1326,15 @@
         "cancelled": "Storniert (7 Tage)"
       },
       "cancelledAt": "storniert {{date}}"
+    },
+    "staged": {
+      "search": "Kiste, Auftrag, Mechaniker",
+      "empty": "Keine Kisten bereitgelegt.",
+      "noMatch": "Keine Treffer.",
+      "loadFailed": "Kisten konnten nicht geladen werden.",
+      "overdue": "Über 2 Tage",
+      "stagedAt": "Bereitgelegt am",
+      "stagedBy": "Bereitgelegt von"
     }
   },
   "orders": {

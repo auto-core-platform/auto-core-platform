@@ -131,7 +131,8 @@
     "age": "Standzeit-Bericht öffnen",
     "margin": "Rohertrag-Bericht öffnen",
     "timeClockMonth": "Monatsauswertung",
-    "timeClockRules": "Arbeitszeit: Grenzwerte"
+    "timeClockRules": "Arbeitszeit: Grenzwerte",
+    "stagedBoxes": "Bereitgelegte Kisten"
   },
   "navKeywords": {
     "partsDemand": "Fehlteile Fehlmenge",
@@ -144,7 +145,8 @@
     "vehicleStockReportMargin": "Rohertrag Marge Gewinn Bericht",
     "timeClock": "Stempeluhr stempeln Anwesenheit Kommen Gehen Pause time clock attendance punch",
     "timeClockMonth": "Lohn Lohnverrechnung Monatsauswertung payroll monthly attendance",
-    "timeClockRules": "Höchstarbeitszeit Ruhezeit Jugendliche"
+    "timeClockRules": "Höchstarbeitszeit Ruhezeit Jugendliche",
+    "stagedBoxes": "Bereitgelegt Kiste Behälter Zettel drucken abholen Behälterzettel"
   },
   "search": {
     "label": "Suche",

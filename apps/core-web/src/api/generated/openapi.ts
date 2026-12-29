@@ -6791,6 +6791,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/pick-staged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Boxes of the active site that still hold staged parts, longest standing first (AUT-4092) */
+        get: operations["WorkshopController_getStagedBoxes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/pick-shortages": {
         parameters: {
             query?: never;
@@ -28617,6 +28634,25 @@ export interface components {
             quantity?: number;
             /** @description true: the part is still needed, the line keeps its quantity and is open again. false: the line quantity is lowered by the returned amount. */
             stillNeeded: boolean;
+        };
+        WorkshopStagedBoxDto: {
+            /** Format: uuid */
+            orderId: string;
+            orderNumber: string;
+            toteCode: string;
+            toteName: string;
+            mechanicName: string | null;
+            /**
+             * Format: date-time
+             * @description Last booking of parts into the box.
+             */
+            stagedAt: string | null;
+            stagedByName: string | null;
+            /** @description Standing for more than two days. */
+            overdue: boolean;
+        };
+        WorkshopStagedBoxesResponseDto: {
+            data: components["schemas"]["WorkshopStagedBoxDto"][];
         };
         WorkshopPickShortagesResponseDto: {
             /** @description Subset of the requested orders with at least one line in Fehlmenge at the active site. */
@@ -54725,6 +54761,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_getStagedBoxes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopStagedBoxesResponseDto"];
+                };
             };
         };
     };

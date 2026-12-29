@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import WorkshopPickToteSlipPage from './WorkshopPickToteSlipPage'
 
@@ -38,7 +38,20 @@ function renderSlip(query = '?mechanic=Max&tote=ZZ-TOTE-W1') {
 }
 
 describe('WorkshopPickToteSlipPage', () => {
+  beforeEach(() => {
+    vi.mocked(workshopApi.useWorkshopStagedBoxes).mockReturnValue({ data: undefined } as never)
+  })
   afterEach(cleanup)
+
+  it('reads mechanic and box from the staged boxes when the order page opens the slip (AUT-4092)', () => {
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false, isError: false } as never)
+    vi.mocked(workshopApi.useWorkshopStagedBoxes).mockReturnValue({
+      data: { data: [{ orderId: 'order-1', toteCode: 'ZZ-TOTE-W2', toteName: 'Kiste 2', mechanicName: 'Mia' }] },
+    } as never)
+    renderSlip('')
+    expect(screen.getByText('Mia')).toBeInTheDocument()
+    expect(screen.getByText('ZZ-TOTE-W2 - Kiste 2')).toBeInTheDocument()
+  })
 
   it('hides a leading "N/A · " of a stored line text', () => {
     const legacy = {

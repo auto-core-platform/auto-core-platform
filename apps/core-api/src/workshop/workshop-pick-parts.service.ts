@@ -66,6 +66,7 @@ import type {
 } from './workshop-pick-allocation.helpers.js';
 
 import Decimal = Prisma.Decimal;
+import { loadStagedBoxes } from './workshop-pick-staged.js';
 import { loadOrderPartSuccessors } from './workshop-part-successors.js';
 
 export interface ValidateOrderStagingParams {
@@ -278,6 +279,17 @@ export class WorkshopPickPartsService {
       throw new NotFoundException(`Workshop order ${orderId} not found`);
     }
     return { lines };
+  }
+
+  /** AUT-4092: the boxes of the active site that still hold parts. */
+  async getStagedBoxes() {
+    return {
+      data: await loadStagedBoxes(
+        this.prisma,
+        await this.tenantContext.getTenantId(),
+        await this.siteContext.getSiteId(),
+      ),
+    };
   }
 
   /** AUT-4058: successors of the superseded parts on the order, for the line and the pick drawer. */

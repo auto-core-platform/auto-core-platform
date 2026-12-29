@@ -1,6 +1,6 @@
 import { stripLeadingNoBrand } from '@/lib/part-line-text'
 import { useEffect, useMemo } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useWorkshopOrder } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
@@ -12,7 +12,8 @@ import { useActionAccess } from '@/features/actions/use-action-access'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getPickDrawerLines } from '@/features/workshop/pick-quantities'
-import { createToteSlipPrintAction, TOTE_SLIP_MECHANIC_PARAM, TOTE_SLIP_TOTE_PARAM } from '@/features/workshop/tote-slip'
+import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
+import { useToteSlipLabels } from '@/features/workshop/use-tote-slip-labels'
 
 const SLIP_PRINT_CSS = `
 @page { size: A6; margin: 6mm; }
@@ -54,14 +55,14 @@ function SlipActions({ orderId }: { orderId: string }) {
 
 function SlipHeader({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
-  const [searchParams] = useSearchParams()
+  const labels = useToteSlipLabels(order.id)
   const emDash = t('toteSlip.emDash')
   return (
     <dl className='grid grid-cols-2 gap-3 border-b border-border pb-3'>
       <SlipField label={t('toteSlip.plate')} value={order.vehicle.plate || emDash} big />
       <SlipField label={t('toteSlip.order')} value={order.order_number} big />
-      <SlipField label={t('toteSlip.mechanic')} value={searchParams.get(TOTE_SLIP_MECHANIC_PARAM) || emDash} />
-      <SlipField label={t('toteSlip.tote')} value={searchParams.get(TOTE_SLIP_TOTE_PARAM) || emDash} />
+      <SlipField label={t('toteSlip.mechanic')} value={labels.mechanic || emDash} />
+      <SlipField label={t('toteSlip.tote')} value={labels.tote || emDash} />
     </dl>
   )
 }
