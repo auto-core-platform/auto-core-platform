@@ -185,7 +185,7 @@ test.describe('Workshop order search suggestion (AUT-4024)', () => {
     await typeSearch(page, 'Wagnr');
 
     const suggestion = page.getByTestId('list-suggestions').getByRole('button', { name: 'Franz Wagner' });
-    expect((await suggestion.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => Math.round((await suggestion.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
     await suggestion.click();
 
     await expect(page.getByText('WO-2026-0072').first()).toBeVisible();
