@@ -33,7 +33,7 @@ describe('PlannerMoveMechanicDialog wording (AUT-4140)', () => {
         onCancel={vi.fn()}
       />,
     )
-    expect(screen.getByText(new RegExp(question.replace('?', '\\?')))).toBeTruthy()
-    expect(screen.getByRole('button', { name: button })).toBeTruthy()
+    expect(screen.getByRole('alertdialog').textContent).toContain(`Überschneidung mit Auftrag WO-2. ${question}`)
+    expect(screen.getAllByRole('button').map((item) => item.textContent)).toContain(button)
   })
 })
