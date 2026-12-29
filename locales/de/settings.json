@@ -4547,5 +4547,25 @@
   "purchaseContractText": {
     "title": "Ankaufvertrag: Text nicht anwaltlich bestätigt",
     "body": "Textversion {{version}} ist noch nicht von einem Anwalt bestätigt. Vor der Verwendung prüfen lassen."
+  },
+  "kpiPersonReport": {
+    "title": "Auswertung je Person",
+    "off": "Aus",
+    "on": "Ein",
+    "basisLabel": "Grundlage *",
+    "basis": {
+      "WORKS_AGREEMENT": "Betriebsvereinbarung vorhanden",
+      "NO_WORKS_COUNCIL_CONSENT": "Kein Betriebsrat, Beschäftigte informiert und einverstanden"
+    },
+    "hintAt": "Diese Auswertung zeigt die Leistung einzelner Beschäftigter. Gibt es einen Betriebsrat, braucht sie in der Regel dessen Zustimmung durch eine Betriebsvereinbarung (§§ 96, 96a ArbVG). Ohne Betriebsrat kann die Zustimmung jedes Beschäftigten nötig sein (§ 10 AVRAG). Bitte klären Sie das vor dem Einschalten und informieren Sie Ihr Team.",
+    "hintDe": "Diese Auswertung zeigt die Leistung einzelner Beschäftigter. Gibt es einen Betriebsrat, hat er dabei mitzubestimmen (§ 87 Abs. 1 Nr. 6 BetrVG). Bitte klären Sie das vor dem Einschalten und informieren Sie Ihr Team.",
+    "enable": "Einschalten",
+    "disable": "Ausschalten",
+    "chooseBasis": "Grundlage wählen.",
+    "confirmed": "Bestätigt von {{name}} am {{date}}",
+    "enabledToast": "Auswertung je Person ist ein.",
+    "disabledToast": "Auswertung je Person ist aus.",
+    "saveFailed": "Einstellung konnte nicht gespeichert werden.",
+    "loadFailed": "Einstellung konnte nicht geladen werden."
   }
 }

@@ -21737,6 +21737,58 @@
         ]
       }
     },
+    "/api/reports/workshop-kpi-person-report": {
+      "get": {
+        "operationId": "WorkshopKpiPersonReportController_getSetting",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiPersonReportResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read whether per-person workshop KPIs are on",
+        "tags": [
+          "Workshop reports"
+        ]
+      },
+      "put": {
+        "operationId": "WorkshopKpiPersonReportController_updateSetting",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkshopKpiPersonReportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiPersonReportResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Turn per-person workshop KPIs on or off",
+        "tags": [
+          "Workshop reports"
+        ]
+      }
+    },
     "/api/reports/workshop-kpi-targets": {
       "get": {
         "operationId": "WorkshopKpiTargetsController_getTargets",
@@ -50351,6 +50403,37 @@
         "summary": "What \"Kassieren\" takes for this order: recipient, gross, down payments, amount and payment way (AUT-4731)",
         "tags": [
           "SalesOrderCheckout"
+        ]
+      }
+    },
+    "/api/invoices/workshop-orders/{orderId}/checkout": {
+      "get": {
+        "operationId": "WorkshopOrderCheckoutController_checkout",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderCheckoutDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What \"Abrechnen und kassieren\" does for a workshop order: customer share, payment way, open drafts and checks (AUT-4738)",
+        "tags": [
+          "WorkshopOrderCheckout"
         ]
       }
     },
@@ -88239,8 +88322,17 @@
             "nullable": true,
             "description": "Productive share at the end of the row period; null for rows without a person."
           },
+          "figures_hidden": {
+            "type": "boolean",
+            "description": "True when fewer than 3 people stand behind the figures and the caller may not see them per person: hours, percentages, labor, parts and fee revenue and hourly rates are null."
+          },
+          "net_revenue": {
+            "type": "string",
+            "description": "Total net revenue of the row; shown to every report reader."
+          },
           "utilisation_clocked_hours": {
             "type": "string",
+            "nullable": true,
             "description": "Clocked hours of days with a productive share: the basis of utilisation_percent."
           },
           "period": {
@@ -88259,7 +88351,8 @@
             "description": "True when the report range cuts the week or month short."
           },
           "available_hours": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "attended_hours": {
             "type": "string",
@@ -88267,19 +88360,24 @@
             "description": "Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. Null without hr.attendance.read."
           },
           "clocked_hours": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "sold_hours": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "labor_net_revenue": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "parts_net_revenue": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "fees_net_revenue": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "utilisation_percent": {
             "type": "string",
@@ -88328,6 +88426,8 @@
           "mechanic_inactive",
           "mechanic_apprentice",
           "mechanic_productive_percent",
+          "figures_hidden",
+          "net_revenue",
           "utilisation_clocked_hours",
           "period",
           "period_start",
@@ -88677,7 +88777,8 @@
           },
           "labor_hours": {
             "type": "string",
-            "description": "Labor hours on the orders, 2 decimals."
+            "nullable": true,
+            "description": "Labor hours on the orders, 2 decimals. Null when the report totals hide person figures."
           },
           "estimated_net": {
             "type": "string",
@@ -88739,6 +88840,69 @@
           "throughput",
           "open_labor_entries",
           "unbilled_work"
+        ]
+      },
+      "WorkshopKpiPersonReportResponseDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "WORKS_AGREEMENT",
+              "NO_WORKS_COUNCIL_CONSENT"
+            ],
+            "nullable": true
+          },
+          "enabled_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "enabled_by_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name (or e-mail) of the user who turned it on."
+          },
+          "countries": {
+            "type": "array",
+            "description": "Countries of the active legal entities: which hint applies.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AT",
+                "DE"
+              ]
+            }
+          }
+        },
+        "required": [
+          "enabled",
+          "basis",
+          "enabled_at",
+          "enabled_by_name",
+          "countries"
+        ]
+      },
+      "UpdateWorkshopKpiPersonReportDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "WORKS_AGREEMENT",
+              "NO_WORKS_COUNCIL_CONSENT"
+            ],
+            "description": "Required to turn the evaluation on."
+          }
+        },
+        "required": [
+          "enabled"
         ]
       },
       "WorkshopKpiTargetsResponseDto": {
@@ -126362,6 +126526,127 @@
           "registers",
           "blocker",
           "invoice"
+        ]
+      },
+      "WorkshopCheckoutOpenDraftDto": {
+        "type": "object",
+        "properties": {
+          "costBearer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "gross": {
+            "type": "string",
+            "description": "Gross, two decimals."
+          }
+        },
+        "required": [
+          "costBearer",
+          "gross"
+        ]
+      },
+      "WorkshopOrderCheckoutDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "description": "The order's site; its register takes cash."
+          },
+          "recipientName": {
+            "type": "string"
+          },
+          "recipientEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "gross": {
+            "type": "string",
+            "description": "The customer's share before down payments."
+          },
+          "downPayments": {
+            "type": "string",
+            "description": "Down payments the invoice deducts."
+          },
+          "amountToPay": {
+            "type": "string",
+            "description": "Open amount of the customer."
+          },
+          "paymentWay": {
+            "type": "string",
+            "enum": [
+              "REGISTER",
+              "EXTERNAL_KASSE",
+              "SIGNED"
+            ],
+            "nullable": true,
+            "description": "Null: the company takes no cash or card in ACP."
+          },
+          "registers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentRegisterDto"
+            }
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PARTS_INCOMPLETE",
+                "ESTIMATE_NOT_APPROVED",
+                "EXTRA_WORK_UNCONFIRMED",
+                "PAYER_MISSING",
+                "CUSTOMER_BLOCKED",
+                "ORDER_NUMBER_MISSING",
+                "APPROVAL_MISSING",
+                "CUSTOMER_DATA_INCOMPLETE",
+                "BILL_TO_CHANGED",
+                "DRAFT_STALE",
+                "DRAFT_BEARER_MISSING",
+                "DOWN_PAYMENT_UNPAID",
+                "DOWN_PAYMENT_EXCEEDS_TOTAL",
+                "NO_REGISTER"
+              ]
+            }
+          },
+          "invoice": {
+            "nullable": true,
+            "description": "The customer's invoice of this billing round.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutInvoiceDto"
+              }
+            ]
+          },
+          "createsDrafts": {
+            "type": "boolean",
+            "description": "Creating the drafts is still to be done."
+          },
+          "openDrafts": {
+            "description": "Warranty and goodwill invoices that stay drafts.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCheckoutOpenDraftDto"
+            }
+          }
+        },
+        "required": [
+          "siteId",
+          "recipientName",
+          "recipientEmail",
+          "gross",
+          "downPayments",
+          "amountToPay",
+          "paymentWay",
+          "registers",
+          "blockers",
+          "invoice",
+          "createsDrafts",
+          "openDrafts"
         ]
       },
       "SearchResultDto": {

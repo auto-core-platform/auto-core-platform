@@ -440,5 +440,10 @@
     "en": "Delivery is unconfirmed. Check before sending again.",
     "de": "Versand unbestätigt. Vor erneutem Senden prüfen.",
     "public": true
+  },
+  "WORKSHOP_CHECKOUT_NO_CUSTOMER": {
+    "en": "This order has no customer to invoice.",
+    "de": "Dieser Auftrag hat keinen Kunden, der eine Rechnung bekommt.",
+    "public": true
   }
 }

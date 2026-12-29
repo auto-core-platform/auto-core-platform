@@ -108,6 +108,8 @@ import { WorkshopCapacityService } from './workshop-capacity.service.js';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
 import { WorkshopKpiReportsController } from './workshop-kpi-reports.controller.js';
 import { WorkshopKpiReportsService } from './workshop-kpi-reports.service.js';
+import { WorkshopKpiPersonReportController } from './workshop-kpi-person-report.controller.js';
+import { WorkshopKpiPersonReportService } from './workshop-kpi-person-report.service.js';
 import { WorkshopKpiTargetsController } from './workshop-kpi-targets.controller.js';
 import { WorkshopKpiTargetsService } from './workshop-kpi-targets.service.js';
 import { RegistrationIntakeModule } from '../registration-intake/registration-intake.module.js';
@@ -160,6 +162,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopOrderTasksController,
     WorkshopOrderPdfController,
     WorkshopKpiReportsController,
+    WorkshopKpiPersonReportController,
     WorkshopKpiTargetsController,
     WorkshopEstimateController,
     WorkshopWaitingTasksController,
@@ -244,6 +247,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopCapacityService,
     WorkshopScheduleService,
     WorkshopKpiReportsService,
+    WorkshopKpiPersonReportService,
     WorkshopKpiTargetsService,
     WorkshopBookingPackageService,
     WorkshopOrderCompletionService,
