@@ -37960,6 +37960,278 @@
         ]
       }
     },
+    "/api/vehicles/{vehicleId}/documents": {
+      "get": {
+        "operationId": "VehicleDocumentController_list",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderDocumentsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleDocumentController_upload",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "REPORT",
+                      "INSURANCE",
+                      "PHOTO",
+                      "OTHER"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleDocumentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/documents/{documentId}": {
+      "patch": {
+        "operationId": "VehicleDocumentController_setCategory",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVehicleDocumentCategoryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleDocumentController_remove",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/documents/{documentId}/restore": {
+      "post": {
+        "operationId": "VehicleDocumentController_restore",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/documents/{documentId}/content": {
+      "get": {
+        "operationId": "VehicleDocumentController_content",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/workshop-photos/{mediaId}/content": {
+      "get": {
+        "operationId": "VehicleDocumentController_photoContent",
+        "parameters": [
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
     "/api/inspection-source-connections": {
       "get": {
         "operationId": "InspectionExchangeController_listConnections",
@@ -92726,6 +92998,19 @@
           "deletedBy": {
             "type": "string",
             "nullable": true
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null for a file added at the vehicle itself."
+          },
+          "workshopOrderNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "previousHolder": {
+            "type": "boolean",
+            "description": "Added while someone else held the vehicle; may name the previous holder."
           }
         },
         "required": [
@@ -92737,7 +93022,10 @@
           "uploadedAt",
           "uploadedBy",
           "deletedAt",
-          "deletedBy"
+          "deletedBy",
+          "workshopOrderId",
+          "workshopOrderNumber",
+          "previousHolder"
         ]
       },
       "WorkshopOrderPhotoDto": {
@@ -92757,6 +93045,12 @@
             "type": "string",
             "nullable": true
           },
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "workshopOrderNumber": {
+            "type": "string"
+          },
           "mimeType": {
             "type": "string"
           },
@@ -92773,6 +93067,8 @@
           "id",
           "source",
           "taskTitle",
+          "workshopOrderId",
+          "workshopOrderNumber",
           "mimeType",
           "uploadedAt",
           "uploadedBy"

@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockCustomer, createMockVehicleListItem, createMockVehicleStockRow } from './utils/mock-factories'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
@@ -439,5 +440,62 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+
+  test('AUT-3649 WHEN the Dokumente tab is opened at 375px THEN files and order photos are listed and a new one can be added', { tag: '@mobile' }, async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await page.setViewportSize({ width: 375, height: 844 })
+    const documents = [
+      {
+        id: 'doc-1',
+        category: 'OTHER',
+        fileName: 'zulassungsschein.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 12,
+        uploadedAt: '2026-01-05T09:30:00.000Z',
+        uploadedBy: 'Sabine Berater',
+        deletedAt: null,
+        deletedBy: null,
+        workshopOrderId: null,
+        workshopOrderNumber: null,
+        previousHolder: true,
+      },
+    ]
+    const photos = [
+      {
+        id: 'media-1',
+        source: 'CHECK_IN',
+        taskTitle: null,
+        workshopOrderId: 'wo-1',
+        workshopOrderNumber: 'WO-2026-0051',
+        mimeType: 'image/jpeg',
+        uploadedAt: '2026-01-05T08:00:00.000Z',
+        uploadedBy: 'Tom Mechanik',
+      },
+    ]
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/documents`), (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { documents, photos } })
+      documents.unshift({ ...documents[0], id: 'doc-2', category: 'PHOTO', fileName: 'hagel.jpg', mimeType: 'image/jpeg', previousHolder: false })
+      return route.fulfill({ status: 201, json: documents[0] })
+    })
+    await ensureDefaultScopeContextHandshake(page)
+    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [] })
+    await mockJson(page, `/api/tyre-sets/by-vehicle/${vehicle.id}`, [])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/identity-lookup'), (route) => route.fulfill({ json: { data: [] } }))
+    await openVehicle(page)
+    await page.getByRole('tab', { name: deVehicles.detail.tabs.documents }).tap()
+
+    const panel = page.getByTestId('vehicle-documents')
+    await expect(panel.getByRole('button', { name: deWorkshop.orderDocuments.camera })).toBeVisible()
+    await panel.getByTestId('order-document-file-input').setInputFiles({ name: 'hagel.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('a') })
+    await expect(panel.getByTestId('order-document')).toHaveCount(2)
+    await expect(panel.getByText(deWorkshop.orderDocuments.previousHolder, { exact: true })).toHaveCount(1)
+    await expect(panel.getByRole('link', { name: 'Auftrag WO-2026-0051' })).toBeVisible()
+
+    expect(await controlsShorterThan44(panel)).toEqual([])
+    await expectNoPageScroll(page)
+    expect(errors).toEqual([])
+    await panel.scrollIntoViewIfNeeded()
+    await testInfo.attach('vehicle-documents-de-375', { body: await panel.screenshot(), contentType: 'image/png' })
   })
 })

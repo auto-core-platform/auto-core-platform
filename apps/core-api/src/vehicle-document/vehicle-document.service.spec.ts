@@ -17,7 +17,9 @@ type Mock = jest.Mock<(...args: unknown[]) => Promise<unknown>>;
 const mock = (value?: unknown): Mock =>
   jest.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(value);
 
-function build(vehicle: { id: string } | null = { id: 'new-car' }) {
+function build(
+  vehicle: { customer_id: string | null } | null = { customer_id: 'holder' },
+) {
   const storage = {
     read: mock(Buffer.from('x')),
     store: mock(),
@@ -32,7 +34,12 @@ function build(vehicle: { id: string } | null = { id: 'new-car' }) {
   const rows = [row('a', 'application/pdf'), row('b', 'image/jpeg')];
   const tx = {
     $queryRaw: mock([{ id: 'wo-1' }]),
-    workshopOrder: { findFirstOrThrow: mock({ vehicle_id: 'new-car' }) },
+    workshopOrder: {
+      findFirstOrThrow: mock({
+        vehicle_id: 'new-car',
+        vehicle: { customer_id: 'holder' },
+      }),
+    },
     vehicleDocument: {
       findMany: mock(rows),
       updateMany: mock({ count: 1 }),
@@ -40,8 +47,15 @@ function build(vehicle: { id: string } | null = { id: 'new-car' }) {
     },
   };
   const prisma = {
-    vehicle: { findFirst: mock(vehicle) },
-    vehicleDocument: { findMany: mock(rows) },
+    vehicle: {
+      findFirst: mock(vehicle),
+      findFirstOrThrow: mock(vehicle),
+    },
+    vehicleDocument: {
+      findMany: mock(rows),
+      create: mock(),
+      updateMany: mock({ count: 1 }),
+    },
     $transaction: mock(),
   };
   prisma.$transaction.mockImplementation((work) =>
@@ -72,6 +86,7 @@ describe('VehicleDocumentService.withFilesMoved (AUT-4038)', () => {
         vehicle_id: 'new-car',
         storage_bucket: 'media',
         storage_key: 'new/b',
+        holder_customer_id: 'holder',
       },
     });
     expect(removed()).toEqual(['old/a', 'old/b']);
@@ -166,6 +181,11 @@ describe('VehicleDocumentService.upload (AUT-4038)', () => {
     createdAt: new Date(),
     uploaded_by: null,
     deleted_by: null,
+    deletedAt: null,
+    workshop_order_id: 'wo-1',
+    workshop_order: { order_number: 'WO-1' },
+    holder_customer_id: 'holder',
+    vehicle: { customer_id: 'holder' },
   };
 
   it('stores the file under the new vehicle when the order changed it meanwhile', async () => {
@@ -187,7 +207,98 @@ describe('VehicleDocumentService.upload (AUT-4038)', () => {
     expect(tx.vehicleDocument.create).toHaveBeenCalledTimes(1);
     expect(tx.vehicleDocument.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ vehicle_id: 'new-car' }),
+        data: expect.objectContaining({
+          vehicle_id: 'new-car',
+          holder_customer_id: 'holder',
+        }),
+      }),
+    );
+  });
+});
+
+describe('VehicleDocumentService at the vehicle (AUT-3649)', () => {
+  const scope = { tenantId: 't-1', vehicleId: 'car', siteIds: ['site-a'] };
+  const stored = (holder: string | null, current: string | null) => ({
+    id: 'a',
+    category: 'OTHER',
+    createdAt: new Date(),
+    uploaded_by: null,
+    deleted_by: null,
+    deletedAt: null,
+    workshop_order_id: null,
+    workshop_order: null,
+    holder_customer_id: holder,
+    vehicle: { customer_id: current },
+  });
+  const ownOrdersOrNone = [
+    { workshop_order_id: null },
+    { workshop_order: { is: { site_id: { in: ['site-a'] } } } },
+  ];
+
+  it.each([
+    ['added under the current holder', 'anna', 'anna', false],
+    ['added before a holder change', 'anna', 'ben', true],
+    ['added before the holder was removed', 'anna', null, true],
+    ['added without a holder', null, 'ben', false],
+  ])('marks a file %s: %s -> %s', async (_case, holder, current, marked) => {
+    const { service, prisma } = build();
+    prisma.vehicleDocument.findMany.mockResolvedValue([
+      stored(holder, current),
+    ]);
+
+    const [document] = await service.list(scope);
+
+    expect(document.previousHolder).toBe(marked);
+  });
+
+  it('lists the files of the vehicle and of orders at readable sites only', async () => {
+    const { service, prisma } = build();
+    prisma.vehicleDocument.findMany.mockResolvedValue([]);
+
+    await service.list(scope);
+
+    expect(prisma.vehicleDocument.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 't-1', vehicle_id: 'car', OR: ownOrdersOrNone },
+      }),
+    );
+  });
+
+  it('adds a file without an order and remembers the holder', async () => {
+    const { service, prisma } = build();
+    prisma.vehicleDocument.create.mockResolvedValue(stored('holder', 'holder'));
+
+    await service.upload(
+      scope,
+      'user-1',
+      { originalname: 'z.pdf', buffer: Buffer.from('%PDF-1.4 z') },
+      undefined,
+    );
+
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(prisma.vehicleDocument.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          vehicle_id: 'car',
+          holder_customer_id: 'holder',
+        }),
+      }),
+    );
+  });
+
+  it('lets an order change only its own files', async () => {
+    const { service, prisma } = build();
+
+    await service.remove(TARGET, 'a', 'user-1');
+
+    expect(prisma.vehicleDocument.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 't-1',
+          workshop_order_id: 'wo-1',
+          id: 'a',
+          deleted_at: null,
+        },
       }),
     );
   });

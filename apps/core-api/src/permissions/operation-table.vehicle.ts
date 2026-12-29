@@ -51,6 +51,41 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'VehicleDocumentController.list': op(
+    'vehicle.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'VehicleDocumentController.content': op(
+    'vehicle.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'VehicleDocumentController.photoContent': op(
+    'vehicle.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'VehicleDocumentController.upload': op(
+    'vehicle.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehicleDocumentController.setCategory': op(
+    'vehicle.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehicleDocumentController.remove': op(
+    'vehicle.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehicleDocumentController.restore': op(
+    'vehicle.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'VehicleController.findAll': op('vehicle.read', BACK_OFFICE_DEMO, 'tenant'),
   'VehicleController.cappedCount': op(
     'vehicle.read',

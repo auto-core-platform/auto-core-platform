@@ -96,6 +96,11 @@ export async function moveCustomerRecords(
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.customerAdvance.updateMany({ where, data });
   await tx.vehicleParty.updateMany({ where, data });
+  // AUT-3649: the same person, so their files must not look like a previous holder's.
+  await tx.vehicleDocument.updateMany({
+    where: { tenant_id: tenantId, holder_customer_id: sourceId },
+    data: { holder_customer_id: targetId },
+  });
   // AUT-4548: the order, its history and its signed PDFs move together.
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.vehicleOrder.updateMany({ where, data });

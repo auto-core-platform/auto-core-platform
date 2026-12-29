@@ -120,7 +120,8 @@
     "tabs": {
       "activeOrders": "Active Orders",
       "invoiceHistory": "Invoice History",
-      "serviceOrders": "Service Orders"
+      "serviceOrders": "Service Orders",
+      "documents": "Documents"
     },
     "tables": {
       "orderNumber": "Order #",
