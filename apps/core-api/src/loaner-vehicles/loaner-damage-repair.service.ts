@@ -22,10 +22,12 @@ export class LoanerDamageRepairService {
 
   /** Notes the order and cost bearer on the return's new damages and puts the car into the workshop. */
   async openDamageOrder(loanerVehicleId: string, dto: LoanerDamageOrderDto) {
-    const { tenantId, vehicle } = await this.findVehicle(loanerVehicleId);
+    const { tenantId, siteId, vehicle } =
+      await this.findVehicle(loanerVehicleId);
     const order = await this.prisma.workshopOrder.findFirst({
       where: {
         tenant_id: tenantId,
+        site_id: siteId,
         id: dto.orderId,
         vehicle_id: vehicle.vehicle_id,
       },
@@ -108,6 +110,6 @@ export class LoanerDamageRepairService {
     if (!vehicle) {
       throw new NotFoundException(`Loaner vehicle ${id} not found`);
     }
-    return { tenantId, vehicle };
+    return { tenantId, siteId, vehicle };
   }
 }

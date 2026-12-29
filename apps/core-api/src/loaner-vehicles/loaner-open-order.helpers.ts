@@ -44,6 +44,7 @@ export async function findLoanerOpenOrders(
   window: Window,
 ): Promise<Map<string, string>> {
   if (vehicleIds.length === 0) return new Map();
+  // site-scope-exempt: an open order at any site keeps the physical car away (AUT-3996).
   const orders = await db.workshopOrder.findMany({
     where: {
       tenant_id: tenantId,
