@@ -59,16 +59,32 @@ function useDiscountLeaveGuard(save: () => Promise<boolean>, hasUnsaved: () => b
   }
 }
 
-/** For preview and regenerate: they would drop an invalid entry, so they wait until it is corrected. */
-function useCompleteSave(save: () => Promise<boolean>, state: RefObject<CheckoutDiscountState | null>) {
+/** Preview and regenerate would drop an invalid entry, so both wait until every entry is stored. */
+function useCompleteDraftActions(
+  invoiceId: string | null | undefined,
+  state: RefObject<CheckoutDiscountState | null>,
+  save: () => Promise<boolean>,
+  requestSave: () => void,
+) {
   const { t } = useTranslation('workshop')
-  return useCallback(async () => {
+  const saveComplete = useCallback(async () => {
     if (!(await save())) return false
     const current = state.current
     if (!current || !hasInvalidEntry(current.overrides, current.groups)) return true
     toast.error(t('checkoutSummary.disabledInvalidDiscount'))
     return false
   }, [save, state, t])
+
+  /** The server keeps stored discounts per line: save first, then place the ones for newly added lines. */
+  const saveAround = async (action: () => Promise<void>) => {
+    if (!(await saveComplete())) return
+    await action()
+    requestSave()
+  }
+
+  // AUT-3336: the draft preview opens only once an entered discount is stored.
+  const preview = useInvoiceDraftPreview(invoiceId, saveComplete)
+  return { saveAround, preview }
 }
 
 /**
@@ -119,8 +135,6 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
     return queue.current
   }, [send, storedInvoice])
 
-  const saveComplete = useCompleteSave(save, state)
-
   /** For the issue flow: waits for a running save, sends only what the draft lacks and passes a failure on. */
   const saveForIssue = useCallback(
     (args: SaveDiscountsArgs) => {
@@ -164,16 +178,8 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
 
   const requestSave = useRequestedSave(save)
 
-  /** The server keeps stored discounts per line: save first, then place the ones for newly added lines. */
-  const saveAround = async (action: () => Promise<void>) => {
-    if (!(await saveComplete())) return
-    await action()
-    requestSave()
-  }
-
   const leaveDialogProps = useDiscountLeaveGuard(save, hasUnsaved)
-  // AUT-3336: the draft preview opens only once an entered discount is stored.
-  const preview = useInvoiceDraftPreview(latest.invoiceId, saveComplete)
+  const { saveAround, preview } = useCompleteDraftActions(latest.invoiceId, state, save, requestSave)
 
   return {
     save,
