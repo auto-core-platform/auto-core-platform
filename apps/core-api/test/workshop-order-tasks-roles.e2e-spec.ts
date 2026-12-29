@@ -426,6 +426,18 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     );
   });
 
+  describe('POST /api/workshop/part-requests/:lineItemId/pick-exclusion', () => {
+    it('refuses TECH with 403 (AUT-4089)', async () => {
+      await api()
+        .post(
+          '/api/workshop/part-requests/00000000-0000-0000-0000-000000000000/pick-exclusion',
+        )
+        .set('Authorization', `Bearer ${techToken}`)
+        .send({ excluded: true })
+        .expect(403);
+    });
+  });
+
   describe('POST /api/workshop/orders/:id/pick-parts', () => {
     it('lets the DEMO session past the role check on pick-parts (unknown destination reaches location validation)', async () => {
       const { orderId } = await createTestOrder();

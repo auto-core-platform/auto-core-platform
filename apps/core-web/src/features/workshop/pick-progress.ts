@@ -1,4 +1,5 @@
 import type { WorkshopOrder } from '@/api/types'
+import { getFreePartLines } from './free-part-lines'
 import { getRequiredPartLines, type WorkshopRequiredPartLine } from './pick-utils'
 
 /** Pick progress of an order as the parts desk reads it: nothing, some lines or all lines staged. */
@@ -49,6 +50,9 @@ export function getPickStagingProgress(order: WorkshopOrder | null | undefined):
     const status = statusByLineId.get(line.workshopTaskLineItemId)
     return status != null && DONE_EXECUTION_STATUSES.has(status)
   }).length
-  const state: PickStagingState = done === 0 ? 'open' : done < lines.length ? 'partial' : 'ready'
-  return { done, total: lines.length, state, ...singleLineQuantity(order, lines, done) }
+  // Open free-text parts count as not staged, so the order never reads as complete (AUT-4089).
+  const free = getFreePartLines(order).length
+  const total = lines.length + free
+  const state: PickStagingState = done === 0 ? 'open' : done < total ? 'partial' : 'ready'
+  return { done, total, state, ...(free === 0 ? singleLineQuantity(order, lines, done) : {}) }
 }

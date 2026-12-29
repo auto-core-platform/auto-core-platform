@@ -174,6 +174,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'internal_cost_rate',
     'stock_prep_cost',
     'deferred_part_reservation',
+    'pick_excluded',
     'cost_bearer',
     'customer_share_pct',
     ...TIMESTAMPS,

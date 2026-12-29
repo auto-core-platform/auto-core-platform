@@ -26,6 +26,7 @@ import {
   AddWorkshopTaskLineFromCatalogDto,
   AddWorkshopTaskLineFromCatalogResponseDto,
   AssignWorkshopPartRequestDto,
+  SetWorkshopPartPickExclusionDto,
   CorrectWorkshopLaborEntryDto,
   CreateWorkshopTaskDto,
   WorkshopLaborEntryDto,
@@ -150,7 +151,7 @@ export class WorkshopOrderTasksController {
   @Get('part-requests')
   @ApiOperation({
     operationId: 'WorkshopController_listPartRequests',
-    summary: 'Open mechanic part requests without a catalog article',
+    summary: 'Open parts without a catalog article (mechanic and advisor)',
   })
   @ApiOkResponse({ type: WorkshopPartRequestListDto })
   listPartRequests(@Query() query: WorkshopPartRequestListQueryDto) {
@@ -171,6 +172,21 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('assignPartRequest');
     return this.partRequests.assign(lineItemId, dto);
+  }
+
+  @Post('part-requests/:lineItemId/pick-exclusion')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_setPartPickExclusion',
+    summary: 'Exclude a free-text part line from picking, or take it back',
+  })
+  @ApiOkResponse({ description: 'The exclusion is stored.' })
+  setPartPickExclusion(
+    @Param('lineItemId') lineItemId: string,
+    @Body() dto: SetWorkshopPartPickExclusionDto,
+  ) {
+    this.logAction('setPartPickExclusion');
+    return this.partRequests.setPickExclusion(lineItemId, dto.excluded);
   }
 
   @Post('part-requests/:lineItemId/cancel')

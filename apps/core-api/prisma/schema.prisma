@@ -9561,6 +9561,8 @@ model WorkshopTaskLineItem {
   description               String
   /// AUT-2309: the mechanic's own words of a part request, kept when the line links a catalog article.
   requested_text            String?
+  /// AUT-4089: a free-text part the parts desk took out of picking (external part or pure cost line).
+  pick_excluded             Boolean                          @default(false)
   /// AUT-4581: part number this line was ordered as before the supplier replaced it.
   replaces_item_no          String?
   /// AUT-4581: list price of the replacement while the agreed customer price stayed.

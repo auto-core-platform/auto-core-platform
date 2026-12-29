@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link2 } from 'lucide-react'
+import { Ban, Link2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import { useWorkshopPartRequests, type PartRequestFilter } from '@/api/workshop-part-requests'
@@ -10,6 +10,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
   createWorkshopPartRequestAssignAction,
   createWorkshopPartRequestCancelAction,
+  createWorkshopPartRequestExcludeAction,
   workshopPartRequestAssignActionId,
 } from '@/features/actions/workshop-part-request-actions'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
@@ -19,13 +20,15 @@ import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
+import type { WorkshopPartRequest } from '@/api/types'
 import { partRequestLabel } from './part-request-label'
 import { PART_REQUESTS_SECTION_ID } from './PickQueueHeaderActions'
+import { usePartPickExclusion } from '../use-part-pick-exclusion'
 
-/** Order number, mechanic (omitted when unassigned, AUT-2567) and request time. */
-function requestMetaSegments(request: { orderNumber: string; mechanicName?: string | null; requestedAt: string }): string[] {
-  const mechanic = request.mechanicName?.trim()
-  return [request.orderNumber, ...(mechanic ? [mechanic] : []), formatDateTime(request.requestedAt)]
+/** Order number, source, mechanic (only for their requests; omitted when unassigned, AUT-2567) and time. */
+function requestMetaSegments(request: WorkshopPartRequest, sourceLabel: string | null): string[] {
+  const mechanic = request.source === 'SERVICE_ADVISOR' ? undefined : request.mechanicName?.trim()
+  return [request.orderNumber, ...(sourceLabel ? [sourceLabel] : []), ...(mechanic ? [mechanic] : []), formatDateTime(request.requestedAt)]
 }
 
 const AssignDialog = lazy(() =>
@@ -52,7 +55,7 @@ function PartRequestFilterToggle({ showCancelled, onChange }: { showCancelled: b
   )
 }
 
-/** Open part requests of mechanics without a catalog article; parts staff link them so they can be picked (AUT-2048). */
+/** Open parts without a catalog article (mechanic requests and advisor free text); parts staff link them so they can be picked (AUT-2048, AUT-4089). */
 export function WorkshopPartRequestsPanel() {
   const { t } = useTranslation('workshop')
   const access = useAccess()
@@ -63,6 +66,8 @@ export function WorkshopPartRequestsPanel() {
   const [assignActionId, setAssignActionId] = useState<string | null>(null)
   const assignLabel = t('pick.requests.assign')
   const cancelLabel = t('partBlockers.cancel')
+  const excludeLabel = t('pick.requests.exclude')
+  const excludeById = usePartPickExclusion()
   const { mutateAsync: cancelMutate } = useCancelWorkshopPartRequest()
   const cancelById = useCallback(
     async (lineItemId: string) => {
@@ -78,20 +83,21 @@ export function WorkshopPartRequestsPanel() {
 
   // Cmd+K: one child per open request (its own section key, the pick queue publishes next to it).
   useEffect(() => {
-    const entries = allowed
-      ? requests.map((request) => ({
-          lineItemId: request.lineItemId,
-          label: `${partRequestLabel(request.itemNo, request.description)} (${request.orderNumber})`,
-        }))
-      : []
+    const open = allowed ? requests : []
+    const toEntry = (request: WorkshopPartRequest) => ({
+      lineItemId: request.lineItemId,
+      label: `${partRequestLabel(request.itemNo, request.description)} (${request.orderNumber})`,
+    })
+    const advisor = open.filter((request) => request.source === 'SERVICE_ADVISOR')
     const actions = [
-      createWorkshopPartRequestAssignAction({ label: assignLabel, entries }),
-      createWorkshopPartRequestCancelAction({ label: cancelLabel, entries }),
+      createWorkshopPartRequestAssignAction({ label: assignLabel, entries: open.map(toEntry) }),
+      createWorkshopPartRequestCancelAction({ label: cancelLabel, entries: open.filter((request) => !advisor.includes(request)).map(toEntry) }),
+      createWorkshopPartRequestExcludeAction({ label: excludeLabel, entries: advisor.map(toEntry) }),
     ]
-    const items = mapRegistryActionsToPalette(actions, access, {}, { open: setAssignActionId, cancel: (id) => void cancelById(id) }, () => '')
+    const items = mapRegistryActionsToPalette(actions, access, {}, { open: setAssignActionId, cancel: (id) => void cancelById(id), exclude: excludeById }, () => '')
     publishSelectionPaletteSection(items.length > 0 ? { heading: t('pick.requests.title'), items } : null, 'part-requests')
     return () => publishSelectionPaletteSection(null, 'part-requests')
-  }, [access, allowed, assignLabel, cancelById, cancelLabel, requests, t])
+  }, [access, allowed, assignLabel, cancelById, cancelLabel, excludeById, excludeLabel, requests, t])
 
   if (!allowed) return null
   if (isError) {
@@ -122,7 +128,7 @@ export function WorkshopPartRequestsPanel() {
                 {partRequestLabel(request.itemNo, request.description)} × {request.qty}
               </p>
               <p className='text-sm text-muted-foreground'>
-                {requestMetaSegments(request).join(' · ')}
+                {requestMetaSegments(request, request.source ? t(`pick.requests.source.${request.source}`) : null).join(' · ')}
                 {request.cancelledAt && ` · ${t('pick.requests.cancelledAt', { date: formatDateTime(request.cancelledAt) })}`}
               </p>
             </div>
@@ -137,6 +143,17 @@ export function WorkshopPartRequestsPanel() {
                 {assignLabel}
               </Button>
             )}
+            {request.source === 'SERVICE_ADVISOR' ? (
+              <Button
+                variant='ghost'
+                className='min-h-11'
+                data-action-id={ENTITY_ACTION_IDS.workshopPartRequestExclude}
+                onClick={() => excludeById(request.lineItemId)}
+              >
+                <Ban className='mr-2 h-4 w-4' />
+                {excludeLabel}
+              </Button>
+            ) : null}
             {assignActionId === workshopPartRequestAssignActionId(request.lineItemId) && (
               <Suspense fallback={null}>
                 <AssignDialog

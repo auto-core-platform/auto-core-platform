@@ -45,6 +45,7 @@ describe('WorkshopPickList KVA state (AUT-3875)', () => {
     mocked(workshopApi.useWorkshopPickShortages).mockReturnValue({ data: undefined })
     mocked(workshopApi.useConfirmPickBoxReturned).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     mocked(partLinesApi.useCancelWorkshopPartRequest).mockReturnValue({ mutateAsync: vi.fn() })
+    mocked(partRequestsApi.useSetWorkshopPartPickExclusion).mockReturnValue({ mutateAsync: vi.fn() })
     mocked(partRequestsApi.useWorkshopPartRequests).mockReturnValue({ data: [], isError: false })
   })
   afterEach(cleanup)

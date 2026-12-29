@@ -16,6 +16,7 @@ import type { StorageLocation } from '@/api/locations'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
 import { PickLineStock, PickSortToggle, usePickLineOrder } from '@/features/workshop/components/PickLineStock'
 import { PickLineSuccessor } from '@/features/workshop/components/PickLineSuccessor'
+import { PickDrawerFreeParts } from '@/features/workshop/components/PickDrawerFreeParts'
 import { SuccessorPalette } from '@/features/workshop/SuccessorPalette'
 import type { WorkshopOrder } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
@@ -737,6 +738,7 @@ function WorkshopOrderPickDrawerBody({
 
       <div className='px-4 sm:px-6 py-4 flex-1 min-h-0 flex flex-col gap-4'>
         <PickDrawerApprovalNotice order={order} />
+        <PickDrawerFreeParts order={order} />
 
         <PickToteField
           assignedId={assignedStagingLocationId}

@@ -52,3 +52,27 @@ export const useAssignWorkshopPartRequest = () => {
     },
   })
 }
+
+/** AUT-4089: takes an advisor's free-text part out of picking (external part, cost line), or back in. */
+export const useSetWorkshopPartPickExclusion = () => {
+  const queryClient = useQueryClient()
+  return useMutation<unknown, Error, { lineItemId: string; excluded: boolean }>({
+    mutationKey: ['workshop', 'part-request', 'pick-exclusion'],
+    mutationFn: async ({ lineItemId, excluded }) => {
+      const response = await fetchWithAuth(`${PART_REQUESTS_API}/${lineItemId}/pick-exclusion`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ excluded }),
+      })
+      if (!response.ok) {
+        throw await parseHttpError(response, i18n.t('workshop:pick.requests.excludeFailed'))
+      }
+      return response.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: workshopKeys.partRequests() })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+    },
+  })
+}

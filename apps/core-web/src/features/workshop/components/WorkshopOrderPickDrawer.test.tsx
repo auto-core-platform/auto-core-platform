@@ -142,6 +142,35 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(screen.getByTestId('pick-tote-assigned')).toBeInTheDocument()
   })
 
+  it('names free-text parts as "Ohne Artikelnummer" next to the pickable ones (AUT-4089)', () => {
+    const order = createOrder('tote-1')
+    order.tasks[0].lineItems.push({ id: 'free-1', type: 'PART', catalogItemId: null, itemNo: '', description: 'Keilriemen', qty: 1 } as never)
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const notice = screen.getByTestId('pick-free-parts')
+    expect(notice).toHaveTextContent(deWorkshop.pick.drawer.noArticle)
+    expect(notice).toHaveTextContent('Keilriemen × 1 · Inspect')
+    expect(screen.getByLabelText(qtyLabel)).toHaveValue('2')
+  })
+
+  it('shows no "Ohne Artikelnummer" notice when every part has an article (AUT-4089)', () => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(screen.queryByTestId('pick-free-parts')).toBeNull()
+  })
+
   // AUT-2052: scan mode builds on the visible quantities; manual edits survive later scans.
   it('keeps manual quantity edits between scans, counts by EAN and reports complete lines', () => {
     const order = createOrder('tote-1', 3)

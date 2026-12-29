@@ -180,6 +180,14 @@ export class WorkshopTaskLineItemResponseDto {
   requestedText?: string | null;
 
   @ApiProperty({
+    type: Boolean,
+    required: false,
+    description:
+      'AUT-4089: free-text part taken out of picking (external part or cost line).',
+  })
+  pickExcluded?: boolean;
+
+  @ApiProperty({
     type: String,
     required: false,
     nullable: true,

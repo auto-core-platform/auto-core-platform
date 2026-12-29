@@ -445,6 +445,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             itemNo: line.item_no,
             description: line.description,
             requestedText: line.requested_text ?? null,
+            ...(line.pick_excluded ? { pickExcluded: true } : {}),
             replacesItemNo: line.replaces_item_no ?? null,
             replacementListPrice:
               line.replacement_list_price?.toString() ?? null,

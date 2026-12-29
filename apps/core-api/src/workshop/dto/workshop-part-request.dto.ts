@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsUUID } from 'class-validator';
 
 export class WorkshopPartRequestDto {
   @ApiProperty()
@@ -42,6 +42,14 @@ export class WorkshopPartRequestDto {
     description: 'When the request was cancelled (CANCELLED rows only).',
   })
   cancelledAt!: string | null;
+
+  @ApiProperty({
+    type: String,
+    enum: ['SERVICE_ADVISOR', 'MECHANIC'],
+    nullable: true,
+    description: 'Who wrote the part (open rows only).',
+  })
+  source!: 'SERVICE_ADVISOR' | 'MECHANIC' | null;
 }
 
 export class WorkshopPartRequestListQueryDto {
@@ -65,4 +73,12 @@ export class AssignWorkshopPartRequestDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   catalogItemId!: string;
+}
+
+export class SetWorkshopPartPickExclusionDto {
+  @ApiProperty({
+    description: 'true: external part or cost line, not picked; false: undo',
+  })
+  @IsBoolean()
+  excluded!: boolean;
 }
