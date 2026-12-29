@@ -61,3 +61,29 @@ describe('useWorkshopOrderListColumns safety defect mark (AUT-3197)', () => {
     expect(screen.queryByText('safetyDefect.badge')).not.toBeInTheDocument()
   })
 })
+
+describe('useWorkshopOrderListColumns sort and mechanic filter (AUT-4025)', () => {
+  const columnsFor = (names: ReadonlyMap<string, string> | null) =>
+    renderHook(() => useWorkshopOrderListColumns(t, t as unknown as never, names)).result.current
+  const columnOf = (names: ReadonlyMap<string, string> | null, key: string) =>
+    columnsFor(names).find((c) => ('accessorKey' in c ? c.accessorKey : c.id) === key)
+
+  it.each(['plate', 'scheduledStartAt', 'mechanicId'])('offers the %s column for sorting', (key) => {
+    expect(columnOf(new Map(), key)?.enableSorting).not.toBe(false)
+  })
+
+  it('offers every mechanic by name and then "without mechanic" as filter', () => {
+    const meta = columnOf(new Map([['m2', 'Lukas'], ['m1', 'Anna']]), 'mechanicId')?.meta as {
+      filter: { options: { value: string; label: string }[] }
+    }
+    expect(meta.filter.options).toEqual([
+      { value: 'm1', label: 'Anna' },
+      { value: 'm2', label: 'Lukas' },
+      { value: 'none', label: 'orders.list.noMechanic' },
+    ])
+  })
+
+  it('has no mechanic filter for a user who may not read the board', () => {
+    expect(columnOf(null, 'mechanicId')).toBeUndefined()
+  })
+})

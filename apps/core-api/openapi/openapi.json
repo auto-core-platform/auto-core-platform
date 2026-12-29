@@ -19380,12 +19380,21 @@
             "name": "matchExactNumber",
             "required": false,
             "in": "query",
-            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.",
+            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state, mechanic or waiting tasks.",
             "schema": {
               "type": "string",
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "mechanicIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4025: comma-separated mechanic ids of the order; `none` stands for orders without a mechanic.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -19495,7 +19504,7 @@
             "name": "sortField",
             "required": false,
             "in": "query",
-            "description": "Field name to sort by",
+            "description": "Field name to sort by; an unknown one answers 400 `LIST_SORT_UNSUPPORTED`. `scheduledStartAt`, `plate` and `mechanicId` list empty values last.",
             "schema": {
               "type": "string"
             }
@@ -19670,12 +19679,21 @@
             "name": "matchExactNumber",
             "required": false,
             "in": "query",
-            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.",
+            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state, mechanic or waiting tasks.",
             "schema": {
               "type": "string",
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "mechanicIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4025: comma-separated mechanic ids of the order; `none` stands for orders without a mechanic.",
+            "schema": {
+              "type": "string"
             }
           },
           {

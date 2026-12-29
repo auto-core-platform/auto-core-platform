@@ -1337,9 +1337,12 @@
       "emptyViewElsewhere_one": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
       "emptyViewElsewhere_other": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
       "showAll": "Alle anzeigen",
+      "noMechanic": "Ohne Mechaniker",
       "filterMarks": {
         "remove": "{{label}} – Filter entfernen",
         "status": "Status: {{value}}",
+        "mechanic": "Mechaniker: {{value}}",
+        "oneMechanic": "ausgewählt",
         "scheduledFrom": "Geplant ab: {{value}}",
         "scheduledBefore": "Geplant vor: {{value}}",
         "today": "heute",

@@ -52924,8 +52924,10 @@ export interface operations {
                 includeDue?: "true";
                 /** @description Cursor mode only. Default 50, maximum 100. */
                 limit?: string;
-                /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks. */
+                /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state, mechanic or waiting tasks. */
                 matchExactNumber?: "true";
+                /** @description AUT-4025: comma-separated mechanic ids of the order; `none` stands for orders without a mechanic. */
+                mechanicIds?: string;
                 /** @description Page number */
                 page?: number;
                 /** @description Number of items per page */
@@ -52946,7 +52948,7 @@ export interface operations {
                 search?: string;
                 /** @description Sort direction */
                 sortDirection?: "asc" | "desc";
-                /** @description Field name to sort by */
+                /** @description Field name to sort by; an unknown one answers 400 `LIST_SORT_UNSUPPORTED`. `scheduledStartAt`, `plate` and `mechanicId` list empty values last. */
                 sortField?: string;
                 /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED). Explicit statuses always apply, also with customerId/vehicleId; without statuses those lists default to open statuses. */
                 statuses?: string;
@@ -53045,8 +53047,10 @@ export interface operations {
                 estimateStates?: string;
                 /** @description AUT-4022: together with `workshopDay`, `true` also returns orders with an earlier appointment and orders whose pickup is promised up to the end of that day. */
                 includeDue?: "true";
-                /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks. */
+                /** @description AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state, mechanic or waiting tasks. */
                 matchExactNumber?: "true";
+                /** @description AUT-4025: comma-separated mechanic ids of the order; `none` stands for orders without a mechanic. */
+                mechanicIds?: string;
                 /** @description Only orders whose car is not handed over yet and whose pickup is promised before this instant (ISO 8601). */
                 pickupBefore?: string;
                 /** @description Only orders whose car is not handed over yet and whose pickup is promised at or after this instant (ISO 8601). */
