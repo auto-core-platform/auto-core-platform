@@ -30,7 +30,6 @@
   },
   "shared": {
     "draftLabel": "Draft of {{date}}",
-    "vendorLabel": "Vendor: {{name}}",
     "itemsCount": "{{count}} items",
     "itemsCount_one": "{{count}} item",
     "itemsCount_other": "{{count}} items",
@@ -844,13 +843,10 @@
       "notFound": "Order not found",
       "breadcrumbFallback": "Purchase order",
       "backToList": "To purchase orders",
-      "purchaseOrder": "Purchase order",
-      "orderNumber": "Order #",
       "created": "Created",
       "unbilledReceipts": "Unbilled receipts",
       "history": {
         "title": "History",
-        "empty": "No history yet",
         "loadError": "Could not load history",
         "system": "System",
         "unknownActor": "User removed",
@@ -907,7 +903,6 @@
       "statusMenu": "Change status: {{status}}",
       "sideLabel": "Vendor, receipts, history",
       "vendorInactiveReason": "Vendor inactive. Sending is blocked.",
-      "moreActions": "More actions",
       "deleteDraft": "Delete draft",
       "createBill_one": "Create bill ({{count}} item)",
       "createBill_other": "Create bill ({{count}} items)",
@@ -1033,7 +1028,6 @@
       "alreadyOrderedTransfer": "Already {{qty}} pcs in transit from {{partner}} ({{number}})",
       "receipts": {
         "title": "Goods receipts",
-        "empty": "No goods receipt booked yet.",
         "loadError": "Goods receipts could not be loaded",
         "noDeliveryNote": "—",
         "colDate": "Date",

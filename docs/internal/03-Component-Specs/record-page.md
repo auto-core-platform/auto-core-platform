@@ -57,7 +57,7 @@ A step that both the page and the record search offer appears once in Ctrl+K: th
 | `totals` without `gross` and `vat` | A document that knows only net (purchase order): net is the large amount |
 | `onPhone` on a line in `totals.leading` | An amount that stays visible in the one-row bar of a phone |
 | `PageCard` `flush` | Content that brings its own padding, e.g. a line editor |
-| `PageCard` `emptyText` | Says that the card is empty. In the side panel an `empty` card without an action disappears |
+| `PageCard` `empty` | Nothing to show: the title line with its action stays; in the side panel a card without an action disappears |
 | `RecordState` `failed` | Text for a failure without a reason from the API |
 
 ## Example
@@ -82,7 +82,8 @@ const actions = useRecordActions('invoice', { record, context, name: invoice.inv
 
 1. List every step, card, notice and total of the old page. Nothing may get lost; the existing tests are the check list.
 2. Put the steps into `useRecordActions` and the rest into the slots of `RecordPage`. Cards keep their component. Keep `record`, `context` and `steps` in a `useMemo` and handlers in `useStableRun` (`features/actions/use-stable-run.ts`): a new list is published to Ctrl+K again.
-3. Delete own phone lists, own gaps and own card frames.
+3. Delete own phone lists, own gaps, own card frames and, in both languages, every text that lost its last use (CI does not report them).
+   In the pull request name only the pictures that prove the change, 1440 px, 390 px and dark mode among them: the reviewer gets the first 40.
 4. Call `usePageBreadcrumbs` next to the query of the page, so that the path also stands while the record loads.
 5. Delete the line of the page in `record-page.guard.test.ts`.
 6. Search `apps/core-web/e2e` for the old test ids, button names and reason texts. A step that moved into a menu needs its menu opened first; a check that something is absent must name the new place, or it passes without checking.

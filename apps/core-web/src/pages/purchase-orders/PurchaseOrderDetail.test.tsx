@@ -13,6 +13,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { changeUiLanguage } from '@/lib/i18n'
 import { toast } from 'sonner'
 import { formatDate } from '@/lib/format'
+import { CardPlaceContext } from '@/lib/utils'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { runPurchaseOrderDetailMarkSent } from '@/features/actions/purchasing-vendor-actions'
 import PurchaseOrderDetail from './PurchaseOrderDetail'
@@ -2554,7 +2555,7 @@ describe('PurchaseOrderReceipts', () => {
     asMock(purchaseOrderApi.usePurchaseOrderReceipts).mockReturnValue(query)
     return render(
       <MemoryRouter>
-        <PurchaseOrderReceipts po={po as never} />
+        <CardPlaceContext value="side"><PurchaseOrderReceipts po={po as never} /></CardPlaceContext>
       </MemoryRouter>,
     )
   }
@@ -2600,9 +2601,12 @@ describe('PurchaseOrderReceipts', () => {
     expect(rows[1].textContent).not.toContain('@')
   })
 
-  it('shows the empty state without receipts', () => {
+  it('shows no card in the side panel without receipts', () => {
     renderReceipts({ isLoading: false, isError: false, data: [] })
-    expect(screen.getByText(detail.receipts.empty)).toBeInTheDocument()
+    expect(screen.queryByText(detail.receipts.title)).not.toBeInTheDocument()
+    cleanup()
+    renderReceipts({ isLoading: false, isError: true, data: undefined })
+    expect(screen.getByText(detail.receipts.title)).toBeInTheDocument()
   })
 
   it('shows an error message when the receipts cannot be loaded', () => {

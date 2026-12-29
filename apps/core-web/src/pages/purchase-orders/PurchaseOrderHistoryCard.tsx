@@ -173,7 +173,6 @@ export function PurchaseOrderHistoryCard({ orderId }: { orderId: string }) {
   const { t } = useTranslation("finance");
   const {
     data,
-    isLoading,
     isError,
     refetch,
     hasNextPage,
@@ -191,7 +190,6 @@ export function PurchaseOrderHistoryCard({ orderId }: { orderId: string }) {
       title={t("purchaseOrders.detail.history.title")}
       testId="purchase-order-history-card"
       empty={!isError && events.length === 0 && !hasNextPage}
-      emptyText={isLoading ? undefined : t("purchaseOrders.detail.history.empty")}
     >
       {isError ? (
         <DataTableFetchError

@@ -57,7 +57,6 @@ export function PurchaseOrderReceipts({ po }: { po: PurchaseOrder }) {
         title={t(`${card}.title`)}
         testId="purchase-order-receipts-card"
         empty={!isError && receipts.length === 0}
-        emptyText={isLoading ? undefined : t(`${card}.empty`)}
       >
         {isError ? (
           <p role="alert" className="text-sm text-destructive">{t(`${card}.loadError`)}</p>

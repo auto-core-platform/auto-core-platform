@@ -8,8 +8,6 @@ export interface PageCardProps {
   action?: ReactNode
   /** Nothing to show: only the title line with its action stays. In the side panel a card without an action disappears. */
   empty?: boolean
-  /** Says so where there is room for it, never in the side panel. */
-  emptyText?: string
   /** Content up to the edge of the card, e.g. an editable line table. */
   flush?: boolean
   children?: ReactNode
@@ -17,18 +15,17 @@ export interface PageCardProps {
 }
 
 /** One subject of a page. Its size follows from where it stands (main column or side panel), never from a prop. */
-export function PageCard({ title, action, empty = false, emptyText, flush = false, children, testId }: PageCardProps) {
+export function PageCard({ title, action, empty = false, flush = false, children, testId }: PageCardProps) {
   const hasRoom = useContext(CardPlaceContext) !== 'side'
   if (empty && !action && !hasRoom) return null
-  const emptyLine = emptyText && hasRoom ? <p className="text-sm text-muted-foreground">{emptyText}</p> : null
-  const content = empty ? emptyLine : children
+  const content = empty ? null : children
   return (
     <Card data-testid={testId}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         {action}
       </CardHeader>
-      {content ? <CardContent flush={flush && !empty} className={flush ? undefined : 'space-y-2'}>{content}</CardContent> : null}
+      {content ? <CardContent flush={flush} className={flush ? undefined : 'space-y-2'}>{content}</CardContent> : null}
     </Card>
   )
 }

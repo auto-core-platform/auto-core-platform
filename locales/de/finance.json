@@ -30,7 +30,6 @@
   },
   "shared": {
     "draftLabel": "Entwurf vom {{date}}",
-    "vendorLabel": "Lieferant: {{name}}",
     "itemsCount": "{{count}} Positionen",
     "itemsCount_one": "{{count}} Position",
     "itemsCount_other": "{{count}} Positionen",
@@ -844,13 +843,10 @@
       "notFound": "Bestellung nicht gefunden",
       "breadcrumbFallback": "Bestellung",
       "backToList": "Zur Bestellliste",
-      "purchaseOrder": "Bestellung",
-      "orderNumber": "Bestell-Nr.",
       "created": "Angelegt",
       "unbilledReceipts": "Nicht abgerechnete Wareneingänge",
       "history": {
         "title": "Verlauf",
-        "empty": "Noch kein Verlauf",
         "loadError": "Verlauf konnte nicht geladen werden",
         "system": "System",
         "unknownActor": "Benutzer entfernt",
@@ -907,7 +903,6 @@
       "statusMenu": "Status ändern: {{status}}",
       "sideLabel": "Lieferant, Wareneingang, Verlauf",
       "vendorInactiveReason": "Lieferant inaktiv. Senden nicht möglich.",
-      "moreActions": "Weitere Aktionen",
       "deleteDraft": "Entwurf löschen",
       "createBill_one": "Eingangsrechnung anlegen ({{count}} Position)",
       "createBill_other": "Eingangsrechnung anlegen ({{count}} Positionen)",
@@ -1033,7 +1028,6 @@
       "alreadyOrderedTransfer": "Bereits {{qty}} Stk. unterwegs aus {{partner}} ({{number}})",
       "receipts": {
         "title": "Wareneingänge",
-        "empty": "Noch kein Wareneingang gebucht.",
         "loadError": "Wareneingänge konnten nicht geladen werden",
         "noDeliveryNote": "—",
         "colDate": "Datum",

@@ -139,15 +139,15 @@ describe('RecordPage', () => {
     expect(screen.getByTestId('inner')).not.toHaveClass('border-0')
   })
 
-  it('says that a card is empty in the main column; in the side panel it stays only with an action', () => {
-    const card = <PageCard title="Wareneingänge" empty emptyText="Noch keiner" />
+  it('keeps the title of an empty card in the main column; in the side panel it stays only with an action', () => {
+    const card = <PageCard title="Wareneingänge" empty>Zeilen</PageCard>
     const { unmount } = show(<RecordPage back={back} title="R-1">{card}</RecordPage>)
-    expect(screen.getByText('Noch keiner')).toBeInTheDocument()
+    expect(screen.getByText('Wareneingänge')).toBeInTheDocument()
+    expect(screen.queryByText('Zeilen')).toBeNull()
     unmount()
-    show(<RecordPage back={back} title="R-1" side={<>{card}<PageCard title="Notizen" empty emptyText="Keine" action={<button type="button">Neu</button>} /></>}>x</RecordPage>)
+    show(<RecordPage back={back} title="R-1" side={<>{card}<PageCard title="Notizen" empty action={<button type="button">Neu</button>} /></>}>x</RecordPage>)
     expect(screen.queryByRole('heading', { name: 'Wareneingänge' })).toBeNull()
     expect(screen.getByRole('heading', { name: 'Notizen' })).toBeInTheDocument()
-    expect(screen.queryByText('Keine')).toBeNull()
   })
 
   it('shows the button of every notice, the others once they are opened', () => {

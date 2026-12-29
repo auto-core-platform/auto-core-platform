@@ -18,7 +18,7 @@ export function receiveTargetOf(item: PurchaseOrderItem): ReceiveTargetKind {
   return job.toteCode ? { kind: 'tote', code: job.toteCode } : { kind: 'no-tote' }
 }
 
-const ORDER_LINK = 'font-medium text-foreground hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+const ORDER_LINK = 'font-medium text-foreground hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
 
 /** "für WO-2026-0003 · W-7741UA · Termin 09.12." with a link to the workshop order. */
 function JobReservationLink({ job }: { job: PurchaseOrderJobReservation }) {

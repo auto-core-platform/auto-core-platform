@@ -33,7 +33,7 @@ function BillsCard({ po, unbilledCount }: { po: PurchaseOrder; unbilledCount: nu
             <li key={invoice.id}>
               <Link
                 to={`/purchase-bills/${invoice.id}`}
-                className="inline-flex items-center text-primary hover:underline pointer-coarse:min-h-11"
+                className="inline-flex items-center text-primary hover:underline max-sm:min-h-11 pointer-coarse:min-h-11"
               >
                 {invoice.number}
               </Link>
