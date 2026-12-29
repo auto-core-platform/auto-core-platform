@@ -275,7 +275,6 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
         timezone={plannerTimezone}
         openings={openings}
         holidays={holidays}
-        viewDate={anchorDate}
       />
     </div>
   )

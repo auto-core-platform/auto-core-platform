@@ -85,8 +85,6 @@ type PlannerCreateSheetProps = {
   timezone: string
   openings: WorkshopOpeningHour[]
   holidays: PlannerHoliday[]
-  /** Day the planner shows: preset for the date fields, and suggestions start there. */
-  viewDate?: string
 }
 
 export function PlannerCreateSheet({
@@ -98,7 +96,6 @@ export function PlannerCreateSheet({
   timezone,
   openings,
   holidays,
-  viewDate,
 }: PlannerCreateSheetProps) {
   const { t } = useTranslation('workshop')
   const { data: resources } = useWorkshopResources()
@@ -279,7 +276,6 @@ export function PlannerCreateSheet({
           <PlannerWhenFields
             selection={typeSelection}
             scheduledOrderId={scheduledOrderId}
-            viewDate={viewDate}
             bayId={bayId}
             window={{ startAt, endAt, openings, holidays, timezone }}
             timeLocked={timeLocked}

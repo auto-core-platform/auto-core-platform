@@ -74,5 +74,5 @@ export function usePlannerSlotWish({ scheduledOrderId, viewDate, selection, wind
     if (end) setEndAt(end)
   }
 
-  return { picked, pick: setPicked, search, changeStart, defaultDate: newOrder && viewDate ? fromDate : '' }
+  return { picked, pick: setPicked, search, changeStart, defaultDate: newOrder ? fromDate : '' }
 }

@@ -1,3 +1,5 @@
+import { useSearchParams } from 'react-router-dom'
+import { isPlannerDateSearchParam } from '@/features/workshop/planner/planner-anchor-date'
 import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
 import { PlannerSlotSuggestions } from '@/components/workshop/planner/PlannerSlotSuggestions'
 import { PlannerTimeFields } from '@/components/workshop/planner/PlannerTimeFields'
@@ -15,7 +17,6 @@ type PlannerWhenFieldsProps = {
     onTypeChange: (type: AppointmentType | null) => void
   }
   scheduledOrderId?: string
-  viewDate?: string
   bayId: string
   window: {
     startAt: string
@@ -35,7 +36,6 @@ type PlannerWhenFieldsProps = {
 export function PlannerWhenFields({
   selection,
   scheduledOrderId,
-  viewDate,
   bayId,
   window,
   timeLocked,
@@ -43,8 +43,11 @@ export function PlannerWhenFields({
   onStartChange,
   onEndChange,
 }: PlannerWhenFieldsProps) {
+  // The day the planner shows; without one in the URL it shows today.
+  const [searchParams] = useSearchParams()
+  const dateParam = searchParams.get('date')
   const wish = usePlannerSlotWish({
-    scheduledOrderId, viewDate, selection, window, setStartAt: onStartChange, setEndAt: onEndChange,
+    scheduledOrderId, viewDate: isPlannerDateSearchParam(dateParam) ? dateParam : undefined, selection, window, setStartAt: onStartChange, setEndAt: onEndChange,
   })
 
   return (

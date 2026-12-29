@@ -41,7 +41,7 @@ const lastSearch = () => vi.mocked(useWorkshopFreeSlots).mock.calls.map(([search
 function renderSheet(viewDate = VIEW_DATE) {
   const sheet = (open: boolean) => (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[`/workshop/planner?date=${viewDate}`]}>
         <PlannerCreateSheet
           open={open}
           onOpenChange={vi.fn()}
@@ -50,7 +50,6 @@ function renderSheet(viewDate = VIEW_DATE) {
           timezone="Europe/Vienna"
           openings={OPENINGS}
           holidays={[]}
-          viewDate={viewDate}
         />
       </MemoryRouter>
     </QueryClientProvider>
