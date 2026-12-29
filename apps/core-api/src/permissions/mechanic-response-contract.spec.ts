@@ -46,6 +46,7 @@ const FORBIDDEN = new Set([
   'vat',
   'vatId',
   'dailyRateCents',
+  'dailyRateReason',
   'insuranceNote',
   'legalEntity',
   'signature',

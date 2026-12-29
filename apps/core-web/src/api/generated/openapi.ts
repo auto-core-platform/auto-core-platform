@@ -6900,6 +6900,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/workshop-kpi-person-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read whether per-person workshop KPIs are on */
+        get: operations["WorkshopKpiPersonReportController_getSetting"];
+        /** Turn per-person workshop KPIs on or off */
+        put: operations["WorkshopKpiPersonReportController_updateSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/workshop-kpi-targets": {
         parameters: {
             query?: never;
@@ -7569,6 +7587,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopCheckInProtocolController_sendByEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/check-in/addenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopCheckInAddendumController_list"];
+        put?: never;
+        post: operations["WorkshopCheckInAddendumController_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28224,8 +28258,12 @@ export interface components {
             mechanic_apprentice: boolean;
             /** @description Productive share at the end of the row period; null for rows without a person. */
             mechanic_productive_percent: number | null;
+            /** @description True when fewer than 3 people stand behind the figures and the caller may not see them per person: hours, percentages, labor, parts and fee revenue and hourly rates are null. */
+            figures_hidden: boolean;
+            /** @description Total net revenue of the row; shown to every report reader. */
+            net_revenue: string;
             /** @description Clocked hours of days with a productive share: the basis of utilisation_percent. */
-            utilisation_clocked_hours: string;
+            utilisation_clocked_hours: string | null;
             period: string;
             /** @description First day (YYYY-MM-DD) of the period inside the report range. */
             period_start: string;
@@ -28233,14 +28271,14 @@ export interface components {
             period_end: string;
             /** @description True when the report range cuts the week or month short. */
             period_partial: boolean;
-            available_hours: string;
+            available_hours: string | null;
             /** @description Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. Null without hr.attendance.read. */
             attended_hours: string | null;
-            clocked_hours: string;
-            sold_hours: string;
-            labor_net_revenue: string;
-            parts_net_revenue: string;
-            fees_net_revenue: string;
+            clocked_hours: string | null;
+            sold_hours: string | null;
+            labor_net_revenue: string | null;
+            parts_net_revenue: string | null;
+            fees_net_revenue: string | null;
             utilisation_percent: string | null;
             /** @description Sold / clocked hours in percent; null under 1 clocked hour. */
             productivity_percent: string | null;
@@ -28348,8 +28386,8 @@ export interface components {
         };
         WorkshopKpiUnbilledWorkDto: {
             order_count: number;
-            /** @description Labor hours on the orders, 2 decimals. */
-            labor_hours: string;
+            /** @description Labor hours on the orders, 2 decimals. Null when the report totals hide person figures. */
+            labor_hours: string | null;
             /** @description Estimated net value of all order lines. */
             estimated_net: string;
         };
@@ -28364,6 +28402,25 @@ export interface components {
             open_labor_entries: components["schemas"]["WorkshopKpiOpenLaborEntryDto"][];
             /** @description Completed, not yet invoiced orders of the site up to the end of the range. */
             unbilled_work: components["schemas"]["WorkshopKpiUnbilledWorkDto"];
+        };
+        WorkshopKpiPersonReportResponseDto: {
+            enabled: boolean;
+            /** @enum {string|null} */
+            basis: "WORKS_AGREEMENT" | "NO_WORKS_COUNCIL_CONSENT" | null;
+            /** Format: date-time */
+            enabled_at: string | null;
+            /** @description Name (or e-mail) of the user who turned it on. */
+            enabled_by_name: string | null;
+            /** @description Countries of the active legal entities: which hint applies. */
+            countries: ("AT" | "DE")[];
+        };
+        UpdateWorkshopKpiPersonReportDto: {
+            enabled: boolean;
+            /**
+             * @description Required to turn the evaluation on.
+             * @enum {string}
+             */
+            basis?: "WORKS_AGREEMENT" | "NO_WORKS_COUNCIL_CONSENT";
         };
         WorkshopKpiTargetsResponseDto: {
             /** Format: uuid */
@@ -29286,6 +29343,39 @@ export interface components {
         WorkshopCheckInProtocolEmailResponseDto: {
             sentTo: string;
         };
+        WorkshopCheckInAddendumDto: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            zone_id: string | null;
+            damage_type: string | null;
+            /** Format: date-time */
+            created_at: string;
+            created_by_name: string;
+            signed_by_name: string | null;
+            /** @description Short-lived photo URLs. */
+            photo_urls: string[];
+        };
+        WorkshopCheckInAddendumListDto: {
+            data: components["schemas"]["WorkshopCheckInAddendumDto"][];
+        };
+        CreateWorkshopCheckInAddendumBodyDto: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            /** @enum {string} */
+            zone_id?: "FRONT_BUMPER" | "BONNET" | "WINDSCREEN" | "ROOF" | "REAR_WINDOW" | "BOOT" | "REAR_BUMPER" | "LEFT_FRONT_WING" | "LEFT_FRONT_DOOR" | "LEFT_REAR_DOOR" | "LEFT_REAR_WING" | "RIGHT_FRONT_WING" | "RIGHT_FRONT_DOOR" | "RIGHT_REAR_DOOR" | "RIGHT_REAR_WING" | "LEFT_FRONT_WHEEL" | "LEFT_REAR_WHEEL" | "RIGHT_FRONT_WHEEL" | "RIGHT_REAR_WHEEL" | "OTHER";
+            /** @enum {string} */
+            damage_type?: "SCRATCH" | "DENT" | "CRACK" | "OTHER";
+            signed_by_name?: string;
+            /** @example check-in-addendum-signature-v1 */
+            acknowledgement_version?: string;
+            /** @enum {string} */
+            acknowledgement_locale: "de" | "en";
+            photos?: string[];
+            /** Format: binary */
+            signature?: string;
+        };
         PreviewInspectionCatalogueDto: {
             /**
              * @description Allowlisted manifest reference (synthetic statutory subset)
@@ -29506,6 +29596,18 @@ export interface components {
             /** @description When the last return recorded this reading; null if it comes from the vehicle record only. */
             recordedAt: string | null;
         };
+        LoanerDriverResponseDto: {
+            isCustomer: boolean;
+            name: string | null;
+            addressStreet: string | null;
+            addressZip: string | null;
+            addressCity: string | null;
+            addressCountry: string | null;
+            licenceClass: string | null;
+            /** Format: date */
+            licenceValidUntil: string | null;
+            licenceNoExpiry: boolean;
+        };
         LoanerFeeCorrectionDto: {
             /** @enum {string} */
             outcome: "UPDATED" | "BILLED" | "MANUAL";
@@ -29589,6 +29691,13 @@ export interface components {
             licenceCheckedById?: string | null;
             licenceCheckedByName?: string | null;
             notes?: string | null;
+            abroadAllowed?: boolean;
+            abroadCountries?: string | null;
+            /** @description Only on the detail, with loaner.booking.update. */
+            drivers?: components["schemas"]["LoanerDriverResponseDto"][];
+            /** @description Agreed daily rate incl. VAT; 0 = free. */
+            dailyRateCents?: number | null;
+            dailyRateReason?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -29646,6 +29755,10 @@ export interface components {
             newAtReturn: components["schemas"]["LoanerDamageResponseDto"][];
         };
         CreateLoanerBookingDto: {
+            /** @description Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover. */
+            dailyRateCents?: number;
+            /** @description Why the rate differs; required to make a loan free (0). */
+            dailyRateReason?: string;
             loanerVehicleId: string;
             customerId: string;
             workshopOrderId?: string;
@@ -29656,6 +29769,10 @@ export interface components {
             notes?: string;
         };
         UpdateLoanerBookingDto: {
+            /** @description Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover. */
+            dailyRateCents?: number;
+            /** @description Why the rate differs; required to make a loan free (0). */
+            dailyRateReason?: string;
             /** Format: date-time */
             plannedFrom?: string;
             /** Format: date-time */
@@ -29670,6 +29787,20 @@ export interface components {
             note: string;
             /** @description Downscaled camera photo as image data URL (jpeg, png or webp). */
             photoDataUrl?: string;
+        };
+        LoanerHandOverDriverDto: {
+            /** @description The booking customer takes the car; only allowed for the first entry, name and address are then known. */
+            isCustomer?: boolean;
+            name?: string;
+            addressStreet?: string;
+            addressZip?: string;
+            addressCity?: string;
+            addressCountry?: string;
+            licenceClass?: string;
+            /** Format: date */
+            licenceValidUntil?: string;
+            /** @description Old licences without an expiry date. */
+            licenceNoExpiry?: boolean;
         };
         HandOverLoanerBookingDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
@@ -29692,6 +29823,10 @@ export interface components {
             driverLicenceChecked: boolean;
             licenceCheckedById?: string;
             damageNotesOut?: string;
+            /** @description The first entry takes the car, further ones may drive it. */
+            drivers: components["schemas"]["LoanerHandOverDriverDto"][];
+            abroadAllowed?: boolean;
+            abroadCountries?: string;
         };
         LoanerReturnCostPreviewDto: {
             /** @description Incl. VAT. */
@@ -53852,6 +53987,48 @@ export interface operations {
             };
         };
     };
+    WorkshopKpiPersonReportController_getSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopKpiPersonReportResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopKpiPersonReportController_updateSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorkshopKpiPersonReportDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopKpiPersonReportResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopKpiTargetsController_getTargets: {
         parameters: {
             query: {
@@ -55218,6 +55395,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopCheckInProtocolEmailResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopCheckInAddendumController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInAddendumListDto"];
+                };
+            };
+        };
+    };
+    WorkshopCheckInAddendumController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateWorkshopCheckInAddendumBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInAddendumDto"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInAddendumDto"];
                 };
             };
         };

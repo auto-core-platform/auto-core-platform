@@ -21737,6 +21737,58 @@
         ]
       }
     },
+    "/api/reports/workshop-kpi-person-report": {
+      "get": {
+        "operationId": "WorkshopKpiPersonReportController_getSetting",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiPersonReportResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read whether per-person workshop KPIs are on",
+        "tags": [
+          "Workshop reports"
+        ]
+      },
+      "put": {
+        "operationId": "WorkshopKpiPersonReportController_updateSetting",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkshopKpiPersonReportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiPersonReportResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Turn per-person workshop KPIs on or off",
+        "tags": [
+          "Workshop reports"
+        ]
+      }
+    },
     "/api/reports/workshop-kpi-targets": {
       "get": {
         "operationId": "WorkshopKpiTargetsController_getTargets",
@@ -23927,6 +23979,84 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkshopCheckInProtocolEmailResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/check-in/addenda": {
+      "get": {
+        "operationId": "WorkshopCheckInAddendumController_list",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInAddendumListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopCheckInAddendumController_create",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkshopCheckInAddendumBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInAddendumDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInAddendumDto"
                 }
               }
             }
@@ -88024,8 +88154,17 @@
             "nullable": true,
             "description": "Productive share at the end of the row period; null for rows without a person."
           },
+          "figures_hidden": {
+            "type": "boolean",
+            "description": "True when fewer than 3 people stand behind the figures and the caller may not see them per person: hours, percentages, labor, parts and fee revenue and hourly rates are null."
+          },
+          "net_revenue": {
+            "type": "string",
+            "description": "Total net revenue of the row; shown to every report reader."
+          },
           "utilisation_clocked_hours": {
             "type": "string",
+            "nullable": true,
             "description": "Clocked hours of days with a productive share: the basis of utilisation_percent."
           },
           "period": {
@@ -88044,7 +88183,8 @@
             "description": "True when the report range cuts the week or month short."
           },
           "available_hours": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "attended_hours": {
             "type": "string",
@@ -88052,19 +88192,24 @@
             "description": "Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. Null without hr.attendance.read."
           },
           "clocked_hours": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "sold_hours": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "labor_net_revenue": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "parts_net_revenue": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "fees_net_revenue": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "utilisation_percent": {
             "type": "string",
@@ -88113,6 +88258,8 @@
           "mechanic_inactive",
           "mechanic_apprentice",
           "mechanic_productive_percent",
+          "figures_hidden",
+          "net_revenue",
           "utilisation_clocked_hours",
           "period",
           "period_start",
@@ -88462,7 +88609,8 @@
           },
           "labor_hours": {
             "type": "string",
-            "description": "Labor hours on the orders, 2 decimals."
+            "nullable": true,
+            "description": "Labor hours on the orders, 2 decimals. Null when the report totals hide person figures."
           },
           "estimated_net": {
             "type": "string",
@@ -88524,6 +88672,69 @@
           "throughput",
           "open_labor_entries",
           "unbilled_work"
+        ]
+      },
+      "WorkshopKpiPersonReportResponseDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "WORKS_AGREEMENT",
+              "NO_WORKS_COUNCIL_CONSENT"
+            ],
+            "nullable": true
+          },
+          "enabled_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "enabled_by_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name (or e-mail) of the user who turned it on."
+          },
+          "countries": {
+            "type": "array",
+            "description": "Countries of the active legal entities: which hint applies.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AT",
+                "DE"
+              ]
+            }
+          }
+        },
+        "required": [
+          "enabled",
+          "basis",
+          "enabled_at",
+          "enabled_by_name",
+          "countries"
+        ]
+      },
+      "UpdateWorkshopKpiPersonReportDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "WORKS_AGREEMENT",
+              "NO_WORKS_COUNCIL_CONSENT"
+            ],
+            "description": "Required to turn the evaluation on."
+          }
+        },
+        "required": [
+          "enabled"
         ]
       },
       "WorkshopKpiTargetsResponseDto": {
@@ -91700,6 +91911,148 @@
           "sentTo"
         ]
       },
+      "WorkshopCheckInAddendumDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "zone_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "damage_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by_name": {
+            "type": "string"
+          },
+          "signed_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "photo_urls": {
+            "description": "Short-lived photo URLs.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "zone_id",
+          "damage_type",
+          "created_at",
+          "created_by_name",
+          "signed_by_name",
+          "photo_urls"
+        ]
+      },
+      "WorkshopCheckInAddendumListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCheckInAddendumDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateWorkshopCheckInAddendumBodyDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "zone_id": {
+            "type": "string",
+            "enum": [
+              "FRONT_BUMPER",
+              "BONNET",
+              "WINDSCREEN",
+              "ROOF",
+              "REAR_WINDOW",
+              "BOOT",
+              "REAR_BUMPER",
+              "LEFT_FRONT_WING",
+              "LEFT_FRONT_DOOR",
+              "LEFT_REAR_DOOR",
+              "LEFT_REAR_WING",
+              "RIGHT_FRONT_WING",
+              "RIGHT_FRONT_DOOR",
+              "RIGHT_REAR_DOOR",
+              "RIGHT_REAR_WING",
+              "LEFT_FRONT_WHEEL",
+              "LEFT_REAR_WHEEL",
+              "RIGHT_FRONT_WHEEL",
+              "RIGHT_REAR_WHEEL",
+              "OTHER"
+            ]
+          },
+          "damage_type": {
+            "type": "string",
+            "enum": [
+              "SCRATCH",
+              "DENT",
+              "CRACK",
+              "OTHER"
+            ]
+          },
+          "signed_by_name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "acknowledgement_version": {
+            "type": "string",
+            "example": "check-in-addendum-signature-v1"
+          },
+          "acknowledgement_locale": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "binary"
+            },
+            "maxItems": 5
+          },
+          "signature": {
+            "type": "string",
+            "format": "binary"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "acknowledgement_locale"
+        ]
+      },
       "PreviewInspectionCatalogueDto": {
         "type": "object",
         "properties": {
@@ -92526,6 +92879,57 @@
           "recordedAt"
         ]
       },
+      "LoanerDriverResponseDto": {
+        "type": "object",
+        "properties": {
+          "isCustomer": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCountry": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceClass": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceValidUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "licenceNoExpiry": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isCustomer",
+          "name",
+          "addressStreet",
+          "addressZip",
+          "addressCity",
+          "addressCountry",
+          "licenceClass",
+          "licenceValidUntil",
+          "licenceNoExpiry"
+        ]
+      },
       "LoanerFeeCorrectionDto": {
         "type": "object",
         "properties": {
@@ -92831,6 +93235,29 @@
             "type": "string",
             "nullable": true
           },
+          "abroadAllowed": {
+            "type": "boolean"
+          },
+          "abroadCountries": {
+            "type": "string",
+            "nullable": true
+          },
+          "drivers": {
+            "description": "Only on the detail, with loaner.booking.update.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDriverResponseDto"
+            }
+          },
+          "dailyRateCents": {
+            "type": "number",
+            "nullable": true,
+            "description": "Agreed daily rate incl. VAT; 0 = free."
+          },
+          "dailyRateReason": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -93033,6 +93460,16 @@
       "CreateLoanerBookingDto": {
         "type": "object",
         "properties": {
+          "dailyRateCents": {
+            "type": "number",
+            "maximum": 100000,
+            "description": "Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover."
+          },
+          "dailyRateReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the rate differs; required to make a loan free (0)."
+          },
           "loanerVehicleId": {
             "type": "string"
           },
@@ -93064,6 +93501,16 @@
       "UpdateLoanerBookingDto": {
         "type": "object",
         "properties": {
+          "dailyRateCents": {
+            "type": "number",
+            "maximum": 100000,
+            "description": "Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover."
+          },
+          "dailyRateReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the rate differs; required to make a loan free (0)."
+          },
           "plannedFrom": {
             "type": "string",
             "format": "date-time"
@@ -93118,6 +93565,47 @@
           "note"
         ]
       },
+      "LoanerHandOverDriverDto": {
+        "type": "object",
+        "properties": {
+          "isCustomer": {
+            "type": "boolean",
+            "description": "The booking customer takes the car; only allowed for the first entry, name and address are then known."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "addressStreet": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "addressZip": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "addressCity": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "addressCountry": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "licenceClass": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "licenceValidUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "licenceNoExpiry": {
+            "type": "boolean",
+            "description": "Old licences without an expiry date."
+          }
+        }
+      },
       "HandOverLoanerBookingDto": {
         "type": "object",
         "properties": {
@@ -93166,12 +93654,27 @@
           },
           "damageNotesOut": {
             "type": "string"
+          },
+          "drivers": {
+            "description": "The first entry takes the car, further ones may drive it.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerHandOverDriverDto"
+            }
+          },
+          "abroadAllowed": {
+            "type": "boolean"
+          },
+          "abroadCountries": {
+            "type": "string",
+            "maxLength": 200
           }
         },
         "required": [
           "odometerOut",
           "fuelOut",
-          "driverLicenceChecked"
+          "driverLicenceChecked",
+          "drivers"
         ]
       },
       "LoanerReturnCostPreviewDto": {

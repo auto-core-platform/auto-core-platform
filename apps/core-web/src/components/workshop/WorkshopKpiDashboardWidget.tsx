@@ -138,11 +138,11 @@ function KpiMetrics({ data, previous, links, showRevenue, targets }: { data: Non
       />
       {showRevenue ? (
         <KpiMetric
-          label={t('kpi.laborRevenue')}
-          value={amount(data.totals.labor_net_revenue)}
+          label={t(data.totals.figures_hidden ? 'kpi.netRevenue' : 'kpi.laborRevenue')}
+          value={amount(data.totals.figures_hidden ? data.totals.net_revenue : data.totals.labor_net_revenue)}
           previous={previous}
-          previousValue={amount(previous.data?.totals.labor_net_revenue)}
-            links={links}
+          previousValue={amount(data.totals.figures_hidden ? previous.data?.totals.net_revenue : previous.data?.totals.labor_net_revenue)}
+          links={links}
         />
       ) : null}
       <KpiMetric
@@ -159,6 +159,9 @@ function KpiMetrics({ data, previous, links, showRevenue, targets }: { data: Non
         previousValue={count(previous.data?.totals.closed_orders)}
         links={links}
       />
+      {data.totals.figures_hidden ? (
+        <p className="col-span-2 text-xs text-muted-foreground" data-testid="kpi-card-hidden">{t('kpi.hidden')}</p>
+      ) : null}
       {previous.isError ? (
         <div className="col-span-2">
           <DashboardCardError
@@ -238,7 +241,7 @@ export function WorkshopKpiDashboardWidget() {
         ) : null}
         <WorkshopKpiBody current={current} previous={previous} links={links} showRevenue={showRevenue} targets={targets} />
         {current.data ? <KpiTargetMissingHint targets={targets} siteId={siteId} className="mt-3" /> : null}
-        <KpiNextStep totals={current.data?.totals} />
+        <KpiNextStep totals={current.data?.totals.figures_hidden ? undefined : current.data?.totals} />
         <Link
           to={links.current}
           className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"

@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 
 import {
+  createAddCheckInAddendumAction,
   createCheckInPhotoRemoveAction,
   createCompleteCheckInAction,
   createConfirmCheckInOdometerAction,
@@ -15,6 +16,7 @@ import {
 const t = ((key: string) => key) as TFunction<'workshop'>
 
 export const registeredWorkshopCheckInActions = () => [
+  createAddCheckInAddendumAction(t),
   createCheckInPhotoRemoveAction(t),
   createCompleteCheckInAction(t),
   createConfirmCheckInOdometerAction(t),

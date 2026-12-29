@@ -151,12 +151,15 @@ export type CanSubmitInput = {
 }
 
 /** Key below `orderIntake.reason` of the first thing the user must still fix, or null when the order can be created. */
-export type IntakeSubmitReason = 'registration' | 'vehicle' | 'noCustomer' | 'vehicleData' | 'customer' | 'incomplete' | 'names' | 'companyName' | 'address' | 'odometer' | 'odometerInvalid' | 'fuel' | 'fuelRange'
+export type IntakeSubmitReason = 'registration' | 'vehicle' | 'noCustomer' | 'vehicleData' | 'vehicleId' | 'make' | 'model' | 'year' | 'customer' | 'incomplete' | 'names' | 'companyName' | 'address' | 'odometer' | 'odometerInvalid' | 'fuel' | 'fuelRange'
 
-function newVehicleProblem(newVehicle: NewVehicleForm): boolean {
-  const complete = Boolean((newVehicle.vin.trim() || newVehicle.plate.trim()) && newVehicle.make.trim() && newVehicle.model.trim())
+/** First missing or wrong field of a new quick-intake vehicle, in form order. */
+function newVehicleReason({ vin, plate, make, model, year }: NewVehicleForm): IntakeSubmitReason | null {
+  if (!vin.trim() && !plate.trim()) return 'vehicleId'
+  if (!make.trim()) return 'make'
+  if (!model.trim()) return 'model'
   // The year may stay empty (AUT-2836); a typed one must be plausible.
-  return !complete || vehicleYearProblem(newVehicle.year) === 'range'
+  return vehicleYearProblem(year) === 'range' ? 'year' : null
 }
 
 function intakeValuesReason(input: CanSubmitInput): IntakeSubmitReason | null {
@@ -182,7 +185,8 @@ function selectionReason(input: CanSubmitInput): IntakeSubmitReason | null {
     return input.selectedVehicleId ? existingVehicleReason(input) : 'registration'
   }
   if (input.tab === 'existing') return existingVehicleReason(input)
-  if (newVehicleProblem(input.newVehicle)) return 'vehicleData'
+  const vehicleReason = newVehicleReason(input.newVehicle)
+  if (vehicleReason) return vehicleReason
   if (input.customerMode === 'existing') return existingCustomerReason(input)
   return newCustomerReason(input.newCustomer)
 }

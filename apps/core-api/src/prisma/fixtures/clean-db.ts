@@ -314,6 +314,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.customerContactPoint.deleteMany(),
   },
   {
+    table: 'loaner_booking_drivers',
+    clean: (p) => p.loanerBookingDriver.deleteMany(),
+  },
+  {
     table: 'loaner_driver_records',
     clean: (p) => p.loanerDriverRecord.deleteMany(),
   },
@@ -1029,6 +1033,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.inspectionTemplateItem.deleteMany(),
   },
   { table: 'workshop_media', clean: (p) => p.workshopMedia.deleteMany() },
+  {
+    table: 'workshop_check_in_addenda',
+    clean: (p) => p.workshopCheckInAddendum.deleteMany(),
+  },
   { table: 'workshop_check_ins', clean: (p) => p.workshopCheckIn.deleteMany() },
   {
     table: 'workshop_inspections',

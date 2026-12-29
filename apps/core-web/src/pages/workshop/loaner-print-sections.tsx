@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatCurrency, formatOdometerKm, formatPercent } from '@/lib/format'
+import { formatDate, formatOdometerKm, formatPercent } from '@/lib/format'
 import type { LoanerBooking } from '@/api/loaner-vehicles'
+import { formatAgreedDailyRate } from './loaner-return-cost'
 
 type Booking = LoanerBooking
 
@@ -87,13 +88,12 @@ export function LoanerPrintCustomer({ booking, name }: { booking: Booking; name:
 export function LoanerPrintTerms({ booking }: { booking: Booking }) {
   const { t } = useTranslation('workshop')
   const loaner = booking.loanerVehicle
-  const rate = loaner?.dailyRateCents
   return (
     <section className='space-y-2' data-testid='loaner-print-terms'>
       <h2 className='text-lg font-medium'>{t('loanerPrint.termsSection')}</h2>
       <dl className='space-y-1 text-sm'>
         <PrintRow label={t('loanerPrint.dailyRate')}>
-          {rate == null ? t('loanerPrint.emDash') : formatCurrency(rate / 100)}
+          {formatAgreedDailyRate(booking.dailyRateCents, { none: t('loanerPrint.emDash'), free: t('loaner.cost.free') })}
         </PrintRow>
       </dl>
       <ul className='list-disc space-y-1 pl-5 text-sm'>
@@ -121,4 +121,53 @@ export function LoanerLicenceText({ booking }: { booking: Booking }) {
   if (!booking.driverLicenceChecked) return <>{t('loanerPrint.no')}</>
   if (!booking.licenceCheckedByName) return <>{t('loanerPrint.yes')}</>
   return <>{t('loanerPrint.licenceCheckedBy', { name: booking.licenceCheckedByName })}</>
+}
+
+type Driver = NonNullable<Booking['drivers']>[number]
+
+/** "gültig bis" / "ohne Ablaufdatum"; empty when the retention has removed the licence data. */
+function useLicenceSummary() {
+  const { t } = useTranslation('workshop')
+  return (driver: Driver) => {
+    const validity = driver.licenceNoExpiry
+      ? t('loanerPrint.noExpiry')
+      : driver.licenceValidUntil
+        ? t('loanerPrint.validUntil', { date: formatDate(driver.licenceValidUntil) })
+        : null
+    const licenceClass = driver.licenceClass ? t('loanerPrint.licenceClass', { value: driver.licenceClass }) : null
+    return joinParts([licenceClass, validity], ' · ') || t('loanerPrint.licenceDeleted')
+  }
+}
+
+/** Drivers with licence data and the trip abroad; the API sends drivers only to who may edit loaner bookings. */
+export function LoanerPrintDrivers({ booking, customerName }: { booking: Booking; customerName: string }) {
+  const { t } = useTranslation('workshop')
+  const licence = useLicenceSummary()
+  const drivers = booking.drivers ?? []
+  if (!booking.handedOverAt || (drivers.length === 0 && !booking.abroadAllowed)) return null
+  return (
+    <section className='space-y-2' data-testid='loaner-print-drivers'>
+      <h2 className='text-lg font-medium'>{t('loanerPrint.driversSection')}</h2>
+      {drivers.map((driver, index) => {
+        const name = driver.isCustomer ? customerName : driver.name || t('loanerPrint.driverDeleted')
+        const address = joinParts([
+          driver.addressStreet,
+          joinParts([driver.addressZip, driver.addressCity], ' '),
+          driver.addressCountry,
+        ])
+        return (
+          <div key={index} className='text-sm'>
+            <p className='font-medium'>{index === 0 ? name : t('loanerPrint.additionalDriver', { name })}</p>
+            {address ? <p>{address}</p> : null}
+            <p className='text-muted-foreground'>{licence(driver)}</p>
+          </div>
+        )
+      })}
+      <dl className='text-sm'>
+        <PrintRow label={t('loanerPrint.abroad')}>
+          {booking.abroadAllowed ? booking.abroadCountries || t('loanerPrint.yes') : t('loanerPrint.no')}
+        </PrintRow>
+      </dl>
+    </section>
+  )
 }

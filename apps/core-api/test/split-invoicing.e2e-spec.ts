@@ -111,6 +111,11 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
     const auth = app.get(AuthService);
     const tenant = await createTestTenant(basePrisma, 'aut-640');
     tenantId = tenant.tenantId;
+    // Per-person figures are part of what this spec checks (AUT-3975).
+    await basePrisma.tenant.update({
+      where: { id: tenant.tenantId },
+      data: { person_report_enabled_at: new Date() },
+    });
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     token = createTestAuthToken(auth, tenant);
     await seedReadySellerAndAccountingProfile(basePrisma, tenantId);
