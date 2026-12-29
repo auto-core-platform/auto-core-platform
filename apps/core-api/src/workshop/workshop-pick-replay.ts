@@ -47,7 +47,7 @@ export async function claimPickKey(
     id: orderId,
     stagingLocationId: dto.destinationLocationId,
     transferGroupId,
-    movedLines: await loadMovedLines(tx, tenantId, transferGroupId),
+    movedLines: await loadMovedLines(tx, tenantId, siteId, transferGroupId),
   };
 }
 
@@ -76,11 +76,13 @@ function storedKeyWhere(tenantId: string, key: string) {
 async function loadMovedLines(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  siteId: string,
   transferGroupId: string,
 ): Promise<MovedLineResult[]> {
   const rows = await tx.inventoryTransaction.findMany({
     where: {
       tenant_id: tenantId,
+      site_id: siteId,
       type: TransactionType.TRANSFER_OUT,
       reference_id: { startsWith: `${transferGroupId}:` },
     },
