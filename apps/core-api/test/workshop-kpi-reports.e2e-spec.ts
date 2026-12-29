@@ -306,7 +306,8 @@ describe('Workshop KPI reports (e2e)', () => {
           tenant_id: tenantId,
           employee_id: mechanic.id,
           site_id: site.id,
-          effective_from: new Date('2025-01-01T00:00:00.000Z'),
+          // Effective before any reported period.
+          effective_from: new Date(0),
           days: {
             create: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
               tenant_id: tenantId,
