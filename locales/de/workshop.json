@@ -5890,7 +5890,10 @@
       "INSURANCE": "Versicherung",
       "PHOTO": "Foto",
       "OTHER": "Sonstiges"
-    }
+    },
+    "previousHolder": "Vorbesitzer",
+    "fromVehicle": "Fahrzeugakte",
+    "order": "Auftrag {{number}}"
   },
   "orderPartyChange": {
     "changeCustomer": "Kunde ändern",

@@ -12958,6 +12958,8 @@ model VehicleDocument {
   vehicle             Vehicle                 @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Cascade)
   workshop_order_id   String?
   workshop_order      WorkshopOrder?          @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Cascade)
+  /// AUT-3649: the holder when the file was added; another holder now means it may name the previous one.
+  holder_customer_id  String?
   category            VehicleDocumentCategory @default(OTHER)
   file_name           String                  @db.VarChar(255)
   mime_type           String                  @db.VarChar(100)

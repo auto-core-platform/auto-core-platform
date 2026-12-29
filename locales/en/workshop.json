@@ -5890,7 +5890,10 @@
       "INSURANCE": "Insurance",
       "PHOTO": "Photo",
       "OTHER": "Other"
-    }
+    },
+    "previousHolder": "Previous holder",
+    "fromVehicle": "Vehicle file",
+    "order": "Order {{number}}"
   },
   "orderPartyChange": {
     "changeCustomer": "Change customer",
