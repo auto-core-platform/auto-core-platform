@@ -485,6 +485,55 @@ describe('Workshop estimate PDF (e2e)', () => {
     }
   });
 
+  it.each([
+    ['a line without a price', { unit_price: 0 }, 'ZERO_UNIT_PRICE'],
+    [
+      'a line with a fitment note',
+      { fitment_notes: 'Passt laut Kunde' },
+      'CLAIMED_FITMENT',
+    ],
+  ])(
+    'previews a draft with %s but refuses to send it (AUT-4774)',
+    async (_reason, change, code) => {
+      const versionId = await createDraftEstimate();
+      const version = await prisma.workshopEstimateVersion.findFirstOrThrow({
+        where: { id: versionId, tenant_id: tenantId },
+        select: { estimate: { select: { workshop_order_id: true } } },
+      });
+      await prisma.workshopTaskLineItem.updateMany({
+        where: {
+          tenant_id: tenantId,
+          workshop_task: {
+            workshop_order_id: version.estimate.workshop_order_id,
+          },
+        },
+        data: change,
+      });
+
+      const preview = await asBinary(
+        api()
+          .get(`/api/workshop/estimates/${versionId}/preview`)
+          .set(adminAuth()),
+      ).expect(200);
+      const { text } = await readPdfText(preview.body as Buffer);
+      expect(text).toContain('ENTWURF');
+      expect(text).toContain('Ölwechsel');
+
+      const refused = await api()
+        .post(`/api/workshop/estimates/${versionId}/send`)
+        .set(adminAuth())
+        .expect(422);
+      expect(refused.body).toMatchObject({
+        code: 'ESTIMATE_CUSTOMER_SEND_BLOCKED',
+        blockers: [{ code, description: 'Ölwechsel' }],
+      });
+      const row = await prisma.workshopEstimateVersion.findFirst({
+        where: { id: versionId },
+      });
+      expect(row?.status).toBe('DRAFT');
+    },
+  );
+
   it('refuses a TECH session and another tenant on the preview, the PDF request and the download', async () => {
     const versionId = await createDraftEstimate();
     const tech = { Authorization: `Bearer ${await createTechToken()}` };

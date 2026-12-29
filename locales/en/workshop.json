@@ -3700,8 +3700,11 @@
       "decisionRevokedUnsent": "Decision on version {{version}} withdrawn, new draft created",
       "decisionRevoked": "Decision withdrawn, version {{version}} awaits approval"
     },
-    "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
-    "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines).",
+    "sendBlocked": "Not ready to send",
+    "blockerZeroPrice": "Price missing: {{name}}",
+    "blockerFitment": "Check fitment: {{name}}",
+    "blockerMore_one": "{{count}} more",
+    "blockerMore_other": "{{count}} more",
     "nextSteps": {
       "label": "Next steps",
       "planAppointment": "Plan appointment",

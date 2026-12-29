@@ -3700,8 +3700,11 @@
       "decisionRevokedUnsent": "Entscheidung zu Version {{version}} zurückgenommen, neuer Entwurf angelegt",
       "decisionRevoked": "Entscheidung zurückgenommen, Version {{version}} wartet auf Freigabe"
     },
-    "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
-    "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
+    "sendBlocked": "Noch nicht versandbereit",
+    "blockerZeroPrice": "Preis fehlt: {{name}}",
+    "blockerFitment": "Passung prüfen: {{name}}",
+    "blockerMore_one": "{{count}} weitere",
+    "blockerMore_other": "{{count}} weitere",
     "nextSteps": {
       "label": "Nächste Schritte",
       "planAppointment": "Termin planen",

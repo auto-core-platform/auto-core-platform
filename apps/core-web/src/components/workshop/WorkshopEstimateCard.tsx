@@ -15,6 +15,8 @@ import {
 } from '@/components/customers/CustomerBlockOverrideControl'
 import { EstimateCustomerFeedback } from '@/components/workshop/EstimateCustomerFeedback'
 import { EstimatePreviewDialog } from '@/components/workshop/EstimatePreviewDialog'
+import type { WorkshopOrder } from '@/api/types'
+import { EstimateSendBlockerNote, type SendBlockers } from '@/components/workshop/EstimateSendBlockerNote'
 import { EstimateNextSteps } from '@/components/workshop/EstimateNextSteps'
 import { menuEntry, type MenuEntry } from '@/components/document/DocumentMoreMenu'
 import { EstimateVersionDraftActions } from '@/components/workshop/EstimateVersionDraftActions'
@@ -143,6 +145,8 @@ export interface WorkshopEstimateCardProps {
   customer?: EstimateSendCustomer | null
   /** The order's vehicle; the approved estimate's "Termin planen" opens the planner prefilled with it. */
   vehicleId?: string | null
+  /** The order's tasks; a named send blocker jumps to its line through them. */
+  tasks?: WorkshopOrder['tasks']
 }
 
 /** The newest version, which the advisor's controls act on. The backend returns the versions oldest first. */
@@ -817,7 +821,8 @@ interface EstimateVersionsProps {
   sendEnabled: boolean
   sendFeatureEnabled: boolean
   draftHasNoLines: boolean
-  customerSendBlockerCount: number
+  customerSendBlockers: SendBlockers['blockers']
+  tasks: SendBlockers['tasks']
   busy: boolean
   downloadingVersionId: string | null
   actions: WorkOrderEstimateActionDefinition[]
@@ -854,15 +859,10 @@ function EstimateOrderClosedNote({
   )
 }
 
-function EstimateSendAvailability({ enabled, blockerCount }: { enabled: boolean; blockerCount: number }) {
+function EstimateSendAvailability({ enabled, blockers, tasks }: { enabled: boolean } & SendBlockers) {
   const { t } = useTranslation('workshop')
   if (enabled) {
-    if (blockerCount === 0) return null
-    return (
-      <p className='text-sm text-warning' data-testid='estimate-customer-send-blockers'>
-        {t('estimateCard.sendBlocked', { count: blockerCount })}
-      </p>
-    )
+    return <EstimateSendBlockerNote blockers={blockers} tasks={tasks} testId='estimate-customer-send-blockers' />
   }
   return (
     <div className='flex items-center gap-1.5'>
@@ -884,21 +884,21 @@ function EstimateDraftSendNotices({
   orderClosed,
   draftHasNoLines,
   sendFeatureEnabled,
-  blockerCount,
+  blockers,
+  tasks,
 }: {
   latest: WorkshopEstimateVersionSummary | null
   orderStatus: string
   orderClosed: boolean
   draftHasNoLines: boolean
   sendFeatureEnabled: boolean
-  blockerCount: number
-}) {
+} & SendBlockers) {
   const showSendNotices = latest?.status === 'DRAFT' && !orderClosed
   return (
     <>
       <EstimateOrderClosedNote latest={latest} orderStatus={orderStatus} orderClosed={orderClosed} />
       {showSendNotices && draftHasNoLines && <EstimateNoLinesHint />}
-      {showSendNotices && <EstimateSendAvailability enabled={sendFeatureEnabled} blockerCount={blockerCount} />}
+      {showSendNotices && <EstimateSendAvailability enabled={sendFeatureEnabled} blockers={blockers} tasks={tasks} />}
     </>
   )
 }
@@ -912,7 +912,8 @@ function EstimateVersions({
   sendEnabled,
   sendFeatureEnabled,
   draftHasNoLines,
-  customerSendBlockerCount,
+  customerSendBlockers,
+  tasks,
   busy,
   downloadingVersionId,
   actions,
@@ -935,7 +936,8 @@ function EstimateVersions({
         orderClosed={orderClosed}
         draftHasNoLines={draftHasNoLines}
         sendFeatureEnabled={sendFeatureEnabled}
-        blockerCount={customerSendBlockerCount}
+        blockers={customerSendBlockers}
+        tasks={tasks}
       />
 
       {newestFirst.length > 0 && (
@@ -1322,7 +1324,7 @@ function EstimateDialogs({ orderId, customer, estimate, refreshing, overrun, han
 
       <ChangeEstimateDecisionDialog orderId={orderId} version={handlers.changeTarget} onClose={() => handlers.setChangeTarget(null)} />
 
-      <EstimatePreviewDialog version={handlers.previewTarget} onClose={() => handlers.setPreviewTarget(null)} />
+      <EstimatePreviewDialog version={handlers.previewTarget} blockers={estimate?.customer_send_blockers} onClose={() => handlers.setPreviewTarget(null)} />
 
       <RecordOverrunNoticeDialog
         warning={handlers.noticeOpen ? overrun : null}
@@ -1358,6 +1360,7 @@ export function WorkshopEstimateCard({
   orderRevision,
   customer = null,
   vehicleId = null,
+  tasks,
 }: WorkshopEstimateCardProps) {
   const { t } = useTranslation('workshop')
   useEstimateRefresh(orderRevision)
@@ -1478,7 +1481,8 @@ export function WorkshopEstimateCard({
           sendEnabled={sendEnabled}
           sendFeatureEnabled={sendFeatureEnabled}
           draftHasNoLines={draftHasNoLines}
-          customerSendBlockerCount={customerSendBlockers.length}
+          customerSendBlockers={customerSendBlockers}
+          tasks={tasks}
           busy={busy}
           downloadingVersionId={downloadingVersionId}
           actions={estimateActions}
