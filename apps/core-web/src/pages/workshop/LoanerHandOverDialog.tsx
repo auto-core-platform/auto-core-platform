@@ -77,9 +77,8 @@ function LoanerHandOverDialogContent({
     drivers.dirty,
   ].some(Boolean)
   const discard = useLoanerDiscardGuard(dirty, onClose)
-  const photoReason = damage.capture.photoPending ? t('loaner.damage.photoPending') : null
-  const sticker = useLoanerHandOverPickerl(booking.id, time.iso)
-  const blockedReason = sticker.blockedReason ?? drivers.blockedReason(photoReason)
+  const sticker = useLoanerHandOverPickerl(booking.id, time.iso, damage.capture.photoPending)
+  const blockedReason = drivers.blockedReason(sticker.blockedReason)
   async function save() {
     const next = validateLoanerProtocol({
       odometer: odometer.value,

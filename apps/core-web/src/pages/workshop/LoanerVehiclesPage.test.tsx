@@ -1428,6 +1428,13 @@ describe('LoanerVehiclesPage', () => {
       expect(screen.queryByText(/Pickerl (fällig|abgelaufen)/)).toBeNull()
     })
 
+    it('WHEN the insurance date is no date THEN nothing is saved', () => {
+      render(<LoanerVehicleEditDialog vehicle={mockFleetVehicle as never} onClose={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText('Versicherung gültig bis'), { target: { value: '31.02.2030' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+      expect(updateVehicleMutate).not.toHaveBeenCalled()
+    })
+
     it('saves the insurance end date from the edit dialog', async () => {
       render(<LoanerVehicleEditDialog vehicle={mockFleetVehicle as never} onClose={vi.fn()} />)
       fireEvent.change(screen.getByLabelText('Versicherung gültig bis'), { target: { value: day(90) } })

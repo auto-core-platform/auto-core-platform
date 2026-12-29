@@ -279,7 +279,7 @@ export default function LoanerVehiclesPage() {
 
       <LoanerOverdueCard data={overdueData} buttonProps={bookingButtonProps} />
 
-      <LoanerInsuranceCard fleet={fleetData?.data} />
+      <LoanerInsuranceCard fleet={fleetData} />
 
       <LoanerOpenFeesCard />
 
