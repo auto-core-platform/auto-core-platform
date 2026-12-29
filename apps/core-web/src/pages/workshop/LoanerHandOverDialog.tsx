@@ -22,6 +22,9 @@ import { LoanerTimeField } from './LoanerTimeField'
 import { useLoanerActualTime } from './use-loaner-actual-time'
 import { LoanerEarlyHandoverConfirm } from './LoanerEarlyHandoverConfirm'
 import { useLoanerEarlyHandover } from './use-loaner-early-handover'
+import { LoanerDriverSection } from './LoanerDriverSection'
+import { loanerDriversPayload } from './loaner-drivers'
+import { useLoanerDrivers } from './use-loaner-drivers'
 import { Textarea } from '@/components/ui/textarea'
 
 /** Hand-over protocol of a reserved booking: odometer, fuel, licence check and damage notes. */
@@ -40,10 +43,10 @@ function LoanerHandOverDialogContent({
   const handOver = useHandOverLoanerBooking()
   const odometer = useLoanerHandOverOdometer(booking)
   const [fuel, setFuel] = useState('')
-  const [licenceChecked, setLicenceChecked] = useState(false)
   const [damageNotes, setDamageNotes] = useState('')
   const earlyHandover = useLoanerEarlyHandover(booking)
   const time = useLoanerActualTime()
+  const drivers = useLoanerDrivers(time.iso)
   const [earlyError, setEarlyError] = useState(false)
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const clearError = (field: keyof LoanerProtocolErrors) => setErrors((prev) => ({ ...prev, [field]: undefined }))
@@ -64,29 +67,29 @@ function LoanerHandOverDialogContent({
   const dirty = [
     formatLoanerKm(odometer.value) !== formatLoanerKm(String(odometer.last?.odometer ?? '')),
     fuel,
-    licenceChecked,
     damageNotes,
     odometer.jumpConfirmed,
     earlyHandover.confirmed,
     damage.dirty,
     time.dirty,
+    drivers.dirty,
   ].some(Boolean)
   const discard = useLoanerDiscardGuard(dirty, onClose)
   const photoReason = damage.capture.photoPending ? t('loaner.damage.photoPending') : null
-
+  const blockedReason = drivers.blockedReason(photoReason)
   async function save() {
     const next = validateLoanerProtocol({
       odometer: odometer.value,
       lastOdometer: odometer.last?.odometer,
       jumpConfirmed: odometer.jumpConfirmed,
       fuel,
-      licenceChecked,
+      licenceChecked: drivers.licenceChecked,
     })
     setErrors(next)
     const damageOk = damage.validate()
     const earlyUnconfirmed = earlyHandover.early && !earlyHandover.confirmed
     setEarlyError(earlyUnconfirmed)
-    const fieldsOk = [!hasLoanerProtocolErrors(next), damageOk, !earlyUnconfirmed, time.validate()].every(Boolean)
+    const fieldsOk = [!hasLoanerProtocolErrors(next), drivers.validate(), damageOk, !earlyUnconfirmed, time.validate()].every(Boolean)
     const newDamages = damage.capture.collect({ focus: fieldsOk })
     if (!fieldsOk || !newDamages) return
     try {
@@ -98,7 +101,8 @@ function LoanerHandOverDialogContent({
           odometerOut: parseLoanerKm(odometer.value) as number,
           confirmOdometerJump: odometer.jumpConfirmed || undefined,
           fuelOut: Number(fuel),
-          driverLicenceChecked: licenceChecked,
+          driverLicenceChecked: drivers.licenceChecked,
+          ...loanerDriversPayload(drivers.form),
           confirmEarlyHandover: earlyHandover.early || undefined,
           damageNotesOut: damageNotes.trim() || undefined,
           newDamages: toDamagePayload(newDamages),
@@ -130,13 +134,14 @@ function LoanerHandOverDialogContent({
               setFuel(next)
             }}
           />
+          <LoanerDriverSection drivers={drivers} />
           <LoanerLicenceField
-            checked={licenceChecked}
+            checked={drivers.licenceChecked}
             label={t('loaner.licenceChecked')}
             error={errors.licence}
             onChange={(next) => {
               clearError('licence')
-              setLicenceChecked(next)
+              drivers.setLicenceChecked(next)
             }}
           />
           <LoanerDamageSection
@@ -163,12 +168,12 @@ function LoanerHandOverDialogContent({
             <Button
               className='h-11 px-6 text-base'
               onClick={save}
-              disabled={[handOver.isPending, damage.capture.photoPending].some(Boolean)}
-              aria-describedby={disabledReasonDescribedBy('handover-save-reason', photoReason)}
+              disabled={[handOver.isPending, blockedReason].some(Boolean)}
+              aria-describedby={disabledReasonDescribedBy('handover-save-reason', blockedReason)}
             >
               {t('loaner.saveHandOver')}
             </Button>
-            <DisabledReason id='handover-save-reason' reason={photoReason} />
+            <DisabledReason id='handover-save-reason' reason={blockedReason} />
           </div>
         </DialogFooter>
         <LoanerDiscardPrompt guard={discard} />

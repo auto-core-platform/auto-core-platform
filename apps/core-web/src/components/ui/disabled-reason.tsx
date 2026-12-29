@@ -9,17 +9,23 @@ type DisabledReasonProps = {
     /** Translated, user-fixable reason. Empty or missing: the action is enabled and nothing renders. */
     reason: string | null | undefined
     className?: string
+    /** Makes the line tappable, e.g. to jump to the field it names. */
+    onClick?: () => void
 }
 
 /**
  * The visible line directly under a disabled primary button: why it is disabled and what to fix. Never a tooltip or
  * `title` (no hover on touch). Renders only while a reason exists, once per button (never per list row).
  */
-function DisabledReason({ id, reason, className }: DisabledReasonProps) {
+function DisabledReason({ id, reason, className, onClick }: DisabledReasonProps) {
     if (!reason) return null
     return (
         <p id={id} data-testid="disabled-reason" className={cn("text-xs text-muted-foreground", className)}>
-            {reason}
+            {onClick ? (
+                <button type="button" data-action-exempt="ui-state" className="min-h-11 underline underline-offset-2" onClick={onClick}>
+                    {reason}
+                </button>
+            ) : reason}
         </p>
     )
 }

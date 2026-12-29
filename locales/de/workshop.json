@@ -3129,6 +3129,26 @@
         "beforeHandover": "Liegt vor der Übergabe",
         "reason": "Grund wählen"
       }
+    },
+    "drivers": {
+      "driver": "Fahrer",
+      "additional": "Weiterer Fahrer {{number}}",
+      "customerDrives": "Fahrer ist der Kunde",
+      "name": "Name",
+      "street": "Straße",
+      "zip": "PLZ",
+      "city": "Ort",
+      "country": "Land",
+      "validUntil": "Gültig bis",
+      "noExpiry": "Ohne Ablaufdatum",
+      "licenceClass": "Klasse",
+      "add": "Weiteren Fahrer hinzufügen",
+      "remove": "Fahrer entfernen",
+      "abroad": "Auslandsfahrt erlaubt",
+      "countries": "Länder",
+      "missing": "Angabe fehlt",
+      "expired": "Führerschein abgelaufen",
+      "expiredReason": "Führerschein abgelaufen"
     }
   },
   "taskList": {
@@ -3603,6 +3623,7 @@
     "customerSection": "Kunde",
     "selectExisting": "Bestand wählen",
     "createNew": "Neu anlegen",
+    "searchCustomersLabel": "Kunde suchen",
     "searchCustomersPlaceholder": "Kunden nach Name, Telefon…",
     "noCustomers": "Keine Kunden gefunden.",
     "noEmail": "Keine E-Mail",
@@ -3632,6 +3653,10 @@
       "registration": "Zulassungsschein oben bestätigen",
       "vehicle": "Fahrzeug wählen",
       "vehicleData": "Fahrzeugdaten ergänzen",
+      "vehicleId": "FIN oder Kennzeichen fehlt",
+      "make": "Marke fehlt",
+      "model": "Modell fehlt",
+      "year": "Baujahr prüfen",
       "customer": "Kunde wählen",
       "noCustomer": "Kunde fehlt",
       "names": "Vor- und Nachname ergänzen",
@@ -3825,7 +3850,15 @@
     "newAtReturn": "Neu bei Rückgabe",
     "noNewDamages": "Keine neuen Schäden",
     "photos": "Schadensfotos",
-    "photoLoading": "Foto wird geladen …"
+    "photoLoading": "Foto wird geladen …",
+    "driversSection": "Fahrer",
+    "additionalDriver": "Weiterer Fahrer: {{name}}",
+    "licenceClass": "Klasse {{value}}",
+    "validUntil": "gültig bis {{date}}",
+    "noExpiry": "ohne Ablaufdatum",
+    "licenceDeleted": "Führerscheindaten gelöscht",
+    "driverDeleted": "Name gelöscht",
+    "abroad": "Auslandsfahrt erlaubt"
   },
   "checkIn": {
     "absent": {
