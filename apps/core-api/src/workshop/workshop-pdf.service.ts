@@ -58,6 +58,12 @@ type OrderRowForPdfGeneration = {
   fuel_level: number | null;
   reported_issue: string | null;
   workshop_note: string | null;
+  priority: WorkshopOrderForPdf['priority'];
+  scheduled_start_at: Date | null;
+  scheduled_end_at: Date | null;
+  pickup_promised_at: Date | null;
+  mechanic: WorkshopOrderForPdf['mechanic'];
+  bay: WorkshopOrderForPdf['bay'];
   pdf_render_input: unknown;
   customer: WorkshopOrderForPdf['customer'];
   vehicle: WorkshopOrderForPdf['vehicle'];
@@ -264,12 +270,20 @@ export class WorkshopPdfService {
         fuel_level: true,
         reported_issue: true,
         workshop_note: true,
+        priority: true,
+        scheduled_start_at: true,
+        scheduled_end_at: true,
+        pickup_promised_at: true,
+        mechanic: { select: { name: true } },
+        bay: { select: { name: true } },
         pdf_render_input: true,
         site: { select: { legal_entity_id: true, timezone: true } },
         customer: true,
         vehicle: true,
         tasks: {
           include: {
+            mechanic: { select: { name: true } },
+            bay: { select: { name: true } },
             line_items: { orderBy: WORKSHOP_LINE_ITEM_ORDER },
           },
         },
@@ -309,6 +323,13 @@ export class WorkshopPdfService {
       fuel_level: order.fuel_level,
       reported_issue: order.reported_issue,
       workshop_note: order.workshop_note,
+      priority: order.priority,
+      scheduled_start_at: order.scheduled_start_at,
+      scheduled_end_at: order.scheduled_end_at,
+      pickup_promised_at: order.pickup_promised_at,
+      mechanic: order.mechanic,
+      bay: order.bay,
+      time_zone: order.site?.timezone,
       customer: order.customer,
       vehicle: order.vehicle,
       tasks: order.tasks,

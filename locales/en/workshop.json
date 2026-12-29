@@ -1778,6 +1778,7 @@
       "mechanicNotesUpdateFailed": "Failed to update mechanic notes",
       "taskDeleted": "Task deleted",
       "taskDeleteFailed": "Failed to delete task",
+      "jobCardFileName": "job-card-{{orderNo}}",
       "jobCardPdfGenerating": "Creating job card (PDF)…",
       "jobCardPdfDownloaded": "Job card (PDF) downloaded",
       "jobCardPdfFailed": "Failed to generate PDF",

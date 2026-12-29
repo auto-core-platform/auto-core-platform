@@ -547,6 +547,31 @@ describe('WorkshopPdfService', () => {
     }, 15000);
   });
 
+  describe('job card planning data (AUT-4034)', () => {
+    it('hands priority, times, mechanic, bay and the site time zone to the renderer', async () => {
+      const planning = {
+        priority: 'URGENT',
+        scheduled_start_at: new Date('2026-01-19T07:00:00.000Z'),
+        scheduled_end_at: new Date('2026-01-19T09:00:00.000Z'),
+        pickup_promised_at: new Date('2026-01-19T15:00:00.000Z'),
+        mechanic: { name: 'Max Muster' },
+        bay: { name: 'Bühne 2' },
+      };
+      prisma.client.workshopOrder.findFirst.mockResolvedValue({
+        ...generationOrderRow,
+        ...planning,
+        site: { legal_entity_id: null, timezone: 'Europe/London' },
+      });
+
+      await service.generateNow(workshopOrderId);
+
+      expect(renderer.render).toHaveBeenCalledWith(
+        expect.objectContaining({ ...planning, time_zone: 'Europe/London' }),
+        expect.anything(),
+      );
+    }, 15000);
+  });
+
   describe('getPdf', () => {
     it('streams PDF successfully when available', async () => {
       prisma.client.workshopOrder.findFirst.mockResolvedValue({

@@ -147,7 +147,7 @@ describe('WorkshopPdfRenderer', () => {
       .replace(/\s/g, ' ');
 
     for (const expected of [
-      'Arbeitskarte',
+      'Werkstattkarte',
       'Test Driver',
       'VW Golf (2020)',
       '45 000 km',
@@ -165,6 +165,33 @@ describe('WorkshopPdfRenderer', () => {
     expect(text).not.toContain('&nbsp;');
   });
 
+  it('prints urgency, pickup time, appointment, mechanic and bay (AUT-4034)', async () => {
+    const { pages } = await render(
+      buildWorkshopPdfFixtureOrder({
+        priority: 'URGENT',
+        scheduled_start_at: new Date('2026-01-19T07:00:00.000Z'),
+        pickup_promised_at: new Date('2026-01-19T15:00:00.000Z'),
+        mechanic: { name: 'Max Muster' },
+        bay: { name: 'Bühne 2' },
+      }),
+    );
+    const text = pages
+      .map((page) => page.text)
+      .join(' ')
+      .replace(/\s/g, ' ');
+
+    for (const expected of [
+      'DRINGEND',
+      '19.01.2026, 16:00',
+      '19.01.2026, 08:00',
+      'Max Muster',
+      'Bühne 2',
+      'Brake inspection',
+    ]) {
+      expect(text).toContain(expected);
+    }
+  });
+
   it('prints English labels with the German notice, and placeholders for an unnamed customer', async () => {
     const order = buildWorkshopPdfFixtureOrder({ tasks: [] });
     order.customer = {
@@ -176,7 +203,7 @@ describe('WorkshopPdfRenderer', () => {
     const { pages } = await render(order, { documentLocale: 'en' });
     const text = pages[0]?.text ?? '';
 
-    expect(text).toContain('Job Card');
+    expect(text).toContain('Job card');
     expect(text).toContain('No tasks assigned yet.');
     expect(text).toContain('—');
     expect(text).toContain('Page 1 of 1');
@@ -188,7 +215,7 @@ describe('WorkshopPdfRenderer', () => {
       renderMode: 'legacy',
     });
 
-    expect(pages[0]?.text).toContain('Arbeitskarte');
+    expect(pages[0]?.text).toContain('Werkstattkarte');
   });
 
   it('prints the frozen check-in with photo, checklist, acknowledgement and signature', async () => {
