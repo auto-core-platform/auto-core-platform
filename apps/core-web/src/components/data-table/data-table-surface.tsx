@@ -23,6 +23,7 @@ type DataTableSurfaceExtras<TData extends object> = {
   emptyState?: DataTableEmptyState
   onRetry?: () => void
   onScopeRefresh?: () => Promise<void>
+  resultCount?: number
 }
 
 export type DataTableSurfaceProps<TData extends object> = DataTableViewModel<TData> & DataTableSurfaceExtras<TData>
@@ -43,6 +44,7 @@ export function DataTableSurface<TData extends object>({
   emptyState,
   onRetry,
   onScopeRefresh,
+  resultCount,
   ...mainProps
 }: DataTableSurfaceProps<TData>) {
   const { table, presentation, rootRef, getLayoutHref } = mainProps
@@ -71,7 +73,7 @@ export function DataTableSurface<TData extends object>({
           refreshIndicator={<DataTableRefreshIndicator visible={presentation.showRefreshIndicator} />}
         />
       </DataTableDensityContext.Provider>
-      <DataTableSurfaceMain {...mainProps} emptyState={emptyState} onRetry={onRetry} onScopeRefresh={onScopeRefresh} />
+      <DataTableSurfaceMain {...mainProps} emptyState={emptyState} onRetry={onRetry} onScopeRefresh={onScopeRefresh} resultCount={resultCount} />
     </div>
   )
 }

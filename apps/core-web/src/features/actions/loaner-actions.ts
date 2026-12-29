@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Ban, CalendarPlus, CarFront, ClipboardPen, FileText, History, Link2, LogIn, LogOut, Pencil, Power, Printer, RotateCcw, Trash2, UserX, Wrench } from 'lucide-react'
+import { Ban, CalendarPlus, CarFront, ClipboardPen, FileText, History, Link2, LogIn, LogOut, Pencil, Phone, Power, Printer, RotateCcw, Trash2, UserX, Wrench } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { fetchLoanerProtocolPdf, type LoanerProtocolPhase } from '@/api/loaner-protocol'
@@ -63,6 +63,8 @@ export type LoanerPageHandlers = {
   linkOrder?: (bookingId: string) => void
   /** Opens the booking dialog for a reserved booking. */
   edit?: (bookingId: string) => void
+  /** Opens the dialog that records a call to the customer. */
+  contact?: (bookingId: string) => void
 }
 
 export type LoanerVehicleDialogMode = 'edit' | 'maintenance' | 'retire' | 'remove' | 'correctReturn'
@@ -331,6 +333,18 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
           : undefined,
       runChild: (booking, context, childId) => {
         if (context.cancelLoanerBooking) void context.cancelLoanerBooking(booking.id)
+        else openOnLoanerPage(booking, context, childId)
+      },
+    }),
+    bookingAction(t, {
+      id: ENTITY_ACTION_IDS.loanerBookingContact,
+      permission: 'loaner.booking.update',
+      kind: 'dialog',
+      label: t('registryActions.loanerContact'),
+      icon: Phone,
+      isAvailable: (booking) => booking.status === 'RESERVED' || booking.status === 'HANDED_OVER',
+      runChild: (booking, context, childId) => {
+        if (context.page?.contact) context.page.contact(booking.id)
         else openOnLoanerPage(booking, context, childId)
       },
     }),

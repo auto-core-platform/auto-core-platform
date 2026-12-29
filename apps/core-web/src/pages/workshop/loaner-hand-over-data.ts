@@ -16,6 +16,8 @@ export function buildLoanerHandOverData(input: {
   damageNotes: string
   drivers: Pick<HandOverLoanerBookingPayload, 'drivers' | 'abroadAllowed' | 'abroadCountries'>
   newDamages: HandOverLoanerBookingPayload['newDamages']
+  /** The new planned end of a late hand-over; empty when none is needed. */
+  newEnd: Pick<HandOverLoanerBookingPayload, 'plannedTo' | 'confirmLongPeriod'>
 }): HandOverLoanerBookingPayload {
   return {
     handedOverAt: input.time.iso,
@@ -27,6 +29,7 @@ export function buildLoanerHandOverData(input: {
     confirmEarlyHandover: input.early || undefined,
     damageNotesOut: input.damageNotes.trim() || undefined,
     ...input.drivers,
+    ...input.newEnd,
     newDamages: input.newDamages,
   }
 }

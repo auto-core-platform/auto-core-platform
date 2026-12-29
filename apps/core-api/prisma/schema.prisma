@@ -8659,6 +8659,11 @@ model LoanerBooking {
   licence_checked_by_id  String?
   licence_checked_by     Employee?             @relation("LoanerLicenceCheckedBy", fields: [tenant_id, licence_checked_by_id], references: [tenant_id, id], onDelete: SetNull)
   notes                  String?
+  /// AUT-3999: the latest call to the customer: when, by whom (name kept as written) and what they said.
+  contacted_at           DateTime?
+  contacted_by_user_id   String?
+  contacted_by_name      String?
+  contact_note           String?               @db.VarChar(200)
   created_by_user_id     String?
   damages                LoanerVehicleDamage[]
   /// AUT-3994: daily rate incl. VAT agreed for this loan (0 = free, null = no rate); fixed from handover.

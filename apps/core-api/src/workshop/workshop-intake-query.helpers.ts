@@ -53,6 +53,12 @@ import {
   WORKSHOP_ORDER_BLOCKER_SELECT,
   findBlockerSortedOrderIds,
 } from './workshop-order-blocker-sort.js';
+import {
+  assertWorkshopOrderSortField,
+  buildMechanicWhere,
+  emptyLastSort,
+  findEmptyLastPage,
+} from './workshop-order-list-sort.js';
 import { withMissingPartLineIds } from './workshop-missing-parts.js';
 import {
   resolveWorkshopDayWindow,
@@ -292,6 +298,8 @@ export interface FindAllWorkshopOrdersParams {
   pickupBefore?: string;
   /** KVA-Stand filter (AUT-1927). */
   estimateStates?: string;
+  /** AUT-4025: comma-separated mechanic ids; `none` keeps orders without a mechanic. */
+  mechanicIds?: string;
   /** AUT-2034, AUT-4022: `true` keeps orders with a waiting task or a sent, unanswered estimate. */
   waitingTasks?: string;
   /** AUT-4022: `true` adds to `workshopDay` earlier appointments and pickups promised up to that day. */
@@ -381,7 +389,7 @@ function buildCombinedWhere(
   scope: { tenantId: string; siteId: string },
   params: Pick<
     FindAllWorkshopOrdersParams,
-    'waitingTasks' | 'includeDue' | 'readyForPickup'
+    'waitingTasks' | 'includeDue' | 'readyForPickup' | 'mechanicIds'
   >,
   dayWindow: WorkshopDayWindow | undefined,
 ): Prisma.WorkshopOrderWhereInput {
@@ -391,6 +399,7 @@ function buildCombinedWhere(
     ...(dayWindow ? [dayWhere(dayWindow)] : []),
     ...(params.readyForPickup === 'true' ? [boardPickupWhere()] : []),
     ...(params.waitingTasks === 'true' ? [buildWaitingWhere(scope)] : []),
+    ...(params.mechanicIds ? [buildMechanicWhere(params.mechanicIds)] : []),
   ];
   return conditions.length > 0 ? { AND: conditions } : {};
 }
@@ -517,6 +526,8 @@ function workshopOrderSortKey(
       return { customer: { last_name: sortDirection } };
     case 'vehicle':
       return { vehicle: { make: sortDirection } };
+    case 'scheduledStartAt':
+      return { scheduled_start_at: { sort: sortDirection, nulls: 'last' } };
     default:
       return { createdAt: sortDirection };
   }
@@ -658,6 +669,7 @@ export async function executeFindAllWorkshopOrders(
   siteId: string,
   params: FindAllWorkshopOrdersParams,
 ) {
+  assertWorkshopOrderSortField(params.sortField);
   const { page, pageSize, skip } = resolveFindAllPagination(
     params.page,
     params.pageSize,
@@ -708,6 +720,19 @@ async function findWorkshopOrderListPage(
   params: FindAllWorkshopOrdersParams,
   { skip, pageSize }: { skip: number; pageSize: number },
 ) {
+  const segmented = emptyLastSort(
+    params.sortField,
+    params.sortDirection ?? 'desc',
+  );
+  if (segmented) {
+    return findEmptyLastPage(
+      prisma,
+      { tenant_id: tenantId, site_id: siteId },
+      where,
+      segmented,
+      { skip, pageSize, include: ORDER_LIST_INCLUDE },
+    );
+  }
   if (params.sortField !== BLOCKER_SORT_FIELD) {
     return prisma.workshopOrder.findMany({
       where: { AND: [where], tenant_id: tenantId, site_id: siteId },

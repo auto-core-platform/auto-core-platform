@@ -104,7 +104,7 @@ describe('Loaner dialog headline (AUT-4000)', () => {
   it('hand-over from the work order names the car, customer and period', async () => {
     mockApi()
     renderWithClient(
-      <LoanerHandOverDialog booking={{ id: 'b1', loanerVehicleId: 'lv1', plannedFrom: booking.plannedFrom }} onClose={vi.fn()} />,
+      <LoanerHandOverDialog booking={{ id: 'b1', loanerVehicleId: 'lv1', plannedFrom: booking.plannedFrom, plannedTo: booking.plannedTo }} onClose={vi.fn()} />,
     )
 
     expect(await screen.findByTestId('loaner-booking-headline')).toHaveTextContent(HEADLINE)

@@ -3083,7 +3083,8 @@ describe("WorkshopOrderDetails Characterization", () => {
         const saveFailed = () => screen.queryAllByRole("alert").filter((alert) => alert.textContent?.includes("WO-001: Kundenwunsch nicht gespeichert"));
         await waitFor(() => expect(saveFailed()).toHaveLength(1));
         const marker = saveFailed()[0]!;
-        fireEvent.click(within(marker).getByRole("button", { name: "Erneut laden" }));
+        expect(within(marker).getByTestId("unsaved-text")).toHaveTextContent("Rattle");
+        fireEvent.click(within(marker).getByRole("button", { name: deWorkshop.orderDetail.saveAgain }));
 
         await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2));
         await waitFor(() => expect(saveFailed()).toEqual([]));

@@ -240,6 +240,8 @@ async function runCountQuery(
 type CursorListOptions = {
   enabled: boolean
   allowOffsetLatch?: boolean
+  /** How long the loaded blocks stay cached after the list is left (default: the query client's). */
+  gcTime?: number
   /** List endpoint and its separate capped-count endpoint (ADR-0035 §5). */
   path: string
   countPath: string
@@ -354,6 +356,7 @@ export function useCursorList<TRow extends { id: string }>({
   countKey,
   params,
   countParams,
+  gcTime,
 }: CursorListOptions) {
   const { t } = useTranslation(['common', 'errors'])
   const queryClient = useQueryClient()
@@ -373,6 +376,7 @@ export function useCursorList<TRow extends { id: string }>({
     ...infiniteListQueryOptions(scopedCountKey),
     queryKey: scopedListKey,
     enabled: queryEnabled,
+    gcTime,
     placeholderData: placeholderWithinDigest<InfiniteData<CursorListPage<TRow>, string | undefined>>(scopedListKey),
     initialPageParam: undefined as string | undefined,
     retry: cursorQueryShouldRetry,
@@ -393,6 +397,7 @@ export function useCursorList<TRow extends { id: string }>({
   const count = useQuery({
     queryKey: scopedCountKey,
     enabled: queryEnabled,
+    gcTime,
     staleTime: 'static',
     retry: cursorQueryShouldRetry,
     queryFn: ({ signal }) =>

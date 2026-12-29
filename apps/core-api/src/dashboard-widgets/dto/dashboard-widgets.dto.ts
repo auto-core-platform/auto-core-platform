@@ -239,6 +239,7 @@ export const DASHBOARD_FIXED_CARDS = [
   'revenue',
   'receivables',
   'workshopSites',
+  'loanerOverdue',
 ] as const;
 
 export class SetDashboardCardHiddenDto {

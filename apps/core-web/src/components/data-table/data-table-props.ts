@@ -43,6 +43,8 @@ export type DataTableCoreProps<TData extends object> = {
   columns: ColumnDef<TData>[]
   data: TData[]
   pageCount?: number
+  /** Matches of an offset list, shown above the rows (infinite lists bring their own count). */
+  resultCount?: number
   isLoading?: boolean
   isFetching?: boolean
   isPlaceholderData?: boolean

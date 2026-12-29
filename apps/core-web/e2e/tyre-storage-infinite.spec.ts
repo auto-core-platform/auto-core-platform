@@ -194,3 +194,33 @@ test.describe('Reifenlager infinite list (AUT-962)', () => {
     expect(problems).toEqual([])
   })
 })
+
+test.describe('Reifenlager keeps its place (AUT-4026)', () => {
+  test('WHEN a set is opened from further down and the user goes back THEN the list is where it was', async ({ page }, testInfo) => {
+    await mockSupportRoutes(page)
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: tyreSetRows() })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, TITLE).navigate(PATH)
+    const row = page.locator('li[data-row-id="tyre-set-inf-20"]')
+    await expect(rowLocator(page, 375).first()).toBeVisible()
+    await expect(async () => {
+      await page.evaluate(() => {
+        if (!document.querySelector('[data-row-id="tyre-set-inf-20"]')) window.scrollBy(0, 300)
+      })
+      await expect(row).toBeVisible({ timeout: 100 })
+    }).toPass({ intervals: [50] })
+    await row.scrollIntoViewIfNeeded()
+    const placeBefore = (await row.boundingBox())!.y
+
+    await row.click()
+    await expect(page).toHaveURL(/\/workshop\/tyre-storage\/tyre-set-inf-20$/)
+    await expect(row).toHaveCount(0)
+    await page.goBack()
+
+    await expect(row).toHaveAttribute('data-returned', 'true')
+    await expect(async () => {
+      expect(Math.abs((await row.boundingBox())!.y - placeBefore)).toBeLessThanOrEqual(4)
+    }).toPass()
+    await attach(testInfo, 'tyre-storage-back-to-row-de-375', page)
+  })
+})
