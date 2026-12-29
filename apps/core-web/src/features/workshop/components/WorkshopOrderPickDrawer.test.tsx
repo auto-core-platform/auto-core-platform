@@ -1510,6 +1510,28 @@ describe('WorkshopOrderPickDrawer saved draft (AUT-4082)', () => {
     expect(quantity()).toHaveValue('2')
     expect(discardButton()).not.toBeInTheDocument()
   })
+
+  it.each([
+    ['de', 'Bestand nicht abrufbar', 'Erneut laden'],
+    ['en', 'Stock could not be loaded', 'Try again'],
+  ])('WHEN the stock request fails (%s) THEN the drawer says so and reloads (AUT-4103)', async (language, message, retry) => {
+    await changeUiLanguage(language as 'de' | 'en')
+    const refetch = vi.fn()
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+    mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: undefined, isError: true, refetch } as never)
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    fireEvent.click(screen.getByRole('button', { name: retry }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+    await changeUiLanguage('de')
+  })
 })
 
 // AUT-4095: the head of the drawer says which car the parts are for.

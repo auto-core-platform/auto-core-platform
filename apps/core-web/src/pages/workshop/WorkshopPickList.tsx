@@ -24,6 +24,7 @@ import { OrderPriorityBadge } from '@/components/workshop/OrderPriorityBadge'
 import { PickQueueWhenFilter } from '@/features/workshop/components/PickQueueWhenFilter'
 import { usePickBoxReturn } from '@/features/workshop/use-pick-box-return'
 import { usePickQueueWhen } from '@/features/workshop/use-pick-queue-when'
+import { pickQueueLoadState } from '@/features/workshop/pick-queue-load-state'
 
 /** Up to 1024 px the table columns do not fit next to the sidebar: rows are cards with every value in view (AUT-4102). */
 const LIST_BELOW_WIDTH = 1025
@@ -49,7 +50,8 @@ export default function WorkshopPickList() {
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { setPagination } = tableState
   const [when, setWhen] = usePickQueueWhen(() => setPagination((current) => ({ ...current, pageIndex: 0 })))
-  const { data: responseData, isLoading } = useWorkshopPickList(queryParams, when)
+  const pickList = useWorkshopPickList(queryParams, when)
+  const { data: responseData, isLoading } = pickList
 
   const pageOrderIds = useMemo(() => (responseData?.data ?? []).map((order) => order.id), [responseData])
   const { data: shortages } = useWorkshopPickShortages(pageOrderIds, can(access, 'workshop.parts.pick'))
@@ -247,6 +249,7 @@ export default function WorkshopPickList() {
           saveViewTitle={t('pick.queue.saveViewTitle')}
           pageCount={responseData?.meta?.pageCount ?? 1}
           isLoading={isLoading}
+          {...pickQueueLoadState(t, pickList, when)}
           searchPlaceholder={t('pick.queue.searchPlaceholder')}
           rowBehaviour={{
             // Read-only roles cannot pick: no click target without a reaction (the drawer renders nothing for them).

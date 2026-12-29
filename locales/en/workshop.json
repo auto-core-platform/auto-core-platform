@@ -1195,6 +1195,8 @@
     "queue": {
       "progressValue": "{{open}} / {{total}}",
       "title": "Parts pick queue",
+      "loadFailed": "The list could not be loaded",
+      "allStaged": "All parts are staged",
       "openRequests": "Requests ({{count}})",
       "orderShortages": "Parts demand",
       "manageContainers": "Containers",
@@ -1309,6 +1311,7 @@
       "binSuggested": "Suggested",
       "binOption": "{{bin}} · {{qty}} available",
       "locationNone": "No bin",
+      "stockUnavailable": "Stock could not be loaded",
       "reserved": "Reserved",
       "available": "Available",
       "sortByLocation": "By bin",
