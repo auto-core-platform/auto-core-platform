@@ -6,12 +6,14 @@ import {
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
 } from 'class-validator';
 import { LIST_STATUS_INVALID_CONTEXT } from '../../common/validation/list-status-invalid.js';
 import {
   ESTIMATE_STATES_PATTERN,
   WORKSHOP_ORDER_ESTIMATE_STATES,
 } from '../workshop-order-estimate-state.js';
+import { MAX_WORKSHOP_ORDER_SEARCH_LENGTH } from '../workshop-order-list-search.helpers.js';
 
 const WORKSHOP_ORDER_STATUSES_PATTERN =
   /^(SCHEDULED|INTAKE|IN_PROGRESS|COMPLETED|INVOICED|CANCELLED)(,(SCHEDULED|INTAKE|IN_PROGRESS|COMPLETED|INVOICED|CANCELLED))*$/;
@@ -110,10 +112,11 @@ export class WorkshopOrderStatusScheduleFilterDto {
 export class FindAllWorkshopOrdersQueryDto extends WorkshopOrderStatusScheduleFilterDto {
   @ApiPropertyOptional({
     description:
-      'Free-text search term for order number, customer, plate, or vehicle',
+      'Free-text search: every word must match number, customer, vehicle, reported issue, task, mechanic or open part line',
   })
   @IsOptional()
   @IsString()
+  @MaxLength(MAX_WORKSHOP_ORDER_SEARCH_LENGTH)
   search?: string;
 
   @ApiPropertyOptional({ type: String, description: 'Page number' })
@@ -187,6 +190,7 @@ export class WorkshopOrdersCappedCountQueryDto extends WorkshopOrderStatusSchedu
   })
   @IsOptional()
   @IsString()
+  @MaxLength(MAX_WORKSHOP_ORDER_SEARCH_LENGTH)
   search?: string;
 
   @ApiPropertyOptional({
