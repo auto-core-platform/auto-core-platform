@@ -35,6 +35,7 @@ import { useWorkshopOrderCheckout } from "./hooks/useWorkshopOrderCheckout";
 import { WorkshopOrderNotices } from "./components/WorkshopOrderNotices";
 import { WorkshopOrderSide } from "./components/WorkshopOrderSide";
 import { OrderVehicleRows } from "./components/OrderVehicleRows";
+import { OrderHistory } from "./components/OrderHistory";
 import { OrderDocumentsCard } from "./components/OrderDocumentsCard";
 import { OrderBillingNotice } from "./components/OrderBillingNotice";
 import { OrderPayerSummary } from "./components/OrderPayerSummary";
@@ -317,6 +318,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         />
         <OrderDocumentsCard order={order} />
         <OrderVehicleSection order={order} isLocked={isLocked} />
+        <OrderHistory key={order.id} orderId={order.id} version={order.updatedAt ?? ""} />
       </DocumentPageLayout>
 
       <WorkshopCheckoutDialog step={payStep} />
