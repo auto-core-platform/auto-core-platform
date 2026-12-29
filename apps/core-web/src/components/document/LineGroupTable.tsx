@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, type HTMLAttributes, type MouseEvent, t
 
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
-import { isRepeatedClick } from './line-group-click'
+import { isRepeatedClick, ROW_CLICK_IGNORE } from './line-group-click'
 
 /** Where a column goes on the stacked card of a narrow container. */
 export type LineGroupMobileArea = 'title' | 'amount' | 'badge' | 'meta'
@@ -44,9 +44,6 @@ export interface LineGroupTableProps<Row> {
   emptyState?: ReactNode
   className?: string
 }
-
-/** Controls inside a row keep their own click; only a click on plain row content toggles the row. */
-const ROW_CLICK_IGNORE = 'a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [role="combobox"], [contenteditable="true"]'
 
 function toggleFromRowClick(event: MouseEvent<HTMLTableRowElement>, toggle: () => void) {
   const target = event.target as Element | null

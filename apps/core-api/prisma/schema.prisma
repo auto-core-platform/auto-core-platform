@@ -8138,7 +8138,7 @@ model WorkshopEstimate {
 
 /// Versioned estimate content. A DRAFT is live (built from the order when sent);
 /// SENT and later rows carry the immutable snapshot, its hash and the PDF archive
-/// (ADR-0025 §2 and §4). Only the status and PDF columns change after send.
+/// (ADR-0025 §2 and §4). Only the status, PDF and decision-selection columns change after send.
 model WorkshopEstimateVersion {
   id                     String                               @id @default(uuid())
   tenant_id              String
@@ -8163,6 +8163,10 @@ model WorkshopEstimateVersion {
   total_gross            Decimal?                             @db.Decimal(10, 2)
   snapshot               Json?
   snapshot_sha256        String?
+  /// AUT-3886: task ids the customer declined when approving part of the version; written with the decision.
+  declined_task_ids      String[]                             @default([])
+  /// AUT-3886: gross of the approved part; null when the whole version was decided as sent.
+  approved_total_gross   Decimal?                             @db.Decimal(10, 2)
   legal_text_version     String?
   legal_text_sha256      String?
   retain_until           DateTime?
@@ -9483,6 +9487,10 @@ model WorkshopTask {
   from_recall       Boolean        @default(false)
   /// AUT-3204: §57a inspection task; decides the checklist and the Pickerl recording, never the title.
   is_pickerl        Boolean        @default(false)
+  /// AUT-3886: the customer cannot decline this task on its own when approving an estimate.
+  is_mandatory      Boolean        @default(false)
+  /// AUT-3886: set when the customer declined the task in a partial approval; its lines were removed from the order.
+  customer_declined_at DateTime?
 
   // Task-level assignments override order-level assignments independently when set.
   // Mechanic precedence: task.mechanic_id > order.mechanic_id.

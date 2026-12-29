@@ -5,7 +5,8 @@ type EstimateTotals = Pick<WorkshopEstimate, 'versions' | 'current_total_gross' 
 /** Gross total of the latest approved version, which the order is measured against; null without an approval. */
 export function approvedTotalOf(estimate: Pick<WorkshopEstimate, 'versions'>): string | null {
   const approved = [...estimate.versions].reverse().find((version) => version.status === 'APPROVED')
-  return approved?.total_gross ?? null
+  // AUT-3886: a partial approval covers less than the sent total.
+  return approved?.approved_total_gross ?? approved?.total_gross ?? null
 }
 
 /**

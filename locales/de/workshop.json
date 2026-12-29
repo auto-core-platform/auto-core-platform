@@ -2447,6 +2447,8 @@
     "expand": "{{task}} aufklappen",
     "collapse": "{{task}} zuklappen",
     "reopenTask": "Zu den Positionen",
+    "discountRange": "0 bis {{max}}",
+    "disabledInvalidDiscount": "Ungültigen Rabatt korrigieren",
     "taskDiscountCaption": "Rabatt % je Aufgabe",
     "taskDiscountFor": "Rabatt in % für {{task}}",
     "noDiscount": "Kein Rabatt",
@@ -2529,7 +2531,11 @@
         "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung.",
         "ESTIMATE_NOTE_REQUIRED": "Bitte eine Notiz erfassen.",
         "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": "Name und Bestätigung des Kunden gehören zusammen.",
-        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Die Bestätigung am Gerät gibt es nur persönlich."
+        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Die Bestätigung am Gerät gibt es nur persönlich.",
+        "ESTIMATE_TASK_ALREADY_STARTED": "An einer abgewählten Arbeit wird schon gearbeitet. Sie kann nicht mehr abgewählt werden.",
+        "ESTIMATE_TASK_MANDATORY": "Pflichtarbeiten können nicht einzeln abgewählt werden.",
+        "ESTIMATE_SELECTION_EMPTY": "Nichts ausgewählt. Bitte den ganzen Kostenvoranschlag ablehnen.",
+        "ESTIMATE_SELECTION_INVALID": "Die Auswahl passt nicht zum Kostenvoranschlag. Bitte neu laden."
       },
       "overrun": {
         "OVERRUN_NOT_DETECTED": "Der Auftrag weicht derzeit nicht vom Kostenvoranschlag ab.",
@@ -2544,6 +2550,7 @@
         "ESTIMATE_DECISION_CHANGED": "Die Entscheidung wurde gerade von jemand anderem geändert. Bitte den Auftrag neu laden.",
         "ESTIMATE_DECISION_NOT_LATEST": "Es gibt eine neuere Version dieses Kostenvoranschlags. Die alte Entscheidung kann nicht mehr geändert werden.",
         "ESTIMATE_DECISION_ORDER_COMPLETED": "Der Auftrag ist abgeschlossen. Die Entscheidung kann nicht mehr geändert werden.",
+        "ESTIMATE_DECISION_PARTIAL": "Abgelehnte Arbeiten wurden schon aus dem Auftrag entfernt. Senden Sie stattdessen eine neue Version.",
         "ESTIMATE_ROLE_FORBIDDEN": "Für diese Aktion fehlt Ihnen die Berechtigung."
       }
     },
@@ -2554,7 +2561,8 @@
       "counter": "Name und Bestätigung ergänzen",
       "noteMissing": "Notiz ergänzen (mind. 3 Zeichen)",
       "noteTooLong": "Notiz: höchstens 500 Zeichen",
-      "decision": "Entscheidung wählen"
+      "decision": "Entscheidung wählen",
+      "tasks": "Mindestens eine Arbeit wählen oder „Abgelehnt“."
     },
     "record": {
       "title": "Entscheidung des Kunden erfassen · Version {{version}} · {{total}}",
@@ -2579,7 +2587,9 @@
       "noteOptional": "Notiz (optional)",
       "counterConfirmApproved": "Der Kunde stimmt dem Betrag zu und bestätigt hier",
       "counterConfirmDeclined": "Der Kunde lehnt den Kostenvoranschlag ab und bestätigt hier",
-      "decisionPlaceholder": "Bitte wählen"
+      "decisionPlaceholder": "Bitte wählen",
+      "tasks": "Freigegebene Arbeiten",
+      "taskMandatory": "Pflicht"
     },
     "overrun": {
       "title": "Kunden über Mehrbedarf informiert",
@@ -3341,6 +3351,12 @@
       "hours": "{{hours}} h"
     },
     "hasMechanicNote": "Mechaniker-Notiz",
+    "mandatoryLabel": "Pflicht: Kunde kann nicht abwählen",
+    "mandatoryAction": "Pflichtarbeit festlegen",
+    "mandatoryRequire": "{{title}}: als Pflicht",
+    "mandatoryRelease": "{{title}}: wählbar machen",
+    "mandatorySaveFailed": "Pflicht konnte nicht gespeichert werden.",
+    "customerDeclined": "Vom Kunden abgelehnt am {{date}}",
     "hoursOver": "Soll-Zeit erreicht: {{actual}} von {{standard}} Std.",
     "deleteTaskInvoiced": "Auftrag hat eine Rechnung",
     "partsState": {
@@ -3364,6 +3380,19 @@
     }
   },
   "taskLineEditor": {
+    "bearer": {
+      "label": "Kostenträger",
+      "aria": "Kostenträger {{name}}",
+      "share": "Kunde zahlt %",
+      "shareAria": "Kunde zahlt % {{name}}",
+      "shareError": "Zahl von 0 bis 100",
+      "split": "Kunde {{customer}} · {{bearer}} {{other}} netto",
+      "asGoodwill": "Ein Anteil zählt als Kulanz.",
+      "mark": "Kunde {{percent}} %",
+      "off": "Kostenteilung ist aus.",
+      "settings": "Zur Einstellung",
+      "ownerOnly": "Nur Inhaber schalten sie ein."
+    },
     "mergedQty": "Menge auf {{qty}} erhöht",
     "feeGroup": "Standardgebühren",
     "feeAuto": "automatisch",
@@ -3588,7 +3617,8 @@
       "completed": "Auftrag abgeschlossen – KVA nicht mehr versendbar"
     },
     "declineReason": "Ablehnungsgrund: {{reason}}",
-    "changeDecision": "Entscheidung ändern"
+    "changeDecision": "Entscheidung ändern",
+    "approvedPart": "· freigegeben {{amount}}"
   },
   "invoiceOverrun": {
     "title": "Rechnung weicht vom freigegebenen Kostenvoranschlag ab",
@@ -3634,6 +3664,7 @@
     "partsOpen_one": "{{count}} Teil offen",
     "partsOpen_other": "{{count}} Teile offen",
     "readyForBilling": "Alle Aufgaben erledigt",
+    "finishPending": "Alle Aufgaben erledigt, Auftrag noch nicht abgeschlossen",
     "workRunning": "In Arbeit: {{done}} von {{total}} Aufgaben erledigt",
     "noTasks": "Noch keine Aufgaben angelegt",
     "waitingForArrival": "Wartet auf das Fahrzeug",
@@ -4324,6 +4355,10 @@
         "ESTIMATE_APPROVAL_EXPIRED": "Dieser Kostenvoranschlag ist abgelaufen. Bitte wenden Sie sich an die Werkstatt.",
         "ESTIMATE_ORDER_CLOSED": "Dieser Kostenvoranschlag ist nicht mehr gültig. Bitte wenden Sie sich an die Werkstatt.",
         "ESTIMATE_APPROVAL_SUPERSEDED": "Es gibt eine neuere Version dieses Kostenvoranschlags. Bitte nutzen Sie den Link in der neuen E-Mail.",
+        "ESTIMATE_TASK_ALREADY_STARTED": "An einer abgewählten Arbeit wird schon gearbeitet. Bitte rufen Sie in der Werkstatt an.",
+        "ESTIMATE_TASK_MANDATORY": "Pflichtarbeiten können nicht einzeln abgewählt werden.",
+        "ESTIMATE_SELECTION_EMPTY": "Nichts ausgewählt. Bitte den ganzen Kostenvoranschlag ablehnen.",
+        "ESTIMATE_SELECTION_INVALID": "Die Auswahl passt nicht zum Kostenvoranschlag. Bitte neu laden.",
         "ESTIMATE_ORDER_REMOTE_ONLY": "Online kann dieser Auftrag nicht erteilt werden.",
         "ESTIMATE_QUESTION_EMPTY": "Bitte schreiben Sie Ihre Frage.",
         "ESTIMATE_QUESTION_LIMIT_REACHED": "Schon viele Fragen gestellt. Bitte rufen Sie die Werkstatt an."
@@ -4369,6 +4404,13 @@
     "uid": "UID {{vatId}}",
     "decidedApproved": "Sie haben die Arbeiten am {{date}} Uhr beauftragt.",
     "decidedDeclined": "Sie haben die Arbeiten am {{date}} Uhr nicht beauftragt.",
+    "tasksAria": "Arbeiten und Positionen",
+    "taskMandatory": "Pflicht",
+    "taskDeclined": "Abgewählt",
+    "chooseHint": "Wählen Sie ab, was nicht gemacht werden soll.",
+    "declinedTasks": "Nicht ausgeführt: {{tasks}}",
+    "missingSelection": "Arbeit auswählen",
+    "missingQuote": "Summe abwarten",
     "firstName": "Vorname",
     "lastName": "Nachname",
     "orderStatement": "Sie beauftragen damit {{business}}, die oben aufgeführten Arbeiten am Fahrzeug {{plate}} durchzuführen.",
@@ -5540,6 +5582,11 @@
       "CLARIFICATION": "In Klärung",
       "RETURNING": "Geht zurück nach {{site}}"
     }
+  },
+  "declinedWork": {
+    "title": "Empfohlen, abgelehnt",
+    "declinedOn": "abgelehnt am {{date}}",
+    "loadFailed": "Abgelehnte Arbeiten konnten nicht geladen werden."
   },
   "whoPays": {
     "title": "Wer zahlt?",

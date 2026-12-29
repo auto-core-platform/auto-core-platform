@@ -40,6 +40,8 @@ export type UpdateWorkshopTaskVariables = {
   /** AUT-4382: the notes the edit started from; a save over newer ones is refused. */
   expectedMechanicNotes?: string
   costBearer?: CostBearer
+  /** AUT-3886: true makes the task mandatory on estimates sent from now on. */
+  isMandatory?: boolean
   /** AUT-4587: chosen payer of a warranty or goodwill task; null = the proposal. */
   payerCustomerId?: string | null
   /** AUT-4749: what happens to the prices when cost bearer or payer change. */

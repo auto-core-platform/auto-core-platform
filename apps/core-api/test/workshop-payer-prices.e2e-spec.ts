@@ -246,6 +246,77 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
     if (app) await teardownTestApp(app);
   });
 
+  /** Saves the one labor line as the order page does: with the price it shows. */
+  async function saveLaborLine(
+    orderId: string,
+    taskId: string,
+    payer: { costBearer: string | null; customerSharePct: number | null },
+  ) {
+    const task = await prisma.workshopTask.findFirstOrThrow({
+      where: { id: taskId },
+      include: { line_items: true },
+    });
+    const line = task.line_items[0];
+    await asAdmin(
+      api().patch(`/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`),
+    )
+      .send({
+        expectedLineItemsVersion: task.line_items_version,
+        items: [
+          { ...labor(Number(line.unit_price)), id: line.id, ...payer },
+        ],
+      })
+      .expect(200);
+  }
+
+  it('AUT-4062: Kulanz and then 50 % bills the customer at the shop rate and goodwill at its rate', async () => {
+    const orderId = await newOrder();
+    const taskId = await newTask(orderId, [labor()]);
+
+    await saveLaborLine(orderId, taskId, {
+      costBearer: 'GOODWILL',
+      customerSharePct: null,
+    });
+    expect(await prices(taskId)).toEqual({ LABOR: '60.00' });
+    await saveLaborLine(orderId, taskId, {
+      costBearer: 'GOODWILL',
+      customerSharePct: 50,
+    });
+    expect(await prices(taskId)).toEqual({ LABOR: '100.00' });
+
+    await patchTask(orderId, taskId, { status: 'DONE' }).expect(200);
+    await asAdmin(api().post('/api/invoices/drafts'))
+      .send({ workshopOrderId: orderId })
+      .expect(201);
+    const drafts = await prisma.invoice.findMany({
+      where: { workshop_order_id: orderId },
+      orderBy: { cost_bearer: 'asc' },
+    });
+    expect(
+      drafts.map((i) => [i.cost_bearer, i.total_net.toFixed(2)]),
+    ).toEqual([
+      ['CUSTOMER', '100.00'],
+      ['GOODWILL', '60.00'],
+    ]);
+  });
+
+  it('AUT-4062: a line moved to Garantie and back to Kunde has the shop rate again', async () => {
+    const orderId = await newOrder();
+    const taskId = await newTask(orderId, [labor()]);
+
+    await saveLaborLine(orderId, taskId, {
+      costBearer: 'WARRANTY',
+      customerSharePct: null,
+    });
+    expect(await prices(taskId)).toEqual({ LABOR: '70.00' });
+    await saveLaborLine(orderId, taskId, {
+      costBearer: null,
+      customerSharePct: null,
+    });
+
+    expect(await prices(taskId)).toEqual({ LABOR: '100.00' });
+  });
+
   it('shows old and new price per line and the new total, then takes them over into order and invoice', async () => {
     const orderId = await newOrder();
     const taskId = await newTask(orderId, [part(), labor()]);

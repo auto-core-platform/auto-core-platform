@@ -1,6 +1,29 @@
 import * as React from "react"
 
-import { cn } from "@/lib/utils"
+import { CardPlaceContext, cn, type CardPlace } from "@/lib/utils"
+
+type CardPart = "card" | "header" | "title" | "content" | "footer"
+
+/** The place wins over the classes of the caller, so a card looks the same as its neighbours. */
+const PLACE: Record<CardPlace, Record<CardPart, string>> = {
+  page: { card: "", header: "", title: "", content: "", footer: "" },
+  main: {
+    card: "shadow-xs",
+    header: "flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1 space-y-0 px-4 pt-3 pb-2",
+    title: "text-base leading-6",
+    content: "px-4 pb-4",
+    footer: "px-4 pb-4",
+  },
+  side: {
+    card: "rounded-none border-0 bg-transparent shadow-none",
+    header: "min-h-11 flex-row flex-nowrap items-center justify-between gap-2 space-y-0 px-4 py-1",
+    title: "text-sm leading-5 font-semibold",
+    content: "px-4 pt-0 pb-3 text-sm",
+    footer: "px-4 pt-0 pb-3",
+  },
+}
+
+const usePlaceClass = (part: CardPart) => PLACE[React.useContext(CardPlaceContext)][part]
 
 const Card = React.forwardRef<
   HTMLDivElement,
@@ -10,7 +33,8 @@ const Card = React.forwardRef<
     ref={ref}
     className={cn(
       "rounded-xl border bg-card text-card-foreground shadow-sm",
-      className
+      className,
+      usePlaceClass("card")
     )}
     {...props}
   />
@@ -23,7 +47,7 @@ const CardHeader = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex flex-col space-y-1.5 p-6", className)}
+    className={cn("flex flex-col space-y-1.5 p-6", className, usePlaceClass("header"))}
     {...props}
   />
 ))
@@ -45,7 +69,8 @@ const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
       ref={ref}
       className={cn(
         "text-2xl font-semibold leading-none tracking-tight",
-        className
+        className,
+        usePlaceClass("title")
       )}
       {...props}
     >
@@ -69,10 +94,14 @@ CardDescription.displayName = "CardDescription"
 
 const CardContent = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("p-6 pt-0", className)} {...props} />
-))
+  React.HTMLAttributes<HTMLDivElement> & {
+    /** Content up to the edge of the card, e.g. a table. */
+    flush?: boolean
+  }
+>(({ className, flush = false, ...props }, ref) => {
+  const place = usePlaceClass("content")
+  return <div ref={ref} className={cn("p-6 pt-0", className, flush ? "p-0" : place)} {...props} />
+})
 CardContent.displayName = "CardContent"
 
 const CardFooter = React.forwardRef<
@@ -81,7 +110,7 @@ const CardFooter = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex items-center p-6 pt-0", className)}
+    className={cn("flex items-center p-6 pt-0", className, usePlaceClass("footer"))}
     {...props}
   />
 ))

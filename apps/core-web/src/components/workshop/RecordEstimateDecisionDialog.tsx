@@ -37,6 +37,7 @@ import {
   messageForErrorCode,
   normalizeGrossAmount,
 } from '@/features/workshop/workshop-estimate-decision'
+import { EstimateTaskPicker, useAdvisorTaskSelection } from '@/components/workshop/EstimateTaskPicker'
 import { getErrorCode } from '@/lib/error-utils'
 import { Textarea } from '@/components/ui/textarea'
 import { GrossAmountField, SubmitWithReason } from './EstimateDialogFields'
@@ -99,33 +100,35 @@ function DecisionForm({
   const [decision, setDecision] = useState<EstimateDecision | ''>('')
   const [channel, setChannel] = useState<AdvisorChannel | ''>('')
   const [amount, setAmount] = useState(formatGrossAmountInput(version.total_gross))
+  const selection = useAdvisorTaskSelection(version, (gross) => setAmount(formatGrossAmountInput(gross)))
   const [reaction, setReaction] = useState<CustomerReaction | ''>('')
   const [decidedAt, setDecidedAt] = useState('')
   const [note, setNote] = useState('')
-  const [customerName, setCustomerName] = useState('')
-  const [customerConfirmed, setCustomerConfirmed] = useState(false)
+  /** What the customer enters on the device at the counter. */
+  const [customer, setCustomer] = useState({ name: '', confirmed: false })
   const { submitting, error, run } = useRecordSubmit(onSubmit)
 
   const reactionOptions = decision === '' ? [] : reactionOptionsFor(decision)
   /** A reaction that does not fit the new decision is cleared, so the form never sends one. */
   const changeDecision = (next: EstimateDecision) => {
     setDecision(next)
+    selection.resetWhenDeclined(next)
     setReaction((current) => (reactionOptionsFor(next).some((option) => option.value === current) ? current : ''))
   }
 
   const normalizedAmount = normalizeGrossAmount(amount)
-  const amountMatches = normalizedAmount !== null && isSameGrossAmount(normalizedAmount, version.total_gross)
-  const counter = counterState({ channel, name: customerName, confirmed: customerConfirmed })
+  const amountMatches = normalizedAmount !== null && isSameGrossAmount(normalizedAmount, selection.expectedGross)
+  const counter = counterState({ channel, ...customer })
   const noteOptional = counter.noteOptional
-  const blocker = decisionBlocker({ decision, channel, amountMatches, note, noteOptional, counterUsable: counter.usable })
+  const blocker = decisionBlocker({ decision, channel, amountMatches, note, noteOptional, counterUsable: counter.usable, nothingSelected: selection.nothingSelected })
   const amountError = amountMatches
     ? null
-    : t('estimateDecision.record.amountExpected', { total: formatEstimateMoney(version.total_gross) })
+    : t('estimateDecision.record.amountExpected', { total: formatEstimateMoney(selection.expectedGross) })
 
   const handleSubmit = () => {
     if (decision === '' || channel === '' || normalizedAmount === null || blocker !== null || submitting) return
     void run(
-      buildDecisionBody({ decision, channel, amount: normalizedAmount, note, reaction, decidedAt, proof: counter.proof }),
+      buildDecisionBody({ decision, channel, amount: normalizedAmount, note, reaction, decidedAt, proof: counter.proof, declinedKeys: selection.declinedKeys }),
     )
   }
 
@@ -211,13 +214,15 @@ function DecisionForm({
         />
       </div>
 
+      {decision === 'APPROVED' && <EstimateTaskPicker selection={selection} />}
+
       <CounterConfirmation
         channel={channel}
         decision={decision}
-        name={customerName}
-        confirmed={customerConfirmed}
-        onNameChange={setCustomerName}
-        onConfirmedChange={setCustomerConfirmed}
+        name={customer.name}
+        confirmed={customer.confirmed}
+        onNameChange={(name) => setCustomer((current) => ({ ...current, name }))}
+        onConfirmedChange={(confirmed) => setCustomer((current) => ({ ...current, confirmed }))}
       />
 
       <NoteField value={note} optional={noteOptional} onChange={setNote} />

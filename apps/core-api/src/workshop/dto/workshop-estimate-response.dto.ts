@@ -231,6 +231,14 @@ export class WorkshopEstimateVersionSummaryDto {
   @ApiProperty({ type: String, nullable: true })
   total_gross!: string | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Gross of the approved part when tasks were declined.',
+  })
+  approved_total_gross!: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   snapshot_sha256!: string | null;
 
@@ -493,7 +501,29 @@ export class WorkshopEstimateDraftPreviewDto {
   totals!: WorkshopEstimateTotalsDto;
 }
 
+export class WorkshopEstimateTaskChoiceDto {
+  @ApiProperty({ description: 'Position of the task in the sent estimate.' })
+  key!: string;
+
+  @ApiProperty()
+  title!: string;
+
+  @ApiProperty({
+    description: 'The customer cannot decline the task on its own.',
+  })
+  mandatory!: boolean;
+
+  @ApiProperty({ description: 'Declined in a partial approval.' })
+  declined!: boolean;
+}
+
 export class WorkshopEstimateVersionDetailDto extends WorkshopEstimateVersionSummaryDto {
+  @ApiProperty({
+    type: [WorkshopEstimateTaskChoiceDto],
+    description: 'Tasks of the sent version; empty for drafts.',
+  })
+  tasks!: WorkshopEstimateTaskChoiceDto[];
+
   @ApiProperty()
   estimate_id!: string;
 
