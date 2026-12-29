@@ -6,6 +6,13 @@ import {
   type LoanerChargeDraft,
 } from './loaner-charges'
 
+/** Kinds that cannot be saved yet: not taxable, but no account is set for them. */
+export function blockedLoanerKinds(
+  preview: { nonTaxableAccountSet: boolean; nonTaxableKinds: readonly string[] } | undefined,
+): readonly string[] {
+  return preview && !preview.nonTaxableAccountSet ? preview.nonTaxableKinds : []
+}
+
 /** The added cost rows of one return or follow-up; problems show after the first save attempt. */
 export function useLoanerChargeDrafts(blockedKinds: readonly string[]) {
   const [drafts, setDrafts] = useState<LoanerChargeDraft[]>([])

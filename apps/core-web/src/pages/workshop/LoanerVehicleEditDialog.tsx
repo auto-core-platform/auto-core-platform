@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { loanerLimitIssues, loanerLimitMessage } from './loaner-limit-issues'
 import { LoanerPrepareField } from './LoanerPrepareField'
+import { LoanerRateField } from './LoanerRateField'
 import { buildLoanerVehicleEdit, loanerVehicleEditFields } from './loaner-vehicle-edit'
 
 type Props = { vehicle: LoanerVehicle | null; onClose: () => void }
@@ -71,27 +72,14 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
             <Label htmlFor='loaner-edit-name'>{t('loaner.manage.name')}</Label>
             <Input id='loaner-edit-name' className='h-11' value={name} onChange={(event) => setName(event.target.value)} />
           </div>
-          <div className='space-y-2'>
-            <Label htmlFor='loaner-edit-rate'>{t('loaner.cost.dailyRate')}</Label>
-            <Input
-              id='loaner-edit-rate'
-              className='h-11'
-              inputMode='decimal'
-              value={rate}
-              placeholder={t('loaner.cost.noRate')}
-              aria-invalid={Boolean(rateError)}
-              aria-describedby={rateError ? 'loaner-edit-rate-error' : undefined}
-              onChange={(event) => {
-                setRate(event.target.value)
-                setRateError(undefined)
-              }}
-            />
-            {rateError ? (
-              <p id='loaner-edit-rate-error' role='alert' className='text-sm text-destructive'>
-                {rateError}
-              </p>
-            ) : null}
-          </div>
+          <LoanerRateField
+            value={rate}
+            error={rateError}
+            onChange={(value) => {
+              setRate(value)
+              setRateError(undefined)
+            }}
+          />
           <div className='space-y-2'>
             <Label htmlFor='loaner-edit-tank'>{t('loaner.manage.tankLiters')}</Label>
             <Input

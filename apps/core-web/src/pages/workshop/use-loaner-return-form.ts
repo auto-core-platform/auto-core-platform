@@ -8,7 +8,7 @@ import { useLoanerDamageCapture } from './use-loaner-damage-capture'
 import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-return-summary'
 import { findLoanerReturnJump } from './loaner-return-jump'
 import { useLoanerReturnJump } from './use-loaner-return-jump'
-import { useLoanerChargeDrafts } from './use-loaner-charge-drafts'
+import { blockedLoanerKinds, useLoanerChargeDrafts } from './use-loaner-charge-drafts'
 
 /** Form state, live hand-over diff and validation of the return dialog. */
 export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview: LoanerReturnCostPreview | undefined) {
@@ -18,7 +18,7 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
   const [fuel, setFuelValue] = useState(initialFuel)
   const [damageNotes, setDamageNotes] = useState('')
   const damage = useLoanerDamageCapture()
-  const charges = useLoanerChargeDrafts(preview && !preview.nonTaxableAccountSet ? preview.nonTaxableKinds : [])
+  const charges = useLoanerChargeDrafts(blockedLoanerKinds(preview))
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const [serverOdometerError, setServerOdometerError] = useState<string | null>(null)
   const [serverAmountError, setServerAmountError] = useState<string | null>(null)
@@ -67,13 +67,15 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     setErrors(fieldErrors)
     if (hasLoanerProtocolErrors(fieldErrors)) return false
     if (!jump.validate()) return false
+    return checkCost()
+  }
+
+  function checkCost() {
     const check = preview && costForm ? checkLoanerReturnCost(costForm, preview) : 'ok'
-    if (check !== 'ok') {
-      // A malformed amount is flagged inline at the field; an empty one is not, so it keeps the toast.
-      if (check !== 'amountInvalid' || costForm?.amount.trim() === '') toast.error(t(`loaner.toast.cost.${check}`))
-      return false
-    }
-    return true
+    if (check === 'ok') return true
+    // A malformed amount is flagged inline at the field; an empty one is not, so it keeps the toast.
+    if (check !== 'amountInvalid' || costForm?.amount.trim() === '') toast.error(t(`loaner.toast.cost.${check}`))
+    return false
   }
 
   /** The damages to save when the whole form is complete, else null. */

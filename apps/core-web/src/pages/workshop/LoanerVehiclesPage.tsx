@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { buildFleetRows, fleetVehicleLabel, type FleetRow } from './loaner-fleet-rows'
 import { filterFleetRows, sortFleetRows } from './loaner-fleet-search'
-import { History, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useLoanerSelectedVehicle } from './use-loaner-selected-vehicle'
@@ -34,8 +34,8 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge'
-import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
+import { LoanerVehiclesPageHeader } from './LoanerVehiclesPageHeader'
 import { LoanerFleetOverview } from './LoanerFleetOverview'
 import { useLoanerFleetFinder } from './use-loaner-fleet-finder'
 import { withPeriodColumn } from './loaner-period-column'
@@ -64,7 +64,6 @@ export default function LoanerVehiclesPage() {
   const noShowBooking = useNoShowLoanerBooking()
 
   const selectedVehicle = fleetData?.data?.find((v) => v.id === selectedVehicleId)
-  const overdueCount = overdueData?.data?.length ?? 0
 
   const vehicleBookings = useMemo(() => {
     if (!selectedVehicleId) return []
@@ -177,35 +176,7 @@ export default function LoanerVehiclesPage() {
 
   return (
     <div className='space-y-6'>
-      <div className={PAGE_HEADER_ROW}>
-        <div className='min-w-0 max-sm:w-full'>
-          <div className='flex items-center gap-3'>
-            <h1 className='text-2xl font-semibold tracking-tight'>{t('loaner.title')}</h1>
-            {overdueCount > 0 ? (
-              <Badge variant='destructive' className='tabular-nums'>
-                {t('loaner.overdueBadge', { count: overdueCount })}
-              </Badge>
-            ) : null}
-          </div>
-        </div>
-        <div className='flex flex-wrap gap-2'>
-          <RegistryActionByIdButton
-            {...fleetButtonProps}
-            actionId={ENTITY_ACTION_IDS.loanerVehicleWhoHad}
-            variant='outline'
-            className='min-h-11'
-            icon={History}
-            label={t('loaner.whoHad.title')}
-          />
-          <RegistryActionByIdButton
-            {...fleetButtonProps}
-            actionId={ENTITY_ACTION_IDS.loanerVehicleAdd}
-            variant='default'
-            icon={Plus}
-            label={t('loaner.addVehicle')}
-          />
-        </div>
-      </div>
+      <LoanerVehiclesPageHeader overdueCount={overdueData?.data?.length} buttonProps={fleetButtonProps} />
 
       <LoanerFleetOverview
         finder={finder}

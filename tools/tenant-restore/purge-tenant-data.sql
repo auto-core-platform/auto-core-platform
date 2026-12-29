@@ -54,6 +54,7 @@ VALUES
   ('labor_categories'),
   ('labor_price_groups'),
   ('legal_entities'),
+  ('loaner_charge_settings'),
   ('mcp_write_command_receipts'),
   ('order_file_formats'),
   ('parts_groups'),
@@ -337,6 +338,7 @@ VALUES
   ('e_invoice_validations'),
   ('inventory_transactions'),
   ('loaner_booking_drivers'),
+  ('loaner_charges'),
   ('loaner_driver_records'),
   ('loaner_vehicle_damages'),
   ('tyre_set_documents'),
@@ -828,6 +830,11 @@ VALUES
   ('loaner_bookings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('loaner_bookings', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('loaner_bookings', 'workshop_task_line_items', 'tenant_id,fee_line_item_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('loaner_charge_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('loaner_charges', 'loaner_bookings', 'tenant_id,booking_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('loaner_charges', 'sales_orders', 'tenant_id,fee_sales_order_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('loaner_charges', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('loaner_charges', 'workshop_task_line_items', 'tenant_id,fee_line_item_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('loaner_driver_records', 'loaner_bookings', 'tenant_id,loaner_booking_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('loaner_driver_records', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('loaner_vehicle_damages', 'loaner_bookings', 'tenant_id,booking_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
@@ -1634,6 +1641,8 @@ DELETE FROM public."loaner_vehicle_damages"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."loaner_driver_records"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."loaner_charges"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."loaner_booking_drivers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_transactions"
@@ -2200,6 +2209,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."order_file_formats"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."mcp_write_command_receipts"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."loaner_charge_settings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legal_entities"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

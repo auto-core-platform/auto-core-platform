@@ -402,11 +402,15 @@ export function FinanceSettingsTab({
                 {canEdit ? <SplitInvoicingSettings /> : null}
                 <WarrantyBrandSettings canEdit={canEdit} />
                 {canEdit ? <EstimateOverrunSettings /> : null}
-                {canEdit ? <FinanceThresholdSettings /> : null}
-                {canEdit ? <DefaultRevenueGroupsSettings /> : null}
-                {canEdit ? <LoanerChargeSettingsCard /> : null}
-                {canEdit ? <InventoryCountFourEyesSettings /> : null}
-                {canEdit ? <CustomerPaymentDefaultSettings /> : null}
+                {canEdit ? (
+                    <>
+                        <FinanceThresholdSettings />
+                        <DefaultRevenueGroupsSettings />
+                        <LoanerChargeSettingsCard />
+                        <InventoryCountFourEyesSettings />
+                        <CustomerPaymentDefaultSettings />
+                    </>
+                ) : null}
                 <DunningSettingsCard canEdit={canEdit} />
             </TabsContent>
             {canManageExports ? (
