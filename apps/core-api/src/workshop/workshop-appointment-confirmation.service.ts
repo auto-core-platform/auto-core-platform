@@ -35,6 +35,7 @@ const CONFIRMATION_SELECT = {
   scheduled_start_at: true,
   bring_at: true,
   key_drop: true,
+  pickup_promised_at: true,
   car_with_customer_since: true,
   customer: {
     select: {
@@ -115,6 +116,7 @@ export class WorkshopAppointmentConfirmationService {
       orderNumber: order.order_number,
       startAt: effectiveBringAt(order),
       keyDrop: order.key_drop,
+      pickupAt: order.pickup_promised_at,
       timeZone: seller.timeZone,
       tenantDefaultLocale: seller.locale,
     });

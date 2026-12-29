@@ -61,7 +61,7 @@ export function usePlannerSlotChecks({
   return { selectedMechanicAway, bayCollision, mechanicOverlap, outsideHours }
 }
 
-export type PlannerSubmitReason = 'vehicle' | 'noCustomer' | 'bay' | 'windowMissing' | 'window' | 'checking' | 'collision'
+export type PlannerSubmitReason = 'vehicle' | 'noCustomer' | 'bay' | 'windowMissing' | 'window' | 'checking' | 'collision' | 'pickup'
 
 /**
  * Why the create sheet cannot submit yet (first user-fixable reason), or null when it can: it needs a vehicle with a

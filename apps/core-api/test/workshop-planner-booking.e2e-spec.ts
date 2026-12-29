@@ -177,6 +177,58 @@ describe('Workshop planner booking (e2e)', () => {
     expect(statuses).toEqual([201, 409]);
   });
 
+  it('AUT-4130: stores the promised pickup and the waiting customer, and the planner shows the latter', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        make: 'VW',
+        model: 'Tiguan',
+        year: 2023,
+        vin: `VIN-PLAN-PICKUP-${Date.now()}`,
+      },
+    });
+
+    const created = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        vehicleId: vehicle.id,
+        status: 'SCHEDULED',
+        bayId,
+        scheduledStartAt: '2026-09-07T08:00:00.000Z',
+        scheduledEndAt: '2026-09-07T09:00:00.000Z',
+        allowPastStart: true, // fixed legacy fixture date
+        pickupPromisedAt: '2026-09-07T14:00:00.000Z',
+        customerWaits: true,
+      })
+      .expect(201);
+
+    const stored = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: created.body.id, tenant_id: tenantId },
+    });
+    expect(stored.pickup_promised_at?.toISOString()).toBe(
+      '2026-09-07T14:00:00.000Z',
+    );
+    expect(stored.customer_waits).toBe(true);
+
+    const planner = await request(app.getHttpServer())
+      .get('/api/workshop/planner')
+      .query({
+        from: '2026-09-07T00:00:00.000Z',
+        to: '2026-09-08T00:00:00.000Z',
+      })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(planner.body.bookings).toEqual([
+      expect.objectContaining({
+        orderId: created.body.id,
+        customerWaits: true,
+      }),
+    ]);
+  });
+
   it('rejects create and reschedule into the past with 422 SCHEDULE_START_IN_PAST (AUT-2062)', async () => {
     const vehicle = await prisma.vehicle.create({
       data: {

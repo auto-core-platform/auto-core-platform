@@ -6,7 +6,7 @@ type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
 
 /** Quick durations in minutes; `day` runs until closing time. */
-export const PLANNER_DURATION_PRESETS = [30, 60, 120, 240, 'day'] as const
+export const PLANNER_DURATION_PRESETS = [30, 60, 90, 120, 180, 240, 'day'] as const
 export type PlannerDurationPreset = (typeof PLANNER_DURATION_PRESETS)[number]
 
 /** End = start + minutes, or '' without a valid start. */
