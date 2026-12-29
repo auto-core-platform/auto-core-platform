@@ -27,6 +27,8 @@ describe('Workshop order list sorts and mechanic filter (AUT-4025 e2e)', () => {
   let anna: string;
   let lukas: string;
   let foreignMechanic: string;
+  const now = Date.now();
+  const inDays = (days: number) => new Date(now + days * 86_400_000);
 
   async function createMechanic(tenantId: string, name: string) {
     const db = createTenantAwarePrisma(basePrisma, tenantId);
@@ -44,7 +46,7 @@ describe('Workshop order list sorts and mechanic filter (AUT-4025 e2e)', () => {
     number: string,
     data: {
       plate?: string | null;
-      start?: string;
+      start?: Date;
       mechanicId?: string;
       tenantId?: string;
     },
@@ -108,22 +110,21 @@ describe('Workshop order list sorts and mechanic filter (AUT-4025 e2e)', () => {
     lukas = await createMechanic(tenant.tenantId, 'Lukas');
     foreignMechanic = await createMechanic(other.tenantId, 'Fremd');
 
-    // Fixed literals: these dates are only compared with each other.
     await seed('WO-A', {
       plate: 'W-100A',
-      start: '2026-03-02T08:00:00Z',
+      start: inDays(2),
       mechanicId: lukas,
     });
     await seed('WO-B', {
       plate: 'W-200B',
-      start: '2026-03-01T08:00:00Z',
+      start: inDays(1),
       mechanicId: anna,
     });
     await seed('WO-EMPTY-PLATE', { plate: '' });
     await seed('WO-NOTHING', { plate: null });
     await seed('WO-FOREIGN', {
       plate: 'A-1',
-      start: '2026-01-01T08:00:00Z',
+      start: inDays(-1),
       mechanicId: foreignMechanic,
       tenantId: other.tenantId,
     });
