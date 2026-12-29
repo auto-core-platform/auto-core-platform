@@ -45,7 +45,12 @@ test.describe('AUT-2073: order detail times', () => {
     return errors
   }
 
-  async function openOrder(page: Page, patchStatus: number, now = '2026-08-21T06:30:00.000Z') {
+  async function openOrder(
+    page: Page,
+    patchStatus: number,
+    now = '2026-08-21T06:30:00.000Z',
+    current: () => object = runningOrder,
+  ) {
     // The fixed clock keeps the order running and not overdue unless a test moves it on.
     await page.clock.setFixedTime(now)
     let patchBody: Record<string, unknown> | null = null
@@ -56,7 +61,7 @@ test.describe('AUT-2073: order detail times', () => {
           status: patchStatus,
           json:
             patchStatus === 200
-              ? runningOrder()
+              ? current()
               : {
                   statusCode: patchStatus,
                   message: 'Bay is already occupied by WO-2026-0012',
@@ -68,7 +73,7 @@ test.describe('AUT-2073: order detail times', () => {
         })
         return
       }
-      await route.fulfill({ status: 200, json: runningOrder() })
+      await route.fulfill({ status: 200, json: current() })
     })
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ json: null }))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (route) => route.fulfill({ json: [] }))
@@ -154,6 +159,48 @@ test.describe('AUT-2073: order detail times', () => {
       scheduledStartAt: '2026-08-21T06:00:00.000Z',
       scheduledEndAt: '2026-08-23T09:00:00.000Z',
     })
+    expect(consoleErrors).toEqual([])
+  })
+
+  test('WHEN the start of a booked order moves THEN the customer question opens and the open case stays on the order', async ({ page }, testInfo) => {
+    const consoleErrors = collectBrowserErrors(page)
+    let start = '2026-08-21T06:00:00.000Z'
+    let marker: string | null = null
+    const booked = () => ({
+      ...runningOrder(),
+      status: 'SCHEDULED',
+      scheduledStartAt: start,
+      scheduled_start_at: start,
+      scheduledEndAt: new Date(Date.parse(start) + 90 * 60_000).toISOString(),
+      reschedule_notice_from_start_at: marker,
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/reschedule-notice`), async (route) => {
+      marker = null
+      await route.fulfill({ status: 201 })
+    })
+    const body = await openOrder(page, 200, '2026-08-20T08:00:00.000Z', booked)
+    await page.getByTestId('order-times-trigger').click()
+    await page.locator('#order-times-start').fill('14:00')
+    await page.locator('#order-times-end').fill('15:30')
+    marker = start
+    start = '2026-08-21T12:00:00.000Z'
+    await page.getByTestId('order-times-save').click()
+
+    await expect.poll(body).toMatchObject({ scheduledStartAt: '2026-08-21T12:00:00.000Z' })
+    const dialog = page.getByTestId('planner-reschedule-notice-dialog')
+    await expect(dialog).toBeVisible()
+    await expect(page.getByText(deWorkshop.orderPage.appointmentSaved)).toBeVisible()
+    await dialog.getByRole('button', { name: deWorkshop.planner.rescheduleNotice.later }).click()
+    const notice = page.getByTestId('order-not-informed')
+    await expect(notice).toBeVisible()
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(notice).toBeInViewport()
+    await expect(page.getByText(deWorkshop.orderPage.appointmentSaved)).toHaveCount(0)
+    await testInfo.attach('aut-4125-order-not-informed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByTestId('document-notices').getByRole('button', { name: deWorkshop.planner.bookingMenu.informCustomer }).click()
+    await page.getByTestId('planner-reschedule-notice-PHONE').click()
+    await expect(notice).toHaveCount(0)
     expect(consoleErrors).toEqual([])
   })
 

@@ -5708,6 +5708,7 @@
     "closeFailed": "Closing failed"
   },
   "orderPage": {
+    "appointmentSaved": "Appointment saved",
     "back": "Back to the work orders",
     "changeStatus": "Status: {{status}}, change",
     "documents": "Documents",
