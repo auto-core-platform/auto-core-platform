@@ -221,7 +221,7 @@ describe('PlannerBookingMenu', () => {
     openMenu()
     fireEvent.click(await screen.findByTestId('planner-mechanic-option-m-free'))
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
-    ;(vi.mocked(toast.success).mock.calls[0]![1]!.action as { onClick: () => void }).onClick()
+    ;(vi.mocked(toast.success).mock.calls[0]![1]!.action as unknown as { onClick: () => void }).onClick()
 
     await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith(expect.stringMatching(/Florian (assigned|zugewiesen)/)))
   })
