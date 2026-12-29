@@ -13,6 +13,15 @@ import {
 } from '@prisma/client';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { canReadPurchasePrices } from '../permissions/purchase-price-visibility.js';
+import {
+  addPerson,
+  addSoldPeople,
+  addWorkedPerson,
+  enoughPeople,
+  mayEvaluatePeople,
+  withoutPersonFigures,
+  type PeopleBySlice,
+} from './workshop-kpi-person-figures.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -213,6 +222,8 @@ function rowFromAccumulator(
     mechanic_inactive: value.mechanicInactive,
     mechanic_apprentice: value.state?.role === EmployeeRole.APPRENTICE,
     mechanic_productive_percent: value.state?.productive_percent ?? null,
+    figures_hidden: false,
+    net_revenue: value.revenue.toFixed(2),
     utilisation_clocked_hours: value.productiveClockedHours.toFixed(2),
     available_hours: availableHours.toFixed(2),
     attended_hours: attendedHours.toFixed(2),
@@ -301,6 +312,7 @@ type ReportBuckets = {
   /** Invoiced work no mechanic can be assigned to (mechanic grouping only). */
   unassigned: MetricAccumulator;
   unassignedOrders: Map<string, string>;
+  people: PeopleBySlice;
 };
 
 type InvoiceAmounts = {
@@ -392,6 +404,7 @@ function createBuckets(
       null,
     ),
     unassignedOrders: new Map<string, string>(),
+    people: new Map(),
   };
 }
 
@@ -462,6 +475,8 @@ function availabilityTarget(buckets: ReportBuckets): AvailabilityTarget {
       stateOn(buckets, employeeId, date)?.productive_percent ?? 0,
     accumulatorFor: (employeeId, date) =>
       bucketFor(buckets, employeeId, periodForDate(buckets.query, date)),
+    onAvailable: (employeeId, date) =>
+      addPerson(buckets.people, 'available', date, employeeId),
   };
 }
 
@@ -513,6 +528,13 @@ function addClockedHours(
     const day = localDateForInstant(clippedStart, buckets.timezone);
     const productive =
       (stateOn(buckets, entry.employee_id, day)?.productive_percent ?? 0) > 0;
+    addWorkedPerson(
+      buckets,
+      entry.employee_id,
+      clippedStart,
+      clippedEnd,
+      productive,
+    );
     for (const split of clockedSplits(buckets, clippedStart, clippedEnd)) {
       const accumulator = bucketFor(buckets, entry.employee_id, split.period);
       if (accumulator) addHours(accumulator, split.hours, productive);
@@ -751,6 +773,13 @@ function addInvoices(
       invoice.total_net,
       splitHours,
     );
+    addSoldPeople(
+      buckets,
+      order,
+      laborByMechanic,
+      amounts,
+      localDateForInstant(invoice.date, buckets.timezone),
+    );
     addAmountsToTotals(totals, amounts);
     addToBuckets(
       buckets,
@@ -851,15 +880,15 @@ function addCreditNotes(
     const totalNet = credit.total_net.neg();
     addAmountsToTotals(totals, amounts);
     totals.creditedNet = totals.creditedNet.plus(totalNet);
-    addToBuckets(
+    const laborByMechanic = laborHoursByMechanic(buckets, order);
+    addSoldPeople(
       buckets,
       order,
-      laborHoursByMechanic(buckets, order),
-      period,
+      laborByMechanic,
       amounts,
-      totalNet,
-      0,
+      toIsoDate(credit.date),
     );
+    addToBuckets(buckets, order, laborByMechanic, period, amounts, totalNet, 0);
   }
 }
 
@@ -933,6 +962,7 @@ function totalRow(
   return {
     ...rowFromAccumulator(totals, query),
     closed_orders: orderCount,
+    net_revenue: totalInvoiceRevenue.toFixed(2),
     sold_hours: invoiceTotals.soldHours.toFixed(2),
     productivity_percent:
       calculateProductivity(
@@ -1053,6 +1083,27 @@ export class WorkshopKpiReportsService {
     );
     addCreditNotes(buckets, data.creditNotes, invoiceTotals, splitHours);
     const entries = reportEntries(buckets);
+    // AUT-3975: per-person figures need the right AND the tenant's opt-in; without both, the 3-person rule applies.
+    const personDetail = await mayEvaluatePeople(
+      this.prisma,
+      this.tenantContext,
+      this.permissionResolver,
+      tenantId,
+    );
+    const perPersonRows = options.mechanicDetail && personDetail;
+    const hidesPeriod = (period?: string) =>
+      !personDetail &&
+      !enoughPeople(
+        buckets.people,
+        period
+          ? dates.filter((date) => periodForDate(query, date) === period)
+          : dates,
+      );
+    const totalHidden = hidesPeriod();
+    const totals = withAttendanceAccess(
+      totalRow(query, entries, invoiceTotals, data.invoices),
+      canReadAttendance,
+    );
     // AUT-3137: stock values give the purchase price away, so the block is left out without the right.
     const partsTurnover = (await canReadPurchasePrices(
       this.tenantContext,
@@ -1070,15 +1121,16 @@ export class WorkshopKpiReportsService {
       : undefined;
     const unbilled = loadUnbilledWork(this.prisma, tenantId, query, rangeEnd);
 
+    const unbilledWork = await unbilled;
     return {
-      data: (options.mechanicDetail || query.groupBy !== 'mechanic'
-        ? entries
-        : []
-      ).map((entry) =>
-        withAttendanceAccess(
-          rowFromAccumulator(entry, query),
-          canReadAttendance && tracksAttendance(entry),
-        ),
+      data: (perPersonRows || query.groupBy !== 'mechanic' ? entries : []).map(
+        (entry) => {
+          const row = withAttendanceAccess(
+            rowFromAccumulator(entry, query),
+            canReadAttendance && tracksAttendance(entry),
+          );
+          return hidesPeriod(entry.period) ? withoutPersonFigures(row) : row;
+        },
       ),
       meta: {
         from: query.from,
@@ -1098,14 +1150,13 @@ export class WorkshopKpiReportsService {
           ([id, orderNumber]) => ({ id, order_number: orderNumber }),
         ),
       },
-      totals: withAttendanceAccess(
-        totalRow(query, entries, invoiceTotals, data.invoices),
-        canReadAttendance,
-      ),
+      totals: totalHidden ? withoutPersonFigures(totals) : totals,
       ...(partsTurnover && { parts_turnover: partsTurnover }),
       throughput: await loadThroughput(this.prisma, tenantId, query, site),
-      unbilled_work: await unbilled,
-      open_labor_entries: options.mechanicDetail ? openLaborEntries : [],
+      unbilled_work: totalHidden
+        ? { ...unbilledWork, labor_hours: null }
+        : unbilledWork,
+      open_labor_entries: perPersonRows ? openLaborEntries : [],
     };
   }
 

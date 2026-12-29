@@ -35,6 +35,11 @@ describe('Fakturierte Stunden nach gestempelter Zeit (AUT-3942, e2e)', () => {
     prisma = app.get(PrismaService);
     const tenant = await createTestTenant(prisma, 'aut3942-split');
     tenantId = tenant.tenantId;
+    // Per-person figures are part of what this spec checks (AUT-3975).
+    await prisma.tenant.update({
+      where: { id: tenant.tenantId },
+      data: { person_report_enabled_at: new Date() },
+    });
     ownerToken = createTestAuthToken(app.get(AuthService), tenant);
 
     await runWithTenantContext(tenantId, async () => {

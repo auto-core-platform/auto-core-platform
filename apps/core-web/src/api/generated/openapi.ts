@@ -6900,6 +6900,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports/workshop-kpi-person-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read whether per-person workshop KPIs are on */
+        get: operations["WorkshopKpiPersonReportController_getSetting"];
+        /** Turn per-person workshop KPIs on or off */
+        put: operations["WorkshopKpiPersonReportController_updateSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reports/workshop-kpi-targets": {
         parameters: {
             query?: never;
@@ -16447,6 +16465,23 @@ export interface paths {
         };
         /** What "Kassieren" takes for this order: recipient, gross, down payments, amount and payment way (AUT-4731) */
         get: operations["SalesOrderCheckoutController_checkout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/workshop-orders/{orderId}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What "Abrechnen und kassieren" does for a workshop order: customer share, payment way, open drafts and checks (AUT-4738) */
+        get: operations["WorkshopOrderCheckoutController_checkout"];
         put?: never;
         post?: never;
         delete?: never;
@@ -28239,8 +28274,12 @@ export interface components {
             mechanic_apprentice: boolean;
             /** @description Productive share at the end of the row period; null for rows without a person. */
             mechanic_productive_percent: number | null;
+            /** @description True when fewer than 3 people stand behind the figures and the caller may not see them per person: hours, percentages, labor, parts and fee revenue and hourly rates are null. */
+            figures_hidden: boolean;
+            /** @description Total net revenue of the row; shown to every report reader. */
+            net_revenue: string;
             /** @description Clocked hours of days with a productive share: the basis of utilisation_percent. */
-            utilisation_clocked_hours: string;
+            utilisation_clocked_hours: string | null;
             period: string;
             /** @description First day (YYYY-MM-DD) of the period inside the report range. */
             period_start: string;
@@ -28248,14 +28287,14 @@ export interface components {
             period_end: string;
             /** @description True when the report range cuts the week or month short. */
             period_partial: boolean;
-            available_hours: string;
+            available_hours: string | null;
             /** @description Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. Null without hr.attendance.read. */
             attended_hours: string | null;
-            clocked_hours: string;
-            sold_hours: string;
-            labor_net_revenue: string;
-            parts_net_revenue: string;
-            fees_net_revenue: string;
+            clocked_hours: string | null;
+            sold_hours: string | null;
+            labor_net_revenue: string | null;
+            parts_net_revenue: string | null;
+            fees_net_revenue: string | null;
             utilisation_percent: string | null;
             /** @description Sold / clocked hours in percent; null under 1 clocked hour. */
             productivity_percent: string | null;
@@ -28363,8 +28402,8 @@ export interface components {
         };
         WorkshopKpiUnbilledWorkDto: {
             order_count: number;
-            /** @description Labor hours on the orders, 2 decimals. */
-            labor_hours: string;
+            /** @description Labor hours on the orders, 2 decimals. Null when the report totals hide person figures. */
+            labor_hours: string | null;
             /** @description Estimated net value of all order lines. */
             estimated_net: string;
         };
@@ -28379,6 +28418,25 @@ export interface components {
             open_labor_entries: components["schemas"]["WorkshopKpiOpenLaborEntryDto"][];
             /** @description Completed, not yet invoiced orders of the site up to the end of the range. */
             unbilled_work: components["schemas"]["WorkshopKpiUnbilledWorkDto"];
+        };
+        WorkshopKpiPersonReportResponseDto: {
+            enabled: boolean;
+            /** @enum {string|null} */
+            basis: "WORKS_AGREEMENT" | "NO_WORKS_COUNCIL_CONSENT" | null;
+            /** Format: date-time */
+            enabled_at: string | null;
+            /** @description Name (or e-mail) of the user who turned it on. */
+            enabled_by_name: string | null;
+            /** @description Countries of the active legal entities: which hint applies. */
+            countries: ("AT" | "DE")[];
+        };
+        UpdateWorkshopKpiPersonReportDto: {
+            enabled: boolean;
+            /**
+             * @description Required to turn the evaluation on.
+             * @enum {string}
+             */
+            basis?: "WORKS_AGREEMENT" | "NO_WORKS_COUNCIL_CONSENT";
         };
         WorkshopKpiTargetsResponseDto: {
             /** Format: uuid */
@@ -39655,6 +39713,36 @@ export interface components {
             /** @enum {string|null} */
             blocker: "CUSTOMER_BLOCKED" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER" | null;
             invoice: components["schemas"]["CheckoutInvoiceDto"] | null;
+        };
+        WorkshopCheckoutOpenDraftDto: {
+            costBearer: components["schemas"]["CostBearer"];
+            /** @description Gross, two decimals. */
+            gross: string;
+        };
+        WorkshopOrderCheckoutDto: {
+            /** @description The order's site; its register takes cash. */
+            siteId: string;
+            recipientName: string;
+            recipientEmail: string | null;
+            /** @description The customer's share before down payments. */
+            gross: string;
+            /** @description Down payments the invoice deducts. */
+            downPayments: string;
+            /** @description Open amount of the customer. */
+            amountToPay: string;
+            /**
+             * @description Null: the company takes no cash or card in ACP.
+             * @enum {string|null}
+             */
+            paymentWay: "REGISTER" | "EXTERNAL_KASSE" | "SIGNED" | null;
+            registers: components["schemas"]["RegisterPaymentRegisterDto"][];
+            blockers: ("PARTS_INCOMPLETE" | "ESTIMATE_NOT_APPROVED" | "EXTRA_WORK_UNCONFIRMED" | "PAYER_MISSING" | "CUSTOMER_BLOCKED" | "ORDER_NUMBER_MISSING" | "APPROVAL_MISSING" | "CUSTOMER_DATA_INCOMPLETE" | "BILL_TO_CHANGED" | "DRAFT_STALE" | "DRAFT_BEARER_MISSING" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER")[];
+            /** @description The customer's invoice of this billing round. */
+            invoice: components["schemas"]["CheckoutInvoiceDto"] | null;
+            /** @description Creating the drafts is still to be done. */
+            createsDrafts: boolean;
+            /** @description Warranty and goodwill invoices that stay drafts. */
+            openDrafts: components["schemas"]["WorkshopCheckoutOpenDraftDto"][];
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -53923,6 +54011,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopKpiReportResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopKpiPersonReportController_getSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopKpiPersonReportResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopKpiPersonReportController_updateSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorkshopKpiPersonReportDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopKpiPersonReportResponseDto"];
                 };
             };
         };
@@ -71069,6 +71199,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesOrderCheckoutDto"];
+                };
+            };
+        };
+    };
+    WorkshopOrderCheckoutController_checkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderCheckoutDto"];
                 };
             };
         };

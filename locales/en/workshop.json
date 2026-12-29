@@ -1877,7 +1877,9 @@
     "asOfToday": "As of today, {{time}}",
     "previousMonthFailed": "Previous month could not be loaded",
     "empty": "No workshop data for this month yet.",
-    "reportLink": "Open workshop report"
+    "reportLink": "Open workshop report",
+    "netRevenue": "Net revenue",
+    "hidden": "Hidden: fewer than 3 people."
   },
   "quickRegister": {
     "error": "Failed to register vehicle",
@@ -5534,5 +5536,31 @@
     "open": "Open {{number}}",
     "failed": "The estimate could not be copied.",
     "pickTarget": "Choose customer and vehicle"
+  },
+  "checkoutPay": {
+    "pay": "Invoice and take payment",
+    "collect": "Take payment",
+    "close": "Finish",
+    "invoiceOnly": "Create invoice",
+    "staysDraft": "{{bearer}} {{amount}} stays a draft",
+    "solveFirst": "Solve the points above first",
+    "nothingToPay": "There is nothing to invoice to the customer.",
+    "failed": "Could not finish.",
+    "blocker": {
+      "PARTS_INCOMPLETE": "Parts still open",
+      "ESTIMATE_NOT_APPROVED": "Estimate not approved",
+      "EXTRA_WORK_UNCONFIRMED": "Extra work not approved",
+      "PAYER_MISSING": "Payer for warranty or goodwill missing",
+      "CUSTOMER_BLOCKED": "Payer blocked for invoices",
+      "ORDER_NUMBER_MISSING": "Order number missing",
+      "APPROVAL_MISSING": "Approval number missing",
+      "CUSTOMER_DATA_INCOMPLETE": "Customer data incomplete",
+      "BILL_TO_CHANGED": "Invoice recipient has changed",
+      "DRAFT_STALE": "Invoice draft no longer matches the order",
+      "DRAFT_BEARER_MISSING": "Warranty or goodwill draft missing",
+      "DOWN_PAYMENT_UNPAID": "Down payment still open",
+      "DOWN_PAYMENT_EXCEEDS_TOTAL": "Down payment exceeds the invoice",
+      "NO_REGISTER": "No register available"
+    }
   }
 }

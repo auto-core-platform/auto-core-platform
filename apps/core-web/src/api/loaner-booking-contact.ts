@@ -7,6 +7,7 @@ import { invalidateLoanerBooking, LOANER_BOOKINGS_API, type LoanerBooking } from
 export function useRecordLoanerContact() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['loaner', 'booking', 'contact'],
     mutationFn: ({ id, note }: { id: string; note: string }) =>
       fetchJsonWithAuth<LoanerBooking>(`${LOANER_BOOKINGS_API}/${id}/contact`, 'Failed to record contact', {
         method: 'POST',

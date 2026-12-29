@@ -1877,7 +1877,9 @@
     "asOfToday": "Stand: heute, {{time}}",
     "previousMonthFailed": "Vormonat konnte nicht geladen werden",
     "empty": "Noch keine Werkstattdaten für diesen Monat.",
-    "reportLink": "Zum Werkstatt-Bericht"
+    "reportLink": "Zum Werkstatt-Bericht",
+    "netRevenue": "Umsatz netto",
+    "hidden": "Ausgeblendet: weniger als 3 Personen."
   },
   "quickRegister": {
     "error": "Fahrzeug konnte nicht registriert werden",
@@ -5534,5 +5536,31 @@
     "open": "{{number}} öffnen",
     "failed": "Kostenvoranschlag konnte nicht kopiert werden.",
     "pickTarget": "Kunde und Fahrzeug wählen"
+  },
+  "checkoutPay": {
+    "pay": "Abrechnen und kassieren",
+    "collect": "Kassieren",
+    "close": "Abschließen",
+    "invoiceOnly": "Rechnung erstellen",
+    "staysDraft": "{{bearer}} {{amount}} bleibt als Entwurf",
+    "solveFirst": "Erst die Punkte oben klären",
+    "nothingToPay": "Für den Kunden ist nichts abzurechnen.",
+    "failed": "Abschließen fehlgeschlagen.",
+    "blocker": {
+      "PARTS_INCOMPLETE": "Teile noch offen",
+      "ESTIMATE_NOT_APPROVED": "Kostenvoranschlag nicht freigegeben",
+      "EXTRA_WORK_UNCONFIRMED": "Mehrarbeit ohne Freigabe",
+      "PAYER_MISSING": "Zahler für Garantie oder Kulanz fehlt",
+      "CUSTOMER_BLOCKED": "Zahler für Rechnungen gesperrt",
+      "ORDER_NUMBER_MISSING": "Bestellnummer fehlt",
+      "APPROVAL_MISSING": "Freigabenummer fehlt",
+      "CUSTOMER_DATA_INCOMPLETE": "Kundendaten unvollständig",
+      "BILL_TO_CHANGED": "Rechnungsempfänger wurde geändert",
+      "DRAFT_STALE": "Rechnungsentwurf passt nicht mehr zum Auftrag",
+      "DRAFT_BEARER_MISSING": "Entwurf für Garantie oder Kulanz fehlt",
+      "DOWN_PAYMENT_UNPAID": "Anzahlung noch offen",
+      "DOWN_PAYMENT_EXCEEDS_TOTAL": "Anzahlung höher als Rechnung",
+      "NO_REGISTER": "Keine Kasse verfügbar"
+    }
   }
 }

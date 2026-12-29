@@ -8,6 +8,7 @@ import { refreshReceivables } from '@/api/receivables-refresh'
 import { fetchWithAuth } from '@/api/client'
 import { invoiceKeys } from '@/api/sales'
 import { salesOrderKeys } from '@/api/sales-orders'
+import { workshopKeys } from '@/api/workshop/keys'
 import { SettlementMutationError, type RecordSettlementInput } from '@/api/useInvoiceSettlement'
 import { readPaymentWarnings, type PaymentWarning } from '@/components/finance/payment-checks'
 import { getErrorMessage, throwHttpError } from '@/lib/error-utils'
@@ -70,7 +71,7 @@ export function useCheckout({ siteId, summary, issuedInvoice, issueInvoice }: Pa
   const [asked, setAsked] = useState<{ warnings: PaymentWarning[]; input: RecordSettlementInput } | null>(null)
 
   const refresh = () => {
-    for (const queryKey of [invoiceKeys.all, salesOrderKeys.all, registerPaymentKeys.all]) {
+    for (const queryKey of [invoiceKeys.all, salesOrderKeys.all, workshopKeys.all, registerPaymentKeys.all]) {
       void queryClient.invalidateQueries({ queryKey })
     }
     refreshReceivables(queryClient)
