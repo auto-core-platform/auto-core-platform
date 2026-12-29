@@ -1122,11 +1122,28 @@
       "undo": "Undo"
     },
     "extend": {
-      "trigger": "Change end of {{order}}",
+      "trigger": "Change duration of {{order}}",
       "plus30": "+30 min",
       "plus60": "+1 h",
       "untilClose": "Until closing",
-      "plusDay": "+1 day"
+      "plusDay": "+1 day",
+      "title": "Change duration",
+      "minus30": "−30 min",
+      "minus30_running": "−30 min (running)",
+      "minus30_overdue": "−30 min (overdue)",
+      "minus30_minimum": "−30 min (30 min minimum)",
+      "chooseEnd": "Choose end",
+      "endDate": "End date",
+      "endTime": "End time",
+      "save": "Save end",
+      "until": "until {{time}}",
+      "afterPickup": "End is after the promised pickup ({{time}}).",
+      "endReason": {
+        "missing": "Enter date and time",
+        "unchanged": "Pick a new end",
+        "tooShort": "At least 30 minutes",
+        "running": "Order is running: later end only"
+      }
     },
     "rescheduleNotice": {
       "title": "Inform customer",
@@ -1169,7 +1186,10 @@
       "change": "Change mechanic",
       "without": "Without mechanic",
       "anyway": "Move anyway",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "awayDescriptionDuration": "Change the duration of {{orderNumber}} anyway?",
+      "overlapDescriptionDuration": "Overlaps order {{other}}. Change the duration of {{orderNumber}} anyway?",
+      "anywayDuration": "Change anyway"
     },
     "rows": {
       "label": "Rows",

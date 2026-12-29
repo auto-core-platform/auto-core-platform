@@ -55,6 +55,7 @@ export type PlannerBookableOrder = {
   scheduled_end_at: Date | null;
   bring_at?: Date | null;
   bring_at_manual?: boolean;
+  pickup_promised_at?: Date | null;
   customer_waits?: boolean;
   key_drop?: boolean;
   /** AUT-2078: set while the customer is not told that the appointment moved. */
@@ -196,6 +197,9 @@ function toPlannerBooking(
     vehicle: toPlannerVehicle(order.vehicle),
     ...extra,
     ...bringOf(order),
+    ...(order.pickup_promised_at
+      ? { pickupPromisedAt: order.pickup_promised_at.toISOString() }
+      : {}),
     ...(order.reschedule_notice_from_start_at &&
     order.status === WorkshopOrderStatus.SCHEDULED
       ? { customerNotInformed: true }

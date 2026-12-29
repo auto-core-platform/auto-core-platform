@@ -8,7 +8,7 @@ import * as workshopApi from '@/api/workshop'
 import { toast } from 'sonner'
 
 vi.mock('@/api/workshop')
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), dismiss: vi.fn() } }))
 
 describe('usePlannerPendingReschedule', () => {
   const mutateAsync = vi.fn()
@@ -57,6 +57,21 @@ describe('usePlannerPendingReschedule', () => {
       expectedScheduledStartAt: '2026-08-20T08:00:00.000Z',
       expectedScheduledEndAt: '2026-08-20T10:00:00.000Z',
     })
+  })
+
+  it('AUT-4140: warns when the new end lies after the promised pickup, not otherwise', async () => {
+    const promised = { ...context, bookings: [{ ...booking, pickupPromisedAt: '2026-08-20T10:30:00.000Z' }] as never }
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, promised))
+
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-0', booking.scheduledStartAt, 2.5 * 3_600_000)
+    })
+    expect(toast.warning).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-0', booking.scheduledStartAt, 3 * 3_600_000)
+    })
+    expect(toast.warning).toHaveBeenCalledWith('planner.extend.afterPickup')
   })
 
   it('AUT-2410: names the end day in the success toast when the end moves to the next day', async () => {
