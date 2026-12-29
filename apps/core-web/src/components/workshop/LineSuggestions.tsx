@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { DataTableSuggestionContext, DataTableSuggestions } from '@/components/data-table/data-table-suggestions'
 import { PartStatusBadge } from '@/components/inventory/PartStatusBadge'
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
@@ -16,6 +17,9 @@ const GROUPS = {
   fee: 'taskLineEditor.feeGroup',
   freeText: 'taskLineEditor.freeTextGroup',
 } as const
+
+/** "Meinten Sie" offers parts, and a click types the name into the field again. */
+const PART_SUGGESTIONS = { type: 'part', applyAsSearch: true } as const
 
 const HOURS_FORMAT = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
 const MIN_SPACE_BELOW = 280
@@ -91,11 +95,12 @@ interface LineSuggestionsProps {
   options: readonly LineOption[]
   activeIndex: number
   onPick: (option: LineOption) => void
+  onSearch: (text: string) => void
   onRetry: () => void
 }
 
 /** Hits for the typed text. The entry field keeps the focus and moves the mark with the arrow keys. */
-export function LineSuggestions({ id, text, state, options, activeIndex, onPick, onRetry }: LineSuggestionsProps) {
+export function LineSuggestions({ id, text, state, options, activeIndex, onPick, onSearch, onRetry }: LineSuggestionsProps) {
   const { t } = useTranslation('workshop')
   const boxRef = useRef<HTMLDivElement>(null)
   const up = useOpensUp(boxRef)
@@ -109,6 +114,7 @@ export function LineSuggestions({ id, text, state, options, activeIndex, onPick,
     if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' })
   }, [activeId])
   const nothingFound = options.every((option) => option.kind === 'freeText')
+  const noParts = options.every((option) => option.kind !== 'part')
   return (
     <div
       ref={boxRef}
@@ -127,6 +133,11 @@ export function LineSuggestions({ id, text, state, options, activeIndex, onPick,
         </div>
       )}
       {state === 'ready' && nothingFound && <p role="status" className="px-2 py-2 text-muted-foreground">{t('taskLineEditor.noResults')}</p>}
+      {state === 'ready' && noParts && (
+        <DataTableSuggestionContext.Provider value={PART_SUGGESTIONS}>
+          <DataTableSuggestions term={text} onApplySearch={onSearch} />
+        </DataTableSuggestionContext.Provider>
+      )}
       <div id={id} role="listbox" aria-label={t('taskLineEditor.suggestionsAria')} data-testid="line-suggestions">
         {options.map((option, index) => (
           <div key={option.key} role="presentation">
