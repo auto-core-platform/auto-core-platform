@@ -21,25 +21,47 @@ const HAS_LICENCE_DATA = [
 
 type Client = Pick<PrismaService, 'loanerBooking' | 'loanerBookingDriver'>;
 
+/** The return dialog's rule for its free-text field: a text other than the hand-over one reports a new damage. */
+function reportsNewDamage(booking: {
+  damage_notes_out: string | null;
+  damage_notes_in: string | null;
+}): boolean {
+  const returned = booking.damage_notes_in?.trim() ?? '';
+  return (
+    returned !== '' && returned !== (booking.damage_notes_out?.trim() ?? '')
+  );
+}
+
 /**
- * Licence class and validity go 30 days after the return (AUT-3990). A damage counts as open when the loan found a
- * new one at return (the app has no way to close it) or a hold says so; then they stay as long as the driver data.
+ * Licence class and validity go 30 days after the return (AUT-3990). A damage counts as open when the return recorded
+ * a new one, with a position or as text (the app has no way to close it), or a hold says so; then they stay as long as
+ * the driver data.
  */
 async function purgeLicenceData(prisma: Client, tenantId: string, now: Date) {
   const cutoff = new Date(now);
   cutoff.setUTCDate(cutoff.getUTCDate() - LOANER_LICENCE_RETENTION_DAYS);
-  const result = await prisma.loanerBookingDriver.updateMany({
+  const undamaged = {
+    returned_at: { lte: cutoff },
+    damages: { none: { phase: 'RETURN' as const } },
+    driver_records: {
+      none: { hold_reason: LoanerDriverHoldReason.OPEN_DAMAGE },
+    },
+  };
+  const candidates = await prisma.loanerBooking.findMany({
     where: {
       tenant_id: tenantId,
-      OR: HAS_LICENCE_DATA,
-      booking: {
-        returned_at: { lte: cutoff },
-        damages: { none: { phase: 'RETURN' } },
-        driver_records: {
-          none: { hold_reason: LoanerDriverHoldReason.OPEN_DAMAGE },
-        },
-      },
+      ...undamaged,
+      drivers: { some: { OR: HAS_LICENCE_DATA } },
     },
+    select: { id: true, damage_notes_out: true, damage_notes_in: true },
+  });
+  const ids = candidates
+    .filter((booking) => !reportsNewDamage(booking))
+    .map((booking) => booking.id);
+  if (ids.length === 0) return 0;
+  const result = await prisma.loanerBookingDriver.updateMany({
+    // Damage rows and holds are re-checked: they may have been added since the read.
+    where: { tenant_id: tenantId, booking_id: { in: ids }, booking: undamaged },
     data: NO_LICENCE_DATA,
   });
   return result.count;

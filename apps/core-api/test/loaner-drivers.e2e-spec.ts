@@ -64,11 +64,11 @@ describe('Loaner drivers and licence data (AUT-3990, e2e)', () => {
     runWithTenantContext(tenantId, () =>
       app.get(CustomerConsentRetentionService).purgeForTenant(tenantId, when),
     );
-  const returnLoan = (newDamages: unknown[] = []) =>
+  const returnLoan = (damage: Record<string, unknown> = {}) =>
     http()
       .post(`/api/workshop/loaner-bookings/${bookingId}/return`)
       .set('Authorization', admin)
-      .send({ odometerIn: 200, fuelIn: 80, newDamages })
+      .send({ odometerIn: 200, fuelIn: 80, ...damage })
       .expect(201);
 
   async function activateSite(firebaseUid: string, tenant: string) {
@@ -278,13 +278,30 @@ describe('Loaner drivers and licence data (AUT-3990, e2e)', () => {
     ]);
   });
 
-  it('keeps the licence data while a damage from the return is open', async () => {
-    await handOver({ drivers: [daughter] }).expect(201);
-    await returnLoan([{ zone: 'ROOF', note: 'Delle' }]);
+  it.each([
+    ['with a position', { newDamages: [{ zone: 'ROOF', note: 'Delle' }] }],
+    ['as text', { damageNotesIn: 'Delle Tür links' }],
+  ])(
+    'keeps the licence data while a damage from the return, noted %s, is open',
+    async (_, damage) => {
+      await handOver({ drivers: [daughter] }).expect(201);
+      await returnLoan(damage);
+
+      await purge(at(31));
+      await expect(driverRows()).resolves.toMatchObject([
+        { licence_class: 'B', name: 'Anna Beispiel' },
+      ]);
+    },
+  );
+
+  it('removes the licence data when the return only repeats the hand-over text', async () => {
+    const text = 'Kratzer Heck';
+    await handOver({ drivers: [daughter], damageNotesOut: text }).expect(201);
+    await returnLoan({ damageNotesIn: text });
 
     await purge(at(31));
     await expect(driverRows()).resolves.toMatchObject([
-      { licence_class: 'B', name: 'Anna Beispiel' },
+      { licence_class: null },
     ]);
   });
 });
