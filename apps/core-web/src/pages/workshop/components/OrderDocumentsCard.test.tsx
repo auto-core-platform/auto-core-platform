@@ -65,16 +65,18 @@ afterEach(cleanup)
 describe('OrderDocumentsCard (AUT-4038)', () => {
   it('shows the empty state with the internal marker', async () => {
     renderCard()
-    expect(await screen.findByText('Noch keine Dokumente')).toBeTruthy()
-    expect(screen.getByText('Intern')).toBeTruthy()
+    await screen.findByText('Noch keine Dokumente')
+    const card = screen.getByTestId('order-documents-card')
+    expect(card.textContent).toContain('DokumenteIntern')
+    expect(within(card).queryAllByRole('listitem')).toHaveLength(0)
   })
 
   it('shows the same card in English', async () => {
     await i18n.changeLanguage('en')
     await ensureNamespaceLoaded('workshop')
     renderCard()
-    expect(await screen.findByText('No documents yet')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Add file' })).toBeTruthy()
+    await screen.findByText('No documents yet')
+    expect(screen.getByRole('button', { name: 'Add file' }).getAttribute('data-action-id')).toBe('orderDocument.add')
   })
 
   it('says that the list could not be loaded and loads it again', async () => {
