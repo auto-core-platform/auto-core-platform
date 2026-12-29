@@ -68,12 +68,12 @@ export function withScannedQuantities(draft: PickDraft, edits: Record<string, st
 
 /**
  * The draft of one order. Every change is written at once, not in an effect: the device may lock and the window may
- * close right after. `lines` is null while the order is still loading.
+ * close right after. Without a loaded order there is nothing to compare the saved lines with.
  */
-export function usePickDraft(orderId: string | null, lines: WorkshopPickDrawerLine[] | null) {
+export function usePickDraft(orderId: string | null, lines: WorkshopPickDrawerLine[], isOrderLoaded: boolean) {
   const [draft, setDraft] = useState(() => readPickDraft(orderId))
   const latest = useRef(draft)
-  const signature = lines ? pickLinesSignature(lines) : null
+  const signature = isOrderLoaded ? pickLinesSignature(lines) : null
 
   const commit = (next: PickDraft) => {
     latest.current = next

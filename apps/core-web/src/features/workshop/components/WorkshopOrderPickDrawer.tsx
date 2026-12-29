@@ -528,7 +528,7 @@ function WorkshopOrderPickDrawerBody({
   // An order already linked to a tote keeps it: the backend rejects any other one.
   const selectedStagingLocationId = pickToteId(assignedStagingLocationId, chosenStagingLocationId)
   // User edits only; untouched lines follow the defaults, which change once availability loads.
-  const pickDraft = usePickDraft(orderId, order && !isOrderLoading ? requiredPartLines : null)
+  const pickDraft = usePickDraft(orderId, requiredPartLines, Boolean(order))
   const { edits: quantityEdits, counted, scanStarted } = pickDraft.draft
   const quantitiesByLineId = useMemo(
     () => ({ ...defaultQuantitiesByLineId, ...quantityEdits }),
