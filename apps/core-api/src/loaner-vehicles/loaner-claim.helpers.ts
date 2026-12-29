@@ -2,6 +2,7 @@ import {
   LegalEntityCountry,
   LoanerClaimRule,
   LoanerDamagePhase,
+  StaffTaskStatus,
   TenantMemberRole,
   type Prisma,
 } from '@prisma/client';
@@ -88,6 +89,8 @@ const CLAIM_BOOKING_SELECT = {
   returned_at: true,
   damage_notes_in: true,
   damage_claim_due_on: true,
+  damage_claim_rule: true,
+  damage_claim_task_id: true,
   agreed_daily_rate_cents: true,
   loaner_vehicle: {
     select: {
@@ -108,11 +111,32 @@ type ClaimBooking = Prisma.LoanerBookingGetPayload<{
   select: typeof CLAIM_BOOKING_SELECT;
 }>;
 
+type Claim = { rule: LoanerClaimRule; dueOn: Date };
+
+/** Text and reminder day of the task, from the deadline as it stands now. */
+async function reminderContent(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  booking: ClaimBooking,
+  claim: Claim,
+) {
+  const loaner = booking.loaner_vehicle;
+  return {
+    text: loanerClaimTaskText(
+      await loadTenantDefaultLocale(tx, tenantId),
+      claim.rule,
+      loaner.vehicle?.plate || loaner.display_name,
+      claim.dueOn,
+    ),
+    due_on: loanerClaimReminderOn(claim.rule, claim.dueOn),
+  };
+}
+
 async function createReminder(
   tx: Prisma.TransactionClient,
-  input: { tenantId: string; actorUserId: string | null },
+  input: { tenantId: string; bookingId: string; actorUserId: string | null },
   booking: ClaimBooking,
-  claim: { rule: LoanerClaimRule; dueOn: Date },
+  claim: Claim,
 ): Promise<void> {
   const member = input.actorUserId
     ? await tx.tenantMember.findFirst({
@@ -124,30 +148,82 @@ async function createReminder(
         select: { id: true },
       })
     : null;
-  const locale = await loadTenantDefaultLocale(tx, input.tenantId);
-  const loaner = booking.loaner_vehicle;
-  await tx.staffTask.create({
+  const task = await tx.staffTask.create({
     data: {
       tenant_id: input.tenantId,
-      site_id: loaner.site_id,
+      site_id: booking.loaner_vehicle.site_id,
       customer_id: booking.customer_id,
       workshop_order_id: booking.workshop_order_id,
-      text: loanerClaimTaskText(
-        locale,
-        claim.rule,
-        loaner.vehicle?.plate || loaner.display_name,
-        claim.dueOn,
-      ),
-      due_on: loanerClaimReminderOn(claim.rule, claim.dueOn),
+      ...(await reminderContent(tx, input.tenantId, booking, claim)),
       ...(member
         ? { assignee_member_id: member.id }
         : { assignee_role: TenantMemberRole.OWNER }),
     },
   });
+  await tx.loanerBooking.updateMany({
+    where: { tenant_id: input.tenantId, id: input.bookingId },
+    data: { damage_claim_task_id: task.id },
+  });
+}
+
+/** Brings the one reminder of the loan up to date; a new task only when the loan has none. */
+async function syncReminder(
+  tx: Prisma.TransactionClient,
+  input: { tenantId: string; bookingId: string; actorUserId: string | null },
+  booking: ClaimBooking,
+  claim: Claim,
+): Promise<void> {
+  const before = booking.damage_claim_due_on;
+  const unchanged =
+    before?.getTime() === claim.dueOn.getTime() &&
+    booking.damage_claim_rule === claim.rule;
+  if (unchanged) return;
+  const taskId = booking.damage_claim_task_id;
+  if (taskId) {
+    const { count } = await tx.staffTask.updateMany({
+      where: { tenant_id: input.tenantId, id: taskId },
+      data: {
+        ...(await reminderContent(tx, input.tenantId, booking, claim)),
+        // The deadline had been removed, which closed the task: damage is back.
+        ...(before
+          ? {}
+          : {
+              status: StaffTaskStatus.OPEN,
+              completed_at: null,
+              completed_by_member_id: null,
+              result: null,
+            }),
+      },
+    });
+    if (count > 0) return;
+  }
+  await createReminder(tx, input, booking, claim);
+}
+
+/** Without damage there is no deadline: it is cleared and its open reminder closed. */
+async function clearClaim(
+  tx: Prisma.TransactionClient,
+  input: { tenantId: string; bookingId: string },
+  booking: ClaimBooking,
+): Promise<void> {
+  if (!booking.damage_claim_due_on) return;
+  await tx.loanerBooking.updateMany({
+    where: { tenant_id: input.tenantId, id: input.bookingId },
+    data: { damage_claim_due_on: null, damage_claim_rule: null },
+  });
+  if (!booking.damage_claim_task_id) return;
+  await tx.staffTask.updateMany({
+    where: {
+      tenant_id: input.tenantId,
+      id: booking.damage_claim_task_id,
+      status: StaffTaskStatus.OPEN,
+    },
+    data: { status: StaffTaskStatus.DONE, completed_at: new Date() },
+  });
 }
 
 /**
- * Sets or clears the claim deadline of a returned loan and, the first time, adds the reminder task.
+ * Sets or clears the claim deadline of a returned loan and keeps its one reminder task in step.
  * Runs inside the return or correction transaction, after the damages are written.
  */
 export async function syncLoanerDamageClaim(
@@ -169,14 +245,7 @@ export async function syncLoanerDamageClaim(
         phase: LoanerDamagePhase.RETURN,
       },
     })) > 0;
-  if (!damaged) {
-    if (!booking.damage_claim_due_on) return;
-    await tx.loanerBooking.updateMany({
-      where: { tenant_id: tenantId, id: bookingId },
-      data: { damage_claim_due_on: null, damage_claim_rule: null },
-    });
-    return;
-  }
+  if (!damaged) return clearClaim(tx, input, booking);
   const { site } = booking.loaner_vehicle;
   const rule = loanerClaimRule(
     site.legal_entity.country_iso,
@@ -190,7 +259,5 @@ export async function syncLoanerDamageClaim(
     where: { tenant_id: tenantId, id: bookingId },
     data: { damage_claim_due_on: dueOn, damage_claim_rule: rule },
   });
-  if (!booking.damage_claim_due_on) {
-    await createReminder(tx, input, booking, { rule, dueOn });
-  }
+  await syncReminder(tx, input, booking, { rule, dueOn });
 }

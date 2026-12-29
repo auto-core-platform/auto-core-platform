@@ -5517,6 +5517,7 @@
     "pickTarget": "Kunde und Fahrzeug wählen"
   },
   "loanerProtocol": {
+    "perDay": "{{amount}} pro Tag inkl. USt",
     "loadFailed": "Protokolldaten nicht ladbar",
     "signFailed": "Unterschrift nicht gespeichert",
     "pdfFailed": "PDF nicht ladbar",

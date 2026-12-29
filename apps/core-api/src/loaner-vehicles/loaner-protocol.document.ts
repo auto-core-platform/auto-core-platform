@@ -11,6 +11,8 @@ import {
   type LoanerTermsSnapshot,
 } from './loaner-terms.helpers.js';
 
+type LoanerProtocolDamage = { zone: LoanerDamageZone; note: string };
+
 export type LoanerProtocolDocumentInput = {
   tenantId: string;
   phase: LoanerProtocolPhase;
@@ -27,12 +29,13 @@ export type LoanerProtocolDocumentInput = {
   odometerIn: number | null;
   fuelOut: number | null;
   fuelIn: number | null;
-  damages: {
-    zone: LoanerDamageZone;
-    note: string;
-    phase: LoanerProtocolPhase;
-  }[];
-  damageNotes: string | null;
+  dailyRateCents: number | null;
+  /** Damage known when the car was handed over, including what earlier loans left behind. */
+  existingDamages: LoanerProtocolDamage[];
+  /** Damage found at the return of this loan; printed on the return record only. */
+  newDamages: LoanerProtocolDamage[];
+  handOverNotes: string | null;
+  returnNotes: string | null;
   signedByName: string;
   signedAt: Date;
   signaturePng: Buffer;
@@ -43,6 +46,7 @@ const COPY = {
     title: { HANDOVER: 'Übergabeprotokoll', RETURN: 'Rückgabeprotokoll' },
     deductible: 'Selbstbehalt im Schadensfall',
     perDamage: 'je Schaden',
+    rate: 'Tagessatz',
     free: 'Kostenlose Leihe',
     perDay: 'pro Tag inkl. USt',
     freeKm: 'km frei, danach',
@@ -54,7 +58,7 @@ const COPY = {
     km: 'Kilometerstand',
     fuel: 'Tankstand',
     damages: 'Vorhandene Schäden',
-    newDamages: 'Schäden bei der Rückgabe',
+    newDamages: 'Neu bei Rückgabe',
     none: 'Keine erfasst',
     terms: 'Leihbedingungen (Version',
     insurance: 'Versicherung',
@@ -67,6 +71,7 @@ const COPY = {
     title: { HANDOVER: 'Handover record', RETURN: 'Return record' },
     deductible: 'Deductible in case of damage',
     perDamage: 'per damage',
+    rate: 'Daily rate',
     free: 'Free loan',
     perDay: 'per day incl. VAT',
     freeKm: 'km included, then',
@@ -78,7 +83,7 @@ const COPY = {
     km: 'Odometer',
     fuel: 'Fuel',
     damages: 'Existing damage',
-    newDamages: 'Damage at return',
+    newDamages: 'New at return',
     none: 'None recorded',
     terms: 'Loan terms (version',
     insurance: 'Insurance',
@@ -178,11 +183,16 @@ function dateTime(value: Date, input: LoanerProtocolDocumentInput): string {
   return `${day} ${clock.time}`;
 }
 
-function rateText(terms: LoanerTermsSnapshot, copy: Copy): string {
-  if (!terms.dailyRateCents) return copy.free;
-  const rate = `${formatTermsMoney(terms.dailyRateCents, terms.language)} ${copy.perDay}`;
-  if (!terms.freeKm || !terms.pricePerKmCents) return rate;
-  return `${rate}, ${terms.freeKm} ${copy.freeKm} ${formatTermsMoney(terms.pricePerKmCents, terms.language)} ${copy.perKm}`;
+/** The agreed rate of the loan: as frozen with the terms, else the one stored on the booking. */
+function rateText(input: LoanerProtocolDocumentInput, copy: Copy): string {
+  const { terms, locale } = input;
+  const cents = terms ? terms.dailyRateCents : input.dailyRateCents;
+  if (cents === null) return `${copy.rate}: —`;
+  if (cents === 0) return copy.free;
+  const language = terms?.language ?? locale;
+  const rate = `${copy.rate}: ${formatTermsMoney(cents, language)} ${copy.perDay}`;
+  if (!terms?.freeKm || !terms.pricePerKmCents) return rate;
+  return `${rate}, ${terms.freeKm} ${copy.freeKm} ${formatTermsMoney(terms.pricePerKmCents, language)} ${copy.perKm}`;
 }
 
 /** The deductible stands large at the top of page 1. */
@@ -199,7 +209,6 @@ function deductibleBlocks(
           type: 'title',
           text: `${copy.deductible}: ${formatTermsMoney(terms.deductibleCents, terms.language)} ${copy.perDamage}`,
         },
-        { type: 'text', text: rateText(terms, copy) },
       ],
     },
   ];
@@ -239,20 +248,44 @@ function factRows(input: LoanerProtocolDocumentInput, copy: Copy) {
   ];
 }
 
+function damageSection(
+  heading: string,
+  damages: LoanerProtocolDamage[],
+  notes: string | null,
+  input: LoanerProtocolDocumentInput,
+  copy: Copy,
+): TypstBlock[] {
+  const lines = damages.map(
+    (damage) => `• ${ZONES[input.locale][damage.zone]}: ${damage.note}`,
+  );
+  if (notes) lines.push(notes);
+  return [
+    { type: 'section', text: heading },
+    { type: 'text', text: lines.join('\n') || copy.none },
+  ];
+}
+
 function damageBlocks(
   input: LoanerProtocolDocumentInput,
   copy: Copy,
 ): TypstBlock[] {
-  const lines = input.damages
-    .filter((damage) => input.phase === 'RETURN' || damage.phase === 'HANDOVER')
-    .map((damage) => `• ${ZONES[input.locale][damage.zone]}: ${damage.note}`);
-  if (input.damageNotes) lines.push(input.damageNotes);
+  const existing = damageSection(
+    copy.damages,
+    input.existingDamages,
+    input.handOverNotes,
+    input,
+    copy,
+  );
+  if (input.phase !== 'RETURN') return existing;
   return [
-    {
-      type: 'section',
-      text: input.phase === 'RETURN' ? copy.newDamages : copy.damages,
-    },
-    { type: 'text', text: lines.join('\n') || copy.none },
+    ...existing,
+    ...damageSection(
+      copy.newDamages,
+      input.newDamages,
+      input.returnNotes,
+      input,
+      copy,
+    ),
   ];
 }
 
@@ -289,6 +322,7 @@ export function buildLoanerProtocolDocument(
     { type: 'title', text: title, aside: input.vehicle.plate ?? undefined },
     { type: 'text', text: input.company.join('\n'), style: 'muted' },
     ...deductibleBlocks(terms, copy),
+    { type: 'text', text: rateText(input, copy) },
     {
       type: 'columns',
       columns: [

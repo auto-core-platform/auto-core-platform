@@ -9,6 +9,7 @@ CREATE TYPE "LoanerProtocolPhase" AS ENUM ('HANDOVER', 'RETURN');
 ALTER TABLE "loaner_bookings"
 ADD COLUMN     "damage_claim_due_on" DATE,
 ADD COLUMN     "damage_claim_rule" "LoanerClaimRule",
+ADD COLUMN     "damage_claim_task_id" TEXT,
 ADD COLUMN     "terms_snapshot" JSONB;
 
 -- CreateTable

@@ -150,6 +150,27 @@ describe('Loaner terms and signed protocol (e2e)', () => {
     ).expect(404);
   });
 
+  it('signs the return and returns its stored PDF', async () => {
+    await approve().expect(201);
+    const id = await handOver();
+    await returnLoan(id).expect(201);
+
+    const signed = await sign(id, {
+      phase: 'RETURN',
+      deductibleAcknowledged: undefined,
+    }).expect(201);
+    expect(signed.body.signatures).toEqual([
+      expect.objectContaining({ phase: 'RETURN' }),
+    ]);
+    const pdf = await api(
+      'get',
+      `/api/workshop/loaner-bookings/${id}/signatures/RETURN/pdf`,
+    )
+      .responseType('blob')
+      .expect(200);
+    expect((pdf.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
   it('sets the claim deadline and one reminder task for a damaged return', async () => {
     const { prisma, tenant, customerId } = suite.context;
     const id = await handOver();

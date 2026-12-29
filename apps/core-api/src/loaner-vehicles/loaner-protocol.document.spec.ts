@@ -32,8 +32,11 @@ const input: LoanerProtocolDocumentInput = {
   odometerIn: 1150,
   fuelOut: 80,
   fuelIn: null,
-  damages: [{ zone: 'ROOF', note: 'Delle', phase: 'HANDOVER' }],
-  damageNotes: null,
+  dailyRateCents: 4_500,
+  existingDamages: [{ zone: 'ROOF', note: 'Delle' }],
+  newDamages: [],
+  handOverNotes: null,
+  returnNotes: null,
   signedByName: 'Erika Muster',
   signedAt: new Date('2030-03-05T08:05:00.000Z'),
   signaturePng: Buffer.from('png'),
@@ -50,7 +53,10 @@ describe('buildLoanerProtocolDocument', () => {
     const document = text();
 
     expect(document).toContain('Übergabeprotokoll');
-    expect(document).toContain('Selbstbehalt im Schadensfall');
+    expect(document).toMatch(
+      /"type":"title","text":"Selbstbehalt im Schadensfall: €\s1\.000,00 je Schaden"/,
+    );
+    expect(document).toMatch(/Tagessatz: €\s45,00 pro Tag inkl\. USt/);
     expect(document).toContain('Rückgabe bis');
     expect(document).toContain('Hof 1');
     expect(document).toContain('05.03.2030 09:00');
@@ -64,6 +70,57 @@ describe('buildLoanerProtocolDocument', () => {
     expect(document).toContain('Rückgabeprotokoll');
     expect(document).toContain('1150');
     expect(document).not.toContain('Rückgabe bis');
+  });
+
+  // Loan A came back with a dent (a RETURN damage); it is existing damage when B takes the car.
+  const fromEarlierReturn = { zone: 'REAR', note: 'Alte Beule' } as const;
+
+  it('lists damage left by an earlier loan as existing on the hand-over record', () => {
+    const document = text({ existingDamages: [fromEarlierReturn] });
+
+    expect(document).toContain('Vorhandene Schäden');
+    expect(document).toContain('Heck: Alte Beule');
+    expect(document).not.toContain('Neu bei Rückgabe');
+  });
+
+  it('keeps old and new damage apart on the return record', () => {
+    const { blocks } = buildLoanerProtocolDocument({
+      ...input,
+      phase: 'RETURN',
+      existingDamages: [fromEarlierReturn],
+      newDamages: [{ zone: 'ROOF', note: 'Neuer Kratzer' }],
+    }).snapshot;
+    const after = (heading: string) =>
+      JSON.stringify(
+        blocks[
+          blocks.findIndex((b) => b.type === 'section' && b.text === heading) +
+            1
+        ],
+      );
+
+    expect(after('Vorhandene Schäden')).toContain('Alte Beule');
+    expect(after('Vorhandene Schäden')).not.toContain('Neuer Kratzer');
+    expect(after('Neu bei Rückgabe')).toContain('Neuer Kratzer');
+    expect(after('Neu bei Rückgabe')).not.toContain('Alte Beule');
+  });
+
+  it('states the rate without a deductible', () => {
+    const document = text({ terms: { ...terms, deductibleCents: null } });
+
+    expect(document).not.toContain('Selbstbehalt');
+    expect(document).toMatch(/Tagessatz: €\s45,00 pro Tag inkl\. USt/);
+  });
+
+  it('states the rate of the booking without approved terms', () => {
+    expect(text({ terms: null, dailyRateCents: 3_900 })).toMatch(
+      /Tagessatz: €\s39,00 pro Tag inkl\. USt/,
+    );
+    expect(text({ terms: null, dailyRateCents: 0 })).toContain(
+      'Kostenlose Leihe',
+    );
+    expect(text({ terms: null, dailyRateCents: null })).toContain(
+      'Tagessatz: —',
+    );
   });
 
   it('works in English without approved terms', () => {

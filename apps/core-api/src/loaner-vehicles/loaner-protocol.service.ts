@@ -329,13 +329,11 @@ export class LoanerProtocolService {
       odometerIn: booking.odometer_in,
       fuelOut: booking.fuel_out,
       fuelIn: booking.fuel_in,
-      damages: [
-        ...damages.atHandover,
-        ...(returned ? damages.newAtReturn : []),
-      ],
-      damageNotes: returned
-        ? booking.damage_notes_in
-        : booking.damage_notes_out,
+      dailyRateCents: booking.agreed_daily_rate_cents,
+      existingDamages: damages.atHandover,
+      newDamages: returned ? damages.newAtReturn : [],
+      handOverNotes: booking.damage_notes_out,
+      returnNotes: returned ? booking.damage_notes_in : null,
       ...signature,
     });
     return this.typst.render({ tenantId, ...document });

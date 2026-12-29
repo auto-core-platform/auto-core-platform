@@ -5517,6 +5517,7 @@
     "pickTarget": "Choose customer and vehicle"
   },
   "loanerProtocol": {
+    "perDay": "{{amount}} per day incl. VAT",
     "loadFailed": "Could not load record data",
     "signFailed": "Signature not saved",
     "pdfFailed": "Could not load PDF",

@@ -11,6 +11,7 @@ import { LoanerBookingRateField } from './LoanerBookingRateField'
 import { LoanerClaimDeadline, LoanerPrintSignatureArea } from './LoanerPrintProtocol'
 import { LoanerRateHint } from './loaner-rate-hint'
 import { LoanerSignDialog } from './LoanerSignDialog'
+import { LoanerTermsText } from './loaner-terms-summary'
 
 const role = vi.hoisted(() => ({ current: 'ADMIN' }))
 vi.mock('@/features/actions/use-action-access', () => ({ useActionAccess: () => accessForRole(role.current as never) }))
@@ -83,6 +84,35 @@ describe('loaner protocol UI (AUT-3992)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: texts.onPaper }))
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('saves a return signature', async () => {
+    const onClose = vi.fn()
+    render(<LoanerSignDialog bookingId='b1' phase='RETURN' signerName='Erika Muster' onClose={onClose} />)
+    fireEvent.click(screen.getByRole('button', { name: 'draw' }))
+    fireEvent.click(screen.getByRole('button', { name: texts.save }))
+
+    await waitFor(() => expect(sign).toHaveBeenCalledTimes(1))
+    expect(sign.mock.calls[0][0]).toEqual({
+      phase: 'RETURN',
+      signedByName: 'Erika Muster',
+      signature: expect.stringMatching(/^data:image\/png;base64,/),
+      deductibleAcknowledged: undefined,
+    })
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+  })
+
+  it('labels the rate of approved terms, and tells no rate from a free loan', () => {
+    const text = (dailyRateCents: number | null) => {
+      const { unmount } = render(<LoanerTermsText terms={{ ...terms, dailyRateCents } as never} />)
+      const shown = screen.getByTestId('loaner-terms-text').textContent
+      unmount()
+      return shown
+    }
+    expect(text(4500)).toMatch(/€\s45,00 pro Tag inkl\. USt/)
+    expect(text(0)).toContain(texts.free)
+    expect(text(null)).toContain(`${workshopDe.loanerPrint.dailyRate}: —`)
+    expect(text(null)).not.toContain(texts.free)
   })
 
   it('links to signing while unsigned and to the signed PDF afterwards', () => {

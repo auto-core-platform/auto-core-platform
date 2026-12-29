@@ -198,6 +198,43 @@ test.describe('Loaner handover protocol (AUT-2010)', () => {
     })
   })
 
+  test('AUT-3992: the deductible stands large at the top of the record (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackErrors(page)
+    await setup(page, handedOverBooking)
+    // Registered after setup, so it wins over its protocol without terms.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-print-1/protocol'), (route) =>
+      route.fulfill({
+        json: {
+          terms: {
+            version: 1,
+            language: 'de',
+            text: 'Sie haften für Schäden, die Sie verschuldet haben.',
+            returnPlace: null,
+            deductibleCents: 100000,
+            dailyRateCents: 4500,
+            freeKm: null,
+            pricePerKmCents: null,
+            insuranceNote: null,
+          },
+          signatures: [],
+          damageClaimDueOn: null,
+          damageClaimRule: null,
+        },
+      }),
+    )
+    await page.goto('/workshop/loaner-bookings/booking-print-1/print')
+
+    const box = page.getByTestId('loaner-deductible')
+    await expect(box).toContainText(/1\.000,00/)
+    await expect(box).toBeInViewport()
+    expect(problems).toEqual([])
+    await testInfo.attach('loaner-protocol-deductible-top-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
   test('says that no damage is known; fits 375px (AUT-3991)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const problems = trackErrors(page)

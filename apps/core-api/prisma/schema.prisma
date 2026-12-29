@@ -8674,6 +8674,8 @@ model LoanerBooking {
   /// AUT-3992: legal deadline for a damage claim after the return, and which rule set it.
   damage_claim_due_on    DateTime?             @db.Date
   damage_claim_rule      LoanerClaimRule?
+  /// The one reminder task of the claim; no relation, so erasure may delete the task.
+  damage_claim_task_id   String?
   protocol_signatures    LoanerProtocolSignature[]
   /// AUT-3990: who drives, and whether the loaner may leave the country.
   drivers                LoanerBookingDriver[]

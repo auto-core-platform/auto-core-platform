@@ -22,11 +22,15 @@ export function LoanerTermsText({ terms }: { terms: Terms }) {
     terms.freeKm && terms.pricePerKmCents
       ? t('loanerProtocol.kmIncluded', { km: terms.freeKm, price: formatCurrency(terms.pricePerKmCents / 100) })
       : null
+  const rate =
+    terms.dailyRateCents == null
+      ? `${t('loanerPrint.dailyRate')}: ${t('loanerPrint.emDash')}`
+      : terms.dailyRateCents === 0
+        ? t('loanerProtocol.free')
+        : [t('loanerProtocol.perDay', { amount: formatCurrency(terms.dailyRateCents / 100) }), km].filter(Boolean).join(' · ')
   return (
     <div className='space-y-2 text-sm' data-testid='loaner-terms-text'>
-      <p className='font-medium'>
-        {terms.dailyRateCents ? [formatCurrency(terms.dailyRateCents / 100), km].filter(Boolean).join(' · ') : t('loanerProtocol.free')}
-      </p>
+      <p className='font-medium'>{rate}</p>
       {terms.returnPlace ? (
         <p>
           {t('loanerProtocol.returnPlace')}: {terms.returnPlace}
