@@ -54,6 +54,8 @@ import {
 import type { components } from '@/api/generated/openapi'
 import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { guardDateSave } from '@/components/ui/date-guard'
+import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog'
+import { usePlannerCreateDiscard } from '@/features/workshop/planner/usePlannerCreateDiscard'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
@@ -160,6 +162,21 @@ export function PlannerCreateSheet({
     onOpenChange(nextOpen)
   }
 
+  const discard = usePlannerCreateDiscard({
+    open,
+    prefill,
+    input: {
+      search,
+      vehicleId: selectedVehicle?.id,
+      reportedIssue,
+      appointmentTypeId: typeSelection.typeId,
+      payerChanged: payerChoice.changed,
+      confirmationChosen: confirmation.chosen,
+      noticeTasksChanged: noticeTasks.changed,
+    },
+    onOpenChange: handleOpenChange,
+  })
+
   const { schedule, isPending: isScheduling } = useScheduleExistingOrder(
     orderMechanicId,
     (orderId) => {
@@ -237,8 +254,8 @@ export function PlannerCreateSheet({
   const mechanics = resources?.mechanics ?? []
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>.sheet-close]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
+    <Sheet open={open} onOpenChange={discard.requestOpenChange}>
+      <SheetContent onFocusCapture={discard.onFocusCapture} className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>.sheet-close]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
         <SheetHeader className="space-y-0 sm:min-h-28 sm:pr-72">
           <div>
             <SheetTitle>{labels.title}</SheetTitle>
@@ -267,9 +284,9 @@ export function PlannerCreateSheet({
             bays={bookablePlannerBays(bays)}
             mechanics={mechanics}
             bayId={bayId}
-            onBayChange={setBayId}
+            onBayChange={discard.edit(setBayId)}
             mechanicId={mechanicId}
-            onMechanicChange={setMechanicId}
+            onMechanicChange={discard.edit(setMechanicId)}
           />
 
           <PlannerPickerlType visible={pickerl.active} />
@@ -278,17 +295,17 @@ export function PlannerCreateSheet({
             selection={typeSelection}
             scheduledOrderId={scheduledOrderId}
             window={{ startAt, endAt, openings, holidays, timezone }}
-            onEndChange={setEndAt}
+            onEndChange={discard.edit(setEndAt)}
           />
           <PlannerTimeFields
             timezone={timezone}
             startAt={startAt}
             endAt={endAt}
             disabled={timeLocked}
-            onStartChange={setStartAt}
-            onEndChange={setEndAt}
+            onStartChange={discard.edit(setStartAt)}
+            onEndChange={discard.edit(setEndAt)}
           />
-          <BringTimeFields hidden={!!scheduledOrderId} {...inputs.bringProps} startAt={startAt} timezone={timezone} />
+          <BringTimeFields hidden={!!scheduledOrderId} value={inputs.bringProps.value} onChange={discard.edit(inputs.bringProps.onChange)} startAt={startAt} timezone={timezone} />
           <PlannerScheduleNotes
             timeLocked={timeLocked}
             error={scheduleError}
@@ -363,6 +380,7 @@ export function PlannerCreateSheet({
             reason={submitReason} pending={submitPending} onClick={guardDateSave(handleCreate)} />
         </SheetFooter>
       </SheetContent>
+      <DiscardChangesDialog {...discard.confirmProps} />
     </Sheet>
   )
 }
