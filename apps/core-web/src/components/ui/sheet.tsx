@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { cn } from "@/lib/utils"
+import { CardPlaceContext, cn } from "@/lib/utils"
 import { motionDurationClass } from "@/lib/motion-tokens"
 import { FocusReturnRoot, useFocusReturnHandler } from "@/components/ui/focus-return"
 import { findDialogFocusTarget, focusDialogTarget } from "@/components/ui/dialog-focus"
@@ -91,7 +91,8 @@ const SheetContent = React.forwardRef<
       onCloseAutoFocus={handleCloseAutoFocus}
       {...props}
     >
-      {children}
+      {/* A dialog opened from inside a card is a place of its own. */}
+      <CardPlaceContext value="page">{children}</CardPlaceContext>
       <SheetPrimitive.Close className="sheet-close absolute z-10 right-4 top-4 inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
         <X className="h-4 w-4" />
         <span className="sr-only">{t('actions.close')}</span>

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { trackErrors } from './utils/track-errors'
@@ -137,10 +137,12 @@ test.describe('KVA state in the workshop order list (AUT-1927)', () => {
       })
 
       const filter = page.getByRole('button', { name: deWorkshop.estimateState.filterTitle })
-      if (width < 768) expect((await filter.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      if (width < 768) await expect.poll(async () => Math.round((await filter.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await filter.click()
       await page.getByRole('option', { name: SHORT.PENDING }).click()
       await page.getByRole('option', { name: SHORT.DEVIATES }).click()
+      // The list loads an order in advance when the mouse rests on its row.
+      await page.mouse.move(0, 0)
       await page.keyboard.press('Escape')
 
       await expect.poll(() => requests.at(-1)).toBe('PENDING,DEVIATES')

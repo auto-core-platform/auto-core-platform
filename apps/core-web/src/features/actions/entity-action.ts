@@ -852,6 +852,8 @@ export type EntityActionDefinition<TRecord, TRunContext> = {
   whenUnavailable?: 'hide' | 'disable' | ((record: TRecord) => 'hide' | 'disable')
   /** Why a disabled action cannot run; the page shows it as visible text (not yet used by the shared button or Cmd+K). */
   unavailableReason?: (record: TRecord) => string | undefined
+  /** The step only opens this page: shown as a real link where the place allows it. */
+  href?: (record: TRecord) => string
   children?: EntityActionChildren<TRecord, TRunContext>
   run: (record: TRecord, context: TRunContext, input?: EntityActionRunInput) => void | Promise<void>
 } & EntityActionConfirmationVariant<TRecord>
