@@ -1338,9 +1338,12 @@
       "emptyViewElsewhere_one": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
       "emptyViewElsewhere_other": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
       "showAll": "Alle anzeigen",
+      "noMechanic": "Ohne Mechaniker",
       "filterMarks": {
         "remove": "{{label}} – Filter entfernen",
         "status": "Status: {{value}}",
+        "mechanic": "Mechaniker: {{value}}",
+        "oneMechanic": "ausgewählt",
         "scheduledFrom": "Geplant ab: {{value}}",
         "scheduledBefore": "Geplant vor: {{value}}",
         "today": "heute",
@@ -1744,6 +1747,7 @@
     "deleteTask": "Aufgabe löschen",
     "deleting": "Wird gelöscht…",
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
+    "saveAgain": "Erneut speichern",
     "fieldLabels": {
       "workshopNote": "Hinweis an die Werkstatt",
       "notes": "Interne Notizen",
@@ -1779,6 +1783,7 @@
       "mechanicNotesUpdateFailed": "Mechanikernotizen konnten nicht aktualisiert werden",
       "taskDeleted": "Aufgabe gelöscht",
       "taskDeleteFailed": "Aufgabe konnte nicht gelöscht werden",
+      "jobCardFileName": "werkstattkarte-{{orderNo}}",
       "jobCardPdfGenerating": "Werkstattkarte (PDF) wird erstellt…",
       "jobCardPdfDownloaded": "Werkstattkarte (PDF) heruntergeladen",
       "jobCardPdfFailed": "PDF konnte nicht erstellt werden",
@@ -2755,7 +2760,7 @@
     "overdueNoPhone": "Keine Telefonnummer",
     "overdueOrderLink": "Auftrag öffnen",
     "notPickedUpTitle": "Nicht abgeholt",
-    "notPickedUpSince": "{{customer}} · seit {{date}}",
+    "notPickedUpDue": "Abholung war: {{date}}",
     "noShow": "Nicht erschienen",
     "addDialogTitle": "Ersatzfahrzeug hinzufügen",
     "searchVehicle": "Fahrzeug suchen",
@@ -2873,7 +2878,8 @@
         "reasonRequired": "Grund für abweichende Kosten angeben"
       },
       "returnOrderInvoiced": "Rückgabe gespeichert. Auftrag verrechnet: Betrag steht in „Noch zu verrechnen“.",
-      "rateReasonRequired": "Grund für kostenlos angeben"
+      "rateReasonRequired": "Grund für kostenlos angeben",
+      "returnMovedEarlier": "Rückgabetermin vorverlegt"
     },
     "availability": {
       "free": "Frei",
@@ -2882,7 +2888,8 @@
       "invalidRange": "Ende muss nach dem Beginn liegen.",
       "loadFailed": "Verfügbarkeit konnte nicht geladen werden.",
       "loading": "Lädt…",
-      "overdueAt": "Überfällig bei {{customer}} seit {{date}}"
+      "overdueAt": "Überfällig bei {{customer}} seit {{date}}",
+      "openOrder": "Auftrag {{orderNumber}}"
     },
     "extend": "Verlängern",
     "extendDialog": {
@@ -2890,7 +2897,9 @@
       "newReturn": "Neues Rückgabedatum",
       "plusOneDay": "+1 Tag",
       "untilOrderEnd": "Bis Auftragsende",
-      "invalidDate": "Rückgabe muss nach dem Start liegen"
+      "invalidDate": "Rückgabe muss nach dem Start liegen",
+      "shortenTitle": "Rückgabe vorverlegen",
+      "shorten": "Vorverlegen"
     },
     "handoverSummary": {
       "title": "Bei Ausgabe",
@@ -2985,7 +2994,24 @@
       },
       "photoShow": "Foto anzeigen",
       "photoLoadFailed": "Foto nicht ladbar",
-      "orderFailed": "Auftrag konnte nicht angelegt werden"
+      "orderFailed": "Auftrag konnte nicht angelegt werden",
+      "costBearer": "Kostenträger *",
+      "bearer": {
+        "CUSTOMER": "Kunde",
+        "INSURANCE": "Versicherung",
+        "COMPANY": "Betrieb"
+      },
+      "costBearerRequired": "Kostenträger wählen",
+      "costBearerLine": "Kostenträger: {{value}}",
+      "linkFailed": "Kostenträger nicht gespeichert",
+      "repaired": "Repariert",
+      "repairedConfirmTitle": "Schaden als repariert markieren?",
+      "repairFailed": "Schaden nicht gespeichert",
+      "releaseQuestion": "Schaden repariert? Wagen wieder verfügbar?",
+      "releaseOpen": "Prüfen",
+      "releaseConfirm": "Ja, freigeben",
+      "released": "Wagen freigegeben",
+      "repairSaved": "Schaden repariert"
     },
     "fees": {
       "title": "Noch zu verrechnen",
@@ -3137,6 +3163,22 @@
       "expired": "Führerschein abgelaufen",
       "expiredReason": "Führerschein abgelaufen"
     },
+    "today": {
+      "title": "Heute zu tun",
+      "empty": "Heute nichts offen.",
+      "loadFailed": "Liste konnte nicht vollständig geladen werden.",
+      "returns": "Heute zurück",
+      "handOuts": "Heute auszugeben",
+      "returnDue": "Zurück bis: {{date}}",
+      "handOutDue": "Abholung: {{date}}"
+    },
+    "contact": {
+      "action": "Anruf vermerken",
+      "note": "Vereinbart (optional)",
+      "placeholder": "z. B. kommt um 16 Uhr",
+      "saved": "Anruf vermerkt",
+      "done": "Angerufen {{date}} · {{by}}"
+    },
     "pickerl": {
       "due": "Pickerl fällig {{month}}",
       "expired": "Pickerl abgelaufen {{month}}",
@@ -3149,6 +3191,15 @@
       "until": "Versicherung bis {{date}}",
       "expired": "Versicherung abgelaufen {{date}}",
       "reminderTitle": "Versicherung fällig"
+    },
+    "saveAnyway": "Trotzdem speichern",
+    "longPeriod": {
+      "confirm": "Länger als {{days}} Tage bestätigen",
+      "required": "Lange Leihdauer bestätigen"
+    },
+    "handOverEnd": {
+      "label": "Neues Rückgabedatum *",
+      "passed": "Geplantes Ende war {{date}}"
     }
   },
   "taskList": {
@@ -4416,7 +4467,8 @@
     "warrantyApprovalBillCustomer": "Zusage: Kunde zahlt Rest",
     "warrantyApprovalBillDealer": "Ablehnung: Händler zahlt",
     "warrantyApprovalCreateClaim": "Antrag aus Zusage anlegen",
-    "warrantyApprovalOption": "Anfrage vom {{date}}"
+    "warrantyApprovalOption": "Anfrage vom {{date}}",
+    "loanerContact": "Anruf zur Ersatzfahrzeug-Buchung vermerken"
   },
   "payer": {
     "title": "Zahler",
@@ -4813,8 +4865,10 @@
       "agentSupervision": "Agentenüberwachung",
       "revenue": "Umsatz diesen Monat",
       "receivables": "Forderungen",
-      "workshopSites": "Werkstatt je Standort"
-    }
+      "workshopSites": "Werkstatt je Standort",
+      "loanerOverdue": "Ersatzwagen überfällig"
+    },
+    "loanerOverdue": "Überfällige Ersatzwagen"
   },
   "estimateQuote": {
     "title": "Neuer Kostenvoranschlag",
@@ -5641,5 +5695,28 @@
     "partMissing": "Nicht reserviert: {{quantity}} {{part}}",
     "estimateWithdrawn": "KVA neu senden",
     "customerNotified": "Kunde hat die Absage erhalten"
+  },
+  "orderPartyChange": {
+    "changeCustomer": "Kunde ändern",
+    "changeVehicle": "Fahrzeug ändern",
+    "chooseCustomer": "Kunde suchen",
+    "missingCustomer": "Neuen Kunden wählen",
+    "missingVehicle": "Neues Fahrzeug wählen",
+    "checkingHolder": "Halter wird geprüft …",
+    "notHolder": "Kunde ist nicht Halter. Trotzdem ändern?",
+    "openOrder": "Zum Fahrzeug ist Auftrag {{orderNumber}} offen.",
+    "openOrderLink": "Auftrag öffnen",
+    "save": "Ändern",
+    "confirm": "Trotzdem ändern",
+    "exception": "Mit Ausnahme ändern",
+    "cancel": "Abbrechen",
+    "saved": "Geändert",
+    "failed": "Änderung fehlgeschlagen",
+    "block": {
+      "SIGNED": "Unterschrieben – nicht mehr änderbar",
+      "ESTIMATE_SENT": "KVA gesendet oder freigegeben – nicht änderbar",
+      "INVOICE": "Rechnung angelegt – nicht mehr änderbar",
+      "VEHICLE_RECORDS": "Fahrzeugdaten erfasst – Auto bleibt"
+    }
   }
 }

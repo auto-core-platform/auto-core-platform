@@ -28,6 +28,9 @@ async function openOrder(page: Page, intake: { odometer: number | null; fuel_lev
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ json: null }))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/party-change`), (route) =>
+    route.fulfill({ json: { available: false, block: null, vehicleBlocked: false } }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   )
@@ -118,5 +121,55 @@ test.describe('Workshop order km and fuel (AUT-1815)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+
+  test('AUT-4030: changing the car of an order with a task keeps the task', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const browserErrors = collectBrowserErrors(page)
+    await openOrder(page, { odometer: 5000, fuel_level: 50 })
+    const base = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-1815' })
+    const second = { ...base.vehicle, id: 'vehicle-second', plate: 'W-ZWEIT 2', make: 'Skoda', model: 'Fabia', customer_id: base.customer_id }
+    let order = {
+      ...base,
+      tasks: [{ id: 'task-1', title: 'Bremsen prüfen', status: 'NOT_STARTED', line_items: [] }],
+    }
+    const patches: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        patches.push(route.request().postDataJSON())
+        order = { ...order, vehicle: second, vehicle_id: second.id }
+      }
+      await route.fulfill({ json: order })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/party-change`), (route) =>
+      route.fulfill({ json: { available: true, block: null, vehicleBlocked: false } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), (route) => route.fulfill({ json: createMockListResponse([second]) }))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${second.id}`), (route) => route.fulfill({ json: second }))
+    await page.reload()
+
+    const change = deWorkshopLocale.orderPartyChange
+    await expect(page.getByText('Bremsen prüfen')).toBeVisible()
+    await page.getByRole('button', { name: change.changeVehicle }).click()
+    const dialog = page.getByRole('dialog', { name: change.changeVehicle })
+    await dialog.getByRole('combobox').click()
+    await page.getByRole('option', { name: /W-ZWEIT 2/ }).click()
+    await expect(dialog.getByTestId('party-change-vehicle')).toContainText('W-ZWEIT 2')
+    await testInfo.attach('order-change-vehicle-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByRole('button', { name: change.save, exact: true }).click()
+
+    await expect.poll(() => patches).toEqual([{ vehicleId: second.id }])
+    await expect(dialog).toBeHidden()
+    await expect(page.getByTestId('order-header-plate')).toHaveText('W-ZWEIT 2')
+    await expect(page.getByText('Bremsen prüfen')).toBeVisible()
+    expect(browserErrors).toEqual([])
+    // Both the new plate and the kept task, above the fixed footer.
+    await page.getByTestId('order-fact-vehicle').evaluate((fact) => {
+      fact.scrollIntoView({ block: 'start' })
+    })
+    await expect(page.getByTestId('order-header-plate')).toBeInViewport()
+    await expect(page.getByText('Bremsen prüfen')).toBeInViewport()
+    await testInfo.attach('order-vehicle-changed-task-kept-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

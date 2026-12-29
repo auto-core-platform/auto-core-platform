@@ -76,6 +76,8 @@ export type LoanerVehicleResponse = {
   pickerl: LoanerPickerl | null;
   active: boolean;
   prepareAfterReturn: boolean;
+  openOrderNumber?: string;
+  openOrderPeriods?: { orderNumber: string; from: Date; to?: Date }[];
   createdAt: Date;
   updatedAt: Date;
   vehicle?: {
@@ -130,6 +132,7 @@ export type LoanerBookingResponse = {
     addressCountry?: string | null;
   };
   licenceCheckedByName?: string | null;
+  contact?: { at: Date; by: string | null; note: string | null } | null;
   loanerVehicle?: {
     id: string;
     displayName: string;
@@ -229,7 +232,17 @@ type BookingCustomerData = Pick<
   | 'dailyRateCents'
   | 'dailyRateReason'
   | 'customer'
+  | 'contact'
 >;
+
+/** A call made before the hand-over was about the pickup; it says nothing about the loan now running. */
+function mapBookingContact(
+  row: LoanerBookingWithRelations,
+): LoanerBookingResponse['contact'] {
+  const at = row.contacted_at;
+  if (!at || (row.handed_over_at && at < row.handed_over_at)) return null;
+  return { at, by: row.contacted_by_name, note: row.contact_note };
+}
 
 /** Fields that exist only with `customer.read`. */
 function mapBookingCustomerData(
@@ -245,6 +258,7 @@ function mapBookingCustomerData(
     abroadCountries: row.abroad_countries,
     dailyRateCents: row.agreed_daily_rate_cents,
     dailyRateReason: row.daily_rate_reason,
+    contact: mapBookingContact(row),
     ...(row.customer
       ? {
           customer: {

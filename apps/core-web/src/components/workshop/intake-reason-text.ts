@@ -37,3 +37,9 @@ export function intakeReasonText(t: TFunction<'workshop'>, reason: IntakeSubmitR
 export function intakeSubmitReasonText(t: TFunction<'workshop'>, input: CanSubmitInput, overrideReasonMissing: boolean, customerBlocked?: string): string | null {
   return intakeReasonText(t, intakeSubmitReason(input) ?? (overrideReasonMissing ? 'override' : null), customerBlocked)
 }
+
+/** An unconfirmed unusually long loaner period holds the order back too (AUT-4002). */
+export function withLoanerConfirmGate(t: TFunction<'workshop'>, submit: { disabled: boolean; reason: string | null }, confirmMissing: boolean) {
+  if (!confirmMissing) return submit
+  return { disabled: true, reason: submit.reason ?? t('loaner.longPeriod.required') }
+}

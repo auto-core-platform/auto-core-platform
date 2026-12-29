@@ -9,7 +9,7 @@ type Alternative = { id: string; label: string }
 
 function useStatusText() {
   const { t } = useTranslation('workshop')
-  return ({ kind, blocker }: BookingVehicleCheck) => {
+  return ({ kind, blocker, orderNumber }: BookingVehicleCheck) => {
     const customer = blocker ? getLoanerBookingCustomerLabel(blocker) : ''
     const texts: Record<BookingVehicleCheck['kind'], string> = {
       checking: t('loaner.bookingForm.checking'),
@@ -23,6 +23,7 @@ function useStatusText() {
           })
         : t('loaner.availability.busy'),
       overdue: t('loaner.availability.overdueAt', { customer, date: blocker ? formatDateTime(blocker.plannedTo) : '' }),
+      order: t('loaner.availability.openOrder', { orderNumber }),
       maintenance: t('loaner.availability.maintenance'),
       busy: t('loaner.availability.busy'),
     }

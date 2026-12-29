@@ -1,6 +1,10 @@
 import { checkPayerBlock } from './workshop-payer-block.helpers.js';
 import type { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { WorkshopOrderStatus, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -42,6 +46,10 @@ import {
   executeIntakeValuesUpdate,
   hasIntakeValueFields,
 } from './workshop-intake-values.helpers.js';
+import {
+  executePartyChange,
+  hasPartyFields,
+} from './workshop-order-party-change.helpers.js';
 
 export type PositionPlanIntakeHooks = {
   fulfillDeferredReservationsOnIntake(
@@ -387,6 +395,27 @@ export function hasScheduleUpdateFields(dto: UpdateWorkshopOrderDto): boolean {
   );
 }
 
+const PARTY_REQUEST_FIELDS = new Set([
+  'customerId',
+  'vehicleId',
+  'confirmedOpenOrderIds',
+  'expectedSiteId',
+  'overrideCustomerBlock',
+  'blockOverrideReason',
+]);
+
+function assertPartyRequestAlone(dto: UpdateWorkshopOrderDto): void {
+  const others = Object.entries(dto).some(
+    ([field, value]) => value !== undefined && !PARTY_REQUEST_FIELDS.has(field),
+  );
+  if (others) {
+    throw new BadRequestException({
+      code: 'WORKSHOP_ORDER_PARTY_SEPARATE',
+      message: 'Change customer and vehicle in a request of their own.',
+    });
+  }
+}
+
 export async function executeUpdateOrder(
   services: WorkshopIntakeServices,
   id: string,
@@ -420,6 +449,18 @@ export async function executeUpdateOrder(
   const isRetargeting = isOrderRetargeting(dto, persistedSiteId);
   assertActiveSiteMatch(isRetargeting, persistedSiteId, activeSiteId, id);
   assertExpectedSiteMatch(dto.expectedSiteId, persistedSiteId);
+
+  // AUT-4030: customer and vehicle are corrected in a request of their own.
+  if (hasPartyFields(dto)) {
+    assertPartyRequestAlone(dto);
+    return executePartyChange({
+      services,
+      tenantId,
+      siteId: persistedSiteId,
+      id,
+      dto,
+    });
+  }
 
   // AUT-4624: whoever pays after the change is checked, also the ordering customer once the payer is removed.
   const recordPayerException = await checkPayerBlock({

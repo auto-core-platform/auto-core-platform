@@ -19,11 +19,17 @@ export const workshopDefaults: Readonly<Record<string, unknown>> = {
     enabled: true, basis: 'WORKS_AGREEMENT', enabled_at: null, enabled_by_name: null, countries: ['AT'],
   },
 
+  // AUT-3999: the dashboard card for overdue loaners.
+  '/api/workshop/loaner-bookings/overdue': { data: [] },
+
   // The order page asks for the invoice surcharge (AUT-4048).
   '/api/workshop/orders/:id/billing-preview': { shop_supplies: null },
 
   // AUT-3297: the order page asks what is on the way; nothing is on order.
   '/api/workshop/orders/:id/part-supply': { lines: [] },
+
+  // AUT-4030: no pencil beside customer and vehicle; specs about changing them mock their own.
+  '/api/workshop/orders/:id/party-change': { available: false, block: null, vehicleBlocked: false },
 
   // The checkout bar of a work order loads the VAT rates of the order (AUT-4343); specs about VAT mock their own.
   '/api/workshop/orders/:id/vat-rates': { PART: '20.00', LABOR: '20.00', FEE: '20.00' },

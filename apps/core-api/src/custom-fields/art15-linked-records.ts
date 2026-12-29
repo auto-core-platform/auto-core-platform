@@ -454,6 +454,8 @@ function fetchLoanerBookings({ prisma, tenantId, customerId }: Scope) {
         },
       },
       notes: true,
+      contacted_at: true,
+      contact_note: true,
       agreed_daily_rate_cents: true,
       daily_rate_reason: true,
       createdAt: true,

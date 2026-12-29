@@ -12,7 +12,7 @@ import { WorkshopOrderIntakeDialog } from '@/components/workshop/WorkshopOrderIn
 import { DataTable } from '@/components/data-table/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { useWorkshopOrderListState } from '@/api/workshop-order-list'
+import { CURSOR_PAGE_LIMIT } from '@/api/cursor-list'
 import { finalizeBookingSlug } from '@/lib/booking-slug'
 import { formatLocalIsoDate } from '@/lib/period-presets'
 import { workshopKeys } from '@/api/workshop'
@@ -24,7 +24,8 @@ import { useWorkshopMechanicNames } from './useWorkshopMechanicNames'
 import { useWorkshopOrderListColumns } from './useWorkshopOrderListColumns'
 import { useWorkshopOrderQuickFilter, WorkshopOrderQuickFilters } from './WorkshopOrderQuickFilters'
 import { WorkshopOrderFilterMarks } from './WorkshopOrderFilterMarks'
-import { toWorkshopOrderRowExport, useWorkshopOrderListRows } from './useWorkshopOrderListPendingRows'
+import { toWorkshopOrderRowExport } from './useWorkshopOrderListPendingRows'
+import { useWorkshopOrderListView } from './useWorkshopOrderListView'
 
 /** "Werkstattaufträge" becomes werkstattauftraege-YYYY-MM-DD.csv: umlauts are spelled out, not dropped (AUT-4023). */
 function orderCsvFileName(title: string) {
@@ -100,11 +101,11 @@ export default function WorkshopOrderList() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const presentationLatencyRef = useRef<number | null>(null)
-  const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-  const list = useWorkshopOrderListState(queryParams)
+  // AUT-4026: a sorted (paged) view shows as many rows at a time as the unsorted one loads.
+  const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: CURSOR_PAGE_LIMIT })
+  const { list, rows, listRef } = useWorkshopOrderListView(queryParams)
   const quick = useWorkshopOrderQuickFilter(queryParams, tableState.setColumnFilters, t, list)
   const peek = usePeekSearchParam()
-  const rows = useWorkshopOrderListRows(list.orders, list.isError)
   const mechanicNameById = useWorkshopMechanicNames()
   const { openCreate, dialogProps } = useOrderCreateDialog()
   const columns = useWorkshopOrderListColumns(t, tCommon, mechanicNameById)
@@ -117,7 +118,7 @@ export default function WorkshopOrderList() {
   )
 
   return (
-    <div className='space-y-6'>
+    <div ref={listRef} className='space-y-6 [&_[data-returned]]:bg-primary/10'>
       <PageHeader
         title={t('orders.list.title')}
         actions={<WorkshopOrderListActions openCreate={openCreate} />}
@@ -138,7 +139,7 @@ export default function WorkshopOrderList() {
         toolbarFilters={
           <>
             <WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />
-            <WorkshopOrderFilterMarks filters={queryParams.filters} onRemove={quick.remove} />
+            <WorkshopOrderFilterMarks filters={queryParams.filters} onRemove={quick.remove} mechanicNames={mechanicNameById} />
           </>
         }
         emptyState={quick.emptyState(list.isError, <WorkshopOrderListEmptyAction openCreate={openCreate} />)}

@@ -421,3 +421,60 @@ describe('InlineEdit command picker', () => {
     expect(screen.queryByPlaceholderText('Suchen')).not.toBeInTheDocument()
   })
 })
+
+describe('InlineEdit saveOnLeave (AUT-4035)', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  function typeInto(onSave: () => void, text: string, saveOnLeave = true) {
+    const view = render(<InlineEdit value='alt' ariaLabel='Note' onSave={onSave} saveOnLeave={saveOnLeave} />)
+    fireEvent.click(screen.getByRole('button', { name: 'alt' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), { target: { value: text } })
+    return view
+  }
+
+  const leaveIsHeld = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+
+  it('saves an open draft when the editor goes away without a blur, and asks before a reload until then', () => {
+    const onSave = vi.fn()
+    const view = typeInto(onSave, 'neu')
+
+    expect(leaveIsHeld()).toBe(true)
+    view.unmount()
+
+    expect(onSave).toHaveBeenCalledExactlyOnceWith('neu', 'alt')
+    expect(leaveIsHeld()).toBe(false)
+  })
+
+  it.each([
+    ['an unchanged draft', 'alt', true],
+    ['an editor without the option', 'neu', false],
+  ])('does not save %s on leaving', (_name, text, saveOnLeave) => {
+    const onSave = vi.fn()
+
+    typeInto(onSave, text, saveOnLeave).unmount()
+
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('does not save a draft cancelled with Escape', () => {
+    const onSave = vi.fn()
+    const view = typeInto(onSave, 'neu')
+
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Note' }), { key: 'Escape' })
+    view.unmount()
+
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('does not send a draft twice that a blur already saved', () => {
+    const onSave = vi.fn()
+    const view = typeInto(onSave, 'neu')
+
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Note' }))
+    view.unmount()
+
+    expect(onSave).toHaveBeenCalledTimes(1)
+  })
+})

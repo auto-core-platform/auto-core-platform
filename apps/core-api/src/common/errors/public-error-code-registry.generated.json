@@ -4325,6 +4325,12 @@
       "public": true,
       "params": []
     },
+    "LOANER_HANDOVER_END_REQUIRED": {
+      "public": true,
+      "params": [
+        "plannedTo"
+      ]
+    },
     "LOANER_INVALID_HANDOVER_STATE": {
       "public": true,
       "params": []
@@ -4338,6 +4344,12 @@
     "LOANER_LICENCE_VALIDITY_REQUIRED": {
       "public": true,
       "params": []
+    },
+    "LOANER_LONG_PERIOD_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": [
+        "maxDays"
+      ]
     },
     "LOANER_NOT_PERMITTED": {
       "public": true,
@@ -4451,6 +4463,12 @@
     "LOANER_VEHICLE_ON_LOAN": {
       "public": true,
       "params": []
+    },
+    "LOANER_VEHICLE_OPEN_ORDER": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
     },
     "LOANER_VEHICLE_OVERDUE": {
       "public": true,
@@ -9182,7 +9200,31 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_PARTY_ESTIMATE_SENT": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_PARTY_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_PARTY_SEPARATE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_PARTY_SIGNED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_PARTY_STOCK_PREP": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_REOPEN_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_VEHICLE_HAS_RECORDS": {
       "public": true,
       "params": []
     },

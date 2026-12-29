@@ -8,7 +8,7 @@ import { useCreateLoanerBooking, type LoanerBooking, type LoanerVehicle } from '
 import type { Customer } from '@/api/types'
 import { getErrorMessage } from '@/lib/error-utils'
 import { bookingFormError, changedBookingFields, normalizeBookingNotes } from './loaner-booking-form'
-import { toLocalDateTimeInput, type LoanerPeriod } from './loaner-datetime'
+import { isEarlierReturn, isLongLoanerPeriod, toLocalDateTimeInput, type LoanerPeriod } from './loaner-datetime'
 import { useLoanerBookingPeriod } from './use-loaner-booking-period'
 import { useLoanerBookingRate } from './use-loaner-booking-rate'
 import type { LoanerRatePayload } from './loaner-booking-rate'
@@ -47,23 +47,26 @@ async function submitBooking({
   target: LoanerBookingFormTarget
   mutations: BookingMutations
   fields: { range: LoanerPeriod; workshopOrderId: string; notes: string; customerId: string | undefined; vehicleId: string | null; rate: LoanerRatePayload }
-  texts: { updated: string; created: string }
+  texts: { updated: string; movedEarlier: string; created: string }
 }) {
   const period = {
     plannedFrom: new Date(fields.range.from).toISOString(),
     plannedTo: new Date(fields.range.to).toISOString(),
   }
   const notes = normalizeBookingNotes(fields.notes)
+  // Pressing "… anyway" under the shown warning is the confirmation.
+  const confirmLongPeriod = isLongLoanerPeriod(fields.range.from, fields.range.to) || undefined
   if (target.kind === 'edit') {
     const next = { ...period, workshopOrderId: fields.workshopOrderId || null, notes }
-    await mutations.update({ id: target.booking.id, data: { ...changedBookingFields(target.booking, next), ...fields.rate } })
-    return texts.updated
+    await mutations.update({ id: target.booking.id, data: { ...changedBookingFields(target.booking, next), ...fields.rate, confirmLongPeriod } })
+    return isEarlierReturn(period.plannedTo, target.booking.plannedTo) ? texts.movedEarlier : texts.updated
   }
   await mutations.create({
     loanerVehicleId: fields.vehicleId ?? '',
     customerId: fields.customerId ?? '',
     workshopOrderId: fields.workshopOrderId || undefined,
     ...period,
+    confirmLongPeriod,
     notes: notes ?? undefined,
     ...fields.rate,
   })
@@ -158,7 +161,7 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
           target,
           mutations: { create: createBooking.mutateAsync, update: updateBooking.mutateAsync },
           fields: { range, workshopOrderId: form.workshopOrderId, notes: form.notes, customerId, vehicleId: form.vehicleId, rate: rate.payload },
-          texts: { updated: t('loaner.toast.bookingUpdated'), created: t('loaner.toast.bookingCreated') },
+          texts: { updated: t('loaner.toast.bookingUpdated'), movedEarlier: t('loaner.toast.returnMovedEarlier'), created: t('loaner.toast.bookingCreated') },
         }),
       )
       onDone()

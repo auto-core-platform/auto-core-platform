@@ -76,6 +76,21 @@ describe('loaner and promised pickup', () => {
     expect(mutateAsync).toHaveBeenCalledWith({ id: 'lb1', data: { plannedTo: PICKUP } })
   })
 
+  // AUT-4002: a pickup that makes the loan longer than 14 days needs a confirmation.
+  it('extends to a far pickup only after the long loan is confirmed', async () => {
+    const far = inDays(30)
+    const { rerender } = renderWithQueryClient(view(order({ pickup_promised_at: LOANER_END })))
+    rerender(view(order({ pickup_promised_at: far })))
+
+    const save = await screen.findByRole('button', { name: 'Verlängern' })
+    expect(save).toBeDisabled()
+    expect(save).toHaveAccessibleDescription('Lange Leihdauer bestätigen')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Länger als 14 Tage bestätigen' }))
+    fireEvent.click(save)
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'lb1', data: { plannedTo: far, confirmLongPeriod: true } }))
+  })
+
   it('asks when the appointment moves without a promised pickup', async () => {
     const { rerender } = renderWithQueryClient(view(order({ pickup_promised_at: null })))
     rerender(view(order({ pickup_promised_at: null, scheduledEndAt: PICKUP })))

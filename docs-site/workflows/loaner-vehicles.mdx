@@ -23,6 +23,11 @@ Alle Standard-Werkstattrollen können die Flotte einsehen. Buchungsdetails bearb
     Sind es bei der Rückgabe mehr als 1.000 km je angefangenem Leihtag, fragt der Dialog nach (z. B. **91.000 km in 1 Tag, stimmt das?**). Ein Tippfehler in der letzten Rückgabe lässt sich beim ausgewählten Fahrzeug über **Rückgabe korrigieren** berichtigen: Kilometerstand, Tankfüllung und Schäden, mit **Grund**. Die alten Werte bleiben in der Buchungsnotiz sichtbar.
 
     **Zeitpunkt:** Übergabe und Rückgabe sind mit jetzt vorbelegt. Ein früherer Zeitpunkt ist möglich (z. B. Schlüsselbox), ein späterer nicht; mehr als 15 Minuten zurück braucht einen **Grund**. Die Rückgabe liegt nie vor der Übergabe, und Leihen desselben Wagens überschneiden sich nicht. **Rückgabe korrigieren** ändert auch beide Zeiten: Offene Leihkosten werden neu berechnet. Ist schon verrechnet, zeigt die Seite die Differenz und ändert keine Rechnung.
+
+    **Zeitraum:** Ein neues Ende liegt immer in der Zukunft, auch beim **Bearbeiten** und **Verlängern**; ein früheres Ende heißt **Vorverlegen**. Liegt das geplante Ende bei der Übergabe schon zurück, ist ein **Neues Rückgabedatum** nötig (ein Vorschlag ist eingetragen). Eine Leihe über 14 Tage muss bestätigt werden.
+  </Step>
+  <Step title="Schäden und Werkstatt">
+    Ein offener Auftrag auf dem Ersatzwagen sperrt ihn in dieser Zeit; die Flotte zeigt **Auftrag** mit Nummer. **Schadensauftrag anlegen** braucht den **Kostenträger** (**Kunde**, **Versicherung**, **Betrieb**) und setzt den Wagen auf **In Werkstatt**. Ist der Auftrag fertig, fragt er **Schaden repariert? Wagen wieder verfügbar?**. Ein einzelner Schaden lässt sich bei Übergabe und Rückgabe als **Repariert** markieren; er fehlt dann in neuen Protokollen.
   </Step>
   <Step title="Protokoll unterschreiben">
     **Leihbedingungen:** Unter **Einstellungen → Rechtsträger → Leihbedingungen** den Mustertext anpassen und **Freigeben** (Muster ohne juristische Prüfung). Jede Freigabe ist eine neue Fassung; übergebene Protokolle behalten ihren Text. Nach **Übergabe speichern** unterschreibt der Kunde am Gerät, oder auf Papier. Der Knopf **Protokoll** öffnet es aus dem Auftrag; dort steht das unterschriebene PDF. Nach einer Rückgabe mit neuem Schaden zeigt das Protokoll die Frist, und eine Erinnerungsaufgabe entsteht.
@@ -37,6 +42,10 @@ Alle Standard-Werkstattrollen können die Flotte einsehen. Buchungsdetails bearb
     Druckansicht für Ersatzfahrzeug nutzen, wenn Sie dem Kunden ein Papier-Übergabeprotokoll aushändigen möchten.
   </Step>
 </Steps>
+
+## Heute zu tun
+
+Oben auf der Seite stehen die überfälligen Rückgaben, die nicht abgeholten Wagen, die heutigen Rückgaben und die heutigen Ausgaben, jeweils mit Kennzeichen, Kunde und Telefonnummer. **Anruf vermerken** speichert Zeitpunkt, Person und eine kurze Notiz („kommt um 16 Uhr“). Das Dashboard zeigt die Zahl der überfälligen Ersatzwagen mit Link auf diese Seite.
 
 <Tip>
 Ersatzwagen-Tage können als Nebenleistungszeilen auf der Werkstattrechnung erscheinen. Preise vor der Rechnungsstellung mit [Arbeit](/settings/labor) und Erlösgruppen klären.

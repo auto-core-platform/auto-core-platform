@@ -34,7 +34,9 @@ export type LoanerBookingListResponse = {
   nextCursor?: string | null
 }
 
-export type LoanerAvailabilityResponse = components['schemas']['LoanerAvailabilityResponseDto']
+export type LoanerAvailabilityResponse = Omit<components['schemas']['LoanerAvailabilityResponseDto'], 'data'> & {
+  data: Array<Omit<components['schemas']['LoanerAvailabilityItemDto'], 'vehicle'> & { vehicle: LoanerVehicle }>
+}
 
 export type CreateLoanerBookingPayload = components['schemas']['CreateLoanerBookingDto']
 export type HandOverLoanerBookingPayload = components['schemas']['HandOverLoanerBookingDto']
@@ -158,6 +160,42 @@ export function useDeleteLoanerVehicle() {
       queryClient.invalidateQueries({ queryKey: loanerKeys.all })
     },
   });
+}
+
+/** AUT-3996: notes damage order and cost bearer on the return's damages; the car goes into the workshop. */
+export function useOpenLoanerDamageOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['loaner', 'damage', 'order'],
+    mutationFn: ({ id, data }: { id: string; data: components['schemas']['LoanerDamageOrderDto'] }) =>
+      fetchJsonWithAuth(`${LOANER_VEHICLES_API}/${id}/damage-order`, 'Failed to link damage order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+    },
+  })
+}
+
+/** AUT-3996: marks damages repaired; `release` also frees a car that stands in the workshop. */
+export function useRepairLoanerDamages() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['loaner', 'damage', 'repair'],
+    mutationFn: ({ id, data }: { id: string; data: components['schemas']['LoanerDamageRepairDto'] }) =>
+      fetchJsonWithAuth(`${LOANER_VEHICLES_API}/${id}/damage-repairs`, 'Failed to mark loaner damages repaired', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
+      queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+    },
+  })
 }
 
 /** Known damages of a loaner vehicle, shown at hand-over and return. */

@@ -380,6 +380,18 @@ function withoutPurchasePrice<L extends object>(line: L): L {
   };
 }
 
+/** AUT-3996: the loaner-fleet id of the order's car moves from the vehicle relation to the order. */
+function vehicleFields(vehicle: WorkshopOrderWithRelations['vehicle']) {
+  if (!vehicle) return { vehicle };
+  const { loaner_fleet_entry, ...rest } = vehicle as typeof vehicle & {
+    loaner_fleet_entry?: { id: string } | null;
+  };
+  return {
+    ...(loaner_fleet_entry ? { loanerVehicleId: loaner_fleet_entry.id } : {}),
+    vehicle: omitCustomFields(stripVehicleIdentityResolutionState(rest)),
+  };
+}
+
 export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
   const {
     loaner_bookings,
@@ -388,8 +400,10 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
     // The raw snapshot repeats storage internals and old contact data; only the offer leaves the server.
     intake_snapshot,
     cancel_snapshot,
+    mileage_before_intake,
     ...rest
   } = order;
+  void mileage_before_intake;
   return {
     // Storage internals of the payer approval PDF stay on the server; the name is enough to offer it.
     ...omitColumn(
@@ -417,9 +431,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
     customer: order.customer
       ? omitCustomFields(order.customer)
       : order.customer,
-    vehicle: order.vehicle
-      ? omitCustomFields(stripVehicleIdentityResolutionState(order.vehicle))
-      : order.vehicle,
+    ...vehicleFields(order.vehicle),
     tasks:
       order.tasks?.map((task) => ({
         ...task,

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { toLocalDateTimeInput } from './loaner-datetime'
 import { LoanerHandOverDialog } from './LoanerHandOverDialog'
 import { loanerDay } from './loaner-due-dates'
 
@@ -26,7 +27,7 @@ const protocol = vi.hoisted(() => ({ data: undefined as { terms: { deductibleCen
 vi.mock('@/api/loaner-protocol', () => ({ useLoanerProtocol: () => protocol }))
 vi.mock('./LoanerSignDialog', () => ({ LoanerSignDialog: ({ phase }: { phase: string }) => <div data-testid='sign-dialog'>{phase}</div> }))
 
-const booking = { id: 'b1', loanerVehicleId: 'lv1', plannedFrom: new Date().toISOString() }
+const booking = { id: 'b1', loanerVehicleId: 'lv1', plannedFrom: new Date().toISOString(), plannedTo: new Date(Date.now() + 86_400_000).toISOString() }
 
 function renderDialog(onClose = vi.fn()) {
   handOver.mockClear()
@@ -150,6 +151,58 @@ describe('LoanerHandOverDialog begun damage (AUT-3980)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('LoanerHandOverDialog after the planned end (AUT-4002)', () => {
+  const DAY = 24 * 60 * 60 * 1000
+  const fromNow = (days: number) => new Date(Date.now() + days * DAY).toISOString()
+
+  function renderLate(days: number) {
+    handOver.mockClear()
+    const late = { id: 'b1', loanerVehicleId: 'lv1', plannedFrom: fromNow(-days - 1), plannedTo: fromNow(-1) }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <LoanerHandOverDialog booking={late} onClose={vi.fn()} />
+      </QueryClientProvider>,
+    )
+    fillProtocol()
+  }
+
+  const newEnd = () => screen.getByLabelText('Neues Rückgabedatum *') as HTMLInputElement
+
+  it('proposes a new end in the future and sends it', async () => {
+    renderLate(2)
+    expect(new Date(newEnd().value).getTime()).toBeGreaterThan(Date.now() + DAY)
+    const proposed = new Date(newEnd().value).toISOString()
+    save()
+    await vi.waitFor(() => expect(handOver).toHaveBeenCalledTimes(1))
+    expect(handOver.mock.calls[0][0].data.plannedTo).toBe(proposed)
+  })
+
+  it('does not save without a new end in the future', () => {
+    renderLate(2)
+    fireEvent.change(newEnd(), { target: { value: '' } })
+    save()
+    expect(screen.getByText('Das Ende liegt in der Vergangenheit.')).toBeInTheDocument()
+    expect(handOver).not.toHaveBeenCalled()
+  })
+
+  it('needs the confirmation when the new end makes the loan longer than 14 days', async () => {
+    renderLate(2)
+    fireEvent.change(newEnd(), { target: { value: toLocalDateTimeInput(fromNow(30)) } })
+    save()
+    expect(handOver).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Lange Leihdauer bestätigen')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Länger als 14 Tage bestätigen' }))
+    save()
+    await vi.waitFor(() => expect(handOver).toHaveBeenCalledTimes(1))
+    expect(handOver.mock.calls[0][0].data.confirmLongPeriod).toBe(true)
+  })
+
+  it('asks for no new end before the planned one', () => {
+    renderDialog()
+    expect(screen.queryByTestId('handover-new-end')).toBeNull()
   })
 })
 

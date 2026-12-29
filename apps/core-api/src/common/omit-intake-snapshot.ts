@@ -8,9 +8,15 @@ export function omitIntakeSnapshot<T>(order: T): T {
   const {
     intake_snapshot: _intake,
     cancel_snapshot: _cancel,
+    mileage_before_intake: _mileage,
     ...rest
-  } = order as T & { intake_snapshot?: unknown; cancel_snapshot?: unknown };
+  } = order as T & {
+    intake_snapshot?: unknown;
+    cancel_snapshot?: unknown;
+    mileage_before_intake?: unknown;
+  };
   void _intake;
   void _cancel;
+  void _mileage;
   return rest as T;
 }

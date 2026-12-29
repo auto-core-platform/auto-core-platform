@@ -57,6 +57,7 @@ import {
   PayerProposalQueryDto,
   PayerProposalResponseDto,
 } from './dto/workshop-payer-proposal.dto.js';
+import { WorkshopOrderPartyChangeStatusDto } from './dto/workshop-order-party-change.dto.js';
 import { WorkshopOrderIntakeChangesResponseDto } from './dto/workshop-order-intake-changes.dto.js';
 import { WorkshopOrderVatRatesResponseDto } from './dto/workshop-order-vat-rates.dto.js';
 import * as invoice from './workshop-invoice.service.js';
@@ -148,6 +149,7 @@ export class WorkshopOrdersController {
       pickupFrom: query.pickupFrom,
       pickupBefore: query.pickupBefore,
       estimateStates: query.estimateStates,
+      mechanicIds: query.mechanicIds,
       waitingTasks: query.waitingTasks,
       includeDue: query.includeDue,
       readyForPickup: query.readyForPickup,
@@ -252,6 +254,17 @@ export class WorkshopOrdersController {
   @ApiOkResponse({ type: WorkshopIntakeUndoStatusDto })
   intakeUndoStatus(@Param('id') id: string) {
     return this.intakeService.getIntakeUndoStatus(id);
+  }
+
+  @Get('orders/:id/party-change')
+  @ApiOperation({
+    operationId: 'WorkshopController_partyChangeStatus',
+    summary:
+      'Whether customer and vehicle of the order can still be changed (AUT-4030)',
+  })
+  @ApiOkResponse({ type: WorkshopOrderPartyChangeStatusDto })
+  partyChangeStatus(@Param('id') id: string) {
+    return this.intakeService.partyChangeStatus(id);
   }
 
   @Post('orders/:id/intake-undo')

@@ -16,7 +16,7 @@ vi.mock('@/api/workshop', () => ({
   downloadWorkshopPdf: vi.fn(),
 }))
 vi.mock('@/features/workshop/finish-order-gate', () => ({ confirmFinishForTaskStatus: vi.fn().mockResolvedValue({}) }))
-vi.mock('@/api/loaner-vehicles', () => ({ useCancelLoanerBooking: () => ({ mutateAsync: vi.fn() }), useNoShowLoanerBooking: () => ({ mutateAsync: vi.fn() }) }))
+vi.mock('@/api/loaner-vehicles', () => ({ useCancelLoanerBooking: () => ({ mutateAsync: vi.fn() }), useNoShowLoanerBooking: () => ({ mutateAsync: vi.fn() }), useRepairLoanerDamages: () => ({ mutateAsync: vi.fn() }) }))
 
 const refusal = {
   response: {

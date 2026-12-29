@@ -289,5 +289,32 @@
     "de": "Dieser Ersatzwagen ist überfällig und noch nicht zurückgegeben. Er kann erst nach der Rückgabe reserviert werden.",
     "public": true,
     "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_VEHICLE_OPEN_ORDER": {
+    "en": "The vehicle is occupied by the open workshop order {{orderNumber}}.",
+    "de": "Der Wagen ist durch den offenen Auftrag {{orderNumber}} belegt.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-3996: an open workshop order on the loaner vehicle blocks booking and hand-over."
+  },
+  "LOANER_HANDOVER_END_REQUIRED": {
+    "en": "The reservation ended on {{plannedTo}}. Please enter a new return date.",
+    "de": "Die Reservierung endete am {{plannedTo}}. Bitte ein neues Rückgabedatum eingeben.",
+    "public": true,
+    "params": [
+      "plannedTo"
+    ],
+    "note": "Loaner booking period gates (AUT-4002). The loaner dialogs show the message."
+  },
+  "LOANER_LONG_PERIOD_CONFIRM_REQUIRED": {
+    "en": "The loan is longer than {{maxDays}} days. Please confirm.",
+    "de": "Die Leihe dauert länger als {{maxDays}} Tage. Bitte bestätigen.",
+    "public": true,
+    "params": [
+      "maxDays"
+    ],
+    "note": "Loaner booking period gates (AUT-4002). The loaner dialogs show the message."
   }
 }
