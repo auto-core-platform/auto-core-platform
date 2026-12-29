@@ -2,6 +2,9 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
 import { MAX_WORKSHOP_ORDER_SEARCH_LENGTH } from '../workshop-order-list-search.helpers.js';
 
+/** Longest accepted instant, e.g. "2026-01-12T00:00:00.000+01:00". */
+const MAX_INSTANT_LENGTH = 40;
+
 export class PlannerSearchQueryDto {
   @ApiProperty({ minLength: 2, maxLength: MAX_WORKSHOP_ORDER_SEARCH_LENGTH })
   @IsString()
@@ -9,14 +12,22 @@ export class PlannerSearchQueryDto {
   @MaxLength(MAX_WORKSHOP_ORDER_SEARCH_LENGTH)
   q!: string;
 
-  @ApiProperty({ description: 'Start of the range the planner shows.' })
+  @ApiProperty({
+    description: 'Start of the range the planner shows.',
+    maxLength: MAX_INSTANT_LENGTH,
+  })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(MAX_INSTANT_LENGTH)
   from!: string;
 
-  @ApiProperty({ description: 'End of the range the planner shows.' })
+  @ApiProperty({
+    description: 'End of the range the planner shows.',
+    maxLength: MAX_INSTANT_LENGTH,
+  })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(MAX_INSTANT_LENGTH)
   to!: string;
 }
 

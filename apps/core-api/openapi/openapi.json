@@ -18994,6 +18994,7 @@
             "in": "query",
             "description": "Start of the range the planner shows.",
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           },
@@ -19013,6 +19014,7 @@
             "in": "query",
             "description": "End of the range the planner shows.",
             "schema": {
+              "maxLength": 40,
               "type": "string"
             }
           }
