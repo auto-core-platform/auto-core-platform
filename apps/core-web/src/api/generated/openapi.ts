@@ -6662,7 +6662,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Open mechanic part requests without a catalog article */
+        /** Open parts without a catalog article (mechanic and advisor) */
         get: operations["WorkshopController_listPartRequests"];
         put?: never;
         post?: never;
@@ -6683,6 +6683,23 @@ export interface paths {
         put?: never;
         /** Link a part request to a catalog article so it can be picked */
         post: operations["WorkshopController_assignPartRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/part-requests/{lineItemId}/pick-exclusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exclude a free-text part line from picking, or take it back */
+        post: operations["WorkshopController_setPartPickExclusion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -27833,6 +27850,8 @@ export interface components {
             description: string;
             /** @description The mechanic's own request text kept after linking a catalog article. */
             requestedText?: string | null;
+            /** @description AUT-4089: free-text part taken out of picking (external part or cost line). */
+            pickExcluded?: boolean;
             /** @description Part number this line was ordered as before the supplier replaced it. */
             replacesItemNo?: string | null;
             /** @description List price of the replacement while the customer price stayed as agreed. */
@@ -28630,6 +28649,11 @@ export interface components {
              * @description When the request was cancelled (CANCELLED rows only).
              */
             cancelledAt: string | null;
+            /**
+             * @description Who wrote the part (open rows only).
+             * @enum {string|null}
+             */
+            source: "SERVICE_ADVISOR" | "MECHANIC" | null;
         };
         WorkshopPartRequestListDto: {
             data: components["schemas"]["WorkshopPartRequestDto"][];
@@ -28637,6 +28661,10 @@ export interface components {
         AssignWorkshopPartRequestDto: {
             /** Format: uuid */
             catalogItemId: string;
+        };
+        SetWorkshopPartPickExclusionDto: {
+            /** @description true: external part or cost line, not picked; false: undo */
+            excluded: boolean;
         };
         AddWorkshopCoreLineDto: {
             /** @enum {string} */
@@ -54655,6 +54683,30 @@ export interface operations {
         };
         responses: {
             /** @description The line is now waiting for picking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopController_setPartPickExclusion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetWorkshopPartPickExclusionDto"];
+            };
+        };
+        responses: {
+            /** @description The exclusion is stored. */
             200: {
                 headers: {
                     [name: string]: unknown;

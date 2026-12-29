@@ -20901,7 +20901,7 @@
             }
           }
         },
-        "summary": "Open mechanic part requests without a catalog article",
+        "summary": "Open parts without a catalog article (mechanic and advisor)",
         "tags": [
           "Workshop"
         ]
@@ -20936,6 +20936,40 @@
           }
         },
         "summary": "Link a part request to a catalog article so it can be picked",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/part-requests/{lineItemId}/pick-exclusion": {
+      "post": {
+        "operationId": "WorkshopController_setPartPickExclusion",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkshopPartPickExclusionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The exclusion is stored."
+          }
+        },
+        "summary": "Exclude a free-text part line from picking, or take it back",
         "tags": [
           "Workshop"
         ]
@@ -86737,6 +86771,10 @@
             "nullable": true,
             "description": "The mechanic's own request text kept after linking a catalog article."
           },
+          "pickExcluded": {
+            "type": "boolean",
+            "description": "AUT-4089: free-text part taken out of picking (external part or cost line)."
+          },
           "replacesItemNo": {
             "type": "string",
             "nullable": true,
@@ -89287,6 +89325,15 @@
             "format": "date-time",
             "nullable": true,
             "description": "When the request was cancelled (CANCELLED rows only)."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "SERVICE_ADVISOR",
+              "MECHANIC"
+            ],
+            "nullable": true,
+            "description": "Who wrote the part (open rows only)."
           }
         },
         "required": [
@@ -89301,7 +89348,8 @@
           "mechanicName",
           "requestedAt",
           "status",
-          "cancelledAt"
+          "cancelledAt",
+          "source"
         ]
       },
       "WorkshopPartRequestListDto": {
@@ -89328,6 +89376,18 @@
         },
         "required": [
           "catalogItemId"
+        ]
+      },
+      "SetWorkshopPartPickExclusionDto": {
+        "type": "object",
+        "properties": {
+          "excluded": {
+            "type": "boolean",
+            "description": "true: external part or cost line, not picked; false: undo"
+          }
+        },
+        "required": [
+          "excluded"
         ]
       },
       "AddWorkshopCoreLineDto": {
