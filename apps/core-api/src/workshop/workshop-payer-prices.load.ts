@@ -40,6 +40,8 @@ export type TaskPriceScope = {
 export type PayerTarget = {
   costBearer: CostBearer;
   payerCustomerId: string | null;
+  /** Recall and approved work: the manufacturer pays, whatever warranty runs on the car. */
+  fromSettings?: boolean;
 };
 
 export async function loadPricedTask(
@@ -134,7 +136,7 @@ async function payerRate(
   return book.resolve(
     target.costBearer,
     target.payerCustomerId,
-    task.from_recall,
+    target.fromSettings ?? task.from_recall,
   ).laborHourlyRate;
 }
 
@@ -197,7 +199,30 @@ export async function customerRates(
     null;
 }
 
-/** The customer price a line had before its last payer change away from the customer (the undo snapshot). */
+type FormerPrices = Array<{ id: string; unit_price: string }>;
+
+/** What a payer change or the rate sync noted in the history: the prices lines had before a payer's rate. */
+export type PriceHistory = {
+  undo_snapshot?: {
+    task_id: string;
+    before: { cost_bearer: CostBearer };
+    lines: Array<{ id: string; before: { unit_price: string } }>;
+  };
+  shop_rates?: { task_id: string; lines: FormerPrices };
+};
+
+function customerPricesOf(entry: PriceHistory, taskId: string): FormerPrices {
+  const { undo_snapshot: change, shop_rates: sync } = entry;
+  if (sync) return sync.task_id === taskId ? sync.lines : [];
+  if (change?.task_id !== taskId) return [];
+  if (change.before.cost_bearer !== CostBearer.CUSTOMER) return [];
+  return change.lines.map((line) => ({
+    id: line.id,
+    unit_price: line.before.unit_price,
+  }));
+}
+
+/** The customer price a line had before a payer's rate replaced it. */
 async function lastCustomerPrices(
   tx: Prisma.TransactionClient,
   scope: TaskPriceScope,
@@ -212,24 +237,13 @@ async function lastCustomerPrices(
     orderBy: { occurred_at: 'asc' },
     select: { after: true },
   });
-  const prices = new Map<string, Prisma.Decimal>();
-  for (const row of rows) {
-    const snapshot = (
-      row.after as {
-        undo_snapshot?: {
-          task_id: string;
-          before: { cost_bearer: CostBearer };
-          lines: Array<{ id: string; before: { unit_price: string } }>;
-        };
-      } | null
-    )?.undo_snapshot;
-    if (snapshot?.task_id !== scope.taskId) continue;
-    if (snapshot.before.cost_bearer !== CostBearer.CUSTOMER) continue;
-    for (const line of snapshot.lines) {
-      prices.set(line.id, new Prisma.Decimal(line.before.unit_price));
-    }
-  }
-  return prices;
+  return new Map(
+    rows
+      .flatMap((row) =>
+        customerPricesOf((row.after ?? {}) as PriceHistory, scope.taskId),
+      )
+      .map((line) => [line.id, new Prisma.Decimal(line.unit_price)]),
+  );
 }
 
 async function laborPrices(

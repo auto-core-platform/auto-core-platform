@@ -8,7 +8,11 @@ import {
   WorkshopLineItemType,
 } from '@prisma/client';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
-import { PAID_BY_THIRD_PARTY } from '../invoices/payer/third-party-payer.js';
+import {
+  approvedLineIds,
+  PAID_BY_THIRD_PARTY,
+  paidFromSettings,
+} from '../invoices/payer/third-party-payer.js';
 import { billedLineIds, guardBilledLines } from './workshop-billed-lines.js';
 import {
   assertTaskPayerChange,
@@ -20,6 +24,7 @@ import {
   PAYER_CHANGE_AUDIT_SOURCE as AUDIT_SOURCE,
   type PayerTarget,
   type PricedTask,
+  type PriceHistory,
   type TaskPriceScope,
 } from './workshop-payer-prices.load.js';
 import {
@@ -543,38 +548,167 @@ export async function syncPayerLaborRates(
   });
   if (tasks.length === 0) return;
   const billed = await billedLineIds(tx, order.tenantId, order.orderId);
+  const loaded = [];
   for (const { id } of tasks) {
+    loaded.push({ id, task: await requireTask(tx, { ...order, taskId: id }) });
+  }
+  // The same rule as invoicing: approved and recall work is paid by the manufacturer from the settings.
+  const approved = await approvedLineIds(
+    tx,
+    order.tenantId,
+    order.orderId,
+    loaded.map(({ id, task }) => ({ id, line_items: task.line_items })),
+  );
+  for (const { id, task } of loaded) {
     const scope = { ...order, taskId: id };
-    const task = await requireTask(tx, scope);
+    const open = task.line_items.filter(
+      (line) =>
+        line.type === WorkshopLineItemType.LABOR &&
+        !line.priced_at &&
+        followsItsPayer(line) &&
+        !billed.has(line.id),
+    );
+    const replaced: PlannedLine[] = [];
     for (const costBearer of PAID_BY_THIRD_PARTY) {
-      const lines = task.line_items.filter(
-        (line) =>
-          line.type === WorkshopLineItemType.LABOR &&
-          !line.priced_at &&
-          paidInFullBy(task, line) === costBearer &&
-          followsItsPayer(line) &&
-          !billed.has(line.id),
-      );
-      if (lines.length === 0) continue;
-      const prices = await loadNewPrices(
-        tx,
-        scope,
-        task,
-        { costBearer, payerCustomerId: task.payer_customer_id },
-        lines,
-      );
-      // Imported lines are marked manual without ever being priced: invoicing bills them at this rate too.
-      await writeLines(
-        tx,
-        order.tenantId,
-        columnsForChoice(planLines(lines, prices), {
-          choice: 'NEW',
-          recalculateManual: true,
-          paidByThirdParty: true,
-        }),
-      );
+      for (const fromSettings of [false, true]) {
+        const lines = open.filter(
+          (line) =>
+            paidInFullBy(task, line) === costBearer &&
+            paidFromSettings(task, line, approved) === fromSettings,
+        );
+        if (lines.length === 0) continue;
+        const target = {
+          costBearer,
+          payerCustomerId: task.payer_customer_id,
+          fromSettings,
+        };
+        const planned = planLines(
+          lines,
+          await loadNewPrices(tx, scope, task, target, lines),
+        );
+        // Imported lines are marked manual without ever being priced: invoicing bills them at this rate too.
+        await writeLines(
+          tx,
+          order.tenantId,
+          columnsForChoice(planned, {
+            choice: 'NEW',
+            recalculateManual: true,
+            paidByThirdParty: true,
+          }),
+        );
+        replaced.push(...planned);
+      }
+    }
+    await noteShopRates(tx, scope, replaced);
+  }
+}
+
+/**
+ * Keeps the shop rate a payer's rate replaced, for the way back to the customer without a labor price group
+ * (and says so in the order history). A rate that already was a payer's is not a shop rate.
+ */
+async function noteShopRates(
+  tx: Prisma.TransactionClient,
+  scope: TaskPriceScope,
+  replaced: PlannedLine[],
+): Promise<void> {
+  const shop = replaced.filter(
+    ({ line, next }) =>
+      line.price_source !== PriceSource.GROUP_RULE &&
+      !line.unit_price.equals(next.unit_price),
+  );
+  if (shop.length === 0) return;
+  const history: PriceHistory = {
+    shop_rates: {
+      task_id: scope.taskId,
+      lines: shop.map(({ line }) => ({
+        id: line.id,
+        unit_price: amount(line.unit_price),
+      })),
+    },
+  };
+  const list = (price: (entry: PlannedLine) => Prisma.Decimal) =>
+    shop
+      .map(
+        (entry) =>
+          `${entry.line.item_no || entry.line.description}: ${amount(price(entry))}`,
+      )
+      .join('; ');
+  await tx.auditLog.create({
+    data: {
+      tenant_id: scope.tenantId,
+      entity_type: 'WorkshopOrder',
+      entity_id: scope.orderId,
+      action: AuditLogAction.UPDATE,
+      ...requestActor(),
+      source: AUDIT_SOURCE,
+      before: { line_prices: list((entry) => entry.line.unit_price) },
+      after: {
+        ...history,
+        line_prices: list((entry) => entry.next.unit_price),
+      },
+      changed_fields: ['line_prices'],
+    },
+  });
+}
+
+/** Whose price each line of a task holds: its payer in full, else the shop price. Read before bearers change. */
+export async function pricingBearers(
+  tx: Prisma.TransactionClient,
+  scope: TaskPriceScope,
+): Promise<Map<string, CostBearer>> {
+  const task = await requireTask(tx, scope);
+  return new Map(
+    task.line_items.map((line) => [
+      line.id,
+      paidInFullBy(task, line) ?? CostBearer.CUSTOMER,
+    ]),
+  );
+}
+
+/**
+ * Server-priced parts whose payer changed get the price of the new one; hand-entered, fixed and package lines
+ * stay.
+ */
+async function repricedParts(
+  tx: Prisma.TransactionClient,
+  scope: TaskPriceScope,
+  task: PricedTask,
+  lines: PricedTask['line_items'],
+  former: Map<string, CostBearer>,
+): Promise<Map<string, Partial<LinePriceState>>> {
+  const moved = lines.filter(
+    (line) =>
+      line.type === WorkshopLineItemType.PART &&
+      !!line.price_source &&
+      line.price_source !== PriceSource.MANUAL &&
+      former.get(line.id) !== CostBearer.CUSTOMER &&
+      former.get(line.id) !== (paidInFullBy(task, line) ?? CostBearer.CUSTOMER),
+  );
+  const writes = new Map<string, Partial<LinePriceState>>();
+  for (const costBearer of Object.values(CostBearer)) {
+    const group = moved.filter(
+      (line) =>
+        (paidInFullBy(task, line) ?? CostBearer.CUSTOMER) === costBearer,
+    );
+    if (group.length === 0) continue;
+    const target = {
+      costBearer,
+      payerCustomerId:
+        costBearer === CostBearer.CUSTOMER ? null : task.payer_customer_id,
+    };
+    const planned = planLines(
+      group,
+      await loadNewPrices(tx, scope, task, target, group),
+    );
+    for (const [id, columns] of columnsForChoice(planned, {
+      choice: 'NEW',
+      paidByThirdParty: false,
+    })) {
+      writes.set(id, columns);
     }
   }
+  return writes;
 }
 
 /**
@@ -586,13 +720,14 @@ export async function repriceApprovedLines(
   tx: Prisma.TransactionClient,
   scope: TaskPriceScope,
   lineIds: string[],
+  former: Map<string, CostBearer>,
 ): Promise<void> {
   const task = await requireTask(tx, scope);
-  const lines = task.line_items.filter(
-    (line) =>
-      lineIds.includes(line.id) &&
-      line.type === WorkshopLineItemType.LABOR &&
-      followsItsPayer(line),
+  const changed = task.line_items.filter(
+    (line) => lineIds.includes(line.id) && followsItsPayer(line),
+  );
+  const lines = changed.filter(
+    (line) => line.type === WorkshopLineItemType.LABOR,
   );
   const toShopPrice = lines.filter(
     (line) =>
@@ -617,6 +752,15 @@ export async function repriceApprovedLines(
     if (shared || otherPayer) {
       writes.set(line.id, { ...writes.get(line.id), priced_at: null });
     }
+  }
+  for (const [id, columns] of await repricedParts(
+    tx,
+    scope,
+    task,
+    changed,
+    former,
+  )) {
+    writes.set(id, columns);
   }
   await writeLines(tx, scope.tenantId, writes);
 }

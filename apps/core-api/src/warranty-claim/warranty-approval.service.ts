@@ -21,6 +21,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { toViennaDayString } from '../vehicle/pickerl/pickerl-date.util.js';
 import {
+  pricingBearers,
   repriceApprovedLines,
   syncPayerLaborRates,
 } from '../workshop/workshop-payer-prices.js';
@@ -305,6 +306,7 @@ export class WarrantyApprovalService {
     });
     // A line on an issued invoice keeps its payer (AUT-4050).
     await guardBilledLines(tx, scope.tenantId, taskId, async () => {
+      const former = await pricingBearers(tx, { ...scope, taskId });
       for (const target of targets) {
         await tx.workshopTaskLineItem.updateMany({
           where: {
@@ -322,6 +324,7 @@ export class WarrantyApprovalService {
         tx,
         { ...scope, taskId },
         targets.map((target) => target.lineItemId),
+        former,
       );
     });
   }

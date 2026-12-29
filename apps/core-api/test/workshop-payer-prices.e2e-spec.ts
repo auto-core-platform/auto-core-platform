@@ -414,20 +414,32 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
     expect(await prices(taskId)).toEqual({ LABOR: '100.00' });
   });
 
-  /** A warranty task whose labor is asked of the manufacturer and answered. */
-  async function answered(type: string, answer: Record<string, unknown>) {
-    const orderId = await newOrder();
-    const taskId = await newTask(orderId, [labor()], 'WARRANTY');
+  /** A task whose lines are asked of the manufacturer, answered and applied. */
+  async function answered(input: {
+    type: string;
+    answer: Record<string, unknown>;
+    items?: Array<Record<string, unknown>>;
+    bearer?: string;
+    customerId?: string;
+    prepare?: (orderId: string) => Promise<unknown>;
+  }) {
+    const orderId = await newOrder(input.customerId);
+    await input.prepare?.(orderId);
+    const taskId = await newTask(
+      orderId,
+      input.items ?? [part(), labor()],
+      input.bearer,
+    );
     const base = `/api/workshop/orders/${orderId}/warranty-approvals`;
     const asked = await asAdmin(api().post(base))
       .send({
-        type,
+        type: input.type,
         reason: 'Noise',
         lineItemIds: (await lines(taskId)).map((line) => line.id),
       })
       .expect(201);
     await asAdmin(api().put(`${base}/${asked.body.id}/answer`))
-      .send(answer)
+      .send(input.answer)
       .expect(200);
     await asAdmin(api().post(`${base}/${asked.body.id}/apply`))
       .send({ restPayer: 'CUSTOMER' })
@@ -435,29 +447,94 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
     return { orderId, taskId };
   }
 
-  it('bills a refused request at the customer rate again', async () => {
-    const { orderId, taskId } = await answered('GEWAEHRLEISTUNG', {
-      status: 'REFUSED',
+  const approval = (status: string, sharePct: number) => ({
+    status,
+    approvalNumber: '4749',
+    validUntil: new Date(Date.now() + 30 * 86_400_000)
+      .toISOString()
+      .slice(0, 10),
+    laborSharePct: sharePct,
+    partsSharePct: sharePct,
+  });
+
+  it('bills a refused request at the customer prices again', async () => {
+    const { orderId, taskId } = await answered({
+      type: 'GEWAEHRLEISTUNG',
+      answer: { status: 'REFUSED' },
+      bearer: 'WARRANTY',
+    });
+
+    expect(await prices(taskId)).toEqual({ PART: '100.00', LABOR: '100.00' });
+    expect(await invoicePrices(orderId, taskId)).toEqual(['100.00', '100.00']);
+  });
+
+  it('splits a goodwill share at the shop prices and the goodwill rate', async () => {
+    const { orderId, taskId } = await answered({
+      type: 'KULANZ',
+      answer: approval('APPROVED_IN_PART', 50),
+      bearer: 'WARRANTY',
+    });
+
+    expect(await prices(taskId)).toEqual({ PART: '100.00', LABOR: '100.00' });
+    // Half each: part 50 and 50; 2 h labor at 100 for the customer and at 60 for goodwill.
+    expect(await invoicePrices(orderId, taskId)).toEqual([
+      '30.00',
+      '50.00',
+      '50.00',
+      '50.00',
+    ]);
+  });
+
+  it('bills a refused typed rate again without a labor price group', async () => {
+    const customerId = (await seedInvoiceReadyCustomer(basePrisma, tenantId))
+      .id;
+    const { orderId, taskId } = await answered({
+      type: 'GEWAEHRLEISTUNG',
+      answer: { status: 'REFUSED' },
+      items: [labor()],
+      bearer: 'WARRANTY',
+      customerId,
     });
 
     expect(await prices(taskId)).toEqual({ LABOR: '100.00' });
     expect(await invoicePrices(orderId, taskId)).toEqual(['100.00']);
   });
 
-  it('splits a goodwill share at the shop and the goodwill rate', async () => {
-    const { orderId, taskId } = await answered('KULANZ', {
-      status: 'APPROVED_IN_PART',
-      approvalNumber: '4749',
-      validUntil: new Date(Date.now() + 30 * 86_400_000)
-        .toISOString()
-        .slice(0, 10),
-      laborSharePct: 50,
-      partsSharePct: 50,
+  it('prices approved work at the manufacturer rate despite a running insurer warranty', async () => {
+    const insurer = (await seedInvoiceReadyCustomer(basePrisma, tenantId)).id;
+    const group = await prisma.laborPriceGroup.create({
+      data: {
+        tenant_id: tenantId,
+        code: 'INSURER',
+        name: 'Insurer',
+        hourly_rate: 150,
+      },
+    });
+    await prisma.customer.update({
+      where: { id: insurer },
+      data: { labor_price_group_id: group.id },
+    });
+    const { orderId, taskId } = await answered({
+      type: 'GEWAEHRLEISTUNG',
+      answer: approval('APPROVED', 100),
+      items: [labor()],
+      prepare: async (orderId) => {
+        const order = await prisma.workshopOrder.findFirstOrThrow({
+          where: { id: orderId },
+        });
+        await prisma.vehicleParty.create({
+          data: {
+            tenant_id: tenantId,
+            vehicle_id: order.vehicle_id,
+            customer_id: insurer,
+            role: 'WARRANTY_PROVIDER',
+          },
+        });
+      },
     });
 
-    expect(await prices(taskId)).toEqual({ LABOR: '100.00' });
-    // Half of 2 h each: the customer at 100, the goodwill payer at 60.
-    expect(await invoicePrices(orderId, taskId)).toEqual(['30.00', '50.00']);
+    expect(await prices(taskId)).toEqual({ LABOR: '70.00' });
+    expect(await invoicePrices(orderId, taskId)).toEqual(['70.00']);
   });
 
   it('refuses to undo a payer change once the new payer is invoiced', async () => {
