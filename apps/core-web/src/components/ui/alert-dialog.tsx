@@ -3,7 +3,7 @@
 import * as React from "react"
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 
-import { cn } from "@/lib/utils"
+import { CardPlaceContext, cn } from "@/lib/utils"
 import { motionDurationClass } from "@/lib/motion-tokens"
 import { buttonVariants } from "@/components/ui/button"
 import { focusDialogTarget } from "@/components/ui/dialog-focus"
@@ -45,6 +45,7 @@ const AlertDialogContent = React.forwardRef<
 >(({ className, onCloseAutoFocus, ...props }, ref) => {
   const handleCloseAutoFocus = useFocusReturnHandler(onCloseAutoFocus)
   return (
+    <CardPlaceContext value="page">
     <AlertDialogPortal>
       <AlertDialogOverlay />
       <AlertDialogPrimitive.Content
@@ -58,6 +59,7 @@ const AlertDialogContent = React.forwardRef<
         {...props}
       />
     </AlertDialogPortal>
+    </CardPlaceContext>
   )
 })
 AlertDialogContent.displayName = AlertDialogPrimitive.Content.displayName

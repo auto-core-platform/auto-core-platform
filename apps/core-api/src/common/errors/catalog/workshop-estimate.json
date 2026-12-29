@@ -161,6 +161,11 @@
     "de": "Der Auftrag ist abgeschlossen. Die Entscheidung kann nicht mehr geändert werden.",
     "public": true
   },
+  "ESTIMATE_DECISION_PARTIAL": {
+    "en": "Declined work was already removed from the order. Send a new version instead.",
+    "de": "Abgelehnte Arbeiten wurden schon aus dem Auftrag entfernt. Senden Sie stattdessen eine neue Version.",
+    "public": true
+  },
   "ESTIMATE_DECISION_TIME_INVALID": {
     "en": "Decision time must be after send and not in the future.",
     "de": "Der Zeitpunkt der Entscheidung muss nach dem Versand liegen und darf nicht in der Zukunft liegen.",
@@ -268,6 +273,18 @@
     "public": true,
     "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
   },
+  "ESTIMATE_SELECTION_EMPTY": {
+    "en": "Nothing is selected. Decline the whole estimate instead.",
+    "de": "Nichts ausgewählt. Bitte den ganzen Kostenvoranschlag ablehnen.",
+    "public": true,
+    "note": "AUT-3886: partial approval of an estimate."
+  },
+  "ESTIMATE_SELECTION_INVALID": {
+    "en": "The selection does not match the estimate. Reload the page.",
+    "de": "Die Auswahl passt nicht zum Kostenvoranschlag. Bitte neu laden.",
+    "public": true,
+    "note": "AUT-3886: partial approval of an estimate."
+  },
   "ESTIMATE_SEND_CHANNEL_CONFLICT": {
     "en": "A signature send cannot also email the approval link. Choose one.",
     "de": "Ein Kostenvoranschlag wird entweder per E-Mail-Link oder per Unterschrift (autosign) versendet, nicht beides.",
@@ -284,6 +301,18 @@
     "de": "Der Versand an Kunden ist derzeit deaktiviert.",
     "public": true,
     "note": "Advisor estimate send gates (ADR-0025 §6 and §8). The send dialog maps these codes."
+  },
+  "ESTIMATE_TASK_ALREADY_STARTED": {
+    "en": "Work on a declined item has already started. Please call the workshop.",
+    "de": "An einer abgewählten Arbeit wird schon gearbeitet. Bitte rufen Sie in der Werkstatt an.",
+    "public": true,
+    "note": "AUT-3886: partial approval of an estimate."
+  },
+  "ESTIMATE_TASK_MANDATORY": {
+    "en": "Mandatory work cannot be declined on its own.",
+    "de": "Pflichtarbeiten können nicht einzeln abgewählt werden.",
+    "public": true,
+    "note": "AUT-3886: partial approval of an estimate."
   },
   "ESTIMATE_TOTAL_CHANGED": {
     "en": "The total changed. Check the amount and send again.",

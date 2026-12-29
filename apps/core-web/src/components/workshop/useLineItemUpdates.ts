@@ -1,4 +1,5 @@
 import type { LineVat } from './LineVatField'
+import type { LineBearerPatch } from './line-cost-split'
 import type { LineDiscountPatch } from './line-discount'
 import { patchLineItem } from './task-line-item-edits'
 import type { TaskLineItem } from './TaskLineItemEditor'
@@ -45,6 +46,11 @@ export function useLineItemUpdates({
     onLineItemsChange(patchLineItem(lineItems, lineItemId, vat))
   }
 
+  function updateLineItemBearer(lineItemId: string, patch: LineBearerPatch) {
+    if (readOnly) return
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, patch))
+  }
+
   function updateLaborActualHours(lineItemId: string, nextActualHours: number | null) {
     if (readOnly) return
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
@@ -60,5 +66,5 @@ export function useLineItemUpdates({
     onLineItemsChange(lineItems.filter((lineItem) => lineItem.id !== lineItemId && lineItem.linkedLineId !== lineItemId))
   }
 
-  return { updateLineItemQuantity, updateLineItemUnitPrice, updateLineItemDiscount, updateLineItemVat, updateLaborActualHours, removeLineItem }
+  return { updateLineItemQuantity, updateLineItemUnitPrice, updateLineItemDiscount, updateLineItemVat, updateLineItemBearer, updateLaborActualHours, removeLineItem }
 }

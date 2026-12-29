@@ -66,3 +66,17 @@ describe('workshopOrderReason', () => {
     expect(workshopOrderReason({ status: 'IN_PROGRESS', step: { kind: 'CAR_WITH_CUSTOMER', call: true }, main: null })).toBe('step')
   })
 })
+
+describe('workshopOrderMainAction after declined work (AUT-3886)', () => {
+  const step: NextStep = { kind: 'FINISH_PENDING', taskId: 'worked' }
+
+  it('offers the finish although no task is open, and says why', () => {
+    const main = workshopOrderMainAction({ status: 'IN_PROGRESS', step, invoiceOpenable: false, openTaskCount: 0, rights: ALL })
+    expect(main).toBe('finish')
+    expect(workshopOrderReason({ status: 'IN_PROGRESS', step, main })).toBe('step')
+  })
+
+  it('does not offer it without the right to set tasks done', () => {
+    expect(workshopOrderMainAction({ status: 'IN_PROGRESS', step, invoiceOpenable: false, openTaskCount: 0, rights: ACCOUNTING })).toBe('checkout')
+  })
+})

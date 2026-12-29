@@ -14,6 +14,10 @@ import type {
   WorkshopEstimateTyreReportSnapshot,
 } from '../workshop-estimate-snapshot.js';
 import {
+  approvedSnapshot,
+  estimateTaskChoices,
+} from '../workshop-estimate-selection.js';
+import {
   netUnitPrice,
   hidesLineDiscount,
 } from '../workshop-estimate-lines.helpers.js';
@@ -95,7 +99,11 @@ export type PublicEstimateView = {
     order_number: string;
     odometer: number | null;
   };
+  /** AUT-3886: the tasks of the estimate; optional ones can be declined one by one. */
+  tasks: Array<{ key: string; title: string; mandatory: boolean }>;
   lines: Array<{
+    /** AUT-3886: the task the line belongs to; absent on the surcharge line. */
+    task_key?: string;
     type: string;
     item_no: string;
     description: string;
@@ -168,6 +176,16 @@ function publicLinePrice(
   };
 }
 
+function taskKeyOf(
+  snapshot: WorkshopEstimateSnapshot,
+  taskId: string | undefined,
+) {
+  const choice = estimateTaskChoices(snapshot).find(
+    (task) => task.task_id === taskId,
+  );
+  return choice ? { task_key: choice.key } : {};
+}
+
 export function projectPublicEstimate(
   snapshot: WorkshopEstimateSnapshot,
 ): PublicEstimateView {
@@ -226,7 +244,13 @@ export function projectPublicEstimate(
       order_number: order.order_number,
       odometer: order.odometer,
     },
+    tasks: estimateTaskChoices(snapshot).map(({ key, title, mandatory }) => ({
+      key,
+      title,
+      mandatory,
+    })),
     lines: lines.map((line) => ({
+      ...taskKeyOf(snapshot, line.task_id),
       type: line.type,
       item_no: line.item_no,
       description: line.description,
@@ -246,5 +270,29 @@ export function projectPublicEstimate(
     legal,
     legal_en: snapshot.legal_en ?? null,
     tyre_report: projectTyreReport(tyre_report),
+  };
+}
+
+/**
+ * AUT-3886: the estimate as the customer sees it with tasks declined. The task lines stay, so the page can show
+ * what was left out; the surcharge line and the totals are those of the remaining tasks.
+ */
+export function projectPublicSelection(
+  snapshot: WorkshopEstimateSnapshot,
+  declinedTaskIds: readonly string[],
+): Pick<PublicEstimateView, 'lines' | 'totals'> {
+  const sent = projectPublicEstimate(snapshot);
+  if (declinedTaskIds.length === 0) {
+    return { lines: sent.lines, totals: sent.totals };
+  }
+  const selected = projectPublicEstimate(
+    approvedSnapshot(snapshot, declinedTaskIds),
+  );
+  return {
+    lines: [
+      ...sent.lines.filter((line) => line.task_key),
+      ...selected.lines.filter((line) => !line.task_key),
+    ],
+    totals: selected.totals,
   };
 }

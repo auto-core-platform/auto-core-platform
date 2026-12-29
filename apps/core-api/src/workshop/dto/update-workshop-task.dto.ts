@@ -39,6 +39,14 @@ export class UpdateWorkshopTaskDto {
   expectedMechanicNotes?: string | null;
 
   @ApiPropertyOptional({
+    description:
+      'AUT-3886: true makes the task mandatory on estimates sent from now on: the customer cannot decline it on its own.',
+  })
+  @IsBoolean()
+  @IsOptional()
+  isMandatory?: boolean;
+
+  @ApiPropertyOptional({
     format: 'uuid',
     nullable: true,
     type: String,

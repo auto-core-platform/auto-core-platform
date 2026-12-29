@@ -8,6 +8,7 @@ export const WORKSHOP_MUTATION_SOURCE_FILES = [
   'apps/core-web/src/api/workshop/fee-costs.ts',
   'apps/core-web/src/api/workshop/keys.ts',
   'apps/core-web/src/api/workshop/normalize-order.ts',
+  'apps/core-web/src/api/workshop/order-files.ts',
   'apps/core-web/src/api/workshop/order-mutations.ts',
   'apps/core-web/src/api/workshop/orders.ts',
   'apps/core-web/src/api/workshop/payer-approval.ts',

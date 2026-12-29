@@ -1,7 +1,7 @@
 import * as React from "react"
 import * as PopoverPrimitive from "@radix-ui/react-popover"
 
-import { cn } from "@/lib/utils"
+import { CardPlaceContext, cn } from "@/lib/utils"
 import { motionDurationClass } from "@/lib/motion-tokens"
 
 const Popover = PopoverPrimitive.Root
@@ -12,6 +12,7 @@ const PopoverContent = React.forwardRef<
     React.ElementRef<typeof PopoverPrimitive.Content>,
     React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
 >(({ className, align = "center", sideOffset = 4, ...props }, ref) => (
+    <CardPlaceContext value="page">
     <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content
             ref={ref}
@@ -24,6 +25,7 @@ const PopoverContent = React.forwardRef<
             {...props}
         />
     </PopoverPrimitive.Portal>
+    </CardPlaceContext>
 ))
 PopoverContent.displayName = PopoverPrimitive.Content.displayName
 

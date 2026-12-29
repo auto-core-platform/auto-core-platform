@@ -404,6 +404,7 @@ model Tenant {
   supplier_return_rules       SupplierReturnRule[]
   supplier_return_sequences   SupplierReturnSequence[]
   testDrives VehicleTestDrive[]
+  vehicleDocuments                 VehicleDocument[]
 
   @@map("tenants")
 }
@@ -590,6 +591,8 @@ model User {
   vehicle_deposits_resolved VehicleDeposit[] @relation("VehicleDepositResolvedBy")
 
   purchase_replacements_created PurchaseOrderReplacement[] @relation("PurchaseReplacementCreatedBy")
+  uploadedVehicleDocuments          VehicleDocument[]            @relation("VehicleDocumentUploadedBy")
+  deletedVehicleDocuments           VehicleDocument[]            @relation("VehicleDocumentDeletedBy")
 
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
@@ -4614,6 +4617,7 @@ model Vehicle {
   mileage_entries                 VehicleMileageEntry[]
   arrivalChecks                   VehicleArrivalCheck[]
   testDrives VehicleTestDrive[]
+  documents                       VehicleDocument[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -8059,6 +8063,7 @@ model WorkshopOrder {
   down_payments InvoiceDownPayment[]
   arrival_checks                  VehicleArrivalCheck[]
   safety_defects WorkshopSafetyDefect[]
+  documents                       VehicleDocument[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")
@@ -8133,7 +8138,7 @@ model WorkshopEstimate {
 
 /// Versioned estimate content. A DRAFT is live (built from the order when sent);
 /// SENT and later rows carry the immutable snapshot, its hash and the PDF archive
-/// (ADR-0025 §2 and §4). Only the status and PDF columns change after send.
+/// (ADR-0025 §2 and §4). Only the status, PDF and decision-selection columns change after send.
 model WorkshopEstimateVersion {
   id                     String                               @id @default(uuid())
   tenant_id              String
@@ -8158,6 +8163,10 @@ model WorkshopEstimateVersion {
   total_gross            Decimal?                             @db.Decimal(10, 2)
   snapshot               Json?
   snapshot_sha256        String?
+  /// AUT-3886: task ids the customer declined when approving part of the version; written with the decision.
+  declined_task_ids      String[]                             @default([])
+  /// AUT-3886: gross of the approved part; null when the whole version was decided as sent.
+  approved_total_gross   Decimal?                             @db.Decimal(10, 2)
   legal_text_version     String?
   legal_text_sha256      String?
   retain_until           DateTime?
@@ -9478,6 +9487,10 @@ model WorkshopTask {
   from_recall       Boolean        @default(false)
   /// AUT-3204: §57a inspection task; decides the checklist and the Pickerl recording, never the title.
   is_pickerl        Boolean        @default(false)
+  /// AUT-3886: the customer cannot decline this task on its own when approving an estimate.
+  is_mandatory      Boolean        @default(false)
+  /// AUT-3886: set when the customer declined the task in a partial approval; its lines were removed from the order.
+  customer_declined_at DateTime?
 
   // Task-level assignments override order-level assignments independently when set.
   // Mechanic precedence: task.mechanic_id > order.mechanic_id.
@@ -12910,4 +12923,41 @@ model SupplierReturnSequence {
 
   @@unique([tenant_id, year])
   @@map("supplier_return_sequences")
+}
+
+enum VehicleDocumentCategory {
+  REPORT
+  INSURANCE
+  PHOTO
+  OTHER
+}
+
+/// AUT-4038: the shared file store of a vehicle. Order uploads also carry the order, so the vehicle page can show
+/// them all. Always internal: no customer document reads this table. Delete is soft, so it can be undone.
+model VehicleDocument {
+  id                  String                  @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                  @relation(fields: [tenant_id], references: [id])
+  vehicle_id          String
+  vehicle             Vehicle                 @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Cascade)
+  workshop_order_id   String?
+  workshop_order      WorkshopOrder?          @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Cascade)
+  category            VehicleDocumentCategory @default(OTHER)
+  file_name           String                  @db.VarChar(255)
+  mime_type           String                  @db.VarChar(100)
+  size_bytes          Int
+  storage_bucket      String
+  storage_key         String
+  uploaded_by_user_id String?
+  uploaded_by         User?                   @relation("VehicleDocumentUploadedBy", fields: [uploaded_by_user_id], references: [id], onDelete: SetNull)
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  deleted_at          DateTime?
+  deleted_by_user_id  String?
+  deleted_by          User?                   @relation("VehicleDocumentDeletedBy", fields: [deleted_by_user_id], references: [id], onDelete: SetNull)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, workshop_order_id])
+  @@index([tenant_id, vehicle_id])
+  @@map("vehicle_documents")
 }

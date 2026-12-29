@@ -57,6 +57,7 @@ import {
 import { findSimilarIntakeHits } from './workshop-search-suggestions.js';
 import { executeGetPartyChangeStatus } from './workshop-order-party-change.helpers.js';
 import { loadIntakeValueChanges } from './workshop-intake-values-history.helpers.js';
+import { loadOrderHistory } from './workshop-order-history.helpers.js';
 import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
 import { findVehicleOpenOrders } from './workshop-vehicle-open-orders.helpers.js';
 import {
@@ -69,6 +70,7 @@ import {
 } from './workshop-pick-approval.js';
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 
+import { VehicleDocumentService } from '../vehicle-document/vehicle-document.service.js';
 import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import {
   loadOrderApprovalLimitCheck,
@@ -90,6 +92,7 @@ export class WorkshopIntakeService {
   private readonly defaultLocations?: CatalogItemDefaultLocationService;
   private readonly estimateSignatures?: WorkshopEstimateSignatureService;
   private readonly bookingNotifications: OnlineBookingNotificationService;
+  private readonly vehicleDocuments?: VehicleDocumentService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -105,6 +108,7 @@ export class WorkshopIntakeService {
     @Optional() auditService?: AuditService,
     @Optional() defaultLocations?: CatalogItemDefaultLocationService,
     @Optional() estimateSignatures?: WorkshopEstimateSignatureService,
+    @Optional() vehicleDocuments?: VehicleDocumentService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -119,6 +123,7 @@ export class WorkshopIntakeService {
     this.auditService = auditService;
     this.defaultLocations = defaultLocations;
     this.estimateSignatures = estimateSignatures;
+    this.vehicleDocuments = vehicleDocuments;
   }
 
   private getServices(): WorkshopIntakeServices {
@@ -135,6 +140,7 @@ export class WorkshopIntakeService {
       defaultLocations: this.defaultLocations,
       estimateSignatures: this.estimateSignatures,
       bookingNotifications: this.bookingNotifications,
+      vehicleDocuments: this.vehicleDocuments,
     };
   }
 
@@ -236,6 +242,10 @@ export class WorkshopIntakeService {
 
   async intakeChanges(id: string) {
     return loadIntakeValueChanges(this.getServices(), id);
+  }
+
+  async history(id: string) {
+    return loadOrderHistory(this.getServices(), id);
   }
 
   async partyChangeStatus(id: string) {

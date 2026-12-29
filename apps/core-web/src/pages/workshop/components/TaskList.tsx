@@ -27,6 +27,7 @@ import { LineEntriesProvider } from '@/components/workshop/LineEntriesProvider'
 import { OpenScansMark } from '@/components/workshop/PartScanList'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
+import type { UiTaskLineItem } from '../hooks/useWorkshopTaskLineItems'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
 import { TaskLineItemsSavingStatus } from '@/components/workshop/TaskLineItemsSavingStatus'
 import { TaskPackagePicker } from '@/components/workshop/TaskPackagePicker'
@@ -34,6 +35,7 @@ import { DeductionDialog } from '@/components/workshop/DeductionDialog'
 import { TASK_FACT_LABEL, TASK_TOOL } from '@/components/workshop/task-detail-look'
 import { DocumentMoreMenu, menuEntry } from '@/components/document/DocumentMoreMenu'
 import { TaskLaborEntries } from '@/components/workshop/TaskLaborEntries'
+import { TaskMandatoryControl } from '@/components/workshop/TaskMandatoryControl'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
 import { TaskRecallPayerNote } from '@/components/workshop/TaskRecallPayerNote'
 import { TaskCostBearerPaletteActions } from '@/components/workshop/TaskCostBearerPaletteActions'
@@ -683,7 +685,7 @@ const EMPTY_TASK_TOTALS = {
   hasLaborCostData: false,
 }
 
-export function toTaskLineItems(task: Pick<WorkshopTask, 'id' | 'lineItems'>): TaskLineItem[] {
+export function toTaskLineItems(task: Pick<WorkshopTask, 'id'> & { lineItems?: UiTaskLineItem[] }): TaskLineItem[] {
   return (task.lineItems ?? []).map((item, index) => ({
     id: item.id ?? `tmp-${task.id}-${index}`,
     type: item.type,
@@ -711,6 +713,8 @@ export function toTaskLineItems(task: Pick<WorkshopTask, 'id' | 'lineItems'>): T
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
     costBearer: item.costBearer,
+    customerSharePct: item.customerSharePct,
+    bearerEdited: item.bearerEdited,
     lineDiscountPercent: item.lineDiscountPercent,
     lineDiscountAmount: item.lineDiscountAmount,
     standardFeeId: item.standardFeeId,
@@ -783,6 +787,7 @@ function TaskRowDetails({
       </TaskCoreLinesContext.Provider>
 
       <div className='flex flex-wrap items-start gap-x-6 gap-y-1 text-sm empty:hidden'>
+        <TaskMandatoryControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
         <TaskCostBearerControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
         <TaskLaborEntries orderId={workshopOrderId} taskId={task.id} taskTitle={task.title} />
         <MechanicNotes task={task} isLocked={isLocked} onSave={onTaskMechanicNotesChange} />

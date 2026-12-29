@@ -33,6 +33,7 @@ const BLOCKER_MODELS = [
   'vehicleNotice',
   'vehicleValuationSnapshot',
   'vehicleMedia',
+  'vehicleDocument',
   'vehicleListing',
   'staffTask',
   'pickerlContactLog',
