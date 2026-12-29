@@ -3419,7 +3419,7 @@
       "FEE": "„{{text}}“ als Gebühr hinzufügen"
     },
     "freeText": "Freitext, nicht im Lager",
-    "stock": "Bestand: {{qty}}",
+    "stockFree": "frei {{free}} von {{total}}",
     "searching": "Suche…",
     "qtyPlaceholder": "Menge",
     "hoursPlaceholder": "Stunden",
@@ -3515,6 +3515,9 @@
     "hoursUnit": "Std.",
     "partInStock": "Im Lager",
     "partMissing": "Nicht im Lager",
+    "partReserved": "Reserviert",
+    "partPartial": "Teilweise · fehlt {{qty}}",
+    "partShort": "Fehlt {{qty}}",
     "partOrdered": "Bestellt",
     "enterPriceAria": "Ohne Preis, Preis eingeben: {{name}}",
     "colTotal": "Summe",
@@ -3650,6 +3653,16 @@
     "difference": "Differenz"
   },
   "partSupply": {
+    "pendingTransfer": {
+      "REQUESTED": "Umlagerung angefragt aus {{site}}",
+      "APPROVED": "Umlagerung freigegeben aus {{site}}"
+    },
+    "order": "Bestellen",
+    "transfer": "Umlagern",
+    "siteFree": "{{site}} {{qty}} frei",
+    "orderAria": "Fehlteil {{name}} bestellen",
+    "transferAria": "{{name}} aus {{site}} umlagern",
+    "otherSitesFailed": "Andere Standorte nicht geladen.",
     "orderedFrom": "Bestellt bei {{vendor}}",
     "arrives": "kommt {{date}}",
     "noDate": "kein Termin",

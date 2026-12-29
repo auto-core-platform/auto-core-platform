@@ -81724,6 +81724,68 @@
           "transfers"
         ]
       },
+      "PartSupplyOpenTransferDto": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string"
+          },
+          "transferNumber": {
+            "type": "string"
+          },
+          "fromSiteName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "APPROVED",
+              "SHIPPED"
+            ]
+          }
+        },
+        "required": [
+          "transferId",
+          "transferNumber",
+          "fromSiteName",
+          "status"
+        ]
+      },
+      "PartLineStockDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "RESERVED",
+              "PARTIAL",
+              "MISSING"
+            ],
+            "description": "RESERVED: held for the line. PARTIAL: only part is covered. MISSING: nothing is."
+          },
+          "missingQty": {
+            "type": "number",
+            "description": "Quantity neither reservation nor free stock of the site covers."
+          },
+          "openTransfers": {
+            "description": "Open transfers of this work order for the article; empty for a covered line.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartSupplyOpenTransferDto"
+            }
+          }
+        },
+        "required": [
+          "lineId",
+          "state",
+          "missingQty",
+          "openTransfers"
+        ]
+      },
       "PartSupplyDto": {
         "type": "object",
         "properties": {
@@ -81740,11 +81802,19 @@
             "items": {
               "type": "string"
             }
+          },
+          "stock": {
+            "description": "Where open part lines of a work order stand (AUT-4057); empty for sales orders.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartLineStockDto"
+            }
           }
         },
         "required": [
           "lines",
-          "missingLineIds"
+          "missingLineIds",
+          "stock"
         ]
       },
       "PublicEstimateQuestionDto": {
@@ -89372,6 +89442,10 @@
           "quantityOnHand": {
             "type": "number"
           },
+          "quantityFree": {
+            "type": "number",
+            "description": "Unreserved stock in the bins of the active site (AUT-4057)."
+          },
           "binLocation": {
             "type": "string",
             "nullable": true
@@ -89405,6 +89479,7 @@
           "description",
           "brand",
           "quantityOnHand",
+          "quantityFree",
           "binLocation",
           "costPrice",
           "retailPrice"

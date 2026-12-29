@@ -369,6 +369,7 @@ describe('Catalog Module (e2e)', () => {
       siteId: string,
       locationId: string,
       qty: number,
+      reserved = 0,
     ) =>
       prisma.inventoryStock.create({
         data: {
@@ -377,11 +378,12 @@ describe('Catalog Module (e2e)', () => {
           site_id: siteId,
           location_id: locationId,
           quantity_on_hand: qty,
+          quantity_reserved: reserved,
         },
       });
     try {
       await stock(item.id, mainSite.id, binB.id, 3);
-      await stock(item.id, mainSite.id, binA.id, 2);
+      await stock(item.id, mainSite.id, binA.id, 2, 2);
       await stock(item.id, mainSite.id, tote.id, 7);
       await stock(item.id, otherSite.id, foreignBin.id, 11);
       await stock(otherItem.id, otherSite.id, foreignBin.id, 5);
@@ -396,10 +398,12 @@ describe('Catalog Module (e2e)', () => {
       const parts = res.body.parts as Array<{
         catalogItemId: string;
         quantityOnHand: number;
+        quantityFree: number;
         binLocation: string | null;
       }>;
       const hit = parts.find((p) => p.catalogItemId === item.id);
       expect(hit?.quantityOnHand).toBe(5);
+      expect(hit?.quantityFree).toBe(3);
       expect(hit?.binLocation).toBe(`${PREFIX}A1-${ts}`);
       const other = parts.find((p) => p.catalogItemId === otherItem.id);
       expect(other?.quantityOnHand).toBe(0);

@@ -501,17 +501,26 @@ async function sumFreeStock(
   return free;
 }
 
+export type PickLineCoverage = {
+  remaining: Decimal;
+  /** Open reservation quantity not yet staged. */
+  covered: Decimal;
+  /** What neither an open reservation, free stock nor an order covers. */
+  shortage: Decimal;
+  /** Quantity bound to a requisition or purchase order. */
+  ordered: Decimal;
+};
+
 /**
- * AUT-4742: ids of the lines waiting to be picked that are on order or that free stock cannot cover, for any number of
- * orders with two queries. Each order starts with the full free stock, as in `calculatePickAvailability`; lines of
- * done tasks take none of it.
+ * AUT-4742: how the lines waiting to be picked are covered, for any number of orders with two queries. Each order starts
+ * with the full free stock, as in `calculatePickAvailability`; lines of done tasks take none of it.
  */
-export async function findUncoveredPickLineIds(
+export async function findPickLineCoverage(
   tx: Prisma.TransactionClient | PrismaService,
   tenantId: string,
   siteId: string,
   orderIds: string[],
-): Promise<Set<string>> {
+): Promise<Map<string, PickLineCoverage>> {
   const lines = await tx.workshopTaskLineItem.findMany({
     where: {
       tenant_id: tenantId,
@@ -531,8 +540,8 @@ export async function findUncoveredPickLineIds(
     },
     orderBy: { id: 'asc' },
   });
-  const uncovered = new Set<string>();
-  if (lines.length === 0) return uncovered;
+  const coverage = new Map<string, PickLineCoverage>();
+  if (lines.length === 0) return coverage;
   const stock = await sumFreeStock(tx, tenantId, siteId, [
     ...new Set(lines.map((line) => line.catalog_item_id as string)),
   ]);
@@ -542,11 +551,19 @@ export async function findUncoveredPickLineIds(
     const key = `${line.workshop_task.workshop_order_id}:${catalogItemId}`;
     const used = taken.get(key) ?? new Decimal(0);
     const free = (stock.get(catalogItemId) ?? new Decimal(0)).sub(used);
-    const { ordered, fromStock, shortage } = coverPickLine(line, free);
+    const { remaining, covered, ordered, fromStock, shortage } = coverPickLine(
+      line,
+      free,
+    );
     taken.set(key, used.add(fromStock));
-    if (shortage.gt(0) || ordered.quantity.gt(0)) uncovered.add(line.id);
+    coverage.set(line.id, {
+      remaining,
+      covered,
+      shortage,
+      ordered: ordered.quantity,
+    });
   }
-  return uncovered;
+  return coverage;
 }
 
 export type PickAvailabilityLocation = {
