@@ -25,6 +25,7 @@ export type WorkshopOrderForPdf = {
   fuel_level: number | null;
   reported_issue: string | null;
   workshop_note: string | null;
+  key_tag?: string | null;
   customer: {
     type: string;
     first_name: string;

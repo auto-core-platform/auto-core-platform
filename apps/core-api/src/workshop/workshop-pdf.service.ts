@@ -58,6 +58,7 @@ type OrderRowForPdfGeneration = {
   fuel_level: number | null;
   reported_issue: string | null;
   workshop_note: string | null;
+  key_tag: string | null;
   pdf_render_input: unknown;
   customer: WorkshopOrderForPdf['customer'];
   vehicle: WorkshopOrderForPdf['vehicle'];
@@ -264,6 +265,7 @@ export class WorkshopPdfService {
         fuel_level: true,
         reported_issue: true,
         workshop_note: true,
+        key_tag: true,
         pdf_render_input: true,
         site: { select: { legal_entity_id: true, timezone: true } },
         customer: true,
@@ -309,6 +311,7 @@ export class WorkshopPdfService {
       fuel_level: order.fuel_level,
       reported_issue: order.reported_issue,
       workshop_note: order.workshop_note,
+      key_tag: order.key_tag,
       customer: order.customer,
       vehicle: order.vehicle,
       tasks: order.tasks,

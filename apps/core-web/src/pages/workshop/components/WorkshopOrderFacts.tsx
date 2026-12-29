@@ -169,6 +169,11 @@ export function WorkshopOrderFacts({ order, tech }: { order: WorkshopOrder; tech
         <Fact label={t('orderPage.facts.odometer')}>
           <OrderIntakeValueField order={order} field="odometer" canEdit={editable} />
         </Fact>
+        {editable || order.key_tag ? (
+          <Fact label={t('orderHeader.keyTag')} testId="order-fact-key-tag">
+            <OrderIntakeValueField order={order} field="keyTag" canEdit={editable} />
+          </Fact>
+        ) : null}
         {billTo ? <Fact label={t('orderPage.facts.billTo')} testId="order-fact-bill-to">{billTo.name}</Fact> : null}
         <WorkFacts order={order} tech={tech} editable={editable} />
       </dl>

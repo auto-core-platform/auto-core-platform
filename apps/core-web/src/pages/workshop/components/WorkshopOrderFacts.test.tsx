@@ -41,7 +41,7 @@ afterEach(cleanup)
 describe('WorkshopOrderFacts', () => {
   it('answers who, which car, until when, where and by whom', () => {
     renderFacts({}, { assignedBayName: 'Bühne 2', assignedTechName: 'Anna Elektrik' })
-    expect(labels()).toEqual(['Kunde', 'Fahrzeug', 'km-Stand', 'Fertig bis', 'Bühne', 'Mechaniker'])
+    expect(labels()).toEqual(['Kunde', 'Fahrzeug', 'km-Stand', 'Schlüsselanhänger', 'Fertig bis', 'Bühne', 'Mechaniker'])
     expect(screen.getByTestId('order-header-plate')).toHaveTextContent('W-TEST 1')
     expect(screen.getByText('Bühne 2')).toBeInTheDocument()
     expect(screen.getByTestId('order-fact-mechanic')).toHaveTextContent('Anna Elektrik')
@@ -69,6 +69,14 @@ describe('WorkshopOrderFacts', () => {
     renderFacts({ customer: null as never })
     expect(within(screen.getByTestId('order-fact-customer')).queryByRole('link')).not.toBeInTheDocument()
     expect(screen.queryByTestId('order-call-customer-link')).not.toBeInTheDocument()
+  })
+
+  it('keeps the key tag of an invoiced order and drops an empty one there (AUT-4041)', () => {
+    renderFacts({ status: 'INVOICED', key_tag: '12' })
+    expect(screen.getByTestId('order-fact-key-tag')).toBeInTheDocument()
+    cleanup()
+    renderFacts({ status: 'INVOICED', key_tag: null })
+    expect(screen.queryByTestId('order-fact-key-tag')).not.toBeInTheDocument()
   })
 
   it('names the payer only when it is not the customer', () => {

@@ -327,6 +327,9 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   callback_phone?: string | null;
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  key_tag?: string | null;
+
   @ApiProperty({ type: Number, required: false, nullable: true })
   approval_limit_cents?: number | null;
 

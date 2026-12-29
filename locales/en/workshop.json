@@ -1352,7 +1352,8 @@
         "vehicle": "One vehicle",
         "other": "Filter: {{value}}"
       },
-      "approvalExpired": "Approval expired"
+      "approvalExpired": "Approval expired",
+      "keyTag": "Tag {{keyTag}}"
     },
     "peek": {
       "mechanic": "Mechanic",
@@ -1645,6 +1646,7 @@
     "promisedTime": "Promised time",
     "vin": "VIN",
     "mileage": "Mileage",
+    "keyTag": "Key tag",
     "fuel": "Fuel",
     "pickup": {
       "label": "Pickup promised",
@@ -3956,6 +3958,7 @@
       "fuelLevel": "Fuel level (%)",
       "itemsLeft": "Items in vehicle",
       "keyCount": "Number of keys",
+      "keyTag": "Key tag",
       "warningLights": "Warning lights",
       "warningLightsPlaceholder": "e.g. ABS, oil (comma-separated)",
       "tyreSeason": "Tyres",

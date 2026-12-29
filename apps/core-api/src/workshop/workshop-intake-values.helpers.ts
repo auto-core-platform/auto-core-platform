@@ -25,6 +25,7 @@ export const INTAKE_VALUE_COLUMNS = {
   approvalLimitCents: 'approval_limit_cents',
   odometer: 'odometer',
   fuelLevel: 'fuel_level',
+  keyTag: 'key_tag',
 } as const;
 
 export type IntakeValueField = keyof typeof INTAKE_VALUE_COLUMNS;
@@ -34,6 +35,7 @@ type IntakeValues = {
   approval_limit_cents: number | null;
   odometer: number | null;
   fuel_level: number | null;
+  key_tag: string | null;
 };
 
 const FIELDS = Object.keys(INTAKE_VALUE_COLUMNS) as IntakeValueField[];
@@ -55,6 +57,9 @@ export function intakeValuesData(
       : {}),
     ...(dto.odometer !== undefined ? { odometer: dto.odometer } : {}),
     ...(dto.fuelLevel !== undefined ? { fuel_level: dto.fuelLevel } : {}),
+    ...(dto.keyTag !== undefined
+      ? { key_tag: dto.keyTag?.trim() || null }
+      : {}),
   };
 }
 
@@ -122,7 +127,7 @@ async function correctVehicleMileage(
 
 /**
  * Signing the Annahme writes the draft's km and fuel to the order (AUT-3904), so an unsigned draft follows a
- * correction; the revision moves so an open Annahme reloads. Signed protocols are never touched.
+ * correction, as it does for the key tag (AUT-4041); the revision moves so an open Annahme reloads. Signed protocols are never touched.
  */
 async function correctDraftCheckIn(
   tx: Prisma.TransactionClient,
@@ -133,6 +138,7 @@ async function correctDraftCheckIn(
   const reading = {
     ...(columns.includes('odometer') ? { odometer: data.odometer } : {}),
     ...(columns.includes('fuel_level') ? { fuel_level: data.fuel_level } : {}),
+    ...(columns.includes('key_tag') ? { key_tag: data.key_tag ?? '' } : {}),
   };
   if (Object.keys(reading).length === 0) return;
   await tx.workshopCheckIn.updateMany({
@@ -166,7 +172,7 @@ export async function executeIntakeValuesUpdate(
     throw new BadRequestException({
       code: 'WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE',
       message:
-        'Change callback number, approval limit, odometer and fuel level in a request of their own.',
+        'Change callback number, approval limit, odometer, fuel level and key tag in a request of their own.',
     });
   }
   const { auditService } = services;

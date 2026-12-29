@@ -26,6 +26,7 @@
     "lineItemTypeFee": "Fee",
     "mechanicNotesLabel": "Mechanic Notes",
     "workshopNoteTitle": "Note to the workshop",
+    "keyTagLabel": "Key tag",
     "footerSignatureLine": "Mechanic's signature: ___________________________ &nbsp;&nbsp;&nbsp;&nbsp; Date: ________________",
     "footerDocumentLabel": "Job Card {{orderNumber}}",
     "checkIn": {

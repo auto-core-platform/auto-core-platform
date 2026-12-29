@@ -81,6 +81,7 @@ function wordWhere(
   return {
     OR: [
       { order_number: text },
+      { key_tag: text },
       {
         customer: {
           OR: [

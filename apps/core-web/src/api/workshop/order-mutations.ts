@@ -121,6 +121,8 @@ export const useUpdateWorkshopOrder = () => {
       approvalLimitCents?: number | null
       odometer?: number
       fuelLevel?: number
+      /** AUT-4041: null removes the key tag. */
+      keyTag?: string | null
       confirmLowerOdometer?: boolean
       bringAt?: string | null
       customerWaits?: boolean

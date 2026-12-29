@@ -26,6 +26,7 @@
     "lineItemTypeFee": "Gebühr",
     "mechanicNotesLabel": "Mechanikernotizen",
     "workshopNoteTitle": "Hinweis an die Werkstatt",
+    "keyTagLabel": "Schlüsselanhänger",
     "footerSignatureLine": "Unterschrift Mechaniker: ___________________________ &nbsp;&nbsp;&nbsp;&nbsp; Datum: ________________",
     "footerDocumentLabel": "Arbeitskarte {{orderNumber}}",
     "checkIn": {

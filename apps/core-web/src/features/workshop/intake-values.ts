@@ -4,7 +4,7 @@ import { eurosToCents } from '@/features/workshop/intake-commitments'
 import { formatCurrency, formatOdometerKm } from '@/lib/format'
 
 /** The values taken at intake that stay editable on the order until it is invoiced (AUT-3909). */
-export type IntakeValueField = 'callbackPhone' | 'approvalLimitCents' | 'odometer' | 'fuelLevel'
+export type IntakeValueField = 'callbackPhone' | 'approvalLimitCents' | 'odometer' | 'fuelLevel' | 'keyTag'
 
 export type IntakeValue = string | number | null
 
@@ -13,6 +13,7 @@ export const INTAKE_VALUE_LABEL_KEY = {
   approvalLimitCents: 'orderHeader.approvalLimit',
   odometer: 'orderHeader.mileage',
   fuelLevel: 'orderHeader.fuel',
+  keyTag: 'orderHeader.keyTag',
 } as const satisfies Record<IntakeValueField, string>
 
 const ORDER_COLUMN = {
@@ -20,11 +21,12 @@ const ORDER_COLUMN = {
   approvalLimitCents: 'approval_limit_cents',
   odometer: 'odometer',
   fuelLevel: 'fuel_level',
+  keyTag: 'key_tag',
 } as const satisfies Record<IntakeValueField, keyof WorkshopOrder>
 
-/** Only the phone number and the approval limit can be removed again. */
+/** The phone number, the approval limit and the key tag can be removed again. */
 export function isClearable(field: IntakeValueField): boolean {
-  return field === 'callbackPhone' || field === 'approvalLimitCents'
+  return field === 'callbackPhone' || field === 'approvalLimitCents' || field === 'keyTag'
 }
 
 export function intakeValueOf(order: WorkshopOrder, field: IntakeValueField): IntakeValue {
@@ -71,7 +73,7 @@ function parseFuelLevel(text: string): number | null {
 export function parseIntakeValue(field: IntakeValueField, raw: string): IntakeValue {
   const text = raw.trim()
   if (!text) return null
-  if (field === 'callbackPhone') return text
+  if (field === 'callbackPhone' || field === 'keyTag') return text
   if (field === 'odometer') return parseOdometer(text).value ?? null
   if (field === 'fuelLevel') return parseFuelLevel(text)
   const cents = eurosToCents(text)
