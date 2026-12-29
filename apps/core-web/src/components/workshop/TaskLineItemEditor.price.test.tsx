@@ -131,7 +131,7 @@ describe('TaskLineItemEditor same part again (AUT-4074)', () => {
   }
   const part = (retailPrice: number) => ({
     id: 'cat-1', catalogItemId: null, supplierPartNumber: 'OF-1025', brand: 'Mann', description: 'Ölfilter',
-    retailPrice, quantityOnHand: 14,
+    retailPrice, quantityOnHand: 14, quantityFree: 14,
   })
 
   beforeEach(async () => {
@@ -155,7 +155,7 @@ describe('TaskLineItemEditor same part again (AUT-4074)', () => {
     const onChange = renderEditor(lineItems)
     fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), { target: { value: 'OF-1025' } })
     act(() => vi.advanceTimersByTime(300))
-    fireEvent.click(screen.getByRole('option', { name: /Bestand|Stock/ }))
+    fireEvent.click(screen.getByRole('option', { name: /frei|free/ }))
     act(() => vi.advanceTimersByTime(50))
     add()
     return onChange
@@ -197,7 +197,7 @@ describe('TaskLineItemEditor same part again (AUT-4074)', () => {
     )
     fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), { target: { value: 'OF-1025' } })
     act(() => vi.advanceTimersByTime(300))
-    fireEvent.click(screen.getByRole('option', { name: /Bestand|Stock/ }))
+    fireEvent.click(screen.getByRole('option', { name: /frei|free/ }))
     await act(() => vi.advanceTimersByTimeAsync(50))
     add()
     expect(pricingApi.resolvePartsPrices).toHaveBeenCalledWith(

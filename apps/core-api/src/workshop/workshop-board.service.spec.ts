@@ -1258,7 +1258,7 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
     }> = [],
     shelf = 10,
   ) {
-    // What `findUncoveredPickLineIds` reads: the PENDING_PICK catalog lines and the free stock in the bin.
+    // What `findPickLineCoverage` reads: the PENDING_PICK catalog lines and the free stock in the bin.
     const prisma = {
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
       laborEntry: { findMany: jest.fn().mockResolvedValue([]) },

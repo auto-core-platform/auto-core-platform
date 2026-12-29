@@ -98,6 +98,11 @@ export class CatalogPartSearchItemDto {
   @ApiProperty()
   quantityOnHand!: number;
 
+  @ApiProperty({
+    description: 'Unreserved stock in the bins of the active site (AUT-4057).',
+  })
+  quantityFree!: number;
+
   @ApiProperty({ type: String, nullable: true })
   binLocation!: string | null;
 
