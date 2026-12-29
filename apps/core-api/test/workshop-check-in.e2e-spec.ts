@@ -250,6 +250,63 @@ describe('Workshop check-in (e2e)', () => {
     expect(patchRes.body.odometer).toBe(125010);
   });
 
+  it('AUT-4041: a key tag from the Annahme is found by search and follows edits on the order', async () => {
+    const server = app.getHttpServer();
+    const get = (url: string, token = authToken) =>
+      request(server).get(url).set('Authorization', `Bearer ${token}`);
+    // An order of its own: the intake history of the shared one is counted further down.
+    const seed = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+    });
+    const { id: tagOrderId } = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        order_number: `WO-AUT4041-${Date.now()}`,
+        site_id: seed.site_id,
+        customer_id: seed.customer_id,
+        vehicle_id: seed.vehicle_id,
+        status: 'INTAKE',
+      },
+    });
+    const draftUrl = `/api/workshop/orders/${tagOrderId}/check-in`;
+    const orderUrl = `/api/workshop/orders/${tagOrderId}`;
+    await request(server)
+      .post(draftUrl)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ id: '51500000-0000-4000-8000-000000004041' })
+      .expect(201);
+    const before = await get(draftUrl).expect(200);
+
+    await request(server)
+      .patch(draftUrl)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        expected_revision: before.body.revision,
+        key_tag: ' Haken 4041 ',
+      })
+      .expect(200);
+
+    const order = await get(orderUrl).expect(200);
+    expect(order.body.key_tag).toBe('Haken 4041');
+    const search = '/api/workshop/orders?search=Haken%204041';
+    const own = await get(search).expect(200);
+    expect(own.body.data.map((row: { id: string }) => row.id)).toEqual([
+      tagOrderId,
+    ]);
+    const foreign = await get(search, otherAuthToken).expect(200);
+    expect(foreign.body.data).toEqual([]);
+
+    await request(server)
+      .patch(orderUrl)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ keyTag: '7' })
+      .expect(200);
+
+    const after = await get(draftUrl).expect(200);
+    expect(after.body.key_tag).toBe('7');
+    expect(after.body.revision).toBe(before.body.revision + 2);
+  });
+
   it('rejects unknown damage zone_id with CHECK_IN_ZONE_INVALID', async () => {
     const current = await request(app.getHttpServer())
       .get(`/api/workshop/orders/${orderId}/check-in`)

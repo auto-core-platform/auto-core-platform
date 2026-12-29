@@ -206,6 +206,28 @@ async function releaseIntakeReservations(
   }
 }
 
+/**
+ * AUT-4041: the draft follows the restored key tag. Otherwise it keeps the taken-back one, and a draft save counts it as
+ * unchanged. Snapshots from before the key tag existed leave both alone.
+ */
+async function restoreDraftKeyTag(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+  snapshot: IntakeSnapshot,
+): Promise<void> {
+  const { key_tag: keyTag } = snapshot.order;
+  if (keyTag === undefined) return;
+  await tx.workshopCheckIn.updateMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: orderId,
+      status: WorkshopCheckInStatus.DRAFT,
+    },
+    data: { key_tag: keyTag ?? '', revision: { increment: 1 } },
+  });
+}
+
 /** The reading typed at intake belongs to the wrong car; later readings are left alone. */
 async function restoreVehicleMileage(
   tx: Prisma.TransactionClient,
@@ -276,6 +298,7 @@ export async function executeUndoIntake(
     }
     await releaseIntakeReservations(services, tx, tenantId, snapshot);
     await restoreVehicleMileage(tx, tenantId, order, snapshot);
+    await restoreDraftKeyTag(tx, tenantId, id, snapshot);
     await appendWorkshopOrderStatusChangedDomainEvent(
       tx,
       services.domainEventStore,

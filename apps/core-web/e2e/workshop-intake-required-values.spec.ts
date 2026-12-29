@@ -2,6 +2,9 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { trackErrors } from './utils/track-errors'
 import { mockEmptyLastOdometer } from './utils/start-service-mocks'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+
+const oi = deWorkshop.orderIntake
 
 /** AUT-2464: the intake dialog names why "Auftrag anlegen" is disabled and refuses out-of-range km and fuel. */
 const VEHICLE = {
@@ -46,7 +49,9 @@ test.describe('AUT-2464: Auftrag anlegen nennt den Grund', () => {
       const create = dialog.getByRole('button', { name: 'Auftrag anlegen', exact: true })
       await expect(dialog.getByText('Kunde: Anna Muster')).toBeVisible()
       await expect(create).toBeDisabled()
-      await expect(page.getByTestId('disabled-reason')).toHaveText('Kilometerstand eingeben')
+      await expect(page.getByTestId('disabled-reason')).toHaveText(
+        oi.blocked.customerFields.replace('{{fields}}', `${oi.odometerPlaceholder}, ${oi.fuelPlaceholder}`),
+      )
       await create.scrollIntoViewIfNeeded()
       await testInfo.attach(`intake-disabled-reason-km-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await page.getByLabel('Kilometerstand (km)', { exact: true }).fill('84500')

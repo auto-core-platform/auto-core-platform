@@ -26,11 +26,19 @@ import {
 } from './workshop-line-discount.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import {
+  previewPayerChange,
+  syncPayerLaborRates,
+  undoPayerChange,
+} from './workshop-payer-prices.js';
+import type { PreviewWorkshopPayerChangeDto } from './dto/workshop-payer-prices.dto.js';
+import {
   applyDerivedOrderStatusWithStockPrep,
   executeLineItemReplacement,
   executeTaskCreation,
   executeTaskDeletion,
   executeTaskUpdateTransaction,
+  findTaskAndAssertEditable,
+  lockWorkshopRows,
   handleTaskLineItemsError,
   recalculateAndApplyOrderStatus,
   validateCatalogItemIds,
@@ -183,6 +191,55 @@ export async function runWorkshopTaskUpdate(
   return deps.orders.findOne(orderId);
 }
 
+export async function runWorkshopPayerChangePreview(
+  deps: WorkshopTaskServiceDeps,
+  orderId: string,
+  taskId: string,
+  dto: PreviewWorkshopPayerChangeDto,
+) {
+  assertWorkshopTaskWriteRole(deps.tenantContext, 'Updating workshop tasks');
+  const { tenantId, siteId } = await resolveScopedContext(deps);
+  await validateTaskForLineItemReplacement({
+    prisma: deps.prisma,
+    tenantId,
+    siteId,
+    orderId,
+    taskId,
+  });
+  return deps.prisma.$transaction((tx) =>
+    previewPayerChange(tx, { tenantId, siteId, orderId, taskId }, dto),
+  );
+}
+
+export async function runWorkshopPayerChangeUndo(
+  deps: WorkshopTaskServiceDeps,
+  orderId: string,
+  taskId: string,
+  changeId: string,
+) {
+  assertWorkshopTaskWriteRole(deps.tenantContext, 'Updating workshop tasks');
+  const { tenantId, siteId } = await resolveScopedContext(deps);
+  await deps.prisma.$transaction(async (tx) => {
+    await lockWorkshopRows({
+      tx,
+      tableName: 'workshop_tasks',
+      tenantId,
+      ids: [taskId],
+      siteId,
+    });
+    await findTaskAndAssertEditable({
+      prisma: tx,
+      tenantId,
+      siteId,
+      orderId,
+      taskId,
+    });
+    await undoPayerChange(tx, { tenantId, siteId, orderId, taskId }, changeId);
+    await syncStandardFees(tx, { tenantId, siteId, orderId });
+  });
+  return deps.orders.findOne(orderId);
+}
+
 export async function runWorkshopTaskDelete(
   deps: WorkshopTaskServiceDeps,
   orderId: string,
@@ -270,6 +327,7 @@ export async function runWorkshopTaskLineItemReplacement(
             client,
           ),
       });
+      await syncPayerLaborRates(tx, { tenantId, siteId, orderId });
       await assertDiscountsWithinLines(tx, tenantId, taskId);
       await syncStandardFees(tx, { tenantId, siteId, orderId });
     });
@@ -335,6 +393,7 @@ export async function runWorkshopTasksWithLinesCreate(
           });
           taskIds.push(task.id);
         }
+        await syncPayerLaborRates(tx, { tenantId, siteId, orderId });
         await syncStandardFees(tx, { tenantId, siteId, orderId });
         return taskIds;
       },
@@ -424,6 +483,18 @@ export class WorkshopTaskService {
 
   updateTask(orderId: string, taskId: string, dto: UpdateWorkshopTaskDto) {
     return runWorkshopTaskUpdate(this.deps(), orderId, taskId, dto);
+  }
+
+  previewPayerChange(
+    orderId: string,
+    taskId: string,
+    dto: PreviewWorkshopPayerChangeDto,
+  ) {
+    return runWorkshopPayerChangePreview(this.deps(), orderId, taskId, dto);
+  }
+
+  undoPayerChange(orderId: string, taskId: string, changeId: string) {
+    return runWorkshopPayerChangeUndo(this.deps(), orderId, taskId, changeId);
   }
 
   createTasksWithLines(orderId: string, tasks: NewTaskWithLines[]) {

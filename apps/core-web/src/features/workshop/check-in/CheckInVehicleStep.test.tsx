@@ -87,3 +87,25 @@ describe('CheckInVehicleStep not readable and 0 km (AUT-3912)', () => {
     expect(onPatch).toHaveBeenLastCalledWith({ odometer: 0 })
   })
 })
+
+describe('CheckInVehicleStep key tag (AUT-4041)', () => {
+  it('takes the number or hook of the key into the draft', () => {
+    const onPatch = vi.fn()
+    render(
+      <CheckInVehicleStep
+        orderId="order-1"
+        vehicleId="vehicle-1"
+        draft={{ ...initial, key_tag: '' }}
+        readOnly={false}
+        showChecklistErrors={false}
+        onPatch={onPatch}
+        onPatchCondition={() => {}}
+        onOdometerPendingChange={() => {}}
+      />,
+    )
+    const input = document.getElementById('check-in-key-tag') as HTMLInputElement
+    expect(input).toHaveAttribute('maxlength', '20')
+    fireEvent.change(input, { target: { value: 'Haken 12' } })
+    expect(onPatch).toHaveBeenLastCalledWith({ key_tag: 'Haken 12' })
+  })
+})

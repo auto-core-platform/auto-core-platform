@@ -89,6 +89,16 @@ async function loadBilledState(
   };
 }
 
+/** AUT-4749: the lines of an order that are on an issued invoice; their price never changes. */
+export async function billedLineIds(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+): Promise<ReadonlySet<string>> {
+  const billed = await loadBilledState(tx, tenantId, { id: orderId });
+  return billed?.lineIds ?? new Set();
+}
+
 const orderOfTask = (taskId: string): Prisma.WorkshopOrderWhereInput => ({
   tasks: { some: { id: taskId } },
 });

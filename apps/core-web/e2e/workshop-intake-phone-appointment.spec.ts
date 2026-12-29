@@ -138,7 +138,7 @@ test.describe('AUT-2836: telefonischer Termin', () => {
     await expect(dialog.getByLabel(oi.odometerPlaceholder)).toHaveAttribute('aria-required', 'true')
     await expect(dialog.getByLabel(oi.fuelPlaceholder)).toHaveAttribute('aria-required', 'true')
     await expect(dialog.getByRole('button', { name: oi.createOrder })).toBeDisabled()
-    await expect(dialog.getByText(oi.reason.odometer)).toBeVisible()
+    await expect(dialog.getByText(oi.blocked.customerFields.replace('{{fields}}', `${oi.odometerPlaceholder}, ${oi.fuelPlaceholder}`))).toBeVisible()
     await attach(page, testInfo, 'aut2836-no-appointment-km-required-de-375')
     expect(posted.orders).toEqual([])
   })

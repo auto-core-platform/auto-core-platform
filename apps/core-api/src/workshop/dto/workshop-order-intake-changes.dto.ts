@@ -7,6 +7,7 @@ export class WorkshopOrderIntakeChangeDto {
       'approvalLimitCents',
       'odometer',
       'fuelLevel',
+      'keyTag',
       'customer',
       'vehicle',
     ],
@@ -16,6 +17,7 @@ export class WorkshopOrderIntakeChangeDto {
     | 'approvalLimitCents'
     | 'odometer'
     | 'fuelLevel'
+    | 'keyTag'
     | 'customer'
     | 'vehicle';
 

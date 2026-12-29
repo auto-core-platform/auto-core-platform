@@ -21,6 +21,7 @@ function toWorkshopOrderListRow(order: WorkshopOrder): WorkshopOrderListRow {
     customer: getWorkshopCustomerDisplayName(order),
     vehicle: `${formatVehicleLabel(order.vehicle)}`,
     plate: order.vehicle?.plate ?? null,
+    keyTag: order.key_tag ?? null,
     openedAt: formatDate(order.createdAt),
     total: workshopOrderNetTotal(order),
     mechanicId: order.mechanicId ?? order.mechanic_id ?? null,

@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom'
 import { LineEntriesProvider } from '@/components/workshop/LineEntriesProvider'
 import { TaskLineItemEditor, type TaskLineItemEditorProps } from '@/components/workshop/TaskLineItemEditor'
 
@@ -16,7 +17,10 @@ export function TaskLineItemEditorOnPage(props: TaskLineItemEditorProps) {
       }}
       showScans={() => undefined}
     >
-      <TaskLineItemEditor {...props} />
+      {/* "Meinten Sie" under the entry field links into the app. */}
+      <MemoryRouter>
+        <TaskLineItemEditor {...props} />
+      </MemoryRouter>
     </LineEntriesProvider>
   )
 }

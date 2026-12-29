@@ -59,6 +59,10 @@ import {
 import { WorkshopOrderPartyChangeStatusDto } from './dto/workshop-order-party-change.dto.js';
 import { WorkshopOrderIntakeChangesResponseDto } from './dto/workshop-order-intake-changes.dto.js';
 import { WorkshopOrderHistoryResponseDto } from './dto/workshop-order-history.dto.js';
+import {
+  VehicleOpenOrdersQueryDto,
+  VehicleOpenOrdersResponseDto,
+} from './dto/workshop-vehicle-open-orders.dto.js';
 import { WorkshopOrderVatRatesResponseDto } from './dto/workshop-order-vat-rates.dto.js';
 import * as invoice from './workshop-invoice.service.js';
 import {
@@ -186,6 +190,17 @@ export class WorkshopOrdersController {
   @ApiOkResponse({ type: LastOdometerResponseDto })
   lastOdometer(@Query() query: LastOdometerQueryDto) {
     return this.intakeService.lastOdometer(query.vehicleId);
+  }
+
+  @Get('orders/vehicle-open')
+  @ApiOperation({
+    operationId: 'WorkshopController_vehicleOpenOrders',
+    summary:
+      'Open and completed, not invoiced orders of a vehicle at the sites of the caller',
+  })
+  @ApiOkResponse({ type: VehicleOpenOrdersResponseDto })
+  vehicleOpenOrders(@Query() query: VehicleOpenOrdersQueryDto) {
+    return this.intakeService.vehicleOpenOrders(query.vehicleId);
   }
 
   @Get('orders/:id')

@@ -16,6 +16,8 @@ export type CheckInDraftSnapshot = {
   fuel_level_unreadable?: boolean
   items_left: string
   key_count: number
+  /** AUT-4041: '' = not set; missing in drafts stored before it existed. */
+  key_tag?: string
   warning_lights: string[]
   condition: CheckInCondition
   damage_markers: CheckInDamageMarker[]
@@ -45,6 +47,7 @@ export function draftFromCheckIn(record: WorkshopCheckIn): CheckInDraftSnapshot 
     fuel_level_unreadable: record.fuel_level_unreadable === true && record.fuel_level === null,
     items_left: record.items_left ?? '',
     key_count: record.key_count ?? 0,
+    key_tag: record.key_tag ?? '',
     warning_lights: record.warning_lights ?? [],
     condition: {
       tyre_season: parseTyreSeason(raw.tyre_season),
@@ -92,6 +95,7 @@ export function buildUpdatePayload(
     fuel_level_unreadable: snapshot.fuel_level_unreadable,
     items_left: snapshot.items_left,
     key_count: snapshot.key_count,
+    key_tag: snapshot.key_tag,
     warning_lights: snapshot.warning_lights,
     condition: snapshot.condition,
     damage_markers: snapshot.damage_markers,
@@ -169,6 +173,7 @@ const DRAFT_FIELDS: Record<Exclude<keyof CheckInDraftSnapshot, 'condition'> | ke
   fuel_level_unreadable: flagField('fuel_level_unreadable'),
   items_left: plainField('items_left'),
   key_count: plainField('key_count'),
+  key_tag: plainField('key_tag'),
   warning_lights: plainField('warning_lights'),
   tyre_season: conditionField('tyre_season'),
   exterior_notes: conditionField('exterior_notes'),

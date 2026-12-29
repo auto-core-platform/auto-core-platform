@@ -37,6 +37,7 @@ const ROUTES: Row[] = [
   { controller: WorkshopOrdersController, handler: 'findAll', method: 'GET', path: '/api/workshop/orders', allowed: WITH_ACCOUNTING },
   { controller: WorkshopOrdersController, handler: 'pickList', method: 'GET', path: '/api/workshop/pick-list', allowed: WITH_ACCOUNTING },
   { controller: WorkshopOrdersController, handler: 'lastOdometer', method: 'GET', path: '/api/workshop/orders/last-odometer', allowed: WITH_ACCOUNTING },
+  { controller: WorkshopOrdersController, handler: 'vehicleOpenOrders', method: 'GET', path: '/api/workshop/orders/vehicle-open', allowed: WITH_ACCOUNTING },
   { controller: WorkshopOrdersController, handler: 'findOne', method: 'GET', path: '/api/workshop/orders/o1', allowed: WITH_ACCOUNTING },
   { controller: WorkshopOrdersController, handler: 'intakeChanges', method: 'GET', path: '/api/workshop/orders/o1/intake-changes', allowed: WITH_ACCOUNTING },
   { controller: WorkshopOrdersController, handler: 'history', method: 'GET', path: '/api/workshop/orders/o1/history', allowed: WITH_ACCOUNTING },
