@@ -21,7 +21,11 @@ describe('recordLoanerDamages', () => {
         bookingId: 'b-1',
         phase: 'RETURN',
         damages: [
-          { zone: 'REAR_RIGHT', note: 'Kratzer Stoßstange', photoDataUrl: PHOTO },
+          {
+            zone: 'REAR_RIGHT',
+            note: 'Kratzer Stoßstange',
+            photoDataUrl: PHOTO,
+          },
           { zone: 'ROOF', note: 'Delle' },
         ],
       },
@@ -148,7 +152,11 @@ describe('LoanerDamageInputDto', () => {
 
   it('accepts a zone, note and image data url', async () => {
     expect(
-      await errorsFor({ zone: 'FRONT', note: ' Kratzer ', photoDataUrl: PHOTO }),
+      await errorsFor({
+        zone: 'FRONT',
+        note: ' Kratzer ',
+        photoDataUrl: PHOTO,
+      }),
     ).toEqual([]);
   });
 

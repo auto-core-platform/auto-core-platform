@@ -398,6 +398,9 @@ describe('CustomFieldsGdprService', () => {
       loanerVehicleDamage: {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
+      loanerProtocolSignature: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };
     const auditService = {

@@ -1,3 +1,4 @@
+import { useLoanerProtocol } from '@/api/loaner-protocol'
 import type { CustomerDetailResponse } from '@/pages/customers/customer-detail-model'
 import { useCustomer, useCustomerNotes } from '@/api/customers'
 import { useCustomerErasureStatus } from '@/api/customer-gdpr'
@@ -210,6 +211,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
   const orderData = useOrderPaletteData(idOfEntity(recordRef, 'workshop_order', enabled), access)
   const { isLoadingLoaners, isLoadingBookingRequests, ...actionLists } = usePaletteActionLists(recordRef, enabled, access)
   const loanerBookingQuery = useLoanerBooking(idOfEntity(recordRef, 'loaner_booking', enabled))
+  const loanerProtocolQuery = useLoanerProtocol(idOfEntity(recordRef, 'loaner_booking', enabled))
   const customerData = useCustomerPaletteData(idOfEntity(recordRef, 'customer', enabled), access)
   const vehicleId = idOfEntity(recordRef, 'vehicle', enabled)
   const { query: vehicleQuery, parties: vehicleParties, notices: vehicleNotices, identityAvailable, inspection } = useVehiclePaletteData(vehicleId, access, inspectionEnabled)
@@ -262,6 +264,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     workOrderSignature: orderData.workOrderSignature,
     ...actionLists,
     loanerBooking: loanerBookingQuery.data,
+    loanerProtocol: loanerProtocolQuery.data,
     customer: customerData.customer,
     customerNotes: customerData.notes,
     customerErasure: customerData.erasure,

@@ -1193,6 +1193,7 @@ describe('LoanerVehiclesService', () => {
             updateMany,
             findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
           },
+          loanerTermsVersion: { findFirst: jest.fn().mockResolvedValue(null) },
           loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
         };
         const prisma = {
@@ -1259,6 +1260,7 @@ describe('LoanerVehiclesService', () => {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
         },
+        loanerTermsVersion: { findFirst: jest.fn().mockResolvedValue(null) },
         loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
         loanerVehicleDamage: { createMany },
       };
@@ -1348,6 +1350,7 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
         findFirst: jest.fn().mockResolvedValue(overlap),
         findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
       },
+      loanerTermsVersion: { findFirst: jest.fn().mockResolvedValue(null) },
       loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     const prisma = {

@@ -71,6 +71,9 @@ async function setup(page: Page, booking: unknown, damages: unknown = noDamages)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-print-1/damages'), (route) =>
     route.fulfill({ status: damages ? 200 : 500, contentType: 'application/json', body: JSON.stringify(damages ?? {}) }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-print-1/protocol'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ terms: null, signatures: [], damageClaimDueOn: null, damageClaimRule: null }) }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1/damages/dmg-1/photo'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ photoDataUrl: PHOTO }) }),
   )
@@ -191,6 +194,43 @@ test.describe('Loaner handover protocol (AUT-2010)', () => {
     expect(problems).toEqual([])
     await testInfo.attach('loaner-protocol-damages-handover-and-return-de-1280', {
       body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-3992: the deductible stands large at the top of the record (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackErrors(page)
+    await setup(page, handedOverBooking)
+    // Registered after setup, so it wins over its protocol without terms.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-print-1/protocol'), (route) =>
+      route.fulfill({
+        json: {
+          terms: {
+            version: 1,
+            language: 'de',
+            text: 'Sie haften für Schäden, die Sie verschuldet haben.',
+            returnPlace: null,
+            deductibleCents: 100000,
+            dailyRateCents: 4500,
+            freeKm: null,
+            pricePerKmCents: null,
+            insuranceNote: null,
+          },
+          signatures: [],
+          damageClaimDueOn: null,
+          damageClaimRule: null,
+        },
+      }),
+    )
+    await page.goto('/workshop/loaner-bookings/booking-print-1/print')
+
+    const box = page.getByTestId('loaner-deductible')
+    await expect(box).toContainText(/1\.000,00/)
+    await expect(box).toBeInViewport()
+    expect(problems).toEqual([])
+    await testInfo.attach('loaner-protocol-deductible-top-de-375', {
+      body: await page.screenshot(),
       contentType: 'image/png',
     })
   })
