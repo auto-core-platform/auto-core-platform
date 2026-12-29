@@ -219,6 +219,13 @@ async function mockPickQueueBaseRoutes(
     });
   });
 
+  // AUT-4097: only codes no line matches are looked up.
+  await page.route(new RegExp(`.*/api/workshop/orders/${orderId}/pick-scan-code\\?.*`), (route) =>
+    route.fulfill({
+      json: { part: route.request().url().includes('OF-1007-MAH') ? { name: 'Oil Filter', brand: 'Mahle' } : null },
+    }),
+  );
+
   await page.route(new RegExp(`.*/api/workshop/orders/${orderId}/staging-totes(\\?.*)?$`), async (route) => {
     await route.fulfill({
       status: 200,
@@ -1168,10 +1175,11 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     { width: 1280, height: 800 },
     { width: 375, height: 812 },
   ] as const) {
-    test(`counts scans per line and rejects a wrong article at ${viewport.width}px`, async ({ page }, testInfo) => {
+    test(`counts tote, OE and carton scans and tells a foreign part from an unknown code at ${viewport.width}px`, async ({ page }, testInfo) => {
       const flowErrors = trackFlowErrors(page);
       await page.setViewportSize(viewport);
       const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+      Object.assign(mockedOrder.tasks![0].lineItems![0], { ean: '4006381333931', oemCodes: ['06J115403A'] });
       const pickRequests: string[] = [];
       await page.route(
         new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
@@ -1189,22 +1197,29 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       const quantityInput = dialog.getByLabel(
         PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
       );
-      await dialog.getByRole('combobox').click();
-      await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+      const feedback = dialog.getByTestId('pick-scan-feedback');
+      await expect(dialog.getByRole('combobox')).toBeFocused();
+      await scanWithKeyboard(page, 'TOTE-001');
+      await expect(feedback).toHaveText('Kiste TOTE-001 gewählt');
       await expect(dialog.getByTestId('pick-scan-input')).toBeFocused();
 
-      await page.keyboard.type('06j115403q\n');
-      const feedback = dialog.getByTestId('pick-scan-feedback');
+      // Carton code (leading zero) and OE number count like the part number.
+      await page.keyboard.type('04006381333931\n');
       await expect(feedback).toHaveText('06J-115-403-Q: 1 von 2');
       await expect(quantityInput).toHaveValue('1');
+      await page.keyboard.type('06J115403A\n');
+      await expect(feedback).toHaveText('06J-115-403-Q: 2 von 2');
+      await expect(quantityInput).toHaveValue('2');
       await testInfo.attach(`pick-drawer-scan-counted-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
 
-      await page.keyboard.type('WRONG-BRAKE-PAD\n');
-      await expect(feedback).toHaveText('WRONG-BRAKE-PAD: nicht benötigt, nichts gebucht');
-      await expect(quantityInput).toHaveValue('1');
+      await page.keyboard.type('OF-1007-MAH\n');
+      await expect(feedback).toHaveText('Oil Filter – Mahle gehört nicht zu diesem Auftrag');
+      await page.keyboard.type('W-1234\n');
+      await expect(feedback).toHaveText('W-1234: Code unbekannt');
+      await expect(quantityInput).toHaveValue('2');
       expect(pickRequests).toEqual([]);
       await testInfo.attach(`pick-drawer-scan-wrong-article-de-${viewport.width}`, {
         body: await page.screenshot(),
@@ -1910,7 +1925,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         await typeQuantity(page, filter, '1');
         await scanWithKeyboard(page, '4006381333931');
 
-        await expect(dialog.getByTestId('pick-scan-feedback')).toHaveText('4006381333931: nicht benötigt, nichts gebucht');
+        await expect(dialog.getByTestId('pick-scan-feedback')).toHaveText('4006381333931: Code unbekannt');
         await expect(filter).toHaveValue('1');
         await expect(pads).toHaveValue('1');
         await expectScanFieldFocused(page);

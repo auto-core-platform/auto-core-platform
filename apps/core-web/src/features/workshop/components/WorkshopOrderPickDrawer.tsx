@@ -1,6 +1,6 @@
 import { stripLeadingNoBrand } from '@/lib/part-line-text'
 import { getErrorBody, getErrorCode, getErrorStatus } from '@/lib/error-utils'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronsUpDown, Loader2, MapPin, Package, ScanLine } from 'lucide-react'
@@ -70,6 +70,7 @@ import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { usePickScanMode } from '@/features/workshop/pick-scan'
 import type { PickScanFeedback } from '@/features/workshop/pick-scan'
+import type { WorkshopPickDrawerLine } from '@/features/workshop/pick-quantities'
 import { usePickScanKeys } from '@/features/workshop/pick-scan-keys'
 import { usePickDraft, withScannedQuantities, withTypedQuantity } from '@/features/workshop/pick-draft'
 import { PickCountMark, PickDraftNotice } from '@/features/workshop/components/PickDraftNotice'
@@ -229,6 +230,7 @@ function PickScanField({
   isPending,
   hasLines,
   onScan,
+  onChoose,
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>
   feedback: PickScanFeedback
@@ -236,6 +238,7 @@ function PickScanField({
   isPending: boolean
   hasLines: boolean
   onScan: (code: string) => void
+  onChoose: (line: WorkshopPickDrawerLine) => void
 }) {
   const { t } = useTranslation('workshop')
   return (
@@ -273,6 +276,26 @@ function PickScanField({
           )}
         >
           {feedback.text}
+        </div>
+      ) : null}
+      {feedback?.choices ? (
+        <div className='flex flex-wrap gap-2' data-testid='pick-scan-choices'>
+          {feedback.choices.map((line) => (
+            <Button
+              data-action-exempt='ui-state'
+              key={line.workshopTaskLineItemId}
+              type='button'
+              variant='outline'
+              className='h-auto min-h-11 max-w-full whitespace-normal text-left'
+              disabled={!isPickEligible || isPending}
+              onClick={() => {
+                onChoose(line)
+                inputRef.current?.focus()
+              }}
+            >
+              {line.itemNo} · {stripLeadingNoBrand(line.description)}
+            </Button>
+          ))}
         </div>
       ) : null}
     </div>
@@ -566,11 +589,19 @@ function WorkshopOrderPickDrawerBody({
     [requiredPartLines, quantitiesByLineId],
   )
 
-  const { scan: handleScan, feedback: scanFeedback, reset: resetScan } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, scanStarted, (quantities, lineId) => {
+  const selectTote = useCallback((id: string) => {
+    setSelectedStagingLocationId(id)
+    setFormError(null)
+  }, [])
+  const scanTotes = useMemo(
+    () => ({ list: stagingTotes, occupiedBy: occupiedByTote, assignedId: assignedStagingLocationId, select: selectTote }),
+    [stagingTotes, occupiedByTote, assignedStagingLocationId, selectTote],
+  )
+  const { scan: handleScan, choose: chooseScanned, feedback: scanFeedback, reset: resetScan } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, scanStarted, (quantities, lineId) => {
     pickDraft.update((current) => withScannedQuantities(current, quantities, lineId))
     setFormError(null)
     setLineError(null)
-  })
+  }, orderId, scanTotes)
 
   useEffect(() => {
     if (!open) return
@@ -758,8 +789,7 @@ function WorkshopOrderPickDrawerBody({
           onOpenChange={setIsTotePopoverOpen}
           triggerRef={toteTriggerRef}
           onSelect={(id) => {
-            setSelectedStagingLocationId(id)
-            setFormError(null)
+            selectTote(id)
             window.setTimeout(() => focusUnlessEditing(scanInputRef.current), 50)
           }}
         />
@@ -771,6 +801,7 @@ function WorkshopOrderPickDrawerBody({
           isPending={pickPartsMutation.isPending}
           hasLines={requiredPartLines.length > 0}
           onScan={handleScan}
+          onChoose={chooseScanned}
         />
 
         <PickDraftNotice

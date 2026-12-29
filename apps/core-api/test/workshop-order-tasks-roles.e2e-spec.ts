@@ -912,6 +912,28 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     });
   });
 
+  describe('GET /api/workshop/orders/:id/pick-scan-code (AUT-4097)', () => {
+    const url = (orderId: string) =>
+      `/api/workshop/orders/${orderId}/pick-scan-code?code=W-1234`;
+
+    it('refuses TECH with 403', async () => {
+      const { orderId } = await createTestOrder();
+      await api()
+        .get(url(orderId))
+        .set('Authorization', `Bearer ${techToken}`)
+        .expect(403);
+    });
+
+    it.each(backOfficeTokens)('allows %s', async (_role, getToken) => {
+      const { orderId } = await createTestOrder();
+      const res = await api()
+        .get(url(orderId))
+        .set('Authorization', `Bearer ${getToken()}`)
+        .expect(200);
+      expect(res.body).toEqual({ part: null });
+    });
+  });
+
   describe('GET /api/workshop/orders/:id/pick-availability (AUT-2038)', () => {
     it('refuses TECH with 403', async () => {
       const { orderId } = await createTestOrder();

@@ -27,6 +27,8 @@ export interface WorkshopRequiredPartLine {
   itemNo: string
   /** EAN of the catalog item (order detail only), used to match scans. */
   ean?: string | null
+  /** OE numbers of the catalog item without separators (order detail only), used to match scans. */
+  oemCodes?: string[]
   description: string
   /** The mechanic's own request text (AUT-2309). */
   requestedText?: string | null
@@ -55,6 +57,7 @@ export function getRequiredPartLines(order: WorkshopOrder | null | undefined): W
         taskTitle: task.title,
         itemNo: lineItem.itemNo,
         ean: lineItem.ean ?? null,
+        oemCodes: lineItem.oemCodes,
         description: lineItem.description,
         requestedText: lineItem.requestedText ?? null,
         replacesItemNo: lineItem.replacesItemNo,

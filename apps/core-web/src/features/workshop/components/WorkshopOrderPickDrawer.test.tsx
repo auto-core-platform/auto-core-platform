@@ -82,6 +82,7 @@ describe('WorkshopOrderPickDrawer', () => {
       isLoading: false,
     })
     mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: { lines: [] } } as never)
+    mocked(workshopApi.lookupPickScanCode).mockResolvedValue({ part: null })
     mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({ data: undefined } as never)
     mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     mocked(workshopApi.useReleaseOrderedPickLine).mockReturnValue({
@@ -182,7 +183,7 @@ describe('WorkshopOrderPickDrawer', () => {
   })
 
   // AUT-4080: litres in one scan, typed quantity after a scan, German decimals.
-  it('sets litres with one scan, keeps a comma quantity and takes a number typed after a scan', () => {
+  it('sets litres with one scan, keeps a comma quantity and takes a number typed after a scan', async () => {
     const order = createOrder('tote-1', 20)
     order.tasks[0].lineItems.push({
       id: 'line-2', type: 'PART', catalogItemId: 'catalog-2', itemNo: 'OIL-1', description: 'Oil', qty: 4.5, unit: 'l',
@@ -228,10 +229,10 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(airFilter()).toHaveValue('20')
 
     // After a wrong article a number applies to nothing.
-    scan('WRONG-1')
-    scan('7')
+    await act(async () => scan('WRONG-1'))
+    await act(async () => scan('7'))
     expect(airFilter()).toHaveValue('20')
-    expect(screen.getByRole('alert')).toHaveTextContent('nicht benötigt')
+    expect(screen.getByRole('alert')).toHaveTextContent('Code unbekannt')
   })
 
   // The delayed jump to the scan field after a tote choice must not pull the cursor out of a quantity field.
@@ -763,6 +764,104 @@ describe('WorkshopOrderPickDrawer', () => {
       expect(screen.getByTestId('pick-tote-assigned')).toHaveTextContent('TOTE-01 - Primary Tote')
       expect(screen.queryByRole('combobox')).toBeNull()
       expect(screen.queryByTestId('pick-tote-occupied')).toBeNull()
+    })
+  })
+
+  describe('scanned codes (AUT-4097)', () => {
+    function renderScan(orderTote: string | null = null, lines: object[] = []) {
+      const order = createOrder(orderTote as never)
+      order.tasks[0].lineItems.push(...(lines as never[]))
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false })
+      mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({
+        data: {
+          totes: [{ id: 'tote-2', code: 'TOTE-02', name: 'Overflow Tote', occupiedByOrderNumber: 'WO-2026-0004' }],
+          suggestedLocationId: null,
+        },
+      } as never)
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <MemoryRouter>
+            <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+    }
+    const scan = async (code: string) => {
+      const input = screen.getByTestId('pick-scan-input')
+      await act(async () => {
+        fireEvent.change(input, { target: { value: code } })
+        fireEvent.keyDown(input, { key: 'Enter' })
+      })
+    }
+    const feedback = () => screen.getByTestId('pick-scan-feedback')
+
+    it('selects the scanned tote and names the holder of an occupied one', async () => {
+      await changeUiLanguage('de')
+      renderScan()
+
+      await scan('tote-02')
+      expect(feedback()).toHaveTextContent('Kiste TOTE-02: belegt durch WO-2026-0004')
+      expect(screen.getByRole('combobox')).not.toHaveTextContent('TOTE-02')
+
+      await scan('TOTE-01')
+      expect(feedback()).toHaveTextContent('Kiste TOTE-01 gewählt')
+      expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
+    })
+
+    it('keeps the tote of the order when another label is scanned', async () => {
+      await changeUiLanguage('de')
+      renderScan('tote-1')
+
+      await scan('TOTE-02')
+      expect(feedback()).toHaveTextContent('Auftrag liegt in Kiste TOTE-01')
+    })
+
+    it('tells a foreign part from an unknown code and from a failed check', async () => {
+      await changeUiLanguage('de')
+      mocked(workshopApi.lookupPickScanCode)
+        .mockResolvedValueOnce({ part: { name: 'Oil Filter', brand: 'Mahle' } })
+        .mockResolvedValueOnce({ part: null })
+        .mockRejectedValueOnce(new Error('offline'))
+      renderScan('tote-1')
+
+      await scan('OF-1007-MAH')
+      expect(feedback()).toHaveTextContent('Oil Filter – Mahle gehört nicht zu diesem Auftrag')
+      await scan('W-1234')
+      expect(feedback()).toHaveTextContent('W-1234: Code unbekannt')
+      await scan('W-9999')
+      expect(feedback()).toHaveTextContent('W-9999: nicht geprüft, nichts gebucht')
+      expect(screen.getByLabelText(qtyLabel)).toHaveValue('2')
+    })
+
+    it('drops the answer of an older scan', async () => {
+      await changeUiLanguage('de')
+      let answer: (value: { part: null }) => void = () => undefined
+      mocked(workshopApi.lookupPickScanCode).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+      renderScan('tote-1')
+
+      await scan('W-1234')
+      await scan('PART-001')
+      await act(async () => answer({ part: null }))
+      expect(feedback()).toHaveTextContent('PART-001: 1 von 2')
+    })
+
+    it('asks which part for a shared OE number and counts the chosen one', async () => {
+      await changeUiLanguage('de')
+      const second = {
+        id: 'line-2', type: 'PART', catalogItemId: 'catalog-2', itemNo: 'PART-002', description: 'Oil', qty: 2,
+        oemCodes: ['06J115403Q'],
+      }
+      const third = { ...second, id: 'line-3', catalogItemId: 'catalog-3', itemNo: 'PART-003', description: 'Seal' }
+      renderScan('tote-1', [second, third])
+
+      await scan('06J115403Q')
+      expect(feedback()).toHaveTextContent('06J115403Q: Welches Teil?')
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'PART-003 · Seal' }))
+      })
+      expect(feedback()).toHaveTextContent('PART-003: 1 von 2')
+      expect(screen.queryByTestId('pick-scan-choices')).not.toBeInTheDocument()
+      expect(screen.getByTestId('pick-scan-input')).toHaveFocus()
     })
   })
 

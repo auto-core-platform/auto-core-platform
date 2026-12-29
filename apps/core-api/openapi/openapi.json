@@ -21408,6 +21408,46 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/pick-scan-code": {
+      "get": {
+        "operationId": "WorkshopController_lookupPickScanCode",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Article behind a scanned code, null when unknown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPickScanCodeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/pick-parts": {
       "post": {
         "operationId": "WorkshopController_pickParts",
@@ -86781,6 +86821,13 @@
             "nullable": true,
             "description": "EAN of the linked catalog item (order detail and pick list); used to match scanner input."
           },
+          "oemCodes": {
+            "description": "OE numbers of the linked catalog item, upper case without separators (order detail and pick list); used to match scanner input.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "unitPrice": {
             "type": "number"
           },
@@ -89786,6 +89833,39 @@
         "required": [
           "totes",
           "suggestedLocationId"
+        ]
+      },
+      "WorkshopPickScanPartDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "brand"
+        ]
+      },
+      "WorkshopPickScanCodeResponseDto": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopPickScanPartDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "part"
         ]
       },
       "PickWorkshopPartsLineDto": {

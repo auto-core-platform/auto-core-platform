@@ -99,6 +99,18 @@ export function useWorkshopPickAvailability(orderId: string | null, enabled: boo
   })
 }
 
+/** AUT-4097: the article behind a scanned code that no line matches; `part` is null for an unknown code. */
+export async function lookupPickScanCode(
+  orderId: string,
+  code: string,
+): Promise<{ part: { name: string; brand: string | null } | null }> {
+  const response = await fetchWithAuth(
+    `${WORKSHOP_API}/orders/${encodeURIComponent(orderId)}/pick-scan-code?code=${encodeURIComponent(code)}`,
+  )
+  if (!response.ok) throw await parseErrorResponse(response, 'Failed to look up the scanned code')
+  return response.json()
+}
+
 /** "Aus Lager nehmen": releases the ordered quantity of a part line so free stock can be picked (AUT-2762). */
 export const useReleaseOrderedPickLine = () => {
   const queryClient = useQueryClient()
