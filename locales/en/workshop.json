@@ -1743,6 +1743,7 @@
     "deleteTask": "Delete task",
     "deleting": "Deleting...",
     "fieldSaveFailed": "{{record}}: {{field}} not saved, previous value restored.",
+    "saveAgain": "Save again",
     "fieldLabels": {
       "workshopNote": "Note to the workshop",
       "notes": "Internal notes",

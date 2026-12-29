@@ -468,6 +468,7 @@ function ReportedIssueLine({ order, isLocked, onSave, onSavePriority }: Reported
           placeholder={t('taskList.reportedIssuePlaceholder')}
           value={issue}
           readOnly={isLocked}
+          saveOnLeave
           onEditStart={(value) => (knownIssue.current = value)}
           onSave={(value) => onSave(value, knownIssue.current)}
           emptyText={t('taskList.reportedIssueEmpty')}

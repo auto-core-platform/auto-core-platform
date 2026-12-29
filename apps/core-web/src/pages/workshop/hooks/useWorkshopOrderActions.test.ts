@@ -122,13 +122,14 @@ describe('useWorkshopOrderActions optimistic notes and reported issue', () => {
   })
 
   it.each([
-    { field: 'notes' as const, save: (r: ReturnType<typeof useWorkshopOrderActions>) => r.saveNotes('After'), failed: 'orderDetail.toast.notesSaveFailed' },
+    { field: 'notes' as const, save: (r: ReturnType<typeof useWorkshopOrderActions>) => r.saveNotes('After'), failed: 'orderDetail.toast.notesSaveFailed', known: 'Before' },
     {
       field: 'reportedIssue' as const,
       save: (r: ReturnType<typeof useWorkshopOrderActions>) => r.saveReportedIssue('After'),
       failed: 'orderDetail.toast.reportedIssueSaveFailed',
+      known: '',
     },
-  ])('keeps a failure marker with Retry after the $field save is rejected', async ({ field, save, failed }) => {
+  ])('keeps a failure marker with Retry after the $field save is rejected', async ({ field, save, failed, known }) => {
     mutateAsync.mockRejectedValueOnce(new Error('rejected')).mockResolvedValue({ ...order, updatedAt: '2026-11-05T12:00:00.000Z' })
     const { result } = renderHook(() => useWorkshopOrderActions(order, false))
 
@@ -136,10 +137,31 @@ describe('useWorkshopOrderActions optimistic notes and reported issue', () => {
       await save(result.current)
     })
     expect(toast.error).toHaveBeenCalledWith(failed)
-    expect(result.current.failures).toEqual([{ field, value: 'After' }])
+    expect(result.current.failures).toEqual([{ field, value: { text: 'After', known } }])
 
     await act(async () => result.current.retry(result.current.failures[0]!))
     expect(mutateAsync).toHaveBeenCalledTimes(2)
     expect(result.current.failures).toEqual([])
+  })
+
+  it('AUT-4035: keeps the own text of a failed save for the return to the page and saves it again from the same start', async () => {
+    let fail!: (reason: unknown) => void
+    mutateAsync.mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject))).mockResolvedValue(order)
+    const left = { ...order, id: 'order-left' }
+    const page = renderHook(() => useWorkshopOrderActions(left, false))
+    await act(async () => {
+      await page.result.current.saveNotes('After')
+    })
+    page.unmount()
+    await act(async () => fail(new Error('offline')))
+
+    const other = renderHook(() => useWorkshopOrderActions({ ...order, id: 'order-other' }, false))
+    expect(other.result.current.failures).toEqual([])
+    const back = renderHook(() => useWorkshopOrderActions(left, false))
+    expect(back.result.current.failures).toEqual([{ field: 'notes', value: { text: 'After', known: 'Before' } }])
+
+    await act(async () => back.result.current.retry(back.result.current.failures[0]!))
+    expect(mutateAsync).toHaveBeenLastCalledWith({ id: 'order-left', notes: 'After', expectedNotes: 'Before' })
+    expect(back.result.current.failures).toEqual([])
   })
 })
