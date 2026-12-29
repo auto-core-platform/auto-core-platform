@@ -2086,6 +2086,8 @@
       "staffingNone": "No mechanics",
       "staffingHours": "{{hours}} available",
       "staffingAway": "Away: {{names}}",
+      "pendingLeave_one": "{{count}} request open",
+      "pendingLeave_other": "{{count}} requests open",
       "total": "Total",
       "totalBooked": "{{booked}} / {{available}}",
       "totalFree": "{{hours}} free · {{percent}}",
