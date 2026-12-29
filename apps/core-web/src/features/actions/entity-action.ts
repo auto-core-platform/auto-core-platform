@@ -411,6 +411,7 @@ export const ENTITY_ACTION_IDS = {
   invoiceDownloadPdf: 'invoice.downloadPdf',
   invoicePreview: 'invoice.preview',
   invoiceSend: 'invoice.send',
+  invoicePrint: 'invoice.print',
   pdfPreviewOpenInNewTab: 'pdfPreview.openInNewTab',
   invoiceCreateCreditNote: 'invoice.createCreditNote',
   invoiceRequestCreditNote: 'invoice.requestCreditNote',
