@@ -6124,6 +6124,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/planner/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopPlannerController_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/planner/slots": {
         parameters: {
             query?: never;
@@ -26799,6 +26815,25 @@ export interface components {
         IntakeDayResponseDto: {
             timezone: string;
             orders: components["schemas"]["IntakeDayOrderDto"][];
+        };
+        PlannerSearchHitDto: {
+            orderId: string;
+            orderNumber: string;
+            scheduledStartAt: string;
+            customerName?: string | null;
+            plate?: string | null;
+            vehicleName?: string | null;
+            reportedIssue?: string | null;
+            /** @description True when the order has a card on the planner (active and with a bay). */
+            onPlanner: boolean;
+        };
+        PlannerSearchResponseDto: {
+            /** @description Matching orders with a card in the shown range. */
+            visibleOrderIds: string[];
+            /** @description Matching appointments without a card in the shown range: next ones first, then past ones, newest first. */
+            hits: components["schemas"]["PlannerSearchHitDto"][];
+            /** @description More appointments match than are listed. */
+            hasMore: boolean;
         };
         PlannerFreeSlotDto: {
             /** Format: uuid */
@@ -53829,6 +53864,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntakeDayResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopPlannerController_search: {
+        parameters: {
+            query: {
+                /** @description Start of the range the planner shows. */
+                from: string;
+                q: string;
+                /** @description End of the range the planner shows. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerSearchResponseDto"];
                 };
             };
         };
