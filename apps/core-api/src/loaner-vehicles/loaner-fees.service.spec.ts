@@ -14,7 +14,7 @@ function openBooking(orderStatus: SalesOrderStatus) {
     loaner_vehicle: { display_name: 'Pool Golf', site_id: 's-1' },
     fee_quantity_days: 2,
     fee_unit_price_cents: 3900,
-    fee_cost_bearer: CostBearer.CUSTOMER,
+    fee_cost_bearer: CostBearer.CUSTOMER as CostBearer,
     fee_sales_order_id: 'so-old',
     fee_sales_order: { id: 'so-old', status: orderStatus },
     charges: [] as Array<Record<string, unknown>>,
