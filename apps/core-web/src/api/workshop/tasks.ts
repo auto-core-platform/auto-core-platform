@@ -137,7 +137,7 @@ export const useUpdateWorkshopTask = () => {
             ...current,
             tasks: current.tasks?.map((task) =>
               task.id === variables.taskId
-                ? { ...task, mechanicNotes: variables.mechanicNotes ?? task.mechanicNotes }
+                ? { ...task, title: variables.title ?? task.title, mechanicNotes: variables.mechanicNotes ?? task.mechanicNotes }
                 : task,
             ),
           }

@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from '../client'
@@ -17,8 +18,8 @@ export function useWorkshopPickList(queryParams?: DataTableQueryParams, when: Pi
     queryFn: async () => {
       const url = buildDataTableUrl(`${WORKSHOP_API}/pick-list`, queryParams, {
         searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
-        // Pick progress (open, partial) and estimate approval (waiting) facets: the API filters them.
-        exactFilterMap: { pickState: 'pickState', approval: 'approval' },
+        // Pick progress, estimate approval (waiting) and priority facets: the API filters them.
+        exactFilterMap: { pickState: 'pickState', approval: 'approval', priority: 'priority' },
         extraParams: when === 'all' ? undefined : { when },
       })
       const response = await fetchWithAuth(url)
@@ -83,6 +84,13 @@ export interface WorkshopPickAvailabilityLocation {
   parentName: string | null
 }
 
+export interface WorkshopPickAvailabilityBin extends WorkshopPickAvailabilityLocation {
+  /** Taken from this bin when the pick names none. */
+  planned: string
+  /** The most the line can take from this bin. */
+  available: string
+}
+
 export interface WorkshopPickAvailabilityLine {
   workshopTaskLineItemId: string
   remaining: string
@@ -99,6 +107,8 @@ export interface WorkshopPickAvailabilityLine {
   purchaseOrder: { id: string; number: string } | null
   /** Source bin (reservation bin, else bin with most free stock); null without stock. */
   location: WorkshopPickAvailabilityLocation | null
+  /** Bins the line can be picked from, suggested ones first (AUT-4086). */
+  bins?: WorkshopPickAvailabilityBin[]
 }
 
 /** Fehlmenge per pickable line (stock at the active site that no reservation covers). */
@@ -142,12 +152,17 @@ export function useWorkshopPickShortages(orderIds: string[], allowed = true) {
   })
 }
 
-async function postPickRequest<T>(url: string, fallbackMessage: string, payload?: unknown): Promise<T> {
+async function postPickRequest<T>(
+  url: string,
+  fallbackMessage: string,
+  payload?: unknown,
+  headers?: Record<string, string>,
+): Promise<T> {
   const response = await fetchWithAuth(
     url,
     payload === undefined
       ? { method: 'POST' }
-      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) },
+      : { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(payload) },
   )
   if (!response.ok) throw await parseErrorResponse(response, fallbackMessage)
   return response.json()
@@ -159,12 +174,36 @@ function invalidatePickQueries(queryClient: QueryClient, orderId: string) {
   queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
 }
 
+/** Not `@/lib/id`: this file loads at startup and the import would add a chunk there. Also works over plain HTTP. */
+const randomKey = () => crypto.getRandomValues(new Uint32Array(4)).join('-')
+
+/**
+ * One idempotency key per booking (AUT-4085): sending the same booking again after a lost answer books nothing.
+ * `clear` after a success, so the next booking of the same quantity is a new one.
+ */
+function useBookingKeys() {
+  const keys = useRef(new Map<string, string>())
+  return {
+    keyFor: (booking: unknown) => {
+      const signature = JSON.stringify(booking)
+      const key = keys.current.get(signature) ?? randomKey()
+      keys.current.set(signature, key)
+      return key
+    },
+    clear: () => keys.current.clear(),
+  }
+}
+
 export const usePickWorkshopParts = () => {
   const queryClient = useQueryClient()
+  const bookingKeys = useBookingKeys()
   return useMutation<WorkshopPickPartsResponse, WorkshopApiError, { orderId: string; payload: WorkshopPickPartsPayload }>({
     mutationFn: ({ orderId, payload }) =>
-      postPickRequest(`${WORKSHOP_API}/orders/${orderId}/pick-parts`, i18n.t('workshop:pick.drawer.failed'), payload),
+      postPickRequest(`${WORKSHOP_API}/orders/${orderId}/pick-parts`, i18n.t('workshop:pick.drawer.failed'), payload, {
+        'Idempotency-Key': bookingKeys.keyFor([orderId, payload]),
+      }),
     onSuccess: (_result, { orderId }) => {
+      bookingKeys.clear()
       invalidatePickQueries(queryClient, orderId)
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
     },

@@ -7,7 +7,7 @@ import { DisabledReason, disabledReasonDescribedBy } from "@/components/ui/disab
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { receiptQuantitiesLabel } from "./receipt-labels";
+import { RECEIPT_COLUMNS, receiptQuantitiesLabel } from "./receipt-labels";
 
 export type ReceiptRowActions = {
   onReverse: (receiptId: string) => void;
@@ -26,7 +26,7 @@ function RowButtons({ receipt, onReverse, onCorrect }: { receipt: PurchaseReceip
   const reasonId = useId();
   const blocked = useBlockReason(receipt);
   return (
-    <div className="flex flex-col gap-1 sm:col-span-4 sm:items-end">
+    <div className="flex flex-col gap-1 @min-[36rem]/receipts:col-span-4 @min-[36rem]/receipts:items-end">
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           type="button"
@@ -59,7 +59,7 @@ function RowButtons({ receipt, onReverse, onCorrect }: { receipt: PurchaseReceip
 function ReversedNote({ reversed }: { reversed: NonNullable<PurchaseReceipt["reversed"]> }) {
   const { t } = useTranslation("finance");
   return (
-    <div className="flex flex-wrap items-center gap-2 sm:col-span-4">
+    <div className="flex flex-wrap items-center gap-2 @min-[36rem]/receipts:col-span-4">
       <Badge variant="outline">{t("purchaseOrders.detail.receipts.reversedBadge")}</Badge>
       <span className="text-muted-foreground">
         {t("purchaseOrders.detail.receipts.reversedBy", {
@@ -87,9 +87,18 @@ export function PurchaseOrderReceiptRow({
     ? (receipt.received_by.name ?? t("purchaseOrders.detail.history.unknownActor"))
     : t("purchaseOrders.detail.history.system");
   return (
-    <li className="grid min-w-0 gap-1 break-words py-3 text-sm sm:grid-cols-[7rem_1fr_1fr_10rem] sm:gap-x-4">
+    <li className={cn("grid min-w-0 gap-1 break-words py-3 text-sm first:pt-1 last:pb-0", RECEIPT_COLUMNS)}>
       <span className="font-medium">{formatDate(receipt.received_on)}</span>
-      <span>{receipt.delivery_note_number ?? t("purchaseOrders.detail.receipts.noDeliveryNote")}</span>
+      <span>
+        {receipt.delivery_note_number ? (
+          <>
+            <span className="text-muted-foreground @min-[36rem]/receipts:hidden">{t("purchaseOrders.detail.receipts.colDeliveryNote")} </span>
+            <span>{receipt.delivery_note_number}</span>
+          </>
+        ) : (
+          t("purchaseOrders.detail.receipts.noDeliveryNote")
+        )}
+      </span>
       <span>
         <span className={cn(reversed && "line-through")}>{receiptQuantitiesLabel(receipt, po)}</span>
         {receipt.note ? (

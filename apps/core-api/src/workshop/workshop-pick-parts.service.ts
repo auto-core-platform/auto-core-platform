@@ -40,6 +40,7 @@ import {
   isOrderPickableNow,
   PICK_WRITE_ORDER_STATUSES,
 } from './workshop-pick-window.js';
+import { claimPickKey, rememberPickKey } from './workshop-pick-replay.js';
 import { releaseOrderedLineReservations } from './workshop-pick-release-ordered.helpers.js';
 import {
   calculatePickAvailability,
@@ -55,6 +56,7 @@ import {
   loadAndLockPickContext,
   resolveMissingToTotals,
 } from './workshop-pick-allocation.helpers.js';
+import { bindReservationsToSourceBins } from './workshop-pick-source-bins.helpers.js';
 import type {
   LockRowsFn,
   MovedLineResult,
@@ -408,11 +410,18 @@ export class WorkshopPickPartsService {
     return { orderId };
   }
 
-  async pickParts(orderId: string, dto: PickWorkshopPartsDto) {
+  /** With a key the booking happens once: a repeat answers like the first request (AUT-4085). */
+  async pickParts(
+    orderId: string,
+    dto: PickWorkshopPartsDto,
+    idempotencyKey?: string,
+  ) {
     return this.executePick(
       orderId,
       dto.destinationLocationId,
       aggregateRequestedPicks(dto.items),
+      undefined,
+      idempotencyKey === undefined ? undefined : { key: idempotencyKey, dto },
     );
   }
 
@@ -446,6 +455,7 @@ export class WorkshopPickPartsService {
     requestedPicks: Map<string, RequestedPick>,
     resolvePicks: ResolvePicksFn = (_tx, _tenantId, picks) =>
       Promise.resolve(picks),
+    replay?: { key: string; dto: PickWorkshopPartsDto },
   ) {
     assertWorkshopTaskWriteRole(this.tenantContext, 'Picking workshop parts');
     const tenantId = await this.tenantContext.getTenantId();
@@ -453,6 +463,11 @@ export class WorkshopPickPartsService {
 
     const pushRowIds: string[] = [];
     const result = await this.prisma.$transaction(async (tx) => {
+      // Before any order check: a repeat must answer even after the first booking changed the order.
+      const booked =
+        replay &&
+        (await claimPickKey(tx, { tenantId, siteId, orderId, ...replay }));
+      if (booked) return booked;
       const { order, destinationLocation } =
         await this.validateOrderAndStagingLocation({
           tx,
@@ -479,6 +494,18 @@ export class WorkshopPickPartsService {
           movedLines: [] as MovedLineResult[],
         };
       }
+      await bindReservationsToSourceBins(
+        {
+          tx,
+          atp: this.atpService,
+          lockRows: lockRowsFn,
+          tenantId,
+          siteId,
+        },
+        lines,
+        reservationsByLine,
+        picks,
+      );
       await reserveMissingPickQuantities(
         tx,
         this.atpService,
@@ -522,6 +549,9 @@ export class WorkshopPickPartsService {
       });
 
       pushRowIds.push(...staged.pushRowIds);
+      if (replay) {
+        await rememberPickKey(tx, tenantId, replay.key, transferGroupId);
+      }
       return {
         id: order.id,
         stagingLocationId: destinationLocation.id,

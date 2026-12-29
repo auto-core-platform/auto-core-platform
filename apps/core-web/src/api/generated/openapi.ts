@@ -6921,6 +6921,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/task-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["WorkshopController_reorderTasks"];
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["WorkshopController_reorderTaskLines"];
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_copyTaskLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/tasks/{taskId}": {
         parameters: {
             query?: never;
@@ -28674,6 +28722,26 @@ export interface components {
             /** @description Name of the parent location (warehouse or shelf). */
             parentName: string | null;
         };
+        WorkshopPickAvailabilityBinDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example A-01 */
+            code: string;
+            /** @example Regal A, Fach 01 */
+            name: string;
+            /** @description Name of the parent location (warehouse or shelf). */
+            parentName: string | null;
+            /**
+             * @description Taken from this bin when the pick names none.
+             * @example 1
+             */
+            planned: string;
+            /**
+             * @description The most the line can take from this bin.
+             * @example 3
+             */
+            available: string;
+        };
         WorkshopPickAvailabilityLineDto: {
             /** Format: uuid */
             workshopTaskLineItemId: string;
@@ -28711,6 +28779,8 @@ export interface components {
             purchaseOrder: components["schemas"]["WorkshopPickAvailabilityPurchaseOrderDto"] | null;
             /** @description Source bin: the reservation bin, else the bin with the most free stock. Null without stock. */
             location: components["schemas"]["WorkshopPickAvailabilityLocationDto"] | null;
+            /** @description Bins the line can be picked from; those with a planned quantity first. */
+            bins: components["schemas"]["WorkshopPickAvailabilityBinDto"][];
         };
         WorkshopPickAvailabilityResponseDto: {
             lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
@@ -28782,7 +28852,10 @@ export interface components {
             workshopTaskLineItemId: string;
             /** @example 4 */
             quantity: number;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Storage bin to take this quantity from; one line may be listed once per bin. Without it the bin is chosen by the server.
+             */
             sourceLocationId?: string;
         };
         PickWorkshopPartsDto: {
@@ -28812,6 +28885,14 @@ export interface components {
             /** @example WO-PICK-<order-id>-<timestamp> */
             transferGroupId: string;
             movedLines: components["schemas"]["PickWorkshopPartMovedLineResponseDto"][];
+        };
+        ReorderWorkshopTasksDto: {
+            /** @description All task ids of the order in their new order. */
+            taskIds: string[];
+        };
+        ReorderWorkshopTaskLinesDto: {
+            /** @description All line ids of the task in their new order; cancelled lines may be left out. */
+            lineIds: string[];
         };
         WorkshopPriceDecisionDto: {
             /** @enum {string} */
@@ -54018,6 +54099,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged) */
                 pickState?: string;
+                /** @description Priority facet, comma-separated: URGENT, HIGH, NORMAL (includes orders without a priority) */
+                priority?: string;
                 /** @description Free-text search: order number, customer, plate or vehicle */
                 search?: string;
                 sortDirection?: "asc" | "desc";
@@ -54918,7 +55001,10 @@ export interface operations {
     WorkshopController_pickParts: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Key of one booking, chosen by the device. A repeat with the same key and body books nothing and returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };
@@ -54937,6 +55023,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PickWorkshopPartsResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_reorderTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderWorkshopTasksDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_reorderTaskLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderWorkshopTaskLinesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_copyTaskLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
                 };
             };
         };

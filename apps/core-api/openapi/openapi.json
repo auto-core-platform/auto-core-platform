@@ -19986,6 +19986,16 @@
             }
           },
           {
+            "name": "priority",
+            "required": false,
+            "in": "query",
+            "description": "Priority facet, comma-separated: URGENT, HIGH, NORMAL (includes orders without a priority)",
+            "schema": {
+              "example": "URGENT,HIGH",
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -21431,6 +21441,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Key of one booking, chosen by the device. A repeat with the same key and body books nothing and returns the first answer.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -21450,6 +21469,143 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PickWorkshopPartsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/task-order": {
+      "patch": {
+        "operationId": "WorkshopController_reorderTasks",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderWorkshopTasksDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-order": {
+      "patch": {
+        "operationId": "WorkshopController_reorderTaskLines",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderWorkshopTaskLinesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/copy": {
+      "post": {
+        "operationId": "WorkshopController_copyTaskLine",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
                 }
               }
             }
@@ -89394,6 +89550,46 @@
           "parentName"
         ]
       },
+      "WorkshopPickAvailabilityBinDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "A-01"
+          },
+          "name": {
+            "type": "string",
+            "example": "Regal A, Fach 01"
+          },
+          "parentName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the parent location (warehouse or shelf)."
+          },
+          "planned": {
+            "type": "string",
+            "example": "1",
+            "description": "Taken from this bin when the pick names none."
+          },
+          "available": {
+            "type": "string",
+            "example": "3",
+            "description": "The most the line can take from this bin."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "parentName",
+          "planned",
+          "available"
+        ]
+      },
       "WorkshopPickAvailabilityLineDto": {
         "type": "object",
         "properties": {
@@ -89450,6 +89646,13 @@
                 "$ref": "#/components/schemas/WorkshopPickAvailabilityLocationDto"
               }
             ]
+          },
+          "bins": {
+            "description": "Bins the line can be picked from; those with a planned quantity first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopPickAvailabilityBinDto"
+            }
           }
         },
         "required": [
@@ -89461,7 +89664,8 @@
           "ordered",
           "releasable",
           "purchaseOrder",
-          "location"
+          "location",
+          "bins"
         ]
       },
       "WorkshopPickAvailabilityResponseDto": {
@@ -89681,7 +89885,8 @@
           },
           "sourceLocationId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "description": "Storage bin to take this quantity from; one line may be listed once per bin. Without it the bin is chosen by the server."
           }
         },
         "required": [
@@ -89782,6 +89987,36 @@
           "stagingLocationId",
           "transferGroupId",
           "movedLines"
+        ]
+      },
+      "ReorderWorkshopTasksDto": {
+        "type": "object",
+        "properties": {
+          "taskIds": {
+            "description": "All task ids of the order in their new order.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "taskIds"
+        ]
+      },
+      "ReorderWorkshopTaskLinesDto": {
+        "type": "object",
+        "properties": {
+          "lineIds": {
+            "description": "All line ids of the task in their new order; cancelled lines may be left out.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "lineIds"
         ]
       },
       "WorkshopPriceDecisionDto": {

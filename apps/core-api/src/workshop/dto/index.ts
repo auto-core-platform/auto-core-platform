@@ -33,3 +33,4 @@ export * from './workshop-labor-entry.dto.js';
 export * from './supplementary-billing-response.dto.js';
 export * from './reassign-board.dto.js';
 export * from './workshop-payer-prices.dto.js';
+export * from './workshop-sort-order.dto.js';

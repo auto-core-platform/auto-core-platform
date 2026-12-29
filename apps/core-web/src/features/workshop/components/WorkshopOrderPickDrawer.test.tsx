@@ -70,6 +70,7 @@ describe('WorkshopOrderPickDrawer', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()
+    window.localStorage.clear()
     accessState.withoutLocationManage = false
 
     mocked(authSessionApi.useAuthSession).mockReturnValue({ data: { activeRole: 'SALES' } })
@@ -404,6 +405,20 @@ describe('WorkshopOrderPickDrawer', () => {
     })
   })
 
+  it.each([
+    ['URGENT', 1],
+    [null, 0],
+  ])('shows the Dringend badge in the drawer for priority %s (AUT-4087)', (priority, expected) => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: { ...createOrder('tote-1'), priority }, isLoading: false })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.queryAllByText(deWorkshop.orderPriorityBadge.URGENT)).toHaveLength(expected)
+  })
+
   it('shows fully picked lines greyed with a check, without an input, and blocks confirm', () => {
     mocked(workshopApi.useWorkshopOrder).mockReturnValue({
       data: createOrder('tote-1', 2, 'IN_PROGRESS', 2),
@@ -465,6 +480,93 @@ describe('WorkshopOrderPickDrawer', () => {
     })
 
     expect(toast.error).toHaveBeenCalledWith(deWorkshop.pick.drawer.failed)
+  })
+
+  describe('source bins (AUT-4086)', () => {
+    const bin = (id: string, name: string, planned: string, available: string) => ({
+      id,
+      code: id,
+      name,
+      parentName: null,
+      planned,
+      available,
+    })
+
+    function renderWithBins(bins: ReturnType<typeof bin>[]) {
+      const mutateAsync = vi.fn().mockResolvedValue({})
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
+      mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({
+        data: {
+          lines: [
+            {
+              workshopTaskLineItemId: 'line-1',
+              remaining: '2',
+              shortage: '0',
+              reserved: '0',
+              available: '4',
+              ordered: '0',
+              releasable: '0',
+              purchaseOrder: null,
+              location: null,
+              bins,
+            },
+          ],
+        },
+      } as never)
+      render(
+        <MemoryRouter>
+          <QueryClientProvider client={createQueryClient()}>
+            <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+          </QueryClientProvider>
+        </MemoryRouter>,
+      )
+      return mutateAsync
+    }
+
+    const shownBins = () => screen.getAllByTestId('pick-line-bin').map((entry) => entry.textContent)
+    const confirmPick = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+    const twoBins = [bin('b03', 'Fach 03', '1', '1'), bin('b12', 'Fach 12', '1', '1'), bin('b20', 'Fach 20', '0', '2')]
+
+    it('names every needed bin with its quantity and follows the typed quantity', () => {
+      renderWithBins(twoBins)
+
+      expect(shownBins()).toEqual(['Fach 03: 1', 'Fach 12: 1'])
+      fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '1' } })
+      expect(shownBins()).toEqual(['Fach 03: 1'])
+    })
+
+    it('books the chosen bin', async () => {
+      const mutateAsync = renderWithBins(twoBins)
+
+      fireEvent.keyDown(screen.getByTestId('pick-line-location'), { key: 'Enter' })
+      const option = deWorkshop.pick.drawer.binOption.replace('{{bin}}', 'Fach 20').replace('{{qty}}', '2')
+      fireEvent.click(screen.getByRole('menuitemradio', { name: option }))
+      expect(shownBins()).toEqual(['Fach 20: 2'])
+      await confirmPick()
+
+      expect(mutateAsync.mock.calls[0][0].payload.items).toEqual([
+        { workshopTaskLineItemId: 'line-1', quantity: 2, sourceLocationId: 'b20' },
+      ])
+    })
+
+    it('sends no bin without a choice', async () => {
+      const mutateAsync = renderWithBins(twoBins)
+
+      await confirmPick()
+
+      expect(mutateAsync.mock.calls[0][0].payload.items).toEqual([{ workshopTaskLineItemId: 'line-1', quantity: 2 }])
+    })
+
+    it('shows a single bin without a choice', () => {
+      renderWithBins([bin('b03', 'Fach 03', '2', '5')])
+
+      expect(screen.getByTestId('pick-line-location')).toHaveTextContent('Fach 03: 2')
+      expect(screen.queryByRole('button', { name: /Fach 03/ })).not.toBeInTheDocument()
+    })
   })
 
   // AUT-2058: the success toast offers the tote slip with order, mechanic and tote.
@@ -811,3 +913,159 @@ describe('WorkshopOrderPickDrawer', () => {
   })
 })
 
+
+describe('WorkshopOrderPickDrawer saved draft (AUT-4082)', () => {
+  const draftKey = 'acp:pick-draft:order-1'
+  const mutateAsync = vi.fn()
+  let order = createOrder('tote-1')
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.localStorage.clear()
+    order = createOrder('tote-1')
+    mutateAsync.mockResolvedValue({})
+    mocked(authSessionApi.useAuthSession).mockReturnValue({ data: { activeRole: 'SALES' } })
+    mocked(locationsApi.useLocations).mockReturnValue({
+      data: [{ id: 'tote-1', code: 'TOTE-01', name: 'Primary Tote', type: 'staging_tote' }],
+      isLoading: false,
+    })
+    mocked(workshopApi.useWorkshopOrder).mockImplementation(() => ({ data: order, isLoading: false }))
+    mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: { lines: [] } } as never)
+    mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({ data: undefined } as never)
+    mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
+    mocked(workshopApi.useReleaseOrderedPickLine).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+      variables: undefined,
+    } as never)
+  })
+
+  afterEach(cleanup)
+
+  const openDrawer = () =>
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  const quantity = () => screen.getByLabelText(qtyLabel)
+  const scan = () => {
+    const field = screen.getByTestId('pick-scan-input')
+    fireEvent.change(field, { target: { value: 'PART-001' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+  }
+  const discardButton = () => screen.queryByRole('button', { name: deWorkshop.pick.drawer.discard })
+
+  it('marks an untouched quantity as prefilled and saves nothing', () => {
+    openDrawer()
+
+    expect(screen.getByText(deWorkshop.pick.drawer.prefilled)).toBeInTheDocument()
+    expect(screen.queryByTestId('pick-line-counted')).not.toBeInTheDocument()
+    expect(discardButton()).not.toBeInTheDocument()
+    expect(window.localStorage.getItem(draftKey)).toBeNull()
+  })
+
+  it('shows the same scanned quantity with its check mark after closing and reopening', () => {
+    const first = openDrawer()
+    scan()
+    first.unmount()
+
+    openDrawer()
+
+    expect(quantity()).toHaveValue('1')
+    expect(screen.getByTestId('pick-line-counted')).toHaveTextContent(deWorkshop.pick.drawer.counted)
+    expect(screen.queryByText(deWorkshop.pick.drawer.prefilled)).not.toBeInTheDocument()
+    // The next scan builds on the saved count instead of starting over.
+    scan()
+    expect(quantity()).toHaveValue('2')
+  })
+
+  it('keeps a typed quantity and marks it as counted', () => {
+    const first = openDrawer()
+    fireEvent.change(quantity(), { target: { value: '1' } })
+    first.unmount()
+
+    openDrawer()
+
+    expect(quantity()).toHaveValue('1')
+    expect(screen.getByTestId('pick-line-counted')).toBeInTheDocument()
+    expect(screen.queryByTestId('pick-draft-changed')).not.toBeInTheDocument()
+  })
+
+  it('warns when the order changed since the parts were counted', () => {
+    const first = openDrawer()
+    scan()
+    first.unmount()
+    order = createOrder('tote-1', 5)
+
+    openDrawer()
+
+    expect(screen.getByTestId('pick-draft-changed')).toHaveTextContent(deWorkshop.pick.drawer.draftChanged)
+    expect(quantity()).toHaveValue('1')
+  })
+
+  it('deletes the saved counts on discard and shows the prefill again', () => {
+    openDrawer()
+    scan()
+
+    fireEvent.click(discardButton()!)
+
+    expect(window.localStorage.getItem(draftKey)).toBeNull()
+    expect(quantity()).toHaveValue('2')
+    expect(screen.queryByTestId('pick-scan-feedback')).not.toBeInTheDocument()
+    expect(screen.getByText(deWorkshop.pick.drawer.prefilled)).toBeInTheDocument()
+  })
+
+  it('deletes the saved counts after booking', async () => {
+    openDrawer()
+    scan()
+    expect(window.localStorage.getItem(draftKey)).not.toBeNull()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith({
+      orderId: 'order-1',
+      payload: { destinationLocationId: 'tote-1', items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }] },
+    })
+    expect(window.localStorage.getItem(draftKey)).toBeNull()
+  })
+
+  it('keeps the saved counts when booking fails', async () => {
+    mutateAsync.mockRejectedValue(new Error('offline'))
+    openDrawer()
+    scan()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+    })
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+    expect(window.localStorage.getItem(draftKey)).not.toBeNull()
+  })
+
+  it('keeps the focus on the scan field and drops a rejected scan message on discard', () => {
+    openDrawer()
+    scan()
+    scan()
+    scan()
+    expect(screen.getByTestId('pick-scan-feedback')).toHaveTextContent('bereits komplett')
+
+    fireEvent.click(discardButton()!)
+
+    expect(screen.queryByTestId('pick-scan-feedback')).not.toBeInTheDocument()
+    expect(screen.getByTestId('pick-scan-input')).toHaveFocus()
+  })
+
+  it.each(['{broken', '{"edits":null,"counted":[]}'])('opens with the prefill when the saved entry is %s', (entry) => {
+    window.localStorage.setItem(draftKey, entry)
+
+    openDrawer()
+
+    expect(quantity()).toHaveValue('2')
+    expect(discardButton()).not.toBeInTheDocument()
+  })
+})

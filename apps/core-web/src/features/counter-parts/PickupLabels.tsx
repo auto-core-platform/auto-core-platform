@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useCounterStatus } from '@/api/counter-parts'
 import type { PurchaseOrder } from '@/api/types'
+import { SIDE_ACTION } from '@/components/document/SideCardHeader'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { createCounterPartPrintLabelsAction } from '@/features/actions/counter-part-actions'
 import { CounterActionButton } from './CounterActionButton'
@@ -52,13 +53,13 @@ export function PickupLabels({ order }: { order: Pick<PurchaseOrder, 'items'> })
     <Card data-testid="pickup-labels">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
         <CardTitle className="text-base font-semibold">{t('counterParts.labelsTitle')}</CardTitle>
-        <CounterActionButton createAction={createCounterPartPrintLabelsAction} onRun={printLabels} />
+        <CounterActionButton createAction={createCounterPartPrintLabelsAction} onRun={printLabels} size="sm" className={SIDE_ACTION} />
       </CardHeader>
       <CardContent className="space-y-2">
         <ul className="space-y-2">
           {items.map((item) => (
             <li key={item.id} className="rounded-md border p-3">
-              <div className="break-words text-lg font-semibold">{item.sales_link!.customerName}</div>
+              <div className="break-words font-semibold">{item.sales_link!.customerName}</div>
               <div className="font-mono">{item.sales_link!.salesOrderNumber}</div>
               <div className="break-words text-sm text-muted-foreground">{text(item)} · {formatNumber(item.quantity_received)}×</div>
             </li>

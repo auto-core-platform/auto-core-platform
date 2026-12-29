@@ -1,12 +1,13 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { motion } from 'framer-motion'
-import { Package, Receipt, SlidersHorizontal, Trash2, Wrench } from 'lucide-react'
+import { ArrowDown, ArrowUp, Copy, Package, Receipt, SlidersHorizontal, Trash2, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PartLineStock } from '@/api/part-supply'
 import { useUndoIssueWorkshopPartLine } from '@/api/workshop-part-lines'
 import type { CostBearer, WorkshopLineItemType } from '@/api/types'
 import { DocumentMoreMenu, type MenuEntry } from '@/components/document/DocumentMoreMenu'
+import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import {
   CardLabel,
   LINE_MENU_TRIGGER,
@@ -52,6 +53,7 @@ import { RequestedTextNote } from './RequestedTextNote'
 import { StandardFeeAutoBadge } from './standard-fee-lines'
 import { formatLineNumberTwoDecimals } from './line-number-input'
 import { taskLineNet } from './task-line-item-edits'
+import type { LineArrangement } from './use-line-arrangement'
 import type { TaskLineItem } from './TaskLineItemEditor'
 import type { useLineItemFieldError } from './useLineItemFieldError'
 
@@ -69,6 +71,7 @@ function lineName(item: TaskLineItem): string {
 
 export interface TaskLineUpdates {
   onRemove: (id: string) => void
+  onDescription: (id: string, description: string) => void
   onQuantity: (id: string, qty: number) => void
   onUnitPrice: (id: string, price: number) => void
   onDiscount: (id: string, patch: LineDiscountPatch) => void
@@ -86,6 +89,8 @@ interface TaskLineRowProps {
   taskCostBearer: CostBearer
   lineError: ReturnType<typeof useLineItemFieldError>
   updates: TaskLineUpdates
+  /** AUT-4061: copy and move of this line. */
+  arrangement: LineArrangement
   /** The quantity was just raised by adding the same line again. */
   merged: boolean
   /** The lines of the task have different VAT rates, so each one says its own. */
@@ -110,6 +115,26 @@ function DiscountMark({ item: { lineDiscountPercent: percent, lineDiscountAmount
   const { t } = useTranslation('workshop')
   if (amount) return <span>{t('taskLineEditor.discountAmountValue', { amount: formatCurrency(amount) })}</span>
   return percent ? <span>{t('taskLineEditor.discountValue', { percent: formatNumber(percent) })}</span> : null
+}
+
+/** The text of the line, as it is printed; a click changes it (AUT-4061). */
+function LineDescription({ item, readOnly, open, onSave }: { item: TaskLineItem; readOnly: boolean; open: boolean; onSave: TaskLineUpdates['onDescription'] }) {
+  const { t } = useTranslation('workshop')
+  const shown = stripLeadingNoBrand(item.description) || item.itemNo
+  const clamp = cn('min-w-0', !open && 'line-table:line-clamp-1')
+  if (readOnly) return <span className={clamp} title={lineName(item)}>{shown}</span>
+  return (
+    <div className="min-w-0 flex-1">
+      <InlineEdit
+        value={item.description || item.itemNo}
+        formatDisplay={() => shown}
+        onSave={(description) => onSave(item.id, description)}
+        ariaLabel={t('taskLineEditor.descriptionAria', { name: lineName(item) })}
+        className="min-h-6 py-0 font-medium max-md:min-h-11 pointer-coarse:min-h-11"
+        displayClassName={cn('font-medium', !open && 'line-table:line-clamp-1')}
+      />
+    </div>
+  )
 }
 
 /** Number once and what kind of line it is, on one line below the description. */
@@ -430,7 +455,23 @@ function LineDetails({ item, readOnly, orderId, taskId, taskCostBearer, updates,
   )
 }
 
-function useLineMenu({ item, readOnly, open, toggle, remove }: { item: TaskLineItem; readOnly: boolean; open: boolean; toggle: () => void; remove: () => void }): MenuEntry[] {
+function arrangementEntries(id: string, arrangement: LineArrangement, t: TFunction<'workshop'>): MenuEntry[] {
+  const entry = (key: 'copy' | 'moveUp' | 'moveDown', icon: MenuEntry['icon'], enabled: boolean, run: () => void): MenuEntry => ({
+    id: `line-${key}-${id}`,
+    label: t(`taskLineEditor.${key}`),
+    icon,
+    disabled: !enabled,
+    danger: false,
+    run,
+  })
+  return [
+    entry('copy', Copy, arrangement.canCopy, arrangement.copy),
+    entry('moveUp', ArrowUp, arrangement.canMoveUp, () => arrangement.move('up')),
+    entry('moveDown', ArrowDown, arrangement.canMoveDown, () => arrangement.move('down')),
+  ]
+}
+
+function useLineMenu({ item, readOnly, open, toggle, remove, arrangement }: { item: TaskLineItem; readOnly: boolean; open: boolean; toggle: () => void; remove: () => void; arrangement: LineArrangement }): MenuEntry[] {
   const { t } = useTranslation('workshop')
   const details: MenuEntry = {
     id: `line-details-${item.id}`,
@@ -448,7 +489,7 @@ function useLineMenu({ item, readOnly, open, toggle, remove }: { item: TaskLineI
     danger: true,
     run: remove,
   }
-  return readOnly ? [details] : [details, removal]
+  return readOnly ? [details] : [details, ...arrangementEntries(item.id, arrangement, t), removal]
 }
 
 /** The cell of the unit price, and the step that puts the cursor into its field. */
@@ -476,14 +517,14 @@ function LineState({ onShowDetails, lineError, updates, ...line }: Pick<TaskLine
 }
 
 /** One labor, part or fee of a task on the line grid of the documents: a table row, or a card in a narrow container. */
-export function TaskLineRow({ merged, mixedVat, ...line }: TaskLineRowProps) {
+export function TaskLineRow({ merged, mixedVat, arrangement, ...line }: TaskLineRowProps) {
   const { t } = useTranslation('workshop')
   const { item, readOnly, lineError, updates } = line
   const detailsId = useId()
   const [open, setOpen] = useState(false)
   const show = useCallback(() => setOpen(true), [])
   const [priceRef, enterPrice] = usePriceEntry()
-  const menu = useLineMenu({ item, readOnly, open, toggle: () => setOpen((shown) => !shown), remove: () => updates.onRemove(item.id) })
+  const menu = useLineMenu({ item, readOnly, open, toggle: () => setOpen((shown) => !shown), remove: () => updates.onRemove(item.id), arrangement })
   // Amount of a deduction is changed by removing and adding it again.
   const cell = { item, lineError, updates, readOnly: readOnly || Boolean(item.deductionReason) }
   return (
@@ -500,7 +541,7 @@ export function TaskLineRow({ merged, mixedVat, ...line }: TaskLineRowProps) {
       <div role="cell" className="col-span-3 min-w-0 pr-12 @min-[30rem]:col-span-4 line-table:col-span-1 line-table:py-1.5 line-table:pr-0">
         <div className="flex items-start gap-1.5 font-medium [overflow-wrap:anywhere]">
           <span className="mt-0.5 line-table:hidden"><TypeMark type={item.type} /></span>
-          <span className={cn('min-w-0', !open && 'line-table:line-clamp-1')} title={lineName(item)}>{stripLeadingNoBrand(item.description) || item.itemNo}</span>
+          <LineDescription item={item} readOnly={readOnly} open={open} onSave={updates.onDescription} />
         </div>
         <LineMeta item={item} mixedVat={mixedVat} taskCostBearer={line.taskCostBearer} onEnterPrice={cell.readOnly ? undefined : enterPrice} />
         <LineNotes item={item} />

@@ -19,6 +19,7 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
+import { OrderPriorityBadge } from '@/components/workshop/OrderPriorityBadge'
 import { PickQueueWhenFilter } from '@/features/workshop/components/PickQueueWhenFilter'
 import { PickQueueViews } from '@/features/workshop/components/PickQueueViewToggle'
 import { usePickQueueView } from '@/features/workshop/use-pick-queue-view'
@@ -68,7 +69,34 @@ export default function WorkshopPickList() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('pick.queue.columns.orderNo')} />
       ),
-      cell: ({ row }) => <span className='font-medium'>{row.original.orderNo}</span>,
+      cell: ({ row }) => (
+        <span className='inline-flex flex-wrap items-center gap-2'>
+          <span className='font-medium'>{row.original.orderNo}</span>
+          {/* The CSV keeps the bare number; the priority has its own column. */}
+          <span className='contents' data-csv-skip>
+            <OrderPriorityBadge priority={row.original.priority} />
+          </span>
+        </span>
+      ),
+    },
+    {
+      // Carries the priority filter; the badge next to the order number already shows the value.
+      accessorKey: 'priority',
+      enableSorting: false,
+      meta: {
+        mobile: 'hidden',
+        defaultHidden: true,
+        label: t('pick.queue.columns.priority'),
+        filter: {
+          type: 'faceted',
+          title: t('pick.queue.columns.priority'),
+          options: (['URGENT', 'HIGH', 'NORMAL'] as const).map((value) => ({ value, label: t(`taskList.priority.${value}`) })),
+        },
+      },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('pick.queue.columns.priority')} />
+      ),
+      cell: ({ row }) => t(`taskList.priority.${row.original.priority ?? 'NORMAL'}`),
     },
     {
       id: PICK_PROGRESS_FILTER_FIELD,

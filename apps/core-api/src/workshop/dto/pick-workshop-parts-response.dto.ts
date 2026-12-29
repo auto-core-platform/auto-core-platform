@@ -60,6 +60,20 @@ export class WorkshopPickAvailabilityLocationDto {
   parentName!: string | null;
 }
 
+export class WorkshopPickAvailabilityBinDto extends WorkshopPickAvailabilityLocationDto {
+  @ApiProperty({
+    example: '1',
+    description: 'Taken from this bin when the pick names none.',
+  })
+  planned!: string;
+
+  @ApiProperty({
+    example: '3',
+    description: 'The most the line can take from this bin.',
+  })
+  available!: string;
+}
+
 export class WorkshopPickAvailabilityPurchaseOrderDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -134,6 +148,13 @@ export class WorkshopPickAvailabilityLineDto {
       'Source bin: the reservation bin, else the bin with the most free stock. Null without stock.',
   })
   location!: WorkshopPickAvailabilityLocationDto | null;
+
+  @ApiProperty({
+    type: () => [WorkshopPickAvailabilityBinDto],
+    description:
+      'Bins the line can be picked from; those with a planned quantity first.',
+  })
+  bins!: WorkshopPickAvailabilityBinDto[];
 }
 
 export class WorkshopPickAvailabilityResponseDto {
