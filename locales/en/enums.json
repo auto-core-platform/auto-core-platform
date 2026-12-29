@@ -93,6 +93,7 @@
     "REQUESTED": "Requested",
     "PENDING_PICK": "To pick",
     "STAGED": "Staged",
+    "NOT_COLLECTED": "Not collected",
     "CONSUMED": "Fitted",
     "APPROVED": "Approved",
     "SHIPPED": "Shipped",

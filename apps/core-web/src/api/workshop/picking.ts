@@ -32,6 +32,31 @@ export function useWorkshopPickList(queryParams?: DataTableQueryParams, when: Pi
   })
 }
 
+export interface WorkshopStagedBox {
+  orderId: string
+  orderNumber: string
+  toteCode: string
+  toteName: string
+  mechanicName: string | null
+  stagedAt: string | null
+  stagedByName: string | null
+  overdue: boolean
+}
+
+/** AUT-4092: the boxes of the active site that still hold parts. Read again on every visit: an issue empties them. */
+export function useWorkshopStagedBoxes(enabled = true) {
+  return useQuery<{ data: WorkshopStagedBox[] }>({
+    queryKey: workshopKeys.stagedBoxes(),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/pick-staged`)
+      if (!response.ok) throw new Error('Failed to fetch staged boxes')
+      return response.json()
+    },
+    enabled,
+    refetchOnMount: 'always',
+  })
+}
+
 /** AUT-4079: the box of a cancelled order is empty again, so its tote is free. */
 export function useConfirmPickBoxReturned() {
   const queryClient = useQueryClient()

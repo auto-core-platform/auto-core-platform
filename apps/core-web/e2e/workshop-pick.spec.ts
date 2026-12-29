@@ -2213,7 +2213,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
           ...mockedOrder,
           tasks: mockedOrder.tasks.map((task) => ({
             ...task,
-            lineItems: task.lineItems.map((line) => (picked ? { ...line, pickedQty: 2 } : line)),
+            lineItems: task.lineItems.map((line) => (picked ? { ...line, pickedQty: 2, stagedQty: 2 } : line)),
           })),
         }),
       }),
@@ -2257,6 +2257,51 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     expect(failedApi).toEqual([]);
   });
 
+  test('WHEN an order was staged THEN Bereitgelegt finds its box and opens the slip at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const flowErrors = trackFlowErrors(page);
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    await mockQueueOrders(page, []);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-staged'), (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              orderId: mockedOrder.id,
+              orderNumber: mockedOrder.order_number,
+              toteCode: 'TOTE-001',
+              toteName: 'Staging Tote 001',
+              mechanicName: 'Max Mechaniker',
+              stagedAt: '2026-03-01T08:00:00.000Z',
+              stagedByName: 'Tina Teile',
+              overdue: true,
+            },
+          ],
+        },
+      }),
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.getByRole('radio', { name: PICK.queue.view.staged }).click();
+    await page.getByRole('searchbox', { name: PICK.staged.search }).fill('tote-001');
+    const card = page.getByTestId('staged-box');
+    await expect(card).toContainText(mockedOrder.order_number);
+    await expect(card).toContainText(PICK.staged.overdue);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await testInfo.attach('pick-staged-boxes-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+
+    await card.getByRole('link', { name: PICK.drawer.printSlip }).click();
+
+    const slip = page.getByTestId('tote-slip');
+    await expect(slip).toContainText('TOTE-001 - Staging Tote 001');
+    await expect(slip).toContainText('Max Mechaniker');
+    await expect(slip).toContainText('Tina Teile');
+    expect(flowErrors.consoleErrors).toEqual([]);
+  });
+
   // AUT-4100: partial quantities and open parts; 12 positions fit on one A6 page, 15 continue with the order number.
   test('prints the tote slip with partial quantities on A6 and continues after 12 positions', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -2269,6 +2314,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       description: `Bremsscheibe Vorderachse ${index}`,
       qty: 3,
       pickedQty: 1,
+      stagedQty: 1,
     });
     let positions = 15;
     await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), (route) =>

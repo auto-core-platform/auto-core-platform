@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronsUpDown, MapPin, Package, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
+import { formatToteLabel } from '@/features/workshop/tote-slip'
 import { useToteSlipToast } from '@/features/workshop/use-tote-slip-toast'
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
@@ -382,7 +383,7 @@ function pickToteId(assigned: string | null, chosen: string | null): string | nu
 }
 
 function toteLabel(tote: PickTote | undefined): string {
-  return tote ? `${tote.code} - ${tote.name}` : ''
+  return tote ? formatToteLabel(tote.code, tote.name) : ''
 }
 
 function AssignedToteBox({ tote }: { tote: PickTote | undefined }) {

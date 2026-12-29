@@ -1248,6 +1248,11 @@
       "approval": {
         "waiting": "Awaiting approval",
         "declined": "Estimate declined"
+      },
+      "view": {
+        "label": "View",
+        "open": "Open",
+        "staged": "Staged"
       }
     },
     "drawer": {
@@ -1369,6 +1374,15 @@
         "SERVICE_ADVISOR": "Service advisor",
         "MECHANIC": "Mechanic"
       }
+    },
+    "staged": {
+      "search": "Box, order, mechanic",
+      "empty": "No staged boxes.",
+      "noMatch": "No matches.",
+      "loadFailed": "Could not load the boxes.",
+      "overdue": "Over 2 days",
+      "stagedAt": "Staged at",
+      "stagedBy": "Staged by"
     }
   },
   "orders": {

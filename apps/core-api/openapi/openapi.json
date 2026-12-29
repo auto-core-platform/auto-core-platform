@@ -21277,6 +21277,28 @@
         ]
       }
     },
+    "/api/workshop/pick-staged": {
+      "get": {
+        "operationId": "WorkshopController_getStagedBoxes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopStagedBoxesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Boxes of the active site that still hold staged parts, longest standing first (AUT-4092)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/pick-shortages": {
       "get": {
         "operationId": "WorkshopController_getPickShortages",
@@ -89746,6 +89768,66 @@
         "required": [
           "returnLocationId",
           "stillNeeded"
+        ]
+      },
+      "WorkshopStagedBoxDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "toteCode": {
+            "type": "string"
+          },
+          "toteName": {
+            "type": "string"
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "stagedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Last booking of parts into the box."
+          },
+          "stagedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "Standing for more than two days."
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "toteCode",
+          "toteName",
+          "mechanicName",
+          "stagedAt",
+          "stagedByName",
+          "overdue"
+        ]
+      },
+      "WorkshopStagedBoxesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopStagedBoxDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "WorkshopPickShortagesResponseDto": {

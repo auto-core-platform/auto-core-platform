@@ -1,7 +1,7 @@
 import { stripLeadingNoBrand } from '@/lib/part-line-text'
 import { useEffect, useMemo, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useWorkshopOrder } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
@@ -14,15 +14,12 @@ import { useActionAccess } from '@/features/actions/use-action-access'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { formatDateTime, formatQuantity } from '@/lib/format/display'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import type { WorkshopPickDrawerLine } from '@/features/workshop/pick-quantities'
 import {
   createToteSlipPrintAction,
-  TOTE_SLIP_MECHANIC_PARAM,
-  TOTE_SLIP_STAGED_BY_PARAM,
-  TOTE_SLIP_TOTE_PARAM,
   toteSlipPages,
 } from '@/features/workshop/tote-slip'
-import { getToteSlipLines } from '@/features/workshop/tote-slip-lines'
+import { getToteSlipLines, type ToteSlipLine } from '@/features/workshop/tote-slip-lines'
+import { useToteSlipLabels } from '@/features/workshop/use-tote-slip-labels'
 
 const SLIP_PRINT_CSS = `
 /* CSS has no A6 keyword: an invalid size falls back to the A4 of the route wrapper. */
@@ -96,9 +93,8 @@ function SlipCode({ orderId }: { orderId: string }) {
 
 function SlipHeader({ order, printedAt }: { order: WorkshopOrder; printedAt: Date }) {
   const { t } = useTranslation('workshop')
-  const [searchParams] = useSearchParams()
+  const labels = useToteSlipLabels(order.id)
   const emDash = t('toteSlip.emDash')
-  const param = (name: string) => searchParams.get(name) || emDash
   const vehicle = [order.vehicle.make, order.vehicle.model].filter(Boolean).join(' ')
   return (
     <header className='space-y-2 border-b border-border pb-2 print:space-y-1 print:pb-1'>
@@ -118,9 +114,9 @@ function SlipHeader({ order, printedAt }: { order: WorkshopOrder; printedAt: Dat
           label={t('toteSlip.appointment')}
           value={order.scheduled_start_at ? formatDateTime(order.scheduled_start_at) : emDash}
         />
-        <SlipField label={t('toteSlip.mechanic')} value={param(TOTE_SLIP_MECHANIC_PARAM)} />
-        <SlipField label={t('toteSlip.tote')} value={param(TOTE_SLIP_TOTE_PARAM)} />
-        <SlipField label={t('toteSlip.stagedBy')} value={param(TOTE_SLIP_STAGED_BY_PARAM)} />
+        <SlipField label={t('toteSlip.mechanic')} value={labels.mechanic || emDash} />
+        <SlipField label={t('toteSlip.tote')} value={labels.tote || emDash} />
+        <SlipField label={t('toteSlip.stagedBy')} value={labels.stagedBy || emDash} />
         <SlipField label={t('toteSlip.printedAt')} value={formatDateTime(printedAt)} />
       </dl>
     </header>
@@ -139,10 +135,10 @@ function SlipPageHeader({ order, page, total }: { order: WorkshopOrder; page: nu
 }
 
 /** `nothingStaged` is about the whole order: one page without staged lines says nothing about the others. */
-function SlipParts({ lines, nothingStaged }: { lines: WorkshopPickDrawerLine[]; nothingStaged: boolean }) {
+function SlipParts({ lines, nothingStaged }: { lines: ToteSlipLine[]; nothingStaged: boolean }) {
   const { t } = useTranslation('workshop')
   const withUnit = useQuantityWithUnit()
-  const stagedLines = lines.filter((line) => line.pickedQuantity > 0)
+  const stagedLines = lines.filter((line) => line.stagedQuantity > 0)
   const openParts = lines
     .filter((line) => line.openQuantity > 0)
     .map((line) =>
@@ -171,7 +167,7 @@ function SlipParts({ lines, nothingStaged }: { lines: WorkshopPickDrawerLine[]; 
                 <td className='py-1 pr-2 print:truncate print:py-px'>{stripLeadingNoBrand(line.description)}</td>
                 <td className='py-1 text-right font-medium print:py-px'>
                   {t('toteSlip.ofRequired', {
-                    picked: formatQuantity(line.pickedQuantity),
+                    picked: formatQuantity(line.stagedQuantity),
                     required: withUnit(line.requiredQuantity, line.unit),
                   })}
                 </td>
@@ -195,7 +191,7 @@ function SlipSheets({ order }: { order: WorkshopOrder }) {
     void ensureNamespaceLoaded('inventory')
   }, [])
   const slipLines = getToteSlipLines(order)
-  const nothingStaged = slipLines.every((line) => line.pickedQuantity <= 0)
+  const nothingStaged = slipLines.every((line) => line.stagedQuantity <= 0)
   const pages = toteSlipPages(slipLines)
   return pages.map((lines, index) => (
     <div
