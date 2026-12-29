@@ -419,7 +419,7 @@ export async function runGenerateWorkshopJobCardPdf(
     const blob = res.enqueued
       ? await downloadWorkshopPdf(row.id, { poll: true })
       : await downloadWorkshopPdf(row.id)
-    const fileName = `job-card-${row.orderNo}`
+    const fileName = translate('orderDetail.toast.jobCardFileName', { orderNo: row.orderNo })
       .replace(/[^a-z0-9]/gi, '_')
       .toLowerCase()
     triggerBlobDownload(blob, `${fileName}.pdf`)

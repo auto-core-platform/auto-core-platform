@@ -1782,6 +1782,7 @@
       "mechanicNotesUpdateFailed": "Mechanikernotizen konnten nicht aktualisiert werden",
       "taskDeleted": "Aufgabe gelöscht",
       "taskDeleteFailed": "Aufgabe konnte nicht gelöscht werden",
+      "jobCardFileName": "werkstattkarte-{{orderNo}}",
       "jobCardPdfGenerating": "Werkstattkarte (PDF) wird erstellt…",
       "jobCardPdfDownloaded": "Werkstattkarte (PDF) heruntergeladen",
       "jobCardPdfFailed": "PDF konnte nicht erstellt werden",
