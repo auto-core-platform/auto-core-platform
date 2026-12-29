@@ -1,4 +1,9 @@
 export const workshopDefaults: Readonly<Record<string, unknown>> = {
+  // AUT-3975: the KPI report page and the labor settings ask whether per-person evaluation is on.
+  '/api/reports/workshop-kpi-person-report': {
+    enabled: true, basis: 'WORKS_AGREEMENT', enabled_at: null, enabled_by_name: null, countries: ['AT'],
+  },
+
   // The order page asks for the invoice surcharge (AUT-4048).
   '/api/workshop/orders/:id/billing-preview': { shop_supplies: null },
 

@@ -27,6 +27,8 @@ export type AvailabilityTarget = {
     employeeId: string,
     date: string,
   ) => AvailabilityAccumulator | undefined;
+  /** An employee has scheduled time on a day. */
+  onAvailable?: (employeeId: string, date: string) => void;
 };
 
 type AvailabilityData = {
@@ -90,6 +92,7 @@ function addAvailableDay(
   );
   const accumulator = target.accumulatorFor(employee.id, date);
   if (!accumulator) return false;
+  if (scheduledMinutes > 0) target.onAvailable?.(employee.id, date);
   accumulator.availableMinutes += Math.round(
     (scheduledMinutes * percent) / 100,
   );

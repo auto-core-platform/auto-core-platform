@@ -1917,6 +1917,13 @@
       "serverConfirmedReason": "Editing and (de)activating a site is confirmed by the server (deactivation guard on stock, transfers and vehicles); the list is refetched afterwards."
     },
     {
+      "operationId": "workshop.kpiPersonReport.update",
+      "owningHook": "useUpdateWorkshopKpiPersonReport",
+      "sourceFile": "api/workshop-kpi-person-report.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A legal opt-in with a recorded confirmation and audit entry; the switch shows only the state the server stored."
+    },
+    {
       "operationId": "workshop.kpiTargets.update",
       "owningHook": "useUpdateWorkshopKpiTargets",
       "sourceFile": "api/workshop-kpi-targets.ts",

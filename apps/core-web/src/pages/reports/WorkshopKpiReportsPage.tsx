@@ -13,6 +13,8 @@ import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport, type WorkshopKpiReport } from '@/api/workshop-kpi-reports'
+import { useWorkshopKpiPersonReport } from '@/api/workshop-kpi-person-report'
+import { KpiPersonNotice } from './workshop-kpi-person-notice'
 import { csvDecimal, downloadCsv, serializeCsv } from '@/lib/csv'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -62,6 +64,7 @@ const WORK_METRIC_HEADERS = [
   'laborNetRevenueEur',
   'partsNetRevenueEur',
   'feesNetRevenueEur',
+  'netRevenueEur',
   'utilisationPercent',
   'productivityPercent',
   'closedOrders',
@@ -97,6 +100,7 @@ export function serializeWorkshopKpiCsv(report: WorkshopKpiReport, t: ReportsTra
       row.labor_net_revenue,
       row.parts_net_revenue,
       row.fees_net_revenue,
+      row.net_revenue,
       row.utilisation_percent,
       row.productivity_percent,
       row.closed_orders,
@@ -172,8 +176,11 @@ function useKpiFilterState() {
   const session = useAuthSession()
   const sites = useMySites()
   const { siteId, from, to, groupBy: urlGroupBy, compare, period, metric: matrixMetric, update } = useWorkshopKpiUrlState()
-  // Per-employee grouping needs report.workshop_kpi.mechanic.read; without it a mechanic link falls back to months.
-  const canGroupByMechanic = can(useAccess(), 'report.workshop_kpi.mechanic.read')
+  // Per-employee grouping needs report.workshop_kpi.mechanic.read and the tenant's opt-in (AUT-3975);
+  // without both a mechanic link falls back to months.
+  const hasMechanicRight = can(useAccess(), 'report.workshop_kpi.mechanic.read')
+  const personReportOff = useWorkshopKpiPersonReport().data?.enabled === false
+  const canGroupByMechanic = hasMechanicRight && !personReportOff
   const groupBy: KpiGroupBy = urlGroupBy === 'mechanic' && !canGroupByMechanic ? 'month' : urlGroupBy
   const knownSites = sites.data ?? []
   // A site from the URL that is not accessible (any more) falls back to the active or first site.
@@ -186,7 +193,7 @@ function useKpiFilterState() {
   const setCompare = (value: KpiCompareMode) => update('compare', value)
   const setPeriod = (value: KpiPeriodMode) => update('period', value)
   const setMatrixMetric = (value: KpiMatrixMetric) => update('metric', value)
-  return { sites: knownSites, siteId: selectedSiteId, isActiveSite: selectedSiteId === session.data?.activeSiteId, from, to, groupBy, canGroupByMechanic, compare, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setCompare, setPeriod, setMatrixMetric }
+  return { sites: knownSites, siteId: selectedSiteId, isActiveSite: selectedSiteId === session.data?.activeSiteId, from, to, groupBy, canGroupByMechanic, personReportOff: hasMechanicRight && personReportOff, compare, period, matrixMetric, setSiteId, setFrom, setTo, setGroupBy, setCompare, setPeriod, setMatrixMetric }
 }
 
 /** File name carries the report info (site, range) that is no longer a data row in the CSV. */
@@ -296,6 +303,7 @@ export default function WorkshopKpiReportsPage() {
       )}
       <KpiCompareRangeNote range={range} isError={compareFailed} onRetry={retryCompare} />
       <UntilTodayNote meta={report.data?.meta} />
+      <KpiPersonNotice report={report.data} disabled={state.personReportOff} />
       <KpiTiles totals={report.data?.totals} previousTotals={previousReport?.totals} isLoading={report.isLoading} isError={report.isError} missing={missingValue} />
       {report.data && <ReportTargetMissingHint siteId={selectedSiteId} />}
       <KpiLaborSection
