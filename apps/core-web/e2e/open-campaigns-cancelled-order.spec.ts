@@ -61,6 +61,7 @@ test('375px: cancelling the planned order puts the recall back to open and it ca
   const { list, card, addToOrder } = await releaseAndReturn(page, async () => {
     await page.getByTestId('order-status-trigger').click()
     await page.getByTestId('order-status-item-workOrder.cancel').click()
+    await page.getByRole('alertdialog').getByRole('radio', { name: 'Kunde abgesagt' }).check()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Stornieren' }).click()
     await expect(page.locator('header').filter({ hasText: ORDER_NUMBER })).toContainText('Storniert')
   })
