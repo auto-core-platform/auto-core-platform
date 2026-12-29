@@ -1645,6 +1645,42 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       });
     });
 
+    test('WHEN litres are scanned and a number is typed after a scan THEN both lines hold the full quantity', async ({ page }, testInfo) => {
+      const flowErrors = trackFlowErrors(page);
+      await page.setViewportSize({ width: 375, height: 812 });
+      const order = await mockTwoLines(page, { id: 'bin-a', code: 'A-01', name: 'Fach 01', parentName: 'Regal A' });
+      const [task] = order.tasks;
+      const pads = { id: 'line-2', type: 'PART', catalogItemId: 'catalog-brake-pad', itemNo: 'WB-1034-BOS', description: 'Brake Pad', qty: 20, unit: 'pcs', unitPrice: 30 };
+      const bulkOrder = { ...order, tasks: [{ ...task, lineItems: [{ ...task.lineItems[0], qty: 4.5, unit: 'l' }, pads] }] };
+      await page.route(new RegExp(`.*/api/workshop/orders/${order.id}(\\?.*)?$`), async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bulkOrder) });
+      });
+      await page.goto('/workshop/pick-list');
+      await page.getByText(order.order_number).first().click();
+      const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+      await dialog.getByRole('combobox').click();
+      await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+      await expectScanFieldFocused(page);
+      const feedback = dialog.getByTestId('pick-scan-feedback');
+
+      await scanWithKeyboard(page, '06J-115-403-Q');
+      await expect(feedback).toHaveText('06J-115-403-Q: 4,5 von 4,5');
+      await scanWithKeyboard(page, 'WB-1034-BOS');
+      await expect(feedback).toHaveText('WB-1034-BOS: 1 von 20');
+      await page.keyboard.type('20');
+      await page.keyboard.press('Enter');
+
+      await expect(feedback).toHaveText('WB-1034-BOS: 20 von 20');
+      await expect(dialog.getByRole('textbox', { name: /06J-115-403-Q/ })).toHaveValue('4,5');
+      await expect(dialog.getByRole('textbox', { name: /WB-1034-BOS/ })).toHaveValue('20');
+      expect(flowErrors.consoleErrors).toEqual([]);
+      expect(flowErrors.failedResponses).toEqual([]);
+      await testInfo.attach('pick-drawer-scan-bulk-quantities-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
     // AUT-4078: a scan counts wherever the cursor is, and Enter in a quantity field never books.
     for (const viewport of [
       { width: 1280, height: 800 },

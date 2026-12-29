@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findScanLines, resolveScan } from './pick-scan'
+import { findScanLines, resolveScan, resolveTypedQuantity } from './pick-scan'
 import type { WorkshopPickDrawerLine } from './pick-quantities'
 
 const line = (id: string, itemNo: string, openQuantity: number): WorkshopPickDrawerLine => ({
@@ -52,5 +52,72 @@ describe('pick scan', () => {
 describe('pick scan after a typed quantity with a thousands dot (AUT-4081)', () => {
   it('counts on from 1200, not from 1.2', () => {
     expect(resolveScan([line('a', 'SCREW-1', 1500)], { a: '1.200' }, 'SCREW-1', 'de')).toMatchObject({ count: 1201 })
+  })
+
+  it('reads a quantity typed after a scan the same way', () => {
+    const screws = [{ ...line('s', 'SCREW-1', 1500), unit: 'pcs' }]
+    expect(resolveTypedQuantity(screws, 's', '1.200', 'de')).toMatchObject({ kind: 'counted', count: 1200 })
+    expect(resolveTypedQuantity(screws, 's', '1.200', 'en')?.kind).toBe('invalid')
+  })
+})
+
+describe('pick scan quantities (AUT-4080)', () => {
+  const litres = (id: string, open: number) => ({ ...line(id, 'OIL-1', open), unit: 'l' })
+  const screws = { ...line('s', 'SCREW-1', 20), unit: 'pcs' }
+
+  it('sets the whole open quantity of a litre line with one scan', () => {
+    expect(resolveScan([litres('a', 4.5)], { a: '0' }, 'OIL-1', 'de')).toMatchObject({ kind: 'counted', count: 4.5 })
+    expect(resolveScan([litres('a', 4.5)], { a: '4,5' }, 'OIL-1', 'de').kind).toBe('complete')
+  })
+
+  it('keeps an entered comma quantity and fills the next line of the same part first', () => {
+    expect(resolveScan([litres('a', 4.5)], { a: '3,5' }, 'OIL-1', 'de')).toMatchObject({ kind: 'counted', count: 3.5 })
+    expect(resolveScan([litres('a', 4.5), litres('b', 2)], { a: '3,5', b: '0' }, 'OIL-1', 'de')).toMatchObject({
+      count: 2,
+      line: { workshopTaskLineItemId: 'b' },
+    })
+  })
+
+  it('never counts pieces above the open quantity', () => {
+    const half = { ...line('h', 'HALF-1', 4.5), unit: null }
+    expect(resolveScan([half], { h: '3' }, 'HALF-1', 'de')).toMatchObject({ kind: 'counted', count: 4 })
+    expect(resolveScan([half], { h: '4' }, 'HALF-1', 'de').kind).toBe('complete')
+  })
+
+  it('takes a typed number as the quantity of the last scanned line, capped at the open one', () => {
+    expect(resolveTypedQuantity([screws], 's', '20', 'de')).toMatchObject({ kind: 'counted', count: 20 })
+    expect(resolveTypedQuantity([screws], 's', '35', 'de')).toMatchObject({ kind: 'counted', count: 20 })
+    expect(resolveTypedQuantity([litres('a', 4.5)], 'a', '3,5', 'de')).toMatchObject({ kind: 'counted', count: 3.5 })
+    expect(resolveTypedQuantity([screws], 's', '2,5', 'de')?.kind).toBe('invalid')
+  })
+
+  it('leaves codes to the scan: nothing scanned yet, an EAN, or a short part number', () => {
+    expect(resolveTypedQuantity([screws], null, '20', 'de')).toBeNull()
+    expect(resolveTypedQuantity([screws], 's', '4006381333931', 'de')).toBeNull()
+    expect(resolveTypedQuantity([screws, line('n', '1200', 1)], 's', '1200', 'de')).toBeNull()
+    expect(resolveTypedQuantity([screws], 's', 'SCREW-1', 'de')).toBeNull()
+  })
+})
+
+describe('pick scan with ordered quantity (AUT-4080)', () => {
+  const oil = { ...line('a', 'OIL-1', 4.5), unit: 'l', displayOpenQuantity: 2 }
+  const screws = { ...line('s', 'SCREW-1', 20), unit: 'pcs', displayOpenQuantity: 3 }
+
+  it('counts a litre line only up to the open quantity shown', () => {
+    expect(resolveScan([oil], { a: '0' }, 'OIL-1', 'de')).toMatchObject({ kind: 'counted', count: 2 })
+    expect(resolveScan([oil], { a: '2' }, 'OIL-1', 'de').kind).toBe('complete')
+    expect(resolveTypedQuantity([oil], 'a', '20', 'de')).toMatchObject({ kind: 'counted', count: 2 })
+  })
+
+  it('counts a piece line only up to the open quantity shown', () => {
+    expect(resolveScan([screws], { s: '2' }, 'SCREW-1', 'de')).toMatchObject({ kind: 'counted', count: 3 })
+    expect(resolveScan([screws], { s: '3' }, 'SCREW-1', 'de').kind).toBe('complete')
+    expect(resolveTypedQuantity([screws], 's', '20', 'de')).toMatchObject({ kind: 'counted', count: 3 })
+  })
+
+  it('counts nothing on a fully ordered line', () => {
+    const ordered = { ...oil, displayOpenQuantity: 0 }
+    expect(resolveScan([ordered], {}, 'OIL-1', 'de').kind).toBe('complete')
+    expect(resolveTypedQuantity([ordered], 'a', '2', 'de')?.kind).toBe('complete')
   })
 })

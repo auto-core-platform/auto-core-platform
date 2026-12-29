@@ -29,6 +29,19 @@ export class VehicleDocumentDto {
   deletedAt!: Date | null;
   @ApiProperty({ type: String, nullable: true })
   deletedBy!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null for a file added at the vehicle itself.',
+  })
+  workshopOrderId!: string | null;
+  @ApiProperty({ type: String, nullable: true })
+  workshopOrderNumber!: string | null;
+  @ApiProperty({
+    description:
+      'Added while someone else held the vehicle; may name the previous holder.',
+  })
+  previousHolder!: boolean;
 }
 
 export class WorkshopOrderPhotoDto {
@@ -37,6 +50,8 @@ export class WorkshopOrderPhotoDto {
   source!: 'CHECK_IN' | 'TASK';
   @ApiProperty({ type: String, nullable: true })
   taskTitle!: string | null;
+  @ApiProperty() workshopOrderId!: string;
+  @ApiProperty() workshopOrderNumber!: string;
   @ApiProperty() mimeType!: string;
   @ApiProperty() uploadedAt!: Date;
   @ApiProperty({ type: String, nullable: true })

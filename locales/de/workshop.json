@@ -1261,7 +1261,7 @@
       "shortage": "Fehlmenge {{qty}}",
       "scanLabel": "Scannen",
       "scanPlaceholder": "Teilenummer scannen",
-      "scanCounted": "{{itemNo}}: {{count}} von {{open}}",
+      "scanCounted": "{{itemNo}}: {{counted}} von {{open}}",
       "scanComplete": "{{itemNo}}: bereits komplett",
       "scanUnknown": "{{code}}: nicht benötigt, nichts gebucht",
       "pickAll": "Alles kommissionieren",
@@ -5892,7 +5892,10 @@
       "INSURANCE": "Versicherung",
       "PHOTO": "Foto",
       "OTHER": "Sonstiges"
-    }
+    },
+    "previousHolder": "Vorbesitzer",
+    "fromVehicle": "Fahrzeugakte",
+    "order": "Auftrag {{number}}"
   },
   "orderPartyChange": {
     "changeCustomer": "Kunde ändern",
