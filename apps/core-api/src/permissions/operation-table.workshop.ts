@@ -394,6 +394,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrderTasksController.undoPartRequestAssignment': op(
+    'workshop.parts.pick',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.setPartPickExclusion': op(
     'workshop.parts.pick',
     BACK_OFFICE,

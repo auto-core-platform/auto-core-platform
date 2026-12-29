@@ -191,6 +191,32 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
       .expect(400);
   });
 
+  it('WHEN the queue is read THEN a row is under 1 kB without contact data, prices or costs (AUT-4116)', async () => {
+    const fixture = await createPlannedOrder(tomorrow(), 2);
+
+    const row = await listRow(fixture.orderId);
+
+    expect(Object.keys(row ?? {}).sort()).toEqual([
+      'box_to_return',
+      'customer_name',
+      'id',
+      'mechanic_name',
+      'order_number',
+      'pick_approval',
+      'pick_stage',
+      'priority',
+      'progress',
+      'scheduled_start_at',
+      'staging',
+      'staging_location_id',
+      'status',
+      'vehicle',
+    ]);
+    const json = JSON.stringify(row);
+    expect(json).not.toMatch(/email|phone|address|price|cost|tasks/i);
+    expect(Buffer.byteLength(json)).toBeLessThanOrEqual(1024);
+  });
+
   it('counts a partly filled box as partial, not open (AUT-4093)', async () => {
     const fixture = await createPlannedOrder(tomorrow(), 2);
     const inState = (pickState: string) =>
@@ -611,4 +637,25 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
       pick_approval: 'DECLINED',
     });
   });
+
+  // Last: its 100 orders would push other fixtures off the first queue page.
+  it('WHEN shortages of 100 orders are asked THEN one answer arrives within 400 ms (AUT-4116)', async () => {
+    const orderIds: string[] = [];
+    for (let index = 0; index < 100; index += 1) {
+      orderIds.push((await createPlannedOrder(tomorrow(), 9)).orderId);
+    }
+    const ask = () =>
+      api()
+        .get('/api/workshop/pick-shortages')
+        .query({ orderIds: orderIds.join(',') })
+        .set('Authorization', bearer())
+        .expect(200);
+    await ask();
+
+    const started = performance.now();
+    const res = await ask();
+
+    expect(performance.now() - started).toBeLessThan(400);
+    expect(res.body.shortageOrderIds).toEqual(orderIds);
+  }, 120_000);
 });

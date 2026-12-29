@@ -354,6 +354,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   staging_location_id?: string | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Code of the job tote (order detail).',
+  })
+  stagingToteCode?: string | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   stagingLocationId?: string | null;
 

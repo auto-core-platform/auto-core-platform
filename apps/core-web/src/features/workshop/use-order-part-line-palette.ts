@@ -18,6 +18,7 @@ import {
 } from '@/features/actions/workshop-part-request-actions'
 import { runPartLineAction, runUndoIssue } from './run-part-line-action'
 import { blockingPartLines, partBlockerAction, partBlockerLabel, type PartBlockerLine } from './part-blockers'
+import { partReadyQuantity } from './part-ready-quantity'
 
 type PaletteEntry = { lineItemId: string; taskId: string; label: string }
 type StagedEntry = PaletteEntry & { line: PartBlockerLine }
@@ -62,7 +63,7 @@ export function useOrderPartLinePalette(order: Pick<WorkshopOrder, 'id' | 'tasks
   const { mutateAsync: issueMutate } = issueMutation
   const { mutateAsync: cancelMutate } = cancelMutation
   const issueEntries = useMemo(
-    () => (allowed ? blockerEntries(order, (line) => partBlockerAction(line) === 'ISSUE') : []),
+    () => (allowed ? blockerEntries(order, (line) => partBlockerAction(line) === 'ISSUE' || partReadyQuantity(line) !== null) : []),
     [allowed, order],
   )
   // Also partly staged lines (still in picking); the dialog asks for quantity and bin.

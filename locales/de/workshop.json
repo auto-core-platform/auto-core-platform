@@ -594,7 +594,11 @@
           "STAGED": "Bereitgelegt",
           "CONSUMED": "Ausgegeben",
           "CANCELLED": "Storniert"
-        }
+        },
+        "partReady": "{{ready}} von {{open}} bereit",
+        "partReadyTote": "{{ready}} von {{open}} bereit in {{code}}",
+        "receiveQty": "{{qty}} erhalten",
+        "receiveQtyAria": "{{qty}} erhalten: {{description}}"
       },
       "media": {
         "title": "Medien",
@@ -1103,7 +1107,13 @@
       "free_other": "{{hours}} h frei · {{count}} Aufträge",
       "unassign": "Zuweisung entfernen",
       "informCustomer": "Kunde informieren",
-      "move": "Termin verschieben"
+      "move": "Termin verschieben",
+      "busy": "belegt {{from}}–{{to}}",
+      "busyDescription": "Überschneidung mit Auftrag {{other}}. {{orderNumber}} trotzdem zuweisen?",
+      "assignAnyway": "Trotzdem zuweisen",
+      "assigned": "{{name}} zugewiesen",
+      "removed": "{{name}} entfernt",
+      "undo": "Rückgängig"
     },
     "extend": {
       "trigger": "Ende von {{order}} ändern",
@@ -1191,6 +1201,8 @@
     "queue": {
       "progressValue": "{{open}} / {{total}}",
       "title": "Teile-Kommissionierung",
+      "loadFailed": "Liste konnte nicht geladen werden",
+      "allStaged": "Alle Teile sind bereitgelegt",
       "openRequests": "Anforderungen ({{count}})",
       "orderShortages": "Teilebedarf",
       "manageContainers": "Behälter",
@@ -1296,6 +1308,13 @@
       "qtyRequired": "Mindestens eine Kommissionsmenge > 0 eingeben.",
       "success": "Teile kommissioniert und bereitgestellt.",
       "printSlip": "Zettel drucken",
+      "leaveTitle": "Buchung verwerfen?",
+      "leaveBody": "Die Kommissionierung ist noch nicht gebucht.",
+      "keepWaiting": "Weiter warten",
+      "leaveDiscard": "Verwerfen",
+      "waitingForNetwork": "Kein Netz. Wird gebucht, sobald die Verbindung da ist.",
+      "bookedLater": "{{order}} in Kiste {{tote}} nachgebucht.",
+      "noAnswer": "Keine Antwort. Prüfen, ob gebucht wurde.",
       "conflict": "Auftrag wurde von einem anderen Benutzer aktualisiert. Daten wurden aktualisiert.",
       "notFound": "Auftragsdaten nicht gefunden. Schublade wurde geschlossen.",
       "failed": "Kommissionierung fehlgeschlagen",
@@ -1303,6 +1322,7 @@
       "binSuggested": "Vorschlag",
       "binOption": "{{bin}} · {{qty}} verfügbar",
       "locationNone": "Kein Lagerplatz",
+      "stockUnavailable": "Bestand nicht abrufbar",
       "reserved": "Reserviert",
       "available": "Verfügbar",
       "sortByLocation": "Nach Lagerplatz",
@@ -1329,8 +1349,7 @@
       "title": "Teileanforderungen",
       "assign": "Artikel zuordnen",
       "requestedText": "Angefordert: {{text}}",
-      "stockLine": "Bestand: {{count}}",
-      "noStock": "Kein Bestand",
+      "stockLine": "{{onHand}} im Regal, {{free}} frei",
       "location": "Lagerplatz: {{location}}",
       "searchPlaceholder": "Artikel suchen…",
       "assigned": "Artikel zugeordnet.",
@@ -1342,6 +1361,11 @@
         "cancelled": "Storniert (7 Tage)"
       },
       "cancelledAt": "storniert {{date}}",
+      "noMatch": "Kein passender Artikel. Suchtext ändern.",
+      "typeToSearch": "Suchtext eingeben.",
+      "undone": "Anforderung wiederhergestellt.",
+      "undoFailed": "Rückgängig fehlgeschlagen.",
+      "searchFailed": "Suche fehlgeschlagen.",
       "exclude": "Ausnehmen",
       "excluded": "Ausgenommen (Fremdteil/Kosten).",
       "undo": "Rückgängig",
@@ -5145,7 +5169,8 @@
     "state": {
       "CANCEL_REQUEST": "Anforderung offen: {{label}}",
       "PICK": "Nicht kommissioniert: {{label}}",
-      "ISSUE": "Bereitgelegt, nicht entnommen: {{label}}"
+      "ISSUE": "Bereitgelegt, nicht entnommen: {{label}}",
+      "PARTIAL": "Teilweise bereit: {{label}}"
     },
     "pick": "Kommissionieren",
     "issue": "Entnehmen",
@@ -5191,7 +5216,11 @@
     "blockedTitle": "Aufgabe nicht abschließbar",
     "blockedBody": "Offene Teile bei „{{title}}“.",
     "resolvedBody": "Alle Teile erledigt. „{{title}}“ kann jetzt abgehakt werden.",
-    "close": "Schließen"
+    "close": "Schließen",
+    "partReady": "{{ready}} von {{open}} bereit",
+    "partReadyTote": "{{ready}} von {{open}} bereit in {{code}}",
+    "issueQty": "{{qty}} entnehmen",
+    "issueQtyAria": "{{qty}} entnehmen: {{label}}"
   },
   "intakeUndo": {
     "action": "Annahme zurücknehmen",
@@ -5722,6 +5751,7 @@
     "closeFailed": "Abschluss fehlgeschlagen"
   },
   "orderPage": {
+    "appointmentSaved": "Termin gespeichert",
     "back": "Zurück zu den Werkstattaufträgen",
     "changeStatus": "Status: {{status}}, ändern",
     "documents": "Belege",
@@ -6014,7 +6044,7 @@
   },
   "sort": {
     "failed": "Änderung nicht gespeichert."
-    },
+  },
   "missingWork": {
     "title": "Was fehlt noch?",
     "noLine": "{{clocked}} h gestempelt, keine Arbeit",

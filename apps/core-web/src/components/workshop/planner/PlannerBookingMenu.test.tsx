@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import { NO_ACCESS, type Access } from '@/access/access'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
+import { PlannerBusyMechanicDialog } from './PlannerBookingAssign'
 import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerRescheduleNoticeContext } from './planner-reschedule-notice'
 import { PlannerMoveAppointmentContext } from './planner-move-appointment'
@@ -34,9 +35,13 @@ const context = {
   timezone: 'Europe/Vienna',
 }
 
+/** Another order of Lukas during the slot of the card. */
+const overlap = { ...plannerBooking('0011', '08:00', '11:00'), mechanicId: 'm-free', mechanicName: 'Lukas' }
+
 function renderBlock(
   permissions: string[],
   options: {
+    others?: PlannerBooking[]
     notInformed?: boolean
     status?: PlannerBooking['status']
     onInform?: (target: unknown) => void
@@ -55,7 +60,7 @@ function renderBlock(
               <PlannerRescheduleNoticeContext.Provider value={options.onInform}>
               <PlannerMoveAppointmentContext.Provider value={options.onMove}>
                 <PlannerMechanicContext.Provider
-                  value={{ ...context, employeesAway: context.employeesAway.map((row) => ({ ...row, dayPart: options.dayPart })) }}
+                  value={{ ...context, bookings: [...context.bookings, ...(options.others ?? [])], employeesAway: context.employeesAway.map((row) => ({ ...row, dayPart: options.dayPart })) }}
                 >
                   <PlannerBookingBlock
                     timezone="Europe/Vienna"
@@ -118,6 +123,107 @@ describe('PlannerBookingMenu', () => {
 
     const option = await screen.findByTestId('planner-mechanic-option-m-away')
     expect(option.hasAttribute('data-disabled')).toBe(blocked)
+  })
+
+  const assigner = ['workshop.board.read', 'workshop.board.assign']
+
+  it('AUT-4124: WHEN a mechanic is booked at that time THEN they are listed last with the booked times', async () => {
+    renderBlock(assigner, { others: [overlap], dayPart: 'AFTERNOON' })
+    openMenu()
+
+    expect(await screen.findByTestId('planner-mechanic-option-m-free')).toHaveTextContent(
+      /(belegt|booked) 10:00–13:00/,
+    )
+    const ids = screen.getAllByTestId(/^planner-mechanic-option-/).map((node) => node.dataset.testid)
+    expect(ids).toEqual(['planner-mechanic-option-m-away', 'planner-mechanic-option-m-free'])
+  })
+
+  it('AUT-4124: WHEN a booked mechanic is picked THEN it asks first and assigns only after confirming', async () => {
+    renderBlock(assigner, { others: [overlap] })
+    openMenu()
+    fireEvent.click(await screen.findByTestId('planner-mechanic-option-m-free'))
+
+    const dialog = await screen.findByTestId('planner-busy-mechanic-dialog')
+    expect(dialog).toHaveTextContent(overlap.orderNumber)
+    expect(mutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /^(Assign anyway|Trotzdem zuweisen)$/ }))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ orderId: '0010', mechanicId: 'm-free', expectedMechanicId: 'm-away' }))
+    expect(screen.queryByTestId('planner-busy-mechanic-dialog')).toBeNull()
+    expect(screen.queryByText('order page')).toBeNull()
+  })
+
+  it('AUT-4124: WHEN the question is cancelled THEN nothing is assigned', async () => {
+    renderBlock(assigner, { others: [overlap] })
+    openMenu()
+    fireEvent.click(await screen.findByTestId('planner-mechanic-option-m-free'))
+    fireEvent.click(await screen.findByRole('button', { name: /^(Cancel|Abbrechen)$/ }))
+
+    expect(screen.queryByTestId('planner-busy-mechanic-dialog')).toBeNull()
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a mechanic is assigned', () => screen.getByTestId('planner-mechanic-option-m-free'), /Lukas (assigned|zugewiesen)/, 'm-free'],
+    ['the assignment is removed', () => screen.getByText(/Zuweisung entfernen|Remove assignment/), /Florian (removed|entfernt)/, null],
+  ] as const)('AUT-4124: WHEN %s THEN the toast names them and undo restores the previous one', async (_name, entry, message, mechanicId) => {
+    renderBlock(assigner)
+    openMenu()
+    await screen.findByTestId('planner-mechanic-option-m-free')
+    fireEvent.click(entry())
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(message), expect.anything()))
+    const action = vi.mocked(toast.success).mock.calls[0]![1]!.action as { label: string; onClick: () => void }
+    expect(action.label).toMatch(/Undo|Rückgängig/)
+    action.onClick()
+
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenLastCalledWith({ orderId: '0010', mechanicId: 'm-away', expectedMechanicId: mechanicId }),
+    )
+  })
+
+  it('AUT-4124: WHEN the current, double-booked mechanic is picked THEN nothing is asked or changed', async () => {
+    renderBlock(assigner, { others: [{ ...overlap, mechanicId: 'm-away' }], dayPart: 'AFTERNOON' })
+    openMenu()
+    fireEvent.click(await screen.findByTestId('planner-mechanic-option-m-away'))
+
+    expect(screen.queryByTestId('planner-busy-mechanic-dialog')).toBeNull()
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('AUT-4124: WHEN the question is pressed with mouse or finger THEN the card behind gets no drag start', () => {
+    const reachedCard = vi.fn()
+    render(
+      <div role="presentation" onMouseDown={reachedCard} onTouchStart={reachedCard} onPointerDown={reachedCard}>
+        <PlannerBusyMechanicDialog
+          booking={booking}
+          timezone="Europe/Vienna"
+          state={{
+            asking: { id: 'm-free', name: 'Lukas', away: false, orderCount: 1, remainingMinutes: 300, busy: overlap },
+            confirm: vi.fn(),
+            cancel: vi.fn(),
+          }}
+        />
+      </div>,
+    )
+
+    for (const button of screen.getAllByRole('button')) {
+      fireEvent.mouseDown(button)
+      fireEvent.touchStart(button)
+      fireEvent.pointerDown(button)
+    }
+
+    expect(reachedCard).not.toHaveBeenCalled()
+  })
+
+  it('AUT-4124: WHEN an assignment is undone THEN the toast names the restored mechanic', async () => {
+    renderBlock(assigner)
+    openMenu()
+    fireEvent.click(await screen.findByTestId('planner-mechanic-option-m-free'))
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    ;(vi.mocked(toast.success).mock.calls[0]![1]!.action as unknown as { onClick: () => void }).onClick()
+
+    await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith(expect.stringMatching(/Florian (assigned|zugewiesen)/)))
   })
 
   it('removes the assignment', async () => {

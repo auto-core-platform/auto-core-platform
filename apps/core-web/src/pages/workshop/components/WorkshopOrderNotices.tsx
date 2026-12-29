@@ -23,6 +23,7 @@ import { OrderOpenFindings } from './OrderAdvisorPanels'
 import { hasOpenLoanerAtClosing, OrderOpenLoanerNotice } from './OrderOpenLoanerNotice'
 import { OrderDamageReleaseButton } from './OrderDamageReleaseButton'
 import { useOrderDamageRepair, type OrderDamageRepair } from './use-order-damage-repair'
+import { NOT_INFORMED_NOTICE_ID, useNotInformedNotice } from './use-not-informed-notice'
 
 const STOPPED_STATUSES = ['COMPLETED', 'INVOICED', 'CANCELLED']
 
@@ -97,7 +98,7 @@ function damageRepairNotice(t: WorkshopT, repair: OrderDamageRepair | null): Doc
 }
 
 /** The notices that apply, the most serious first. */
-function useOrderNotices(order: WorkshopOrder, checkInHref: string | null): DocumentNotice[] {
+function useOrderNotices(order: WorkshopOrder, checkInHref: string | null, notInformed: DocumentNotice[]): DocumentNotice[] {
   const { t } = useTranslation('workshop')
   const access = useAccess()
   const findings = useOpenFindingCount(order.id)
@@ -108,6 +109,7 @@ function useOrderNotices(order: WorkshopOrder, checkInHref: string | null): Docu
   return [
     ...safetyNotices(t, order),
     ...abortNotice(t, order),
+    ...notInformed,
     ...countNotice('findings', findings, (count) => t('orderPage.notice.findings', { count })),
     ...checkInNotice(t, checkInOpen ? checkInHref : null),
     ...loanerNotice(t, order),
@@ -123,10 +125,12 @@ function useOrderNotices(order: WorkshopOrder, checkInHref: string | null): Docu
 
 /** One line of notices under the facts; opened, each one in full with its steps. */
 export function WorkshopOrderNotices({ order, checkInHref }: { order: WorkshopOrder; checkInHref: string | null }) {
-  const notices = useOrderNotices(order, checkInHref)
-  const onlyCheckIn = notices.length === 1 && notices[0].id === 'check-in'
+  const notInformed = useNotInformedNotice(order)
+  const notices = useOrderNotices(order, checkInHref, notInformed.notices)
+  // These two say everything in their line.
+  const lineOnly = notices.length === 1 && ['check-in', NOT_INFORMED_NOTICE_ID].includes(notices[0].id)
   // Behind a more serious notice its line and its step stand with the details.
-  const behind = notices.slice(1).filter(({ id }) => id === 'check-in' || id === 'damage-repair')
+  const behind = notices.slice(1).filter(({ id }) => ['check-in', 'damage-repair', NOT_INFORMED_NOTICE_ID].includes(id))
   const details = (
     <>
       {behind.map((notice) => (
@@ -143,5 +147,10 @@ export function WorkshopOrderNotices({ order, checkInHref }: { order: WorkshopOr
       <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
     </>
   )
-  return <DocumentNotices notices={notices} details={details} detailsEmpty={onlyCheckIn} />
+  return (
+    <>
+      <DocumentNotices notices={notices} details={details} detailsEmpty={lineOnly} />
+      {notInformed.dialog}
+    </>
+  )
 }

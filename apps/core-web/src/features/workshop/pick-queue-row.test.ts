@@ -1,39 +1,27 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { changeUiLanguage } from '@/lib/i18n'
+import { pickListRow } from '@/test/pick-list-row'
 import { toPickQueueRow } from './pick-queue-row'
 
-const order = {
-  id: 'wo-1',
-  order_number: null,
-  status: 'CANCELLED',
-  customer: { type: 'PRIVATE', first_name: 'Erika', last_name: 'Muster', company_name: null },
-  vehicle: { make: 'VW', model: 'Golf', plate: null },
-  mechanic_name: null,
-  parts: [],
-} as unknown as Parameters<typeof toPickQueueRow>[0]
-
-describe('toPickQueueRow', () => {
-  it('falls back to the id and empty texts, and marks a cancelled order', () => {
-    expect(toPickQueueRow(order)).toMatchObject({
-      orderNo: 'wo-1',
-      plate: '',
-      mechanic: '',
-      stage: null,
-      stagingLocationId: null,
-      boxToReturn: true,
-    })
+describe('toPickQueueRow (AUT-4116)', () => {
+  beforeAll(async () => {
+    await changeUiLanguage('de')
   })
 
-  it.each(['COMPLETED', 'INVOICED'])('marks the box of a stopped %s order as to be returned (AUT-3202)', (status) => {
-    const stopped = { ...order, status, aborted_at: '2026-01-01T00:00:00Z' }
-    expect(toPickQueueRow(stopped as typeof order)).toMatchObject({ boxToReturn: true })
+  it('falls back to empty texts for a missing plate and mechanic', () => {
+    const row = toPickQueueRow(pickListRow({ vehicle: { make: 'VW', model: 'Golf', year: 2019, plate: null } }))
+    expect(row).toMatchObject({ plate: '', mechanic: '', vehicle: '2019 VW Golf', stage: null, boxToReturn: false })
   })
 
-  it('keeps the order number and pick stage', () => {
-    const planned = { ...order, order_number: 'WA-7', status: 'SCHEDULED', pick_stage: 'PLANNED' }
-    expect(toPickQueueRow(planned as typeof order)).toMatchObject({
-      orderNo: 'WA-7',
-      stage: 'PLANNED',
-      boxToReturn: false,
-    })
+  it('names an order without a customer as dealer stock', () => {
+    expect(toPickQueueRow(pickListRow({ customer_name: null })).customer).toBe('Händlerbestand')
+  })
+
+  it('takes the counters, stage and box state the API computed', () => {
+    const staging = { done: 1, total: 2, started: 0, state: 'partial' } as const
+    const row = toPickQueueRow(
+      pickListRow({ staging, progress: { open: 1, total: 2 }, pick_stage: 'RETURN', box_to_return: true }),
+    )
+    expect(row).toMatchObject({ stagingProgress: staging, pickProgress: { open: 1, total: 2 }, stage: 'RETURN', boxToReturn: true })
   })
 })

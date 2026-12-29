@@ -1229,5 +1229,11 @@
     "en": "The files changed at the same time. Please try again.",
     "de": "Die Dateien wurden gleichzeitig geändert. Bitte erneut versuchen.",
     "public": true
+  },
+  "WORKSHOP_PART_ASSIGNMENT_NOT_UNDOABLE": {
+    "en": "The part was already picked or ordered. Undo is no longer possible.",
+    "de": "Das Teil ist schon entnommen oder bestellt. Rückgängig ist nicht mehr möglich.",
+    "public": true,
+    "note": "AUT-4110: undo of a part request assignment."
   }
 }

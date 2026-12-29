@@ -594,7 +594,11 @@
           "STAGED": "Staged",
           "CONSUMED": "Issued",
           "CANCELLED": "Cancelled"
-        }
+        },
+        "partReady": "{{ready}} of {{open}} ready",
+        "partReadyTote": "{{ready}} of {{open}} ready in {{code}}",
+        "receiveQty": "{{qty}} received",
+        "receiveQtyAria": "{{qty}} received: {{description}}"
       },
       "media": {
         "title": "Media",
@@ -1103,7 +1107,13 @@
       "free_other": "{{hours}} h free · {{count}} orders",
       "unassign": "Remove assignment",
       "informCustomer": "Inform customer",
-      "move": "Move appointment"
+      "move": "Move appointment",
+      "busy": "booked {{from}}–{{to}}",
+      "busyDescription": "Overlaps order {{other}}. Assign {{orderNumber}} anyway?",
+      "assignAnyway": "Assign anyway",
+      "assigned": "{{name}} assigned",
+      "removed": "{{name}} removed",
+      "undo": "Undo"
     },
     "extend": {
       "trigger": "Change end of {{order}}",
@@ -1191,6 +1201,8 @@
     "queue": {
       "progressValue": "{{open}} / {{total}}",
       "title": "Parts pick queue",
+      "loadFailed": "The list could not be loaded",
+      "allStaged": "All parts are staged",
       "openRequests": "Requests ({{count}})",
       "orderShortages": "Parts demand",
       "manageContainers": "Containers",
@@ -1296,6 +1308,13 @@
       "qtyRequired": "Enter at least one pick quantity greater than zero.",
       "success": "Parts picked and staged successfully.",
       "printSlip": "Print slip",
+      "leaveTitle": "Discard booking?",
+      "leaveBody": "The pick is not booked yet.",
+      "keepWaiting": "Keep waiting",
+      "leaveDiscard": "Discard",
+      "waitingForNetwork": "No network. Will be booked once you are online.",
+      "bookedLater": "{{order}} booked late into tote {{tote}}.",
+      "noAnswer": "No answer. Check whether it was booked.",
       "conflict": "This order was updated by another user. Data was refreshed.",
       "notFound": "Order data was not found. The drawer was closed.",
       "failed": "Failed to pick parts",
@@ -1303,6 +1322,7 @@
       "binSuggested": "Suggested",
       "binOption": "{{bin}} · {{qty}} available",
       "locationNone": "No bin",
+      "stockUnavailable": "Stock could not be loaded",
       "reserved": "Reserved",
       "available": "Available",
       "sortByLocation": "By bin",
@@ -1329,8 +1349,7 @@
       "title": "Part requests",
       "assign": "Assign article",
       "requestedText": "Requested: {{text}}",
-      "stockLine": "Stock: {{count}}",
-      "noStock": "Out of stock",
+      "stockLine": "{{onHand}} on shelf, {{free}} free",
       "location": "Location: {{location}}",
       "searchPlaceholder": "Search article…",
       "assigned": "Article assigned.",
@@ -1342,6 +1361,11 @@
         "cancelled": "Cancelled (7 days)"
       },
       "cancelledAt": "cancelled {{date}}",
+      "noMatch": "No matching article. Change the search.",
+      "typeToSearch": "Enter a search term.",
+      "undone": "Request restored.",
+      "undoFailed": "Undo failed.",
+      "searchFailed": "Search failed.",
       "exclude": "Exclude",
       "excluded": "Excluded (external/cost line).",
       "undo": "Undo",
@@ -5145,7 +5169,8 @@
     "state": {
       "CANCEL_REQUEST": "Request open: {{label}}",
       "PICK": "Not picked: {{label}}",
-      "ISSUE": "Staged, not issued: {{label}}"
+      "ISSUE": "Staged, not issued: {{label}}",
+      "PARTIAL": "Partly ready: {{label}}"
     },
     "pick": "Pick",
     "issue": "Issue",
@@ -5191,7 +5216,11 @@
     "blockedTitle": "Task cannot be completed",
     "blockedBody": "Open parts on “{{title}}”.",
     "resolvedBody": "All parts done. “{{title}}” can be checked off now.",
-    "close": "Close"
+    "close": "Close",
+    "partReady": "{{ready}} of {{open}} ready",
+    "partReadyTote": "{{ready}} of {{open}} ready in {{code}}",
+    "issueQty": "Issue {{qty}}",
+    "issueQtyAria": "Issue {{qty}}: {{label}}"
   },
   "intakeUndo": {
     "action": "Undo check-in",
@@ -5722,6 +5751,7 @@
     "closeFailed": "Closing failed"
   },
   "orderPage": {
+    "appointmentSaved": "Appointment saved",
     "back": "Back to the work orders",
     "changeStatus": "Status: {{status}}, change",
     "documents": "Documents",
@@ -6014,7 +6044,7 @@
   },
   "sort": {
     "failed": "Change not saved."
-    },
+  },
   "missingWork": {
     "title": "What is missing?",
     "noLine": "{{clocked}} h clocked, no labor",

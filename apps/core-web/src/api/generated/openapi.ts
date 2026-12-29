@@ -6689,6 +6689,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/part-requests/{lineItemId}/assign/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo the article assignment of a part request */
+        post: operations["WorkshopController_undoPartRequestAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/part-requests/{lineItemId}/pick-exclusion": {
         parameters: {
             query?: never;
@@ -18950,6 +18967,7 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            quantity_on_hand?: number;
             /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
             availability_clamped?: boolean;
             /** @description Unit of measure (pcs, l, m, kg, set) */
@@ -19020,6 +19038,7 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            quantity_on_hand?: number;
             /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
             availability_clamped?: boolean;
             /** @description Unit of measure (pcs, l, m, kg, set) */
@@ -28188,6 +28207,8 @@ export interface components {
             /** @description AUT-3894: the order against the intake approval limit (order detail); null without a limit or once a cost estimate was approved. */
             approvalLimitCheck?: components["schemas"]["WorkshopApprovalLimitCheckDto"] | null;
             staging_location_id?: string | null;
+            /** @description Code of the job tote (order detail). */
+            stagingToteCode?: string | null;
             stagingLocationId?: string | null;
             customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
             /** @description Payer (Rechnungsempfänger) when different from the customer. */
@@ -28279,6 +28300,57 @@ export interface components {
         WorkshopOrderCursorPageResponseDto: {
             data: components["schemas"]["WorkshopOrderResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        WorkshopPickListVehicleDto: {
+            make: string;
+            model: string;
+            year: number;
+            plate: string | null;
+        };
+        WorkshopPickListQuantityDto: {
+            picked: number;
+            required: number;
+        };
+        WorkshopPickListStagingDto: {
+            /** @description Lines already staged or issued. */
+            done: number;
+            /** @description Pickable lines without the cancelled ones. */
+            total: number;
+            /** @description Lines with something in the box, not fully staged yet. */
+            started: number;
+            /** @enum {string} */
+            state: "open" | "partial" | "ready";
+            /** @description Only for a single pickable line that is staged in part. */
+            quantity?: components["schemas"]["WorkshopPickListQuantityDto"];
+        };
+        WorkshopPickListProgressDto: {
+            /** @description Lines still to do. */
+            open: number;
+            total: number;
+        };
+        WorkshopPickListRowDto: {
+            /** Format: uuid */
+            id: string;
+            order_number: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
+            /** @enum {string|null} */
+            priority: "NORMAL" | "HIGH" | "URGENT" | null;
+            /** @description Company or person name; null for dealer stock. */
+            customer_name: string | null;
+            vehicle: components["schemas"]["WorkshopPickListVehicleDto"];
+            mechanic_name: string | null;
+            /** Format: date-time */
+            scheduled_start_at: string | null;
+            staging_location_id: string | null;
+            /** @description Cancelled or stopped: the box only has to be put back. */
+            box_to_return: boolean;
+            /** @enum {string|null} */
+            pick_stage: "PLANNED" | "RETURN" | null;
+            /** @enum {string|null} */
+            pick_approval: "WAITING" | "DECLINED" | null;
+            staging: components["schemas"]["WorkshopPickListStagingDto"];
+            progress: components["schemas"]["WorkshopPickListProgressDto"];
         };
         LastOdometerResponseDto: {
             odometer: number | null;
@@ -28669,6 +28741,9 @@ export interface components {
             lineItemId: string;
             orderId: string;
             orderNumber: string;
+            /** @description Make and model, empty when unknown. */
+            vehicleName: string;
+            plate: string | null;
             taskId: string;
             taskTitle: string;
             itemNo: string;
@@ -33152,6 +33227,12 @@ export interface components {
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             /** @description True while this part line is not yet issued and blocks completing the task. */
             blocksCompletion: boolean;
+            /** @description Unit of the linked catalog item. */
+            unit?: string;
+            /** @description Quantity lying ready in the job tote, when above zero. */
+            stagedQty?: number;
+            /** @description Quantity already issued, when above zero. */
+            consumedQty?: number;
         };
         MechanicLatestFindingDto: {
             /** Format: uuid */
@@ -54174,7 +54255,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedResponseDto"] & {
-                        data?: components["schemas"]["WorkshopOrderResponseDto"][];
+                        data?: components["schemas"]["WorkshopPickListRowDto"][];
                     };
                 };
             };
@@ -54744,6 +54825,26 @@ export interface operations {
         };
         responses: {
             /** @description The line is now waiting for picking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopController_undoPartRequestAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request is open again. */
             200: {
                 headers: {
                     [name: string]: unknown;

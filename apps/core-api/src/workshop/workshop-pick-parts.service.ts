@@ -45,6 +45,7 @@ import { lookupPickScanCode } from './workshop-pick-scan-lookup.js';
 import { releaseOrderedLineReservations } from './workshop-pick-release-ordered.helpers.js';
 import {
   calculatePickAvailability,
+  findPickLineCoverage,
   reserveMissingPickQuantities,
 } from './workshop-pick-auto-reserve.helpers.js';
 import {
@@ -320,19 +321,22 @@ export class WorkshopPickPartsService {
   async getPickShortageOrderIds(orderIds: string[]) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
-    const shortageOrderIds: string[] = [];
-    for (const orderId of new Set(orderIds)) {
-      const lines = await calculatePickAvailability(
-        this.prisma,
-        tenantId,
-        siteId,
-        orderId,
-      );
-      if (lines?.some((line) => Number(line.shortage) > 0)) {
-        shortageOrderIds.push(orderId);
-      }
-    }
-    return { shortageOrderIds };
+    // AUT-4116: one batched read for the page; counts every task, like the pick window.
+    const coverage = await findPickLineCoverage(
+      this.prisma,
+      tenantId,
+      siteId,
+      [...new Set(orderIds)],
+      { includeDoneTasks: true },
+    );
+    const short = new Set(
+      [...coverage.values()]
+        .filter((line) => line.shortage.gt(0))
+        .map((line) => line.orderId),
+    );
+    return {
+      shortageOrderIds: [...new Set(orderIds)].filter((id) => short.has(id)),
+    };
   }
 
   /** AUT-4097: the article behind a scanned code, for the message about a foreign part. */

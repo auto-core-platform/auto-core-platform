@@ -3,7 +3,7 @@ import { getErrorBody, getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronsUpDown, Loader2, MapPin, Package, ScanLine } from 'lucide-react'
+import { Check, ChevronsUpDown, MapPin, Package, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatToteLabel } from '@/features/workshop/tote-slip'
 import { useToteSlipToast } from '@/features/workshop/use-tote-slip-toast'
@@ -22,7 +22,7 @@ import { applyPickBins } from '@/features/workshop/pick-bins'
 import { PickLineSuccessor } from '@/features/workshop/components/PickLineSuccessor'
 import { PickDrawerFreeParts } from '@/features/workshop/components/PickDrawerFreeParts'
 import { SuccessorPalette } from '@/features/workshop/SuccessorPalette'
-import type { WorkshopOrder } from '@/api/types'
+import type { WorkshopOrder, WorkshopPickPartsPayload } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -57,6 +57,10 @@ import {
 import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { cn } from '@/lib/utils'
 import { handlePickFailure } from '@/features/workshop/pick-failure'
+import { usePickWaiting } from '@/features/workshop/use-pick-waiting'
+import type { PickWaiting } from '@/features/workshop/use-pick-waiting'
+import { PickDrawerActions } from '@/features/workshop/components/PickDrawerActions'
+import { PickWaitingLeave } from '@/features/workshop/components/PickWaitingLeave'
 import type { PickLineError } from '@/features/workshop/pick-failure'
 import { getOrderedQuantity, getPickableQuantity } from '@/features/workshop/pick-availability'
 import { usePickTakeFromStock } from '@/features/workshop/use-pick-take-from-stock'
@@ -92,6 +96,7 @@ type WorkshopOrderPickDrawerBodyProps = WorkshopOrderPickDrawerProps & {
   isOrderLoading: boolean
   locations: StorageLocation[] | undefined
   order: WorkshopOrder | null | undefined
+  waiting: PickWaiting
 }
 
 function PickDrawerLinesBadge({
@@ -135,14 +140,39 @@ function PickDrawerTotalQtyBadge({
   )
 }
 
-/** Stock facts (bin, reserved, available, Fehlmenge) per line id. */
-function usePickAvailability(orderId: string | null, open: boolean): Map<string, WorkshopPickAvailabilityLine> {
-  const { data } = useWorkshopPickAvailability(orderId, open)
-  return useMemo(() => {
+/** Stock facts (bin, reserved, available, Fehlmenge) per line id; `failed` when there are none to show. */
+function usePickAvailability(orderId: string | null, open: boolean) {
+  const { data, isError, refetch } = useWorkshopPickAvailability(orderId, open)
+  const byLineId = useMemo(() => {
     const map = new Map<string, WorkshopPickAvailabilityLine>()
     for (const entry of data?.lines ?? []) map.set(entry.workshopTaskLineItemId, entry)
     return map
   }, [data])
+  return { byLineId, failed: isError && !data, retry: () => void refetch() }
+}
+
+/** Without stock facts bin, availability and Fehlmenge are missing: say so instead of hiding them (AUT-4103). */
+function PickStockError({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+  const { t } = useTranslation(['workshop', 'common'])
+  if (!failed) return null
+  return (
+    <div
+      role='alert'
+      className='flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive'
+    >
+      <span>{t('workshop:pick.drawer.stockUnavailable')}</span>
+      <Button
+        data-action-exempt='ui-state'
+        type='button'
+        variant='outline'
+        size='sm'
+        className='max-md:min-h-11'
+        onClick={onRetry}
+      >
+        {t('common:dataTable.loading.retry')}
+      </Button>
+    </div>
+  )
 }
 
 /** Occupying order number per tote id (other open orders only) and the free tote to preselect. */
@@ -496,6 +526,7 @@ function WorkshopOrderPickDrawerBody({
   locations,
   order,
   mechanicName,
+  waiting,
 }: WorkshopOrderPickDrawerBodyProps) {
   const { t } = useTranslation('workshop')
   const slipToast = useToteSlipToast(orderId, mechanicName)
@@ -506,8 +537,10 @@ function WorkshopOrderPickDrawerBody({
   const statusLabel = useStatusLabel(order?.status ?? 'UNKNOWN')
   const queryClient = useQueryClient()
   const pickPartsMutation = usePickWorkshopParts()
-  const availabilityByLineId = usePickAvailability(orderId, open)
+  const availability = usePickAvailability(orderId, open)
+  const availabilityByLineId = availability.byLineId
   const { occupiedBy: occupiedByTote, suggestedId: suggestedToteId } = useToteOccupancy(orderId, open)
+  const isBusy = waiting.locks(pickPartsMutation.isPending)
   const toteTriggerRef = useRef<HTMLButtonElement | null>(null)
   const scanInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -614,7 +647,7 @@ function WorkshopOrderPickDrawerBody({
     })
 
   const handleConfirmPick = async () => {
-    if (!orderId || !order || pickPartsMutation.isPending) {
+    if (!orderId || !order || isBusy) {
       return
     }
 
@@ -650,18 +683,24 @@ function WorkshopOrderPickDrawerBody({
       return
     }
 
+    // Bins are fixed at confirm time, so a pick that waits for the network books what was on screen.
+    const payload = {
+      destinationLocationId: selectedStagingLocationId,
+      items: applyPickBins(items, availabilityByLineId, binChoices.chosen),
+    }
+    await waiting.book((wasHeld) => sendPick(orderId, payload, wasHeld ? order.order_number : null))
+  }
+
+  /** `bookedLaterFor`: order number of a pick that waited for the network; its message names order and tote. */
+  const sendPick = async (id: string, payload: WorkshopPickPartsPayload, bookedLaterFor: string | null) => {
     try {
-      await pickPartsMutation.mutateAsync({
-        orderId,
-        payload: {
-          destinationLocationId: selectedStagingLocationId,
-          items: applyPickBins(items, availabilityByLineId, binChoices.chosen),
-        },
-      })
+      await pickPartsMutation.mutateAsync({ orderId: id, payload })
       pickDraft.discard()
       queryClient.invalidateQueries({ queryKey: stagingTotesKey() })
       toast.success(
-        t('pick.drawer.success'),
+        bookedLaterFor
+          ? t('pick.drawer.bookedLater', { order: bookedLaterFor, tote: selectedTote?.code ?? '' })
+          : t('pick.drawer.success'),
         slipToast(t('pick.drawer.printSlip'), toteLabel(selectedTote)),
       )
       onOpenChange(false)
@@ -673,12 +712,13 @@ function WorkshopOrderPickDrawerBody({
       }
       handlePickFailure({
         error,
-        orderId,
+        orderId: id,
         lines: requiredPartLines,
         texts: {
           conflict: t('pick.drawer.conflict'),
           notFound: t('pick.drawer.notFound'),
           failed: t('pick.drawer.failed'),
+          noAnswer: t('pick.drawer.noAnswer'),
         },
         queryClient,
         onClose: () => onOpenChange(false),
@@ -691,14 +731,14 @@ function WorkshopOrderPickDrawerBody({
     isPickEligible,
     hasTote: Boolean(selectedStagingLocationId),
     hasPositiveQuantity,
-    isPending: pickPartsMutation.isPending,
+    isPending: isBusy,
     isOrderLoading,
   })
 
   const handleKeyDown = usePickScanKeys({
     scanInputRef,
     isPickEligible,
-    isPending: pickPartsMutation.isPending,
+    isPending: isBusy,
     lineCount: requiredLineCount,
     canConfirm: !isConfirmDisabled,
     snapshot: pickDraft.draft,
@@ -725,7 +765,7 @@ function WorkshopOrderPickDrawerBody({
               {t('pick.drawer.title')}
             </SheetTitle>
             <div className='mt-2 flex flex-wrap items-center gap-2'>
-              <PickDrawerOrderBadges order={order} statusLabel={statusLabel} onClose={() => onOpenChange(false)} />
+              <PickDrawerOrderBadges order={order} statusLabel={statusLabel} onClose={() => waiting.onOpenChange(false)} />
               <PickDrawerLinesBadge
                 isOrderLoading={isOrderLoading}
                 hasOrder={Boolean(order)}
@@ -735,24 +775,12 @@ function WorkshopOrderPickDrawerBody({
             <PickDrawerVehicleLine order={order} mechanicName={mechanicName} />
           </div>
 
-          <div className='flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0'>
-            <Button
-              data-action-exempt="ui-state"
-              type='button'
-              variant='outline'
-              className='max-md:min-h-11'
-              onClick={() => onOpenChange(false)}
-              disabled={pickPartsMutation.isPending}
-            >
-              {t('pick.drawer.cancel')}
-            </Button>
-            <Button type='submit' className='max-md:min-h-11' disabled={isConfirmDisabled}>
-              {pickPartsMutation.isPending ? (
-                <Loader2 className='mr-2 h-4 w-4 animate-spin' />
-              ) : null}
-              {t('pick.drawer.confirm')}
-            </Button>
-          </div>
+          <PickDrawerActions
+            waiting={waiting}
+            isSending={pickPartsMutation.isPending}
+            isConfirmDisabled={isConfirmDisabled}
+            onClose={() => onOpenChange(false)}
+          />
         </div>
       </SheetHeader>
 
@@ -766,7 +794,7 @@ function WorkshopOrderPickDrawerBody({
           stagingTotes={stagingTotes}
           occupiedByTote={occupiedByTote}
           isLoading={areLocationsLoading}
-          isPending={pickPartsMutation.isPending}
+          isPending={isBusy}
           isOpen={isTotePopoverOpen}
           onOpenChange={setIsTotePopoverOpen}
           triggerRef={toteTriggerRef}
@@ -780,7 +808,7 @@ function WorkshopOrderPickDrawerBody({
           inputRef={scanInputRef}
           feedback={scanFeedback}
           isPickEligible={isPickEligible}
-          isPending={pickPartsMutation.isPending}
+          isPending={isBusy}
           hasLines={requiredPartLines.length > 0}
           onScan={handleScan}
           onChoose={chooseScanned}
@@ -789,7 +817,7 @@ function WorkshopOrderPickDrawerBody({
         <PickDraftNotice
           isSaved={pickDraft.isSaved}
           hasOrderChanged={pickDraft.hasOrderChanged}
-          isPending={pickPartsMutation.isPending}
+          isPending={isBusy}
           onDiscard={() => {
             pickDraft.discard()
             resetScan()
@@ -817,12 +845,14 @@ function WorkshopOrderPickDrawerBody({
               size='sm'
               className='max-md:min-h-11'
               onClick={handlePickAll}
-              disabled={totalOpenQuantity <= 0 || pickPartsMutation.isPending}
+              disabled={totalOpenQuantity <= 0 || isBusy}
             >
               {t('pick.drawer.pickAll')}
             </Button>
           </div>
         </div>
+
+        <PickStockError failed={availability.failed} onRetry={availability.retry} />
 
         <ScrollArea className='flex-1 min-w-0 sm:pr-2'>
           {isOrderLoading ? (
@@ -864,7 +894,7 @@ function WorkshopOrderPickDrawerBody({
                         chosenId: binChoices.chosen[line.workshopTaskLineItemId],
                         rawQuantity: quantitiesByLineId[line.workshopTaskLineItemId] ?? '',
                         unit: line.unit,
-                        disabled: !isPickEligible || pickPartsMutation.isPending,
+                        disabled: !isPickEligible || isBusy,
                         onChoose: (binId) => {
                           binChoices.choose(line.workshopTaskLineItemId, binId)
                           setLineError(null)
@@ -911,7 +941,7 @@ function WorkshopOrderPickDrawerBody({
                           description: line.description,
                           itemNo: line.itemNo,
                         })}
-                        disabled={!isPickEligible || pickPartsMutation.isPending}
+                        disabled={!isPickEligible || isBusy}
                       />
                       <PickQuantityReadback raw={quantitiesByLineId[line.workshopTaskLineItemId] ?? ''} unit={line.unit} />
                       <PickCountMark
@@ -962,6 +992,7 @@ export function WorkshopOrderPickDrawer({
   const { data: order, isLoading: isOrderLoading } = useWorkshopOrder(orderId ?? '')
   const { data: locations, isLoading: areLocationsLoading } = useLocations({ enabled: open })
   const access = useAccess()
+  const waiting = usePickWaiting(onOpenChange)
   const drawerStateKey = open
     ? `${orderId ?? 'no-order'}:${order?.id ?? 'loading'}`
     : `closed:${orderId ?? 'no-order'}`
@@ -969,7 +1000,7 @@ export function WorkshopOrderPickDrawer({
   if (!canManageWorkshopTasks(access)) return null
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={waiting.onOpenChange}>
       <SuccessorPalette order={order} enabled={open && !successorCommandsOnPage} paletteKey='successor-pick' />
       <SheetContent side='right' aria-describedby={undefined} className='w-full sm:max-w-3xl p-0 flex h-full flex-col'>
         <WorkshopOrderPickDrawerBody
@@ -982,8 +1013,10 @@ export function WorkshopOrderPickDrawer({
           locations={locations}
           isOrderLoading={isOrderLoading}
           areLocationsLoading={areLocationsLoading}
+          waiting={waiting}
         />
       </SheetContent>
+      <PickWaitingLeave waiting={waiting} />
     </Sheet>
   )
 }

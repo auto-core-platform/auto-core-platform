@@ -820,9 +820,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
       });
     });
 
-    const afterApproval = await asMechanic(
-      `/api/mechanic/tasks/${handTaskId}`,
-    );
+    const afterApproval = await asMechanic(`/api/mechanic/tasks/${handTaskId}`);
     expect(afterApproval.body.latestFinding).toMatchObject({
       status: 'PENDING',
       reason: null,
@@ -2017,6 +2015,56 @@ describe('Mechanic Execution Engine (e2e)', () => {
         .post(`/api/mechanic/tasks/${flow.task.id}/complete`)
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
+    });
+
+    it('WHEN 1 of 3 lies ready THEN the mechanic sees it in the tote, receives it and the rest stays pickable (AUT-4106)', async () => {
+      const flow = await seedReservedLine();
+      await flow.pick(1);
+      const getTask = () =>
+        request(app.getHttpServer())
+          .get(`/api/mechanic/tasks/${flow.task.id}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+
+      const before = await getTask();
+      expect(before.body.stagingToteCode).toMatch(/^TOTE-/);
+      expect(before.body.lineItems[0]).toMatchObject({
+        qty: 3,
+        stagedQty: 1,
+        unit: 'pcs',
+        partExecutionStatus: 'PENDING_PICK',
+      });
+      const order = await request(app.getHttpServer())
+        .get(flow.orderPath)
+        .set('Authorization', `Bearer ${adminToken()}`)
+        .expect(200);
+      expect(order.body.stagingToteCode).toBe(before.body.stagingToteCode);
+
+      const received = await request(app.getHttpServer())
+        .post(receivePath(flow.task.id, flow.line.id))
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      expect(received.body.blockedByParts).toBe(true);
+      expect(received.body.lineItems[0]).toMatchObject({ consumedQty: 1 });
+      expect(received.body.lineItems[0]).not.toHaveProperty('stagedQty');
+      expect(await flow.state()).toEqual({
+        status: 'OPEN',
+        quantity: 3,
+        staged: 0,
+        consumed: 1,
+        line: 'PENDING_PICK',
+        reserved: 2,
+      });
+      const ledger = await prisma.inventoryTransaction.findMany({
+        where: {
+          tenant_id: tenantId,
+          parts_reservation_id: flow.reservation.id,
+          type: 'WORKSHOP_CONSUMPTION',
+        },
+      });
+      expect(ledger.map((row) => row.quantity.toNumber())).toEqual([-1]);
+      expect(await pickListIds()).toContain(flow.task.workshop_order_id);
     });
 
     it('WHEN the issue of 1 of 3 is undone THEN 1 is staged, 2 are open and the order stays in the pick list', async () => {

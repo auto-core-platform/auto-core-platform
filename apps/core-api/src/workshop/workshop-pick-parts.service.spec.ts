@@ -1181,34 +1181,65 @@ describe('WorkshopPickPartsService', () => {
     },
   );
 
+  const queueLine = (orderId: string, id: string, quantity: number) => ({
+    id,
+    catalog_item_id: 'item-1',
+    quantity: new Prisma.Decimal(quantity),
+    parts_reservations: [],
+    workshop_task: { workshop_order_id: orderId },
+  });
+
+  const arrangeQueueStock = (free: number) =>
+    mockPrisma.inventoryStock.findMany.mockResolvedValue([
+      {
+        catalog_item_id: 'item-1',
+        quantity_on_hand: new Prisma.Decimal(free),
+        quantity_reserved: new Prisma.Decimal(0),
+      },
+    ]);
+
   it.each([
-    ['uncovered quantity', 2, 0, ['wo-1']],
-    ['free stock covers it', 2, 9, []],
+    ['uncovered quantity', 0, ['wo-1', 'wo-2']],
+    ['free stock covers each order on its own', 2, []],
+    ['free stock covers only the smaller order', 1, ['wo-2']],
   ])(
     'lists the orders in Fehlmenge for a queue page: %s',
-    async (_name, lineQuantity, freeStock, expected) => {
-      arrangeShortagePick({ lineQuantity, reservations: [], freeStock });
+    async (_name, freeStock, expected) => {
       mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
-        {
-          id: 'line-1',
-          catalog_item_id: 'item-1',
-          quantity: new Prisma.Decimal(lineQuantity),
-          parts_reservations: [],
-        },
+        queueLine('wo-1', 'line-1', 1),
+        queueLine('wo-2', 'line-2', 2),
+      ]);
+      arrangeQueueStock(freeStock);
+
+      const result = await service.getPickShortageOrderIds([
+        'wo-1',
+        'wo-2',
+        'wo-1',
       ]);
 
-      const result = await service.getPickShortageOrderIds(['wo-1', 'wo-1']);
-
       expect(result).toEqual({ shortageOrderIds: expected });
-      expect(mockPrisma.workshopOrder.findFirst).toHaveBeenCalledTimes(1);
     },
   );
 
-  it('skips orders outside the active site in the Fehlmenge list', async () => {
-    mockPrisma.workshopOrder.findFirst.mockResolvedValue(null);
+  it('reads a whole queue page once, tenant and site scoped, done tasks included (AUT-4116)', async () => {
+    const orderIds = Array.from({ length: 100 }, (_, index) => `wo-${index}`);
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue(
+      orderIds.map((id) => queueLine(id, `line-${id}`, 1)),
+    );
+    arrangeQueueStock(0);
 
-    await expect(service.getPickShortageOrderIds(['wo-x'])).resolves.toEqual({
-      shortageOrderIds: [],
+    const result = await service.getPickShortageOrderIds(orderIds);
+
+    expect(result.shortageOrderIds).toEqual(orderIds);
+    expect(mockPrisma.workshopTaskLineItem.findMany).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.inventoryStock.findMany).toHaveBeenCalledTimes(1);
+    const [{ where }] = mockPrisma.workshopTaskLineItem.findMany.mock.calls[0];
+    const tenant_id = where.tenant_id;
+    expect(tenant_id).toBe('00000000-0000-0000-0000-000000000001');
+    expect(where.workshop_task).toEqual({
+      tenant_id,
+      workshop_order_id: { in: orderIds },
+      workshop_order: { site_id: 'site-1' },
     });
   });
 

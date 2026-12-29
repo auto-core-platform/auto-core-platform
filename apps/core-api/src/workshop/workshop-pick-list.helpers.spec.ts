@@ -173,10 +173,10 @@ describe('workshop pick list (AUT-2051)', () => {
       await executePickList(prisma, 'tenant-1', 'site-1', { sortField });
       const where = { tenant_id: 'tenant-1', status: { not: 'CANCELLED' } };
       expect(findMany.mock.calls.at(-1)?.[0]).toMatchObject({
-        include: {
+        select: {
           tasks: {
-            include: {
-              line_items: { include: { parts_reservations: { where } } },
+            select: {
+              line_items: { select: { parts_reservations: { where } } },
             },
           },
         },
