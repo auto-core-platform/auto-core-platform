@@ -10,7 +10,7 @@ import {
   CommandItem,
   CommandList,
 } from '@/components/ui/command'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { partRequestLabel } from './part-request-label'
 import { useAssignPartRequest } from './use-assign-part-request'
 import { formatQuantity } from '@/lib/format/display'
@@ -82,7 +82,7 @@ export function WorkshopPartRequestAssignDialog({
       >
         <DialogHeader>
           <DialogTitle>{t('pick.requests.assign')}</DialogTitle>
-          <DialogDescription>{partRequestLabel(request.itemNo, request.description)}</DialogDescription>
+          <p className='text-sm text-muted-foreground'>{partRequestLabel(request.itemNo, request.description)}</p>
           <RequestContext request={request} />
         </DialogHeader>
         <Command shouldFilter={false}>
