@@ -54,6 +54,7 @@ function toTargets(
  */
 export function usePickNotFound(
   isOpen: boolean,
+  isPickEligible: boolean,
   lines: readonly PickLineRef[],
   availability: ReadonlyMap<string, WorkshopPickAvailabilityLine>,
   chosen: Readonly<Record<string, string>>,
@@ -61,7 +62,10 @@ export function usePickNotFound(
   const { t } = useTranslation('workshop')
   const access = useAccess()
   const [target, setTarget] = useState<PickNotFoundTarget | null>(null)
-  const targets = useMemo(() => toTargets(lines, availability, chosen), [lines, availability, chosen])
+  const targets = useMemo(
+    () => (isPickEligible ? toTargets(lines, availability, chosen) : []),
+    [isPickEligible, lines, availability, chosen],
+  )
   const report = useCallback(
     (lineId: string) => setTarget(targets.find((entry) => entry.lineId === lineId) ?? null),
     [targets],

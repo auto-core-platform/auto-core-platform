@@ -3,10 +3,8 @@ import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createRoleBearer } from './helpers/role-session.js';
-import {
-  createWorkshopInvoicingSuite,
-  createWorkshopVehicle,
-} from './helpers/workshop-invoicing-suite.js';
+import { createWorkshopInvoicingSuite } from './helpers/workshop-invoicing-suite.js';
+import { createPendingPickLine } from './helpers/workshop-pick-line.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import {
   createTestAuthToken,
@@ -57,44 +55,13 @@ describe('Part not found in its bin (AUT-4108) (e2e)', () => {
   /** A line needing 2 pieces; 3 pieces in bin A, 4 in bin B. */
   async function createOrder() {
     const stamp = `${Date.now()}-${(sequence += 1)}`;
-    const order = await prisma.workshopOrder.create({
-      data: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        order_number: `NF-${stamp}`,
-        status: 'IN_PROGRESS',
-        customer_id: customerId,
-        vehicle_id: await createWorkshopVehicle(prisma, customerId),
-      },
-    });
-    const task = await prisma.workshopTask.create({
-      data: {
-        tenant_id: tenantId,
-        workshop_order_id: order.id,
-        title: 'Brakes',
-      },
-    });
-    const item = await prisma.catalogItem.create({
-      data: {
-        tenant_id: tenantId,
-        sku: `NF-${stamp}`,
-        name: 'Missing part',
-        cost_price: 10,
-        retail_price: 20,
-      },
-    });
-    const line = await prisma.workshopTaskLineItem.create({
-      data: {
-        tenant_id: tenantId,
-        workshop_task_id: task.id,
-        type: 'PART',
-        part_execution_status: 'PENDING_PICK',
-        item_no: item.sku,
-        description: item.name,
-        quantity: 2,
-        unit_price: 20,
-        catalog_item_id: item.id,
-      },
+    const { order, item, line } = await createPendingPickLine(prisma, {
+      tenantId,
+      siteId,
+      customerId,
+      orderNumber: `NF-${stamp}`,
+      sku: `NF-${stamp}`,
+      partName: 'Missing part',
     });
     const binA = await createLocation(`A-${stamp}`);
     const binB = await createLocation(`B-${stamp}`);

@@ -66,7 +66,7 @@ import type { PickLineError } from '@/features/workshop/pick-failure'
 import { getOrderedQuantity, getPickableQuantity } from '@/features/workshop/pick-availability'
 import { usePickTakeFromStock } from '@/features/workshop/use-pick-take-from-stock'
 import { usePickNotFound } from '@/features/workshop/use-pick-not-found'
-import { PickNotFoundDialog } from '@/features/workshop/components/PickNotFoundDialog'
+import { PickNotFoundSlot } from '@/features/workshop/components/PickNotFoundDialog'
 import { getPickDrawerLines, getPickRowDoneProps, isPickConfirmDisabled, getTotalOpenQuantity, normalizePickItems } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 import { getPickQuantityInputProps } from '@/features/workshop/pick-units'
@@ -552,10 +552,10 @@ function WorkshopOrderPickDrawerBody({
   const { displayedLines, sortByLocation, toggleSort } = usePickLineOrder(requiredPartLines, availabilityByLineId)
   const binChoices = usePickBinChoices()
   const takeFromStock = usePickTakeFromStock(orderId, open, requiredPartLines, availabilityByLineId)
-  const notFound = usePickNotFound(open, requiredPartLines, availabilityByLineId, binChoices.chosen)
   const requiredLineCount = requiredPartLines.length
   const totalOpenQuantity = getTotalOpenQuantity(requiredPartLines)
   const isPickEligible = isWorkshopOrderPickEligible(order)
+  const notFound = usePickNotFound(open, isPickEligible, requiredPartLines, availabilityByLineId, binChoices.chosen)
 
   const defaultQuantitiesByLineId = useMemo(() => {
     const defaults: Record<string, string> = {}
@@ -900,7 +900,7 @@ function WorkshopOrderPickDrawerBody({
                       <div className='text-xs text-muted-foreground'>{stripLeadingNoBrand(line.description)}</div>
                       <RequestedTextNote requestedText={line.requestedText} description={line.description} />
                       <ReplacedPartNote replacesItemNo={line.replacesItemNo} />
-                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} lineId={line.workshopTaskLineItemId} takeFromStock={takeFromStock} onNotFound={isPickEligible ? notFound.reportFor(line.workshopTaskLineItemId) : undefined} binChoice={{
+                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} lineId={line.workshopTaskLineItemId} takeFromStock={takeFromStock} onNotFound={notFound.reportFor(line.workshopTaskLineItemId)} binChoice={{
                         chosenId: binChoices.chosen[line.workshopTaskLineItemId],
                         rawQuantity: quantitiesByLineId[line.workshopTaskLineItemId] ?? '',
                         unit: line.unit,
@@ -982,20 +982,16 @@ function WorkshopOrderPickDrawerBody({
           isPickEligible={isPickEligible}
         />
 
-        {notFound.target && orderId ? (
-          <PickNotFoundDialog
-            key={notFound.target.lineId}
-            orderId={orderId}
-            orderNumber={order?.order_number ?? ''}
-            target={notFound.target}
-            onClose={notFound.close}
-            onReported={setTypedQuantity}
-            onUseBin={(lineId, binId, quantity) => {
-              binChoices.choose(lineId, binId)
-              setTypedQuantity(lineId, quantity)
-            }}
-          />
-        ) : null}
+        <PickNotFoundSlot
+          notFound={notFound}
+          orderId={orderId}
+          order={order}
+          onReported={setTypedQuantity}
+          onUseBin={(lineId, binId, quantity) => {
+            binChoices.choose(lineId, binId)
+            setTypedQuantity(lineId, quantity)
+          }}
+        />
 
         {formError ? (
           <div className='rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive'>

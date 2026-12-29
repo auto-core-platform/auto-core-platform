@@ -14,7 +14,7 @@ import { DisabledReason } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import type { PickNotFoundTarget } from '@/features/workshop/use-pick-not-found'
+import type { PickNotFoundTarget, usePickNotFound } from '@/features/workshop/use-pick-not-found'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatQuantity } from '@/lib/format/display'
@@ -221,5 +221,31 @@ export function PickNotFoundDialog(props: PickNotFoundDialogProps) {
         )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** The open report of the pick drawer, if any. */
+export function PickNotFoundSlot({
+  notFound,
+  orderId,
+  order,
+  onReported,
+  onUseBin,
+}: Pick<PickNotFoundDialogProps, 'onReported' | 'onUseBin'> & {
+  notFound: ReturnType<typeof usePickNotFound>
+  orderId: string | null | undefined
+  order: { order_number?: string | null } | null | undefined
+}) {
+  if (!notFound.target || !orderId) return null
+  return (
+    <PickNotFoundDialog
+      key={notFound.target.lineId}
+      orderId={orderId}
+      orderNumber={order?.order_number ?? ''}
+      target={notFound.target}
+      onClose={notFound.close}
+      onReported={onReported}
+      onUseBin={onUseBin}
+    />
   )
 }
