@@ -141,6 +141,8 @@ test.describe('KVA state in the workshop order list (AUT-1927)', () => {
       await filter.click()
       await page.getByRole('option', { name: SHORT.PENDING }).click()
       await page.getByRole('option', { name: SHORT.DEVIATES }).click()
+      // The list loads an order in advance when the mouse rests on its row.
+      await page.mouse.move(0, 0)
       await page.keyboard.press('Escape')
 
       await expect.poll(() => requests.at(-1)).toBe('PENDING,DEVIATES')
