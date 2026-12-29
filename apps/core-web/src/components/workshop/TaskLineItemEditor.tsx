@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
 import type { CostBearer, WorkshopLineItemType } from '@/api/types'
@@ -175,6 +175,16 @@ function hasMixedVat(lines: TaskLineItem[]): boolean {
   return new Set(rates).size > 1
 }
 
+/** Below the lines: the entry row, or the scanned parts of a task that takes no new ones. */
+function LineListEnd({ readOnly, ...entry }: ComponentProps<typeof TaskLineEntry> & { readOnly: boolean }) {
+  if (!readOnly) return <TaskLineEntry {...entry} />
+  return (
+    <div className="border-t px-3 text-sm empty:hidden">
+      <PartScanList taskId={entry.taskId} />
+    </div>
+  )
+}
+
 /** The labor, parts and fees of one task with the entry row at their end. */
 export function TaskLineItemEditor({
   workshopOrderId,
@@ -223,19 +233,14 @@ export function TaskLineItemEditor({
           ))}
         </div>
         {lines.length === 0 && <p className="px-3 py-3 text-sm text-muted-foreground">{t('taskLineEditor.empty')}</p>}
-        {readOnly ? (
-          <div className="border-t px-3 text-sm empty:hidden">
-            <PartScanList taskId={taskId} />
-          </div>
-        ) : (
-          <TaskLineEntry
-            taskId={taskId}
-            workshopOrderId={workshopOrderId}
-            laborContext={laborContext}
-            taskCostBearer={taskCostBearer}
-            onMerged={flash}
-          />
-        )}
+        <LineListEnd
+          readOnly={readOnly}
+          taskId={taskId}
+          workshopOrderId={workshopOrderId}
+          laborContext={laborContext}
+          taskCostBearer={taskCostBearer}
+          onMerged={flash}
+        />
         <div className="flex flex-wrap items-center gap-x-1 rounded-b-lg border-t bg-muted/30 px-1 py-1 not-has-[*]:hidden">
           {tools}
           <Subtotals lines={lines} />

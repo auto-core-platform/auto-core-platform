@@ -141,6 +141,12 @@ function LineDescription({ item, readOnly, open, onSave }: { item: TaskLineItem;
   )
 }
 
+/** A free line says "kostenlos" in its total, so it names no fixed price. */
+function fixedPriceMark(item: TaskLineItem, t: TFunction<'workshop'>): ReactNode {
+  if (!item.isFixedPrice || item.isFreeOfCharge) return null
+  return <span key="fixed">{t(item.unitPrice === 0 ? 'taskLineEditor.freeOfCharge' : 'taskLineEditor.fixedPrice')}</span>
+}
+
 /** Number once and what kind of line it is, on one line below the description. */
 function LineMeta({ item, mixedVat, taskCostBearer, onEnterPrice }: Pick<TaskLineRowProps, 'item' | 'mixedVat' | 'taskCostBearer'> & { onEnterPrice?: () => void }) {
   const { t } = useTranslation('workshop')
@@ -149,7 +155,7 @@ function LineMeta({ item, mixedVat, taskCostBearer, onEnterPrice }: Pick<TaskLin
   const marks: ReactNode[] = [
     item.itemNo && item.itemNo !== description ? <span key="no" className="[overflow-wrap:anywhere]">{item.itemNo}</span> : null,
     isFreeText(item) ? <span key="free">{t('taskLineEditor.freeText')}</span> : null,
-    item.isFixedPrice && !item.isFreeOfCharge ? <span key="fixed">{t(item.unitPrice === 0 ? 'taskLineEditor.freeOfCharge' : 'taskLineEditor.fixedPrice')}</span> : null,
+    fixedPriceMark(item, t),
     <DiscountMark key="discount" item={item} />,
     showVat ? <span key="vat">{t('taskLineEditor.vatLabel')} {formatNumber(item.taxRate ?? 0)} %{item.taxReason ? ` · ${item.taxReason}` : ''}</span> : null,
   ].filter(Boolean)
