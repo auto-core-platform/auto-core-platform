@@ -87,10 +87,10 @@ for (const width of [375, 1280]) {
       await testInfo.attach(`aut3001-labor-correct-error-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN a task has no clocked time THEN the empty state is shown', async ({ page }, testInfo) => {
+    test('WHEN a task has no clocked time THEN no time list is shown', async ({ page }, testInfo) => {
       await mockOrder(page, [])
-      await expect(page.getByText(labor.empty)).toBeVisible()
-      await page.getByText(labor.empty).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await expect(page.getByTestId(/^task-details-/)).toBeVisible()
+      await expect(page.getByTestId(/^task-labor-entries-/)).toHaveCount(0)
       await testInfo.attach(`aut3001-labor-empty-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { SIDE_ACTION, SideCardContent, SideCardHeader } from '@/components/document/SideCardHeader'
+import { Card } from '@/components/ui/card'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { fetchWithAuth } from '@/api/client'
 import { workshopKeys } from '@/api/workshop'
@@ -85,16 +86,13 @@ export function MechanicFindingAdvisorPanel({ orderId, tasks }: MechanicFindingA
 
   return (
     <Card data-testid='mechanic-finding-advisor-panel'>
-      <CardHeader className='pb-3'>
-        <CardTitle className='text-base'>{t('mechanicFinding.title')}</CardTitle>
-        <p className='text-sm text-muted-foreground'>{t('mechanicFinding.description')}</p>
-      </CardHeader>
-      <CardContent className='space-y-4'>
+      <SideCardHeader title={t('mechanicFinding.title')} compact />
+      <SideCardContent compact empty={false} className='space-y-3'>
         <JobMediaList media={jobMedia} />
         {findings.map((finding) => (
           <article
             key={finding.proposal_id}
-            className='rounded-md border border-border p-4 space-y-2'
+            className='rounded-md border border-border p-3 space-y-2'
             data-testid={`mechanic-finding-${finding.proposal_id}`}
           >
             <div className='flex flex-wrap items-center gap-2'>
@@ -113,7 +111,7 @@ export function MechanicFindingAdvisorPanel({ orderId, tasks }: MechanicFindingA
             <FindingMediaList media={finding.media} />
           </article>
         ))}
-      </CardContent>
+      </SideCardContent>
     </Card>
   )
 }
@@ -166,8 +164,9 @@ function FindingLinesBlock({ finding, adoptable, adopt, access }: FindingLinesBl
             runContext={adopt.runContext}
             access={access}
             loading={adopt.isPending}
-            variant='default'
-            className='min-h-11'
+            variant='outline'
+            size='sm'
+            className={SIDE_ACTION}
             aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
             data-testid={`finding-adopt-${finding.proposal_id}`}
           />

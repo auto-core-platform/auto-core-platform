@@ -268,27 +268,41 @@ function TyreWheelCard({
   )
 }
 
-export function TyreReport({ measurement, mediaUrls = {} }: { measurement: TyreReportMeasurement; mediaUrls?: Record<string, string> }) {
-  const { t } = useTranslation('workshop')
+export function TyreStatusMark({ worstStatus }: Pick<TyreReportMeasurement, 'worstStatus'>) {
   const { t: tEnums } = useTranslation('enums')
+  if (worstStatus === 'GOOD') return <CircleCheck className="h-5 w-5 text-success" aria-label={tEnums('tyreMeasurementStatus.GOOD')} />
+  const label = worstStatus ? tEnums(`tyreMeasurementStatus.${worstStatus}`) : tEnums('tyreEvaluationState.UNSUPPORTED_COUNTRY')
+  return <StatusBadge status={worstStatus ?? 'NOT_EVALUATED'} label={label} />
+}
+
+function TyreReportHeader({ worstStatus }: Pick<TyreReportMeasurement, 'worstStatus'>) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
+        <h2 className="text-xl font-semibold">{t('tyreReport.title')}</h2>
+        <InfoHint label={t('tyreReport.minimumTread')} data-testid="tyre-report-footnote">{t('tyreReport.footnote')}</InfoHint>
+      </div>
+      <TyreStatusMark worstStatus={worstStatus} />
+    </div>
+  )
+}
+
+type TyreReportProps = {
+  measurement: TyreReportMeasurement
+  mediaUrls?: Record<string, string>
+  /** Without title and status where the line above already says them. */
+  titled?: boolean
+}
+
+export function TyreReport({ measurement, mediaUrls = {}, titled = true }: TyreReportProps) {
+  const { t } = useTranslation('workshop')
   const { setFields, wheelFields } = splitSetAndWheelMetadata(measurement.wheels, t)
   const sharedStatus = wheelsShareSetStatus(measurement)
 
   return (
     <div className="@container min-w-0 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xl font-semibold">{t('tyreReport.title')}</h2>
-          <InfoHint label={t('tyreReport.minimumTread')} data-testid="tyre-report-footnote">{t('tyreReport.footnote')}</InfoHint>
-        </div>
-        {measurement.worstStatus === 'GOOD' ? (
-          <CircleCheck className="h-5 w-5 text-success" aria-label={tEnums('tyreMeasurementStatus.GOOD')} />
-        ) : (
-          <StatusBadge status={measurement.worstStatus ?? 'NOT_EVALUATED'} label={measurement.worstStatus
-            ? tEnums(`tyreMeasurementStatus.${measurement.worstStatus}`)
-            : tEnums('tyreEvaluationState.UNSUPPORTED_COUNTRY')} />
-        )}
-      </div>
+      {titled ? <TyreReportHeader worstStatus={measurement.worstStatus} /> : null}
       {setFields.length > 0 && (
         <dl
           data-testid="tyre-report-set-summary"

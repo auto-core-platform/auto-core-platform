@@ -31,6 +31,8 @@ function bookingRow(orderId: string | null) {
     driver_licence_checked: true,
     licence_checked_by_id: null,
     notes: null,
+    agreed_daily_rate_cents: 3900,
+    daily_rate_reason: null,
     createdAt: NOW,
     updatedAt: NOW,
   };
@@ -120,15 +122,13 @@ function setup(options: {
     loanerBooking: {
       findFirst: jest.fn().mockResolvedValue(bookingRow(options.orderId)),
     },
-    loanerVehicle: {
-      findFirst: jest.fn().mockResolvedValue({ daily_rate_cents: 3900 }),
-    },
     workshopOrder: tx.workshopOrder,
     financeSettings: tx.financeSettings,
     invoice: tx.invoice,
     site: tx.site,
     revenueGroup: tx.revenueGroup,
     loanerChargeSettings: tx.loanerChargeSettings,
+    loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
     $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const service = new LoanerVehiclesService(
@@ -518,7 +518,6 @@ describe('LoanerVehiclesService.returnBooking further charges (AUT-3993)', () =>
 
   function withTank(context: ReturnType<typeof setup>, tankLiters = 45) {
     context.prisma.loanerVehicle.findFirst.mockResolvedValue({
-      daily_rate_cents: 3900,
       tank_liters: tankLiters,
     });
     return context;

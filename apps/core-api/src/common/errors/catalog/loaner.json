@@ -1,4 +1,10 @@
 {
+  "LOANER_ABROAD_COUNTRIES_REQUIRED": {
+    "en": "Enter the countries for the trip abroad.",
+    "de": "Bitte die Länder für die Auslandsfahrt angeben.",
+    "public": true,
+    "note": "Loaner hand-over drivers and licence (AUT-3990). The hand-over dialog shows the message."
+  },
   "LOANER_ALREADY_RETURNED": {
     "en": "This booking is already returned or closed.",
     "de": "Diese Buchung ist bereits zurückgegeben oder abgeschlossen.",
@@ -60,6 +66,12 @@
     "de": "Tagessatz zu hoch (max. 1.000,00 €).",
     "public": true
   },
+  "LOANER_DRIVER_DETAILS_REQUIRED": {
+    "en": "Every driver other than the customer needs name and address.",
+    "de": "Jeder Fahrer außer dem Kunden braucht Name und Anschrift.",
+    "public": true,
+    "note": "Loaner hand-over drivers and licence (AUT-3990). The hand-over dialog shows the message."
+  },
   "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
     "en": "The reservation only starts on {{plannedFrom}}. Please confirm that the start is moved to now.",
     "de": "Die Reservierung beginnt erst am {{plannedFrom}}. Bitte bestätigen, dass der Beginn auf jetzt gesetzt wird.",
@@ -86,6 +98,11 @@
     "de": "Für geänderte oder nicht an den Kunden verrechnete Leihkosten ist ein Grund erforderlich.",
     "public": true,
     "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_RATE_REASON_REQUIRED": {
+    "en": "Please give a reason for a free loan.",
+    "de": "Bitte einen Grund für die kostenlose Leihe angeben.",
+    "public": true
   },
   "LOANER_FEE_TOO_LARGE": {
     "en": "Amount too high (max. €100,000.00).",
@@ -133,6 +150,21 @@
     "de": "Bitte eine aktive 0-%-Erlösgruppe wählen, die nicht die Standardgruppe für Gebühren ist.",
     "public": true,
     "note": "Loaner costs beside the days (AUT-3993). The loaner screens show the message inline."
+  },
+  "LOANER_LICENCE_EXPIRED": {
+    "en": "A driving licence has expired (valid until {{validUntil}}).",
+    "de": "Ein Führerschein ist abgelaufen (gültig bis {{validUntil}}).",
+    "public": true,
+    "params": [
+      "validUntil"
+    ],
+    "note": "Loaner hand-over drivers and licence (AUT-3990). The hand-over dialog shows the message."
+  },
+  "LOANER_LICENCE_VALIDITY_REQUIRED": {
+    "en": "Enter \"valid until\" or \"no expiry date\" for every driver.",
+    "de": "Für jeden Fahrer „gültig bis“ oder „ohne Ablaufdatum“ angeben.",
+    "public": true,
+    "note": "Loaner hand-over drivers and licence (AUT-3990). The hand-over dialog shows the message."
   },
   "LOANER_NO_SHOW_TOO_EARLY": {
     "en": "No-show is only possible after the planned pickup time. Cancel the booking before that.",

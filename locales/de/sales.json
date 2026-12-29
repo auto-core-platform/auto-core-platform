@@ -491,7 +491,8 @@
           "downPaymentOpen": "Erst die Anzahlung bezahlen oder stornieren",
           "draftElsewhere": "Rechnungsentwurf liegt bei der Buchhaltung",
           "paymentOpen": "Zahlung ist offen",
-          "settled": "Nichts mehr offen"
+          "settled": "Nichts mehr offen",
+          "ordered": "Teile sind bestellt"
         }
       },
       "lockedDraftTitle": "Rechnungsentwurf vorhanden",

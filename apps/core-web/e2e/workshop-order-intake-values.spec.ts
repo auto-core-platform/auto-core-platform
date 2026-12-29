@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { DE_WORKSHOP } from './helpers/de-workshop'
 import deWorkshopLocale from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import { openMoreDetails } from './utils/workshop-order-page'
 
 const ORDER_ID = 'order-aut1815'
 
@@ -50,13 +50,14 @@ test.describe('Workshop order km and fuel (AUT-1815)', () => {
     const browserErrors = collectBrowserErrors(page)
     await openOrder(page, { odometer: null, fuel_level: null })
 
-    const mileage = page.getByText(DE_WORKSHOP.orderHeader.mileage, { exact: true }).locator('xpath=..')
-    const fuel = page.getByText(DE_WORKSHOP.orderHeader.fuel, { exact: true }).locator('xpath=..')
+    const mileage = page.getByTestId('order-intake-value-odometer')
+    const fuel = page.getByTestId('order-intake-value-fuelLevel')
     await expect(mileage).toContainText(deWorkshopLocale.orderHeader.notSet)
     await expect(fuel).toContainText(deWorkshopLocale.orderHeader.notSet)
     await expect(mileage).not.toContainText('0 km')
     await expect(fuel).not.toContainText('0%')
-    await mileage.scrollIntoViewIfNeeded()
+    await openMoreDetails(page)
+    await fuel.scrollIntoViewIfNeeded()
     await expect(fuel).toBeInViewport()
     expect(browserErrors).toEqual([])
     await testInfo.attach('workshop-order-header-no-km-fuel-de-1280', {

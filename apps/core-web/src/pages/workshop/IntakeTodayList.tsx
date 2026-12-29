@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import { useWorkshopPlanner, useWorkshopSettings } from '@/api/workshop'
+import { useWorkshopIntakeDay, useWorkshopPlanner, useWorkshopSettings } from '@/api/workshop'
 import { Badge } from '@/components/ui/badge'
 import { WorkshopOrderIntakeDialog } from '@/components/workshop/WorkshopOrderIntakeDialog'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -14,6 +14,7 @@ import { DateField } from '@/components/ui/date-field'
 import { Button } from '@/components/ui/button'
 import { addLocalDays, formatLocalDateInZone, localDateRangeToUtc } from '@/lib/format/timezone'
 import {
+  buildIntakeAcceptedRows,
   buildIntakeTodayRows,
   buildOverdueIntakeRows,
   filterIntakeTodayRows,
@@ -39,7 +40,7 @@ function useMinuteClock() {
   return now
 }
 
-const ROW_CLASS = 'flex min-h-11 w-full flex-wrap items-center gap-x-4 gap-y-1 py-2 text-left hover:bg-muted/50'
+const ROW_CLASS = 'flex min-h-11 min-w-0 flex-1 basis-64 flex-wrap items-center gap-x-4 gap-y-1 py-2 text-left hover:bg-muted/50'
 
 const BADGE_VARIANT: Record<IntakeTodayState, 'secondary' | 'destructive' | 'default'> = {
   expected: 'secondary',
@@ -48,7 +49,6 @@ const BADGE_VARIANT: Record<IntakeTodayState, 'secondary' | 'destructive' | 'def
 }
 
 function IntakeTodayRowContent({ row, showDate }: { row: IntakeTodayRow; showDate: boolean }) {
-  const { t } = useTranslation('workshop')
   return (
     <>
       <span className={showDate ? 'w-28 font-semibold tabular-nums' : 'w-14 font-semibold tabular-nums'}>
@@ -59,9 +59,40 @@ function IntakeTodayRowContent({ row, showDate }: { row: IntakeTodayRow; showDat
         <span className="block truncate text-sm text-muted-foreground">
           {[row.plate, row.vehicle].filter(Boolean).join(' · ')}
         </span>
+        {row.concern ? <span className="block truncate text-sm">{row.concern}</span> : null}
+        <IntakeRowBadges row={row} />
       </span>
-      <Badge variant={BADGE_VARIANT[row.state]}>{t(`intakeDashboard.today.state.${row.state}`)}</Badge>
     </>
+  )
+}
+
+/** Under the texts, so they never squeeze the name on a phone. */
+function IntakeRowBadges({ row }: { row: IntakeTodayRow }) {
+  const { t } = useTranslation('workshop')
+  const showState = row.state !== 'accepted'
+  if (!showState && !row.loanerCar) return null
+  return (
+    <span className="mt-1 flex flex-wrap gap-2">
+      {showState ? <Badge variant={BADGE_VARIANT[row.state]}>{t(`intakeDashboard.today.state.${row.state}`)}</Badge> : null}
+      {row.loanerCar ? <Badge variant="outline">{t('intakeDashboard.today.loanerCar')}</Badge> : null}
+    </span>
+  )
+}
+
+/** One click into the vehicle check-in; a plain badge for members who may not open it. */
+function CheckInOpenMark({ row }: { row: IntakeTodayRow }) {
+  const { t } = useTranslation('workshop')
+  const access = useAccess()
+  const label = t('intakeDashboard.today.checkInOpen')
+  if (!can(access, 'workshop.check_in.read')) return <Badge variant="secondary">{label}</Badge>
+  return (
+    <Link
+      to={APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', row.orderId)}
+      aria-label={`${label}: ${[row.customerName, row.plate].filter(Boolean).join(' ')}`}
+      className="inline-flex min-h-11 min-w-11 items-center"
+    >
+      <Badge variant="destructive">{label}</Badge>
+    </Link>
   )
 }
 
@@ -73,10 +104,20 @@ function canBeAccepted(row: IntakeTodayRow): boolean {
 /** An open appointment is accepted via the service dialog (SCHEDULED -> INTAKE); everything else opens the order. */
 function IntakeTodayRowItem({ row, showDate, onAccept }: { row: IntakeTodayRow; showDate: boolean; onAccept?: (row: IntakeTodayRow) => void }) {
   const { t } = useTranslation('workshop')
-  const label = [showDate ? row.date : null, row.time, row.customerName, row.plate, t(`intakeDashboard.today.state.${row.state}`)].join(' ')
+  const label = [
+    showDate ? row.date : null,
+    row.time,
+    row.customerName,
+    row.plate,
+    row.concern,
+    row.loanerCar ? t('intakeDashboard.today.loanerCar') : null,
+    t(`intakeDashboard.today.state.${row.state}`),
+  ]
+    .filter(Boolean)
+    .join(' ')
   const orderHref = APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', row.orderId)
   return (
-    <li>
+    <li className="flex flex-wrap items-center justify-end gap-x-3">
       {onAccept ? (
         <button type="button" aria-label={label} className={ROW_CLASS} onClick={() => onAccept(row)}>
           <IntakeTodayRowContent row={row} showDate={showDate} />
@@ -86,6 +127,7 @@ function IntakeTodayRowItem({ row, showDate, onAccept }: { row: IntakeTodayRow; 
           <IntakeTodayRowContent row={row} showDate={showDate} />
         </Link>
       )}
+      {row.checkInOpen ? <CheckInOpenMark row={row} /> : null}
     </li>
   )
 }
@@ -155,6 +197,8 @@ function useIntakeDay(search: string) {
   const before = overdueRange(isToday, today, timeZone)
   const { data, isLoading, isError } = useWorkshopPlanner(workRange.from, workRange.to)
   const { data: earlier } = useWorkshopPlanner(before.from, before.to)
+  const dayRange = localDateRangeToUtc(date, addLocalDays(date, 1), timeZone)
+  const taken = useWorkshopIntakeDay(dayRange.from, dayRange.to)
   const now = useMinuteClock()
 
   const rows = useMemo(
@@ -167,8 +211,12 @@ function useIntakeDay(search: string) {
     const known = new Map([...intakeAppointments(earlier), ...intakeAppointments(data)].map((entry) => [entry.orderId, entry]))
     return filterIntakeTodayRows(buildOverdueIntakeRows([...known.values()], now, earlier?.timezone ?? timeZone, Date.parse(from)), search)
   }, [isToday, earlier, data, now, timeZone, from, search])
+  const accepted = useMemo(
+    () => filterIntakeTodayRows(buildIntakeAcceptedRows(taken.data?.orders ?? [], taken.data?.timezone ?? timeZone), search),
+    [taken.data, timeZone, search],
+  )
   const truncated = hasHiddenIntakeAppointments(data) || (isToday && hasHiddenIntakeAppointments(earlier))
-  return { date, isToday, setPickedDate, rows, overdue, truncated, isLoading, isError }
+  return { date, isToday, setPickedDate, rows, overdue, accepted, truncated, isLoading: isLoading || taken.isLoading, isError: isError || taken.isError }
 }
 
 function IntakeDayPicker({ date, isToday, onChange }: { date: string; isToday: boolean; onChange: (date: string | null) => void }) {
@@ -198,7 +246,7 @@ function IntakeDaySections({ day, search, onAccept }: { day: IntakeDay; search: 
     <>
       <IntakeTodaySection title={t('intakeDashboard.today.overdueTitle')} rows={day.overdue} emptyText="" hideWhenEmpty showDate onAccept={onAccept} />
       <IntakeTodaySection title={t(`intakeDashboard.today.expectedTitle${suffix}`)} rows={day.rows.filter((row) => row.state !== 'accepted')} emptyText={t('intakeDashboard.today.expectedEmpty')} hideWhenEmpty={searching} onAccept={onAccept} />
-      <IntakeTodaySection title={t(`intakeDashboard.today.acceptedTitle${suffix}`)} rows={day.rows.filter((row) => row.state === 'accepted')} emptyText={t('intakeDashboard.today.acceptedEmpty')} hideWhenEmpty={searching} />
+      <IntakeTodaySection title={t(`intakeDashboard.today.acceptedTitle${suffix}`)} rows={day.accepted} emptyText={t('intakeDashboard.today.acceptedEmpty')} hideWhenEmpty={searching} />
       {day.truncated ? (
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
           {t('intakeDashboard.today.truncated')}

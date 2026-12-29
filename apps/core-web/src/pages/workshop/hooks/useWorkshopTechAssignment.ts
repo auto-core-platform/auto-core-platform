@@ -47,7 +47,6 @@ export function useWorkshopTechAssignment(order: WorkshopOrder) {
     assignedTechName,
     activeMechanics,
     assignedBayName,
-    canAssignTech,
     /** Undefined without `workshop.board.assign`: the field then renders read-only. */
     onAssignedTechChange: can(access, 'workshop.board.assign')
       ? (mechanicId: string | null) => void handleAssignedTechChange(mechanicId)

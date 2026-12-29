@@ -106,6 +106,7 @@ function setupDefaultMocks(task = makeTask()) {
   asMock(mechanicApi.useSaveMediaMetadata).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useRemoveTaskMedia).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useMechanicTaskMedia).mockReturnValue({ data: undefined, isError: false, refetch: vi.fn() })
+  asMock(mechanicApi.useMechanicCheckIn).mockReturnValue({ data: null, isError: false, refetch: vi.fn() })
   asMock(mechanicApi.useUploadVoiceNote).mockReturnValue(createMutationMock())
   asMock(mechanicApi.useSubmitMechanicFinding).mockReturnValue(createMutationMock())
 }

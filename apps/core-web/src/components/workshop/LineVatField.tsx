@@ -2,6 +2,7 @@ import { useContext, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
+import { cn } from '@/lib/utils'
 import { LineTaxRatesContext } from './line-tax-rates-context'
 
 export interface LineVat {
@@ -29,11 +30,11 @@ export function LineVatField({ taxRate, taxReason, lineName, readOnly, onChange 
     )
   }
   return (
-    <div className='flex flex-wrap items-center gap-2'>
+    <div className={cn('flex items-center gap-2', taxRate === 0 && 'flex-wrap')}>
       <label htmlFor={id} className='text-xs text-muted-foreground'>{t('taskLineEditor.vatLabel')}</label>
       <select
         id={id}
-        className={`${mobileNativeSelectClass} min-h-11 w-auto min-w-24`}
+        className={`${mobileNativeSelectClass} min-h-11 w-auto min-w-24 pointer-fine:h-8 pointer-fine:min-h-8 pointer-fine:py-0`}
         aria-label={t('taskLineEditor.vatAria', { name: lineName })}
         value={taxRate}
         onChange={(event) => onChange({ taxRate: Number(event.target.value) })}

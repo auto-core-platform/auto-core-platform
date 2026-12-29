@@ -5,8 +5,8 @@ import { mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
 import { trackErrors } from './utils/track-errors'
 
 /**
- * AUT-2499: the status badge of the order header opens a menu that dispatches to the existing actions (check-in,
- * billing, cancel). Blocked entries say why; read-only roles get a plain badge; the server keeps the final say.
+ * AUT-2499: the status badge of the order header opens a menu that dispatches to the existing actions (billing,
+ * cancel). Blocked entries say why; read-only roles get a plain badge; the server keeps the final say.
  */
 test.use({ deviceScaleFactor: 2 })
 
@@ -62,11 +62,10 @@ test.describe('AUT-2499: status menu in the work order header', () => {
 
       const { trigger, menu } = await openMenu(page)
       if (viewport.width < 768) expect((await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-      await expect(menu.getByTestId('order-status-item-check-in')).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}/check-in`)
-      // Billing follows the same registry action as the footer button.
+      // Billing follows the same registry action as Cmd+K; the check-in is the main action of the page.
       await expect(menu.getByTestId('order-status-item-workOrder.checkout')).not.toHaveAttribute('aria-disabled', 'true')
       await expect(menu.getByTestId('order-status-item-workOrder.cancel')).not.toHaveAttribute('aria-disabled', 'true')
-      await expect(menu.getByRole('menuitem')).toHaveCount(3)
+      await expect(menu.getByRole('menuitem')).toHaveCount(2)
       const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
       expect(fits, 'page scrolls horizontally').toBe(true)
       await testInfo.attach(`aut2499-status-menu-intake-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })

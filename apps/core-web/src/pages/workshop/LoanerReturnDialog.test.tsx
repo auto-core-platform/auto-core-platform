@@ -62,6 +62,12 @@ function renderDialog() {
 describe('LoanerReturnDialog billing choice (AUT-3985)', () => {
   beforeEach(() => vi.mocked(fetchWithAuth).mockReset())
 
+  it('AUT-3994: shows a free loan as free', async () => {
+    mockApi({ workshopOrderId: null, orderInvoiced: false, dailyRateCents: 0 })
+    renderDialog()
+    expect(await screen.findByTestId('loaner-cost-breakdown')).toHaveTextContent('kostenlos')
+  })
+
   it('offers a completed order, drops the hint once it is chosen and sends it', async () => {
     mockApi({ workshopOrderId: null, orderInvoiced: false })
     renderDialog()

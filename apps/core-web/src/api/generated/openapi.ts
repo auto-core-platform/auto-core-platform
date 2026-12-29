@@ -6056,6 +6056,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/planner/intake-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopPlannerController_getIntakeDay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/planner/slots": {
         parameters: {
             query?: never;
@@ -7553,6 +7569,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopCheckInProtocolController_sendByEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/check-in/addenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopCheckInAddendumController_list"];
+        put?: never;
+        post: operations["WorkshopCheckInAddendumController_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10099,6 +10131,23 @@ export interface paths {
         };
         /** Technical data and last visits of the task vehicle (no prices or contacts) */
         get: operations["MechanicController_getTaskVehicleFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mechanic/tasks/{taskId}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vehicle state recorded at check-in (no signature or customer data) */
+        get: operations["MechanicController_getTaskCheckIn"];
         put?: never;
         post?: never;
         delete?: never;
@@ -26048,6 +26097,8 @@ export interface components {
             carWithCustomer?: boolean;
             /** @description Reason for the visit as reported on the order; absent when empty. */
             reportedIssue?: string;
+            /** @description A loaner car is booked for the order. */
+            loanerCar?: boolean;
             /** @description Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded). */
             warnings?: components["schemas"]["PlannerBookingWarningDto"][];
             /** @description Stored tyre sets of the vehicle; only with tyre.set.read. */
@@ -26079,6 +26130,9 @@ export interface components {
             vehicle?: components["schemas"]["PlannerVehicleDto"] | null;
             /** @description True while the customer has the car although the order stays open (AUT-4621); absent otherwise. */
             carWithCustomer?: boolean;
+            reportedIssue?: string;
+            /** @description A loaner car is booked for the order. */
+            loanerCar?: boolean;
         };
         PlannerGridResponseDto: {
             timezone: string;
@@ -26094,6 +26148,23 @@ export interface components {
             unassignedOrders: components["schemas"]["PlannerUnassignedOrderDto"][];
             /** @description Number of all matching unassigned orders (not limited). */
             unassignedTotal: number;
+        };
+        IntakeDayOrderDto: {
+            orderId: string;
+            orderNumber: string;
+            /** @description When the car was accepted (AUT-3923). */
+            acceptedAt: string;
+            customer?: components["schemas"]["PlannerCustomerDto"] | null;
+            vehicle: components["schemas"]["PlannerVehicleDto"];
+            reportedIssue?: string;
+            /** @description The check-in can still be done and is not completed. */
+            checkInOpen: boolean;
+            /** @description A loaner car is booked for the order. */
+            loanerCar: boolean;
+        };
+        IntakeDayResponseDto: {
+            timezone: string;
+            orders: components["schemas"]["IntakeDayOrderDto"][];
         };
         PlannerFreeSlotDto: {
             /** Format: uuid */
@@ -26350,6 +26421,12 @@ export interface components {
             year?: number;
             customerId?: string;
             createNewCustomer?: boolean;
+            /** @enum {string} */
+            customerType?: "PRIVATE" | "COMPANY";
+            /** @description Required for a new company customer */
+            companyName?: string;
+            vatId?: string;
+            /** @description Required for a private customer; a company’s contact person */
             firstName?: string;
             lastName?: string;
             addressStreet?: string;
@@ -27016,6 +27093,8 @@ export interface components {
             allowBringOverLimit?: boolean;
             /** @description Adds the §57a Begutachtung task and the tenant preparation checklist. */
             createPickerlTask?: boolean;
+            /** @description With createPickerlTask: the car is here (intake). Km and fuel stay required, no existing order is returned instead, and no task is added when an open order of the vehicle already has §57a. */
+            pickerlWithIntake?: boolean;
             /** @description Confirms creating a §57a order although one is already open for the vehicle at another site. */
             confirmPickerlOtherSite?: boolean;
             /** Format: uuid */
@@ -29238,6 +29317,39 @@ export interface components {
         WorkshopCheckInProtocolEmailResponseDto: {
             sentTo: string;
         };
+        WorkshopCheckInAddendumDto: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            zone_id: string | null;
+            damage_type: string | null;
+            /** Format: date-time */
+            created_at: string;
+            created_by_name: string;
+            signed_by_name: string | null;
+            /** @description Short-lived photo URLs. */
+            photo_urls: string[];
+        };
+        WorkshopCheckInAddendumListDto: {
+            data: components["schemas"]["WorkshopCheckInAddendumDto"][];
+        };
+        CreateWorkshopCheckInAddendumBodyDto: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            /** @enum {string} */
+            zone_id?: "FRONT_BUMPER" | "BONNET" | "WINDSCREEN" | "ROOF" | "REAR_WINDOW" | "BOOT" | "REAR_BUMPER" | "LEFT_FRONT_WING" | "LEFT_FRONT_DOOR" | "LEFT_REAR_DOOR" | "LEFT_REAR_WING" | "RIGHT_FRONT_WING" | "RIGHT_FRONT_DOOR" | "RIGHT_REAR_DOOR" | "RIGHT_REAR_WING" | "LEFT_FRONT_WHEEL" | "LEFT_REAR_WHEEL" | "RIGHT_FRONT_WHEEL" | "RIGHT_REAR_WHEEL" | "OTHER";
+            /** @enum {string} */
+            damage_type?: "SCRATCH" | "DENT" | "CRACK" | "OTHER";
+            signed_by_name?: string;
+            /** @example check-in-addendum-signature-v1 */
+            acknowledgement_version?: string;
+            /** @enum {string} */
+            acknowledgement_locale: "de" | "en";
+            photos?: string[];
+            /** Format: binary */
+            signature?: string;
+        };
         PreviewInspectionCatalogueDto: {
             /**
              * @description Allowlisted manifest reference (synthetic statutory subset)
@@ -29459,6 +29571,18 @@ export interface components {
             /** @description When the last return recorded this reading; null if it comes from the vehicle record only. */
             recordedAt: string | null;
         };
+        LoanerDriverResponseDto: {
+            isCustomer: boolean;
+            name: string | null;
+            addressStreet: string | null;
+            addressZip: string | null;
+            addressCity: string | null;
+            addressCountry: string | null;
+            licenceClass: string | null;
+            /** Format: date */
+            licenceValidUntil: string | null;
+            licenceNoExpiry: boolean;
+        };
         LoanerFeeCorrectionDto: {
             /** @enum {string} */
             outcome: "UPDATED" | "BILLED" | "MANUAL";
@@ -29542,6 +29666,13 @@ export interface components {
             licenceCheckedById?: string | null;
             licenceCheckedByName?: string | null;
             notes?: string | null;
+            abroadAllowed?: boolean;
+            abroadCountries?: string | null;
+            /** @description Only on the detail, with loaner.booking.update. */
+            drivers?: components["schemas"]["LoanerDriverResponseDto"][];
+            /** @description Agreed daily rate incl. VAT; 0 = free. */
+            dailyRateCents?: number | null;
+            dailyRateReason?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -29601,6 +29732,10 @@ export interface components {
             newAtReturn: components["schemas"]["LoanerDamageResponseDto"][];
         };
         CreateLoanerBookingDto: {
+            /** @description Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover. */
+            dailyRateCents?: number;
+            /** @description Why the rate differs; required to make a loan free (0). */
+            dailyRateReason?: string;
             loanerVehicleId: string;
             customerId: string;
             workshopOrderId?: string;
@@ -29611,6 +29746,10 @@ export interface components {
             notes?: string;
         };
         UpdateLoanerBookingDto: {
+            /** @description Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover. */
+            dailyRateCents?: number;
+            /** @description Why the rate differs; required to make a loan free (0). */
+            dailyRateReason?: string;
             /** Format: date-time */
             plannedFrom?: string;
             /** Format: date-time */
@@ -29625,6 +29764,20 @@ export interface components {
             note: string;
             /** @description Downscaled camera photo as image data URL (jpeg, png or webp). */
             photoDataUrl?: string;
+        };
+        LoanerHandOverDriverDto: {
+            /** @description The booking customer takes the car; only allowed for the first entry, name and address are then known. */
+            isCustomer?: boolean;
+            name?: string;
+            addressStreet?: string;
+            addressZip?: string;
+            addressCity?: string;
+            addressCountry?: string;
+            licenceClass?: string;
+            /** Format: date */
+            licenceValidUntil?: string;
+            /** @description Old licences without an expiry date. */
+            licenceNoExpiry?: boolean;
         };
         HandOverLoanerBookingDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
@@ -29647,6 +29800,10 @@ export interface components {
             driverLicenceChecked: boolean;
             licenceCheckedById?: string;
             damageNotesOut?: string;
+            /** @description The first entry takes the car, further ones may drive it. */
+            drivers: components["schemas"]["LoanerHandOverDriverDto"][];
+            abroadAllowed?: boolean;
+            abroadCountries?: string;
         };
         LoanerReturnCostPreviewDto: {
             /** @description Incl. VAT. */
@@ -31335,6 +31492,10 @@ export interface components {
             intakeId?: string;
         };
         CreateRegistrationIntakeOrderDto: {
+            /** @description Adds the §57a Begutachtung task and the tenant preparation checklist. */
+            createPickerlTask?: boolean;
+            /** @description With createPickerlTask: the car is here (intake). Km and fuel stay required, no existing order is returned instead, and no task is added when an open order of the vehicle already has §57a. */
+            pickerlWithIntake?: boolean;
             /**
              * Format: uuid
              * @description Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to.
@@ -31940,6 +32101,26 @@ export interface components {
             powerKw: number | null;
             /** @description The last five finished visits at the own sites, newest first. */
             visits: components["schemas"]["MechanicVehicleVisitDto"][];
+        };
+        MechanicCheckInDamageDto: {
+            id: string;
+            /** @example BONNET */
+            zoneId: string;
+            /** @example SCRATCH */
+            type: string;
+            note: string;
+            /** @description Short-lived signed read URLs of the damage photos. */
+            photoUrls: string[];
+        };
+        MechanicCheckInDto: {
+            warningLights: string[];
+            keyCount: number;
+            odometer: number | null;
+            damages: components["schemas"]["MechanicCheckInDamageDto"][];
+        };
+        MechanicCheckInResponseDto: {
+            /** @description Null until the check-in is completed. */
+            checkIn: components["schemas"]["MechanicCheckInDto"] | null;
         };
         StartTaskDto: {
             /** @description Clock in first when the mechanic is not clocked in. Without it, starting while clocked out, paused or at the doctor returns 409 MECHANIC_ATTENDANCE_REQUIRED. */
@@ -52293,6 +52474,29 @@ export interface operations {
             };
         };
     };
+    WorkshopPlannerController_getIntakeDay: {
+        parameters: {
+            query: {
+                bayId?: string;
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeDayResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopPlannerController_listNextSlots: {
         parameters: {
             query: {
@@ -55163,6 +55367,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopCheckInProtocolEmailResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopCheckInAddendumController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInAddendumListDto"];
+                };
+            };
+        };
+    };
+    WorkshopCheckInAddendumController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateWorkshopCheckInAddendumBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInAddendumDto"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCheckInAddendumDto"];
                 };
             };
         };
@@ -59691,6 +59949,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MechanicVehicleFileDto"];
+                };
+            };
+        };
+    };
+    MechanicController_getTaskCheckIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MechanicCheckInResponseDto"];
                 };
             };
         };

@@ -207,7 +207,7 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     const footerSection = page.locator('section[data-sticky-bottom-chrome]');
     // AUT-2616: the collapsed bar is one row on a phone, net and VAT only show in the open checkout.
     await expect(footerSection.getByText(DE_WORKSHOP.checkout.totals.net, { exact: true })).toBeHidden();
-    const collapsedGross = footerSection.getByText(DE_WORKSHOP.checkout.totals.gross, { exact: true });
+    const collapsedGross = footerSection.getByText(deWorkshop.costBearers.customerPays, { exact: true });
     await expect(collapsedGross).toBeVisible();
     expect((await collapsedGross.boundingBox())!.height).toBeLessThanOrEqual(24);
 
@@ -218,8 +218,8 @@ test.describe('Dialog forms on a phone (AUT-738)', () => {
     await expect(page.getByText('Oil Filter')).toBeVisible();
 
     // The open checkout never outgrows the screen, so the total, the primary action and "close" stay reachable.
-    const footer = page.locator('section.sticky').filter({ has: page.getByRole('heading', { name: DE_WORKSHOP.checkout.title }) });
-    const grossLabel = footer.getByTestId('checkout-gross').getByText(DE_WORKSHOP.checkout.totals.gross, { exact: true });
+    const footer = page.locator('section.sticky').filter({ has: page.getByRole('heading', { name: DE_WORKSHOP.checkoutSummary.title }) });
+    const grossLabel = footer.getByTestId('checkout-gross').getByText(deWorkshop.costBearers.customerPays, { exact: true });
     await expect(grossLabel).toBeVisible();
     const grossLabelBox = await grossLabel.boundingBox();
     expect(grossLabelBox!.height).toBeLessThanOrEqual(24);

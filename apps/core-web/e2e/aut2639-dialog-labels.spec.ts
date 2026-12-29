@@ -215,11 +215,16 @@ test.describe('AUT-2639 Auftragsdetail bei 375px', () => {
     await openOrder(page, [])
     const plate = page.getByTestId('order-header-plate')
     await expect(plate).toHaveText('W-QA15A')
-    const box = (await plate.boundingBox())!
-    const lineHeight = await plate.evaluate((node) => parseFloat(getComputedStyle(node).lineHeight))
-    expect(box.height, 'plate is on one line').toBeLessThanOrEqual(lineHeight + 1)
+    await expect(async () => {
+      const box = (await plate.boundingBox())!
+      // Without its border: the plate stands in a frame.
+      const textHeight = await plate.evaluate((node) => node.clientHeight)
+      const lineHeight = await plate.evaluate((node) => parseFloat(getComputedStyle(node).lineHeight))
+      expect(textHeight, 'plate is on one line').toBeGreaterThan(0)
+      expect(textHeight, 'plate is on one line').toBeLessThanOrEqual(lineHeight + 1)
+      expect(Math.round(box.x + box.width)).toBeLessThanOrEqual(375)
+    }).toPass({ timeout: 5_000 })
     expect(await plate.evaluate((node) => node.scrollWidth <= node.clientWidth + 1 && getComputedStyle(node).textOverflow !== 'ellipsis')).toBe(true)
-    expect(box.x + box.width).toBeLessThanOrEqual(375)
     await expectNoPageScroll(page)
     await plate.scrollIntoViewIfNeeded()
     await testInfo.attach('aut2639-order-header-plate-one-line-de-375', { body: await page.screenshot(), contentType: 'image/png' })

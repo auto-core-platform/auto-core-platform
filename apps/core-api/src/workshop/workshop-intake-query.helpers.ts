@@ -1,4 +1,8 @@
 import {
+  attachSearchPickerlDue,
+  searchInspectionRecords,
+} from './workshop-search-pickerl.helpers.js';
+import {
   OPEN_SAFETY_DEFECTS_INCLUDE,
   type OpenSafetyDefectRow,
   toOpenSafetyDefects,
@@ -988,11 +992,15 @@ async function findVehicleIdsByOrderNumber(
 
 function findHitVehicles(
   prisma: PrismaService,
+  tenantId: string,
   where: Prisma.VehicleWhereInput,
 ) {
   return prisma.vehicle.findMany({
     where,
-    include: { customer: true },
+    include: {
+      customer: true,
+      inspection_records: searchInspectionRecords(tenantId),
+    },
     take: SEARCH_LIMIT,
   });
 }
@@ -1024,13 +1032,14 @@ async function toSearchData(
       ),
     ]),
   ];
-  const [activeOrders, lastVisits] = await Promise.all([
+  const [activeOrders, lastVisits, hits] = await Promise.all([
     findActiveOrdersByVehicle(prisma, tenantId, siteId, vehicleIds),
     findLastVisitsByVehicle(prisma, tenantId, siteId, vehicleIds),
+    attachSearchPickerlDue(prisma, tenantId, vehicles, new Date()),
   ]);
 
   return {
-    vehicles: vehicles.map((vehicle) => ({
+    vehicles: hits.map((vehicle) => ({
       ...omitCustomFields(stripVehicleIdentityResolutionState(vehicle)),
       customer: vehicle.customer
         ? omitCustomFields(vehicle.customer)
@@ -1058,7 +1067,7 @@ async function loadSuggestions(
 ) {
   if (vehicleIds.length === 0 && customerIds.length === 0) return undefined;
   const [vehicles, customers] = await Promise.all([
-    findHitVehicles(prisma, {
+    findHitVehicles(prisma, tenantId, {
       tenant_id: tenantId,
       decommissioned_at: null,
       id: { in: vehicleIds },
@@ -1104,7 +1113,7 @@ export async function executeSearchWorkshop(
   const customerWhere = buildWorkshopCustomerSearchWhere(tenantId, query);
 
   const [vehicles, customers, vehicleTotal, customerTotal] = await Promise.all([
-    findHitVehicles(prisma, vehicleWhere),
+    findHitVehicles(prisma, tenantId, vehicleWhere),
     findHitCustomers(prisma, customerWhere),
     prisma.vehicle.count({ where: vehicleWhere }),
     prisma.customer.count({ where: customerWhere }),

@@ -1,6 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { openEstimateVersionMenu } from './utils/workshop-order-page'
 
 /**
  * Advisor records the customer's decision, and records the overrun notice (AUT-355). The API is mocked the same way
@@ -246,7 +247,7 @@ async function checkCounterApproval(page: Page, testInfo: TestInfo, viewport: { 
   await testInfo.attach(`counter-proof-filled-note-optional-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
   await save.click()
-  await expect(page.getByTestId('estimate-derived-badge')).toContainText('Beauftragt')
+  await expect(page.getByTestId('estimate-version-1')).toContainText('Beauftragt')
   const entry = page.getByText('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät beauftragt')
   await expect(entry).toBeVisible()
   expect(recorded[0]).toMatchObject({ channel: 'IN_PERSON', customer_name: 'Maria Muster', customer_confirmed: true })
@@ -257,7 +258,7 @@ async function checkCounterApproval(page: Page, testInfo: TestInfo, viewport: { 
 }
 
 test.describe('Workshop order: advisor-recorded approval and overrun notice', () => {
-  test('advisor records a phone approval, and the badge and the timeline show it', async ({ page }, testInfo) => {
+  test('advisor records a phone approval, and the version and the timeline show it', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     const corePage = new AutoCorePage(page, 'Order')
     const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0777', status: 'INTAKE', vehicle_id: 'veh-est-1' })
@@ -273,7 +274,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
 
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
 
-    await expect(page.getByTestId('estimate-derived-badge')).toContainText('Kunde ausstehend')
+    await expect(page.getByTestId('estimate-version-1')).toContainText('Gesendet')
     await page.getByRole('button', { name: 'Bestätigung erfassen' }).click()
 
     const dialog = page.getByRole('dialog')
@@ -287,7 +288,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await dialog.getByLabel('Notiz (Pflicht)').fill('Telefonisch bestätigt, Termin am Freitag gewünscht.')
     await dialog.getByRole('button', { name: 'Bestätigung speichern' }).click()
 
-    await expect(page.getByTestId('estimate-derived-badge')).toContainText('Beauftragt')
+    await expect(page.getByTestId('estimate-version-1')).toContainText('Beauftragt')
     await expect(page.getByTestId('estimate-approval-1')).toContainText(/Telefonisch beauftragt am .+ · aufgenommen von Anna Berger/)
     await expect(page.getByText('Die Beauftragung des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (Telefon)')).toBeVisible()
 
@@ -581,7 +582,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     })
 
     await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
-    await page.getByRole('button', { name: 'Entscheidung ändern' }).click()
+    await (await openEstimateVersionMenu(page, 1)).getByRole('menuitem', { name: 'Entscheidung ändern' }).click()
     const dialog = page.getByRole('dialog')
     const submit = dialog.getByRole('button', { name: 'Zurücknehmen' })
     await expect(submit).toBeDisabled()
@@ -590,7 +591,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await testInfo.attach('change-estimate-decision-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await submit.click()
-    await expect(page.getByTestId('estimate-derived-badge')).toContainText('Kunde ausstehend')
+    await expect(page.getByTestId('estimate-version-1')).toContainText('Gesendet')
     await expect(page.getByTestId('estimate-revoked-decisions')).toContainText('Kunde hat abgesagt')
     expect(bodies).toEqual([{ approval_id: 'approval-9', reason: 'Kunde hat abgesagt', revoked_by_customer: false }])
     expect(problems).toEqual([])

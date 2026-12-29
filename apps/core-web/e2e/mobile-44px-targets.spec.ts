@@ -6,6 +6,7 @@ import { mockCursorList } from './utils/cursor-list-mock'
 import { mockNovaSaleVehicle, novaSaleUrl } from './helpers/vehicle-sale-nova-mock'
 import { createMockCustomer, createMockInventoryItem, createMockListResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
+import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -496,19 +497,16 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
   test.describe('workshop order detail on a coarse pointer', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: PHONE })
 
-  test('WHEN a workshop-order detail renders at 375px THEN tabs, call customer and edit pencils are at least 44×44', async ({ page }, testInfo) => {
+  test('WHEN a workshop-order detail renders at 375px THEN the warranty link, call customer and edit pencils are at least 44×44', async ({ page }, testInfo) => {
     const order = await mockWorkshopOrderDetail(page)
 
     await page.setViewportSize(PHONE)
     await new AutoCorePage(page, '').navigate(`/workshop/orders/${order.id}`)
-    const tabs = page.getByRole('navigation', { name: deWorkshop.orderDetail.tabsNavAria }).getByRole('link')
-    await expect(tabs).toHaveCount(2)
-    for (let index = 0; index < 2; index += 1) {
-      const phone = await box(tabs.nth(index))
-      expect(phone.width, 'workshop tab width at 375px').toBeGreaterThanOrEqual(44)
-      expect(phone.height, 'workshop tab height at 375px').toBeGreaterThanOrEqual(44)
-    }
-    const call = page.getByRole('link', { name: deWorkshop.orderHeader.callCustomer })
+    const warranty = page.getByRole('link', { name: deWorkshop.orderPage.warranty, exact: true })
+    const warrantyBox = await box(warranty)
+    expect(warrantyBox.width, 'warranty link width at 375px').toBeGreaterThanOrEqual(44)
+    expect(warrantyBox.height, 'warranty link height at 375px').toBeGreaterThanOrEqual(44)
+    const call = page.getByTestId('order-call-customer-link')
     await expect(call).toBeVisible()
     const callBox = await box(call)
     expect(callBox.width, 'call customer width at 375px').toBeGreaterThanOrEqual(44)
@@ -524,18 +522,16 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     const pencilIcon = await box(pencil)
     expect(pencilIcon.width, 'visual pencil stays small').toBeLessThanOrEqual(16)
     await expect(page.getByText('Reifensätze werden geladen…')).toHaveCount(0)
-    // The sticky top bar covers the very top, so bring the tabs to the middle of the screen.
-    await tabs.first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
-    await assertFullyOnScreen(tabs.first())
-    await shot(page, testInfo, 'workshop-order-detail-tabs-de-375')
+    // The sticky bars cover the edges, so bring the link to the middle of the screen.
+    await warranty.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await assertFullyOnScreen(warranty)
+    await shot(page, testInfo, 'workshop-order-detail-warranty-de-375')
     await frameCallAndPencil(page, call, pencil)
     await assertFullyOnScreen(call)
     await assertFullyOnScreen(pencil)
     await shot(page, testInfo, 'workshop-order-detail-call-pencil-de-375')
 
     await page.setViewportSize(DESKTOP)
-    const desktopTab = await box(tabs.first())
-    expect(desktopTab.height, 'workshop tab desktop height').toBeLessThan(44)
     const desktopCall = await box(call)
     // AUT-1262: the rule follows the coarse pointer, so a touch device keeps 44px at any width; mouse density is asserted in the non-touch tests.
     expect(Math.round(desktopCall.height), 'call customer height on a coarse pointer at desktop width').toBeGreaterThanOrEqual(44)
@@ -697,7 +693,7 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     }
   })
 
-  test('WHEN WO-detail task checkboxes are measured at 375 and 390 THEN each hit area is at least 44×44', async ({ page }, testInfo) => {
+  test('WHEN the task status of a work order is measured at 375 and 390 THEN it is at least 44 px high and reacts', async ({ page }, testInfo) => {
     const order = createMockWorkshopOrder({ id: 'w-detail', order_number: 'WO-2026-0044' })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/w-detail'), (route) => route.fulfill(json(order)))
     for (const suffix of ['estimates', 'communications', 'mechanic-findings', 'measurements', 'line-items', 'tasks', 'documents', 'time-entries']) {
@@ -711,22 +707,21 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 812 })
       await new AutoCorePage(page, '').navigate('/workshop/orders/w-detail')
-      const checkbox = page.getByRole('checkbox', { name: deWorkshop.taskList.markComplete.replace('{{title}}', 'General Inspection') })
-      await expect(checkbox).toBeVisible()
-      const wrapper = await hitArea(checkbox)
-      const hit = await box(wrapper)
-      expect(hit.width, `task checkbox hit width at ${width}px`).toBeGreaterThanOrEqual(44)
-      expect(hit.height, `task checkbox hit height at ${width}px`).toBeGreaterThanOrEqual(44)
-      expect(Math.round((await box(checkbox)).width), 'visual task checkbox stays 16px').toBeLessThanOrEqual(16)
-      // The tap that counts is the one on the padding, not the one on the 16 px box: it has to reach the checkbox.
-      const toggled = page.waitForRequest(
+      const status = page.getByRole('button', { name: deWorkshop.taskList.statusAria, exact: true })
+      await expect(status).toBeVisible()
+      const hit = await box(status)
+      expect(hit.width, `task status width at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(hit.height, `task status height at ${width}px`).toBeGreaterThanOrEqual(44)
+      const saved = page.waitForRequest(
         (request) => request.method() === 'PATCH' && request.url().includes('/api/workshop/orders/w-detail/tasks/'),
       )
-      await wrapper.click({ position: { x: 3, y: 3 } })
-      // The mocked order has a single task, so the tap completes the order and asks first (AUT-2026).
+      // The tap that counts is the one at the edge of the area, not the one on the badge.
+      await status.click({ position: { x: 3, y: 3 } })
+      await page.getByRole('option', { name: deEnums.status.DONE, exact: true }).click()
+      // The mocked order has a single task, so it completes the order and asks first (AUT-2026).
       await page.getByRole('alertdialog').getByRole('button', { name: deWorkshop.orderDetail.finishOrder.confirm }).click()
-      await expect(toggled).resolves.toBeTruthy()
-      await shot(page, testInfo, `wo-task-checkbox-de-${width}`)
+      await expect(saved).resolves.toBeTruthy()
+      await shot(page, testInfo, `wo-task-status-de-${width}`)
     }
   })
 
@@ -993,7 +988,7 @@ test.describe('Tablet touch targets on the dashboard (AUT-1262)', () => {
       await page.setViewportSize(viewport)
       const order = await mockWorkshopOrderDetail(page)
       await new AutoCorePage(page, '').navigate(`/workshop/orders/${order.id}`)
-      await expect(page.getByRole('link', { name: deWorkshop.orderHeader.callCustomer })).toBeVisible()
+      await expect(page.getByTestId('order-call-customer-link')).toBeVisible()
       await page.getByRole('button', { expanded: false, name: /General Inspection/ }).first().click()
       const actualHours = page.getByLabel(deWorkshop.taskLineEditor.actualHoursAria)
       await expect(actualHours).toBeVisible()
@@ -1062,33 +1057,27 @@ test.describe('Checkbox touch hit area on tablet (AUT-2341)', () => {
     expect(flowErrors(errors)).toEqual([])
   })
 
-  test('WHEN the WO-detail task checkbox is tapped at the edge of its area on a 768×1024 touch tablet THEN the task toggles', async ({ page }, testInfo) => {
+  test('WHEN the task status of a work order is tapped at the edge of its area on a 768×1024 touch tablet THEN the choice opens', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
       const order = createMockWorkshopOrder({ id: 'w-detail', order_number: 'WO-2026-0044' })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/w-detail'), (route) => route.fulfill(json(order)))
     for (const suffix of ['estimates', 'communications', 'mechanic-findings', 'measurements', 'line-items', 'tasks', 'documents', 'time-entries']) {
       await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/w-detail/${suffix}`), (route) => route.fulfill(json({ data: [] })))
     }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/w-detail/check-in'), (route) => route.fulfill(json(null)))
     await new AutoCorePage(page, '').navigate('/workshop/orders/w-detail')
-    const checkbox = page.getByRole('checkbox', { name: deWorkshop.taskList.markComplete.replace('{{title}}', 'General Inspection') })
-    await expect(checkbox).toBeVisible()
-    const hit = await checkbox.evaluate((element) => {
-      const after = getComputedStyle(element, '::after')
-      return { width: parseFloat(after.width), height: parseFloat(after.height), position: after.position }
-    })
-    expect(hit.position).toBe('absolute')
-    expect(hit.width, 'task checkbox hit width at 768px').toBeGreaterThanOrEqual(44)
-    expect(hit.height, 'task checkbox hit height at 768px').toBeGreaterThanOrEqual(44)
-    // The tap goes to screen coordinates: wait for the header line that pushes the table down, then keep the checkbox
-    // clear of the sticky footer.
-    await expect(page.getByTestId('order-next-step')).toBeVisible()
-    await checkbox.evaluate((element) => element.scrollIntoView({ block: 'center' }))
-    const visual = await box(checkbox)
-    expect(Math.round(visual.width), 'visual task checkbox stays 16px').toBeLessThanOrEqual(16)
-    // A real tap 18px off the centre of the 16px box, i.e. on the extra area only.
-    await page.touchscreen.tap(visual.x + visual.width / 2 - 18, visual.y + visual.height / 2 - 18)
-    await expect(page.getByRole('alertdialog')).toBeVisible()
-    await shot(page, testInfo, 'wo-task-checkbox-de-768-touch')
+    const status = page.getByRole('button', { name: deWorkshop.taskList.statusAria, exact: true })
+    await expect(status).toBeVisible()
+    // The tap goes to screen coordinates: wait until the main action of the footer is known, then keep the status clear of it.
+    await expect(page.getByTestId('workshop-order-check-in-link')).toBeVisible()
+    await status.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    const hit = await box(status)
+    expect(hit.width, 'task status width at 768px').toBeGreaterThanOrEqual(44)
+    expect(hit.height, 'task status height at 768px').toBeGreaterThanOrEqual(44)
+    // A real tap 18px above the centre, i.e. outside the badge.
+    await page.touchscreen.tap(hit.x + hit.width / 2, hit.y + hit.height / 2 - 18)
+    await expect(page.getByRole('option', { name: deEnums.status.DONE, exact: true })).toBeVisible()
+    await shot(page, testInfo, 'wo-task-status-de-768-touch')
     expect(flowErrors(errors)).toEqual([])
   })
 

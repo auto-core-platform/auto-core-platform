@@ -1,11 +1,15 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import { trackErrors } from './utils/track-errors'
+import { openDocumentsMenu } from './utils/workshop-order-page'
+import { heightOf } from './utils/height-of'
 
 /**
  * AUT-2502: the job card PDF action has one name in the list and in the detail ("Werkstattkarte (PDF)" / "Job card (PDF)"),
- * stays a download and gives visible feedback (loading state, success toast, error toast, one request per double click).
+ * stays a download and gives visible feedback (blocked entry while it runs, success toast, error toast, one request at a time).
  */
 test.use({ deviceScaleFactor: 2 })
 
@@ -16,8 +20,8 @@ const VIEWPORTS = [
   { name: '375', width: 375, height: 812 },
 ]
 const LABELS = {
-  de: { name: 'Werkstattkarte (PDF)', generating: 'Werkstattkarte (PDF) wird erstellt…', done: 'Werkstattkarte (PDF) heruntergeladen', errorToast: 'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.' },
-  en: { name: 'Job card (PDF)', generating: 'Creating job card (PDF)…', done: 'Job card (PDF) downloaded', errorToast: 'An unexpected server error occurred.' },
+  de: { documents: deWorkshop.orderPage.documents, name: 'Werkstattkarte (PDF)', generating: 'Werkstattkarte (PDF) wird erstellt…', done: 'Werkstattkarte (PDF) heruntergeladen', errorToast: 'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.' },
+  en: { documents: enWorkshop.orderPage.documents, name: 'Job card (PDF)', generating: 'Creating job card (PDF)…', done: 'Job card (PDF) downloaded', errorToast: 'An unexpected server error occurred.' },
 } as const
 const MORE_ACTIONS = { de: 'Weitere Aktionen', en: 'More actions' } as const
 const PDF = Buffer.from('%PDF-1.4\n%%EOF\n')
@@ -94,11 +98,15 @@ async function mockPdf(page: Page, options: { fail?: boolean; delayMs?: number }
   return calls
 }
 
-async function openDetail(page: Page, name: string) {
+/** Opens the order and its documents menu; returns the job card entry. */
+async function openDetail(page: Page, copy: (typeof LABELS)[keyof typeof LABELS]) {
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
   await expect(page.getByRole('heading', { name: ORDER_NO })).toBeVisible()
-  return page.locator('header').filter({ hasText: ORDER_NO }).getByRole('button', { name })
+  return openEntry(page, copy)
 }
+
+const openEntry = async (page: Page, copy: (typeof LABELS)[keyof typeof LABELS]) =>
+  (await openDocumentsMenu(page, copy.documents)).getByRole('menuitem', { name: copy.name, exact: true })
 
 for (const lang of ['de', 'en'] as const) {
   for (const viewport of VIEWPORTS) {
@@ -114,10 +122,10 @@ for (const lang of ['de', 'en'] as const) {
         const errors = trackErrors(page)
         await mockOrder(page, lang)
         await mockPdf(page)
-        const button = await openDetail(page, copy.name)
-        await expect(button).toBeVisible()
-        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-        await expect(page.getByRole('button', { name: /Jobkarte drucken|Print job card/ })).toHaveCount(0)
+        const entry = await openDetail(page, copy)
+        await expect(entry).toBeVisible()
+        await expect.poll(heightOf(entry)).toBeGreaterThanOrEqual(44)
+        await expect(page.getByRole('menuitem', { name: /Jobkarte drucken|Print job card/ })).toHaveCount(0)
         await testInfo.attach(`aut2502-detail-name-${suffix}`, { body: await page.screenshot(), contentType: 'image/png' })
         expect(errors).toEqual([])
       })
@@ -130,45 +138,46 @@ for (const lang of ['de', 'en'] as const) {
         const listName = (await listAction.innerText()).trim()
         await testInfo.attach(`aut2502-list-name-${suffix}`, { body: await page.screenshot(), contentType: 'image/png' })
         await expect(page.getByTestId('entity-peek-more-actions').getByText(/Jobkarte drucken|Print job card|Werkstattkarte als PDF|Job card PDF$/)).toHaveCount(0)
-        const detailButton = await openDetail(page, copy.name)
-        const detailName = (await detailButton.innerText()).trim()
+        const detailEntry = await openDetail(page, copy)
+        const detailName = (await detailEntry.innerText()).trim()
         expect(listName).toBe(copy.name)
         expect(detailName, 'list and detail never show different names').toBe(listName)
         await testInfo.attach(`aut2502-same-name-detail-${suffix}`, { body: await page.screenshot(), contentType: 'image/png' })
         expect(errors).toEqual([])
       })
 
-      test(`WHEN the action is triggered THEN the button loads, one request runs on double click, the PDF downloads and the toast confirms (${suffix})`, async ({ page }, testInfo) => {
+      test(`WHEN the action is triggered THEN the entry is blocked until the PDF is there, one request runs, the PDF downloads and the toast confirms (${suffix})`, async ({ page }, testInfo) => {
         const errors = trackErrors(page)
         await mockOrder(page, lang)
-        const calls = await mockPdf(page, { delayMs: 800 })
-        const button = await openDetail(page, copy.name)
+        const calls = await mockPdf(page, { delayMs: 2000 })
+        const entry = await openDetail(page, copy)
         const download = page.waitForEvent('download')
-        await button.dblclick()
+        await entry.click()
         await expect(page.getByText(copy.generating)).toBeVisible()
-        await expect(button).toBeDisabled()
+        const again = await openEntry(page, copy)
+        await expect(again).toBeDisabled()
         await testInfo.attach(`aut2502-loading-${suffix}`, { body: await page.screenshot(), contentType: 'image/png' })
         expect((await download).suggestedFilename()).toBe('job_card_wo_2026_0071.pdf')
         await expect(page.getByText(copy.done)).toBeVisible()
-        await expect(button).toBeEnabled()
-        expect(calls.post, 'one generate request despite the double click').toBe(1)
+        await expect(again).toBeEnabled()
+        expect(calls.post, 'one generate request').toBe(1)
         expect(calls.get).toBe(1)
         await testInfo.attach(`aut2502-downloaded-toast-${suffix}`, { body: await page.screenshot(), contentType: 'image/png' })
         expect(errors).toEqual([])
       })
 
-      test(`WHEN generation fails THEN an error toast shows and the button is active again (${suffix})`, async ({ page }, testInfo) => {
+      test(`WHEN generation fails THEN an error toast shows and the entry is active again (${suffix})`, async ({ page }, testInfo) => {
         const errors = trackErrors(page)
         await mockOrder(page, lang)
         await mockPdf(page, { fail: true })
-        const button = await openDetail(page, copy.name)
-        await button.click()
+        const entry = await openDetail(page, copy)
+        await entry.click()
         await expect(page.getByText(copy.done)).toHaveCount(0)
         const toast = page.locator('[data-sonner-toast][data-type="error"]')
         await expect(toast).toBeVisible()
         await expect(toast).toHaveText(copy.errorToast)
         await expect(page.getByText('boom')).toHaveCount(0)
-        await expect(button).toBeEnabled()
+        await expect(await openEntry(page, copy)).toBeEnabled()
         await testInfo.attach(`aut2502-error-${suffix}`, { body: await page.screenshot(), contentType: 'image/png' })
         expect(errors.filter((e) => !/500/.test(e))).toEqual([])
       })

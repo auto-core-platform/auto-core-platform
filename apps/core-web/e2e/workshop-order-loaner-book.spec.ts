@@ -1,10 +1,11 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import DE_WORKSHOP from '../../../locales/de/workshop.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { expectReasonUnderButton } from './utils/reason-under-button'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import { openOrderMenu } from './utils/workshop-order-page'
 
 const ORDER_ID = 'order-aut2015'
 const BOOKING_ID = 'booking-aut2015'
@@ -163,13 +164,20 @@ async function attach(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
+const loanerBookEntry = (menu: Locator) => menu.getByRole('menuitem', { name: DE_WORKSHOP.registryActions.orderLoanerBook, exact: true })
+
+/** "Ersatzwagen buchen" stands in the "⋯" of the order header. */
+async function chooseLoanerBook(page: Page) {
+  await loanerBookEntry(await openOrderMenu(page)).click()
+}
+
 test.describe('Book a loaner from the work order (AUT-2015)', () => {
   // WHEN the advisor books a loaner on the open order THEN customer, order and period are preset and the header shows the booking.
   test('books a free loaner in three clicks with customer, order and period preset', async ({ page }, testInfo) => {
     const errors = collectBrowserErrors(page)
     const state = await openOrder(page)
 
-    await page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook }).click()
+    await chooseLoanerBook(page)
     const dialog = page.getByTestId('order-loaner-book-dialog')
     await expect(dialog.getByTestId('order-loaner-book-summary')).toContainText('WO-2026-0004')
     await expect(dialog.getByRole('button', { name: 'Polo Ersatz' })).toBeVisible()
@@ -194,7 +202,7 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
   // WHEN the advisor uses Cmd+K on the order THEN the same booking dialog opens.
   test('Cmd+K "book loaner" opens the booking dialog on the order', async ({ page }, testInfo) => {
     await openOrder(page)
-    await expect(page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook })).toBeVisible()
+    await expect(page.getByTestId('document-facts')).toBeVisible()
     await page.keyboard.press('ControlOrMeta+k')
     const input = page.getByPlaceholder(deNav.globalSearch.placeholder)
     await input.fill(DE_WORKSHOP.registryActions.orderLoanerBook)
@@ -211,7 +219,7 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
     test(`disabled Buchen shows "${DE_WORKSHOP.orderLoaner.reason.select}" under the button at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 800 })
       await openOrder(page)
-      await page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook }).click()
+      await chooseLoanerBook(page)
       const dialog = page.getByTestId('order-loaner-book-dialog')
       const book = dialog.getByRole('button', { name: DE_WORKSHOP.orderLoaner.book })
       await expectReasonUnderButton(book, dialog.getByTestId('disabled-reason'), DE_WORKSHOP.orderLoaner.reason.select)
@@ -231,7 +239,7 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
         await page.setViewportSize({ width, height: 800 })
         await openOrder(page, { status })
         await expect(page.getByRole('heading', { name: /WO-2026-0004/ }).first()).toBeVisible()
-        await expect(page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook })).toHaveCount(0)
+        await expect(loanerBookEntry(await openOrderMenu(page))).toHaveCount(0)
         await attach(page, testInfo, `order-loaner-book-hidden-${status.toLowerCase()}-de-${width}`)
       })
     }
@@ -242,7 +250,7 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
     test(`${status} order offers loaner booking at 375px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 375, height: 800 })
       await openOrder(page, { status })
-      await expect(page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook })).toBeVisible()
+      await expect(loanerBookEntry(await openOrderMenu(page))).toBeVisible()
       await attach(page, testInfo, `order-loaner-book-offered-${status.toLowerCase()}-de-375`)
     })
   }
@@ -251,7 +259,7 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
   test('shows an empty state and keeps booking disabled when no car is free', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await openOrder(page, { free: [] })
-    await page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook }).click()
+    await chooseLoanerBook(page)
     const dialog = page.getByTestId('order-loaner-book-dialog')
     await expect(dialog.getByText(DE_WORKSHOP.orderLoaner.noneFree)).toBeVisible()
     await expect(dialog.getByRole('button', { name: DE_WORKSHOP.orderLoaner.book })).toBeDisabled()
@@ -261,7 +269,7 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
   // Error state: the server refuses, the dialog stays and an error toast shows.
   test('a refused booking keeps the dialog open with an error', async ({ page }, testInfo) => {
     await openOrder(page, { createStatus: 409 })
-    await page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook }).click()
+    await chooseLoanerBook(page)
     const dialog = page.getByTestId('order-loaner-book-dialog')
     await dialog.getByRole('button', { name: 'Golf Ersatz' }).click()
     await dialog.getByRole('button', { name: DE_WORKSHOP.orderLoaner.book }).click()
@@ -275,7 +283,9 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
     await page.setViewportSize({ width: 375, height: 800 })
     await openOrder(page, { loaner: bookedSummary })
     const actions = page.getByTestId('order-loaner-actions')
-    await expect(page.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerBook })).toHaveCount(0)
+    await expect(loanerBookEntry(await openOrderMenu(page))).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
     const handOver = actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerHandOver })
     expect((await handOver.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     await attach(page, testInfo, 'order-loaner-reserved-actions-de-375')

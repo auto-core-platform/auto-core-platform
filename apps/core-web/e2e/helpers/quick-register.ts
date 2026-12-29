@@ -58,7 +58,7 @@ export async function openIntakeNewVehicleDialog(
   await options.afterOpen?.(page)
   const dialog = page.getByRole('dialog')
   for (const [name, value] of Object.entries(values)) {
-    // Required customer fields (AUT-2479) carry a visible label; the other fields a placeholder.
+    // The intake dialog labels its fields; the planner sheet still has placeholders.
     const byPlaceholder = dialog.getByPlaceholder(name, { exact: true })
     const field = (await byPlaceholder.count()) > 0 ? byPlaceholder : dialog.getByLabel(name, { exact: true })
     await field.fill(value)

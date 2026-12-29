@@ -1,4 +1,5 @@
 import { Module, forwardRef } from '@nestjs/common';
+import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-capabilities.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { CommonModule } from '../common/common.module.js';
 import { RegistrationIntakeController } from './registration-intake.controller.js';
@@ -16,7 +17,12 @@ import {
 import { WorkshopModule } from '../workshop/workshop.module.js';
 
 @Module({
-  imports: [PrismaModule, CommonModule, forwardRef(() => WorkshopModule)],
+  imports: [
+    PrismaModule,
+    CommonModule,
+    EffectiveCapabilitiesModule,
+    forwardRef(() => WorkshopModule),
+  ],
   controllers: [RegistrationIntakeController],
   providers: [
     RegistrationIntakeService,

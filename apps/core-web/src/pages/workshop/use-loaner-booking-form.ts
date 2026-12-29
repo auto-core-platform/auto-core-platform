@@ -10,6 +10,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { bookingFormError, changedBookingFields, normalizeBookingNotes } from './loaner-booking-form'
 import { toLocalDateTimeInput, type LoanerPeriod } from './loaner-datetime'
 import { useLoanerBookingPeriod } from './use-loaner-booking-period'
+import { useLoanerBookingRate } from './use-loaner-booking-rate'
+import type { LoanerRatePayload } from './loaner-booking-rate'
 import { useLoanerBookingVehicle } from './use-loaner-booking-vehicle'
 import { isBookingVehicleBlocked } from './loaner-booking-vehicle'
 import { readBookedPeriod, readOverlapConflict, type BookedPeriod, type OverlapConflict } from './loaner-overlap-conflict'
@@ -44,7 +46,7 @@ async function submitBooking({
 }: {
   target: LoanerBookingFormTarget
   mutations: BookingMutations
-  fields: { range: LoanerPeriod; workshopOrderId: string; notes: string; customerId: string | undefined; vehicleId: string | null }
+  fields: { range: LoanerPeriod; workshopOrderId: string; notes: string; customerId: string | undefined; vehicleId: string | null; rate: LoanerRatePayload }
   texts: { updated: string; created: string }
 }) {
   const period = {
@@ -54,7 +56,7 @@ async function submitBooking({
   const notes = normalizeBookingNotes(fields.notes)
   if (target.kind === 'edit') {
     const next = { ...period, workshopOrderId: fields.workshopOrderId || null, notes }
-    await mutations.update({ id: target.booking.id, data: changedBookingFields(target.booking, next) })
+    await mutations.update({ id: target.booking.id, data: { ...changedBookingFields(target.booking, next), ...fields.rate } })
     return texts.updated
   }
   await mutations.create({
@@ -63,6 +65,7 @@ async function submitBooking({
     workshopOrderId: fields.workshopOrderId || undefined,
     ...period,
     notes: notes ?? undefined,
+    ...fields.rate,
   })
   return texts.created
 }
@@ -124,7 +127,14 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
   const { range, customerId, setConflict } = form
   const vehicle = useLoanerBookingVehicle(form.vehicleId, range, fleet, !form.editing)
 
+  const rate = useLoanerBookingRate(
+    form.editing,
+    fleet.find((entry) => entry.id === form.vehicleId),
+  )
+
   const problemTexts = {
+    badRate: t('loaner.toast.rateInvalid'),
+    noRateReason: t('loaner.toast.rateReasonRequired'),
     noVehicle: t('loaner.toast.selectVehicleFirst'),
     noCustomer: t('loaner.toast.customerRequired'),
     badRange: t('loaner.bookingForm.invalidRange'),
@@ -132,7 +142,7 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
   const failureText = form.editing ? t('loaner.toast.saveFailed') : t('loaner.toast.bookingFailed')
 
   async function save() {
-    const problem = bookingFormError({
+    const problem = rate.problem ?? bookingFormError({
       creatingWithoutVehicle: target.kind === 'create' && !form.vehicleId,
       customerId,
       plannedFrom: range.from,
@@ -147,7 +157,7 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
         await submitBooking({
           target,
           mutations: { create: createBooking.mutateAsync, update: updateBooking.mutateAsync },
-          fields: { range, workshopOrderId: form.workshopOrderId, notes: form.notes, customerId, vehicleId: form.vehicleId },
+          fields: { range, workshopOrderId: form.workshopOrderId, notes: form.notes, customerId, vehicleId: form.vehicleId, rate: rate.payload },
           texts: { updated: t('loaner.toast.bookingUpdated'), created: t('loaner.toast.bookingCreated') },
         }),
       )
@@ -162,6 +172,7 @@ export function useLoanerBookingForm(target: LoanerBookingFormTarget, onDone: ()
   return {
     ...form,
     vehicle,
+    rate,
     pending: createBooking.isPending || updateBooking.isPending,
     blocked: !form.editing && (form.periodState.issue === 'endInPast' || isBookingVehicleBlocked(vehicle.kind)),
     save,

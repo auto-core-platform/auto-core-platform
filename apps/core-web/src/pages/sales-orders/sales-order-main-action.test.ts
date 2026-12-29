@@ -102,6 +102,14 @@ describe('lineState (AUT-4741)', () => {
     ).toEqual({ kind: 'ordered', expected: '2027-01-08', overdueSince: '2027-01-05' })
   })
 
+  it('WHEN the deliveries are not loaded THEN the day is unknown, not missing', () => {
+    const ordered = { short: 4, onOrder: 4, counter: { state: 'ORDERED' as const } }
+    expect(line(ordered)).toEqual({ kind: 'ordered', expected: undefined, overdueSince: null })
+    const withoutDay = line({ ...ordered, orders: [{ expectedDate: null, overdue: false }] })
+    expect(withoutDay).toEqual({ kind: 'ordered', expected: null, overdueSince: null })
+    expect(orderSupply([withoutDay, line(ordered)])).toHaveProperty('expected', undefined)
+  })
+
   it('WHEN the line has no part THEN there is nothing to say', () => {
     expect(line({ hasPart: false })).toEqual({ kind: 'none' })
   })
@@ -141,6 +149,13 @@ describe('salesOrderAmountDue (AUT-4741)', () => {
 
   it.each(['unknown', 'failed'] as const)('WHEN the open amount of the invoice is %s THEN no amount is claimed', (outstanding) => {
     expect(salesOrderAmountDue(1000, [{ status: 'DEDUCTED', gross: '500.00', paid: '500.00' }], outstanding).due).toBeNull()
+  })
+
+  it('does not take a down payment off again that an earlier invoice already deducted', () => {
+    const deducted = { status: 'DEDUCTED', gross: '500.00', paid: '500.00' }
+    expect(salesOrderAmountDue(200, [deducted], 'none')).toEqual({ paid: 0, requested: 0, due: 200 })
+    expect(salesOrderAmountDue(200, [deducted, { status: 'PAID', gross: '50.00' }], 'none')).toMatchObject({ paid: 50, due: 150 })
+    expect(salesOrderAmountDue(1000, [deducted], 500)).toMatchObject({ paid: 500, due: 500 })
   })
 })
 
