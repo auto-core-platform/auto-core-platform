@@ -109,6 +109,7 @@ import {
   type PaletteContextActionSection,
 } from './global-search-context-actions'
 import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
+import { createPlannerDayListPrintAction } from '@/features/workshop/planner/planner-day-list-actions'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
 import type { PaletteContextTranslations } from './use-palette-context-translations'
 
@@ -560,6 +561,18 @@ function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
   )
 }
 
+/** The planner day list: prints the list like its page button. */
+function plannerDayListItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const label = input.translations.workshop('planner.dayList.print')
+  return mapRegistryActionsToPalette(
+    [createPlannerDayListPrintAction(label)],
+    input.access,
+    {},
+    {},
+    () => input.translations.workshop('planner.dayList.title'),
+  )
+}
+
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
@@ -800,6 +813,7 @@ const PALETTE_ITEMS: Record<
   loaner_booking: loanerBookingItems,
   loaner_history: loanerHistoryItems,
   pick_tote_slip: toteSlipItems,
+  planner_day_list: plannerDayListItems,
   booking_request: bookingRequestItems,
   credit_note: creditNoteItems,
   credit_note_request: () => [],

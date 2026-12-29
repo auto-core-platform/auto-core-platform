@@ -38,6 +38,7 @@ export type PlannerBookableOrder = {
   mechanic_id: string | null;
   mechanic: { name: string } | null;
   reported_issue?: string | null;
+  pickup_promised_at?: Date | null;
   customer: {
     id: string;
     first_name: string;
@@ -113,15 +114,18 @@ export function buildUnassignedOrders(
     }));
 }
 
-/** Concern and loaner car, as the day list shows them (AUT-3923). */
+/** Concern, loaner car and promised pickup, as the day lists show them (AUT-3923, AUT-4145). */
 function visitDetailsOf(
   order: PlannerBookableOrder,
-): Pick<PlannerBookingDto, 'reportedIssue' | 'loanerCar'> {
+): Pick<PlannerBookingDto, 'reportedIssue' | 'loanerCar' | 'pickupPromisedAt'> {
   return {
     ...(order.reported_issue?.trim()
       ? { reportedIssue: order.reported_issue.trim() }
       : {}),
     ...(order.loaner_bookings?.length ? { loanerCar: true } : {}),
+    ...(order.pickup_promised_at
+      ? { pickupPromisedAt: order.pickup_promised_at.toISOString() }
+      : {}),
   };
 }
 

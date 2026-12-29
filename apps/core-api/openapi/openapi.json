@@ -83167,6 +83167,10 @@
             "type": "boolean",
             "description": "A loaner car is booked for the order."
           },
+          "pickupPromisedAt": {
+            "type": "string",
+            "description": "Pickup time promised to the customer; absent when none."
+          },
           "warnings": {
             "description": "Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).",
             "type": "array",
@@ -83289,6 +83293,10 @@
           "loanerCar": {
             "type": "boolean",
             "description": "A loaner car is booked for the order."
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "description": "Pickup time promised to the customer; absent when none."
           }
         },
         "required": [

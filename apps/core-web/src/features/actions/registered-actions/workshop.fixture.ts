@@ -1,3 +1,4 @@
+import { createPlannerDayListPrintAction } from '@/features/workshop/planner/planner-day-list-actions'
 import type { TFunction } from 'i18next'
 
 import { createOrderBillToAction } from '../bill-to-actions'
@@ -37,6 +38,7 @@ const tWorkshop = ((key: string) => key) as TFunction<'workshop'>
 const tReports = ((key: string) => key) as TFunction<'reports'>
 
 export const registeredWorkshopActions = () => [
+  createPlannerDayListPrintAction('Print'),
   createApplyClockedHoursAction('Apply clocked time'),
   ...createBookingRequestActions(tWorkshop),
   createMechanicFindingAdoptAction('Adopt'),

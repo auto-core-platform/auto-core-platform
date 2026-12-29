@@ -43,6 +43,19 @@ describe('workshop-planner.bookings', () => {
     expect(blank).not.toHaveProperty('reportedIssue');
   });
 
+  it('passes the promised pickup on for bookings and unassigned orders, else omits it (AUT-4145)', () => {
+    const promised = { pickup_promised_at: new Date('2026-08-24T15:30:00.000Z') };
+    const [booking] = buildPlannerBookings([bookableOrder(promised)], null);
+    const [unassigned] = buildUnassignedOrders([
+      bookableOrder({ ...promised, bay_id: null }),
+    ]);
+    const [none] = buildPlannerBookings([bookableOrder()], null);
+
+    expect(booking.pickupPromisedAt).toBe('2026-08-24T15:30:00.000Z');
+    expect(unassigned.pickupPromisedAt).toBe('2026-08-24T15:30:00.000Z');
+    expect(none).not.toHaveProperty('pickupPromisedAt');
+  });
+
   it('maps a scheduled order to a BOOKING occupancy at its slot', () => {
     const [booking] = buildPlannerBookings(
       [

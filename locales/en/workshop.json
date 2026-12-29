@@ -1192,6 +1192,33 @@
       "closed": "closed",
       "cancel": "Cancel",
       "confirm": "Schedule anyway"
+    },
+    "dayList": {
+      "open": "Print day list",
+      "print": "Print",
+      "title": "Day list",
+      "back": "Back to planner",
+      "loading": "Loading the day list…",
+      "empty": "No appointments on this day.",
+      "absent": "Absent: {{names}}",
+      "nobody": "nobody",
+      "sortLabel": "Sort order",
+      "sortTime": "By time",
+      "sortMechanic": "By mechanic",
+      "truncated": "Not all appointments without a bay are listed.",
+      "overdue": "Overdue",
+      "inShop": "In the workshop",
+      "emDash": "—",
+      "columns": {
+        "time": "Time",
+        "bay": "Bay",
+        "plate": "Plate",
+        "vehicle": "Car",
+        "customer": "Customer",
+        "concern": "Reason",
+        "mechanic": "Mechanic",
+        "pickup": "Pickup"
+      }
     }
   },
   "resumeWaitingTasks": {
