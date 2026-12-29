@@ -1,3 +1,4 @@
+import { LoanerPickerlDto } from './loaner-vehicle.dto.js';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -532,6 +533,13 @@ export class LoanerBookingVehicleSummaryDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   insuranceNote?: string | null;
+
+  @ApiPropertyOptional({
+    type: () => LoanerPickerlDto,
+    nullable: true,
+    description: 'Only on the booking detail.',
+  })
+  pickerl?: LoanerPickerlDto | null;
 
   @ApiProperty({ type: () => LoanerBookingFleetVehicleDto, nullable: true })
   vehicle!: LoanerBookingFleetVehicleDto | null;

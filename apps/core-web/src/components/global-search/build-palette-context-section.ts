@@ -1,5 +1,9 @@
 import type { LoanerProtocol } from '@/api/loaner-protocol'
-import { createWorkOrderLoanerBookAction, toWorkOrderLoanerRecord } from '@/features/actions/work-order-loaner-actions'
+import {
+  createWorkOrderLoanerBookAction,
+  createWorkOrderLoanerMatchPickupAction,
+  toWorkOrderLoanerRecord,
+} from '@/features/actions/work-order-loaner-actions'
 import { requestLoanerReturn } from '@/features/actions/loaner-return-request'
 import { can, type Access } from '@/access/access'
 import type { TyreSet } from '@/api/tyre-storage'
@@ -366,7 +370,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   )
   const loaner = order.loanerBooking
   const bookLoanerItems = mapRegistryActionsToPalette(
-    [createWorkOrderLoanerBookAction(workshop)],
+    [createWorkOrderLoanerBookAction(workshop), createWorkOrderLoanerMatchPickupAction(workshop)],
     input.access,
     toWorkOrderLoanerRecord(order),
     input.runContexts.workshop,

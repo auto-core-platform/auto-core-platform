@@ -111,6 +111,17 @@ describe('OrderLoanerBookDialog', () => {
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
   })
 
+  // AUT-3997: the booking warns about an expired Pickerl and still books.
+  it('warns about an expired Pickerl of the chosen car without blocking', () => {
+    const pickerl = { dueMonth: '2024-01', latestValidUntil: '2024-05-31' }
+    availability = { isError: false, isLoading: false, data: { data: [{ vehicle: { ...vehicle('v1', 'Polo'), pickerl }, available: true }] } }
+    render(<OrderLoanerBookDialog target={target} onClose={vi.fn()} />)
+    expect(screen.queryByTestId('loaner-pickerl-notice')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
+    expect(screen.getByTestId('loaner-pickerl-notice').textContent).toBe('loaner.pickerl.expired · loaner.pickerl.handOverClosed')
+    expect(screen.getByRole('button', { name: 'orderLoaner.book' })).toBeEnabled()
+  })
+
   it('renders nothing without a target', () => {
     const { container } = render(<OrderLoanerBookDialog target={null} onClose={vi.fn()} />)
     expect(container.innerHTML).toBe('')

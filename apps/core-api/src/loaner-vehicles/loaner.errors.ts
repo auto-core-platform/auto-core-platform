@@ -31,6 +31,7 @@ import {
   LOANER_CORRECTION_EMPTY,
   LOANER_CORRECTION_ABOVE_NEXT_HANDOVER,
   LOANER_PERIOD_END_IN_PAST,
+  LOANER_PICKERL_EXPIRED,
   LOANER_RETURN_TIME_BEFORE_HANDOVER,
   LOANER_TIME_IN_FUTURE,
   LOANER_TIME_OVERLAP,
@@ -273,6 +274,18 @@ export function loanerPeriodEndInPastException(): BadRequestException {
   return new BadRequestException({
     code: LOANER_PERIOD_END_IN_PAST,
     message: 'The planned end of a new loaner booking must not be in the past.',
+  });
+}
+
+/** `latestValidUntil` is YYYY-MM-DD, the last day of the tolerance period. */
+export function loanerPickerlExpiredException(
+  latestValidUntil: string,
+): ConflictException {
+  const validUntil = latestValidUntil.split('-').reverse().join('.');
+  return new ConflictException({
+    code: LOANER_PICKERL_EXPIRED,
+    message: `The Pickerl expired; hand-over was possible until ${validUntil}.`,
+    params: { validUntil },
   });
 }
 
