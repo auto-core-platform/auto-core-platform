@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { deWorkshop } from '@/test/de-workshop'
 import { changeUiLanguage } from '@/lib/i18n'
 import * as locationsApi from '@/api/locations'
+import { useOptionalAuth } from '@/auth/AuthProvider'
 import * as workshopApi from '@/api/workshop'
 import * as stagingTotesApi from '@/api/workshop-staging-totes'
 import * as authSessionApi from '@/api/auth-session'
@@ -22,6 +23,10 @@ vi.mock('@/api/locations')
 vi.mock('@/api/workshop')
 vi.mock('@/api/workshop-staging-totes')
 vi.mock('@/api/auth-session')
+vi.mock('@/auth/AuthProvider', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/auth/AuthProvider')>()),
+  useOptionalAuth: vi.fn(),
+}))
 const accessState = vi.hoisted(() => ({ withoutLocationManage: false }))
 vi.mock('@/access/use-access', () => ({
   useAccess: () => {
@@ -627,6 +632,27 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(navigateMock).toHaveBeenCalledWith(
       '/workshop/pick-list/order-1/tote-slip?mechanic=Max+Mechaniker&tote=TOTE-01+-+Primary+Tote',
     )
+  })
+
+  // AUT-4100: the slip names who staged the parts.
+  it('passes the signed-in user to the tote slip as the one who staged', async () => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+    mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false })
+    mocked(useOptionalAuth).mockReturnValue({ user: { displayName: 'Lisa Lager' } } as never)
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+    })
+
+    const options = mocked(toast.success).mock.calls[0][1] as { action: { onClick: () => void } }
+    options.action.onClick()
+    expect(navigateMock).toHaveBeenCalledWith(expect.stringContaining('stagedBy=Lisa+Lager'))
+    mocked(useOptionalAuth).mockReset()
   })
 
   // AUT-2306: more than open is stopped in the row before the request, with the part number and both quantities.

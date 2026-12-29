@@ -4048,6 +4048,16 @@
     "partName": "Bezeichnung",
     "qty": "Menge",
     "noParts": "Keine bereitgestellten Teile.",
+    "vehicle": "Fahrzeug",
+    "appointment": "Termin",
+    "stagedBy": "Bereitgelegt von",
+    "printedAt": "Gedruckt",
+    "ofRequired": "{{picked}} von {{required}}",
+    "open": "Noch offen: {{parts}}",
+    "openItem": "{{qty}} {{part}}",
+    "qrAlt": "QR-Code zum Auftrag",
+    "qrHint": "Auftrag öffnen",
+    "page": "Seite {{page}} von {{total}}",
     "emDash": "–"
   },
   "loanerPrint": {

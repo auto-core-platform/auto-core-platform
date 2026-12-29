@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronsUpDown, Loader2, MapPin, Package, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
-import { toteSlipHref, toteSlipToastOptions } from '@/features/workshop/tote-slip'
+import { useToteSlipToast } from '@/features/workshop/use-tote-slip-toast'
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
 import { stagingTotesKey, useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
@@ -497,7 +497,7 @@ function WorkshopOrderPickDrawerBody({
   mechanicName,
 }: WorkshopOrderPickDrawerBodyProps) {
   const { t } = useTranslation('workshop')
-  const navigate = useNavigate()
+  const slipToast = useToteSlipToast(orderId, mechanicName)
   const withUnit = useQuantityWithUnit()
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
@@ -661,7 +661,7 @@ function WorkshopOrderPickDrawerBody({
       queryClient.invalidateQueries({ queryKey: stagingTotesKey() })
       toast.success(
         t('pick.drawer.success'),
-        toteSlipToastOptions(t('pick.drawer.printSlip'), navigate, toteSlipHref(orderId, mechanicName, toteLabel(selectedTote))),
+        slipToast(t('pick.drawer.printSlip'), toteLabel(selectedTote)),
       )
       onOpenChange(false)
     } catch (error) {

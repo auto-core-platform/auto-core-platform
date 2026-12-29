@@ -4048,6 +4048,16 @@
     "partName": "Description",
     "qty": "Qty",
     "noParts": "No staged parts.",
+    "vehicle": "Vehicle",
+    "appointment": "Appointment",
+    "stagedBy": "Staged by",
+    "printedAt": "Printed",
+    "ofRequired": "{{picked}} of {{required}}",
+    "open": "Still open: {{parts}}",
+    "openItem": "{{qty}} {{part}}",
+    "qrAlt": "QR code to the order",
+    "qrHint": "Open order",
+    "page": "Page {{page}} of {{total}}",
     "emDash": "–"
   },
   "loanerPrint": {
