@@ -3113,6 +3113,7 @@
         "reason": "Choose a reason"
       }
     },
+    "rateHint": "Please check that insurance, registration and trade licence allow renting out.",
     "drivers": {
       "driver": "Driver",
       "additional": "Additional driver {{number}}",
@@ -3825,7 +3826,6 @@
     "termsSection": "Terms",
     "dailyRate": "Daily rate incl. VAT",
     "termsFuel": "Return with the fuel level at handover; missing fuel is charged.",
-    "termsDamage": "Report new damage at return; it is borne by the customer as per contract.",
     "signatureDatePlace": "Date, place",
     "licenceCheckedBy": "Yes, checked by {{name}}",
     "knownDamages": "Known damage",
@@ -5517,6 +5517,47 @@
     "open": "Open {{number}}",
     "failed": "The estimate could not be copied.",
     "pickTarget": "Choose customer and vehicle"
+  },
+  "loanerProtocol": {
+    "perDay": "{{amount}} per day incl. VAT",
+    "loadFailed": "Could not load record data",
+    "signFailed": "Signature not saved",
+    "pdfFailed": "Could not load PDF",
+    "open": "Record",
+    "signTitle": {
+      "HANDOVER": "Sign now",
+      "RETURN": "Sign the return"
+    },
+    "signButton": {
+      "HANDOVER": "Sign handover",
+      "RETURN": "Sign return"
+    },
+    "pdfButton": {
+      "HANDOVER": "Handover PDF",
+      "RETURN": "Return PDF"
+    },
+    "save": "Save signature",
+    "onPaper": "On paper",
+    "saved": "Signature saved",
+    "signedBy": "Signed by {{name}}, {{date}}",
+    "acknowledge": "I was told about the deductible of {{amount}}.",
+    "acknowledgeAria": "Deductible acknowledged",
+    "missingName": "Enter a name",
+    "missingInk": "Signature missing",
+    "missingAck": "Confirm the deductible",
+    "deductible": "Deductible in case of damage: {{amount}} per damage",
+    "noDeductible": "No deductible stored (Settings → Loan terms)",
+    "noTerms": "No loan terms approved yet",
+    "version": "Version {{version}}",
+    "insurance": "Insurance: {{note}}",
+    "free": "Free loan",
+    "kmIncluded": "{{km}} km included, then {{price}} per km",
+    "returnPlace": "Return location",
+    "claim": {
+      "AT_NOTIFY_30_DAYS": "Notify the customer of the damage in writing by {{date}}",
+      "AT_COURT_1_YEAR": "File the claim in court by {{date}}",
+      "DE_6_MONTHS": "Assert the damage claim by {{date}}"
+    }
   },
   "checkoutPay": {
     "pay": "Invoice and take payment",

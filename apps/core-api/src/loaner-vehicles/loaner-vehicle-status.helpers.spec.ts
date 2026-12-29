@@ -9,7 +9,13 @@ describe('resolveLoanerVehicleStatus (AUT-2018)', () => {
     ['returned car without the flag', ON_LOAN, false, false, AVAILABLE],
     ['car with a handed-over booking', AVAILABLE, false, true, ON_LOAN],
     ['car in preparation stays there', PREPARATION, true, false, PREPARATION],
-    ['car in preparation without flag stays there', PREPARATION, false, false, PREPARATION],
+    [
+      'car in preparation without flag stays there',
+      PREPARATION,
+      false,
+      false,
+      PREPARATION,
+    ],
     ['idle car stays available', AVAILABLE, true, false, AVAILABLE],
   ] as const)('%s', (_name, status, flag, handedOver, expected) => {
     expect(
