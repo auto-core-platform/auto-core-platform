@@ -57,6 +57,7 @@ import { findSimilarIntakeHits } from './workshop-search-suggestions.js';
 import { executeGetPartyChangeStatus } from './workshop-order-party-change.helpers.js';
 import { loadIntakeValueChanges } from './workshop-intake-values-history.helpers.js';
 import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
+import { findVehicleOpenOrders } from './workshop-vehicle-open-orders.helpers.js';
 import {
   executePickList,
   type PickListParams,
@@ -219,6 +220,17 @@ export class WorkshopIntakeService {
     const tenantId = await services.tenantContext.getTenantId();
     const siteId = await services.siteContext.getSiteId();
     return findLastKnownOdometer(services.prisma, tenantId, siteId, vehicleId);
+  }
+
+  async vehicleOpenOrders(vehicleId: string) {
+    const services = this.getServices();
+    const tenantId = await services.tenantContext.getTenantId();
+    const siteId = await services.siteContext.getSiteId();
+    return findVehicleOpenOrders(
+      services.prisma,
+      { tenantId, siteId, vehicleId },
+      () => services.siteContext.listAuthorizedSiteIds(),
+    );
   }
 
   async intakeChanges(id: string) {

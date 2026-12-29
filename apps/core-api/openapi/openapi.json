@@ -19974,6 +19974,38 @@
         ]
       }
     },
+    "/api/workshop/orders/vehicle-open": {
+      "get": {
+        "operationId": "WorkshopController_vehicleOpenOrders",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "query",
+            "description": "Vehicle picked in the intake.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOpenOrdersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open and completed, not invoiced orders of a vehicle at the sites of the caller",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}": {
       "get": {
         "operationId": "WorkshopController_findOne",
@@ -86742,6 +86774,56 @@
           "odometer",
           "recordedAt",
           "orderNumber"
+        ]
+      },
+      "VehicleOpenOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "INVOICED",
+              "CANCELLED"
+            ]
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "activeSite": {
+            "type": "boolean",
+            "description": "True for an order of the active site."
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "status",
+          "siteName",
+          "activeSite"
+        ]
+      },
+      "VehicleOpenOrdersResponseDto": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenOrderDto"
+            }
+          }
+        },
+        "required": [
+          "orders"
         ]
       },
       "WorkshopOrderIntakeChangeDto": {

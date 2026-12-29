@@ -3738,6 +3738,18 @@
     "toastPickerlOpened": "§57a-Werkstattauftrag geöffnet",
     "toastOrderCreated": "Werkstattauftrag erstellt",
     "toastOrderTaken": "Termin {{orderNumber}} angenommen",
+    "vehicleOrders": {
+      "open": "Offener Auftrag {{orderNumber}} ({{status}})",
+      "done": "Fertig, nicht verrechnet: {{orderNumber}}",
+      "openAt": "Offen in {{site}}: {{orderNumber}} ({{status}})",
+      "doneAt": "In {{site}} nicht verrechnet: {{orderNumber}}",
+      "view": "Öffnen",
+      "addTask": "Als Aufgabe hinzufügen",
+      "addTaskReason": "Zuerst das Problem beschreiben",
+      "taskAdded": "Aufgabe zu {{orderNumber}} hinzugefügt",
+      "taskFailed": "Aufgabe nicht hinzugefügt",
+      "checkFailed": "Offene Aufträge nicht geprüft"
+    },
     "scheduled": {
       "title": "Geplant: {{orderNumber}}, {{when}}",
       "take": "Termin annehmen",
