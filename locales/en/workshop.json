@@ -3301,7 +3301,17 @@
       "deduction": "Deduction"
     }
   },
+  "partSuccessor": {
+    "supersededBy": "Superseded by {{sku}} · Stock {{qty}}",
+    "bin": "Bin {{bin}}",
+    "replace": "Replace with successor",
+    "replaceAria": "{{name}}: replace with successor",
+    "replaced": "Successor {{sku}} applied",
+    "failed": "Replacing failed",
+    "paletteHeading": "Successor"
+  },
   "taskLineEditor": {
+    "supersededBy": "Superseded by {{sku}} · Stock {{qty}}",
     "mergedQty": "Quantity raised to {{qty}}",
     "feeGroup": "Standard fees",
     "feeAuto": "automatic",

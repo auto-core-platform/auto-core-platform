@@ -6720,6 +6720,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/part-successors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getPartSuccessors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/pick-lines/{lineId}/release-ordered": {
         parameters: {
             query?: never;
@@ -28185,6 +28201,45 @@ export interface components {
         WorkshopPickAvailabilityResponseDto: {
             lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
         };
+        CatalogPartSupersededByDto: {
+            /** Format: uuid */
+            catalogItemId: string;
+            supplierPartNumber: string;
+            /** @description Stock of the successor at the active site */
+            quantityOnHand: number;
+        };
+        CatalogPartSearchItemDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Stock item id when the hit is a stock item; null for a master-part hit (free text when added).
+             */
+            catalogItemId: string | null;
+            supplierPartNumber: string;
+            oemNumber: string | null;
+            description: string;
+            brand: string | null;
+            quantityOnHand: number;
+            binLocation: string | null;
+            costPrice: number | null;
+            retailPrice: number | null;
+            /** @description Deactivated stock item with stock left (AUT-3143) */
+            discontinued?: boolean;
+            /** @description Last part of the supersession chain of a superseded stock item (AUT-4058) */
+            supersededBy?: components["schemas"]["CatalogPartSupersededByDto"];
+        };
+        WorkshopPartSuccessorDto: {
+            /**
+             * Format: uuid
+             * @description The superseded stock item on the order
+             */
+            catalogItemId: string;
+            successor: components["schemas"]["CatalogPartSearchItemDto"];
+        };
+        WorkshopPartSuccessorsResponseDto: {
+            data: components["schemas"]["WorkshopPartSuccessorDto"][];
+        };
         ReleaseOrderedPickLineResponseDto: {
             /** Format: uuid */
             lineId: string;
@@ -33798,25 +33853,6 @@ export interface components {
             /** @description Fixed price of the operation; absent without one */
             fixedPriceNet?: number;
             categoryName: string | null;
-        };
-        CatalogPartSearchItemDto: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * Format: uuid
-             * @description Stock item id when the hit is a stock item; null for a master-part hit (free text when added).
-             */
-            catalogItemId: string | null;
-            supplierPartNumber: string;
-            oemNumber: string | null;
-            description: string;
-            brand: string | null;
-            quantityOnHand: number;
-            binLocation: string | null;
-            costPrice: number | null;
-            retailPrice: number | null;
-            /** @description Deactivated stock item with stock left (AUT-3143) */
-            discontinued?: boolean;
         };
         CatalogSearchMetaDto: {
             laborCount: number;
@@ -53949,6 +53985,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopPickAvailabilityResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_getPartSuccessors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Last part of the supersession chain for each superseded part on the order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPartSuccessorsResponseDto"];
                 };
             };
         };

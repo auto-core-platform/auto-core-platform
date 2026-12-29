@@ -3301,7 +3301,17 @@
       "deduction": "Abzug"
     }
   },
+  "partSuccessor": {
+    "supersededBy": "Ersetzt durch {{sku}} · Bestand {{qty}}",
+    "bin": "Fach {{bin}}",
+    "replace": "Durch Nachfolger ersetzen",
+    "replaceAria": "{{name}}: durch Nachfolger ersetzen",
+    "replaced": "Nachfolger {{sku}} übernommen",
+    "failed": "Ersetzen fehlgeschlagen",
+    "paletteHeading": "Nachfolger"
+  },
   "taskLineEditor": {
+    "supersededBy": "Ersetzt durch {{sku}} · Bestand {{qty}}",
     "mergedQty": "Menge auf {{qty}} erhöht",
     "feeGroup": "Standardgebühren",
     "feeAuto": "automatisch",

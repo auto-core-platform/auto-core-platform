@@ -22,12 +22,13 @@ const MIN_SPACE_BELOW = 280
 
 export const suggestionId = (listId: string, option: LineOption) => `${listId}-${option.key}`
 
-function Choice({ title, note, aside }: { title: ReactNode; note?: ReactNode; aside?: ReactNode }) {
+function Choice({ title, note, hint, aside }: { title: ReactNode; note?: ReactNode; hint?: ReactNode; aside?: ReactNode }) {
   return (
     <div className="flex w-full min-w-0 items-center justify-between gap-3">
       <div className="min-w-0">
         <div className="truncate font-medium">{title}</div>
         {note ? <div className="truncate text-xs text-muted-foreground">{note}</div> : null}
+        {hint ? <div className="text-xs font-medium">{hint}</div> : null}
       </div>
       {aside ? <div className="shrink-0 text-right text-xs text-muted-foreground">{aside}</div> : null}
     </div>
@@ -49,6 +50,14 @@ function choiceOf(option: LineOption, text: string, t: TFunction<'workshop'>): R
       return (
         <Choice
           title={partBrandDescription(part.brand, part.description)}
+          hint={
+            part.supersededBy
+              ? t('taskLineEditor.supersededBy', {
+                  sku: part.supersededBy.supplierPartNumber,
+                  qty: formatNumber(part.supersededBy.quantityOnHand),
+                })
+              : null
+          }
           note={
             <>
               {part.supplierPartNumber}
