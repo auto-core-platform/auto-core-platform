@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from '../ui/checkbox'
 import { Label } from '../ui/label'
@@ -8,12 +9,17 @@ type IntakeLoaner = ReturnType<typeof useIntakeLoaner>
 
 type Availability = NonNullable<IntakeLoaner['availability']['data']>['data']
 
+function occupancyText(t: TFunction<'workshop'>, available: boolean, orderNumber: string | undefined) {
+  if (available) return t('orderIntake.loaner.free')
+  return orderNumber ? t('loaner.availability.openOrder', { orderNumber }) : t('orderIntake.loaner.occupied')
+}
+
 /** Radio list of the loaners for the period; occupied ones are disabled. */
 function LoanerList({ loaner, items }: { loaner: IntakeLoaner; items: Availability }) {
   const { t } = useTranslation('workshop')
   return (
     <ul className="space-y-1" role="radiogroup" aria-label={t('orderIntake.loaner.listAria')}>
-      {items.map(({ vehicle, available }) => (
+      {items.map(({ vehicle, available, openOrderNumber }) => (
         <li key={vehicle.id}>
           <label
             className={`flex min-h-11 items-center justify-between gap-2 rounded-md border px-3 text-sm ${available ? 'cursor-pointer' : 'opacity-60'}`}
@@ -30,7 +36,7 @@ function LoanerList({ loaner, items }: { loaner: IntakeLoaner; items: Availabili
               {vehicle.displayName}
             </span>
             <span className="text-xs text-muted-foreground">
-              {available ? t('orderIntake.loaner.free') : t('orderIntake.loaner.occupied')}
+              {occupancyText(t, available, openOrderNumber)}
             </span>
           </label>
         </li>

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { toast } from 'sonner'
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import LoanerVehiclesPage from './LoanerVehiclesPage'
 import { toLocalDateTimeInput as toLocalInput } from './loaner-datetime'
 import * as extendApi from '@/api/loaner-booking-extend'
@@ -127,6 +128,8 @@ describe('LoanerVehiclesPage', () => {
   const noShowMutate = vi.fn()
   const updateBookingMutate = vi.fn()
   const createOrderMutate = vi.fn()
+  const linkDamageOrderMutate = vi.fn()
+  const repairDamagesMutate = vi.fn()
 
   beforeEach(() => {
     updateBookingMutate.mockResolvedValue({})
@@ -240,6 +243,19 @@ describe('LoanerVehiclesPage', () => {
       mutateAsync: updateVehicleMutate,
       isPending: false,
     } as unknown as ReturnType<typeof loanerApi.useUpdateLoanerVehicle>)
+
+    linkDamageOrderMutate.mockReset()
+    linkDamageOrderMutate.mockResolvedValue({ updated: 1 })
+    repairDamagesMutate.mockReset()
+    repairDamagesMutate.mockResolvedValue({ updated: 1 })
+    vi.mocked(loanerApi.useOpenLoanerDamageOrder).mockReturnValue({
+      mutateAsync: linkDamageOrderMutate,
+      isPending: false,
+    } as unknown as ReturnType<typeof loanerApi.useOpenLoanerDamageOrder>)
+    vi.mocked(loanerApi.useRepairLoanerDamages).mockReturnValue({
+      mutateAsync: repairDamagesMutate,
+      isPending: false,
+    } as unknown as ReturnType<typeof loanerApi.useRepairLoanerDamages>)
 
     vi.mocked(loanerApi.useReturnLoanerBooking).mockReturnValue({
       mutateAsync: returnMutate,
@@ -711,16 +727,49 @@ describe('LoanerVehiclesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
 
     const followUp = await screen.findByTestId('loaner-damage-followup')
-    fireEvent.click(within(followUp).getByRole('button', { name: 'Schadensauftrag anlegen' }))
+    const create = within(followUp).getByRole('button', { name: 'Schadensauftrag anlegen' })
+    expect(create).toBeDisabled()
+    expect(within(followUp).getByTestId('disabled-reason')).toHaveTextContent('Kostenträger wählen')
+    fireEvent.click(within(followUp).getByRole('radio', { name: 'Versicherung' }))
+    fireEvent.click(create)
     await waitFor(() =>
       expect(createOrderMutate).toHaveBeenCalledWith({
         vehicleId: 'veh-1',
         customerId: 'cust-1',
         odometer: 1100,
         fuelLevel: 63,
-        reportedIssue: 'Hinten rechts: Kratzer Stoßstange',
+        reportedIssue: 'Kostenträger: Versicherung\nHinten rechts: Kratzer Stoßstange',
       }),
     )
+    await waitFor(() =>
+      expect(linkDamageOrderMutate).toHaveBeenCalledWith({
+        id: 'loaner-1',
+        data: { bookingId: 'booking-handed', orderId: 'order-77', costBearer: 'INSURANCE' },
+      }),
+    )
+  })
+
+  it('WHEN a known damage is marked repaired and confirmed THEN it is saved as repaired', async () => {
+    mockKnownDamages([
+      { id: 'd-1', loanerVehicleId: 'loaner-1', zone: 'REAR_RIGHT', note: 'Kratzer', hasPhoto: false, createdAt: '2026-12-01T08:00:00.000Z' },
+    ])
+    openReturnDialog()
+    render(<EntityActionConfirmHost />)
+    fireEvent.click(screen.getByRole('button', { name: 'Repariert' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Bestätigen' }))
+    await waitFor(() =>
+      expect(repairDamagesMutate).toHaveBeenCalledWith({ id: 'loaner-1', data: { damageIds: ['d-1'], release: false } }),
+    )
+  })
+
+  it('WHEN an open order occupies an available car THEN the fleet names the order instead of "Verfügbar"', () => {
+    vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+      data: { data: [{ ...mockFleetVehicle, openOrderNumber: 'WA-77' }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+    renderPage('/workshop/loaner-vehicles')
+    expect(screen.getAllByText('Auftrag WA-77').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Verfügbar')).not.toBeInTheDocument()
   })
 
   it('WHEN a damage has no position or description THEN it is rejected without adding', () => {

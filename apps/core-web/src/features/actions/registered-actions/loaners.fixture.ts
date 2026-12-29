@@ -5,6 +5,7 @@ import {
   createLoanerBookingPrintAction,
   createLoanerFleetActions,
 } from '../loaner-actions'
+import { createLoanerDamageActions } from '../loaner-damage-actions'
 import { createLoanerFeeActions } from '../loaner-fee-actions'
 import { createLoanerHistoryActions } from '../loaner-history-actions'
 import { createWorkOrderLoanerBookAction } from '../work-order-loaner-actions'
@@ -14,6 +15,7 @@ const t = ((key: string) => key) as TFunction<'workshop'>
 export const registeredLoanersActions = () => [
   ...createLoanerBookingActions(t),
   createLoanerBookingPrintAction(t),
+  ...createLoanerDamageActions(t),
   ...createLoanerFeeActions(t),
   ...createLoanerFleetActions(t),
   ...createLoanerHistoryActions(t),

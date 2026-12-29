@@ -167,6 +167,12 @@ export class LoanerVehicleResponseDto {
   @ApiProperty()
   prepareAfterReturn!: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Open workshop order that keeps the car right now (fleet list).',
+  })
+  openOrderNumber?: string;
+
   @ApiProperty()
   createdAt!: Date;
 
@@ -180,6 +186,11 @@ export class LoanerAvailabilityItemDto {
 
   @ApiProperty()
   available!: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Open workshop order that keeps the car in the period.',
+  })
+  openOrderNumber?: string;
 }
 
 export class LoanerAvailabilityResponseDto {

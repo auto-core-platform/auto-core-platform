@@ -8703,6 +8703,13 @@ enum LoanerDamagePhase {
   RETURN
 }
 
+/// AUT-3996: who pays the repair of a loaner damage.
+enum LoanerDamageCostBearer {
+  CUSTOMER
+  INSURANCE
+  COMPANY
+}
+
 /// AUT-2014: known damages of a loaner vehicle, carried over to every later hand-over and return.
 model LoanerVehicleDamage {
   id                String            @id @default(uuid())
@@ -8717,6 +8724,11 @@ model LoanerVehicleDamage {
   note              String            @db.VarChar(500)
   /// Downscaled JPEG/PNG/WebP data URL from the tablet camera (bounded, see loaner-damage.rules.ts).
   photo_data_url    String?
+  /// AUT-3996: set once repaired; a repaired damage is not listed in new protocols.
+  repaired_at       DateTime?
+  /// AUT-3996: the damage order opened for this damage, and who bears its cost.
+  repair_order_id   String?
+  cost_bearer       LoanerDamageCostBearer?
   createdAt         DateTime          @default(now())
 
   @@unique([tenant_id, id])

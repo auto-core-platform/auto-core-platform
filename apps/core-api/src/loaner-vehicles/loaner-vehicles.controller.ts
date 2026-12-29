@@ -19,7 +19,10 @@ import {
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   LoanerDamageListResponseDto,
+  LoanerDamageOrderDto,
   LoanerDamagePhotoResponseDto,
+  LoanerDamageRepairDto,
+  LoanerDamageWriteResponseDto,
 } from './dto/loaner-damage.dto.js';
 import { LoanerLastReturnResponseDto } from './dto/loaner-booking.dto.js';
 import {
@@ -31,13 +34,35 @@ import {
   UpdateLoanerVehicleDto,
 } from './dto/loaner-vehicle.dto.js';
 import { LoanerLastOdometerResponseDto } from './loaner-odometer.helpers.js';
+import { LoanerDamageRepairService } from './loaner-damage-repair.service.js';
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 
 @ApiTags('Workshop')
 @UseGuards(PermissionGuard)
 @Controller('workshop/loaner-vehicles')
 export class LoanerVehiclesController {
-  constructor(private readonly loanerService: LoanerVehiclesService) {}
+  constructor(
+    private readonly loanerService: LoanerVehiclesService,
+    private readonly damageRepairService: LoanerDamageRepairService,
+  ) {}
+
+  @Post(':id/damage-order')
+  @ApiCreatedResponse({ type: LoanerDamageWriteResponseDto })
+  damageOrder(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: LoanerDamageOrderDto,
+  ) {
+    return this.damageRepairService.openDamageOrder(id, dto);
+  }
+
+  @Post(':id/damage-repairs')
+  @ApiCreatedResponse({ type: LoanerDamageWriteResponseDto })
+  damageRepairs(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: LoanerDamageRepairDto,
+  ) {
+    return this.damageRepairService.markRepaired(id, dto);
+  }
 
   @Get()
   @ApiOkResponse({

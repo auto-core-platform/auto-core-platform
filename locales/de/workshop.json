@@ -2877,7 +2877,8 @@
       "invalidRange": "Ende muss nach dem Beginn liegen.",
       "loadFailed": "Verfügbarkeit konnte nicht geladen werden.",
       "loading": "Lädt…",
-      "overdueAt": "Überfällig bei {{customer}} seit {{date}}"
+      "overdueAt": "Überfällig bei {{customer}} seit {{date}}",
+      "openOrder": "Auftrag {{orderNumber}}"
     },
     "extend": "Verlängern",
     "extendDialog": {
@@ -2980,7 +2981,25 @@
       },
       "photoShow": "Foto anzeigen",
       "photoLoadFailed": "Foto nicht ladbar",
-      "orderFailed": "Auftrag konnte nicht angelegt werden"
+      "orderFailed": "Auftrag konnte nicht angelegt werden",
+      "costBearer": "Kostenträger *",
+      "bearer": {
+        "CUSTOMER": "Kunde",
+        "INSURANCE": "Versicherung",
+        "COMPANY": "Betrieb"
+      },
+      "costBearerRequired": "Kostenträger wählen",
+      "costBearerLine": "Kostenträger: {{value}}",
+      "linkFailed": "Kostenträger nicht gespeichert",
+      "repaired": "Repariert",
+      "repairedConfirmTitle": "Schaden als repariert markieren?",
+      "cancel": "Abbrechen",
+      "repairFailed": "Schaden nicht gespeichert",
+      "releaseQuestion": "Schaden repariert? Wagen wieder verfügbar?",
+      "releaseOpen": "Prüfen",
+      "releaseConfirm": "Ja, freigeben",
+      "released": "Wagen freigegeben",
+      "repairSaved": "Schaden repariert"
     },
     "fees": {
       "title": "Noch zu verrechnen",

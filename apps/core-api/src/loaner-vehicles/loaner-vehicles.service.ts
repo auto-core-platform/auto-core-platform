@@ -102,6 +102,10 @@ import {
 } from './loaner.errors.js';
 import { resolveLoanerVehicleStatus } from './loaner-vehicle-status.helpers.js';
 import {
+  assertNoOpenOrder,
+  findLoanerOpenOrders,
+} from './loaner-open-order.helpers.js';
+import {
   isWorkshopOrderBilled,
   loanerCustomerSharePct,
   LOANER_ORDER_CLOSED_FOR_BILLING,
@@ -300,8 +304,20 @@ export class LoanerVehiclesService {
       orderBy: [{ display_name: 'asc' }],
     });
 
+    const now = getLoanerNow();
+    const openOrders = await findLoanerOpenOrders(
+      this.prisma,
+      tenantId,
+      rows.map((row) => row.vehicle_id),
+      { from: now, to: new Date(now.getTime() + 1), asOf: now },
+    );
     const canReadCustomer = await this.canReadCustomer();
-    return { data: rows.map((row) => mapLoanerVehicle(row, canReadCustomer)) };
+    return {
+      data: rows.map((row) => ({
+        ...mapLoanerVehicle(row, canReadCustomer),
+        openOrderNumber: openOrders.get(row.vehicle_id),
+      })),
+    };
   }
 
   async getFleetVehicle(id: string) {
@@ -506,6 +522,13 @@ export class LoanerVehiclesService {
       ...overlappingReserved.map((booking) => booking.loaner_vehicle_id),
     ]);
 
+    const openOrders = await findLoanerOpenOrders(
+      this.prisma,
+      tenantId,
+      vehicles.map((vehicle) => vehicle.vehicle_id),
+      { from, to, asOf },
+    );
+
     const canReadCustomer = await this.canReadCustomer();
     return {
       from: from.toISOString(),
@@ -515,7 +538,9 @@ export class LoanerVehiclesService {
         vehicle: mapLoanerVehicle(vehicle, canReadCustomer),
         available:
           !blockedIds.has(vehicle.id) &&
+          !openOrders.has(vehicle.vehicle_id) &&
           vehicle.status !== LoanerVehicleStatus.MAINTENANCE,
+        openOrderNumber: openOrders.get(vehicle.vehicle_id),
       })),
     };
   }
@@ -602,6 +627,11 @@ export class LoanerVehiclesService {
       siteId,
       dto.loanerVehicleId,
     );
+    await assertNoOpenOrder(this.prisma, tenantId, fleetVehicle.vehicle_id, {
+      from: plannedFrom,
+      to: plannedTo,
+      asOf: getLoanerNow(),
+    });
     await this.assertCustomerInTenant(tenantId, dto.customerId);
     if (dto.workshopOrderId) {
       await this.assertWorkshopOrderInSite(
@@ -691,6 +721,11 @@ export class LoanerVehiclesService {
       input.siteId,
       input.loanerVehicleId,
     );
+    await assertNoOpenOrder(tx, input.tenantId, fleetVehicle.vehicle_id, {
+      from: plannedFrom,
+      to: plannedTo,
+      asOf: getLoanerNow(),
+    });
 
     const customer = await tx.customer.findFirst({
       where: { tenant_id: input.tenantId, id: input.customerId },
@@ -815,6 +850,16 @@ export class LoanerVehiclesService {
         existing.loaner_vehicle_id,
         existing.id,
       );
+      const fleetVehicle = await this.findFleetVehicleOrThrow(
+        tenantId,
+        siteId,
+        existing.loaner_vehicle_id,
+      );
+      await assertNoOpenOrder(this.prisma, tenantId, fleetVehicle.vehicle_id, {
+        from: plannedFrom,
+        to: plannedTo,
+        asOf: getLoanerNow(),
+      });
     }
     if (dto.customerId) {
       await this.assertCustomerInTenant(tenantId, dto.customerId);
@@ -1037,6 +1082,12 @@ export class LoanerVehiclesService {
     const now = getLoanerNow();
     const handedOverAt = resolveLoanerActualTime(dto.handedOverAt, now);
     assertLoanerTimeReason(handedOverAt, now, dto.timeReason);
+    // The car leaves now: an open order running now or within the loan keeps it here.
+    await assertNoOpenOrder(this.prisma, tenantId, fleetVehicle.vehicle_id, {
+      from: now,
+      to: new Date(Math.max(existing.planned_to.getTime(), now.getTime() + 1)),
+      asOf: now,
+    });
     const enteredById = await this.resolveActorUserId(tenantId);
     const early = isEarlyLoanerHandover(existing.planned_from, now);
     if (early && !dto.confirmEarlyHandover) {

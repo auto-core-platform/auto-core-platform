@@ -1024,6 +1024,7 @@
     "LOANER_VEHICLE_ALREADY_IN_FLEET": "Dieses Fahrzeug ist bereits in der Ersatzwagen-Flotte.",
     "LOANER_VEHICLE_CUSTOMER_OWNED": "Fahrzeug gehört {{ownerName}} – kein Ersatzwagen möglich.",
     "LOANER_VEHICLE_ON_LOAN": "Der Wagen ist noch auf einer anderen Buchung verliehen.",
+    "LOANER_VEHICLE_OPEN_ORDER": "Der Wagen ist durch den offenen Auftrag {{orderNumber}} belegt.",
     "LOANER_VEHICLE_OVERDUE": "Dieser Ersatzwagen ist überfällig und noch nicht zurückgegeben. Er kann erst nach der Rückgabe reserviert werden.",
     "LOCALE_UNSUPPORTED": "Diese Sprache wird für Werkstattbefehle nicht unterstützt.",
     "LOCATION_CODE_EXISTS": "Ein Lagerort mit diesem Code existiert bereits.",

@@ -122,6 +122,7 @@ function expectHidden(booking: object) {
 
 function build(role: string, resolver?: PermissionResolver) {
   const prisma = {
+    workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
     loanerBooking: {
       findMany: jest.fn().mockResolvedValue([bookingRow()]),
       findFirst: jest.fn().mockResolvedValue(bookingRow()),

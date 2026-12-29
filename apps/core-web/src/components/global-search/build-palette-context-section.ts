@@ -14,6 +14,7 @@ import {
   LOANER_VEHICLE_SEARCH_PARAM,
   toLoanerBookingActionBooking,
 } from '@/features/actions/loaner-actions'
+import { createLoanerDamageActions, type LoanerDamageActionRecord } from '@/features/actions/loaner-damage-actions'
 import { createLoanerFeeActions } from '@/features/actions/loaner-fee-actions'
 import type { OpenLoanerFee } from '@/api/loaner-fees'
 import { createLoanerHistoryActions, isWhoHadAnswerShown } from '@/features/actions/loaner-history-actions'
@@ -126,6 +127,7 @@ type PaletteRecords = {
   workOrderSignature?: { request: SignatureRequest | null; options: SignatureOptions | null }
   warrantyClaims?: WarrantyClaim[]
   warrantyApprovals?: WarrantyApproval[]
+  orderDamageRepair?: LoanerDamageActionRecord | null
   loanerFleet?: LoanerVehicle[]
   loanerBookings?: LoanerBooking[]
   loanerFees?: OpenLoanerFee[]
@@ -246,6 +248,21 @@ function warrantyPaletteItems(
     describeOrder,
   )
   return [...claimItems, ...approvalItems]
+}
+
+/** "Damage repaired?" of a finished damage order (AUT-3996). */
+function damageRepairItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const repair = input.records.orderDamageRepair
+  if (!repair) return []
+  return mapRegistryActionsToPalette(
+    createLoanerDamageActions(input.translations.workshop).filter(
+      (action) => action.id === ENTITY_ACTION_IDS.loanerDamageRelease,
+    ),
+    input.access,
+    repair,
+    input.runContexts.workshop,
+    () => '',
+  )
 }
 
 function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
@@ -406,6 +423,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...outboundItems,
     ...bookLoanerItems,
     ...loanerItems,
+    ...damageRepairItems(input),
   ]
 }
 

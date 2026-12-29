@@ -12,6 +12,8 @@ export type FleetRow = {
   displayName: string
   vehicleLabel: string
   status: LoanerVehicle['status']
+  /** Open workshop order that occupies the car right now. */
+  openOrderNumber?: string
   dailyRate: string
   active: boolean
   customerId: string
@@ -64,6 +66,7 @@ export function buildFleetRows(
       displayName: vehicle.displayName,
       vehicleLabel: fleetVehicleLabel(vehicle),
       status: vehicle.status,
+      openOrderNumber: vehicle.openOrderNumber,
       dailyRate: formatLoanerDailyRate(vehicle.dailyRateCents, '–'),
       active: vehicle.active,
       customerId: current?.customerId ?? '',

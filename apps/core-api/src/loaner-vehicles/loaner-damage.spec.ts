@@ -92,6 +92,7 @@ describe('listLoanerVehicleDamages', () => {
     expect(listQuery.where).toEqual({
       tenant_id: 't-1',
       loaner_vehicle_id: 'lv-1',
+      repaired_at: null,
     });
     expect(listQuery.take).toBe(50);
     expect(listQuery.select).not.toHaveProperty('photo_data_url');
@@ -187,7 +188,10 @@ describe('listLoanerBookingDamages', () => {
       ...scope,
       OR: [
         { booking_id: 'b1', phase: 'HANDOVER' },
-        { booking: { handed_over_at: { lt: handedOverAt } } },
+        {
+          booking: { handed_over_at: { lt: handedOverAt } },
+          OR: [{ repaired_at: null }, { repaired_at: { gt: handedOverAt } }],
+        },
       ],
     });
     expect(newAtReturn.where).toEqual({
@@ -200,6 +204,6 @@ describe('listLoanerBookingDamages', () => {
 
   it('shows everything known before the car is handed over', async () => {
     const [atHandover] = await wheresFor(null);
-    expect(atHandover.where).toEqual(scope);
+    expect(atHandover.where).toEqual({ ...scope, repaired_at: null });
   });
 });

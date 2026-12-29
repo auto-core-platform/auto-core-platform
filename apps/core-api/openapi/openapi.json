@@ -24401,6 +24401,86 @@
         ]
       }
     },
+    "/api/workshop/loaner-vehicles/{id}/damage-order": {
+      "post": {
+        "operationId": "LoanerVehiclesController_damageOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanerDamageOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDamageWriteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-vehicles/{id}/damage-repairs": {
+      "post": {
+        "operationId": "LoanerVehiclesController_damageRepairs",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanerDamageRepairDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDamageWriteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-vehicles": {
       "get": {
         "operationId": "LoanerVehiclesController_list",
@@ -92512,6 +92592,64 @@
           "createdAt"
         ]
       },
+      "LoanerDamageOrderDto": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The returned booking whose new damages the order repairs."
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "costBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "INSURANCE",
+              "COMPANY"
+            ]
+          }
+        },
+        "required": [
+          "bookingId",
+          "orderId",
+          "costBearer"
+        ]
+      },
+      "LoanerDamageWriteResponseDto": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "number",
+            "description": "Number of damages updated."
+          }
+        },
+        "required": [
+          "updated"
+        ]
+      },
+      "LoanerDamageRepairDto": {
+        "type": "object",
+        "properties": {
+          "damageIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "release": {
+            "type": "boolean",
+            "description": "Also set a vehicle that is in the workshop free again."
+          }
+        },
+        "required": [
+          "damageIds"
+        ]
+      },
       "LoanerVehicleResponseDto": {
         "type": "object",
         "properties": {
@@ -92552,6 +92690,10 @@
           "prepareAfterReturn": {
             "type": "boolean"
           },
+          "openOrderNumber": {
+            "type": "string",
+            "description": "Open workshop order that keeps the car right now (fleet list)."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -92581,6 +92723,10 @@
           },
           "available": {
             "type": "boolean"
+          },
+          "openOrderNumber": {
+            "type": "string",
+            "description": "Open workshop order that keeps the car in the period."
           }
         },
         "required": [
@@ -92662,6 +92808,10 @@
           },
           "note": {
             "type": "string"
+          },
+          "repairOrderId": {
+            "type": "string",
+            "nullable": true
           },
           "hasPhoto": {
             "type": "boolean",

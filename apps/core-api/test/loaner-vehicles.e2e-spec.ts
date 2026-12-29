@@ -696,16 +696,28 @@ describe('Loaner vehicles (e2e)', () => {
     });
 
     it('does not change the charged cost of the loan', async () => {
-      const fleet = await prisma.loanerVehicle.update({
+      await prisma.loanerVehicle.update({
         where: { id: loanerVehicleId },
         data: { daily_rate_cents: 3900 },
+      });
+      // The loan's order is for the customer's own car (AUT-3996: an open order on the loaner blocks it).
+      const customerCar = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          customer_id: customerId,
+          make: 'VW',
+          model: 'Golf',
+          year: 2020,
+          plate: 'W-KUNDE1',
+          vin: 'CUSTOMERVIN000001',
+        },
       });
       const order = await prisma.workshopOrder.create({
         data: {
           tenant_id: tenant.tenantId,
           site_id: siteId,
           customer_id: customerId,
-          vehicle_id: fleet.vehicle_id,
+          vehicle_id: customerCar.id,
           order_number: `WO-LOANER-FEE-${Date.now()}`,
           odometer: 10000,
           fuel_level: 50,
@@ -856,6 +868,166 @@ describe('Loaner vehicles (e2e)', () => {
         .expect(201);
       expect(order.body.purpose).toBe('CUSTOMER_REPAIR');
       expect(booking.id).toBeDefined();
+    });
+
+    const vehicleRoute = (path: string, body: object, token = authToken) =>
+      request(app.getHttpServer())
+        .post(`/api/workshop/loaner-vehicles/${loanerVehicleId}/${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+
+    const availability = async (from: string, to: string) => {
+      const response = await request(app.getHttpServer())
+        .get('/api/workshop/loaner-vehicles/availability')
+        .query({ from, to })
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      return response.body.data[0] as {
+        available: boolean;
+        openOrderNumber?: string;
+        vehicle: { status: string };
+      };
+    };
+
+    async function createDamageOrder() {
+      const { booking } = await returnWithDamage();
+      const fleet = await prisma.loanerVehicle.findFirstOrThrow({
+        where: { id: loanerVehicleId },
+        select: { vehicle_id: true },
+      });
+      const order = await request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          vehicleId: fleet.vehicle_id,
+          customerId,
+          odometer: 150,
+          fuelLevel: 60,
+          reportedIssue: 'Kostenträger: Versicherung',
+        })
+        .expect(201);
+      return { booking, order: order.body };
+    }
+
+    it('damage order needs a cost bearer, puts the car into the workshop and blocks booking (AUT-3996)', async () => {
+      const { booking, order } = await createDamageOrder();
+      const link = { bookingId: booking.id, orderId: order.id };
+
+      await vehicleRoute('damage-order', link).expect(400);
+      await vehicleRoute(
+        'damage-order',
+        { ...link, costBearer: 'INSURANCE' },
+        mechanicToken,
+      ).expect(403);
+      const linked = await vehicleRoute('damage-order', {
+        ...link,
+        costBearer: 'INSURANCE',
+      }).expect(201);
+      expect(linked.body).toEqual({ updated: 1 });
+
+      await expect(
+        prisma.loanerVehicleDamage.findFirstOrThrow({
+          where: { loaner_vehicle_id: loanerVehicleId },
+          select: { repair_order_id: true, cost_bearer: true },
+        }),
+      ).resolves.toEqual({
+        repair_order_id: order.id,
+        cost_bearer: 'INSURANCE',
+      });
+      const blocked = await availability(
+        '2026-11-02T08:00:00.000Z',
+        '2026-11-03T18:00:00.000Z',
+      );
+      expect(blocked).toMatchObject({
+        available: false,
+        openOrderNumber: order.order_number,
+        vehicle: { status: 'MAINTENANCE' },
+      });
+    });
+
+    it('marks a damage repaired, frees the car and leaves it out of new protocols (AUT-3996)', async () => {
+      const { booking, order } = await createDamageOrder();
+      await vehicleRoute('damage-order', {
+        bookingId: booking.id,
+        orderId: order.id,
+        costBearer: 'COMPANY',
+      }).expect(201);
+      const damage = await prisma.loanerVehicleDamage.findFirstOrThrow({
+        where: { loaner_vehicle_id: loanerVehicleId },
+        select: { id: true },
+      });
+      const repair = { damageIds: [damage.id], release: true };
+
+      await vehicleRoute('damage-repairs', repair, mechanicToken).expect(403);
+      await vehicleRoute('damage-repairs', { damageIds: [] }).expect(400);
+      await vehicleRoute('damage-repairs', repair).expect(201);
+
+      const list = await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-vehicles/${loanerVehicleId}/damages`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(list.body.data).toEqual([]);
+      await expect(
+        prisma.loanerVehicle.findFirstOrThrow({
+          where: { id: loanerVehicleId },
+          select: { status: true },
+        }),
+      ).resolves.toEqual({ status: 'AVAILABLE' });
+      // The protocol of the loan that found the damage still shows it.
+      await expect(protocolDamages(booking.id)).resolves.toEqual({
+        atHandover: [],
+        newAtReturn: ['Kratzer Stoßstange hinten rechts'],
+      });
+    });
+
+    it('rejects booking and hand-over while an open order occupies the car, names it, and keeps other periods free (AUT-3996)', async () => {
+      const reserved = await createReservedBooking();
+      const fleet = await prisma.loanerVehicle.findFirstOrThrow({
+        where: { id: loanerVehicleId },
+        select: { vehicle_id: true },
+      });
+      const order = await prisma.workshopOrder.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: siteId,
+          vehicle_id: fleet.vehicle_id,
+          order_number: 'WA-LOANER-1',
+          status: 'SCHEDULED',
+          scheduled_start_at: new Date('2026-10-11T08:00:00.000Z'),
+          scheduled_end_at: new Date('2026-10-11T12:00:00.000Z'),
+        },
+      });
+
+      await expect(
+        availability('2026-10-11T07:00:00.000Z', '2026-10-11T09:00:00.000Z'),
+      ).resolves.toMatchObject({
+        available: false,
+        openOrderNumber: order.order_number,
+      });
+      await expect(
+        availability('2026-11-02T08:00:00.000Z', '2026-11-02T18:00:00.000Z'),
+      ).resolves.toMatchObject({ available: true });
+
+      const rejected = await request(app.getHttpServer())
+        .post('/api/workshop/loaner-bookings')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(
+          bookingPayload({
+            plannedFrom: '2026-10-11T06:00:00.000Z',
+            plannedTo: '2026-10-11T10:00:00.000Z',
+          }),
+        )
+        .expect(409);
+      expect(rejected.body.code).toBe('LOANER_VEHICLE_OPEN_ORDER');
+      expect(rejected.body.orderNumber).toBe(order.order_number);
+
+      moveClockToStart(reserved);
+      const handOver = await post(`${reserved.id}/hand-over`, {
+        odometerOut: 100,
+        fuelOut: 80,
+        driverLicenceChecked: true,
+      }).expect(409);
+      expect(handOver.body.code).toBe('LOANER_VEHICLE_OPEN_ORDER');
     });
 
     it('records damage found at hand-over with phase HANDOVER', async () => {

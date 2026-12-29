@@ -16,6 +16,7 @@ import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 describe('LoanerVehiclesService.createFleetVehicle duplicate (AUT-2518)', () => {
   function buildService(create: jest.Mock, existing: unknown) {
     const prisma = {
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: {
         findFirst: jest.fn().mockResolvedValue({ id: 'veh-1', customer: null }),
       },
@@ -262,6 +263,7 @@ describe('LoanerVehiclesService', () => {
 
     it('names the conflicting period when createBooking hits the constraint', async () => {
       const prisma = {
+        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
         loanerVehicle: {
           findFirst: jest.fn().mockResolvedValue({
             id: 'lv-1',
@@ -301,6 +303,7 @@ describe('LoanerVehiclesService', () => {
         })
         .mockResolvedValue(other);
       const prisma = {
+        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
         loanerBooking: { findFirst: lookup },
         $transaction: jest.fn().mockRejectedValue(overlapError),
       };
@@ -328,7 +331,7 @@ describe('LoanerVehiclesService', () => {
           }),
         },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'c1' }) },
-        workshopOrder: {
+        workshopOrder: { findMany: jest.fn().mockResolvedValue([]),
           findFirst: jest.fn().mockResolvedValue({
             id: 'o1',
             customer_id: 'c1',
@@ -379,6 +382,7 @@ describe('LoanerVehiclesService', () => {
 
   it('names the minimum odometer when the return reading is below the handover reading', async () => {
     const prisma = {
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'b1',
@@ -408,6 +412,7 @@ describe('LoanerVehiclesService', () => {
     setLoanerNowForTests(fixedNow);
 
     const prisma = {
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -521,6 +526,7 @@ describe('LoanerVehiclesService', () => {
       workshop_order: { id: 'order-uuid', order_number: 'WO-2026-0006' },
     };
     const prisma = {
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([row]) },
     };
     const svc = new LoanerVehiclesService(
@@ -556,6 +562,7 @@ describe('LoanerVehiclesService', () => {
     });
     const rows = [mk('b3', 3), mk('b2', 2), mk('b1', 1)];
     const prisma = {
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue(rows) },
     };
     const svc = new LoanerVehiclesService(
@@ -594,6 +601,7 @@ describe('LoanerVehiclesService', () => {
       planned_from: new Date(Date.UTC(2026, 5, 1, 0, i)),
     }));
     const prisma = {
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue(rows) },
     };
     const svc = new LoanerVehiclesService(
@@ -621,6 +629,7 @@ describe('LoanerVehiclesService', () => {
     const fixedNow = new Date('2026-10-05T12:00:00.000Z');
     setLoanerNowForTests(fixedNow);
     const prisma = {
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const notPickedUpService = new LoanerVehiclesService(
@@ -652,6 +661,7 @@ describe('LoanerVehiclesService', () => {
     const asOf = new Date('2026-10-05T12:00:00.000Z');
     const created = new Date('2026-09-30T08:00:00.000Z');
     const prisma = {
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -725,6 +735,7 @@ describe('LoanerVehiclesService', () => {
     setLoanerNowForTests(asOf);
 
     const prisma = {
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       loanerVehicle: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -790,6 +801,7 @@ describe('LoanerVehiclesService', () => {
       const create = jest.fn().mockResolvedValue({ id: 'new-booking' });
       const findFirst = jest.fn().mockResolvedValue(overdueRow);
       const prisma = {
+        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
         loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetVehicle) },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }) },
         loanerBooking: { findFirst, create },
@@ -850,6 +862,7 @@ describe('LoanerVehiclesService', () => {
     it('createReservedBookingInTransaction rejects an overdue vehicle', async () => {
       const { svc } = buildService(null);
       const tx = {
+        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
         vehicle: {
           findFirst: jest.fn().mockResolvedValue(null),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -926,7 +939,7 @@ describe('LoanerVehiclesService', () => {
       const prisma = {
         loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetVehicle) },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }) },
-        workshopOrder: { findFirst: orderFind },
+        workshopOrder: { findMany: jest.fn().mockResolvedValue([]), findFirst: orderFind },
         loanerBooking: {
           findFirst: jest
             .fn()
@@ -1097,7 +1110,7 @@ describe('LoanerVehiclesService', () => {
         },
         loanerVehicle: { findFirst: jest.fn().mockResolvedValue(fleetVehicle) },
         customer: { findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }) },
-        workshopOrder: {
+        workshopOrder: { findMany: jest.fn().mockResolvedValue([]),
           findFirst: jest.fn().mockResolvedValue({
             id: 'wo-1',
             customer_id: 'other',
@@ -1169,6 +1182,7 @@ describe('LoanerVehiclesService', () => {
       async ({ userId, employee, explicitId, expected }) => {
         const updateMany = jest.fn().mockResolvedValue({ count: 1 });
         const tx = {
+          workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
           vehicle: {
             findFirst: jest.fn().mockResolvedValue(null),
             updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -1180,6 +1194,7 @@ describe('LoanerVehiclesService', () => {
           loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
         };
         const prisma = {
+          workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
           user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
           employee: { findFirst: jest.fn().mockResolvedValue(employee) },
           loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
@@ -1232,6 +1247,7 @@ describe('LoanerVehiclesService', () => {
       };
       const createMany = jest.fn().mockResolvedValue({ count: 1 });
       const tx = {
+        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
         vehicle: {
           findFirst: jest.fn().mockResolvedValue(null),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -1244,6 +1260,7 @@ describe('LoanerVehiclesService', () => {
         loanerVehicleDamage: { createMany },
       };
       const prisma = {
+        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
         user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
         employee: { findFirst: jest.fn().mockResolvedValue(null) },
         loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
@@ -1311,6 +1328,7 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
     };
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const tx = {
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: {
         findFirst: jest.fn().mockResolvedValue(null),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -1323,6 +1341,7 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
       loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     const prisma = {
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       user: { findFirst: jest.fn().mockResolvedValue({ id: 'u1' }) },
       employee: { findFirst: jest.fn().mockResolvedValue(null) },
       loanerBooking: { findFirst: jest.fn().mockResolvedValue(reserved) },
@@ -1428,6 +1447,7 @@ describe('LoanerVehiclesService.markNoShow before the planned pickup (AUT-2350)'
     const updateMany = jest.fn().mockResolvedValue({ count: 0 });
     const tx = { loanerBooking: { updateMany } };
     const prisma = {
+      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: {
         findFirst: jest.fn().mockResolvedValue({ id: 'b1', status }),
       },

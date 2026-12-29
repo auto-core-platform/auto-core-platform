@@ -62,6 +62,7 @@ export type LoanerVehicleResponse = {
   insuranceNote?: string | null;
   active: boolean;
   prepareAfterReturn: boolean;
+  openOrderNumber?: string;
   createdAt: Date;
   updatedAt: Date;
   vehicle?: {

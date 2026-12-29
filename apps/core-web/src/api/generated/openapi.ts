@@ -7744,6 +7744,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-vehicles/{id}/damage-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LoanerVehiclesController_damageOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-vehicles/{id}/damage-repairs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LoanerVehiclesController_damageRepairs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/loaner-vehicles": {
         parameters: {
             query?: never;
@@ -29486,6 +29518,26 @@ export interface components {
             createdAt: string;
             applied_measurement?: components["schemas"]["AppliedMeasurementSummaryDto"] | null;
         };
+        LoanerDamageOrderDto: {
+            /**
+             * Format: uuid
+             * @description The returned booking whose new damages the order repairs.
+             */
+            bookingId: string;
+            /** Format: uuid */
+            orderId: string;
+            /** @enum {string} */
+            costBearer: "CUSTOMER" | "INSURANCE" | "COMPANY";
+        };
+        LoanerDamageWriteResponseDto: {
+            /** @description Number of damages updated. */
+            updated: number;
+        };
+        LoanerDamageRepairDto: {
+            damageIds: string[];
+            /** @description Also set a vehicle that is in the workshop free again. */
+            release?: boolean;
+        };
         LoanerVehicleResponseDto: {
             id: string;
             siteId: string;
@@ -29498,6 +29550,8 @@ export interface components {
             insuranceNote?: string | null;
             active: boolean;
             prepareAfterReturn: boolean;
+            /** @description Open workshop order that keeps the car right now (fleet list). */
+            openOrderNumber?: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -29506,6 +29560,8 @@ export interface components {
         LoanerAvailabilityItemDto: {
             vehicle: components["schemas"]["LoanerVehicleResponseDto"];
             available: boolean;
+            /** @description Open workshop order that keeps the car in the period. */
+            openOrderNumber?: string;
         };
         LoanerAvailabilityResponseDto: {
             data: components["schemas"]["LoanerAvailabilityItemDto"][];
@@ -29525,6 +29581,7 @@ export interface components {
             /** @enum {string} */
             zone: "FRONT" | "FRONT_LEFT" | "FRONT_RIGHT" | "LEFT" | "RIGHT" | "REAR" | "REAR_LEFT" | "REAR_RIGHT" | "ROOF" | "GLASS" | "WHEELS" | "INTERIOR";
             note: string;
+            repairOrderId?: string | null;
             /** @description The photo is served by the photo endpoint. */
             hasPhoto: boolean;
             /** Format: date-time */
@@ -55499,6 +55556,56 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedResponseDto"] & {
                         data?: components["schemas"]["MeasurementImportListItemDto"][];
                     };
+                };
+            };
+        };
+    };
+    LoanerVehiclesController_damageOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanerDamageOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerDamageWriteResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerVehiclesController_damageRepairs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanerDamageRepairDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerDamageWriteResponseDto"];
                 };
             };
         };

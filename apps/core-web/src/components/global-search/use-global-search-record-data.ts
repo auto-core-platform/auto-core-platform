@@ -31,6 +31,7 @@ import { useWarrantyClaims } from '@/api/warranty-claims'
 import { useAuthSession } from '@/api/auth-session'
 import { useBookingRequestHistory, useBookingRequests } from '@/api/online-booking'
 import { useOpenLoanerFees } from '@/api/loaner-fees'
+import { useOrderDamageRepair } from '@/pages/workshop/components/use-order-damage-repair'
 import { useLoanerBooking, useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
 import { useVehicleStockActionRecord } from '@/features/actions/vehicle-stock-prep-orders'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
@@ -155,7 +156,9 @@ function useOrderPaletteData(workshopOrderId: string, access: Access | null | un
   const draft = useLatestDraftLineState(estimateQuery.data)
   const notices = useVehicleNotices(canOpenBackOfficeDetail(access) ? (orderQuery.data?.vehicle?.id ?? '') : '', 'OPEN')
   const signature = useOrderSignaturePaletteData(estimateQuery.data, access)
+  const orderDamageRepair = useOrderDamageRepair(orderQuery.data)
   return {
+    orderDamageRepair,
     order: orderQuery.data,
     noticeTargets: selectNoticeTargets(notices.data?.data ?? []),
     workOrderEstimate: estimateQuery.data,
