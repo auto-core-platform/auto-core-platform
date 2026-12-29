@@ -25213,6 +25213,174 @@
         ]
       }
     },
+    "/api/workshop/loaner-bookings/{id}/protocol": {
+      "get": {
+        "operationId": "LoanerProtocolController_getProtocol",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerProtocolResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-bookings/{id}/signatures": {
+      "post": {
+        "operationId": "LoanerProtocolController_sign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignLoanerProtocolDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerProtocolResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-bookings/{id}/signatures/{phase}/pdf": {
+      "get": {
+        "operationId": "LoanerProtocolController_pdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phase",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-terms": {
+      "get": {
+        "operationId": "LoanerTermsController_getCurrent",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerTermsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "LoanerTermsController_approve",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanerTermsInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerTermsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/vehicle-purchases": {
       "post": {
         "operationId": "VehiclePurchaseController_create",
@@ -92611,6 +92779,25 @@
             "type": "string",
             "nullable": true
           },
+          "damageClaimDueOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Deadline for a damage claim after the return."
+          },
+          "damageClaimRule": {
+            "type": "string",
+            "enum": [
+              "AT_NOTIFY_30_DAYS",
+              "AT_COURT_1_YEAR",
+              "DE_6_MONTHS"
+            ],
+            "nullable": true
+          },
+          "additionalDrivers": {
+            "type": "string",
+            "nullable": true
+          },
           "driverLicenceChecked": {
             "type": "boolean"
           },
@@ -92692,6 +92879,8 @@
           "fuelIn",
           "damageNotesOut",
           "damageNotesIn",
+          "damageClaimDueOn",
+          "damageClaimRule",
           "createdAt",
           "updatedAt"
         ]
@@ -92961,6 +93150,11 @@
           },
           "damageNotesOut": {
             "type": "string"
+          },
+          "additionalDrivers": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Further drivers (\"name, address\") printed in the terms."
           }
         },
         "required": [
@@ -93249,6 +93443,319 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "LoanerProtocolTermsDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "returnPlace": {
+            "type": "string",
+            "nullable": true
+          },
+          "deductibleCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "dailyRateCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "freeKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "pricePerKmCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "insuranceNote": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "version",
+          "language",
+          "text",
+          "returnPlace",
+          "deductibleCents",
+          "dailyRateCents",
+          "freeKm",
+          "pricePerKmCents",
+          "insuranceNote"
+        ]
+      },
+      "LoanerProtocolSignatureDto": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": [
+              "HANDOVER",
+              "RETURN"
+            ]
+          },
+          "signedByName": {
+            "type": "string"
+          },
+          "signedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phase",
+          "signedByName",
+          "signedAt"
+        ]
+      },
+      "LoanerProtocolResponseDto": {
+        "type": "object",
+        "properties": {
+          "terms": {
+            "nullable": true,
+            "description": "Terms frozen at hand-over; before it the current approved version.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerProtocolTermsDto"
+              }
+            ]
+          },
+          "signatures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerProtocolSignatureDto"
+            }
+          },
+          "damageClaimDueOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "damageClaimRule": {
+            "type": "string",
+            "enum": [
+              "AT_NOTIFY_30_DAYS",
+              "AT_COURT_1_YEAR",
+              "DE_6_MONTHS"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "terms",
+          "signatures",
+          "damageClaimDueOn",
+          "damageClaimRule"
+        ]
+      },
+      "SignLoanerProtocolDto": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": [
+              "HANDOVER",
+              "RETURN"
+            ]
+          },
+          "signedByName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "signature": {
+            "type": "string",
+            "description": "PNG data URL from the signature pad."
+          },
+          "deductibleAcknowledged": {
+            "type": "boolean",
+            "description": "Required at hand-over when the terms carry a deductible."
+          }
+        },
+        "required": [
+          "phase",
+          "signedByName",
+          "signature"
+        ]
+      },
+      "LoanerTermsVersionDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "returnPlace": {
+            "type": "string",
+            "nullable": true
+          },
+          "deductibleCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "fineProcessingCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "fuelSurchargeCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "freeKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "pricePerKmCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "accidentPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "countriesAbroad": {
+            "type": "string",
+            "nullable": true
+          },
+          "vignette": {
+            "type": "boolean"
+          },
+          "casco": {
+            "type": "boolean"
+          },
+          "approvedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "language",
+          "body",
+          "returnPlace",
+          "deductibleCents",
+          "fineProcessingCents",
+          "fuelSurchargeCents",
+          "freeKm",
+          "pricePerKmCents",
+          "accidentPhone",
+          "countriesAbroad",
+          "vignette",
+          "casco",
+          "approvedAt"
+        ]
+      },
+      "LoanerTermsResponseDto": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerTermsVersionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "current"
+        ]
+      },
+      "LoanerTermsInputDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "returnPlace": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "deductibleCents": {
+            "type": "number",
+            "nullable": true,
+            "maximum": 10000000
+          },
+          "fineProcessingCents": {
+            "type": "number",
+            "nullable": true,
+            "maximum": 10000000
+          },
+          "fuelSurchargeCents": {
+            "type": "number",
+            "nullable": true,
+            "maximum": 10000000
+          },
+          "freeKm": {
+            "type": "number",
+            "nullable": true,
+            "maximum": 1000000
+          },
+          "pricePerKmCents": {
+            "type": "number",
+            "nullable": true,
+            "maximum": 10000
+          },
+          "accidentPhone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 50
+          },
+          "countriesAbroad": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "vignette": {
+            "type": "boolean"
+          },
+          "casco": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "language",
+          "body",
+          "vignette",
+          "casco"
         ]
       },
       "CreateVehiclePurchaseDto": {

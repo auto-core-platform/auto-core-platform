@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
-import { AuthService } from '../src/auth/auth.service.js';
 import {
   LOANER_FEE_NOT_CUSTOMER_BORNE,
   LOANER_FEE_NOT_OPEN,
@@ -9,103 +7,38 @@ import {
   LOANER_ORDER_NOT_OPEN,
 } from '../src/loaner-vehicles/loaner.constants.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import {
-  bootstrapE2eApp,
-  deleteDocumentBrandRows,
-} from './helpers/e2e-suite.js';
+import { useLoanerSuite } from './helpers/loaner-suite.js';
 import { createRoleBearer } from './helpers/role-session.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
-import { teardownTestApp } from './test-lifecycle.js';
 import {
   cleanupTestTenantGraph,
-  createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
-  resolveTestMainSiteId,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const DAILY_RATE_CENTS = 3900;
 
 /** AUT-3985: loaner cost that is not on a workshop order is listed until invoiced or waived. */
 describe('Open loaner cost (e2e)', () => {
+  const suite = useLoanerSuite({
+    label: 'loaner-fees',
+    plate: 'W-FEE1',
+    dailyRateCents: DAILY_RATE_CENTS,
+  });
+  const { api, createCustomer, handOver } = suite;
   let app: INestApplication;
   let basePrisma: PrismaService;
-  let authService: AuthService;
   let tenant: TestTenantResult;
   let prisma: PrismaService;
-  let authToken: string;
   let siteId: string;
   let customerId: string;
   let loanerVehicleId: string;
 
-  beforeAll(async () => {
-    // Issuing an invoice archives it: the suite runs with the archive fake.
-    ({ app, basePrisma } = await bootstrapE2eApp());
-    authService = app.get(AuthService);
+  beforeEach(() => {
+    ({ app, basePrisma, tenant, prisma, siteId, customerId, loanerVehicleId } =
+      suite.context);
   });
-
-  beforeEach(async () => {
-    tenant = await createTestTenant(basePrisma, 'loaner-fees');
-    prisma = createTenantAwarePrisma(basePrisma, tenant.tenantId);
-    authToken = createTestAuthToken(authService, tenant);
-    siteId = await resolveTestMainSiteId(basePrisma, tenant.tenantId);
-    customerId = (await createCustomer('demo')).id;
-    const vehicle = await prisma.vehicle.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        make: 'Skoda',
-        model: 'Fabia',
-        year: 2022,
-        plate: 'W-FEE1',
-      },
-    });
-    const fleet = await api('post', '/api/workshop/loaner-vehicles')
-      .send({
-        vehicleId: vehicle.id,
-        displayName: 'Pool Fabia',
-        dailyRateCents: DAILY_RATE_CENTS,
-      })
-      .expect(201);
-    loanerVehicleId = fleet.body.id;
-  });
-
-  afterEach(async () => {
-    await deleteDocumentBrandRows(basePrisma, prisma, tenant.tenantId);
-    await cleanupTestTenantGraph(basePrisma, tenant.tenantId).catch(
-      () => undefined,
-    );
-  });
-
-  afterAll(async () => {
-    await teardownTestApp(app, basePrisma);
-  });
-
-  function api(
-    method: 'get' | 'post' | 'put' | 'patch' | 'delete',
-    path: string,
-    token = authToken,
-  ) {
-    return request(app.getHttpServer())
-      [method](path)
-      .set('Authorization', `Bearer ${token}`);
-  }
-
-  function createCustomer(name: string) {
-    return prisma.customer.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        first_name: name,
-        last_name: 'customer',
-        type: 'PRIVATE',
-        address_street: 'Teststraße 1',
-        address_zip: '1010',
-        address_city: 'Wien',
-        address_country: 'AT',
-      },
-    });
-  }
 
   async function createOrder(
     status: 'IN_PROGRESS' | 'COMPLETED' | 'INVOICED' = 'IN_PROGRESS',
@@ -132,27 +65,6 @@ describe('Open loaner cost (e2e)', () => {
     });
   }
 
-  /** Booked and handed over around "now", so the return bills one day. */
-  async function handOver(overrides: Record<string, unknown> = {}) {
-    const now = Date.now();
-    const booking = await api('post', '/api/workshop/loaner-bookings')
-      .send({
-        loanerVehicleId,
-        customerId,
-        plannedFrom: new Date(now - 60_000).toISOString(),
-        plannedTo: new Date(now + DAY_MS / 2).toISOString(),
-        ...overrides,
-      })
-      .expect(201);
-    await api(
-      'post',
-      `/api/workshop/loaner-bookings/${booking.body.id}/hand-over`,
-    )
-      .send({ odometerOut: 1000, fuelOut: 80, driverLicenceChecked: true })
-      .expect(201);
-    return booking.body.id as string;
-  }
-
   function returnLoan(id: string, extra: Record<string, unknown> = {}) {
     return api('post', `/api/workshop/loaner-bookings/${id}/return`).send({
       odometerIn: 1100,
@@ -161,7 +73,7 @@ describe('Open loaner cost (e2e)', () => {
     });
   }
 
-  async function openFees(token = authToken) {
+  async function openFees(token?: string) {
     const response = await api(
       'get',
       '/api/workshop/loaner-fees',
@@ -174,9 +86,9 @@ describe('Open loaner cost (e2e)', () => {
     }>;
   }
 
-  const invoiceFee = (id: string, token = authToken) =>
+  const invoiceFee = (id: string, token?: string) =>
     api('post', `/api/workshop/loaner-fees/${id}/invoice`, token);
-  const waiveFee = (id: string, reason: string, token = authToken) =>
+  const waiveFee = (id: string, reason: string, token?: string) =>
     api('post', `/api/workshop/loaner-fees/${id}/waive`, token).send({
       reason,
     });
@@ -401,7 +313,7 @@ describe('Open loaner cost (e2e)', () => {
     const id = await handOver();
     await returnLoan(id).expect(201);
     const other = await createTestTenant(basePrisma, 'loaner-fees-other');
-    const otherToken = createTestAuthToken(authService, other);
+    const otherToken = createTestAuthToken(suite.context.authService, other);
     await expect(openFees(otherToken)).resolves.toEqual([]);
     await invoiceFee(id, otherToken).expect(409);
     await waiveFee(id, 'x', otherToken).expect(409);

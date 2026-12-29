@@ -1,3 +1,4 @@
+import type { LoanerProtocol } from '@/api/loaner-protocol'
 import { createWorkOrderLoanerBookAction, toWorkOrderLoanerRecord } from '@/features/actions/work-order-loaner-actions'
 import { requestLoanerReturn } from '@/features/actions/loaner-return-request'
 import { can, type Access } from '@/access/access'
@@ -10,6 +11,7 @@ import {
   createLoanerBookingActions,
   loanerBookingActionId,
   createLoanerBookingPrintAction,
+  createLoanerProtocolPdfActions,
   createLoanerFleetActions,
   LOANER_VEHICLE_SEARCH_PARAM,
   toLoanerBookingActionBooking,
@@ -132,6 +134,7 @@ type PaletteRecords = {
   bookingRequests?: BookingRequestItem[]
   decidedBookingRequests?: BookingRequestHistoryItem[]
   loanerBooking?: LoanerBooking
+  loanerProtocol?: LoanerProtocol
   customer?: Customer & { vehicles?: Vehicle[] }
   customerNotes?: CustomerNote[]
   customerErasure?: CustomerErasureStatus
@@ -480,13 +483,18 @@ function bookingRequestItems(input: PaletteSectionInput): PaletteContextAction[]
 function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] {
   const booking = input.records.loanerBooking
   if (!booking) return []
-  return mapRegistryActionsToPalette(
-    [createLoanerBookingPrintAction(input.translations.workshop)],
-    input.access,
-    booking,
-    {},
-    () => booking.loanerVehicle?.displayName ?? getLoanerBookingCustomerLabel(booking),
-  )
+  const label = () => booking.loanerVehicle?.displayName ?? getLoanerBookingCustomerLabel(booking)
+  const signedPhases = input.records.loanerProtocol?.signatures.map((signature) => signature.phase) ?? []
+  return [
+    ...mapRegistryActionsToPalette([createLoanerBookingPrintAction(input.translations.workshop)], input.access, booking, {}, label),
+    ...mapRegistryActionsToPalette(
+      createLoanerProtocolPdfActions(input.translations.workshop),
+      input.access,
+      { id: booking.id, signedPhases },
+      {},
+      label,
+    ),
+  ]
 }
 
 /** The "who had the car" page: print the answer on screen and export the chosen vehicle's loans. */

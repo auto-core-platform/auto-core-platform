@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatCurrency, formatOdometerKm, formatPercent } from '@/lib/format'
 import type { LoanerBooking } from '@/api/loaner-vehicles'
+import type { LoanerProtocol } from '@/api/loaner-protocol'
+import { LoanerTermsText } from './loaner-terms-summary'
 
 type Booking = LoanerBooking
 
@@ -83,14 +85,13 @@ export function LoanerPrintCustomer({ booking, name }: { booking: Booking; name:
   )
 }
 
-/** Rate and conditions: tenant-specific insurance note plus the standard fuel rule. */
-export function LoanerPrintTerms({ booking }: { booking: Booking }) {
+/** Rate and conditions without approved terms: insurance note plus the standard fuel rule. */
+function LoanerPrintStandardTerms({ booking }: { booking: Booking }) {
   const { t } = useTranslation('workshop')
   const loaner = booking.loanerVehicle
   const rate = loaner?.dailyRateCents
   return (
-    <section className='space-y-2' data-testid='loaner-print-terms'>
-      <h2 className='text-lg font-medium'>{t('loanerPrint.termsSection')}</h2>
+    <>
       <dl className='space-y-1 text-sm'>
         <PrintRow label={t('loanerPrint.dailyRate')}>
           {rate == null ? t('loanerPrint.emDash') : formatCurrency(rate / 100)}
@@ -98,9 +99,22 @@ export function LoanerPrintTerms({ booking }: { booking: Booking }) {
       </dl>
       <ul className='list-disc space-y-1 pl-5 text-sm'>
         <li>{t('loanerPrint.termsFuel')}</li>
-        <li>{t('loanerPrint.termsDamage')}</li>
         {loaner?.insuranceNote ? <li>{loaner.insuranceNote}</li> : null}
       </ul>
+    </>
+  )
+}
+
+export function LoanerPrintTerms({ booking, protocol }: { booking: Booking; protocol: LoanerProtocol | undefined }) {
+  const { t } = useTranslation('workshop')
+  const terms = protocol?.terms
+  return (
+    <section className='space-y-2' data-testid='loaner-print-terms'>
+      <h2 className='text-lg font-medium'>{t('loanerPrint.termsSection')}</h2>
+      {terms ? <LoanerTermsText terms={terms} /> : <LoanerPrintStandardTerms booking={booking} />}
+      {protocol && !terms ? (
+        <p className='text-sm text-muted-foreground print:hidden'>{t('loanerProtocol.noTerms')}</p>
+      ) : null}
     </section>
   )
 }

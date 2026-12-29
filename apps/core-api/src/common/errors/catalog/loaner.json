@@ -42,6 +42,11 @@
     "de": "Tagessatz zu hoch (max. 1.000,00 €).",
     "public": true
   },
+  "LOANER_DEDUCTIBLE_ACK_REQUIRED": {
+    "en": "Please confirm the note on the deductible first.",
+    "de": "Bitte zuerst den Hinweis zum Selbstbehalt bestätigen.",
+    "public": true
+  },
   "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
     "en": "The reservation only starts on {{plannedFrom}}. Please confirm that the start is moved to now.",
     "de": "Die Reservierung beginnt erst am {{plannedFrom}}. Bitte bestätigen, dass der Beginn auf jetzt gesetzt wird.",
@@ -164,6 +169,16 @@
     "public": true,
     "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
   },
+  "LOANER_PROTOCOL_ALREADY_SIGNED": {
+    "en": "This protocol is already signed.",
+    "de": "Dieses Protokoll ist bereits unterschrieben.",
+    "public": true
+  },
+  "LOANER_PROTOCOL_NOT_SIGNABLE": {
+    "en": "Signing is only possible after the handover or return.",
+    "de": "Unterschreiben geht erst nach Übergabe oder Rückgabe.",
+    "public": true
+  },
   "LOANER_RETURN_BEFORE_HANDOVER": {
     "en": "Hand the vehicle over before returning it.",
     "de": "Der Wagen muss erst übergeben werden, bevor er zurückgegeben wird.",
@@ -179,6 +194,11 @@
   "LOANER_RETURN_TIME_BEFORE_HANDOVER": {
     "en": "The return must not be before the handover.",
     "de": "Die Rückgabe darf nicht vor der Übergabe liegen.",
+    "public": true
+  },
+  "LOANER_SIGNATURE_INVALID": {
+    "en": "The signature could not be read. Please sign again.",
+    "de": "Die Unterschrift konnte nicht gelesen werden. Bitte neu unterschreiben.",
     "public": true
   },
   "LOANER_TIME_IN_FUTURE": {

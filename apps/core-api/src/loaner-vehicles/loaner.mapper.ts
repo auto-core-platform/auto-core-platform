@@ -1,4 +1,5 @@
 import type {
+  LoanerClaimRule,
   Customer,
   LegalEntity,
   LoanerBooking,
@@ -90,6 +91,9 @@ export type LoanerBookingResponse = {
   fuelIn: number | null;
   damageNotesOut: string | null;
   damageNotesIn: string | null;
+  damageClaimDueOn: string | null;
+  damageClaimRule: LoanerClaimRule | null;
+  additionalDrivers?: string | null;
   driverLicenceChecked?: boolean;
   licenceCheckedById?: string | null;
   notes?: string | null;
@@ -193,6 +197,7 @@ function mapLoanerLegalEntity(
 type BookingCustomerData = Pick<
   LoanerBookingResponse,
   | 'customerId'
+  | 'additionalDrivers'
   | 'driverLicenceChecked'
   | 'licenceCheckedById'
   | 'licenceCheckedByName'
@@ -206,6 +211,7 @@ function mapBookingCustomerData(
 ): BookingCustomerData {
   return {
     customerId: row.customer_id,
+    additionalDrivers: row.additional_drivers,
     driverLicenceChecked: row.driver_licence_checked,
     licenceCheckedById: row.licence_checked_by_id,
     licenceCheckedByName: row.licence_checked_by?.name ?? null,
@@ -278,6 +284,9 @@ export function mapLoanerBooking(
     fuelIn: row.fuel_in,
     damageNotesOut: row.damage_notes_out,
     damageNotesIn: row.damage_notes_in,
+    damageClaimDueOn:
+      row.damage_claim_due_on?.toISOString().slice(0, 10) ?? null,
+    damageClaimRule: row.damage_claim_rule,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     ...(canReadCustomer ? mapBookingCustomerData(row) : {}),

@@ -444,6 +444,13 @@ function fetchLoanerBookings({ prisma, tenantId, customerId }: Scope) {
       driver_licence_checked: true,
       notes: true,
       createdAt: true,
+      additional_drivers: true,
+      terms_snapshot: true,
+      damage_claim_due_on: true,
+      protocol_signatures: {
+        where: { tenant_id: tenantId },
+        select: { phase: true, signed_by_name: true, signed_at: true },
+      },
       damages: {
         where: { tenant_id: tenantId },
         select: { phase: true, zone: true, note: true, createdAt: true },

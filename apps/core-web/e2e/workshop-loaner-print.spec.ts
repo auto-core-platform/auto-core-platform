@@ -69,6 +69,9 @@ async function setup(page: Page, booking: unknown, damages: unknown = noDamages)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-print-1/damages'), (route) =>
     route.fulfill({ status: damages ? 200 : 500, contentType: 'application/json', body: JSON.stringify(damages ?? {}) }),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-print-1/protocol'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ terms: null, signatures: [], damageClaimDueOn: null, damageClaimRule: null }) }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1/damages/dmg-1/photo'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ photoDataUrl: PHOTO }) }),
   )

@@ -713,6 +713,8 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.workshopTask.deleteMany({});
   await tenantPrisma.warrantyClaim.deleteMany({});
   await tenantPrisma.warrantyApprovalRequest.deleteMany({});
+  await tenantPrisma.loanerProtocolSignature.deleteMany({});
+  await tenantPrisma.loanerTermsVersion.deleteMany({});
   await tenantPrisma.loanerBooking.deleteMany({});
   await tenantPrisma.loanerVehicle.deleteMany({});
   await tenantPrisma.workshopEstimateApproval.deleteMany({});
