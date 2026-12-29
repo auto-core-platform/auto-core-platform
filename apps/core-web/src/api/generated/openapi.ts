@@ -6284,6 +6284,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/vehicle-open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open and completed, not invoiced orders of a vehicle at the sites of the caller */
+        get: operations["WorkshopController_vehicleOpenOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}": {
         parameters: {
             query?: never;
@@ -6815,6 +6832,40 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["WorkshopController_updateTask"];
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/price-change/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Old and new line prices for another cost bearer or payer */
+        post: operations["WorkshopController_previewPayerChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/price-change/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore payer, prices and discounts of one payer change */
+        post: operations["WorkshopController_undoPayerChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/workshop/orders/{orderId}/tasks/{taskId}/labor-entries": {
@@ -26373,7 +26424,7 @@ export interface components {
              */
             availableHours: number;
             /**
-             * @description Site-wide free hours: available minus booked, never below 0.
+             * @description Site-wide free hours: available minus booked, never below 0. Today only the time from now (site timezone) is free.
              * @example 22
              */
             freeHours: number;
@@ -26408,7 +26459,7 @@ export interface components {
             /** @example 48.5 */
             bookedHours: number;
             /**
-             * @description Free hours from today on (past days no longer count), never below 0.
+             * @description Free hours from now on: past days and the passed part of today do not count. Never below 0.
              * @example 122.5
              */
             freeHours: number;
@@ -26485,7 +26536,10 @@ export interface components {
              * @example 6.5
              */
             bookedHours: number;
-            /** @example 3 */
+            /**
+             * @description Capacity minus booked, never below 0. Today only the time from now (site timezone) is free.
+             * @example 3
+             */
             freeHours: number;
             /** @description True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time. */
             isOverbooked: boolean;
@@ -26515,7 +26569,10 @@ export interface components {
              * @example 6.5
              */
             bookedHours: number;
-            /** @example 3 */
+            /**
+             * @description Capacity minus booked, never below 0. Today only the time from now (site timezone) is free.
+             * @example 3
+             */
             freeHours: number;
             /** @description True when labor hours exceed the capacity, on bay cells also when they exceed the appointment time. */
             isOverbooked: boolean;
@@ -27787,6 +27844,18 @@ export interface components {
             /** @enum {string|null} */
             source?: "ORDER" | "VEHICLE" | null;
         };
+        VehicleOpenOrderDto: {
+            id: string;
+            orderNumber: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
+            siteName: string;
+            /** @description True for an order of the active site. */
+            activeSite: boolean;
+        };
+        VehicleOpenOrdersResponseDto: {
+            orders: components["schemas"]["VehicleOpenOrderDto"][];
+        };
         WorkshopOrderIntakeChangeDto: {
             /** @enum {string} */
             field: "callbackPhone" | "approvalLimitCents" | "odometer" | "fuelLevel" | "customer" | "vehicle";
@@ -28297,6 +28366,19 @@ export interface components {
             transferGroupId: string;
             movedLines: components["schemas"]["PickWorkshopPartMovedLineResponseDto"][];
         };
+        WorkshopPriceDecisionDto: {
+            /** @enum {string} */
+            choice: "NEW" | "KEEP";
+            /** @description With NEW: also recalculate the prices entered by hand. */
+            recalculateManual?: boolean;
+            /** @description State returned by the preview. When the task or a new price changed since, nothing is saved: 409 WORKSHOP_PAYER_CHANGE_STALE. */
+            state: string;
+            /**
+             * Format: uuid
+             * @description Id chosen by the client, to undo this change.
+             */
+            changeId: string;
+        };
         SafetyDefectAnswerDto: {
             customerInformed: boolean;
             /** @description Person who was informed; required when customerInformed. */
@@ -28325,6 +28407,8 @@ export interface components {
              * @description AUT-4587: payer of the warranty or goodwill lines of this task; null = the proposal.
              */
             payerCustomerId?: string | null;
+            /** @description AUT-4749: with a changed cost bearer or payer: take over the new prices or keep the old ones. Without it, parts keep their price and labor follows the payer. */
+            priceDecision?: components["schemas"]["WorkshopPriceDecisionDto"];
             /** @description AUT-2023: reason to complete the order although its estimate (KVA) was not approved by the customer. */
             estimateOverrideReason?: string;
             /** @description AUT-3197: answer to "Kunde informiert?", required when this update completes an order with open safety defects. */
@@ -28333,6 +28417,44 @@ export interface components {
             notifyCustomer?: boolean;
             /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS or a change of the mechanic (AUT-4739) is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
             endOpenLabor?: boolean;
+        };
+        PreviewWorkshopPayerChangeDto: {
+            /** @enum {string} */
+            costBearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+            /** Format: uuid */
+            payerCustomerId?: string | null;
+        };
+        WorkshopUnresolvedPriceLineDto: {
+            lineId: string;
+            description: string;
+            unitPrice: string;
+        };
+        WorkshopPayerPriceLineDto: {
+            lineId: string;
+            itemNo: string;
+            description: string;
+            /** @description Entered by hand: stays unless asked. */
+            manual: boolean;
+            oldUnitPrice: string;
+            newUnitPrice: string;
+            oldDiscountPercent: string | null;
+            newDiscountPercent: string | null;
+        };
+        WorkshopPayerChangePreviewDto: {
+            /** @description Labor at a payer rate with no customer price to go back to: it keeps its rate. */
+            unresolved: components["schemas"]["WorkshopUnresolvedPriceLineDto"][];
+            state: string;
+            lines: components["schemas"]["WorkshopPayerPriceLineDto"][];
+            /** @description Net of the task now. */
+            oldTotal: string;
+            /** @description Net of the task with the new prices. */
+            newTotal: string;
+            /** @description Net when hand-entered prices are recalculated. */
+            newTotalWithManual: string;
+        };
+        UndoWorkshopPayerChangeDto: {
+            /** Format: uuid */
+            changeId: string;
         };
         /** @enum {string} */
         LaborPauseReason: "WAITING_PARTS" | "WAITING_CUSTOMER" | "AUTO_SHIFT_CLOSE" | "SWITCHED_TO_HIGHER_PRIORITY" | "OTHER" | "ATTENDANCE_PUNCH";
@@ -53310,6 +53432,28 @@ export interface operations {
             };
         };
     };
+    WorkshopController_vehicleOpenOrders: {
+        parameters: {
+            query: {
+                /** @description Vehicle picked in the intake. */
+                vehicleId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOpenOrdersResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_findOne: {
         parameters: {
             query?: never;
@@ -54162,6 +54306,58 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateWorkshopTaskDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_previewPayerChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewWorkshopPayerChangeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPayerChangePreviewDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_undoPayerChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoWorkshopPayerChangeDto"];
             };
         };
         responses: {

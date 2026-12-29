@@ -3,6 +3,10 @@ import {
   syncStandardFees,
   type StandardFeeScope,
 } from '../standard-fee/standard-fee.sync.js';
+import {
+  needsPayerLaborRates,
+  syncPayerLaborRates,
+} from './workshop-payer-prices.js';
 import type { EstimatePricing } from './workshop-estimate-lines.helpers.js';
 import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import { Logger } from '@nestjs/common';
@@ -75,16 +79,30 @@ export async function syncWorkshopEstimateOverrunAfterWrite(
 ): Promise<void> {
   try {
     const siteId = await siteContext.getSiteId();
-    await syncStandardFeesBestEffort(prisma, {
-      tenantId,
-      siteId,
-      orderId: workshopOrderId,
-    });
+    const scope = { tenantId, siteId, orderId: workshopOrderId };
+    await syncPayerLaborRatesBestEffort(prisma, scope);
+    await syncStandardFeesBestEffort(prisma, scope);
     await detectOverrunForOrder(prisma, tenantId, siteId, workshopOrderId);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     logger.warn(
       `Overrun check skipped for order ${workshopOrderId} after a write: ${reason}`,
+    );
+  }
+}
+
+/** AUT-4749: the same writers get the payer's labor rate on new lines of warranty and goodwill tasks. */
+async function syncPayerLaborRatesBestEffort(
+  prisma: PrismaService,
+  scope: StandardFeeScope,
+): Promise<void> {
+  try {
+    if (!(await needsPayerLaborRates(prisma, scope))) return;
+    await prisma.$transaction((tx) => syncPayerLaborRates(tx, scope));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    logger.warn(
+      `Payer labor rates not updated for order ${scope.orderId}: ${reason}`,
     );
   }
 }

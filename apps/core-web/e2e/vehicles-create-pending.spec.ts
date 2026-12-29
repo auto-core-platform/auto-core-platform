@@ -161,6 +161,7 @@ test.describe('Vehicle create shows the confirmed row (AUT-1742)', () => {
       [`/api/vehicles/${created.id}/notices?status=OPEN`, { data: [] }],
       ['/api/inspection-source-connections', { data: [] }],
       ['/api/workshop/orders/last-odometer', { odometer: null, recordedAt: null, orderNumber: null, source: null }],
+      ['/api/workshop/orders/vehicle-open', { orders: [] }],
       [`/api/tyre-sets/by-vehicle/${created.id}`, []],
       [`/api/tyre-sets/by-customer/${customer.id}`, []],
       [`/api/customers/${customer.id}`, customer],

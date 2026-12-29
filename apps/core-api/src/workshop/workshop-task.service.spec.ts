@@ -707,6 +707,11 @@ describe('WorkshopTaskService', () => {
     mockPrisma.workshopTaskLineItem.createMany.mockResolvedValue({ count: 2 });
     mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.laborOperation.count.mockResolvedValue(1);
+    // AUT-4749: the rates a new labor line is compared with, to tell a typed one.
+    mockPrisma.workshopTask.findFirstOrThrow.mockResolvedValue({
+      cost_bearer: 'CUSTOMER',
+      workshop_order: { customer_id: null, bill_to_customer_id: null },
+    });
     jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
 
     await service.replaceTaskLineItems('wo-1', 't-1', {
