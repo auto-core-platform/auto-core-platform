@@ -107,6 +107,11 @@ export class WorkshopPdfService {
         pdf_generated_at: true,
         pdf_render_input: true,
         updatedAt: true,
+        tasks: {
+          select: { updatedAt: true },
+          orderBy: { updatedAt: 'desc' },
+          take: 1,
+        },
         check_in: {
           select: {
             status: true,
@@ -121,8 +126,10 @@ export class WorkshopPdfService {
       throw new NotFoundException('Workshop order not found');
     }
 
-    const cacheContext = this.buildPdfCacheContext(order.check_in);
-    const cached = readCachedWorkshopPdfMetadata(order, cacheContext);
+    const cached = readCachedWorkshopPdfMetadata(order, {
+      ...this.buildPdfCacheContext(order.check_in),
+      tasksUpdatedAt: order.tasks[0]?.updatedAt,
+    });
     if (cached) {
       return {
         mode: 'cached',

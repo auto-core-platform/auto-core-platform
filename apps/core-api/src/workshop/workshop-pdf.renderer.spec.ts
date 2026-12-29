@@ -307,6 +307,16 @@ describe('WorkshopPdfRenderer', () => {
     expect(runs.filter((run) => run.text.trim() && run.y < 0)).toEqual([]);
   });
 
+  it('prints a task title over 300 characters in full (AUT-4034)', async () => {
+    const order = buildWorkshopPdfFixtureOrder();
+    order.tasks[0].title = `${'Bremsanlage vollständig prüfen. '.repeat(200)}TITELENDE`;
+
+    const { pages } = await render(order);
+
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages.map((page) => page.text).join(' ')).toContain('TITELENDE');
+  });
+
   it('prints a barcode that scans as the contract number', async () => {
     const pdf = await renderer.render(buildWorkshopPdfFixtureOrder(), {
       tenantId: TENANT,
