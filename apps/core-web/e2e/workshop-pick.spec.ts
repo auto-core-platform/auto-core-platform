@@ -14,6 +14,7 @@ import {
   createMockStorageLocation,
   createMockWorkshopOrder,
 } from './utils/mock-factories';
+import { createMockPickListResponse } from './utils/pick-list-rows'
 
 /** Failing /api/workshop/ responses and page or console errors of the flow (other bootstrap calls are unmocked). */
 function collectWorkshopFlowErrors(page: Page): string[] {
@@ -121,7 +122,7 @@ async function mockQueueOrders(page: Page, orders: unknown[]) {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(createMockListResponse(orders as never[])),
+      body: JSON.stringify(createMockPickListResponse(orders)),
     });
   });
 }
@@ -477,7 +478,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     // Server order and facet: urgent first, `priority` narrows.
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) => {
       const onlyUrgent = new URL(route.request().url()).searchParams.get('priority') === 'URGENT'
-      return route.fulfill({ json: createMockListResponse(onlyUrgent ? [urgent] : [urgent, normal]) })
+      return route.fulfill({ json: createMockPickListResponse(onlyUrgent ? [urgent] : [urgent, normal]) })
     })
     await page.goto('/workshop/pick-list')
 
@@ -700,7 +701,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       const pickState = new URL(route.request().url()).searchParams.get('pickState');
       pickListFacets.push(pickState);
       const orders = pickState === 'partial' ? progressOrders.filter((order) => order.id === 'ws-open') : progressOrders;
-      return route.fulfill({ json: createMockListResponse(orders as never[]) });
+      return route.fulfill({ json: createMockPickListResponse(orders) });
     });
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
       route.fulfill({
@@ -841,7 +842,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify(
-            createMockListResponse(
+            createMockPickListResponse(
               hit
                 ? [
                     createMockWorkshopOrder({
@@ -1728,7 +1729,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(createMockListResponse([twoLineOrder])),
+          body: JSON.stringify(createMockPickListResponse([twoLineOrder])),
         });
       });
       await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), async (route) => {
@@ -2843,7 +2844,7 @@ test.describe('Parts pick queue on a tablet (AUT-4102, mocked)', () => {
       scheduled_start_at: mockedOrder.createdAt,
       vehicle: { ...mockedOrder.vehicle, plate: 'W-12345AB' },
     };
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) => route.fulfill({ json: createMockListResponse([order]) }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) => route.fulfill({ json: createMockPickListResponse([order]) }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), (route) =>
       route.fulfill({
         json: {

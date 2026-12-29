@@ -4,6 +4,7 @@ import { DE_WORKSHOP } from './helpers/de-workshop'
 import { mockInventoryPageChrome } from './utils/inventory-chrome-mock'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockPickListResponse } from './utils/pick-list-rows'
 
 const R = DE_WORKSHOP.pick.requests
 
@@ -92,7 +93,7 @@ async function mockPickList(page: Page, requests: unknown[], hits: unknown[] = [
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ shortageOrderIds: [] }) })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse(orders)) })
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockPickListResponse(orders)) })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
     await route.fulfill({

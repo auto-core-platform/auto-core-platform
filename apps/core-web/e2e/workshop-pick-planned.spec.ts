@@ -4,7 +4,8 @@ import { DE_WORKSHOP } from './helpers/de-workshop'
 import { collectFlowErrors } from './helpers/flow-errors'
 import { mockDetailPageSections } from './utils/detail-page-defaults'
 import { heightOf } from './utils/height-of'
-import { createMockListResponse, createMockStorageLocation, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockStorageLocation, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockPickListResponse } from './utils/pick-list-rows'
 
 // AUT-4079: planned orders up to the next working day, the day filter and the boxes that have to go back.
 const PICK = DE_WORKSHOP.pick
@@ -80,7 +81,7 @@ async function mockPlannedQueue(page: Page, options: { confirmStatus?: number } 
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) => {
     const when = new URL(route.request().url()).searchParams.get('when')
     const rows = (when === 'tomorrow' ? [] : [planned, cancelled, moved]).filter((order) => !returned.has(order.id))
-    return route.fulfill({ json: createMockListResponse(rows) })
+    return route.fulfill({ json: createMockPickListResponse(rows) })
   })
   await page.route(/.*\/api\/workshop\/orders\/ws-cancelled\/pick-box-returned$/, (route) => {
     if (options.confirmStatus) {

@@ -8,6 +8,7 @@ import * as partRequestsApi from '@/api/workshop-part-requests'
 import * as partLinesApi from '@/api/workshop-part-lines'
 import { getSelectionPaletteSections } from '@/features/actions/selection-palette-store'
 import { changeUiLanguage } from '@/lib/i18n'
+import { pickListRow } from '@/test/pick-list-row'
 import WorkshopPickList from './WorkshopPickList'
 
 vi.mock('@/api/locations')
@@ -27,15 +28,14 @@ vi.mock('@/features/workshop/components/PickQueueHeaderActions', () => ({
 
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 
-const cancelledOrder = {
+const cancelledOrder = pickListRow({
   id: 'order-9',
   order_number: 'WO-2026-0102',
   status: 'CANCELLED',
   pick_stage: 'RETURN',
   staging_location_id: 'tote-1',
-  vehicle: { make: 'Skoda', model: 'Octavia', plate: 'W-1' },
-  tasks: [],
-}
+  box_to_return: true,
+})
 const partRequest = {
   lineItemId: 'line-1',
   orderId: 'order-1',

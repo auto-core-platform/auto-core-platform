@@ -28284,6 +28284,57 @@ export interface components {
             data: components["schemas"]["WorkshopOrderResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        WorkshopPickListVehicleDto: {
+            make: string;
+            model: string;
+            year: number;
+            plate: string | null;
+        };
+        WorkshopPickListQuantityDto: {
+            picked: number;
+            required: number;
+        };
+        WorkshopPickListStagingDto: {
+            /** @description Lines already staged or issued. */
+            done: number;
+            /** @description Pickable lines without the cancelled ones. */
+            total: number;
+            /** @description Lines with something in the box, not fully staged yet. */
+            started: number;
+            /** @enum {string} */
+            state: "open" | "partial" | "ready";
+            /** @description Only for a single pickable line that is staged in part. */
+            quantity?: components["schemas"]["WorkshopPickListQuantityDto"];
+        };
+        WorkshopPickListProgressDto: {
+            /** @description Lines still to do. */
+            open: number;
+            total: number;
+        };
+        WorkshopPickListRowDto: {
+            /** Format: uuid */
+            id: string;
+            order_number: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
+            /** @enum {string|null} */
+            priority: "NORMAL" | "HIGH" | "URGENT" | null;
+            /** @description Company or person name; null for dealer stock. */
+            customer_name: string | null;
+            vehicle: components["schemas"]["WorkshopPickListVehicleDto"];
+            mechanic_name: string | null;
+            /** Format: date-time */
+            scheduled_start_at: string | null;
+            staging_location_id: string | null;
+            /** @description Cancelled or stopped: the box only has to be put back. */
+            box_to_return: boolean;
+            /** @enum {string|null} */
+            pick_stage: "PLANNED" | "RETURN" | null;
+            /** @enum {string|null} */
+            pick_approval: "WAITING" | "DECLINED" | null;
+            staging: components["schemas"]["WorkshopPickListStagingDto"];
+            progress: components["schemas"]["WorkshopPickListProgressDto"];
+        };
         LastOdometerResponseDto: {
             odometer: number | null;
             /** @description When the reading was recorded (last write of the order, i.e. intake for a taken-over appointment); null for a vehicle-record value. */
@@ -54168,7 +54219,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedResponseDto"] & {
-                        data?: components["schemas"]["WorkshopOrderResponseDto"][];
+                        data?: components["schemas"]["WorkshopPickListRowDto"][];
                     };
                 };
             };

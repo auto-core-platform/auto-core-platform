@@ -8,6 +8,7 @@ import * as partRequestsApi from '@/api/workshop-part-requests'
 import * as partLinesApi from '@/api/workshop-part-lines'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import { changeUiLanguage } from '@/lib/i18n'
+import { pickListRow } from '@/test/pick-list-row'
 import WorkshopPickList from './WorkshopPickList'
 
 vi.mock('@/api/locations')
@@ -26,14 +27,7 @@ vi.mock('@/features/workshop/components/PickQueueHeaderActions', () => ({
 
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 
-const order = (id: string, priority: 'URGENT' | 'NORMAL' | null) => ({
-  id,
-  order_number: id,
-  status: 'IN_PROGRESS',
-  priority,
-  vehicle: { make: 'Skoda', model: 'Octavia', plate: 'W-1' },
-  tasks: [],
-})
+const order = (id: string, priority: 'URGENT' | 'NORMAL' | null) => pickListRow({ id, order_number: id, priority })
 
 function renderQueue(data: unknown[]) {
   mocked(workshopApi.useWorkshopPickList).mockReturnValue({ data: { data, meta: { pageCount: 1 } }, isLoading: false })
