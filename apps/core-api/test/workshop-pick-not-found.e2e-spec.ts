@@ -230,6 +230,69 @@ describe('Part not found in its bin (AUT-4108) (e2e)', () => {
     expect(movement.created_by_user_id).not.toBeNull();
   });
 
+  it('WHEN the bin was already counted and completed THEN the report reopens the count, and the recount posts what the protocol says', async () => {
+    const fixture = await createOrder();
+    const count = async (path: string, body?: object) =>
+      (
+        await api()
+          .post(`/api/inventory-counts${path}`)
+          .set('Authorization', bearer())
+          .send(body)
+      ).body as {
+        id: string;
+        countNumber: string;
+        status: string;
+        lines: Array<{
+          id: string;
+          locationId: string;
+          recountRequested: boolean;
+        }>;
+      };
+    const created = await count('', {
+      scope: 'ITEM_LIST',
+      itemIds: [fixture.itemId],
+      effectiveDate: new Date().toISOString().slice(0, 10),
+    });
+    const opened = await count(`/${created.id}/open`);
+    const lineIn = (locationId: string) =>
+      opened.lines.find((line) => line.locationId === locationId)!.id;
+    const enter = (locationId: string, quantity: number) =>
+      count(`/${created.id}/lines/${lineIn(locationId)}/entries`, {
+        quantity,
+      });
+    await enter(fixture.binA, 3);
+    await enter(fixture.binB, 4);
+    expect((await count(`/${created.id}/complete`)).status).toBe('COMPLETED');
+
+    const res = await report(fixture, 0).expect(201);
+
+    expect(res.body.countNumber).toBe(created.countNumber);
+    const reopened = await prisma.inventoryCount.findFirstOrThrow({
+      where: { tenant_id: tenantId, id: created.id },
+    });
+    expect([reopened.status, reopened.completed_at]).toEqual([
+      'COUNTING',
+      null,
+    ]);
+    const recounted = await enter(fixture.binA, 0);
+    expect(recounted.status).toBe('COUNTING');
+    await count(`/${created.id}/complete`);
+    expect((await count(`/${created.id}/post`)).status).toBe('POSTED');
+
+    const protocol = await api()
+      .get(`/api/inventory-counts/${created.id}/protocol`)
+      .set('Authorization', bearer())
+      .expect(200);
+    expect(protocol.body.lines).toContainEqual(
+      expect.objectContaining({ countedQty: '0', recount: 'DONE' }),
+    );
+    const movement = await prisma.inventoryTransaction.findFirstOrThrow({
+      where: { tenant_id: tenantId, item_id: fixture.itemId },
+    });
+    expect(movement.quantity.toString()).toBe('-3');
+    expect(await stockAt(fixture, fixture.binA)).toEqual([0, 0]);
+  });
+
   it('WHEN the counted quantity is not below the stock THEN nothing changes', async () => {
     const fixture = await createOrder();
 

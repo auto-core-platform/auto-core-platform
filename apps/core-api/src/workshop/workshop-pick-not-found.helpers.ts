@@ -3,6 +3,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  AuditLogAction,
   InventoryCountScope,
   InventoryCountStatus,
   LocationType,
@@ -12,10 +13,12 @@ import {
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
+import type { AuditService } from '../audit/audit.service.js';
 import type { AtpService } from '../inventory/atp.service.js';
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import { allocateInventoryCountNumber } from '../inventory-count/inventory-count-number.util.js';
 import { lockSiteCounts } from '../inventory-count/inventory-count-overlap.js';
+import { transitionInventoryCount } from '../inventory-count/inventory-count-transitions.js';
 import {
   lockRequisitionLine,
   lockRequisitionReservations,
@@ -167,9 +170,46 @@ async function shrinkLineReservations(
   return true;
 }
 
+/**
+ * A completed count never carries a recount mark: it goes back to counting first, like the reviewer's recount request
+ * (`InventoryCountService.requestRecount`), so the line can be counted again before anything is posted.
+ */
+async function reopenCompletedCount(
+  tx: Prisma.TransactionClient,
+  audit: AuditService,
+  report: PickNotFoundReport,
+  countId: string,
+  lineId: string,
+): Promise<void> {
+  const { tenantId, siteId } = report;
+  await transitionInventoryCount(
+    tx,
+    { tenantId, siteId },
+    countId,
+    [InventoryCountStatus.COMPLETED],
+    InventoryCountStatus.COUNTING,
+    {
+      completed_at: null,
+      completed_by_user_id: null,
+      finished_counter_ids: [],
+    },
+  );
+  await audit.recordTenantMutation(
+    {
+      entityType: 'INVENTORY_COUNT',
+      entityId: countId,
+      action: AuditLogAction.UPDATE,
+      source: 'inventory_count.recount_request',
+      after: { lineIds: [lineId] },
+    },
+    tx,
+  );
+}
+
 /** Marks the bin for a recount: on the running count of this bin, else in a new one that is open for counting. */
 async function flagForRecount(
   tx: Prisma.TransactionClient,
+  audit: AuditService,
   report: PickNotFoundReport,
   itemId: string,
   expected: Decimal,
@@ -193,9 +233,21 @@ async function flagForRecount(
         },
       },
     },
-    select: { id: true, count: { select: { count_number: true } } },
+    select: {
+      id: true,
+      count: { select: { id: true, status: true, count_number: true } },
+    },
   });
   if (running) {
+    if (running.count.status === InventoryCountStatus.COMPLETED) {
+      await reopenCompletedCount(
+        tx,
+        audit,
+        report,
+        running.count.id,
+        running.id,
+      );
+    }
     await tx.inventoryCountLine.updateMany({
       where: { tenant_id: tenantId, id: running.id },
       data: { recount_requested: true },
@@ -286,6 +338,7 @@ async function findOtherBins(
 export async function reportPickBinNotFound(
   tx: Prisma.TransactionClient,
   atp: AtpService,
+  audit: AuditService,
   report: PickNotFoundReport,
 ): Promise<PickNotFoundResponseDto> {
   const { tenantId, locationId, countedQuantity } = report;
@@ -322,6 +375,7 @@ export async function reportPickBinNotFound(
   }
   const countNumber = await flagForRecount(
     tx,
+    audit,
     report,
     line.itemId,
     stock.quantity_on_hand,

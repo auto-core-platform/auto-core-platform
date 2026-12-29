@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
 import { PushNotifierService } from '../push/push-notifier.service.js';
 import { enqueuePartsReadyNotices } from './workshop-pick-parts-ready.notification.js';
 import {
@@ -265,6 +266,7 @@ export class WorkshopPickPartsService {
     private readonly siteContext: SiteContextService,
     @Inject(PushNotifierService)
     private readonly pushNotifier: PushNotifierService,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {
     void this.prisma;
     void this.ledgerService;
@@ -336,7 +338,7 @@ export class WorkshopPickPartsService {
         })
       : null;
     return this.prisma.$transaction((tx) =>
-      reportPickBinNotFound(tx, this.atpService, {
+      reportPickBinNotFound(tx, this.atpService, this.audit, {
         tenantId,
         siteId,
         orderId,
