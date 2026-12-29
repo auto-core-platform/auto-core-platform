@@ -19986,6 +19986,16 @@
             }
           },
           {
+            "name": "priority",
+            "required": false,
+            "in": "query",
+            "description": "Priority facet, comma-separated: URGENT, HIGH, NORMAL (includes orders without a priority)",
+            "schema": {
+              "example": "URGENT,HIGH",
+              "type": "string"
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",

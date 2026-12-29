@@ -53982,6 +53982,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged) */
                 pickState?: string;
+                /** @description Priority facet, comma-separated: URGENT, HIGH, NORMAL (includes orders without a priority) */
+                priority?: string;
                 /** @description Free-text search: order number, customer, plate or vehicle */
                 search?: string;
                 sortDirection?: "asc" | "desc";

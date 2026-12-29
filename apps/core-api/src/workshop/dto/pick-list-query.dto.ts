@@ -52,6 +52,17 @@ export class WorkshopPickListQueryDto {
   pickState?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Priority facet, comma-separated: URGENT, HIGH, NORMAL (includes orders without a priority)',
+    example: 'URGENT,HIGH',
+  })
+  @IsOptional()
+  @Matches(/^(URGENT|HIGH|NORMAL)(,(URGENT|HIGH|NORMAL))*$/, {
+    message: 'priority must be URGENT, HIGH, NORMAL or a comma-separated list',
+  })
+  priority?: string;
+
+  @ApiPropertyOptional({
     enum: ['waiting'],
     description:
       'Estimate filter: waiting keeps only orders whose estimate is not approved yet',

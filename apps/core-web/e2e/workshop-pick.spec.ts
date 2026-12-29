@@ -460,6 +460,40 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     })
   })
 
+  test('WHEN an urgent order is queued THEN it is marked in list and drawer and the priority filter narrows to it at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const flowErrors = collectWorkshopFlowErrors(page)
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page)
+    const urgent = { ...mockedOrder, priority: 'URGENT' }
+    const normal = { ...mockedOrder, id: 'ws-normal', order_number: 'WO-2026-0100', priority: null }
+    await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), (route) => route.fulfill({ json: urgent }))
+    // Server order and facet: urgent first, `priority` narrows.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) => {
+      const onlyUrgent = new URL(route.request().url()).searchParams.get('priority') === 'URGENT'
+      return route.fulfill({ json: createMockListResponse(onlyUrgent ? [urgent] : [urgent, normal]) })
+    })
+    await page.goto('/workshop/pick-list')
+
+    const rows = page.locator('[data-table-row="true"]')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.first().getByText(DE_WORKSHOP.orderPriorityBadge.URGENT, { exact: true })).toBeVisible()
+    await expect(rows.nth(1).getByText(DE_WORKSHOP.orderPriorityBadge.URGENT, { exact: true })).toHaveCount(0)
+
+    await page.getByRole('button', { name: PICK.queue.columns.priority }).first().click()
+    await page.getByRole('option', { name: DE_WORKSHOP.taskList.priority.URGENT }).click()
+    await expect(rows).toHaveCount(1)
+    await page.keyboard.press('Escape')
+
+    await rows.first().getByText('WO-2026-0099', { exact: true }).click()
+    const drawer = page.getByRole('dialog')
+    await expect(drawer.getByText(DE_WORKSHOP.orderPriorityBadge.URGENT, { exact: true })).toBeVisible()
+    await testInfo.attach('pick-queue-urgent-drawer-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(flowErrors).toEqual([])
+  })
+
   for (const viewport of [{ name: '375', width: 375, height: 812 }, { name: 'desktop', width: 1280, height: 800 }]) {
     // AUT-2056: parts-staff header actions replace "Werkstattaufträge" and "Annahme".
     test(`shows parts-staff header actions without intake at ${viewport.name}`, async ({ page }, testInfo) => {
