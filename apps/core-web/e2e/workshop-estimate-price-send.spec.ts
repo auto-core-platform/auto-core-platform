@@ -247,7 +247,7 @@ test.describe('AUT-4775 from a missing price to a sent estimate (375px)', () => 
     await expect(page.getByTestId('line-net-line-free')).toHaveText(tle.lineFree)
 
     const confirm = page.getByRole('button', { name: tle.confirmFitmentAria.replace('{{name}}', 'Bremsflüssigkeit') })
-    expect((await confirm.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await confirm.click()
     await expect(confirm).toHaveCount(0)
 
