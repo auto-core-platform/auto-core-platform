@@ -1,4 +1,4 @@
-import { Link2, PackageCheck, PackageOpen, Replace, Undo2 } from 'lucide-react'
+import { Ban, Link2, PackageCheck, PackageOpen, Replace, Undo2 } from 'lucide-react'
 
 import { canManageWorkshopTasks, canPickWorkshopParts } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -14,6 +14,7 @@ type WorkshopPartRequestRunContext = {
   open: (actionId: string) => void
   cancel: (lineItemId: string) => void
   issue?: (lineItemId: string) => void
+  exclude?: (lineItemId: string) => void
 }
 
 export function workshopPartRequestCancelActionId(lineItemId: string): string {
@@ -57,6 +58,31 @@ export function createWorkshopPartRequestCancelAction(
       label: entry.label,
       icon: Undo2,
       run: (_record, context) => context.cancel(entry.lineItemId),
+    })),
+    run: () => {},
+  }
+}
+
+export function workshopPartRequestExcludeActionId(lineItemId: string): string {
+  return `${ENTITY_ACTION_IDS.workshopPartRequestExclude}.${sanitizeActionIdSegment(lineItemId)}`
+}
+
+/** "Ausnehmen": take one free-text part of the service advisor out of picking (AUT-4089). */
+export function createWorkshopPartRequestExcludeAction(
+  state: WorkshopPartRequestPaletteState,
+): EntityActionDefinition<Record<string, never>, WorkshopPartRequestRunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workshopPartRequestExclude,
+    kind: 'run',
+    label: state.label,
+    icon: Ban,
+    isAllowed: canManageWorkshopTasks,
+    isEnabled: () => state.entries.length > 0,
+    children: state.entries.map((entry) => ({
+      id: workshopPartRequestExcludeActionId(entry.lineItemId),
+      label: entry.label,
+      icon: Ban,
+      run: (_record, context) => context.exclude?.(entry.lineItemId),
     })),
     run: () => {},
   }

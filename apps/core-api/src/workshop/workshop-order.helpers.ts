@@ -261,6 +261,7 @@ function onOrderQuantityField(line: LineWithReservations) {
 type LineWithCatalogItem = {
   catalog_item?: {
     ean: string | null;
+    oem_normalized?: string[];
     unit: string;
     cost_price?: Prisma.Decimal | null;
   } | null;
@@ -291,10 +292,17 @@ function belowCostField(
   return cost != null && price.gt(0) && net.lt(cost) ? { belowCost: true } : {};
 }
 
-/** AUT-2052/2057: EAN and unit of the linked catalog item (order detail only), for scan matching and pick quantities. */
+/** AUT-2052/2057/4097: EAN, OE codes and unit of the linked catalog item (order detail only), for scan matching and pick quantities. */
 function catalogItemFields(line: LineWithCatalogItem) {
   return line.catalog_item
-    ? { ean: line.catalog_item.ean, unit: line.catalog_item.unit }
+    ? {
+        ean: line.catalog_item.ean,
+        unit: line.catalog_item.unit,
+        // Left out of the JSON for an article without OE numbers.
+        oemCodes: line.catalog_item.oem_normalized?.length
+          ? line.catalog_item.oem_normalized
+          : undefined,
+      }
     : {};
 }
 
@@ -302,6 +310,11 @@ function catalogItemFields(line: LineWithCatalogItem) {
  * AUT-2404: whether the line keeps its task from being completed. Same predicate as the server gate
  * (`listBlockingPartLineIds`), so the dialog and the 409 never disagree. Only for part lines with loaded reservations.
  */
+/** AUT-4089: only excluded lines carry the field. */
+function pickExclusionField(line: { pick_excluded?: boolean }) {
+  return line.pick_excluded ? { pickExcluded: true } : {};
+}
+
 function blocksCompletionField(
   line: LineWithReservations & {
     id: string;
@@ -445,6 +458,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             itemNo: line.item_no,
             description: line.description,
             requestedText: line.requested_text ?? null,
+            ...pickExclusionField(line),
             replacesItemNo: line.replaces_item_no ?? null,
             replacementListPrice:
               line.replacement_list_price?.toString() ?? null,

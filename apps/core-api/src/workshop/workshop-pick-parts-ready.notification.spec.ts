@@ -110,6 +110,19 @@ describe('enqueuePartsReadyNotices', () => {
     expect(pushNotifier.enqueueInTx).not.toHaveBeenCalled();
   });
 
+  it('ignores free-text parts the parts desk excluded from picking (AUT-4089)', async () => {
+    const { tx, findMany, pushNotifier } = setup([
+      task({ orderMechanicId: 'mech-1', statuses: [STAGED] }),
+    ]);
+
+    await enqueuePartsReadyNotices(tx, pushNotifier, PARAMS);
+
+    expect(findMany.mock.calls[0][0].select.line_items.where.NOT).toEqual({
+      catalog_item_id: null,
+      pick_excluded: true,
+    });
+  });
+
   it('writes nothing without an assigned mechanic or without part lines', async () => {
     const { tx, createMany, pushNotifier } = setup([
       task({ statuses: [STAGED] }),
