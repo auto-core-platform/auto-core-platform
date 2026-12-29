@@ -185,6 +185,8 @@ export const usePickWorkshopParts = () => {
   const queryClient = useQueryClient()
   const bookingKeys = useBookingKeys()
   return useMutation<WorkshopPickPartsResponse, WorkshopApiError, { orderId: string; payload: WorkshopPickPartsPayload }>({
+    // AUT-4083: never paused by React Query; the drawer holds a pick without network itself, visible and cancellable.
+    networkMode: 'always',
     mutationFn: ({ orderId, payload }) =>
       postPickRequest(`${WORKSHOP_API}/orders/${orderId}/pick-parts`, i18n.t('workshop:pick.drawer.failed'), payload, {
         'Idempotency-Key': bookingKeys.keyFor([orderId, payload]),

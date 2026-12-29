@@ -2733,6 +2733,57 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
   });
 });
 
+test.describe('Parts pick without network (AUT-4083, mocked)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('WHEN the network drops before confirming THEN the drawer says so and books once it is back', async ({
+    page,
+    context,
+  }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
+    await mockPickQueueBaseRoutes(page);
+    let bookings = 0;
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/ws-123/pick-parts'), (route) => {
+      bookings += 1;
+      return route.fulfill({ json: { success: true } });
+    });
+    await page.goto('/workshop/pick-list');
+    await page.locator('[data-table-row="true"]').first().click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByRole('combobox').click();
+    await page.getByRole('option', { name: /TOTE-001/ }).click();
+    await expectScanFieldFocused(page);
+
+    await context.setOffline(true);
+    await drawer.getByRole('button', { name: PICK.drawer.confirm, exact: true }).click();
+
+    await expect(drawer.getByText(PICK.drawer.waitingForNetwork)).toBeVisible();
+    await expect(drawer.getByRole('button', { name: PICK.drawer.cancel, exact: true })).toBeInViewport();
+    expect(bookings).toBe(0);
+    await testInfo.attach('pick-waiting-for-network-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.keyboard.press('Escape');
+    const question = page.getByRole('alertdialog', { name: PICK.drawer.leaveTitle });
+    await expect(question).toBeVisible();
+    await testInfo.attach('pick-waiting-leave-question-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    });
+    await question.getByRole('button', { name: PICK.drawer.keepWaiting, exact: true }).click();
+    await expect(question).toBeHidden();
+    expect(bookings).toBe(0);
+
+    await context.setOffline(false);
+    await expect(page.getByText('WO-2026-0099 in Kiste TOTE-001 nachgebucht.')).toBeVisible();
+    await expect(drawer).toBeHidden();
+    expect(bookings).toBe(1);
+    expect(flowErrors).toEqual({ consoleErrors: [], failedResponses: [] });
+  });
+});
+
 test.describe('Parts pick queue on a tablet (AUT-4102, mocked)', () => {
   test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true });
 

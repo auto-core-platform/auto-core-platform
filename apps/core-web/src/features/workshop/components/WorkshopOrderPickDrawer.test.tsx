@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkshopOrderPickDrawer } from './WorkshopOrderPickDrawer'
 import { toast } from 'sonner'
 import { deWorkshop } from '@/test/de-workshop'
-import { changeUiLanguage } from '@/lib/i18n'
+import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
+import { stripLazyNamespacesForTest } from '@/test/lazy-namespace-test-helpers'
+import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
+import { guardedNavigation } from '@/lib/navigation-guard'
 import * as locationsApi from '@/api/locations'
 import { useOptionalAuth } from '@/auth/AuthProvider'
 import * as workshopApi from '@/api/workshop'
@@ -604,6 +607,29 @@ describe('WorkshopOrderPickDrawer', () => {
       expect(mutateAsync.mock.calls[0][0].payload.items).toEqual([{ workshopTaskLineItemId: 'line-1', quantity: 2 }])
     })
 
+    // AUT-4083: a pick that waits for the network keeps the bin it was confirmed with.
+    it('locks the bin while waiting and books the chosen one on reconnect', async () => {
+      let online = false
+      const onLine = vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
+      const mutateAsync = renderWithBins(twoBins)
+      fireEvent.keyDown(screen.getByTestId('pick-line-location'), { key: 'Enter' })
+      const option = deWorkshop.pick.drawer.binOption.replace('{{bin}}', 'Fach 20').replace('{{qty}}', '2')
+      fireEvent.click(screen.getByRole('menuitemradio', { name: option }))
+
+      await confirmPick()
+      expect(screen.getByTestId('pick-line-location')).toBeDisabled()
+
+      await act(async () => {
+        online = true
+        window.dispatchEvent(new Event('online'))
+      })
+
+      expect(mutateAsync.mock.calls[0][0].payload.items).toEqual([
+        { workshopTaskLineItemId: 'line-1', quantity: 2, sourceLocationId: 'b20' },
+      ])
+      onLine.mockRestore()
+    })
+
     it('shows a single bin without a choice', () => {
       renderWithBins([bin('b03', 'Fach 03', '2', '5')])
 
@@ -1073,8 +1099,262 @@ describe('WorkshopOrderPickDrawer', () => {
       expect(screen.queryByRole('link', { name: deWorkshop.pick.drawer.createTote })).not.toBeInTheDocument()
     })
   })
-})
 
+  // AUT-4083: without network the confirmed pick waits in the open drawer, visibly and cancellably.
+  describe('without network', () => {
+    let online = true
+    let onLine: { mockRestore: () => void }
+    const setOnline = (value: boolean) => {
+      online = value
+      window.dispatchEvent(new Event(value ? 'online' : 'offline'))
+    }
+
+    beforeEach(async () => {
+      online = true
+      onLine = vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
+      await changeUiLanguage('de')
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+    })
+
+    afterEach(() => onLine.mockRestore())
+
+    async function confirmOffline(mutateAsync = vi.fn().mockResolvedValue({}), onOpenChange = vi.fn()) {
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={onOpenChange} />
+        </QueryClientProvider>,
+      )
+      await act(async () => {
+        setOnline(false)
+      })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+      return { mutateAsync, onOpenChange }
+    }
+
+    const reconnect = () => act(async () => setOnline(true))
+
+    it('says at once that it books later and locks the drawer', async () => {
+      const { mutateAsync } = await confirmOffline()
+
+      expect(screen.getByRole('status')).toHaveTextContent(deWorkshop.pick.drawer.waitingForNetwork)
+      expect(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm })).toBeDisabled()
+      expect(screen.getByLabelText(qtyLabel)).toBeDisabled()
+      expect(screen.getAllByRole('button', { name: deWorkshop.pick.drawer.cancel })).toHaveLength(1)
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('books once on reconnect and names order and tote', async () => {
+      const { mutateAsync, onOpenChange } = await confirmOffline()
+
+      await reconnect()
+      await reconnect()
+
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+      expect(toast.success).toHaveBeenCalledWith('WO-2026-0001 in Kiste TOTE-01 nachgebucht.', expect.anything())
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+
+    it('locks the saved counts while waiting and clears them once booked', async () => {
+      window.localStorage.clear()
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false })
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </QueryClientProvider>,
+      )
+      fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '1' } })
+      await act(async () => {
+        setOnline(false)
+      })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+
+      expect(screen.getByRole('button', { name: deWorkshop.pick.drawer.discard })).toBeDisabled()
+      expect(window.localStorage.getItem('acp:pick-draft:order-1')).not.toBeNull()
+
+      await reconnect()
+
+      expect(window.localStorage.getItem('acp:pick-draft:order-1')).toBeNull()
+    })
+
+    it('books nothing after Abbrechen and keeps the quantities', async () => {
+      const { mutateAsync } = await confirmOffline()
+
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.cancel }))
+      await reconnect()
+
+      expect(mutateAsync).not.toHaveBeenCalled()
+      expect(screen.queryByText(deWorkshop.pick.drawer.waitingForNetwork)).not.toBeInTheDocument()
+      expect(screen.getByLabelText(qtyLabel)).toHaveValue('2')
+    })
+
+    it('asks before the drawer closes and drops the booking on Verwerfen', async () => {
+      const { mutateAsync, onOpenChange } = await confirmOffline()
+
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      expect(onOpenChange).not.toHaveBeenCalled()
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deWorkshop.pick.drawer.leaveDiscard }))
+      await reconnect()
+
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('says that a sent but unanswered pick has to be checked and does not send it again', async () => {
+      const mutateAsync = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </QueryClientProvider>,
+      )
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+      await reconnect()
+
+      expect(toast.error).toHaveBeenCalledWith(deWorkshop.pick.drawer.noAnswer)
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+
+    const askDrawer = () => screen.queryByRole('alertdialog')
+
+    it('asks in German although no other lazy texts are loaded', async () => {
+      stripLazyNamespacesForTest()
+      await ensureNamespaceLoaded('workshop')
+      await confirmOffline()
+
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+      expect(askDrawer()).toHaveTextContent('Buchung verwerfen?')
+      expect(askDrawer()).toHaveTextContent('Die Kommissionierung ist noch nicht gebucht.')
+      expect(screen.getByRole('button', { name: 'Weiter warten' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Verwerfen' })).toBeInTheDocument()
+    })
+
+    // AUT-4095: on the order's own page the order number in the head closes the drawer.
+    it('asks before the order number closes the drawer on the order page', async () => {
+      window.history.pushState({}, '', '/workshop/orders/order-1')
+      const onOpenChange = vi.fn()
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+      // Bare render: the file's wrapper router would start on "/".
+      renderBare(
+        <MemoryRouter initialEntries={['/workshop/orders/order-1']}>
+          <QueryClientProvider client={createQueryClient()}>
+            <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={onOpenChange} />
+          </QueryClientProvider>
+        </MemoryRouter>,
+      )
+      await act(async () => {
+        setOnline(false)
+      })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+
+      fireEvent.click(screen.getByRole('link', { name: 'WO-2026-0001' }))
+
+      expect(askDrawer()).toBeInTheDocument()
+      expect(onOpenChange).not.toHaveBeenCalled()
+      window.history.pushState({}, '', '/')
+    })
+
+    it('books only after Weiter warten when the network returns while it asks', async () => {
+      const { mutateAsync } = await confirmOffline()
+
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      await reconnect()
+      expect(mutateAsync).not.toHaveBeenCalled()
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.keepWaiting }))
+      })
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+
+    it('asks before in-app navigation and before a reload', async () => {
+      await confirmOffline()
+      const proceed = vi.fn()
+      const unload = new Event('beforeunload', { cancelable: true })
+
+      window.dispatchEvent(unload)
+      act(() => guardedNavigation(proceed))
+
+      expect(unload.defaultPrevented).toBe(true)
+      expect(proceed).not.toHaveBeenCalled()
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deWorkshop.pick.drawer.leaveDiscard }))
+      expect(proceed).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  // AUT-4083: the order page mounts closed drawers next to its own leave guard (unsaved discounts, open scans).
+  describe('next to the leave guard of the page', () => {
+    const pageAsks = vi.fn()
+
+    function PageGuard() {
+      useUnsavedLeaveGuard(() => true, pageAsks)
+      return null
+    }
+
+    function page(queryClient: QueryClient, drawer: 'none' | 'closed' | 'open') {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <PageGuard />
+          {drawer === 'none' ? null : <WorkshopOrderPickDrawer orderId='order-1' open={drawer === 'open'} onOpenChange={vi.fn()} />}
+        </QueryClientProvider>
+      )
+    }
+
+    function pressBack() {
+      const go = vi.spyOn(window.history, 'go').mockImplementation(() => {})
+      // The guard first restores its own entry, then asks.
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+      go.mockRestore()
+    }
+
+    beforeEach(() => {
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+    })
+
+    it('leaves navigation and back to the page guard while a closed drawer mounts and unmounts', () => {
+      const queryClient = createQueryClient()
+      const { rerender } = render(page(queryClient, 'none'))
+
+      for (const drawer of ['closed', 'none'] as const) {
+        rerender(page(queryClient, drawer))
+        pageAsks.mockClear()
+
+        guardedNavigation(vi.fn())
+        pressBack()
+
+        expect(pageAsks).toHaveBeenCalledTimes(2)
+      }
+    })
+
+    it('asks for the waiting pick first and then still for the page', async () => {
+      const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      render(page(createQueryClient(), 'open'))
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+      const proceed = vi.fn()
+
+      act(() => guardedNavigation(proceed))
+      expect(pageAsks).not.toHaveBeenCalled()
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deWorkshop.pick.drawer.leaveDiscard }))
+
+      expect(pageAsks).toHaveBeenCalledTimes(1)
+      expect(proceed).not.toHaveBeenCalled()
+      onLine.mockRestore()
+    })
+  })
+})
 
 describe('WorkshopOrderPickDrawer saved draft (AUT-4082)', () => {
   const draftKey = 'acp:pick-draft:order-1'
