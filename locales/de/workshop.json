@@ -5641,5 +5641,36 @@
       "DOWN_PAYMENT_EXCEEDS_TOTAL": "Anzahlung höher als Rechnung",
       "NO_REGISTER": "Keine Kasse verfügbar"
     }
+  },
+  "orderDocuments": {
+    "title": "Dokumente",
+    "internal": "Intern",
+    "add": "Datei hinzufügen",
+    "camera": "Fotografieren",
+    "dropHint": "Dateien hierher ziehen",
+    "uploading": "Wird hochgeladen…",
+    "uploadFailed": "Hochladen fehlgeschlagen",
+    "tooLarge": "Größer als 20 MB",
+    "empty": "Noch keine Dokumente",
+    "loading": "Lädt…",
+    "loadFailed": "Dokumente nicht geladen",
+    "retry": "Erneut versuchen",
+    "download": "Herunterladen",
+    "delete": "Löschen",
+    "undo": "Rückgängig",
+    "deletedBy": "Gelöscht: {{meta}}",
+    "kind": "Art: {{name}}",
+    "openFailed": "Datei nicht geladen",
+    "deleteFailed": "Löschen fehlgeschlagen",
+    "restoreFailed": "Wiederherstellen fehlgeschlagen",
+    "categoryFailed": "Art nicht geändert",
+    "fromCheckIn": "Annahme",
+    "fromTask": "Aufgabe",
+    "category": {
+      "REPORT": "Gutachten",
+      "INSURANCE": "Versicherung",
+      "PHOTO": "Foto",
+      "OTHER": "Sonstiges"
+    }
   }
 }
