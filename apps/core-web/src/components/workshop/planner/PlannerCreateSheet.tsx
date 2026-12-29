@@ -301,7 +301,7 @@ export function PlannerCreateSheet({
 
           {confirmation.renderOption({
             ...inputs.bringPayload,
-            reportedIssue: reportedIssue || undefined,
+            reportedIssue,
             appointmentTypeId: typeSelection.payloadTypeId,
           })}
 
