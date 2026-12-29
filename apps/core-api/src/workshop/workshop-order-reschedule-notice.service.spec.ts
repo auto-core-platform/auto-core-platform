@@ -267,3 +267,55 @@ describe('WorkshopOrderRescheduleNoticeService.record (AUT-2078)', () => {
     expect(audit.recordTenantMutation).not.toHaveBeenCalled();
   });
 });
+
+describe('WorkshopOrderRescheduleNoticeService.preview (AUT-4132)', () => {
+  it('returns the text "E-Mail senden" queues and changes nothing', async () => {
+    const sent = build();
+    await sent.service.record(ORDER, 'EMAIL');
+    const queued = sent.outbox.enqueueInTx.mock.calls[0][1].email;
+
+    const { service, outbox, updateMany, tx } = build();
+    await expect(service.preview(ORDER)).resolves.toEqual({
+      subject: queued.subject,
+      text: queued.text,
+    });
+    expect(queued.text).toContain(
+      'Alter Termin: Montag, 07.12.2026, 08:00 Uhr',
+    );
+    expect(queued.text).toContain(
+      'Neuer Termin: Mittwoch, 09.12.2026, 08:00 Uhr',
+    );
+    expect(queued.text).toContain('Guten Tag Susi Sorglos,');
+    expect(queued.calendar).toContain('UID:workshop-order-1@autocore');
+    expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: ORDER, tenant_id: TENANT, site_id: SITE },
+      }),
+    );
+    expect(outbox.enqueueInTx).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for an order outside the tenant or site', async () => {
+    const { service } = build({ order: null });
+    await expect(service.preview(ORDER)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('answers 409 when nothing is pending', async () => {
+    const { service } = build({
+      order: pendingOrder({ reschedule_notice_from_start_at: null }),
+    });
+    await expect(service.preview(ORDER)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('answers 403 for a role outside the back office', async () => {
+    const { service } = build({ role: 'MECHANIC' });
+    await expect(service.preview(ORDER)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+  });
+});

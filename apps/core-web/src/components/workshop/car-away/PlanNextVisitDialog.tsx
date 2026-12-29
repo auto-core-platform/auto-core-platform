@@ -125,6 +125,7 @@ export function PlanNextVisitDialog({ orderId, customer, onClose }: PlanNextVisi
         onCheckedChange={confirmation.setWanted}
         startAt={window?.scheduledStartAt ?? ''}
         timezone={DEFAULT_TIME_ZONE}
+        mail={window ? { orderId, startAt: window.scheduledStartAt } : undefined}
       />
     </CarAwayDialog>
   )

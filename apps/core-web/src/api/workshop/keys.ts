@@ -16,6 +16,8 @@ export const workshopKeys = {
     [...workshopKeys.orderCappedCounts(), 'view', search, digest] as const,
   orderCappedCount: (filters: Record<string, string | undefined>) =>
     [...workshopKeys.orderCappedCounts(), filters] as const,
+  /** AUT-4132: the mail text of a visit, by what it is built from. */
+  appointmentMailPreview: (request: object) => [...workshopKeys.all, 'appointment-mail-preview', request] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   partRequests: () => [...workshopKeys.all, 'part-requests'] as const,
   pickListPage: (queryParams?: DataTableQueryParams, when?: PickListWhen) =>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { components } from '@/api/generated/openapi'
 import { useCreateWorkshopOrder } from '@/api/workshop'
 import { PlannerConfirmationOption } from '@/components/workshop/planner/PlannerConfirmationOption'
 import {
@@ -42,7 +43,10 @@ export function usePlannerCreateOrder(
     toastPlannerConfirmation(await sendPlannerConfirmation(orderId), t)
   }
 
-  const option = (
+  /** `entered` is what of the form changes the mail text: reason, type and bring time. */
+  const renderOption = (
+    entered: Omit<components['schemas']['PreviewAppointmentConfirmationDto'], 'vehicleId' | 'startAt'>,
+  ) => (
     <PlannerConfirmationOption
       visible={!scheduledOrderId && !!vehicle}
       contact={contact}
@@ -50,6 +54,7 @@ export function usePlannerCreateOrder(
       onCheckedChange={setChoice}
       startAt={startAt}
       timezone={timezone}
+      mail={vehicle && startAt ? { ...entered, vehicleId: vehicle.id, startAt } : undefined}
     />
   )
 
@@ -66,5 +71,5 @@ export function usePlannerCreateOrder(
     secondOrder.reset()
   }
 
-  return { createOrder, payer, payerChoice, option, notifyAfterCreate, secondOrder, captureRefusal, startAttempt, reset }
+  return { createOrder, payer, payerChoice, renderOption, notifyAfterCreate, secondOrder, captureRefusal, startAttempt, reset }
 }

@@ -183,19 +183,26 @@ describe('customer email templates (AUT-356 phase 3)', () => {
   });
 
   it('renders the moved-appointment draft with the old and the new time in the Sie form (AUT-2078)', () => {
+    const MOVED = {
+      orderNumber: 'WO-2026-0010',
+      details: {
+        vehicleLabel: 'Audi A4',
+        plate: 'W-10037T',
+        reason: 'Service',
+        address: 'Hauptstraße 1, 1010 Wien',
+        phone: '+43 1 234',
+      },
+      previousLabel: 'Montag, 07.12.2026, 08:00 Uhr',
+      newLabel: 'Mittwoch, 09.12.2026, 08:00 Uhr',
+      calendar: 'BEGIN:VCALENDAR',
+    };
     const de = renderAppointmentRescheduledEmail({
       ...RECIPIENT,
-      orderNumber: 'WO-2026-0010',
-      vehicleLabel: 'Audi A4',
-      previousStart: new Date('2026-12-07T07:00:00Z'),
-      newStart: new Date('2026-12-09T07:00:00Z'),
+      ...MOVED,
     });
     const en = renderAppointmentRescheduledEmail({
       ...RECIPIENT,
-      orderNumber: 'WO-2026-0010',
-      vehicleLabel: 'Audi A4',
-      previousStart: new Date('2026-12-07T07:00:00Z'),
-      newStart: new Date('2026-12-09T07:00:00Z'),
+      ...MOVED,
       documentLocale: 'en',
     });
 
@@ -205,6 +212,10 @@ describe('customer email templates (AUT-356 phase 3)', () => {
     expect(de.text).not.toMatch(INFORMAL_FORM);
     expect(en.text).toContain('has been moved');
     expect(en.text).toContain('09.12.2026, 08:00');
+    expect(de.text).toContain(
+      'Alter Termin: Montag, 07.12.2026, 08:00 Uhr\nNeuer Termin: Mittwoch, 09.12.2026, 08:00 Uhr',
+    );
+    expect(de.calendar).toBe('BEGIN:VCALENDAR');
   });
 
   it('uses a personal salutation when the caller supplies one', () => {

@@ -1116,6 +1116,13 @@
       "untilClose": "Bis Betriebsschluss",
       "plusDay": "+1 Tag"
     },
+    "mailPreview": {
+      "show": "Mail anzeigen",
+      "hide": "Mail ausblenden",
+      "loading": "Lädt…",
+      "error": "Vorschau nicht verfügbar.",
+      "empty": "Keine Mail möglich."
+    },
     "rescheduleNotice": {
       "title": "Kunde informieren",
       "target": "{{orderNumber}}: Termin verschoben",

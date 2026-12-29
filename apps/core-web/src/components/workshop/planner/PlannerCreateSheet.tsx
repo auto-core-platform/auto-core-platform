@@ -299,7 +299,11 @@ export function PlannerCreateSheet({
             pending={isScheduling}
           />
 
-          {confirmation.option}
+          {confirmation.renderOption({
+            ...inputs.bringPayload,
+            reportedIssue: reportedIssue || undefined,
+            appointmentTypeId: typeSelection.payloadTypeId,
+          })}
 
           {!scheduledOrderId && (
           <div className="space-y-2">

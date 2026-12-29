@@ -7796,6 +7796,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/reschedule-notice/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopOrderRescheduleNoticeController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/reschedule-notice": {
         parameters: {
             query?: never;
@@ -7806,6 +7822,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopOrderRescheduleNoticeController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/appointment-confirmation/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopAppointmentConfirmationController_preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -30184,12 +30216,29 @@ export interface components {
             /** @enum {string} */
             category: "REPORT" | "INSURANCE" | "PHOTO" | "OTHER";
         };
+        WorkshopAppointmentMailPreviewDto: {
+            subject: string | null;
+            /** @description The mail text as it will be sent; null when no mail can be built. */
+            text: string | null;
+        };
         RecordRescheduleNoticeDto: {
             /**
              * @description How the customer is told about the moved appointment: an email is queued, the advisor calls, or no notice is needed.
              * @enum {string}
              */
             decision: "EMAIL" | "PHONE" | "NOT_NEEDED";
+        };
+        PreviewAppointmentConfirmationDto: {
+            orderId?: string;
+            vehicleId?: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            bringAt?: string;
+            customerWaits?: boolean;
+            keyDrop?: boolean;
+            reportedIssue?: string;
+            appointmentTypeId?: string;
         };
         WorkshopAppointmentConfirmationDto: {
             /** @enum {string} */
@@ -56784,6 +56833,27 @@ export interface operations {
             };
         };
     };
+    WorkshopOrderRescheduleNoticeController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentMailPreviewDto"];
+                };
+            };
+        };
+    };
     WorkshopOrderRescheduleNoticeController_record: {
         parameters: {
             query?: never;
@@ -56805,6 +56875,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopAppointmentConfirmationController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewAppointmentConfirmationDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentMailPreviewDto"];
+                };
             };
         };
     };

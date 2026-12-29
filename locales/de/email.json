@@ -46,9 +46,21 @@
       "booking": "Buchen Sie Ihren Termin für den Reifenwechsel online: {{bookingUrl}}",
       "call": "Gerne vereinbaren wir Ihren Termin für den Reifenwechsel auch telefonisch. {{contactSentence}}"
     },
+    "appointmentDetails": {
+      "newOrderNumber": "wird vergeben",
+      "appointment": "Termin: {{value}}",
+      "previous": "Alter Termin: {{value}}",
+      "new": "Neuer Termin: {{value}}",
+      "vehicle": "Fahrzeug: {{value}}",
+      "plate": "Kennzeichen: {{value}}",
+      "reason": "Anlass: {{value}}",
+      "phone": "Telefon: {{phone}}",
+      "calendar": "Den Termin finden Sie als Kalenderdatei im Anhang.",
+      "calendarTitle": "Werkstatttermin {{workshop}}: {{vehicle}}"
+    },
     "appointmentRescheduled": {
       "subject": "Terminverschiebung zu Auftrag {{orderNumber}}",
-      "body": "Ihr Werkstatttermin für das Fahrzeug {{vehicleLabel}} wurde verschoben. Der bisherige Termin war am {{previousStart}} Uhr, der neue Termin ist am {{newStart}} Uhr.",
+      "body": "Ihr Werkstatttermin wurde verschoben.",
       "footer": "Wir bitten um Entschuldigung für die Änderung. {{contactSentence}}"
     },
     "pickupDelayed": {
@@ -58,7 +70,7 @@
     },
     "appointmentConfirmation": {
       "subject": "Terminbestätigung {{orderNumber}}",
-      "body": "wir bestätigen Ihren Werkstatttermin für Ihr Fahrzeug {{vehicleLabel}} am {{appointment}}.",
+      "body": "wir bestätigen Ihren Werkstatttermin.",
       "footer": "Diese E-Mail betrifft Ihren Auftrag Nr. {{orderNumber}}."
     },
     "privacyDeclarationSignatureLink": {
