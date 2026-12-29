@@ -181,6 +181,59 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('bereits komplett')
   })
 
+  // AUT-4080: litres in one scan, typed quantity after a scan, German decimals.
+  it('sets litres with one scan, keeps a comma quantity and takes a number typed after a scan', () => {
+    const order = createOrder('tote-1', 20)
+    order.tasks[0].lineItems.push({
+      id: 'line-2', type: 'PART', catalogItemId: 'catalog-2', itemNo: 'OIL-1', description: 'Oil', qty: 4.5, unit: 'l',
+    } as never)
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false })
+    mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({
+      data: {
+        lines: [{ workshopTaskLineItemId: 'line-2', remaining: '4.5', shortage: '0', reserved: '4.5', available: '10.25', ordered: '0', releasable: '0', purchaseOrder: null, location: null }],
+      },
+    } as never)
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const scan = (code: string) => {
+      const input = screen.getByTestId('pick-scan-input')
+      fireEvent.change(input, { target: { value: code } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+    }
+    const airFilter = () => screen.getByLabelText(qtyLabel)
+    const oil = () => screen.getByLabelText(deWorkshop.pick.drawer.qtyAria.replace('{{description}}', 'Oil').replace('{{itemNo}}', 'OIL-1'))
+    expect(screen.getByTestId('pick-line-stock')).toHaveTextContent('Reserviert: 4,5 · Verfügbar: 10,25')
+
+    scan('OIL-1')
+    expect(oil()).toHaveValue('4,5')
+    expect(screen.getByTestId('pick-scan-feedback')).toHaveTextContent('OIL-1: 4,5 von 4,5')
+
+    fireEvent.change(oil(), { target: { value: '3,5' } })
+    scan('OIL-1')
+    expect(oil()).toHaveValue('3,5')
+
+    scan('PART-001')
+    scan('20')
+    expect(airFilter()).toHaveValue(20)
+    expect(oil()).toHaveValue('3,5')
+    expect(screen.getByTestId('pick-scan-feedback')).toHaveTextContent('PART-001: 20 von 20')
+
+    scan('2,5')
+    expect(screen.getByRole('alert')).toHaveTextContent('ganze Zahl')
+    expect(airFilter()).toHaveValue(20)
+
+    // After a wrong article a number applies to nothing.
+    scan('WRONG-1')
+    scan('7')
+    expect(airFilter()).toHaveValue(20)
+    expect(screen.getByRole('alert')).toHaveTextContent('nicht benötigt')
+  })
+
   // The delayed jump to the scan field after a tote choice must not pull the cursor out of a quantity field.
   it('leaves the cursor in a quantity field that was entered right after choosing the tote', () => {
     mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder(null as never), isLoading: false })

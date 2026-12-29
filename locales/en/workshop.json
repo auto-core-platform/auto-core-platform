@@ -1261,7 +1261,7 @@
       "shortage": "Shortage {{qty}}",
       "scanLabel": "Scan",
       "scanPlaceholder": "Scan part number",
-      "scanCounted": "{{itemNo}}: {{count}} of {{open}}",
+      "scanCounted": "{{itemNo}}: {{counted}} of {{open}}",
       "scanComplete": "{{itemNo}}: already complete",
       "scanUnknown": "{{code}}: not needed, nothing booked",
       "pickAll": "Pick All",
