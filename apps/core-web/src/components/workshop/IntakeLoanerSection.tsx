@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from '../ui/checkbox'
 import { Label } from '../ui/label'
+import { LoanerPickerlNotice } from '@/pages/workshop/LoanerPickerlNotice'
 import { PickupDateTimeField } from './PickupDateTimeField'
 import { LoanerLongPeriodConfirm } from '@/pages/workshop/LoanerLongPeriodConfirm'
 import type { useIntakeLoaner } from '@/features/workshop/intake-loaner'
@@ -128,6 +129,11 @@ export function IntakeLoanerSection({ loaner }: { loaner: IntakeLoaner }) {
             <LoanerLongPeriodConfirm id="intake-loaner-long" checked={loaner.longConfirmed} onChange={loaner.setLongConfirmed} />
           ) : null}
           {loaner.periodValid ? <LoanerChoices loaner={loaner} /> : null}
+          <LoanerPickerlNotice
+            pickerl={loaner.availability.data?.data.find((item) => item.vehicle.id === loaner.vehicleId)?.vehicle.pickerl}
+            from={loaner.range.from}
+            to={loaner.range.to}
+          />
         </>
       ) : null}
     </div>

@@ -33,6 +33,7 @@ import {
   LOANER_PERIOD_END_IN_PAST,
   LOANER_HANDOVER_END_REQUIRED,
   LOANER_LONG_PERIOD_CONFIRM_REQUIRED,
+  LOANER_PICKERL_EXPIRED,
   LOANER_RETURN_TIME_BEFORE_HANDOVER,
   LOANER_TIME_IN_FUTURE,
   LOANER_TIME_OVERLAP,
@@ -295,6 +296,18 @@ export function loanerLongPeriodConfirmRequiredException(
     code: LOANER_LONG_PERIOD_CONFIRM_REQUIRED,
     message: 'This loan is unusually long; confirm to proceed.',
     maxDays: String(maxDays),
+  });
+}
+
+/** `latestValidUntil` is YYYY-MM-DD, the last day of the tolerance period. */
+export function loanerPickerlExpiredException(
+  latestValidUntil: string,
+): ConflictException {
+  const validUntil = latestValidUntil.split('-').reverse().join('.');
+  return new ConflictException({
+    code: LOANER_PICKERL_EXPIRED,
+    message: `The Pickerl expired; hand-over was possible until ${validUntil}.`,
+    params: { validUntil },
   });
 }
 

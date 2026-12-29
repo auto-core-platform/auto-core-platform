@@ -4,7 +4,7 @@ import { invalidateLoanerBooking, LOANER_BOOKINGS_API, type LoanerBooking } from
 
 type ExtendLoanerBookingPayload = { plannedTo: string; confirmLongPeriod?: boolean }
 
-/** Moves the return date of a handed-over booking; the server keeps start, customer and vehicle. */
+/** Moves the return date of a reserved or handed-over booking; start, customer and vehicle stay. */
 export function useExtendLoanerBooking() {
   const queryClient = useQueryClient()
   return useMutation({

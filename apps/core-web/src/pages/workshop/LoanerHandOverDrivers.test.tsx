@@ -9,6 +9,7 @@ const handOver = vi.fn()
 
 vi.mock('@/api/loaner-vehicles', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/loaner-vehicles')>()),
+  useLoanerBooking: () => ({ data: undefined }),
   useLoanerLastOdometer: () => ({ data: undefined }),
   useLoanerVehicleDamages: () => ({ data: { data: [] } }),
   useHandOverLoanerBooking: () => ({ mutateAsync: handOver, isPending: false }),

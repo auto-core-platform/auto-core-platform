@@ -2720,7 +2720,8 @@
       "affectedNone": "No open reservations.",
       "confirmMaintenance": "Set in workshop",
       "confirmRetire": "Retire",
-      "confirmRemove": "Remove"
+      "confirmRemove": "Remove",
+      "insuranceValidUntil": "Insurance valid until"
     },
     "columns": {
       "name": "Name",
@@ -2728,7 +2729,8 @@
       "status": "Status",
       "atCustomer": "With customer",
       "returnDue": "Return due",
-      "nextReservation": "Next reservation"
+      "nextReservation": "Next reservation",
+      "due": "Due dates"
     },
     "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Bookings · {{name}}",
@@ -3136,6 +3138,19 @@
       "missing": "Entry missing",
       "expired": "Licence expired",
       "expiredReason": "Driving licence expired"
+    },
+    "pickerl": {
+      "due": "Pickerl due {{month}}",
+      "expired": "Pickerl expired {{month}}",
+      "expiresDuringLoan": "Pickerl expires during loan {{month}}",
+      "handOverUntil": "Hand-over only until {{date}}",
+      "handOverClosed": "Hand-over blocked",
+      "blockedReason": "Pickerl expired: hand-over blocked"
+    },
+    "insurance": {
+      "until": "Insurance until {{date}}",
+      "expired": "Insurance expired {{date}}",
+      "reminderTitle": "Insurance due"
     },
     "saveAnyway": "Save anyway",
     "longPeriod": {
@@ -4389,6 +4404,7 @@
     "loanerEditBooking": "Edit loaner booking",
     "loanerExtend": "Extend loaner vehicle loan",
     "orderLoanerBook": "Book loaner",
+    "orderLoanerMatchPickup": "Extend loaner to pickup",
     "loanerFeeInvoice": "Invoice loaner cost",
     "loanerFeeWaive": "Waive loaner cost",
     "loanerLinkOrder": "Link order to loan",
@@ -4839,6 +4855,16 @@
     "requestedByCustomer": "Requested by customer"
   },
   "orderLoaner": {
+    "pickup": {
+      "endsBefore": "Loaner ends before pickup",
+      "extendUntil": "Extend to {{date}}",
+      "title": "Extend the loaner to {{date}} too?",
+      "period": "{{car}}: {{from}} → {{to}}",
+      "keep": "Keep as is",
+      "taken": "Car is booked afterwards",
+      "showBooking": "View reservation",
+      "checkFailed": "Bookings not loaded"
+    },
     "title": "Book loaner",
     "summary": "{{customer}} · Order {{order}}",
     "freeVehicles": "Free cars",

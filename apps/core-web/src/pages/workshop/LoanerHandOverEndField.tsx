@@ -33,7 +33,7 @@ export function LoanerHandOverEndField({ end }: { end: LoanerHandOverEnd }) {
         </p>
       ) : null}
       {end.needsConfirm ? (
-        <LoanerLongPeriodConfirm id='handover-long-period' checked={end.confirmed} onChange={end.setConfirmed} />
+        <LoanerLongPeriodConfirm id='handover-long-period' checked={end.confirmed} onChange={end.setConfirmed} error={end.unconfirmed} />
       ) : null}
     </div>
   )

@@ -7,6 +7,7 @@ import { appointmentWindow, fromLocalDateTimeValue, toLocalDateTimeValue } from 
 import { getErrorMessage } from '@/lib/error-utils'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { isLongLoanerPeriod } from '@/pages/workshop/loaner-datetime'
+import { useLongPeriodConfirmation } from '@/pages/workshop/use-long-period-confirmation'
 import { loanerPeriodForOrder, type LoanerOrderSchedule } from '@/pages/workshop/loaner-order-range'
 
 interface IntakeLoanerSchedule {
@@ -85,7 +86,7 @@ export function useIntakeLoaner(
   const occupied = availability.data?.data.some((item) => item.vehicle.id === vehicleId && !item.available)
   const selectedId = occupied ? null : vehicleId
   const createBooking = useCreateLoanerBooking()
-  const [longConfirmed, setLongConfirmed] = useState(false)
+  const [longConfirmed, setLongConfirmed] = useLongPeriodConfirmation(`${period?.from} ${period?.to}`)
   const long = period !== null && isLongLoanerPeriod(period.from, period.to)
 
   /** Books the chosen vehicle for the new order; true when none was requested or the booking succeeded. */

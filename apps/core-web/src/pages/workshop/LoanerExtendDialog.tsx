@@ -3,22 +3,21 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useExtendLoanerBooking } from '@/api/loaner-booking-extend'
-import { getLoanerBookingCustomerLabel, type LoanerBooking } from '@/api/loaner-vehicles'
+import { getLoanerBookingCustomerLabel, useLoanerBooking, type LoanerBooking } from '@/api/loaner-vehicles'
 import { useWorkshopOrder } from '@/api/workshop'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 import { oneDayAfter, returnDateProblem, toLocalDateTimeInput } from './loaner-datetime'
 import { LoanerLongPeriodConfirm } from './LoanerLongPeriodConfirm'
+import { LoanerPickerlNotice } from './LoanerPickerlNotice'
 import { useLoanerReturnChange } from './use-loaner-return-change'
 import {
   LoanerOverlapAlert,
-  readBookedPeriod,
-  readOverlapConflict,
+  reportExtendFailure,
   type BookedPeriod,
   type OverlapConflict,
 } from './loaner-overlap-conflict'
@@ -31,6 +30,7 @@ export function LoanerExtendDialog({ booking, onClose }: { booking: LoanerBookin
 function LoanerExtendDialogContent({ booking, onClose }: { booking: LoanerBooking; onClose: () => void }) {
   const { t } = useTranslation('workshop')
   const extend = useExtendLoanerBooking()
+  const { data: detail } = useLoanerBooking(booking.id)
   const { data: order } = useWorkshopOrder(booking.workshopOrderId ?? '')
   const [plannedTo, setPlannedTo] = useState(() => toLocalDateTimeInput(booking.plannedTo))
   const [conflict, setConflict] = useState<OverlapConflict | BookedPeriod | null>(null)
@@ -55,9 +55,7 @@ function LoanerExtendDialogContent({ booking, onClose }: { booking: LoanerBookin
       toast.success(t(change.texts.done))
       onClose()
     } catch (error) {
-      const overlap = readOverlapConflict(error) ?? readBookedPeriod(error)
-      if (overlap) setConflict(overlap)
-      else toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
+      reportExtendFailure(error, setConflict, t('loaner.toast.saveFailed'))
     }
   }
 
@@ -102,6 +100,7 @@ function LoanerExtendDialogContent({ booking, onClose }: { booking: LoanerBookin
               </Button>
             ) : null}
           </DialogFooter>
+          <LoanerPickerlNotice pickerl={detail?.loanerVehicle?.pickerl} from={booking.plannedFrom} to={plannedTo} handedOver />
           {conflict ? <LoanerOverlapAlert conflict={conflict} /> : null}
           {change.needsConfirm ? (
             <LoanerLongPeriodConfirm id='extend-long-period' checked={change.confirmed} onChange={change.setConfirmed} />

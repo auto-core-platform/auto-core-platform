@@ -104,6 +104,38 @@ describe('OrderLoanerBookDialog', () => {
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
   })
 
+  // AUT-3997: the booking warns about an expired Pickerl and still books.
+  it('warns about an expired Pickerl of the chosen car without blocking', () => {
+    const pickerl = { dueMonth: '2024-01', latestValidUntil: '2024-05-31' }
+    availability = { isError: false, isLoading: false, data: { data: [{ vehicle: { ...vehicle('v1', 'Polo'), pickerl }, available: true }] } }
+    render(<OrderLoanerBookDialog target={target} onClose={vi.fn()} />)
+    expect(screen.queryByTestId('loaner-pickerl-notice')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
+    expect(screen.getByTestId('loaner-pickerl-notice').textContent).toBe('loaner.pickerl.expired · loaner.pickerl.handOverClosed')
+    expect(screen.getByRole('button', { name: 'orderLoaner.book' })).toBeEnabled()
+  })
+
+  // AUT-4002: a loan over 14 days needs a confirmation before the API accepts it.
+  it('blocks a long period until confirmed, sends the confirmation and asks again for another date', async () => {
+    mutateAsync.mockResolvedValue({})
+    const long = { ...target, schedule: { scheduledStartAt: '2099-01-02T08:00:00.000Z', scheduledEndAt: '2099-01-30T17:00:00.000Z' } }
+    render(<OrderLoanerBookDialog target={long} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
+    const book = screen.getByRole('button', { name: 'orderLoaner.book' })
+    expect(book).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason').textContent).toBe('loaner.longPeriod.required')
+
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(book).toBeEnabled()
+    fireEvent.change(screen.getByLabelText('loaner.plannedTo'), { target: { value: '2101-01-30T17:00' } })
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'orderLoaner.book' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ confirmLongPeriod: true })))
+  })
+
   it('renders nothing without a target', () => {
     const { container } = render(<OrderLoanerBookDialog target={null} onClose={vi.fn()} />)
     expect(container.innerHTML).toBe('')

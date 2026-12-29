@@ -2720,7 +2720,8 @@
       "affectedNone": "Keine offenen Reservierungen.",
       "confirmMaintenance": "In Werkstatt setzen",
       "confirmRetire": "Außer Dienst setzen",
-      "confirmRemove": "Entfernen"
+      "confirmRemove": "Entfernen",
+      "insuranceValidUntil": "Versicherung gültig bis"
     },
     "columns": {
       "name": "Name",
@@ -2728,7 +2729,8 @@
       "status": "Status",
       "atCustomer": "Bei Kunde",
       "returnDue": "Zurück am",
-      "nextReservation": "Nächste Reservierung"
+      "nextReservation": "Nächste Reservierung",
+      "due": "Termine"
     },
     "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Buchungen · {{name}}",
@@ -3136,6 +3138,19 @@
       "missing": "Angabe fehlt",
       "expired": "Führerschein abgelaufen",
       "expiredReason": "Führerschein abgelaufen"
+    },
+    "pickerl": {
+      "due": "Pickerl fällig {{month}}",
+      "expired": "Pickerl abgelaufen {{month}}",
+      "expiresDuringLoan": "Pickerl läuft in der Leihe ab {{month}}",
+      "handOverUntil": "Übergabe nur bis {{date}}",
+      "handOverClosed": "Übergabe gesperrt",
+      "blockedReason": "Pickerl abgelaufen: Übergabe gesperrt"
+    },
+    "insurance": {
+      "until": "Versicherung bis {{date}}",
+      "expired": "Versicherung abgelaufen {{date}}",
+      "reminderTitle": "Versicherung fällig"
     },
     "saveAnyway": "Trotzdem speichern",
     "longPeriod": {
@@ -4389,6 +4404,7 @@
     "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
     "orderLoanerBook": "Ersatzwagen buchen",
+    "orderLoanerMatchPickup": "Ersatzwagen bis Abholung verlängern",
     "loanerFeeInvoice": "Leihkosten verrechnen",
     "loanerFeeWaive": "Leihkosten erlassen",
     "loanerLinkOrder": "Auftrag mit Leihe verknüpfen",
@@ -4839,6 +4855,16 @@
     "requestedByCustomer": "Vom Kunden angefragt"
   },
   "orderLoaner": {
+    "pickup": {
+      "endsBefore": "Ersatzwagen endet vor der Abholung",
+      "extendUntil": "Bis {{date}} verlängern",
+      "title": "Ersatzwagen auch bis {{date}} verlängern?",
+      "period": "{{car}}: {{from}} → {{to}}",
+      "keep": "Nicht ändern",
+      "taken": "Wagen danach vergeben",
+      "showBooking": "Reservierung ansehen",
+      "checkFailed": "Buchungen nicht geladen"
+    },
     "title": "Ersatzwagen buchen",
     "summary": "{{customer}} · Auftrag {{order}}",
     "freeVehicles": "Freie Wagen",

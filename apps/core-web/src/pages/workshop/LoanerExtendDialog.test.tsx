@@ -10,6 +10,10 @@ const extend = vi.hoisted(() => vi.fn())
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/api/loaner-booking-extend', () => ({ useExtendLoanerBooking: () => ({ mutateAsync: extend, isPending: false }) }))
+vi.mock('@/api/loaner-vehicles', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/loaner-vehicles')>()),
+  useLoanerBooking: () => ({ data: undefined }),
+}))
 vi.mock('@/api/workshop', () => ({ useWorkshopOrder: () => ({ data: undefined }) }))
 
 const DAY = 24 * 60 * 60 * 1000

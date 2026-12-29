@@ -1229,6 +1229,92 @@ describe('Loaner vehicles (e2e)', () => {
       .expect(201);
   });
 
+  describe('due dates of the loaner (AUT-3997)', () => {
+    async function recordSticker(year: number, month: number) {
+      const fleet = await prisma.loanerVehicle.findFirstOrThrow({
+        where: { tenant_id: tenant.tenantId, id: loanerVehicleId },
+      });
+      await prisma.vehicleInspectionRecord.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          vehicle_id: fleet.vehicle_id,
+          inspection_type: 'PICKERL_57A',
+          inspected_on: new Date(Date.UTC(year - 1, month - 1, 15)),
+          plaketten_valid_until_year: year,
+          plaketten_valid_until_month: month,
+        },
+      });
+    }
+
+    const handOver = (bookingId: string) =>
+      post(`${bookingId}/hand-over`, {
+        odometerOut: 1000,
+        fuelOut: 50,
+        driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+      });
+
+    const fleetRow = async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/workshop/loaner-vehicles')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      return response.body.data[0];
+    };
+
+    it('books a car with a Pickerl of 01/2024 but refuses the hand-over', async () => {
+      await recordSticker(2024, 1);
+      expect((await fleetRow()).pickerl).toEqual({
+        dueMonth: '2024-01',
+        latestValidUntil: '2024-05-31',
+      });
+
+      const created = await createReservedBooking();
+      moveClockToStart(created);
+      const detail = await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-bookings/${created.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(detail.body.loanerVehicle.pickerl.dueMonth).toBe('2024-01');
+
+      const refused = await handOver(created.id).expect(409);
+      expect(refused.body.code).toBe('LOANER_PICKERL_EXPIRED');
+      await expect(
+        prisma.loanerBooking.findFirstOrThrow({
+          where: { tenant_id: tenant.tenantId, id: created.id },
+        }),
+      ).resolves.toMatchObject({ status: 'RESERVED', handed_over_at: null });
+    });
+
+    it('hands over an expired Pickerl inside the tolerance period', async () => {
+      await recordSticker(2026, 8);
+      const created = await createReservedBooking();
+      moveClockToStart(created);
+      await handOver(created.id).expect(201);
+    });
+
+    it('shows no due date without any inspection data', async () => {
+      expect(await fleetRow()).toMatchObject({
+        pickerl: null,
+        insuranceValidUntil: null,
+      });
+    });
+
+    it('saves, clears and validates the insurance end date', async () => {
+      const patch = (insuranceValidUntil: string | null) =>
+        request(app.getHttpServer())
+          .patch(`/api/workshop/loaner-vehicles/${loanerVehicleId}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ insuranceValidUntil });
+
+      await patch('2026-12-31').expect(200);
+      expect((await fleetRow()).insuranceValidUntil).toBe('2026-12-31');
+      await patch('2026-02-30').expect(400);
+      await patch(null).expect(200);
+      expect((await fleetRow()).insuranceValidUntil).toBeNull();
+    });
+  });
+
   it('rejects return before handover', async () => {
     const created = await createReservedBooking();
     const response = await request(app.getHttpServer())

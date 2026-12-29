@@ -1,13 +1,15 @@
 import { useState } from 'react'
 
 import { needsLongPeriodConfirm, proposedHandOverEnd, toLocalDateTimeInput } from './loaner-datetime'
+import { useLongPeriodConfirmation } from './use-long-period-confirmation'
 
 /** New planned end of a hand-over at or after the old one (mirrors the API). */
 export function useLoanerHandOverEnd(booking: { plannedFrom: string; plannedTo: string }, handedOverAt: string | undefined) {
   const [openedAt] = useState(() => Date.now())
   const [now, setNow] = useState(openedAt)
-  const [value, setValue] = useState(() => proposedHandOverEnd(booking.plannedFrom, booking.plannedTo, openedAt))
-  const [confirmed, setConfirmed] = useState(false)
+  const [proposal] = useState(() => proposedHandOverEnd(booking.plannedFrom, booking.plannedTo, openedAt))
+  const [value, setValue] = useState(proposal)
+  const [confirmed, setConfirmed] = useLongPeriodConfirmation(value)
   const [showError, setShowError] = useState(false)
   const isLate = (at: number) => new Date(handedOverAt ?? at).getTime() >= new Date(booking.plannedTo).getTime()
   const late = isLate(now)
@@ -31,9 +33,10 @@ export function useLoanerHandOverEnd(booking: { plannedFrom: string; plannedTo: 
     min: toLocalDateTimeInput(new Date(openedAt).toISOString()),
     invalid: showError && !inFuture(now),
     needsConfirm,
+    unconfirmed: showError && needsConfirm && !confirmed,
     confirmed,
     setConfirmed,
-    dirty: confirmed,
+    dirty: confirmed || value !== proposal,
     payload: () =>
       late ? { plannedTo: new Date(value).toISOString(), confirmLongPeriod: (needsConfirm && confirmed) || undefined } : {},
     validate: () => {

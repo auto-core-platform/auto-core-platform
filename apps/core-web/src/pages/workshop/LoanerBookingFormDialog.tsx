@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { LoanerBookingPeriodFields } from './LoanerBookingPeriodFields'
+import { LoanerPickerlNotice } from './LoanerPickerlNotice'
 import { LoanerBookingRateField } from './LoanerBookingRateField'
 import { LoanerBookingVehicleStatus } from './LoanerBookingVehicleStatus'
 import { LoanerBookingOrderField } from './LoanerBookingOrderField'
@@ -88,6 +89,11 @@ function LoanerBookingFormContent({
             onFromChange={form.setFrom}
             onToChange={form.setTo}
             onQuickRange={form.periodState.applyQuickRange}
+          />
+          <LoanerPickerlNotice
+            pickerl={fleet.find((vehicle) => vehicle.id === form.vehicleId)?.pickerl}
+            from={form.range.from}
+            to={form.range.to}
           />
           <LoanerBookingRateField rate={form.rate} />
           {form.conflict ? <LoanerOverlapAlert conflict={form.conflict} /> : null}

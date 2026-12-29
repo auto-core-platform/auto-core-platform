@@ -8611,6 +8611,8 @@ model LoanerVehicle {
   status               LoanerVehicleStatus   @default(AVAILABLE)
   daily_rate_cents     Int?
   insurance_note       String?
+  /// AUT-3997: last day of the insurance cover.
+  insurance_valid_until DateTime?            @db.Date
   active               Boolean               @default(true)
   prepare_after_return Boolean               @default(false)
   bookings             LoanerBooking[]
