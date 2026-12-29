@@ -1,4 +1,5 @@
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
+import { LIST_RETURN_GC_TIME_MS } from '@/lib/infinite-list-query'
 import { useCursorList } from './cursor-list'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
@@ -42,6 +43,7 @@ function useTyreSetCursorList(filters: TyreSetOffsetListParams, enabled: boolean
     countKey: tyreStorageKeys.cappedCount(params),
     params,
     countParams: params,
+    gcTime: LIST_RETURN_GC_TIME_MS,
   })
 }
 
