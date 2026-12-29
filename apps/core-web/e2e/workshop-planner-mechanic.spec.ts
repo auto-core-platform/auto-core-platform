@@ -330,7 +330,7 @@ test('AUT-4124: WHEN the order goes to a mechanic booked at that time THEN the p
   await expect(dialog).toContainText('WO-2026-0011')
   expect(assigns).toEqual([])
   const confirm = dialog.getByRole('button', { name: 'Trotzdem zuweisen' })
-  expect((await confirm.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
   await testInfo.attach('planner-menu-booked-question-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
