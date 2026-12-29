@@ -217,6 +217,28 @@ describe('Part not found in its bin (AUT-4108) (e2e)', () => {
     expect(Number(demand[0].shortageQuantity)).toBe(1);
   });
 
+  it('WHEN one piece is already in the tote THEN it stays reserved and only the rest goes to the demand list', async () => {
+    const fixture = await createOrder();
+    await reserveInBinA(fixture);
+    await api()
+      .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
+      .set('Authorization', bearer())
+      .send({
+        destinationLocationId: await createLocation(
+          `TOTE-${fixture.lineId}`,
+          'staging_tote',
+        ),
+        items: [{ workshopTaskLineItemId: fixture.lineId, quantity: 1 }],
+      })
+      .expect(201);
+
+    await report(fixture, 0).expect(201);
+
+    expect(await stockAt(fixture, fixture.binA)).toEqual([2, 0]);
+    const demand = await demandFor(fixture);
+    expect(Number(demand[0].shortageQuantity)).toBe(1);
+  });
+
   it('WHEN a permitted user corrects the stock THEN the movement names the person and the order', async () => {
     const fixture = await createOrder();
     const res = await report(fixture, 0).expect(201);

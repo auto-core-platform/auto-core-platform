@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -5,6 +6,7 @@ import { toast } from 'sonner'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useAdjustInventoryStock } from '@/api/inventory'
+import { workshopKeys } from '@/api/workshop/keys'
 import { useReportPickNotFound, type PickNotFoundResult } from '@/api/workshop-pick-not-found'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -31,9 +33,10 @@ export interface PickNotFoundDialogProps {
 
 type Report = PickNotFoundResult & { counted: number }
 
-function CorrectStockButton({ report, note }: { report: Report; note: string }) {
+function CorrectStockButton({ orderId, report, note }: { orderId: string; report: Report; note: string }) {
   const { t } = useTranslation('workshop')
   const adjust = useAdjustInventoryStock(report.catalogItemId)
+  const queryClient = useQueryClient()
   if (!can(useAccess(), 'stock.adjust')) return null
   if (adjust.isSuccess) {
     return (
@@ -51,13 +54,19 @@ function CorrectStockButton({ report, note }: { report: Report; note: string }) 
         data-action-id={ENTITY_ACTION_IDS.workshopPartLineNotFound}
         disabled={adjust.isPending}
         onClick={() =>
-          adjust.mutate({
-            locationId: report.locationId,
-            countedQuantity: report.counted,
-            expectedQuantity: Number(report.expectedQuantity),
-            reason: 'SHRINKAGE',
-            note,
-          })
+          adjust.mutate(
+            {
+              locationId: report.locationId,
+              countedQuantity: report.counted,
+              expectedQuantity: Number(report.expectedQuantity),
+              reason: 'SHRINKAGE',
+              note,
+            },
+            {
+              onSuccess: () =>
+                void queryClient.invalidateQueries({ queryKey: workshopKeys.pickAvailability(orderId) }),
+            },
+          )
         }
       >
         {t('pick.notFound.correct', { qty: formatQuantity(report.counted) })}
@@ -75,13 +84,13 @@ function CorrectStockButton({ report, note }: { report: Report; note: string }) 
 function NotFoundNextSteps({ report, ...props }: PickNotFoundDialogProps & { report: Report }) {
   const { t } = useTranslation('workshop')
   const access = useAccess()
-  const { target, orderNumber, onClose, onUseBin } = props
+  const { target, orderId, orderNumber, onClose, onUseBin } = props
   return (
     <div className='space-y-3'>
       <p role='status' className='text-sm'>
         {t('pick.notFound.reported', { count: report.countNumber })}
       </p>
-      <CorrectStockButton report={report} note={t('pick.notFound.note', { order: orderNumber, bin: target.bin })} />
+      <CorrectStockButton orderId={orderId} report={report} note={t('pick.notFound.note', { order: orderNumber, bin: target.bin })} />
       {report.otherBins.slice(0, 3).map((bin) => (
         <Button
           key={bin.id}
@@ -137,7 +146,7 @@ function NotFoundQuantityForm({
         locationId: target.locationId,
         countedQuantity: counted,
       })
-      onReported(target.lineId, counted)
+      onReported(target.lineId, Math.min(counted, target.openQuantity))
       onReport({ ...result, counted })
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('pick.notFound.failed')))

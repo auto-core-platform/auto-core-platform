@@ -149,7 +149,7 @@ describe('Nicht gefunden in the pick drawer (AUT-4108)', () => {
       expectedQuantity: 3,
       reason: 'SHRINKAGE',
       note: 'Nicht gefunden · Auftrag WO-2026-0001 · Fach 05',
-    })
+    }, expect.any(Object))
   })
 
   it('WHEN another bin holds the part THEN one tap takes it from there', async () => {
