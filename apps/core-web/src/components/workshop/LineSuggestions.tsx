@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
 import { partBrandDescription } from '@/lib/part-line-text'
 import { cn, formatCurrency } from '@/lib/utils'
-import type { LineOption } from './line-suggestion-options'
+import type { LineHits, LineOption } from './line-suggestion-options'
 
 export type LineSearchState = 'searching' | 'failed' | 'ready'
 
@@ -39,6 +39,10 @@ function Choice({ title, note, hint, aside }: { title: ReactNode; note?: ReactNo
   )
 }
 
+function supersededHint(by: LineHits['parts'][number]['supersededBy'], t: TFunction<'workshop'>) {
+  return by ? t('taskLineEditor.supersededBy', { sku: by.supplierPartNumber, qty: formatNumber(by.quantityOnHand) }) : null
+}
+
 function choiceOf(option: LineOption, text: string, t: TFunction<'workshop'>): ReactNode {
   switch (option.kind) {
     case 'labor': {
@@ -54,14 +58,7 @@ function choiceOf(option: LineOption, text: string, t: TFunction<'workshop'>): R
       return (
         <Choice
           title={partBrandDescription(part.brand, part.description)}
-          hint={
-            part.supersededBy
-              ? t('taskLineEditor.supersededBy', {
-                  sku: part.supersededBy.supplierPartNumber,
-                  qty: formatNumber(part.supersededBy.quantityOnHand),
-                })
-              : null
-          }
+          hint={supersededHint(part.supersededBy, t)}
           note={
             <>
               {part.supplierPartNumber}
