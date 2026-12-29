@@ -111,6 +111,8 @@
       "preview": "Vorschau",
       "previewLoading": "Vorschau wird geladen…",
       "previewError": "Vorschau konnte nicht erstellt werden.",
+      "print": "Drucken",
+      "mail": "Mailen",
       "previewTitle": "Rechnungsvorschau",
       "downloadPdf": "PDF herunterladen",
       "pdfSuccess": "Rechnungs-PDF erfolgreich heruntergeladen",
@@ -335,7 +337,6 @@
       "notFound": "Auftrag nicht gefunden",
       "breadcrumbFallback": "Kundenauftrag",
       "print": {
-        "menu": "Belege",
         "pickList": "Kommissionierschein drucken",
         "deliveryNote": "Lieferschein drucken",
         "orderConfirmation": "Auftragsbestätigung drucken",

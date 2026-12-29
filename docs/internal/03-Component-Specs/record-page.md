@@ -31,11 +31,24 @@ Every page that shows one record (order, invoice, customer, vehicle) has the sam
 |------|---------|
 | `main` | The one button that comes next. A second one moves to "⋯" |
 | `status` | Menu behind the status badge |
-| `documents` | Menu "Belege": print, preview, send |
+| `documents` | Menu "Belege": print, preview, send. A single document is a button with its own name. `documentsExtra` stands below the entries (scanner code) |
 | `new` | Menu "Neu": starts another record from this one |
 | `more` | "⋯". Destructive steps stand last and in red |
 
 A blocked step gets its text from `unavailableReason` of the registry action or from `reason`. A registry action with `href` becomes a real link.
+
+Flags of a step:
+
+| Flag | Use it when |
+|------|---------|
+| `loading` | The step runs right now |
+| `pending` | The button waits for unsaved input. Ctrl+K keeps the step, because its run saves first |
+| `danger` | The step ends something, but the registry does not mark it `destructive` |
+| `reasonOnPage` | The user looks for the step: its reason stands below the buttons, not only in the menu |
+
+Ctrl+K lists a step once, also when the record has it in `build-palette-context-section.ts` already; that entry wins.
+
+`side` as a list gives every entry its own panel. Keep an entry that is empty now as `null`, so the others keep what is typed in them.
 
 ## Example
 
@@ -58,12 +71,16 @@ const actions = useRecordActions('invoice', { record, context, name: invoice.inv
 ## Converting a page
 
 1. List every step, card, notice and total of the old page. Nothing may get lost; the existing tests are the check list.
-2. Put the steps into `useRecordActions` and the rest into the slots of `RecordPage`. Cards keep their component.
+2. Put the steps into `useRecordActions` and the rest into the slots of `RecordPage`. Cards keep their component. Keep `record`, `context` and `steps` in a `useMemo` and handlers in `useStableRun` (`features/actions/use-stable-run.ts`): a new list is published to Ctrl+K again.
 3. Delete own phone lists, own gaps and own card frames.
-4. Delete the line of the page in `record-page.guard.test.ts`.
-5. In the browser tests of the page, run and check the steps only through `apps/core-web/e2e/pom/RecordPagePOM.ts`
+4. Call `usePageBreadcrumbs` next to the query of the page, so that the path also stands while the record loads.
+5. Delete the line of the page in `record-page.guard.test.ts`.
+6. Search `apps/core-web/e2e` for the old test ids, button names and reason texts. A step that moved into a menu needs its menu opened first; a check that something is absent must name the new place, or it passes without checking.
+7. In the browser tests of the page, run and check the steps only through `apps/core-web/e2e/pom/RecordPagePOM.ts`
    (`run`, `expectOffered`, `expectNotOffered`, `expectBlocked`, all by `data-action-id`), never by button name or test
-   id. Every menu entry carries `data-action-id`.
+   id; then a step can move without a change in a spec. Every menu entry carries `data-action-id`.
+
+Slots for special cases: `mainAction` (own main button, e.g. a split button), `factsBar` (facts edited in place), `noticeDetails` (the notices in full), `unsaved` (Ctrl+Enter saves first).
 
 Editable line grids, dialogs and print sheets stay outside the kit. An editor passes its lines as children and its own bar as `footer`.
 

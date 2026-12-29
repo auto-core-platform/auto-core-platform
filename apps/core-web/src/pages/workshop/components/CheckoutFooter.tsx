@@ -200,9 +200,11 @@ function FooterMainAction({ primaryAction, ...props }: FooterProps & { primaryAc
  * primary action of the page: the given one, else the checkout; while that is open, creating or issuing the invoice. Ctrl+Enter
  * presses it.
  */
-export function CheckoutFooter({ primaryAction, reason, overApprovalInReason = false, netStands, outstanding = 'none', ...props }: FooterProps & {
+export function CheckoutFooter({ primaryAction, issuedActions, reason, overApprovalInReason = false, netStands, outstanding = 'none', ...props }: FooterProps & {
   /** The main action of the order; undefined: the checkout. Null: nothing to do here, or not known yet. */
   primaryAction?: ReactNode
+  /** AUT-4065: print, mail and payment of the issued invoice. */
+  issuedActions?: ReactNode
   /** What the order waits for, one short line below the main action. */
   reason?: string | null
   /** The reason names the extra cost, so the totals do not repeat it; beside the open billing there is no reason. */
@@ -227,6 +229,7 @@ export function CheckoutFooter({ primaryAction, reason, overApprovalInReason = f
       compactOnPhone
       steadyReason
       netStands={netStands}
+      secondaryRow={issuedActions}
       className="mt-auto"
       net={totals.net}
       vat={totals.vat}

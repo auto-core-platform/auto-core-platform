@@ -27,7 +27,10 @@ import {
   deactivationMarks,
   onlyVisibleCatalogItems,
 } from './catalog-item-lifecycle.js';
-import { findChainEndIds } from './inventory-chain-ends.js';
+import {
+  findChainEndIds,
+  MAX_SUPERSESSION_HOPS,
+} from './inventory-chain-ends.js';
 import { findSimilarSkuItems } from './catalog-item-similar-sku.js';
 import { AtpService } from './atp.service.js';
 import { buildInventoryOrderBy } from './inventory-list-query.js';
@@ -142,8 +145,6 @@ function buildCatalogItemInclude(
     },
   } satisfies Prisma.CatalogItemInclude;
 }
-
-const MAX_SUPERSESSION_HOPS = 10;
 
 export interface AvailabilityCheckResult {
   sku: string;

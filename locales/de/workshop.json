@@ -1261,7 +1261,7 @@
       "shortage": "Fehlmenge {{qty}}",
       "scanLabel": "Scannen",
       "scanPlaceholder": "Teilenummer scannen",
-      "scanCounted": "{{itemNo}}: {{count}} von {{open}}",
+      "scanCounted": "{{itemNo}}: {{counted}} von {{open}}",
       "scanComplete": "{{itemNo}}: bereits komplett",
       "scanUnknown": "{{code}}: nicht benötigt, nichts gebucht",
       "pickAll": "Alles kommissionieren",
@@ -3380,7 +3380,17 @@
       "running": "läuft"
     }
   },
+  "partSuccessor": {
+    "supersededBy": "Ersetzt durch {{sku}} · Bestand {{qty}}",
+    "bin": "Fach {{bin}}",
+    "replace": "Durch Nachfolger ersetzen",
+    "replaceAria": "{{name}}: durch Nachfolger ersetzen",
+    "replaced": "Nachfolger {{sku}} übernommen",
+    "failed": "Ersetzen fehlgeschlagen",
+    "paletteHeading": "Nachfolger"
+  },
   "taskLineEditor": {
+    "supersededBy": "Ersetzt durch {{sku}} · Bestand {{qty}}",
     "bearer": {
       "label": "Kostenträger",
       "aria": "Kostenträger {{name}}",
@@ -5880,7 +5890,10 @@
       "INSURANCE": "Versicherung",
       "PHOTO": "Foto",
       "OTHER": "Sonstiges"
-    }
+    },
+    "previousHolder": "Vorbesitzer",
+    "fromVehicle": "Fahrzeugakte",
+    "order": "Auftrag {{number}}"
   },
   "orderPartyChange": {
     "changeCustomer": "Kunde ändern",

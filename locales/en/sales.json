@@ -111,6 +111,8 @@
       "preview": "Preview",
       "previewLoading": "Loading preview…",
       "previewError": "Preview could not be created.",
+      "print": "Print",
+      "mail": "Email",
       "previewTitle": "Invoice preview",
       "downloadPdf": "Download PDF",
       "pdfSuccess": "Invoice PDF downloaded successfully",
@@ -335,7 +337,6 @@
       "notFound": "Order not found",
       "breadcrumbFallback": "Sales order",
       "print": {
-        "menu": "Documents",
         "pickList": "Print pick list",
         "deliveryNote": "Print delivery note",
         "orderConfirmation": "Print order confirmation",

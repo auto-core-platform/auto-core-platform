@@ -5,9 +5,10 @@ import * as inventoryApi from '@/api/inventory'
 import type { CounterOrderStatus } from '@/api/counter-parts'
 import type { SalesOrder } from '@/api/types'
 import { accessForRole } from '@/access/test-access'
+import { DocumentNotices } from '@/components/document/DocumentNotices'
 import { deCommon } from '@/test/de-common'
 import { deSales } from '@/test/de-sales'
-import { SalesOrderNotices } from './SalesOrderNotices'
+import { useSalesOrderNotices } from './use-sales-order-notices'
 import { useSalesOrderSupply } from './useSalesOrderSupply'
 
 const mocks = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'TECH', counter: undefined as unknown, failed: false, retry: vi.fn() }))
@@ -45,7 +46,7 @@ function Page({ value }: { value: SalesOrder }) {
   const supply = useSalesOrderSupply(value)
   return (
     <div data-supply={supply.supply.kind} data-testid="page">
-      <SalesOrderNotices order={value} supply={supply} />
+      <DocumentNotices notices={useSalesOrderNotices(value, supply)} />
     </div>
   )
 }

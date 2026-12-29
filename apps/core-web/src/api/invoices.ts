@@ -235,6 +235,8 @@ export async function generateAndDownloadInvoicePdf(
   options?: {
     onPoll?: (attempt: number) => void
     signal?: AbortSignal
+    /** AUT-3324: only read; generation is requested when the PDF is missing. */
+    readFirst?: boolean
   },
 ): Promise<Blob> {
   return generateAndDownloadPdfBlob({

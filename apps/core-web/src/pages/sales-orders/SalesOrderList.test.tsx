@@ -129,7 +129,9 @@ describe('SalesOrderList quotes (AUT-3370)', () => {
     ]
     renderList()
 
-    const old = await screen.findByRole('row', { name: /SO-2026-0001/i })
+    // Waits for the text: looking for a row by its name takes too long to repeat within a second.
+    await screen.findByText('SO-2026-0001')
+    const old = screen.getByRole('row', { name: /SO-2026-0001/i })
     expect(old).toHaveTextContent(deEnums.status.QUOTE_EXPIRED)
     expect(screen.getByRole('row', { name: /SO-2026-0002/i })).toHaveTextContent(deEnums.status.QUOTE)
     expect(screen.getByRole('link', { name: deSales.orders.list.newQuote })).toHaveAttribute('href', '/sales-orders/new?quote=1')

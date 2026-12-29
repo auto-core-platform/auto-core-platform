@@ -66,6 +66,7 @@ import type {
 } from './workshop-pick-allocation.helpers.js';
 
 import Decimal = Prisma.Decimal;
+import { loadOrderPartSuccessors } from './workshop-part-successors.js';
 
 export interface ValidateOrderStagingParams {
   tx: Prisma.TransactionClient;
@@ -277,6 +278,16 @@ export class WorkshopPickPartsService {
       throw new NotFoundException(`Workshop order ${orderId} not found`);
     }
     return { lines };
+  }
+
+  /** AUT-4058: successors of the superseded parts on the order, for the line and the pick drawer. */
+  async getPartSuccessors(orderId: string) {
+    return loadOrderPartSuccessors(
+      this.prisma,
+      await this.tenantContext.getTenantId(),
+      await this.siteContext.getSiteId(),
+      orderId,
+    );
   }
 
   /** "Aus Lager nehmen": frees the part line from its requisition/purchase-order binding so it can be picked. */

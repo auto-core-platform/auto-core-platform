@@ -16,17 +16,23 @@ export type OrderDocumentRowContext = {
   restore: () => void
 }
 
+/** Who may see and who may change the files; the order and the vehicle file ask for their own rights. */
+export type FilePermissions = { read: Parameters<typeof can>[1]; write: Parameters<typeof can>[1] }
+
+export const ORDER_FILE_PERMISSIONS: FilePermissions = { read: 'workshop.order.read', write: 'workshop.order.update' }
+export const VEHICLE_FILE_PERMISSIONS: FilePermissions = { read: 'vehicle.read', write: 'vehicle.update' }
+
 type AddAction = EntityActionDefinition<{ id: string }, OrderDocumentAddContext>
 type RowAction = EntityActionDefinition<{ id: string }, OrderDocumentRowContext>
 
-/** AUT-4038: adding files to a workshop order, by file picker or camera. */
-export function createOrderDocumentAddActions(t: TFunction<'workshop'>) {
+/** AUT-4038: adding files to a workshop order or vehicle, by file picker or camera. */
+export function createOrderDocumentAddActions(t: TFunction<'workshop'>, { write }: FilePermissions = ORDER_FILE_PERMISSIONS) {
   const add: AddAction = {
     id: ids.orderDocumentAdd,
     kind: 'run',
     label: t('orderDocuments.add'),
     icon: FilePlus2,
-    isAllowed: (access) => can(access, 'workshop.order.update'),
+    isAllowed: (access) => can(access, write),
     isEnabled: () => true,
     run: (_record, context) => context.pickFiles(),
   }
@@ -35,7 +41,7 @@ export function createOrderDocumentAddActions(t: TFunction<'workshop'>) {
     kind: 'run',
     label: t('orderDocuments.camera'),
     icon: Camera,
-    isAllowed: (access) => can(access, 'workshop.order.update'),
+    isAllowed: (access) => can(access, write),
     isEnabled: () => true,
     run: (_record, context) => context.openCamera(),
   }
@@ -43,13 +49,13 @@ export function createOrderDocumentAddActions(t: TFunction<'workshop'>) {
 }
 
 /** The actions of one file row. Delete needs no confirm: the row offers "undo". */
-export function createOrderDocumentRowActions(t: TFunction<'workshop'>) {
+export function createOrderDocumentRowActions(t: TFunction<'workshop'>, { read, write }: FilePermissions = ORDER_FILE_PERMISSIONS) {
   const open: RowAction = {
     id: ids.orderDocumentOpen,
     kind: 'run',
     label: t('orderDocuments.download'),
     icon: Download,
-    isAllowed: (access) => can(access, 'workshop.order.read'),
+    isAllowed: (access) => can(access, read),
     isEnabled: () => true,
     run: (_record, context) => context.open(),
   }
@@ -58,7 +64,7 @@ export function createOrderDocumentRowActions(t: TFunction<'workshop'>) {
     kind: 'run',
     label: t('orderDocuments.delete'),
     icon: Trash2,
-    isAllowed: (access) => can(access, 'workshop.order.update'),
+    isAllowed: (access) => can(access, write),
     isEnabled: () => true,
     run: (_record, context) => context.remove(),
   }
@@ -67,7 +73,7 @@ export function createOrderDocumentRowActions(t: TFunction<'workshop'>) {
     kind: 'run',
     label: t('orderDocuments.undo'),
     icon: RotateCcw,
-    isAllowed: (access) => can(access, 'workshop.order.update'),
+    isAllowed: (access) => can(access, write),
     isEnabled: () => true,
     run: (_record, context) => context.restore(),
   }
@@ -91,6 +97,7 @@ type FilesAction = EntityActionDefinition<{ id: string }, OrderDocumentFilesCont
 export function createOrderDocumentFileActions(
   t: TFunction<'workshop'>,
   files: { open: OrderFileTarget[]; remove: OrderFileTarget[]; restore: OrderFileTarget[] },
+  { read, write }: FilePermissions = ORDER_FILE_PERMISSIONS,
 ): FilesAction[] {
   const list = (
     base: { id: string; label: string; icon: LucideIcon; isAllowed: (access: Access) => boolean },
@@ -111,17 +118,17 @@ export function createOrderDocumentFileActions(
   })
   return [
     list(
-      { id: ids.orderDocumentOpen, label: t('orderDocuments.downloadFile'), icon: Download, isAllowed: (access) => can(access, 'workshop.order.read') },
+      { id: ids.orderDocumentOpen, label: t('orderDocuments.downloadFile'), icon: Download, isAllowed: (access) => can(access, read) },
       files.open,
       (file, context) => context.open(file),
     ),
     list(
-      { id: ids.orderDocumentDelete, label: t('orderDocuments.deleteFile'), icon: Trash2, isAllowed: (access) => can(access, 'workshop.order.update') },
+      { id: ids.orderDocumentDelete, label: t('orderDocuments.deleteFile'), icon: Trash2, isAllowed: (access) => can(access, write) },
       files.remove,
       (file, context) => context.remove(file.id),
     ),
     list(
-      { id: ids.orderDocumentRestore, label: t('orderDocuments.restoreFile'), icon: RotateCcw, isAllowed: (access) => can(access, 'workshop.order.update') },
+      { id: ids.orderDocumentRestore, label: t('orderDocuments.restoreFile'), icon: RotateCcw, isAllowed: (access) => can(access, write) },
       files.restore,
       (file, context) => context.restore(file.id),
     ),

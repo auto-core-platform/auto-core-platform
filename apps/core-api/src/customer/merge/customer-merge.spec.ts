@@ -262,3 +262,41 @@ describe('customer merge (AUT-2821)', () => {
     });
   });
 });
+
+describe('customer merge and vehicle files (AUT-3649)', () => {
+  it('moves the holder of a file, so it does not look like a previous one', async () => {
+    const updates: unknown[] = [];
+    const tx = new Proxy(
+      {},
+      {
+        get: (_target, model: string) => ({
+          findFirst: () => Promise.resolve(null),
+          findMany: () => Promise.resolve([]),
+          deleteMany: () => Promise.resolve({ count: 0 }),
+          updateMany: (args: unknown) => {
+            if (model === 'vehicleDocument') updates.push(args);
+            return Promise.resolve({ count: 0 });
+          },
+        }),
+      },
+    );
+
+    await moveCustomerRecords(
+      tx as never,
+      {
+        tenantId: 'tenant-1',
+        sourceId: 'source',
+        targetId: 'target',
+        fieldSources: {},
+        now: new Date(),
+      } as never,
+    );
+
+    expect(updates).toEqual([
+      {
+        where: { tenant_id: 'tenant-1', holder_customer_id: 'source' },
+        data: { holder_customer_id: 'target' },
+      },
+    ]);
+  });
+});

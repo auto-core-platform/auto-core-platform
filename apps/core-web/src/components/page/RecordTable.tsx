@@ -80,7 +80,7 @@ function BodyRow<Row>({ columns, row, href, linkColumn }: { columns: readonly Re
 function GroupRow({ title, total, columns }: { title?: ReactNode; total?: { label: string; value: string }; columns: number }) {
   return (
     <tr className="block bg-muted/40 @min-[40rem]/table:table-row">
-      <th scope="rowgroup" colSpan={columns - (total ? 1 : 0)} className="inline-block px-4 py-2 text-left font-semibold @min-[40rem]/table:table-cell">{title}</th>
+      <th scope="rowgroup" colSpan={Math.max(1, columns - (total ? 1 : 0))} className="inline-block px-4 py-2 text-left font-semibold @min-[40rem]/table:table-cell">{title}</th>
       {total ? (
         <td className="float-right px-4 py-2 text-right font-semibold tabular-nums @min-[40rem]/table:float-none @min-[40rem]/table:table-cell" aria-label={`${total.label}: ${total.value}`}>{total.value}</td>
       ) : null}

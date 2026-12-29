@@ -15,6 +15,8 @@ import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
 import { PickLineStock, PickSortToggle, usePickLineOrder } from '@/features/workshop/components/PickLineStock'
+import { PickLineSuccessor } from '@/features/workshop/components/PickLineSuccessor'
+import { SuccessorPalette } from '@/features/workshop/SuccessorPalette'
 import type { WorkshopOrder } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 import { Badge } from '@/components/ui/badge'
@@ -51,7 +53,7 @@ import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { cn } from '@/lib/utils'
 import { handlePickFailure } from '@/features/workshop/pick-failure'
 import type { PickLineError } from '@/features/workshop/pick-failure'
-import { getPickableQuantity } from '@/features/workshop/pick-availability'
+import { getOrderedQuantity, getPickableQuantity } from '@/features/workshop/pick-availability'
 import { usePickTakeFromStock } from '@/features/workshop/use-pick-take-from-stock'
 import { getPickDrawerLines, getPickRowDoneProps, isPickConfirmDisabled, getTotalOpenQuantity, normalizePickItems } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
@@ -72,6 +74,8 @@ interface WorkshopOrderPickDrawerProps {
   onOpenChange: (open: boolean) => void
   /** Shown on the tote slip (the order detail has no mechanic name). */
   mechanicName?: string | null
+  /** The page behind the drawer already offers "Durch Nachfolger ersetzen" in Cmd+K. */
+  successorCommandsOnPage?: boolean
 }
 
 type WorkshopOrderPickDrawerBodyProps = WorkshopOrderPickDrawerProps & {
@@ -821,6 +825,7 @@ function WorkshopOrderPickDrawerBody({
                       <RequestedTextNote requestedText={line.requestedText} description={line.description} />
                       <ReplacedPartNote replacesItemNo={line.replacesItemNo} />
                       <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} lineId={line.workshopTaskLineItemId} takeFromStock={takeFromStock} />
+                      <PickLineSuccessor order={order} lineId={line.workshopTaskLineItemId} ordered={getOrderedQuantity(availabilityByLineId.get(line.workshopTaskLineItemId))} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
                         {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.displayOpenQuantity)}
                       </div>
@@ -905,6 +910,7 @@ export function WorkshopOrderPickDrawer({
   open,
   onOpenChange,
   mechanicName,
+  successorCommandsOnPage = false,
 }: WorkshopOrderPickDrawerProps) {
   const { data: order, isLoading: isOrderLoading } = useWorkshopOrder(orderId ?? '')
   const { data: locations, isLoading: areLocationsLoading } = useLocations({ enabled: open })
@@ -917,6 +923,7 @@ export function WorkshopOrderPickDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
+      <SuccessorPalette order={order} enabled={open && !successorCommandsOnPage} paletteKey='successor-pick' />
       <SheetContent side='right' aria-describedby={undefined} className='w-full sm:max-w-3xl p-0 flex h-full flex-col'>
         <WorkshopOrderPickDrawerBody
           key={drawerStateKey}

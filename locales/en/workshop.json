@@ -1261,7 +1261,7 @@
       "shortage": "Shortage {{qty}}",
       "scanLabel": "Scan",
       "scanPlaceholder": "Scan part number",
-      "scanCounted": "{{itemNo}}: {{count}} of {{open}}",
+      "scanCounted": "{{itemNo}}: {{counted}} of {{open}}",
       "scanComplete": "{{itemNo}}: already complete",
       "scanUnknown": "{{code}}: not needed, nothing booked",
       "pickAll": "Pick All",
@@ -3380,7 +3380,17 @@
       "running": "running"
     }
   },
+  "partSuccessor": {
+    "supersededBy": "Superseded by {{sku}} · Stock {{qty}}",
+    "bin": "Bin {{bin}}",
+    "replace": "Replace with successor",
+    "replaceAria": "{{name}}: replace with successor",
+    "replaced": "Successor {{sku}} applied",
+    "failed": "Replacing failed",
+    "paletteHeading": "Successor"
+  },
   "taskLineEditor": {
+    "supersededBy": "Superseded by {{sku}} · Stock {{qty}}",
     "bearer": {
       "label": "Cost bearer",
       "aria": "Cost bearer {{name}}",
@@ -5880,7 +5890,10 @@
       "INSURANCE": "Insurance",
       "PHOTO": "Photo",
       "OTHER": "Other"
-    }
+    },
+    "previousHolder": "Previous holder",
+    "fromVehicle": "Vehicle file",
+    "order": "Order {{number}}"
   },
   "orderPartyChange": {
     "changeCustomer": "Change customer",
