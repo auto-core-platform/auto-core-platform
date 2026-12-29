@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -180,6 +181,98 @@ describe('Open loaner cost (e2e)', () => {
     api('post', `/api/workshop/loaner-fees/${id}/waive`, token).send({
       reason,
     });
+
+  const setVehicleRate = (dailyRateCents: number) =>
+    api('patch', `/api/workshop/loaner-vehicles/${loanerVehicleId}`)
+      .send({ dailyRateCents })
+      .expect(200);
+
+  const preview = (id: string) =>
+    api(
+      'get',
+      `/api/workshop/loaner-bookings/${id}/return-cost-preview`,
+    ).expect(200);
+
+  const booking = (id: string) =>
+    api('get', `/api/workshop/loaner-bookings/${id}`).expect(200);
+
+  it('keeps the agreed rate of a running loan when the vehicle rate changes', async () => {
+    const id = await handOver();
+    await setVehicleRate(9900);
+
+    expect((await preview(id)).body).toMatchObject({
+      dailyRateCents: DAILY_RATE_CENTS,
+      suggestedCents: DAILY_RATE_CENTS,
+    });
+    expect((await booking(id)).body.dailyRateCents).toBe(DAILY_RATE_CENTS);
+    await api('patch', `/api/workshop/loaner-bookings/${id}`)
+      .send({ dailyRateCents: 100 })
+      .expect(400);
+
+    await returnLoan(id).expect(201);
+    await expect(openFees()).resolves.toEqual([
+      expect.objectContaining({ amountCents: DAILY_RATE_CENTS }),
+    ]);
+    // Only the new booking takes the new rate.
+    const now = Date.now();
+    const next = await api('post', '/api/workshop/loaner-bookings')
+      .send({
+        loanerVehicleId,
+        customerId,
+        plannedFrom: new Date(now + DAY_MS).toISOString(),
+        plannedTo: new Date(now + 2 * DAY_MS).toISOString(),
+      })
+      .expect(201);
+    expect(next.body.dailyRateCents).toBe(9900);
+  });
+
+  it('agrees a free loan with a reason at booking', async () => {
+    const now = Date.now();
+    const send = (extra: Record<string, unknown>) =>
+      api('post', '/api/workshop/loaner-bookings').send({
+        loanerVehicleId,
+        customerId,
+        plannedFrom: new Date(now - 60_000).toISOString(),
+        plannedTo: new Date(now + DAY_MS / 2).toISOString(),
+        ...extra,
+      });
+    const refused = await send({ dailyRateCents: 0 }).expect(400);
+    expect(refused.body.code).toBe('LOANER_RATE_REASON_REQUIRED');
+
+    const id = await handOver({
+      dailyRateCents: 0,
+      dailyRateReason: 'Kulanz nach Reklamation',
+    });
+    expect((await booking(id)).body).toMatchObject({
+      dailyRateCents: 0,
+      dailyRateReason: 'Kulanz nach Reklamation',
+    });
+    expect((await preview(id)).body.suggestedCents).toBe(0);
+    await returnLoan(id).expect(201);
+    await expect(openFees()).resolves.toEqual([]);
+  });
+
+  it('gives open loans of before the upgrade the current vehicle rate', async () => {
+    const id = await handOver();
+    await prisma.loanerBooking.update({
+      where: { id },
+      data: { agreed_daily_rate_cents: null },
+    });
+    const migration = readFileSync(
+      new URL(
+        '../prisma/migrations/20270117000000_aut3994_loaner_agreed_daily_rate/migration.sql',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const backfill = migration.slice(
+      migration.indexOf('UPDATE "loaner_bookings"'),
+    );
+    await basePrisma.$executeRawUnsafe(backfill);
+    await setVehicleRate(9900);
+
+    expect((await preview(id)).body.dailyRateCents).toBe(DAILY_RATE_CENTS);
+  });
 
   it('lists a return without order and invoices it exactly once as a draft', async () => {
     const id = await handOver();

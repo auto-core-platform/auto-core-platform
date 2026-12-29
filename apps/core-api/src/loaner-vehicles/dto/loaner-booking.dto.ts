@@ -20,8 +20,10 @@ import {
 } from '@prisma/client';
 import { LoanerDamageListInputDto } from './loaner-damage.dto.js';
 import {
+  MAX_LOANER_DAILY_RATE_CENTS,
   MAX_LOANER_FEE_CENTS,
   MAX_LOANER_ODOMETER_KM,
+  MaxLoanerDailyRate,
   MaxLoanerFee,
   MaxLoanerOdometer,
 } from '../loaner-limits.js';
@@ -36,7 +38,31 @@ function trimIfString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
 }
 
-export class CreateLoanerBookingDto {
+/** AUT-3994: the daily rate agreed for one loan. */
+class LoanerAgreedRateInputDto {
+  @ApiPropertyOptional({
+    maximum: MAX_LOANER_DAILY_RATE_CENTS,
+    description:
+      'Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @MaxLoanerDailyRate()
+  dailyRateCents?: number;
+
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description: 'Why the rate differs; required to make a loan free (0).',
+  })
+  @IsOptional()
+  @Transform(({ value }) => trimIfString(value as unknown))
+  @IsString()
+  @MaxLength(500)
+  dailyRateReason?: string;
+}
+
+export class CreateLoanerBookingDto extends LoanerAgreedRateInputDto {
   @ApiProperty()
   @IsUUID()
   loanerVehicleId!: string;
@@ -65,7 +91,7 @@ export class CreateLoanerBookingDto {
   notes?: string;
 }
 
-export class UpdateLoanerBookingDto {
+export class UpdateLoanerBookingDto extends LoanerAgreedRateInputDto {
   @ApiPropertyOptional({ format: 'date-time' })
   @IsOptional()
   @IsISO8601()
@@ -551,6 +577,16 @@ export class LoanerBookingResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   notes?: string | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Agreed daily rate incl. VAT; 0 = free.',
+  })
+  dailyRateCents?: number | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  dailyRateReason?: string | null;
 
   @ApiProperty()
   createdAt!: Date;

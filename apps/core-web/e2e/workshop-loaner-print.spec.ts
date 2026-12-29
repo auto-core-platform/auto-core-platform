@@ -36,11 +36,13 @@ const handedOverBooking = {
     addressCity: 'Wien',
     addressCountry: 'AT',
   },
+  dailyRateCents: 4500,
   loanerVehicle: {
     id: 'loaner-1',
     displayName: 'Ersatzwagen 3',
     siteId: 'site-1',
-    dailyRateCents: 4500,
+    // Raised since the booking: the protocol keeps the agreed rate (AUT-3994).
+    dailyRateCents: 9900,
     insuranceNote: 'Selbstbehalt 500 €',
     vehicle: { make: 'Renault', model: 'Captur', year: 2022, plate: 'W-ERS3UA', vin: 'VF1RJA00123456789' },
     legalEntity: {
@@ -146,6 +148,7 @@ test.describe('Loaner handover protocol (AUT-2010)', () => {
       ...handedOverBooking,
       licenceCheckedById: null,
       licenceCheckedByName: null,
+      dailyRateCents: null,
       customer: { ...handedOverBooking.customer, phone: null, addressStreet: null, addressZip: null, addressCity: null },
       loanerVehicle: { ...handedOverBooking.loanerVehicle, vehicle: null, legalEntity: null, dailyRateCents: null },
     })

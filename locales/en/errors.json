@@ -1009,6 +1009,7 @@
     "LOANER_ORDER_CUSTOMER_MISMATCH": "This workshop order belongs to a different customer.",
     "LOANER_ORDER_NOT_OPEN": "This workshop order is already completed, invoiced or cancelled.",
     "LOANER_PERIOD_END_IN_PAST": "The booking ends in the past. Please check the period.",
+    "LOANER_RATE_REASON_REQUIRED": "Please give a reason for a free loan.",
     "LOANER_RETURN_BEFORE_HANDOVER": "Hand the vehicle over before returning it.",
     "LOANER_RETURN_NOT_CORRECTABLE": "Only the last return can be corrected. Please reload.",
     "LOANER_RETURN_TIME_BEFORE_HANDOVER": "The return must not be before the handover.",

@@ -2799,7 +2799,9 @@
       "freeVehicles": "Free vehicles in this period",
       "noneFree": "No vehicle free in this period",
       "switchTo": "Switch to {{name}}",
-      "conflictPeriodBy": "The vehicle is booked from {{from}} to {{to}} for {{customer}}"
+      "conflictPeriodBy": "The vehicle is booked from {{from}} to {{to}} for {{customer}}",
+      "freeHint": "0 = free",
+      "rateReason": "Reason for free loan *"
     },
     "createBookingAnyway": "Create anyway",
     "period": {
@@ -2866,7 +2868,8 @@
         "amountInvalid": "Invalid cost amount",
         "reasonRequired": "Reason needed for changed cost"
       },
-      "returnOrderInvoiced": "Return saved. Order invoiced: the amount is in \"Still to be billed\"."
+      "returnOrderInvoiced": "Return saved. Order invoiced: the amount is in \"Still to be billed\".",
+      "rateReasonRequired": "Give a reason for the free loan"
     },
     "availability": {
       "free": "Free",
@@ -2926,7 +2929,8 @@
         "WARRANTY": "Manufacturer"
       },
       "previewFailed": "Cost could not be calculated.",
-      "ownInvoice": "Create a separate invoice"
+      "ownInvoice": "Create a separate invoice",
+      "free": "free"
     },
     "discard": {
       "title": "Discard entries?",

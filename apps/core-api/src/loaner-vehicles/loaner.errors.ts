@@ -9,6 +9,7 @@ import {
   LOANER_FEE_NOT_CUSTOMER_BORNE,
   LOANER_FEE_NOT_OPEN,
   LOANER_FEE_REASON_REQUIRED,
+  LOANER_RATE_REASON_REQUIRED,
   LOANER_FLEET_DELETE_BLOCKED,
   LOANER_FLEET_NOT_BOOKABLE,
   LOANER_FORBIDDEN_WRITE,
@@ -355,5 +356,12 @@ export function loanerTimeOverlapException(from: Date): ConflictException {
     code: LOANER_TIME_OVERLAP,
     message: 'The time overlaps another loan of this vehicle.',
     bookedFrom: formatLoanerPeriodBound(from),
+  });
+}
+
+export function loanerRateReasonRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_RATE_REASON_REQUIRED,
+    message: 'A reason is required for a free loan.',
   });
 }

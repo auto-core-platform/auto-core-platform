@@ -2799,7 +2799,9 @@
       "freeVehicles": "Freie Wagen in diesem Zeitraum",
       "noneFree": "Kein Wagen frei in diesem Zeitraum",
       "switchTo": "Auf {{name}} wechseln",
-      "conflictPeriodBy": "Der Wagen ist von {{from}} bis {{to}} für {{customer}} gebucht"
+      "conflictPeriodBy": "Der Wagen ist von {{from}} bis {{to}} für {{customer}} gebucht",
+      "freeHint": "0 = kostenlos",
+      "rateReason": "Grund für kostenlos *"
     },
     "createBookingAnyway": "Trotzdem anlegen",
     "period": {
@@ -2866,7 +2868,8 @@
         "amountInvalid": "Ungültiger Kostenbetrag",
         "reasonRequired": "Grund für abweichende Kosten angeben"
       },
-      "returnOrderInvoiced": "Rückgabe gespeichert. Auftrag verrechnet: Betrag steht in „Noch zu verrechnen“."
+      "returnOrderInvoiced": "Rückgabe gespeichert. Auftrag verrechnet: Betrag steht in „Noch zu verrechnen“.",
+      "rateReasonRequired": "Grund für kostenlos angeben"
     },
     "availability": {
       "free": "Frei",
@@ -2926,7 +2929,8 @@
         "WARRANTY": "Hersteller"
       },
       "previewFailed": "Kosten konnten nicht berechnet werden.",
-      "ownInvoice": "Eigene Rechnung anlegen"
+      "ownInvoice": "Eigene Rechnung anlegen",
+      "free": "kostenlos"
     },
     "discard": {
       "title": "Eingaben verwerfen?",
