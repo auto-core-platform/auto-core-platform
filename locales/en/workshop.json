@@ -1107,7 +1107,13 @@
       "free_other": "{{hours}} h free · {{count}} orders",
       "unassign": "Remove assignment",
       "informCustomer": "Inform customer",
-      "move": "Move appointment"
+      "move": "Move appointment",
+      "busy": "booked {{from}}–{{to}}",
+      "busyDescription": "Overlaps order {{other}}. Assign {{orderNumber}} anyway?",
+      "assignAnyway": "Assign anyway",
+      "assigned": "{{name}} assigned",
+      "removed": "{{name}} removed",
+      "undo": "Undo"
     },
     "extend": {
       "trigger": "Change end of {{order}}",
