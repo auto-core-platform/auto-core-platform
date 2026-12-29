@@ -544,6 +544,177 @@ describe('Down payments (e2e)', () => {
     ).toBe(1);
   });
 
+  /** AUT-4724: a down payment over the whole order is the invoice total to the cent. */
+  describe('rounding of the full down payment', () => {
+    // The suite's profile books 20 % only; these orders carry 10 % lines too.
+    beforeAll(async () => {
+      const profile =
+        await prisma.legalEntityAccountingProfile.findFirstOrThrow();
+      const rules = profile.mapping_rules as { taxMode: string }[];
+      await prisma.legalEntityAccountingProfile.update({
+        where: { id: profile.id },
+        data: {
+          mapping_rules: [
+            ...rules,
+            ...rules
+              .filter((rule) => rule.taxMode === 'STANDARD')
+              .map((rule) => ({ ...rule, taxRate: '10.00' })),
+          ],
+        },
+      });
+    });
+
+    // 0.03 and 0.05 net round up line by line (0.04 and 0.06), but not on the sum of the rate.
+    const small = (unit_price: number, tax_rate: number, count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        description: `Small ${tax_rate}-${index}`,
+        quantity: 1,
+        unit_price,
+        tax_rate,
+      }));
+
+    const salesOrder = async (items: object[]) =>
+      (
+        await post('/sales-orders', { customer_id: customerId, items }).expect(
+          201,
+        )
+      ).body.id as string;
+
+    async function paidAsk(body: object) {
+      const asked = await post('/down-payments', body).expect(201);
+      await pay(asked.body.invoiceId, asked.body.gross);
+      return asked.body as { gross: string; net: string; tax: string };
+    }
+
+    function expectNothingDue(invoice: Awaited<ReturnType<typeof invoiceRow>>) {
+      expect(invoice.status).toBe('PAID');
+      expect([
+        invoice.total_net.toFixed(2),
+        invoice.total_tax.toFixed(2),
+        invoice.total_gross.toFixed(2),
+      ]).toEqual(['0.00', '0.00', '0.00']);
+      expect(invoice.snapshot).toMatchObject({
+        total_net: '0.00',
+        total_tax: '0.00',
+        total_gross: '0.00',
+      });
+    }
+
+    async function issueSalesInvoice(orderId: string) {
+      const draft = await post(
+        `/sales-orders/${orderId}/create-invoice`,
+      ).expect(201);
+      await api()
+        .put(`/api/sales/invoices/${draft.body.id}/finalize`)
+        .set('Authorization', owner)
+        .expect(200);
+      return invoiceRow(draft.body.id);
+    }
+
+    const items = [
+      ...small(0.03, 20, 7),
+      ...small(0.05, 10, 7),
+      {
+        description: 'Discounted',
+        quantity: 3,
+        unit_price: 33.33,
+        tax_rate: 20,
+        line_discount_type: 'PERCENTAGE',
+        line_discount_value: 7.5,
+      },
+    ];
+    // 20 %: 0.21 + 92.49 = 92.70 net, 18.54 VAT. 10 %: 0.35 net, 0.04 VAT.
+    const TOTAL = '111.63';
+
+    it('sales order with 20 % and 10 %, small and discounted lines: 100 % is the invoice total, 0.00 due', async () => {
+      const orderId = await salesOrder(items);
+      const tooMuch = await post('/down-payments', {
+        salesOrderId: orderId,
+        amount: 111.64,
+      }).expect(422);
+      expect(tooMuch.body.code).toBe('DOWN_PAYMENT_EXCEEDS_TOTAL');
+
+      const asked = await paidAsk({ salesOrderId: orderId, percent: 100 });
+      expect(asked.gross).toBe(TOTAL);
+
+      expectNothingDue(await issueSalesInvoice(orderId));
+    });
+
+    it('30 % and then a fixed amount for the rest add up to the invoice, 0.00 due', async () => {
+      const orderId = await salesOrder(items);
+      const first = await paidAsk({ salesOrderId: orderId, percent: 30 });
+      expect(first.gross).toBe('33.49');
+      await paidAsk({ salesOrderId: orderId, amount: 78.14 });
+
+      expectNothingDue(await issueSalesInvoice(orderId));
+    });
+
+    it('workshop order with net and gross priced lines: 100 % is the invoice total, 0.00 due', async () => {
+      const vehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          vin: 'WVWAUT47240000001',
+          make: 'VW',
+          model: 'Golf',
+          year: 2022,
+          customer_id: customerId,
+        },
+      });
+      const order = await post('/workshop/orders', {
+        customerId,
+        vehicleId: vehicle.id,
+        odometer: 1000,
+        fuelLevel: 50,
+      }).expect(201);
+      const orderPath = `/api/workshop/orders/${order.body.id}`;
+      const task = await post(`/workshop/orders/${order.body.id}/tasks`, {
+        title: 'Service',
+      }).expect(201);
+      const line = (itemNo: string, unitPrice: number, taxRate: number) => ({
+        type: 'LABOR',
+        itemNo,
+        description: itemNo,
+        qty: 1,
+        unitPrice,
+        taxRate,
+      });
+      await api()
+        .patch(`${orderPath}/tasks/${task.body.id}/line-items`)
+        .set('Authorization', owner)
+        .send({
+          expectedLineItemsVersion: 0,
+          items: [
+            line('A', 0.03, 20),
+            line('B', 0.03, 20),
+            line('C', 0.03, 20),
+            line('D', 0.05, 10),
+            { ...line('E', 8.33, 20), grossUnitPrice: 10 },
+          ],
+        })
+        .expect(200);
+
+      const asked = await paidAsk({
+        workshopOrderId: order.body.id,
+        percent: 100,
+      });
+
+      await api()
+        .patch(`${orderPath}/tasks/${task.body.id}`)
+        .set('Authorization', owner)
+        .send({ status: 'DONE' })
+        .expect(200);
+      const draft = await post('/invoices/drafts', {
+        workshopOrderId: order.body.id,
+      }).expect(201);
+      expect(Number(draft.body.total_gross).toFixed(2)).toBe(asked.gross);
+      await api()
+        .patch(`/api/invoices/${draft.body.id}/issue`)
+        .set('Authorization', owner)
+        .expect(200);
+      expectNothingDue(await invoiceRow(draft.body.id));
+    });
+  });
+
   /** AUT-4689: cancelling the order with its down payment. */
   describe('cancelled order', () => {
     let vins = 0;

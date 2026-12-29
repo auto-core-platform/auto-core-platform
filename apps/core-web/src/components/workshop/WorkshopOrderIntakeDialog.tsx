@@ -8,10 +8,9 @@ import { useCreateWorkshopOrder, useRegisterIntake, useWorkshopSearch } from '@/
 import { useVehicle } from '@/api/vehicles'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import { DiscardGuardDialog } from '@/components/ui/discard-changes-dialog'
 import {
-  Dialog,
   DialogBody,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
@@ -22,6 +21,7 @@ import { PickerlOtherSiteConfirm } from './PickerlOtherSiteConfirm'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   buildIntakeValuesPayload,
+  type UnreadableReadings,
   canSubmitOrder,
   emptyCustomerForm,
   emptyVehicleForm,
@@ -37,7 +37,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { IntakeDialogFooter } from './IntakeDialogFooter'
-import { intakeSubmitReasonText } from './intake-reason-text'
+import { intakeReasonJump, intakeSubmitReasonText, withLoanerConfirmGate } from './intake-reason-text'
 import { RegistrationDocumentIntakeStep } from './RegistrationDocumentIntakeStep'
 import { useRegistrationOrderTarget } from './use-registration-order-target'
 import { IntakeExistingVehiclePanel, IntakeNewVehiclePanel, IntakeOrderFields } from './workshop-order-intake-panels'
@@ -52,8 +52,11 @@ import { isPlannedIntake, offersCheckIn, plannedOrderPayload } from '@/features/
 import { IntakeCustomerCompletion } from './IntakeCustomerCompletion'
 import { useIntakeCustomerIdentity } from './use-intake-customer-identity'
 import { IntakeCommitmentFields, useIntakeCommitments } from './IntakeCommitmentFields'
+import { newCustomerCallbackDefault } from '@/features/workshop/intake-commitments'
 import { useIntakeLoaner } from '@/features/workshop/intake-loaner'
 import { IntakeLoanerSection } from './IntakeLoanerSection'
+import { useIntakePickerl } from '@/features/workshop/use-intake-pickerl'
+import { IntakePickerlNotice } from './IntakePickerlNotice'
 import { ScheduledOrderChoiceField } from './ScheduledOrderChoiceField'
 import { useScheduledOrderDecision } from '@/features/workshop/scheduled-order-choice'
 import { useOdometerConfirm } from '@/features/workshop/use-odometer-confirm'
@@ -61,6 +64,7 @@ import { IntakeOdometerField } from './IntakeOdometerField'
 import { IntakeConflictAlert } from './IntakeConflictAlert'
 import { useIntakeOrderTexts } from '@/features/workshop/intake-order-texts'
 import { useIntakeDialogPrefill } from './use-intake-dialog-prefill'
+import { useIntakeDiscardInput } from './use-intake-discard-input'
 import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
 import { IntakePaymentHint } from '@/components/customers/OverdueInvoicesHint'
 import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
@@ -71,9 +75,11 @@ import { useIntakeCreateError } from './use-intake-create-error'
 import { useSingleFlight } from './use-single-flight'
 import { IntakeCreateErrorAlert } from './IntakeCreateErrorAlert'
 import { PayerBlockNotice } from './PayerBlockNotice'
+import { useCreatedOrderToast } from '@/pages/workshop/hooks/useCreatedOrderToast'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
+type IntakeCreatedOrder = { id: string; order_number?: string; tasks?: ReadonlyArray<{ is_pickerl?: boolean }> }
 
 function intakeSubmitLabel(pickerlMode: boolean, needsOdometerConfirmation: boolean, takesOver: boolean) {
   if (pickerlMode) return 'orderIntake.createPickerl'
@@ -148,6 +154,7 @@ export function WorkshopOrderIntakeDialog({
   const [newCustomer, setNewCustomer] = useState<NewCustomerForm>(emptyCustomerForm)
   const [odometer, setOdometer] = useState('')
   const [fuelLevel, setFuelLevel] = useState('')
+  const [unreadable, setUnreadable] = useState<UnreadableReadings>({})
   const [otherSiteOrder, setOtherSiteOrder] = useState<OtherSitePickerlOrder | null>(null)
   const [customerMatch, setCustomerMatch] = useState<CustomerMatchCandidate | null>(null)
   const { createError, fuelError, clearCreateError, clearFuelError, showCreateError } = useIntakeCreateError()
@@ -157,12 +164,14 @@ export function WorkshopOrderIntakeDialog({
   const registration = useRegistrationOrderTarget()
   // The vehicle the order is created for without registering one: picked, or confirmed from the Zulassungsschein.
   const orderVehicle = activeTab === 'registration-document' ? registration.vehicle : selectedVehicle
+  const pickerl = useIntakePickerl({ tab: activeTab, pickerlMode, vehicle: orderVehicle })
   const ownerAssign = useIntakeOwnerAssign(selectedVehicle, setSelectedVehicle)
-  // The callback number is prefilled from the customer the order will belong to (AUT-1962).
+  // The callback number is prefilled from the customer the order will belong to (AUT-1962), also a new one (AUT-3928).
   const commitmentCustomerId = pickerlMode
     ? ''
     : ((activeTab !== 'new-vehicle' ? orderVehicle?.customer?.id : customerMode === 'existing' ? selectedCustomer?.id : undefined) ?? '')
-  const commitments = useIntakeCommitments(commitmentCustomerId)
+  const typedPhone = newCustomerCallbackDefault(activeTab, customerMode, newCustomer.phone)
+  const commitments = useIntakeCommitments(commitmentCustomerId, typedPhone)
   // Only an existing vehicle can have an appointment to take over; the §57a intake needs the same decision (AUT-1955).
   const existingVehicleId = activeTab !== 'new-vehicle' ? (orderVehicle?.id ?? '') : ''
   const decision = useScheduledOrderDecision(existingVehicleId, scheduledOrderId)
@@ -229,8 +238,11 @@ export function WorkshopOrderIntakeDialog({
     return () => clearTimeout(timer)
   }, [search])
 
+  const discardInput = useIntakeDiscardInput({ initialTab, initialSearch })
+
   const resetDialogState = () => {
     attemptRef.current += 1
+    discardInput.resetInnerInput()
     setSearch('')
     setDebouncedSearch('')
     setSelectedVehicle(null)
@@ -243,10 +255,12 @@ export function WorkshopOrderIntakeDialog({
     setOdometer('')
     odometerConfirm.reset()
     setFuelLevel('')
+    setUnreadable({})
     texts.reset()
     blockOverride.reset()
     identity.reset()
     noticeTasks.reset()
+    pickerl.reset()
     loaner.setRequested(false)
     payer.reset()
     commitments.reset()
@@ -266,17 +280,12 @@ export function WorkshopOrderIntakeDialog({
   const customers = (searchData as WorkshopSearchResponse | undefined)?.data?.customers ?? []
 
   const checkInLaterRef = useRef(false)
+  const createdToast = useCreatedOrderToast(listCreateMode)
 
   function openCreatedOrder(orderId: string, message: string, orderNumber?: string) {
     const later = checkInOffered && checkInLaterRef.current
     const orderPath = `/workshop/orders/${orderId}`
-    if (later && orderNumber) {
-      toast.success(t('orderIntake.successCheckInLater', { orderNumber }), {
-        action: { label: t('orderIntake.openOrder'), onClick: () => navigate(orderPath) },
-      })
-    } else {
-      toast.success(later ? t('orderIntake.successCheckInLaterNoNumber') : message)
-    }
+    createdToast.show({ orderId, orderNumber, message, later })
     handleDialogOpenChange(false)
     if (listCreateMode) {
       onOrderCreated?.(orderId)
@@ -296,10 +305,11 @@ export function WorkshopOrderIntakeDialog({
 
   const orderPayload = {
     ...payer.payload,
-    ...buildIntakeValuesPayload(odometer, fuelLevel, pickerlMode),
+    ...buildIntakeValuesPayload(odometer, fuelLevel, pickerlMode, unreadable),
     ...plannedOrderPayload(planned),
     ...texts.payload,
     ...blockOverride.overridePayload,
+    ...pickerl.payload,
   }
 
   const formSignature = JSON.stringify([newVehicle, newCustomer, customerMode, selectedCustomer?.id ?? null])
@@ -353,11 +363,13 @@ export function WorkshopOrderIntakeDialog({
       updateCustomerPhone: (id, phone) => updateCustomer.mutateAsync({ id, data: { phone } }),
       registerVehicle: (payload) => registerIntake.mutateAsync(payload) as Promise<ExistingVehicle>,
       createOrder: async (payload) => {
-        let order: { id: string; order_number?: string }
+        let order: IntakeCreatedOrder
         try {
-          const create: (values: typeof payload) => Promise<{ id: string; order_number?: string }> =
+          const create: (values: typeof payload) => Promise<IntakeCreatedOrder> =
             activeTab === 'registration-document' ? registration.createOrder : createOrder.mutateAsync
           order = await createOrderWithNoticeTasks(create, noticeTasks.attach)(payload)
+          createdToast.remember(order)
+          pickerl.report(order)
         } catch (error) {
           decision.refetchOnDecisionRequired(error)
           throw error
@@ -401,6 +413,7 @@ export function WorkshopOrderIntakeDialog({
     fuelLevel,
     pickerlMode,
     planned,
+    unreadable,
     customerIncomplete: identity.incomplete,
   }
   const canSubmit = canSubmitOrder(submitInput)
@@ -410,10 +423,35 @@ export function WorkshopOrderIntakeDialog({
   const idleReason = intakeSubmitReasonText(t, submitInput, blockOverride.preventsSubmit && blockOverride.isOwner, identity.blockedReason)
   // While the server has not answered, the button says so under itself (AUT-2480).
   const submitReason = pending ? t('orderIntake.reason.creating') : idleReason
+  const submit = withLoanerConfirmGate(t, { disabled: submitDisabled, reason: submitReason }, loaner.confirmMissing)
+
+  const readDiscardInput = () =>
+    discardInput.read({
+      newVehicle,
+      newCustomer,
+      odometer,
+      fuelLevel,
+      unreadable,
+      commitmentsChanged: commitments.changed,
+      textsChanged: texts.changed,
+      loanerRequested: loaner.requested,
+      payerChanged: payer.changed,
+      blockOverride: blockOverride.overrideEnabled,
+      blockOverrideReason: blockOverride.overrideReason,
+      payerBlockOtherPayer: blockOverride.payer.otherPayer,
+      payerBlockOverride: blockOverride.payer.override.overrideEnabled,
+      payerBlockOverrideReason: blockOverride.payer.override.overrideReason,
+    })
 
   return (
-    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
-      <DialogContent fullScreenOnPhone className="flex flex-col overflow-hidden sm:max-w-4xl" {...contentDescriptionProps(pickerlMode)}>
+    <DiscardGuardDialog
+      isOpen={open}
+      onOpenChange={handleDialogOpenChange}
+      extras={readDiscardInput}
+      fullScreenOnPhone
+      className="flex flex-col overflow-hidden sm:max-w-4xl"
+      {...contentDescriptionProps(pickerlMode)}
+    >
         {open && !workshopNamespaceReady ? (
           <PageLoader />
         ) : (
@@ -425,6 +463,7 @@ export function WorkshopOrderIntakeDialog({
 
         <DialogBody className="space-y-4">
           {selectedVehicle?.id ? <VehicleNoticeBanner vehicleId={selectedVehicle.id} taskSelection={noticeTasks.selection} /> : null}
+          <IntakePickerlNotice {...pickerl.notice} />
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as IntakeTab)}>
             {!pickerlMode ? (
               <TabsList className="grid h-auto w-full grid-cols-1 sm:inline-flex sm:h-9 sm:w-auto">
@@ -473,19 +512,23 @@ export function WorkshopOrderIntakeDialog({
 
             <TabsContent value="registration-document" className="space-y-3">
               <p className="text-sm text-muted-foreground">{t('orderIntake.registrationHint')}</p>
-              <RegistrationDocumentIntakeStep
-                onTargetChange={registration.setTarget}
-                onContinueCheckIn={(orderId) => {
-                  handleDialogOpenChange(false)
-                  navigate(APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', orderId))
-                }}
-              />
+              <div onChange={discardInput.markInnerInput}>
+                <RegistrationDocumentIntakeStep
+                  onTargetChange={registration.setTarget}
+                  onContinueCheckIn={(orderId) => {
+                    handleDialogOpenChange(false)
+                    navigate(APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', orderId))
+                  }}
+                />
+              </div>
             </TabsContent>
           </Tabs>
 
           <IntakePaymentHint customer={blockOverride.activeCustomer} />
 
-          <IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />
+          <div className="empty:hidden" onChange={discardInput.markInnerInput}>
+            <IntakeCustomerCompletion customer={identity.customer} missing={identity.missing} onCompleted={identity.markCompleted} />
+          </div>
 
           <OrderPayerChoice state={payer} />
 
@@ -499,9 +542,20 @@ export function WorkshopOrderIntakeDialog({
                 warning={odometerConfirm.warning}
                 confirmed={odometerConfirm.confirmed}
                 required={!planned}
+                unreadable={unreadable.odometer}
+                onUnreadableChange={(checked) => {
+                  setUnreadable((current) => ({ ...current, odometer: checked }))
+                  setOdometer('')
+                }}
               />
             }
             fuelLevel={fuelLevel}
+            fuelUnreadable={unreadable.fuel === true}
+            onFuelUnreadableChange={(checked) => {
+              setUnreadable((current) => ({ ...current, fuel: checked }))
+              setFuelLevel('')
+              clearFuelError()
+            }}
             notes={texts.issue.value}
             internalNote={texts.note.value}
             onInternalNoteChange={texts.note.change}
@@ -556,17 +610,16 @@ export function WorkshopOrderIntakeDialog({
         <IntakeDialogFooter
           offerCheckIn={checkInOffered}
           pending={pending}
-          submitDisabled={submitDisabled}
-          submitReason={submitReason}
+          submitDisabled={submit.disabled}
+          submitReason={submit.reason}
+          onReasonClick={intakeReasonJump(submitInput, pending)}
           submitLabel={t(intakeSubmitLabel(pickerlMode, odometerConfirm.needsConfirm, decision.takesOver))}
-          onCancel={() => handleDialogOpenChange(false)}
           onCreate={() => handleCreateOrder(undefined, false, false)}
           onCheckInLater={() => handleCreateOrder(undefined, false, true)}
         />
           </>
         )}
-      </DialogContent>
       {ownerAssign.assignDialog}
-    </Dialog>
+    </DiscardGuardDialog>
   )
 }

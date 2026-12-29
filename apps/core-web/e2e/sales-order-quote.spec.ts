@@ -5,6 +5,7 @@ import { createMockSalesOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { pageOverflow } from './utils/phone-layout'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+import { openOrderMenu } from './utils/sales-order-more-menu'
 
 const ORDER_ID = 'so-quote'
 const NUMBER = 'SO-2026-70'
@@ -72,9 +73,13 @@ test('WHEN a quote is printed and converted THEN the order can be invoiced', asy
 
   await expect(action('salesQuote.convert')).toBeVisible()
   await expect(action('salesOrder.createInvoice')).toHaveCount(0)
-  for (const id of ['salesQuote.pdf', 'salesQuote.send', 'salesQuote.convert', 'salesQuote.reject']) {
-    await expect.poll(async () => Math.round((await action(id).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
-  }
+  const expectTouchSize = (id: string) =>
+    expect.poll(async () => Math.round((await action(id).boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  for (const id of ['salesQuote.pdf', 'salesQuote.convert']) await expectTouchSize(id)
+  await openOrderMenu(page)
+  for (const id of ['salesQuote.send', 'salesQuote.reject']) await expectTouchSize(id)
+  await testInfo.attach('sales-quote-more-menu-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  await page.keyboard.press('Escape')
   expect(await pageOverflow(page)).toBe(0)
 
   const download = page.waitForEvent('download')

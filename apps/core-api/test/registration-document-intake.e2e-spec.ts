@@ -20,6 +20,7 @@ import {
   createTestTenant,
   seedTestTenantMember,
 } from './tenant-test-utils.js';
+import { seedPickerlInspectionTemplate } from '../src/prisma/fixtures/pickerl-inspection-template.fixture.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 describe('Registration document intake (e2e)', () => {
@@ -112,6 +113,13 @@ describe('Registration document intake (e2e)', () => {
     await request(app.getHttpServer())
       .get('/api/workshop/registration-intakes/availability')
       .set('Authorization', `Bearer ${techToken}`)
+      .expect(403);
+    await request(app.getHttpServer())
+      .post(
+        '/api/workshop/registration-intakes/00000000-0000-4000-8000-000000000000/order',
+      )
+      .set('Authorization', `Bearer ${techToken}`)
+      .send({ odometer: 12000, fuelLevel: 40, createPickerlTask: true })
       .expect(403);
   });
 
@@ -241,6 +249,14 @@ describe('Registration document intake (e2e)', () => {
       },
     });
 
+    await seedPickerlInspectionTemplate(tenantPrisma, tenantId);
+    // AUT-3922: a §57a tick keeps km and fuel required on this route.
+    await request(app.getHttpServer())
+      .post(`/api/workshop/registration-intakes/${create.body.id}/order`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ createPickerlTask: true })
+      .expect(400);
+
     // AUT-3910: no tank default – an order without a fuel level is refused.
     await request(app.getHttpServer())
       .post(`/api/workshop/registration-intakes/${create.body.id}/order`)
@@ -280,9 +296,21 @@ describe('Registration document intake (e2e)', () => {
         scheduledStartAt,
         scheduledEndAt,
         billToCustomerId: payer.id,
+        createPickerlTask: true,
+        pickerlWithIntake: true,
       })
       .expect(200);
     expect(order.body.workshopOrderId).toBeTruthy();
+    expect(order.body.pickerlTaskSkipped).toBe(false);
+    expect(
+      await tenantPrisma.workshopTask.count({
+        where: {
+          tenant_id: tenantId,
+          workshop_order_id: order.body.workshopOrderId,
+          is_pickerl: true,
+        },
+      }),
+    ).toBe(1);
     expect(
       await tenantPrisma.workshopOrder.findFirst({
         where: { id: order.body.workshopOrderId },

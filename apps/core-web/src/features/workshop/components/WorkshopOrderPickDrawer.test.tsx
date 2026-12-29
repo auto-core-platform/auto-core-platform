@@ -370,6 +370,28 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm })).toBeDisabled()
   })
 
+  // AUT-3875: picking before approval is allowed with a hint, after a decline it is not.
+  it.each([
+    ['WAITING', deWorkshop.pick.drawer.waitingApproval, false],
+    ['DECLINED', deWorkshop.pick.drawer.declined, true],
+  ])('shows the KVA hint for %s and blocks confirm only when declined', (approval, hint, blocked) => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: { ...createOrder('tote-1'), pick_approval: approval },
+      isLoading: false,
+    })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByTestId('pick-approval-notice')).toHaveTextContent(hint)
+    expect(screen.queryByText(deWorkshop.pick.drawer.notEligible)).not.toBeInTheDocument()
+    const confirm = screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm })
+    if (blocked) expect(confirm).toBeDisabled()
+    else expect(confirm).toBeEnabled()
+  })
+
   it('uses the localized pick failure when a mutation throws raw diagnostic text', async () => {
     mocked(workshopApi.useWorkshopOrder).mockReturnValue({
       data: createOrder('tote-1'),

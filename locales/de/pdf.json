@@ -1,6 +1,6 @@
 {
   "legal": {
-    "authoritativeGermanNotice": "Die deutsche Fassung der Rechtstexte ist maßgeblich. Die englische Übersetzung dient der Information. Zwingende gesetzliche Rechte bleiben unberührt."
+    "authoritativeGermanNotice": "Die deutsche Fassung der Rechtstexte ist maßgeblich. Die englische Übersetzung dient der Information. Ein Fehler in der Übersetzung geht nicht zu Ihren Lasten als Verbraucher. Zwingende gesetzliche Rechte bleiben unberührt."
   },
   "workshop": {
     "jobCardTitle": "Arbeitskarte",
@@ -113,6 +113,7 @@
     "taxNumberLabel": "Steuernummer"
   },
   "estimate": {
+    "germanLegalHeading": "Deutsche Fassung (maßgeblich)",
     "title": "Kostenvoranschlag",
     "estimateNumberLabel": "KVA-Nr.",
     "versionLabel": "Version {{version}}",
@@ -131,6 +132,8 @@
     "taxNumberLine": "Steuernummer: {{value}}",
     "hoursUnit": "Std.",
     "lineDiscount": "{{percent}} % Rabatt",
+    "lineDiscountPercent": "Rabatt {{percent}} % −{{amount}}",
+    "lineDiscountAmount": "Rabatt −{{amount}}",
     "lineFixedPrice": "Festpreis",
     "lineFreeOfCharge": "kostenlos",
     "lineTypeLabor": "Arbeitsleistung",

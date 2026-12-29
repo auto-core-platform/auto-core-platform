@@ -32,6 +32,15 @@ export interface EstimateEmailRecord {
   source_entity_id: string | null;
 }
 
+/** A confirmation mail of an approval, or the record that none was written (AUT-3882). */
+export interface ConfirmationRecord {
+  id: string;
+  /** Null when no mail was written. */
+  status: NotificationOutboxStatus | null;
+  occurred_at: Date;
+  version_id: string | null;
+}
+
 export interface ReadyEmailRecord {
   id: string;
   status: NotificationOutboxStatus;
@@ -53,6 +62,14 @@ export interface ReschedulePhoneRecord {
   decision: 'PHONE' | 'NOT_NEEDED';
 }
 
+/** A call from the board that did or did not reach the customer (AUT-3756). */
+export interface ContactAttemptRecord {
+  id: string;
+  occurred_at: Date;
+  actor_name: string | null;
+  outcome: 'REACHED' | 'NOT_REACHED';
+}
+
 export interface EstimateApprovalRecord {
   id: string;
   workshop_estimate_version_id: string;
@@ -61,6 +78,10 @@ export interface EstimateApprovalRecord {
   decided_at: Date;
   /** Name the customer typed on the device at the counter (AUT-1931). */
   typed_full_name?: string | null;
+  without_send?: boolean;
+  /** Set when staff withdrew the decision (AUT-3892). */
+  revoked_at?: Date | null;
+  revoked_by_name?: string | null;
 }
 
 /**
@@ -99,6 +120,12 @@ export interface WorkshopCommunicationsInput {
   /** Phone and not-needed decisions about a moved appointment. */
   rescheduleDecisions?: ReschedulePhoneRecord[];
   approvals: EstimateApprovalRecord[];
+  /** Calls recorded from the board. */
+  contactAttempts?: ContactAttemptRecord[];
+  /** Email notices about a new pickup time. */
+  pickupDelayEmails?: ReadyEmailRecord[];
+  /** Confirmation mails and skipped confirmations of this order's approvals. */
+  confirmations?: ConfirmationRecord[];
   /** Overrun records of this order. Empty when the order has none. */
   overrunRecords?: OverrunRecord[];
   /** Version number by version id, for the versions of this order. */
@@ -109,6 +136,31 @@ interface TimedEntry {
   id: string;
   at: Date;
   dto: WorkshopOrderCommunicationDto;
+}
+
+/** The withdrawal of a decision (AUT-3892); the decision keeps its own entry. */
+function revocationEntries(
+  row: EstimateApprovalRecord,
+  versionNumbers: ReadonlyMap<string, number>,
+): TimedEntry[] {
+  if (!row.revoked_at) return [];
+  const id = `${row.id}:revoked`;
+  return [
+    {
+      id,
+      at: row.revoked_at,
+      dto: {
+        id,
+        kind: 'ESTIMATE_APPROVAL_REVOKED',
+        channel: null,
+        version: versionNumbers.get(row.workshop_estimate_version_id) ?? null,
+        occurred_at: row.revoked_at.toISOString(),
+        status: null,
+        decision: row.decision,
+        actor_name: row.revoked_by_name ?? null,
+      },
+    },
+  ];
 }
 
 /** The entries of one overrun record: when it was found, and when the customer was told (if they were). */
@@ -153,6 +205,32 @@ function overrunEntries(
   ];
 }
 
+function confirmationEntry(
+  row: ConfirmationRecord,
+  versionNumbers: ReadonlyMap<string, number>,
+): TimedEntry {
+  return {
+    id: row.id,
+    at: row.occurred_at,
+    dto: {
+      id: row.id,
+      kind:
+        row.status === null
+          ? 'ESTIMATE_CONFIRMATION_SKIPPED'
+          : 'ESTIMATE_CONFIRMATION_EMAIL',
+      channel: row.status === null ? null : 'EMAIL',
+      version:
+        row.version_id === null
+          ? null
+          : (versionNumbers.get(row.version_id) ?? null),
+      occurred_at: row.occurred_at.toISOString(),
+      status: row.status === null ? null : EMAIL_STATUS[row.status],
+      decision: null,
+      actor_name: null,
+    },
+  };
+}
+
 /**
  * The customer side of one order as a single list (runbook §2d): the estimate emails, the decisions taken on them and
  * the overrun entries, newest first. Each entry is built from the fields listed here only, so no address, body,
@@ -167,6 +245,9 @@ export function buildWorkshopOrderCommunications({
   rescheduleEmails = [],
   rescheduleDecisions = [],
   approvals,
+  contactAttempts = [],
+  pickupDelayEmails = [],
+  confirmations = [],
   overrunRecords = [],
   versionNumbers,
 }: WorkshopCommunicationsInput): WorkshopOrderCommunicationDto[] {
@@ -204,6 +285,37 @@ export function buildWorkshopOrderCommunications({
         status: null,
         decision: null,
         actor_name: row.actor_name,
+      },
+    })),
+    ...contactAttempts.map((row): TimedEntry => ({
+      id: row.id,
+      at: row.occurred_at,
+      dto: {
+        id: row.id,
+        kind:
+          row.outcome === 'REACHED'
+            ? 'CUSTOMER_REACHED'
+            : 'CUSTOMER_NOT_REACHED',
+        channel: 'PHONE',
+        version: null,
+        occurred_at: row.occurred_at.toISOString(),
+        status: null,
+        decision: null,
+        actor_name: row.actor_name,
+      },
+    })),
+    ...pickupDelayEmails.map((row): TimedEntry => ({
+      id: row.id,
+      at: row.createdAt,
+      dto: {
+        id: row.id,
+        kind: 'PICKUP_DELAY_EMAIL',
+        channel: 'EMAIL',
+        version: null,
+        occurred_at: row.createdAt.toISOString(),
+        status: EMAIL_STATUS[row.status],
+        decision: null,
+        actor_name: null,
       },
     })),
     ...rescheduleDecisions.map((row): TimedEntry => ({
@@ -283,6 +395,8 @@ export function buildWorkshopOrderCommunications({
       },
     })),
     ...overrunRecords.flatMap((row) => overrunEntries(row, versionNumbers)),
+    ...approvals.flatMap((row) => revocationEntries(row, versionNumbers)),
+    ...confirmations.map((row) => confirmationEntry(row, versionNumbers)),
     ...approvals.map((row): TimedEntry => ({
       id: row.id,
       at: row.decided_at,
@@ -295,9 +409,11 @@ export function buildWorkshopOrderCommunications({
         status: null,
         decision: row.decision,
         actor_name: null,
-        ...(row.channel === 'IN_PERSON' && row.typed_full_name
+        ...((row.channel === 'IN_PERSON' || row.without_send) &&
+        row.typed_full_name
           ? { customer_name: row.typed_full_name }
           : {}),
+        ...(row.without_send ? { without_send: true } : {}),
       },
     })),
   ];

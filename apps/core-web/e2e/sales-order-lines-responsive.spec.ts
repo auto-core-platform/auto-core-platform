@@ -9,6 +9,8 @@ import {
   createMockVehicle,
 } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { heightOf } from './utils/height-of'
+import { settledBoxes } from './utils/settled-boxes'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
@@ -48,9 +50,9 @@ async function mockShell(page: Page) {
 
 async function expectFieldsUsable(page: Page, ids: string[], minWidth: number) {
   for (const id of ids) {
-    const box = (await page.locator(id).boundingBox())!
-    expect(box.width, `${id} width`).toBeGreaterThanOrEqual(minWidth)
-    expect(box.height, `${id} height`).toBeGreaterThanOrEqual(44)
+    const field = page.locator(id)
+    await expect.poll(async () => (await field.boundingBox())?.width ?? 0, `${id} width`).toBeGreaterThanOrEqual(minWidth)
+    await expect.poll(heightOf(field), `${id} height`).toBeGreaterThanOrEqual(44)
   }
 }
 
@@ -76,9 +78,8 @@ test.describe('Sales order lines layout (AUT-1634)', () => {
       await expect(page.getByText('OF-1007-MAH', { exact: true })).toHaveCount(1)
       await expectFieldsUsable(page, ['#line-0-description', '#line-0-quantity', '#line-0-price'], 80)
       if (width < 600) await expect(page.getByRole('columnheader', { name: deSales.orders.create.columns.price })).toBeHidden()
-      const remove = (await page.getByRole('button', { name: /entfernen|Remove/i }).boundingBox())!
-      expect(remove.width).toBeGreaterThanOrEqual(44)
-      expect(remove.height).toBeGreaterThanOrEqual(44)
+      const lineMenu = page.getByRole('button', { name: /Ölfilter Mahle Modell 7.*weitere Aktionen/ })
+      await expect.poll(heightOf(lineMenu)).toBeGreaterThanOrEqual(width < 600 ? 44 : 32)
       await expectNoPageScroll(page)
       expect(problems).toEqual([])
       await testInfo.attach(`sales-order-create-line-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -92,7 +93,7 @@ test.describe('Sales order lines layout (AUT-1634)', () => {
 
       await page.goto(`/sales-orders/${order.id}`)
       await expect(page.getByText('Ölfilter Mahle Modell 7')).toBeVisible()
-      await expect(page.getByTestId('sales-order-picked-l1')).toBeVisible()
+      await expect(page.getByTestId('sales-order-line-state-l1')).toBeVisible()
       await expect(page.getByText('OF-1007-MAH')).toHaveCount(1)
       if (width < 600) await expect(page.getByRole('columnheader', { name: deSales.orders.detail.columns.price })).toBeHidden()
       await expect(page.getByRole('table', { name: deSales.orders.detail.tableAria })).toContainText('67,00')
@@ -169,6 +170,14 @@ async function openEditableOrder(page: Page, width: number, height: number, stor
   await expect(page.locator('#line-5-price')).toHaveValue('67,00')
 }
 
+/** The totals stick to the end of the screen: a field in use ends above them. */
+async function expectAboveTotals(page: Page, field: string) {
+  await expect(async () => {
+    const boxes = await settledBoxes(page, { field: page.locator(field), totals: page.getByTestId('document-totals') })
+    expect(boxes.totals.y - boxes.field.y - boxes.field.height).toBeGreaterThanOrEqual(0)
+  }).toPass({ timeout: 10_000 })
+}
+
 /** Space between the page header and the block below it. */
 const gapBelowHeader = (page: Page) =>
   page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).last().evaluate((header) => {
@@ -177,48 +186,42 @@ const gapBelowHeader = (page: Page) =>
     return Math.round((next?.getBoundingClientRect().top ?? 0) - header.getBoundingClientRect().bottom)
   })
 
-/** Pixels by which the VIN text is wider than its box, which would carry it out of the vehicle card. */
-const vinOverflow = (page: Page) =>
-  page.getByText('WVWZZZ1JZXW000001').evaluate((vin) => vin.scrollWidth - vin.clientWidth)
-
-/** Pixels by which the recipient button reaches past the padding of its card. */
-const billToOverflow = (page: Page) =>
-  page.getByTestId('sales-order-bill-to').getByRole('button').evaluate((button) => {
-    const content = button.closest('[data-testid="sales-order-bill-to"]')!.lastElementChild!
-    const inner = content.getBoundingClientRect().right - parseFloat(getComputedStyle(content).paddingRight)
-    return Math.round(button.getBoundingClientRect().right - inner)
+/** Pixels by which anything in the line below the title reaches past its padding. */
+const partiesOverflow = (page: Page) =>
+  page.getByRole('group', { name: deSales.orders.detail.partiesAria }).evaluate((bar) => {
+    const inner = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight)
+    return Math.round(Math.max(...[...bar.querySelectorAll('*')].map((child) => child.getBoundingClientRect().right)) - inner)
   })
 
-/** Pixels by which anything in an info card reaches past the card's padding. */
+/** Pixels by which anything in the open fields reaches past their padding. */
 const cardOverflow = (page: Page, testId: string) =>
-  page.getByTestId(testId).evaluate((card) => {
-    const content = card.lastElementChild!
+  page.getByTestId(testId).evaluate((content) => {
     const inner = content.getBoundingClientRect().right - parseFloat(getComputedStyle(content).paddingRight)
     return Math.round(Math.max(...[...content.querySelectorAll('*')].map((child) => child.getBoundingClientRect().right)) - inner)
   })
 
 test.describe('Stored sales order as a compact table (AUT-3375)', () => {
-  test('WHEN an order with a VIN opens at 1280x800 THEN the VIN and the recipient button stay inside their cards', async ({ page }, testInfo) => {
+  test('WHEN an order with a VIN opens at 1280x800 THEN customer, vehicle and payer stay inside their line', async ({ page }, testInfo) => {
     const problems = trackErrors(page)
     await openEditableOrder(page, 1280, 800)
-    await expect.poll(() => vinOverflow(page)).toBeLessThanOrEqual(0)
-    await expect.poll(() => billToOverflow(page)).toBeLessThanOrEqual(0)
+    await expect(page.getByTestId('sales-order-vehicle')).toContainText('WVWZZZ1JZXW000001')
+    await expect.poll(() => partiesOverflow(page)).toBeLessThanOrEqual(0)
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
     await testInfo.attach('sales-order-detail-vin-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN the customer of a company order is changed at 1280px THEN the search stays inside its card', async ({ page }, testInfo) => {
+  test('WHEN the customer of a company order is changed at 1280px THEN the search stays inside its fields', async ({ page }, testInfo) => {
     const problems = trackErrors(page)
     const company = {
       ...editableOrder,
       customer: { ...editableOrder.customer, type: 'COMPANY', company_name: 'Autohaus Muster Fahrzeughandel und Werkstatt GmbH' },
     }
     await openEditableOrder(page, 1280, 800, company)
-    const card = 'sales-order-recipient-controls'
-    await page.getByRole('button', { name: deSales.orders.detail.changeCustomer }).click()
-    await expect(page.getByRole('combobox', { name: new RegExp(deSales.orders.detail.selectCustomer) })).toContainText('Autohaus Muster')
-    // The open search takes a whole row of the info cards.
+    const card = 'sales-order-parties-editor'
+    await page.getByRole('button', { name: deSales.orders.detail.partiesChange }).click()
+    await expect(page.getByRole('combobox', { name: new RegExp(deSales.orders.detail.customer) })).toContainText('Autohaus Muster')
+    // Customer, vehicle and payer open together, across the whole page.
     await expect.poll(async () => (await page.getByTestId(card).boundingBox())?.width ?? 0).toBeGreaterThan(600)
     await expect.poll(() => cardOverflow(page, card)).toBeLessThanOrEqual(0)
     await expectNoPageScroll(page)
@@ -234,10 +237,7 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
     await expect(page.locator('#line-5-discount')).toBeInViewport({ ratio: 1 })
     await expect(page.getByTestId('order-total-gross')).toBeInViewport({ ratio: 1 })
     // The totals are sticky: the last line has to end above them, not merely inside the screen.
-    await expect.poll(async () => {
-      const [line, totals] = await Promise.all([page.locator('#line-5-discount').boundingBox(), page.getByTestId('order-totals').boundingBox()])
-      return (totals?.y ?? 0) - ((line?.y ?? 9999) + (line?.height ?? 0))
-    }).toBeGreaterThanOrEqual(0)
+    await expectAboveTotals(page, '#line-5-discount')
     await expect(page.locator('#line-0-discount')).toHaveValue('100,00')
     await expect.poll(() => page.locator('#line-0-discount').evaluate((input) => input.scrollWidth - input.clientWidth)).toBeLessThanOrEqual(0)
     // Discount sits in the row of its line.
@@ -245,7 +245,7 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
       const [price, discount] = await Promise.all([page.locator('#line-0-price').boundingBox(), page.locator('#line-0-discount').boundingBox()])
       return Math.abs((price?.y ?? 0) - (discount?.y ?? 999))
     }).toBeLessThan(4)
-    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(16)
+    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(12)
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
     await testInfo.attach('sales-order-detail-table-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
@@ -277,22 +277,13 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
     const problems = trackErrors(page)
     await openEditableOrder(page, 768, 1024)
     await expect(page.locator('#line-0-quantity')).toBeInViewport({ ratio: 1 })
-    await expect.poll(() => vinOverflow(page)).toBeLessThanOrEqual(0)
-    await expect.poll(() => billToOverflow(page)).toBeLessThanOrEqual(0)
-    // The vehicle name wraps inside its narrow card.
-    const vehicle = page.locator('main a[href^="/vehicles/"]')
-    await expect.poll(async () => {
-      const [link, card] = await Promise.all([vehicle.boundingBox(), vehicle.locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]').boundingBox()])
-      return (card?.x ?? 0) + (card?.width ?? 0) - ((link?.x ?? 9999) + (link?.width ?? 0))
-    }).toBeGreaterThanOrEqual(0)
+    await expect(page.getByTestId('sales-order-vehicle')).toContainText('WVWZZZ1JZXW000001')
+    await expect.poll(() => partiesOverflow(page)).toBeLessThanOrEqual(0)
     // A field reached by keyboard is not left behind the sticky totals.
     await page.locator('#line-1-price').focus()
-    await expect.poll(async () => {
-      const [field, totals] = await Promise.all([page.locator('#line-1-price').boundingBox(), page.getByTestId('order-totals').boundingBox()])
-      return (totals?.y ?? 0) - ((field?.y ?? 9999) + (field?.height ?? 0))
-    }).toBeGreaterThanOrEqual(0)
+    await expectAboveTotals(page, '#line-1-price')
     await page.evaluate(() => window.scrollTo(0, 0))
-    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(16)
+    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(12)
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
     await testInfo.attach('sales-order-detail-table-de-768', { body: await page.screenshot(), contentType: 'image/png' })

@@ -281,6 +281,23 @@ describe('Loaner vehicles (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .send(body as object);
 
+  /** A loan that runs past its end: handed over at the start (AUT-4002), then the clock moves on. */
+  async function handOverThenWait(
+    booking: { id: string; plannedFrom: string },
+    later: string,
+    odometerOut: number,
+    fuelOut: number,
+  ) {
+    moveClockToStart(booking);
+    await post(`${booking.id}/hand-over`, {
+      odometerOut,
+      fuelOut,
+      driverLicenceChecked: true,
+      drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+    }).expect(201);
+    setLoanerNowForTests(new Date(later));
+  }
+
   it('returns 409 for overlapping concurrent booking creates', async () => {
     const responses = await Promise.all([
       request(app.getHttpServer())
@@ -455,6 +472,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 50000,
         fuelOut: 80,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(201);
 
@@ -487,7 +505,12 @@ describe('Loaner vehicles (e2e)', () => {
       request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ fuelOut: 80, driverLicenceChecked: true, ...body });
+        .send({
+          fuelOut: 80,
+          driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+          ...body,
+        });
     moveClockToStart(first);
     await handOver(first.id, { odometerOut: 18000 }).expect(201);
     await request(app.getHttpServer())
@@ -546,6 +569,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut,
         fuelOut: 80,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       }).expect(201);
       return booking;
     }
@@ -631,6 +655,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 10150,
         fuelOut: 75,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       }).expect(201);
     });
 
@@ -780,7 +805,12 @@ describe('Loaner vehicles (e2e)', () => {
       await request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ odometerOut: 100, fuelOut: 80, driverLicenceChecked: true })
+        .send({
+          odometerOut: 100,
+          fuelOut: 80,
+          driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+        })
         .expect(201);
       const returned = await request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${booking.id}/return`)
@@ -868,6 +898,7 @@ describe('Loaner vehicles (e2e)', () => {
           odometerOut: 100,
           fuelOut: 80,
           driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
           newDamages: [{ zone: 'ROOF', note: 'Delle Dach' }],
         })
         .expect(201);
@@ -955,6 +986,7 @@ describe('Loaner vehicles (e2e)', () => {
           odometerOut: 150,
           fuelOut: 80,
           driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
           newDamages: [{ zone: 'FRONT', note }],
         })
         .expect(201);
@@ -1039,6 +1071,7 @@ describe('Loaner vehicles (e2e)', () => {
           odometerOut: 100,
           fuelOut: 80,
           driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
           newDamages: Array.from({ length: 5 }, () => ({
             zone: 'ROOF',
             note: 'Delle',
@@ -1196,6 +1229,92 @@ describe('Loaner vehicles (e2e)', () => {
       .expect(201);
   });
 
+  describe('due dates of the loaner (AUT-3997)', () => {
+    async function recordSticker(year: number, month: number) {
+      const fleet = await prisma.loanerVehicle.findFirstOrThrow({
+        where: { tenant_id: tenant.tenantId, id: loanerVehicleId },
+      });
+      await prisma.vehicleInspectionRecord.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          vehicle_id: fleet.vehicle_id,
+          inspection_type: 'PICKERL_57A',
+          inspected_on: new Date(Date.UTC(year - 1, month - 1, 15)),
+          plaketten_valid_until_year: year,
+          plaketten_valid_until_month: month,
+        },
+      });
+    }
+
+    const handOver = (bookingId: string) =>
+      post(`${bookingId}/hand-over`, {
+        odometerOut: 1000,
+        fuelOut: 50,
+        driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+      });
+
+    const fleetRow = async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/workshop/loaner-vehicles')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      return response.body.data[0];
+    };
+
+    it('books a car with a Pickerl of 01/2024 but refuses the hand-over', async () => {
+      await recordSticker(2024, 1);
+      expect((await fleetRow()).pickerl).toEqual({
+        dueMonth: '2024-01',
+        latestValidUntil: '2024-05-31',
+      });
+
+      const created = await createReservedBooking();
+      moveClockToStart(created);
+      const detail = await request(app.getHttpServer())
+        .get(`/api/workshop/loaner-bookings/${created.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(detail.body.loanerVehicle.pickerl.dueMonth).toBe('2024-01');
+
+      const refused = await handOver(created.id).expect(409);
+      expect(refused.body.code).toBe('LOANER_PICKERL_EXPIRED');
+      await expect(
+        prisma.loanerBooking.findFirstOrThrow({
+          where: { tenant_id: tenant.tenantId, id: created.id },
+        }),
+      ).resolves.toMatchObject({ status: 'RESERVED', handed_over_at: null });
+    });
+
+    it('hands over an expired Pickerl inside the tolerance period', async () => {
+      await recordSticker(2026, 8);
+      const created = await createReservedBooking();
+      moveClockToStart(created);
+      await handOver(created.id).expect(201);
+    });
+
+    it('shows no due date without any inspection data', async () => {
+      expect(await fleetRow()).toMatchObject({
+        pickerl: null,
+        insuranceValidUntil: null,
+      });
+    });
+
+    it('saves, clears and validates the insurance end date', async () => {
+      const patch = (insuranceValidUntil: string | null) =>
+        request(app.getHttpServer())
+          .patch(`/api/workshop/loaner-vehicles/${loanerVehicleId}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({ insuranceValidUntil });
+
+      await patch('2026-12-31').expect(200);
+      expect((await fleetRow()).insuranceValidUntil).toBe('2026-12-31');
+      await patch('2026-02-30').expect(400);
+      await patch(null).expect(200);
+      expect((await fleetRow()).insuranceValidUntil).toBeNull();
+    });
+  });
+
   it('rejects return before handover', async () => {
     const created = await createReservedBooking();
     const response = await request(app.getHttpServer())
@@ -1219,6 +1338,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 1000,
         fuelOut: 50,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(201);
 
@@ -1249,6 +1369,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 2000,
         fuelOut: 60,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(201);
 
@@ -1441,6 +1562,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 1000,
         fuelOut: 80,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       }).expect(201);
       return booking;
     }
@@ -1522,6 +1644,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 1200,
         fuelOut: 50,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
         timeReason: 'FORGOTTEN',
       };
       const tooEarly = await post(`${next.id}/hand-over`, {
@@ -1795,7 +1918,12 @@ describe('Loaner vehicles (e2e)', () => {
       await request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ odometerOut: 1000, fuelOut: 50, driverLicenceChecked: true })
+        .send({
+          odometerOut: 1000,
+          fuelOut: 50,
+          driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+        })
         .expect(201);
     }
 
@@ -1859,17 +1987,12 @@ describe('Loaner vehicles (e2e)', () => {
       plannedFrom: '2026-10-14T08:00:00.000Z',
       plannedTo: '2026-10-15T12:00:00.000Z',
     });
-    setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
-
-    await request(app.getHttpServer())
-      .post(`/api/workshop/loaner-bookings/${overdueBooking.id}/hand-over`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({
-        odometerOut: 1000,
-        fuelOut: 50,
-        driverLicenceChecked: true,
-      })
-      .expect(201);
+    await handOverThenWait(
+      overdueBooking,
+      '2026-10-15T12:00:00.000Z',
+      1000,
+      50,
+    );
 
     const overdue = await request(app.getHttpServer())
       .get('/api/workshop/loaner-bookings/overdue')
@@ -1928,6 +2051,46 @@ describe('Loaner vehicles (e2e)', () => {
         }),
       )
       .expect(201);
+  });
+
+  it('records who was called and when, only for open loans of the own site and not for the mechanic (AUT-3999)', async () => {
+    const booking = await createReservedBooking();
+    const calledAt = new Date('2026-10-10T09:00:00.000Z');
+    setLoanerNowForTests(calledAt);
+    const path = `${booking.id}/contact`;
+
+    await post(path, { note: 'comes at 4 pm' }, mechanicToken).expect(403);
+    await post(path, { note: 'x'.repeat(201) }).expect(400);
+
+    const recorded = await post(path, { note: ' comes at 4 pm ' }).expect(201);
+    expect(recorded.body.contact).toEqual({
+      at: calledAt.toISOString(),
+      by: expect.any(String),
+      note: 'comes at 4 pm',
+    });
+
+    const listed = await request(app.getHttpServer())
+      .get('/api/workshop/loaner-bookings/not-picked-up')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(listed.body.data[0].contact.note).toBe('comes at 4 pm');
+
+    await runWithTenantContext(tenant.tenantId, async () => {
+      await basePrisma.user.update({
+        where: { id: adminUserId },
+        data: { active_site_id: otherSiteId },
+      });
+    });
+    await post(path, {}).expect(404);
+    await runWithTenantContext(tenant.tenantId, async () => {
+      await basePrisma.user.update({
+        where: { id: adminUserId },
+        data: { active_site_id: siteId },
+      });
+    });
+
+    await post(`${booking.id}/cancel`, {}).expect(201);
+    await post(path, {}).expect(400);
   });
 
   it('serves the not-picked-up and overdue lists to site members, only to authenticated callers and only for the active site', async () => {
@@ -2086,6 +2249,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 4000,
         fuelOut: 70,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(201);
 
@@ -2108,16 +2272,7 @@ describe('Loaner vehicles (e2e)', () => {
       plannedFrom: '2026-10-05T08:00:00.000Z',
       plannedTo: '2026-10-14T18:00:00.000Z',
     });
-    setLoanerNowForTests(new Date('2026-10-16T08:00:00.000Z'));
-    await request(app.getHttpServer())
-      .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({
-        odometerOut: 5000,
-        fuelOut: 65,
-        driverLicenceChecked: true,
-      })
-      .expect(201);
+    await handOverThenWait(booking, '2026-10-16T08:00:00.000Z', 5000, 65);
 
     const availability = await request(app.getHttpServer())
       .get(
@@ -2166,7 +2321,12 @@ describe('Loaner vehicles (e2e)', () => {
       request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ odometerOut, fuelOut: 70, driverLicenceChecked: true });
+        .send({
+          odometerOut,
+          fuelOut: 70,
+          driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+        });
     const patchVehicle = (data: Record<string, unknown>) =>
       request(app.getHttpServer())
         .patch(`/api/workshop/loaner-vehicles/${loanerVehicleId}`)
@@ -2209,7 +2369,12 @@ describe('Loaner vehicles (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
       .set('Authorization', `Bearer ${authToken}`)
-      .send({ odometerOut: 5000, fuelOut: 70, driverLicenceChecked: true })
+      .send({
+        odometerOut: 5000,
+        fuelOut: 70,
+        driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+      })
       .expect(201);
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${booking.id}/return`)
@@ -2228,6 +2393,7 @@ describe('Loaner vehicles (e2e)', () => {
       odometerOut: 5000,
       fuelOut: 80,
       driverLicenceChecked: true,
+      drivers: [{ isCustomer: true, licenceNoExpiry: true }],
     };
     const handOver = (id: string, body: Record<string, unknown>) =>
       request(app.getHttpServer())
@@ -2321,6 +2487,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 3000,
         fuelOut: 70,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(201);
 
@@ -2332,6 +2499,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 3100,
         fuelOut: 60,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(409);
 
@@ -2345,12 +2513,7 @@ describe('Loaner vehicles (e2e)', () => {
       plannedFrom: '2026-12-01T08:00:00.000Z',
       plannedTo: '2026-12-05T18:00:00.000Z',
     });
-    setLoanerNowForTests(new Date('2026-12-06T10:00:00.000Z'));
-    await request(app.getHttpServer())
-      .post(`/api/workshop/loaner-bookings/${first.id}/hand-over`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ odometerOut: 3000, fuelOut: 70, driverLicenceChecked: true })
-      .expect(201);
+    await handOverThenWait(first, '2026-12-06T10:00:00.000Z', 3000, 70);
 
     const rejected = await request(app.getHttpServer())
       .post('/api/workshop/loaner-bookings')
@@ -2768,7 +2931,12 @@ describe('Loaner vehicles (e2e)', () => {
       await request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${created.id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ odometerOut: 1000, fuelOut: 80, driverLicenceChecked: true })
+        .send({
+          odometerOut: 1000,
+          fuelOut: 80,
+          driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+        })
         .expect(201);
       return created;
     }
@@ -2891,12 +3059,7 @@ describe('Loaner vehicles (e2e)', () => {
         plannedFrom: '2026-10-01T08:00:00.000Z',
         plannedTo: '2026-10-05T18:00:00.000Z',
       });
-      setLoanerNowForTests(new Date('2026-10-15T12:00:00.000Z'));
-      await request(app.getHttpServer())
-        .post(`/api/workshop/loaner-bookings/${created.id}/hand-over`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ odometerOut: 1000, fuelOut: 50, driverLicenceChecked: true })
-        .expect(201);
+      await handOverThenWait(created, '2026-10-15T12:00:00.000Z', 1000, 50);
       const idsOverdue = async () => {
         const res = await request(app.getHttpServer())
           .get('/api/workshop/loaner-bookings/overdue')
@@ -2909,7 +3072,10 @@ describe('Loaner vehicles (e2e)', () => {
       await request(app.getHttpServer())
         .patch(`/api/workshop/loaner-bookings/${created.id}`)
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ plannedTo: '2026-10-17T18:00:00.000Z' })
+        .send({
+          plannedTo: '2026-10-17T18:00:00.000Z',
+          confirmLongPeriod: true,
+        })
         .expect(200);
 
       expect(await idsOverdue()).not.toContain(created.id);
@@ -2973,5 +3139,136 @@ describe('Loaner vehicles (e2e)', () => {
       .expect(201);
 
     expect(response.body.status).toBe('NO_SHOW');
+  });
+
+  describe('implausible periods (AUT-4002)', () => {
+    // Dates are only compared with the injected loaner clock, never with the real one.
+    const patch = (id: string, body: object) =>
+      request(app.getHttpServer())
+        .patch(`/api/workshop/loaner-bookings/${id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+    const protocol = {
+      odometerOut: 1000,
+      fuelOut: 80,
+      driverLicenceChecked: true,
+      drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+    };
+    const storedPeriod = (id: string) =>
+      prisma.loanerBooking.findFirstOrThrow({
+        where: { id },
+        select: { planned_from: true, planned_to: true, status: true },
+      });
+
+    it('rejects a past end when extending a handed-over booking and allows shortening', async () => {
+      const booking = await createReservedBooking();
+      moveClockToStart(booking);
+      await post(`${booking.id}/hand-over`, protocol).expect(201);
+      setLoanerNowForTests(new Date('2026-10-11T12:00:00.000Z'));
+
+      const past = await patch(booking.id, {
+        plannedTo: '2026-10-11T11:57:00.000Z',
+      }).expect(400);
+      expect(past.body.code).toBe('LOANER_PERIOD_END_IN_PAST');
+      await patch(booking.id, {
+        plannedTo: '2026-10-11T17:00:00.000Z',
+      }).expect(200);
+      expect((await storedPeriod(booking.id)).planned_to.toISOString()).toBe(
+        '2026-10-11T17:00:00.000Z',
+      );
+    });
+
+    it('rejects moving a reservation into the past', async () => {
+      const booking = await createReservedBooking();
+      setLoanerNowForTests(new Date('2026-10-09T08:00:00.000Z'));
+
+      const rejected = await patch(booking.id, {
+        plannedFrom: '2026-10-01T08:00:00.000Z',
+        plannedTo: '2026-10-02T08:00:00.000Z',
+      }).expect(400);
+
+      expect(rejected.body.code).toBe('LOANER_PERIOD_END_IN_PAST');
+      expect((await storedPeriod(booking.id)).planned_to.toISOString()).toBe(
+        '2026-10-12T18:00:00.000Z',
+      );
+    });
+
+    it('needs a new end in the future for a hand-over after the planned end', async () => {
+      const booking = await createReservedBooking();
+      setLoanerNowForTests(new Date('2026-10-13T09:00:00.000Z'));
+
+      const missing = await post(`${booking.id}/hand-over`, protocol).expect(
+        409,
+      );
+      expect(missing.body.code).toBe('LOANER_HANDOVER_END_REQUIRED');
+      const past = await post(`${booking.id}/hand-over`, {
+        ...protocol,
+        plannedTo: '2026-10-13T08:00:00.000Z',
+      }).expect(400);
+      expect(past.body.code).toBe('LOANER_PERIOD_END_IN_PAST');
+      expect((await storedPeriod(booking.id)).status).toBe('RESERVED');
+
+      await post(`${booking.id}/hand-over`, {
+        ...protocol,
+        plannedTo: '2026-10-15T18:00:00.000Z',
+      }).expect(201);
+      expect(await storedPeriod(booking.id)).toMatchObject({
+        status: 'HANDED_OVER',
+        planned_to: new Date('2026-10-15T18:00:00.000Z'),
+      });
+    });
+
+    it('refuses a new hand-over end that runs into the next booking', async () => {
+      const booking = await createReservedBooking();
+      await createReservedBooking({
+        plannedFrom: '2026-10-14T08:00:00.000Z',
+        plannedTo: '2026-10-15T08:00:00.000Z',
+      });
+      setLoanerNowForTests(new Date('2026-10-13T09:00:00.000Z'));
+
+      const rejected = await post(`${booking.id}/hand-over`, {
+        ...protocol,
+        plannedTo: '2026-10-16T08:00:00.000Z',
+      }).expect(409);
+
+      expect(rejected.body.code).toBe(LOANER_BOOKING_OVERLAP);
+    });
+
+    it('needs a confirmation for a loan over 14 days on create, edit and hand-over', async () => {
+      const long = { plannedTo: '2029-10-12T18:00:00.000Z' };
+      const create = await request(app.getHttpServer())
+        .post('/api/workshop/loaner-bookings')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(bookingPayload(long))
+        .expect(409);
+      expect(create.body.code).toBe('LOANER_LONG_PERIOD_CONFIRM_REQUIRED');
+
+      const booking = await createReservedBooking();
+      const edit = await patch(booking.id, long).expect(409);
+      expect(edit.body.code).toBe('LOANER_LONG_PERIOD_CONFIRM_REQUIRED');
+      setLoanerNowForTests(new Date('2026-10-13T09:00:00.000Z'));
+      const handOver = await post(`${booking.id}/hand-over`, {
+        ...protocol,
+        ...long,
+      }).expect(409);
+      expect(handOver.body.code).toBe('LOANER_LONG_PERIOD_CONFIRM_REQUIRED');
+
+      await post(`${booking.id}/hand-over`, {
+        ...protocol,
+        ...long,
+        confirmLongPeriod: true,
+      }).expect(201);
+      // Shortening a confirmed long loan asks again for nothing.
+      await patch(booking.id, {
+        plannedTo: '2027-10-12T18:00:00.000Z',
+      }).expect(200);
+    });
+
+    it('accepts a confirmed long reservation', async () => {
+      await createReservedBooking({
+        plannedTo: '2026-11-12T18:00:00.000Z',
+        confirmLongPeriod: true,
+      });
+    });
   });
 });

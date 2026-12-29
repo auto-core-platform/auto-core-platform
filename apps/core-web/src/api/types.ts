@@ -114,6 +114,8 @@ export type WorkshopOrder = Omit<
     scheduledStartAt?: string | null
     scheduled_end_at?: string | null
     scheduledEndAt?: string | null
+    /** AUT-3915: set while the order is an accepted appointment whose intake can be taken back. */
+    intakeUndoOffered?: boolean
     tasks?: WorkshopTask[]
     invoice?: OpenApiSchemas['WorkshopInvoiceSummaryDto'] | null
     updatedAt?: string
@@ -190,6 +192,7 @@ export interface VendorArticle {
   catalog_item_id: string
   vendor_article_no: string
   last_cost?: number | string | null
+  last_cost_at?: string | null
   last_rrp?: number | string | null
   catalog_item?: {
     id: string

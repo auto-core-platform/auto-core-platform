@@ -7,7 +7,7 @@ import {
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { joinAddress } from './online-booking-notification.service.js';
+import { bookingAddressLine } from './online-booking-address.js';
 import { renderOnlineBookingOtpEmail } from './online-booking-emails.js';
 import {
   OnlineBookingOtpDelivery,
@@ -59,17 +59,7 @@ export class OutboxOnlineBookingOtpDelivery extends OnlineBookingOtpDelivery {
       locale: message.locale === 'en' ? 'en' : 'de',
       workshop: {
         name: site.legal_entity.name,
-        address:
-          joinAddress([
-            site.address_street,
-            site.address_zip,
-            site.address_city,
-          ]) ??
-          joinAddress([
-            site.legal_entity.address_street,
-            site.legal_entity.address_zip,
-            site.legal_entity.address_city,
-          ]),
+        address: bookingAddressLine(site),
         phone: site.legal_entity.phone,
         replyToEmail: site.legal_entity.email,
       },

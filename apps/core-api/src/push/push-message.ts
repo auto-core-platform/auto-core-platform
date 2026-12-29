@@ -51,7 +51,7 @@ const TEXTS: Record<DisplayLanguage, Record<string, Texts>> = {
       body: '{order}',
     },
     estimateApproved: {
-      title: 'Kostenvoranschlag freigegeben',
+      title: 'Kostenvoranschlag beauftragt',
       body: '{order}',
     },
     estimateDeclined: {
@@ -92,7 +92,7 @@ const TEXTS: Record<DisplayLanguage, Record<string, Texts>> = {
   },
   en: {
     estimateDecided: { title: 'Estimate decided', body: '{order}' },
-    estimateApproved: { title: 'Estimate approved', body: '{order}' },
+    estimateApproved: { title: 'Estimate ordered', body: '{order}' },
     estimateDeclined: { title: 'Estimate declined', body: '{order}' },
     waitingCustomer: { title: 'Waiting for the customer', body: '{order}' },
     orderReady: { title: 'Order ready', body: '{order}' },

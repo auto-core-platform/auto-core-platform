@@ -62,7 +62,7 @@ function discoverUseMutationHooks(source: string, relativePath: string): string[
     relativePath.endsWith('WorkshopReadyEmailNotice.tsx') &&
     /\buseMutation\s*\(/.test(source)
   ) {
-    hooks.push('WorkshopReadyEmailNotice')
+    hooks.push('useReadyEmailResend')
   }
 
   return [...new Set(hooks)]
@@ -88,7 +88,7 @@ export function inventoryEntryKey(operationId: string, owningHook: string): stri
 }
 
 function getHookSourceBlock(source: string, owningHook: string): string | undefined {
-  if (owningHook === 'WorkshopReadyEmailNotice') {
+  if (owningHook === 'useReadyEmailResend') {
     return source
   }
   const fnPattern = new RegExp(`export\\s+(?:async\\s+)?function\\s+${owningHook}\\s*\\(`)

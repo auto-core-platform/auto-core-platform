@@ -1,16 +1,26 @@
 import type {
+  LoanerClaimRule,
   Customer,
   LegalEntity,
   LoanerBooking,
+  LoanerBookingDriver,
   LoanerBookingStatus,
   LoanerVehicle,
   LoanerVehicleStatus,
   Vehicle,
 } from '@prisma/client';
+import type { LoanerDriverResponseDto } from './dto/loaner-driver.dto.js';
+import { getLoanerNow } from './loaner-clock.js';
+import {
+  resolveLoanerPickerl,
+  type LoanerPickerl,
+  type LoanerPickerlVehicle,
+} from './loaner-pickerl.js';
 
 type LoanerVehicleWithVehicle = LoanerVehicle & {
   vehicle?: Pick<Vehicle, 'id' | 'make' | 'model' | 'year' | 'plate' | 'vin'> &
-    Partial<Pick<Vehicle, 'customer_id'>>;
+    Partial<Pick<Vehicle, 'customer_id'>> &
+    LoanerPickerlVehicle;
 };
 
 type LoanerBookingWithRelations = LoanerBooking & {
@@ -29,12 +39,14 @@ type LoanerBookingWithRelations = LoanerBooking & {
       >
     >;
   licence_checked_by?: { id: string; name: string } | null;
+  drivers?: LoanerBookingDriver[];
   loaner_vehicle?: Pick<LoanerVehicle, 'id' | 'display_name' | 'site_id'> &
     Partial<Pick<LoanerVehicle, 'daily_rate_cents' | 'insurance_note'>> & {
       vehicle?: Pick<
         Vehicle,
         'id' | 'make' | 'model' | 'year' | 'plate' | 'vin'
-      >;
+      > &
+        LoanerPickerlVehicle;
       site?: { legal_entity: LoanerLegalEntityRow } | null;
     };
   workshop_order?: { id: string; order_number: string } | null;
@@ -60,6 +72,8 @@ export type LoanerVehicleResponse = {
   status: LoanerVehicleStatus;
   dailyRateCents?: number | null;
   insuranceNote?: string | null;
+  insuranceValidUntil: string | null;
+  pickerl: LoanerPickerl | null;
   active: boolean;
   prepareAfterReturn: boolean;
   createdAt: Date;
@@ -90,9 +104,16 @@ export type LoanerBookingResponse = {
   fuelIn: number | null;
   damageNotesOut: string | null;
   damageNotesIn: string | null;
+  damageClaimDueOn: string | null;
+  damageClaimRule: LoanerClaimRule | null;
   driverLicenceChecked?: boolean;
   licenceCheckedById?: string | null;
   notes?: string | null;
+  abroadAllowed?: boolean;
+  abroadCountries?: string | null;
+  drivers?: LoanerDriverResponseDto[];
+  dailyRateCents?: number | null;
+  dailyRateReason?: string | null;
   createdAt: Date;
   updatedAt: Date;
   feeOutcome?: 'ATTACHED' | 'NOT_CHARGED' | 'NO_ORDER' | 'ORDER_INVOICED';
@@ -109,12 +130,14 @@ export type LoanerBookingResponse = {
     addressCountry?: string | null;
   };
   licenceCheckedByName?: string | null;
+  contact?: { at: Date; by: string | null; note: string | null } | null;
   loanerVehicle?: {
     id: string;
     displayName: string;
     siteId: string;
     dailyRateCents?: number | null;
     insuranceNote?: string | null;
+    pickerl?: LoanerPickerl | null;
     vehicle: {
       make: string;
       model: string;
@@ -153,6 +176,11 @@ export function mapLoanerVehicle(
           insuranceNote: row.insurance_note,
         }
       : {}),
+    insuranceValidUntil:
+      row.insurance_valid_until?.toISOString().slice(0, 10) ?? null,
+    pickerl: row.vehicle
+      ? resolveLoanerPickerl(row.vehicle, getLoanerNow())
+      : null,
     // Sold or reassigned to a customer: retired from the fleet once it is no longer out (AUT-3982).
     active:
       row.active && (row.status === 'ON_LOAN' || !row.vehicle?.customer_id),
@@ -197,8 +225,22 @@ type BookingCustomerData = Pick<
   | 'licenceCheckedById'
   | 'licenceCheckedByName'
   | 'notes'
+  | 'abroadAllowed'
+  | 'abroadCountries'
+  | 'dailyRateCents'
+  | 'dailyRateReason'
   | 'customer'
+  | 'contact'
 >;
+
+/** A call made before the hand-over was about the pickup; it says nothing about the loan now running. */
+function mapBookingContact(
+  row: LoanerBookingWithRelations,
+): LoanerBookingResponse['contact'] {
+  const at = row.contacted_at;
+  if (!at || (row.handed_over_at && at < row.handed_over_at)) return null;
+  return { at, by: row.contacted_by_name, note: row.contact_note };
+}
 
 /** Fields that exist only with `customer.read`. */
 function mapBookingCustomerData(
@@ -210,6 +252,11 @@ function mapBookingCustomerData(
     licenceCheckedById: row.licence_checked_by_id,
     licenceCheckedByName: row.licence_checked_by?.name ?? null,
     notes: row.notes,
+    abroadAllowed: row.abroad_allowed,
+    abroadCountries: row.abroad_countries,
+    dailyRateCents: row.agreed_daily_rate_cents,
+    dailyRateReason: row.daily_rate_reason,
+    contact: mapBookingContact(row),
     ...(row.customer
       ? {
           customer: {
@@ -228,6 +275,23 @@ function mapBookingCustomerData(
   };
 }
 
+function mapBookingDriver(
+  driver: LoanerBookingDriver,
+): LoanerDriverResponseDto {
+  return {
+    isCustomer: driver.is_customer,
+    name: driver.name,
+    addressStreet: driver.address_street,
+    addressZip: driver.address_zip,
+    addressCity: driver.address_city,
+    addressCountry: driver.address_country,
+    licenceClass: driver.licence_class,
+    licenceValidUntil:
+      driver.licence_valid_until?.toISOString().slice(0, 10) ?? null,
+    licenceNoExpiry: driver.licence_no_expiry,
+  };
+}
+
 function mapBookingLoanerVehicle(
   loanerVehicle: NonNullable<LoanerBookingWithRelations['loaner_vehicle']>,
   canReadCustomer: boolean,
@@ -241,6 +305,12 @@ function mapBookingLoanerVehicle(
           dailyRateCents: loanerVehicle.daily_rate_cents ?? null,
           insuranceNote: loanerVehicle.insurance_note ?? null,
           legalEntity: mapLoanerLegalEntity(loanerVehicle.site?.legal_entity),
+        }
+      : {}),
+    // Only the detail loads the inspection records.
+    ...(loanerVehicle.vehicle?.inspection_records
+      ? {
+          pickerl: resolveLoanerPickerl(loanerVehicle.vehicle, getLoanerNow()),
         }
       : {}),
     vehicle: loanerVehicle.vehicle
@@ -257,11 +327,13 @@ function mapBookingLoanerVehicle(
 
 /**
  * Customer reference, contact data, free-text notes, licence-check data and commercial vehicle data need
- * `customer.read`; without it the keys are omitted, not nulled (ADR-0014 §8.2, AUT-2493).
+ * `customer.read`; without it the keys are omitted, not nulled (ADR-0014 §8.2, AUT-2493). Drivers and their
+ * licence data additionally need the right to edit loaner bookings (AUT-3990).
  */
 export function mapLoanerBooking(
   row: LoanerBookingWithRelations,
   canReadCustomer: boolean,
+  canReadDrivers = false,
 ): LoanerBookingResponse {
   return {
     id: row.id,
@@ -278,9 +350,15 @@ export function mapLoanerBooking(
     fuelIn: row.fuel_in,
     damageNotesOut: row.damage_notes_out,
     damageNotesIn: row.damage_notes_in,
+    damageClaimDueOn:
+      row.damage_claim_due_on?.toISOString().slice(0, 10) ?? null,
+    damageClaimRule: row.damage_claim_rule,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     ...(canReadCustomer ? mapBookingCustomerData(row) : {}),
+    ...(canReadCustomer && canReadDrivers && row.drivers
+      ? { drivers: row.drivers.map(mapBookingDriver) }
+      : {}),
     ...(row.loaner_vehicle
       ? {
           loanerVehicle: mapBookingLoanerVehicle(

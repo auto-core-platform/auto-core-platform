@@ -1,4 +1,4 @@
-import { FileCheck2, ListPlus, X } from 'lucide-react'
+import { FileCheck2, ListPlus, Phone, X } from 'lucide-react'
 
 import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -82,3 +82,35 @@ export function createMechanicFindingAnswerActions(
   }
   return [accept, reject]
 }
+
+/** `workshopFinding.phoneAnswer`: record what the customer answered on the phone (AUT-4737). */
+export function createMechanicFindingPhoneAction(label: string, withChoices = false): AnswerPhoneDefinition {
+  const id = ENTITY_ACTION_IDS.workshopFindingPhone
+  return {
+    id,
+    kind: 'run',
+    label,
+    icon: Phone,
+    isAllowed: (access) => can(access, 'workshop.estimate.decide') && can(access, 'agent.proposal.approve'),
+    isEnabled: (record) => !record.blocked,
+    whenUnavailable: 'disable',
+    run: (record, context) => context.phone(record.proposalId),
+    ...(withChoices
+      ? {
+          children: (record: MechanicFindingAnswerRecord) =>
+            record.choices
+              .filter((choice) => !choice.blocked)
+              .map((choice) => ({
+                id: `${id}.${sanitizeActionIdSegment(choice.proposalId)}`,
+                label: choice.label,
+                run: (_record: MechanicFindingAnswerRecord, context: MechanicFindingPhoneContext) =>
+                  context.phone(choice.proposalId),
+              })),
+        }
+      : {}),
+  }
+}
+
+export type MechanicFindingPhoneContext = { phone: (proposalId: string) => void }
+
+type AnswerPhoneDefinition = EntityActionDefinition<MechanicFindingAnswerRecord, MechanicFindingPhoneContext>

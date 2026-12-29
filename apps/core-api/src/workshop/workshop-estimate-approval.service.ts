@@ -22,6 +22,7 @@ import type {
 import { AuditService } from '../audit/audit.service.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { DomainEventConsumerCloudTasksService } from '../domain-event-consumer/domain-event-consumer-cloud-tasks.service.js';
+import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -45,6 +46,10 @@ import {
   lockOrderAndCheckClosed,
 } from './workshop-estimate-order-closed.js';
 import { runEstimateDecidedConsumerAfterCommit } from './wake-estimate-decided-consumer.js';
+import {
+  WorkshopEstimateConfirmationService,
+  type QueuedConfirmation,
+} from './workshop-estimate-confirmation.service.js';
 import { WorkshopEstimateDecidedConsumerService } from './workshop-estimate-decided-consumer.service.js';
 import {
   resolveActorUserId,
@@ -52,6 +57,10 @@ import {
   type EstimateScope,
 } from './workshop-estimate-scope.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
+import {
+  freezeAndApproveByPhoneInTx,
+  type PhoneApprovalInput,
+} from './workshop-estimate-phone-approval.js';
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 
 const DECISION_VERSION_SELECT = {
@@ -74,7 +83,7 @@ type DecisionVersion = Prisma.WorkshopEstimateVersionGetPayload<{
 /**
  * Advisor-recorded decision on a sent estimate version (AUT-355, ADR-0025 §5 and §7). One transaction moves the
  * version out of SENT with a guarded update, writes the evidence row, writes the audit row and enqueues the domain
- * event. Nothing is sent to the customer here.
+ * event. An approval by phone also queues the customer's confirmation mail (AUT-3882).
  */
 @Injectable()
 export class WorkshopEstimateApprovalService {
@@ -97,6 +106,10 @@ export class WorkshopEstimateApprovalService {
     private readonly estimates: WorkshopEstimateService,
     @Inject(EstimateRealtimeService)
     private readonly estimateRealtime: EstimateRealtimeService,
+    @Inject(WorkshopEstimateConfirmationService)
+    private readonly confirmations: WorkshopEstimateConfirmationService,
+    @Inject(NotificationOutboxService)
+    private readonly outbox: NotificationOutboxService,
     @Optional()
     @Inject(WorkshopEstimateSignatureService)
     private readonly signatures?: WorkshopEstimateSignatureService,
@@ -114,11 +127,12 @@ export class WorkshopEstimateApprovalService {
     });
     await this.expireIfPastValidity(scope, versionId, new Date());
 
-    await this.prisma
-      .$transaction(async (tx) => {
-        await this.writeDecision(tx, scope, versionId, dto, actorUserId);
-      })
+    const confirmation = await this.prisma
+      .$transaction((tx) =>
+        this.writeDecision(tx, scope, versionId, dto, actorUserId),
+      )
       .catch(mapDecisionWriteError);
+    await this.confirmations.wakeUp(confirmation?.id ?? null, scope.tenantId);
 
     await this.estimateRealtime.emitVersion(scope.tenantId, versionId);
 
@@ -131,13 +145,62 @@ export class WorkshopEstimateApprovalService {
     return this.estimates.getVersion(versionId);
   }
 
+  /**
+   * AUT-4737: freezes the current version of the order and approves it as agreed on the phone, inside the caller's
+   * transaction. Call {@link afterPhoneApproval} once it committed.
+   */
+  async approveByPhoneInTx(
+    tx: Prisma.TransactionClient,
+    input: PhoneApprovalInput,
+  ): Promise<{
+    versionId: string;
+    totalGross: string;
+    confirmationId: string | null;
+  }> {
+    const scope = await this.resolveScope();
+    const actorUserId = await resolveActorUserId({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      tenantId: scope.tenantId,
+    });
+    return freezeAndApproveByPhoneInTx(
+      tx,
+      {
+        outbox: this.outbox,
+        signatures: this.signatures,
+        audit: this.audit,
+        domainEventStore: this.domainEventStore,
+        confirmations: this.confirmations,
+        traceId: this.requestContext.getTraceId(),
+      },
+      scope,
+      actorUserId,
+      input,
+    );
+  }
+
+  /** The mail, the realtime signal and the decided consumer of a committed phone approval. */
+  async afterPhoneApproval(
+    tenantId: string,
+    versionId: string,
+    confirmationId: string | null,
+  ): Promise<void> {
+    await this.confirmations.wakeUp(confirmationId, tenantId);
+    await this.estimateRealtime.emitVersion(tenantId, versionId);
+    await runEstimateDecidedConsumerAfterCommit(
+      this.estimateDecidedConsumer,
+      this.estimateDecidedConsumerWakeUps,
+      tenantId,
+    );
+  }
+
   private async writeDecision(
     tx: Prisma.TransactionClient,
     scope: EstimateScope,
     versionId: string,
     dto: RecordWorkshopEstimateDecisionDto,
     actorUserId: string,
-  ): Promise<void> {
+  ): Promise<QueuedConfirmation | null> {
     const now = new Date();
     const version = await this.loadVersion(tx, scope, versionId);
     await assertOrderOpenForDecision(
@@ -216,6 +279,14 @@ export class WorkshopEstimateApprovalService {
       decidedAt,
       traceId: this.requestContext.getTraceId() ?? approval.id,
       domainEventStore: this.domainEventStore,
+    });
+    if (decision !== EstimateApprovalDecision.APPROVED) return null;
+    return this.confirmations.queueInTx(tx, {
+      tenantId: scope.tenantId,
+      versionId,
+      approvalId: approval.id,
+      channel,
+      approvedAt: decidedAt,
     });
   }
 

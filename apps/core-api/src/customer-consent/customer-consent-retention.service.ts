@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import { RequestContextService } from '../common/services/request-context.service.js';
+import { purgeExpiredLoanerBookingDrivers } from '../loaner-vehicles/loaner-booking-driver-purge.js';
 import { purgeExpiredLoanerDriverRecords } from '../loaner-vehicles/loaner-driver-record-purge.js';
 import { purgeExpiredTestDriveDrivers } from '../vehicle-stock/test-drive/vehicle-test-drive.data.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -54,7 +55,7 @@ export class CustomerConsentRetentionService {
   }
 
   async purgeForTenant(tenantId: string, now: Date): Promise<number> {
-    const [consentPurged, tokenResult, driverRecords, testDrives] =
+    const [consentPurged, tokenResult, driverRecords, testDrives, drivers] =
       await Promise.all([
         purgeExpiredConsentProofRows(this.prisma, tenantId, now),
         this.prisma.customerConsentUnsubscribeToken.deleteMany({
@@ -66,9 +67,13 @@ export class CustomerConsentRetentionService {
         // AUT-3987: same daily retention job, so no new scheduler entry is needed.
         purgeExpiredLoanerDriverRecords(this.prisma, tenantId, now),
         purgeExpiredTestDriveDrivers(this.prisma, tenantId, now),
+        purgeExpiredLoanerBookingDrivers(this.prisma, tenantId, now),
       ]);
     if (driverRecords > 0) {
       this.logger.log(`Anonymised ${driverRecords} loaner driver records`);
+    }
+    if (drivers > 0) {
+      this.logger.log(`Removed data of ${drivers} loaner drivers`);
     }
     if (testDrives > 0) {
       this.logger.log(`Anonymised ${testDrives} test drive drivers`);

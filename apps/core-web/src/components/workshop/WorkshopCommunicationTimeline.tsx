@@ -1,13 +1,12 @@
-import { AlertTriangle, BellOff, CheckCircle2, Handshake, Mail, Phone, XCircle } from 'lucide-react'
+import { AlertTriangle, BellOff, CheckCircle2, Handshake, Mail, Phone, PhoneOff, XCircle, Undo2 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useWorkshopOrderCommunications } from '@/api/workshop-communications'
 import type { WorkshopOrderCommunication } from '@/api/workshop-communications'
+import { SideCardContent, SideCardHeader } from '@/components/document/SideCardHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Empty, EmptyDescription } from '@/components/ui/empty'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Card } from '@/components/ui/card'
 import { formatDateTime } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
 import type { TFunction } from 'i18next'
@@ -59,6 +58,18 @@ function describeRescheduleEmail(entry: WorkshopOrderCommunication, t: TFunction
       return t(`communicationTimeline.rescheduleEmail.${entry.status}`)
     default:
       return t('communicationTimeline.rescheduleEmail.default')
+  }
+}
+
+function describePickupDelayEmail(entry: WorkshopOrderCommunication, t: TFunction<'workshop'>): string {
+  switch (entry.status) {
+    case 'QUEUED':
+    case 'SENT':
+    case 'FAILED':
+    case 'SUPPRESSED':
+      return t(`communicationTimeline.pickupDelayEmail.${entry.status}`)
+    default:
+      return t('communicationTimeline.pickupDelayEmail.default')
   }
 }
 
@@ -114,6 +125,13 @@ function describeApprovalEntry(
       ? t('communicationTimeline.approval.linkApproved', { accusative: wording.accusative })
       : t('communicationTimeline.approval.linkDeclined', { accusative: wording.accusative })
   }
+  if (entry.without_send) {
+    return t(`communicationTimeline.approval.phoneApproved`, {
+      name: entry.customer_name ?? '',
+      genitive: wording.genitive,
+      channel,
+    })
+  }
   if (entry.customer_name) {
     return t(`communicationTimeline.approval.${approved ? 'counterApproved' : 'counterDeclined'}`, {
       name: entry.customer_name,
@@ -142,6 +160,28 @@ function describeOverrunNotice(
   })
 }
 
+function describeConfirmationEmail(
+  entry: WorkshopOrderCommunication,
+  wording: EstimateWording,
+  t: TFunction<'workshop'>,
+): string {
+  const status = entry.status
+  if (status === 'QUEUED' || status === 'SENT' || status === 'FAILED' || status === 'SUPPRESSED') {
+    return t(`communicationTimeline.confirmationEmail.${status}`, { dative: wording.dative })
+  }
+  return t('communicationTimeline.confirmationEmail.default', { dative: wording.dative })
+}
+
+function describeByActor(
+  entry: WorkshopOrderCommunication,
+  key: 'readyPhone' | 'customerReached' | 'customerNotReached' | 'reschedulePhone' | 'rescheduleNotNeeded',
+  t: TFunction<'workshop'>,
+): string {
+  return entry.actor_name
+    ? t(`communicationTimeline.${key}.by`, { actor: entry.actor_name })
+    : t(`communicationTimeline.${key}.plain`)
+}
+
 /** One line per timeline entry, in the advisor's voice. */
 export function describeCommunication(entry: WorkshopOrderCommunication): string {
   const t = i18n.getFixedT(i18n.language, 'workshop')
@@ -152,25 +192,33 @@ export function describeCommunication(entry: WorkshopOrderCommunication): string
     case 'APPOINTMENT_CONFIRMATION_EMAIL':
       return describeAppointmentEmail(entry, t)
     case 'READY_PHONE':
-      return entry.actor_name
-        ? t('communicationTimeline.readyPhone.by', { actor: entry.actor_name })
-        : t('communicationTimeline.readyPhone.plain')
+      return describeByActor(entry, 'readyPhone', t)
+    case 'CUSTOMER_REACHED':
+      return describeByActor(entry, 'customerReached', t)
+    case 'CUSTOMER_NOT_REACHED':
+      return describeByActor(entry, 'customerNotReached', t)
+    case 'PICKUP_DELAY_EMAIL':
+      return describePickupDelayEmail(entry, t)
     case 'RESCHEDULE_EMAIL':
       return describeRescheduleEmail(entry, t)
     case 'RESCHEDULE_PHONE':
-      return entry.actor_name
-        ? t('communicationTimeline.reschedulePhone.by', { actor: entry.actor_name })
-        : t('communicationTimeline.reschedulePhone.plain')
+      return describeByActor(entry, 'reschedulePhone', t)
     case 'RESCHEDULE_NOT_NEEDED':
-      return entry.actor_name
-        ? t('communicationTimeline.rescheduleNotNeeded.by', { actor: entry.actor_name })
-        : t('communicationTimeline.rescheduleNotNeeded.plain')
+      return describeByActor(entry, 'rescheduleNotNeeded', t)
     case 'ESTIMATE_EMAIL':
       return describeEstimateEmail(entry, wording, t)
     case 'ESTIMATE_HANDOVER':
       return describeHandover(entry, wording, t)
     case 'ESTIMATE_APPROVAL':
       return describeApprovalEntry(entry, wording, t)
+    case 'ESTIMATE_APPROVAL_REVOKED':
+      return entry.actor_name
+        ? t('communicationTimeline.approval.revokedBy', { dative: wording.dative, actor: entry.actor_name })
+        : t('communicationTimeline.approval.revoked', { dative: wording.dative })
+    case 'ESTIMATE_CONFIRMATION_EMAIL':
+      return describeConfirmationEmail(entry, wording, t)
+    case 'ESTIMATE_CONFIRMATION_SKIPPED':
+      return t('communicationTimeline.confirmationSkipped', { dative: wording.dative })
     case 'OVERRUN_DETECTED':
       return t('communicationTimeline.overrunDetected', { dative: wording.dative })
     case 'OVERRUN_NOTIFICATION':
@@ -182,14 +230,20 @@ const MUTED_ICON_CLASS = 'mt-0.5 h-4 w-4 shrink-0 text-muted-foreground'
 
 /** Icon and tone per entry kind; an approval takes its icon from the decision instead. */
 const KIND_ICONS: Partial<Record<WorkshopOrderCommunication['kind'], { Icon: LucideIcon; className: string }>> = {
+  ESTIMATE_APPROVAL_REVOKED: { Icon: Undo2, className: MUTED_ICON_CLASS },
   ESTIMATE_HANDOVER: { Icon: Handshake, className: MUTED_ICON_CLASS },
   RESCHEDULE_NOT_NEEDED: { Icon: BellOff, className: MUTED_ICON_CLASS },
   READY_PHONE: { Icon: Phone, className: MUTED_ICON_CLASS },
   RESCHEDULE_PHONE: { Icon: Phone, className: MUTED_ICON_CLASS },
+  CUSTOMER_REACHED: { Icon: Phone, className: MUTED_ICON_CLASS },
+  CUSTOMER_NOT_REACHED: { Icon: PhoneOff, className: MUTED_ICON_CLASS },
+  PICKUP_DELAY_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
   ESTIMATE_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
   READY_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
   APPOINTMENT_CONFIRMATION_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
   RESCHEDULE_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
+  ESTIMATE_CONFIRMATION_EMAIL: { Icon: Mail, className: MUTED_ICON_CLASS },
+  ESTIMATE_CONFIRMATION_SKIPPED: { Icon: AlertTriangle, className: 'mt-0.5 h-4 w-4 shrink-0 text-warning' },
   OVERRUN_DETECTED: { Icon: AlertTriangle, className: 'mt-0.5 h-4 w-4 shrink-0 text-warning' },
   OVERRUN_NOTIFICATION: { Icon: AlertTriangle, className: 'mt-0.5 h-4 w-4 shrink-0 text-warning' },
 }
@@ -209,20 +263,14 @@ export function WorkshopCommunicationTimeline({ orderId }: { orderId: string }) 
   const { t } = useTranslation('workshop')
   const query = useWorkshopOrderCommunications(orderId)
 
+  // No card before there is something to read.
+  if (query.isPending || query.data?.length === 0) return null
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('communicationTimeline.title')}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {query.isPending ? (
-          <div role="status" aria-busy="true" className="space-y-3">
-            <span className="sr-only">{t('communicationTimeline.loading')}</span>
-            {Array.from({ length: 3 }, (_, index) => (
-              <Skeleton key={index} className="h-10 w-full" />
-            ))}
-          </div>
-        ) : query.isError ? (
+    <Card data-testid="workshop-communication-timeline">
+      <SideCardHeader title={t('communicationTimeline.title')} compact />
+      <SideCardContent compact empty={false}>
+        {query.isError ? (
           <Alert variant="destructive">
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle as="h3">{t('communicationTimeline.loadErrorTitle')}</AlertTitle>
@@ -232,10 +280,6 @@ export function WorkshopCommunicationTimeline({ orderId }: { orderId: string }) 
               </Button>
             </AlertDescription>
           </Alert>
-        ) : query.data.length === 0 ? (
-          <Empty className="gap-2 p-2 md:p-2">
-            <EmptyDescription>{t('communicationTimeline.empty')}</EmptyDescription>
-          </Empty>
         ) : (
           <ol className="space-y-3">
             {query.data.map((entry) => (
@@ -251,7 +295,7 @@ export function WorkshopCommunicationTimeline({ orderId }: { orderId: string }) 
             ))}
           </ol>
         )}
-      </CardContent>
+      </SideCardContent>
     </Card>
   )
 }

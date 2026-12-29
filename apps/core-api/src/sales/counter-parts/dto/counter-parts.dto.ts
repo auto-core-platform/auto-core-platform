@@ -16,6 +16,10 @@ import {
   IsBoolean,
 } from 'class-validator';
 import { MAX_PURCHASE_ORDER_UNIT_COST } from '../../../purchase/purchase-order-limits.js';
+import {
+  COUNTER_LINE_STATES,
+  type CounterLineState,
+} from '../counter-parts.helpers.js';
 
 export class CounterOrderLineDto {
   @ApiProperty()
@@ -86,12 +90,24 @@ export class CounterStatusLineDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    enum: ['ORDERED', 'READY', 'COLLECTED'],
+    enum: COUNTER_LINE_STATES,
+    description:
+      'PREPARED: on a supplier order that has not been sent to the supplier yet.',
   })
-  state!: 'ORDERED' | 'READY' | 'COLLECTED' | null;
+  state!: CounterLineState | null;
   @ApiProperty() quantity!: string;
   @ApiProperty() readyQuantity!: string;
   @ApiProperty() missingQuantity!: string;
+  @ApiProperty({
+    description: 'Still expected from the supplier, prepared orders included.',
+  })
+  onOrderQuantity!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The supplier order that still has to be sent.',
+  })
+  preparedOrderId!: string | null;
   @ApiProperty({ type: String, nullable: true })
   storagePlace!: string | null;
 }

@@ -1,6 +1,6 @@
 {
   "legal": {
-    "authoritativeGermanNotice": "The German version of the legal texts is authoritative. The English translation is provided for information. Mandatory statutory rights remain unaffected."
+    "authoritativeGermanNotice": "The German version of the legal texts is authoritative. The English translation is provided for information. If this translation contains an error, that will not be to your disadvantage as a consumer. Mandatory statutory rights remain unaffected."
   },
   "workshop": {
     "jobCardTitle": "Job Card",
@@ -113,6 +113,7 @@
     "taxNumberLabel": "Tax number"
   },
   "estimate": {
+    "germanLegalHeading": "German version (authoritative)",
     "title": "Cost estimate",
     "estimateNumberLabel": "Estimate no.",
     "versionLabel": "Version {{version}}",
@@ -131,6 +132,8 @@
     "taxNumberLine": "Tax number: {{value}}",
     "hoursUnit": "h",
     "lineDiscount": "{{percent}}% discount",
+    "lineDiscountPercent": "Discount {{percent}}% −{{amount}}",
+    "lineDiscountAmount": "Discount −{{amount}}",
     "lineFixedPrice": "Fixed price",
     "lineFreeOfCharge": "free of charge",
     "lineTypeLabor": "Labour",

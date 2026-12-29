@@ -11,6 +11,8 @@ tags:
 
 # Workshop Order Details UX Redesign
 
+> **Superseded layout (AUT-4032).** This spec records the first redesign. Today the page has key facts below the header, tasks and vehicle rows on the left, one side column on the right, and ONE main action in the footer (`workshop-order-main-action.ts`). Documents and rare steps are in the header menus (`WorkshopOrderMenus.tsx`). The user guide `docs-site/workflows/workshop-orders.mdx` describes the current page. Still valid from here: one open task at a time, checkout in the footer without leaving the job.
+
 ## Summary
 
 > Redesign the service-advisor desktop workshop order details page so it reads as one job document: identity in the header, context cards on the left, accordion tasks with parts and labor in the page, and a sticky checkout footer. Mechanic tablet and manager board stay out of this pass. No API or schema changes.

@@ -25,6 +25,7 @@ import { PublicEstimateApprovalRateLimiter } from './public-estimate-approval/pu
 import { PublicEstimateApprovalService } from './public-estimate-approval/public-estimate-approval.service.js';
 import { WorkshopPdfRenderer } from './workshop-pdf.renderer.js';
 import { WorkshopBoardService } from './workshop-board.service.js';
+import { WorkshopBoardReassignService } from './workshop-board-reassign.service.js';
 import { WorkshopCalendarImpactService } from './workshop-calendar-impact.service.js';
 import { WorkshopHolidayChangeHooks } from './workshop-holiday-change-hooks.js';
 import { WorkshopHolidayService } from './workshop-holiday.service.js';
@@ -37,11 +38,15 @@ import { WorkshopEstimatePdfRenderer } from './workshop-estimate-pdf.renderer.js
 import { WorkshopEstimatePdfService } from './workshop-estimate-pdf.service.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
 import { WorkshopEstimateQuoteService } from './workshop-estimate-quote.service.js';
+import { WorkshopEstimateCopyService } from './workshop-estimate-copy.service.js';
+import { WorkshopEstimateDiscardService } from './workshop-estimate-discard.service.js';
 import { WorkshopEstimateListService } from './workshop-estimate-list.service.js';
 import { WorkshopEstimateFollowUpCallService } from './workshop-estimate-follow-up-call.service.js';
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
 import { WorkshopMechanicFindingService } from './workshop-mechanic-finding.service.js';
 import { WorkshopCheckInController } from './workshop-check-in.controller.js';
+import { WorkshopCheckInAddendumController } from './workshop-check-in-addendum.controller.js';
+import { WorkshopCheckInAddendumService } from './workshop-check-in-addendum.service.js';
 import { WorkshopCheckInProtocolController } from './workshop-check-in-protocol.controller.js';
 import { WorkshopCheckInProtocolService } from './workshop-check-in-protocol.service.js';
 import { NotificationSenderModule } from '../notifications/notification-sender.module.js';
@@ -54,6 +59,8 @@ import { WorkshopEstimateSignatureOptionsService } from './workshop-estimate-sig
 import { AutosignModule } from '../integrations/autosign/autosign.module.js';
 import { EstimateSignatureHandler } from './estimate-signature.handler.js';
 import { WorkshopEstimateApprovalService } from './workshop-estimate-approval.service.js';
+import { WorkshopEstimateRevocationService } from './workshop-estimate-revocation.service.js';
+import { WorkshopEstimateConfirmationService } from './workshop-estimate-confirmation.service.js';
 import { WorkshopEstimateDecidedConsumerService } from './workshop-estimate-decided-consumer.service.js';
 import { WorkshopEstimateDecidedConsumerWorkerController } from './workshop-estimate-decided-consumer.worker.controller.js';
 import { WorkshopEstimateDecisionTriageService } from './workshop-estimate-decision-triage.service.js';
@@ -72,6 +79,8 @@ import { WorkshopPayerApprovalController } from './workshop-payer-approval.contr
 import { WorkshopPayerApprovalService } from './workshop-payer-approval.service.js';
 import { WorkshopOrderReadyEmailController } from './workshop-order-ready-email.controller.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
+import { WorkshopOrderCustomerContactController } from './workshop-order-customer-contact.controller.js';
+import { WorkshopOrderCustomerContactService } from './workshop-order-customer-contact.service.js';
 import { WorkshopOrderRescheduleNoticeController } from './workshop-order-reschedule-notice.controller.js';
 import { WorkshopOrderRescheduleNoticeService } from './workshop-order-reschedule-notice.service.js';
 import { AuditModule } from '../audit/audit.module.js';
@@ -99,6 +108,8 @@ import { WorkshopCapacityService } from './workshop-capacity.service.js';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
 import { WorkshopKpiReportsController } from './workshop-kpi-reports.controller.js';
 import { WorkshopKpiReportsService } from './workshop-kpi-reports.service.js';
+import { WorkshopKpiPersonReportController } from './workshop-kpi-person-report.controller.js';
+import { WorkshopKpiPersonReportService } from './workshop-kpi-person-report.service.js';
 import { WorkshopKpiTargetsController } from './workshop-kpi-targets.controller.js';
 import { WorkshopKpiTargetsService } from './workshop-kpi-targets.service.js';
 import { RegistrationIntakeModule } from '../registration-intake/registration-intake.module.js';
@@ -151,10 +162,12 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopOrderTasksController,
     WorkshopOrderPdfController,
     WorkshopKpiReportsController,
+    WorkshopKpiPersonReportController,
     WorkshopKpiTargetsController,
     WorkshopEstimateController,
     WorkshopWaitingTasksController,
     WorkshopOrderReadyEmailController,
+    WorkshopOrderCustomerContactController,
     WorkshopOrderHandoverController,
     WorkshopCarAwayController,
     WorkshopPayerApprovalController,
@@ -162,6 +175,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopAppointmentConfirmationController,
     WorkshopCheckInController,
     WorkshopCheckInProtocolController,
+    WorkshopCheckInAddendumController,
     WorkshopEstimateDecidedConsumerWorkerController,
   ],
   providers: [
@@ -173,20 +187,25 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimateService,
     WorkshopEstimatePreviewThrottlerGuard,
     WorkshopEstimateQuoteService,
+    WorkshopEstimateCopyService,
+    WorkshopEstimateDiscardService,
     WorkshopEstimateListService,
     WorkshopEstimateFollowUpCallService,
     WorkshopEstimateSiteVersionListService,
     WorkshopMechanicFindingService,
     WorkshopCheckInService,
     WorkshopCheckInProtocolService,
+    WorkshopCheckInAddendumService,
     WorkshopCheckInMediaService,
     WorkshopCheckInOrphanUploadCleanupService,
     MechanicMediaStorage,
     WorkshopEstimateApprovalService,
+    WorkshopEstimateRevocationService,
     WorkshopEstimateSignatureService,
     WorkshopEstimateSignatureOptionsService,
     EstimateSignatureHandler,
     WorkshopEstimateDecidedConsumerService,
+    WorkshopEstimateConfirmationService,
     WorkshopEstimateDecisionTriageService,
     DomainEventConsumerRecoveryService,
     WorkshopEstimateOverrunService,
@@ -196,6 +215,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopNoticeTaskService,
     WorkshopLaborEntryService,
     WorkshopOrderReadyEmailService,
+    WorkshopOrderCustomerContactService,
     WorkshopOrderHandoverService,
     WorkshopCarAwayService,
     WorkshopPayerApprovalService,
@@ -213,6 +233,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopPartLineActionsService,
     WorkshopCoreLineService,
     WorkshopBoardService,
+    WorkshopBoardReassignService,
     WorkshopInvoiceService,
     WorkshopPdfService,
     WorkshopPdfRenderer,
@@ -226,6 +247,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopCapacityService,
     WorkshopScheduleService,
     WorkshopKpiReportsService,
+    WorkshopKpiPersonReportService,
     WorkshopKpiTargetsService,
     WorkshopBookingPackageService,
     WorkshopOrderCompletionService,
@@ -254,6 +276,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     MechanicMcpModule,
     McpWorkshopOrderDetailReadService,
     WorkshopEstimateService,
+    WorkshopEstimateApprovalService,
     WorkshopEstimatePreviewThrottlerGuard,
     WorkshopEstimateListService,
     WorkshopEstimateSiteVersionListService,

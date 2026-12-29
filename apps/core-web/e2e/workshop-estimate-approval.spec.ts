@@ -1,6 +1,7 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { openEstimateVersionMenu } from './utils/workshop-order-page'
 
 /**
  * Advisor records the customer's decision, and records the overrun notice (AUT-355). The API is mocked the same way
@@ -27,7 +28,11 @@ type MockVersion = {
     customer_reaction: 'AGREED' | null
     note: string | null
     recorded_by_user_id: string | null
+    recorded_by_name: string | null
+    recorded_at: string
+    customer_name: string | null
   }
+  revoked?: Array<Record<string, unknown>>
 }
 
 type MockState = {
@@ -68,6 +73,7 @@ function versionSummary(version: MockVersion) {
     pdf_generated_at: null,
     pdf_generation_error: null,
     approval: version.approval,
+    revoked_approvals: version.revoked ?? [],
   }
 }
 
@@ -155,6 +161,9 @@ async function mockApprovalFlow(
               customer_reaction: body.customer_reaction ?? null,
               note: body.note ?? null,
               recorded_by_user_id: 'user-advisor',
+              recorded_by_name: 'Anna Berger',
+              recorded_at: '2026-10-12T09:00:00.000Z',
+              customer_name: null,
             },
           }
         : version,
@@ -210,6 +219,8 @@ async function openCounterDialog(page: Page, options: { refuse?: boolean; orderC
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
   await page.getByRole('button', { name: 'Bestätigung erfassen' }).click()
   const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: 'Entscheidung' }).click()
+  await page.getByRole('option', { name: 'Angenommen' }).click()
   await dialog.getByRole('combobox', { name: 'Kanal' }).click()
   await page.getByRole('option', { name: 'Persönlich' }).click()
   return recorded
@@ -236,8 +247,8 @@ async function checkCounterApproval(page: Page, testInfo: TestInfo, viewport: { 
   await testInfo.attach(`counter-proof-filled-note-optional-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
   await save.click()
-  await expect(page.getByTestId('estimate-derived-badge')).toContainText('Freigegeben')
-  const entry = page.getByText('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät freigegeben')
+  await expect(page.getByTestId('estimate-version-1')).toContainText('Beauftragt')
+  const entry = page.getByText('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät beauftragt')
   await expect(entry).toBeVisible()
   expect(recorded[0]).toMatchObject({ channel: 'IN_PERSON', customer_name: 'Maria Muster', customer_confirmed: true })
   expect(recorded[0]).not.toHaveProperty('note')
@@ -247,7 +258,7 @@ async function checkCounterApproval(page: Page, testInfo: TestInfo, viewport: { 
 }
 
 test.describe('Workshop order: advisor-recorded approval and overrun notice', () => {
-  test('advisor records a phone approval, and the badge and the timeline show it', async ({ page }, testInfo) => {
+  test('advisor records a phone approval, and the version and the timeline show it', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     const corePage = new AutoCorePage(page, 'Order')
     const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0777', status: 'INTAKE', vehicle_id: 'veh-est-1' })
@@ -263,21 +274,23 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
 
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
 
-    await expect(page.getByTestId('estimate-derived-badge')).toContainText('Kunde ausstehend')
+    await expect(page.getByTestId('estimate-version-1')).toContainText('Gesendet')
     await page.getByRole('button', { name: 'Bestätigung erfassen' }).click()
 
     const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox', { name: 'Entscheidung' }).click()
+    await page.getByRole('option', { name: 'Angenommen' }).click()
     await dialog.getByRole('combobox', { name: 'Kanal' }).click()
     await page.getByRole('option', { name: 'Telefon' }).click()
     await dialog.getByRole('combobox', { name: 'Reaktion des Kunden' }).click()
     await page.getByRole('option', { name: 'Zugestimmt' }).click()
-    await expect(dialog.getByLabel('Betrag brutto (EUR)')).toHaveValue('216.00')
+    await expect(dialog.getByLabel('Betrag brutto (EUR)')).toHaveValue('216,00')
     await dialog.getByLabel('Notiz (Pflicht)').fill('Telefonisch bestätigt, Termin am Freitag gewünscht.')
     await dialog.getByRole('button', { name: 'Bestätigung speichern' }).click()
 
-    await expect(page.getByTestId('estimate-derived-badge')).toContainText('Freigegeben')
-    await expect(page.getByTestId('estimate-approval-1')).toContainText('Vom Berater erfasst: Freigabe telefonisch')
-    await expect(page.getByText('Die Freigabe des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (Telefon)')).toBeVisible()
+    await expect(page.getByTestId('estimate-version-1')).toContainText('Beauftragt')
+    await expect(page.getByTestId('estimate-approval-1')).toContainText(/Telefonisch beauftragt am .+ · aufgenommen von Anna Berger/)
+    await expect(page.getByText('Die Beauftragung des Kostenvoranschlags (Version 1) wurde vom Berater erfasst (Telefon)')).toBeVisible()
 
     const planButton = page.getByTestId('estimate-next-steps').getByRole('button', { name: 'Termin planen' })
     await expect(planButton).toBeVisible()
@@ -402,7 +415,9 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     expect(consoleErrors, 'console errors').toEqual([])
   })
 
-  test('advisor records that the customer was told about an overrun, and the notice shows on the estimate', async ({ page }) => {
+  test('advisor records that the customer was told about an overrun, and the notice shows on the estimate', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = watchForErrors(page)
     const corePage = new AutoCorePage(page, 'Order')
     const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0778', status: 'IN_PROGRESS' })
     const customer = createMockCustomer()
@@ -484,8 +499,14 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await page.getByRole('option', { name: 'Telefon' }).click()
     await dialog.getByRole('combobox', { name: 'Reaktion des Kunden' }).click()
     await page.getByRole('option', { name: 'Zugestimmt' }).click()
-    await expect(dialog.getByLabel('Betrag brutto (EUR)')).toHaveValue('270.00')
+    await expect(dialog.getByLabel('Betrag brutto (EUR)')).toHaveValue('270,00')
     await dialog.getByLabel('Notiz (Pflicht)').fill('Zusatzarbeit am Bremssystem, Kunde stimmt zu.')
+    await dialog.getByLabel('Betrag brutto (EUR)').fill('600')
+    await expect(dialog.getByText(/Aktuell sind es .*270,00/)).toBeVisible()
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Betrag prüfen')
+    await dialog.getByRole('button', { name: 'Mitteilung speichern' }).scrollIntoViewIfNeeded()
+    await testInfo.attach('overrun-notice-amount-mismatch-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByLabel('Betrag brutto (EUR)').fill('270,00')
     await dialog.getByRole('button', { name: 'Mitteilung speichern' }).click()
 
     // AUT-2655: the customer agreed to the current total, so the warning gives way to one neutral line.
@@ -495,6 +516,7 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await expect(
       page.getByText('Der Kunde wurde über den Mehrbedarf gegenüber dem Kostenvoranschlag (Version 1) informiert (Telefon)'),
     ).toBeVisible()
+    expect(problems).toEqual([])
   })
   test('counter approval at 768px: customer name and confirmation replace the required note, and the timeline names the customer', async ({ page }, testInfo) => {
     await checkCounterApproval(page, testInfo, { width: 768, height: 1024 })
@@ -518,6 +540,61 @@ test.describe('Workshop order: advisor-recorded approval and overrun notice', ()
     await testInfo.attach('counter-proof-empty-note-required-de-768', { body: await page.screenshot(), contentType: 'image/png' })
     await dialog.getByLabel('Notiz (Pflicht)').fill('Am Tresen zugestimmt')
     await expect(save).toBeEnabled()
+  })
+
+  test('advisor changes a recorded approval with a reason, and the version waits for approval again (AUT-3892)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = watchForErrors(page)
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0933', status: 'INTAKE', vehicle_id: 'veh-est-1' })
+    const approval = {
+      id: 'approval-9',
+      channel: 'PHONE' as const,
+      decision: 'APPROVED' as const,
+      decided_at: '2026-10-12T09:00:00.000Z',
+      amount_quoted_gross: '216.00',
+      customer_reaction: null,
+      note: 'Am Telefon zugesagt',
+      recorded_by_user_id: 'user-advisor',
+    }
+    const state: MockState = {
+      versions: [{ id: 'v1', version: 1, status: 'APPROVED', approval }],
+      communications: [],
+      overrunNotice: null,
+      overrunWarning: null,
+    }
+    await mockApprovalFlow(page, state, order, createMockCustomer())
+    const bodies: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/v1/revoke-decision'), async (route) => {
+      bodies.push(route.request().postDataJSON())
+      const revoked = {
+        ...approval,
+        revoked_at: '2026-10-12T10:00:00.000Z',
+        revoked_by_name: 'Sam Berater',
+        revoke_reason: 'Kunde hat abgesagt',
+        revoked_by_customer: false,
+      }
+      state.versions = [{ id: 'v1', version: 1, status: 'SENT', approval: null, revoked: [revoked] }]
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...versionSummary(state.versions[0]), estimate_id: 'est-approval-1' }),
+      })
+    })
+
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+    await (await openEstimateVersionMenu(page, 1)).getByRole('menuitem', { name: 'Entscheidung ändern' }).click()
+    const dialog = page.getByRole('dialog')
+    const submit = dialog.getByRole('button', { name: 'Zurücknehmen' })
+    await expect(submit).toBeDisabled()
+    await dialog.getByLabel('Grund (Pflicht)').fill('Kunde hat abgesagt')
+    await expect.poll(async () => Math.round((await submit.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('change-estimate-decision-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await submit.click()
+    await expect(page.getByTestId('estimate-version-1')).toContainText('Gesendet')
+    await expect(page.getByTestId('estimate-revoked-decisions')).toContainText('Kunde hat abgesagt')
+    expect(bodies).toEqual([{ approval_id: 'approval-9', reason: 'Kunde hat abgesagt', revoked_by_customer: false }])
+    expect(problems).toEqual([])
   })
 
   test('counter approval: a refusal from the server shows its message and keeps the dialog open', async ({ page }, testInfo) => {

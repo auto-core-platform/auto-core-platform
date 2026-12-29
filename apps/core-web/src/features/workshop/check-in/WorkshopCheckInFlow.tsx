@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
 import { Link, useNavigate } from 'react-router-dom'
+import { CheckInAddendumSection } from './CheckInAddendumSection'
 import { CheckInCompleteButton } from './CheckInCompleteButton'
 import { CheckInRegistryButton } from './CheckInRegistryButton'
 import { createRetryCheckInCreateAction } from '@/features/actions/page-control-actions'
@@ -31,6 +32,7 @@ import { describeWorkshopCheckInError, resolveWorkshopCheckInErrorCode } from '.
 import { CheckInSaveIndicator } from './CheckInSaveIndicator'
 import { CheckInVehicleStep } from './CheckInVehicleStep'
 import { CheckInConditionStep } from './CheckInConditionStep'
+import { useCheckInPhotoCapture } from './useCheckInPhotoCapture'
 import { TyreMeasurementSection } from '@/features/tyre-report/TyreMeasurementSection'
 import type { TyreMeasurementFormState } from '@/features/tyre-report/TyreMeasurementForm'
 import { CheckInReviewStep } from './CheckInReviewStep'
@@ -44,6 +46,7 @@ import { useCompleteOnce } from './useCompleteOnce'
 import { useColleagueChanges } from './useColleagueChanges'
 import { CheckInConflictDialogHost } from './CheckInConflictDialogHost'
 import { useCheckInConflict } from './useCheckInConflict'
+import { useCheckInAbsence } from './useCheckInAbsence'
 import { orderPrefillFrom, type CheckInDraftSnapshot } from './check-in-draft'
 import { checkInCompleteBlocker } from './check-in-complete-blocker'
 import { checkInPhotoState, liveSessionMedia } from './check-in-review-photos'
@@ -289,6 +292,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
   >([])
 
   const checkInQuery = useWorkshopCheckIn(orderId, Boolean(orderQuery.data))
+  const absence = useCheckInAbsence(checkInQuery.data)
   const [padHasInk, setPadHasInk] = useState(false)
   const inspectionQuery = useWorkshopCheckInInspection(
     orderId,
@@ -453,7 +457,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     onPhotoRejected,
     onCompletedRemotely,
   })
-  const { waitingPhotoIds, rejectedPhotos, rejectedPhotoIds } = useMemo(
+  const { waitingPhotoIds, failedPhotoIds, rejectedPhotos, rejectedPhotoIds } = useMemo(
     () => splitQueuedPhotos(offline.queuedPhotos),
     [offline.queuedPhotos],
   )
@@ -469,6 +473,17 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     (item) => item.is_required === true && item.passed === null,
   ).length
   const { localPreviewUrls, registerPreview, onEnqueuePhoto: handleEnqueueTyrePhoto } = useCheckInTyrePhotos(offline.enqueuePhoto)
+  const photoCapture = useCheckInPhotoCapture({
+    readOnly,
+    onRegisterPreview: registerPreview,
+    onQueuePhoto: offline.enqueuePhoto,
+    onQueued: (item) => {
+      setSessionMedia((previous) =>
+        previous.some((entry) => entry.id === item.id) ? previous : [...previous, item],
+      )
+      void checkInQuery.refetch()
+    },
+  })
   useEffect(() => {
     refetchCheckInRef.current = checkInQuery.refetch
   }, [checkInQuery.refetch])
@@ -554,7 +569,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     sessionQuery.data,
   ])
 
-  const photos = checkInPhotoState(offline.queuedPhotos, mediaQuery)
+  const photos = checkInPhotoState(offline.queuedPhotos, mediaQuery, photoCapture.preparingIds)
 
   const stepIndex = STEPS.indexOf(step)
   const vehicleLabel = formatVehicleLabel(orderQuery.data?.vehicle)
@@ -679,12 +694,13 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     odometerPending,
     photoBlock: photos.block,
     uploadRefusal: offline.uploadRefusal,
+    absence,
   })
 
   const handleNext = () =>
     attemptNext(nextBlocked, setNextAttempted, () => goToStep(STEPS[stepIndex + 1]))
 
-  const askToSignAgain = (message = t('checkIn.complete.changed')) => {
+  const askToSignAgain = (message = t(absence.absent ? 'checkIn.absent.changed' : 'checkIn.complete.changed')) => {
     signaturePadRef.current?.clear()
     toast.error(message)
   }
@@ -697,18 +713,67 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
       return
     }
     // Without an answer to the signature upload, the newer version may be the own one.
-    askToSignAgain(signatureUnansweredRef.current ? t('checkIn.complete.changedUnknown') : undefined)
+    askToSignAgain(signatureUnansweredRef.current && !absence.absent ? t('checkIn.complete.changedUnknown') : undefined)
     signatureUnansweredRef.current = false
   }
 
+  /** Uploads the signature and completes with it; false when the pad is empty. */
+  const sendSigned = async (revision: number) => {
+    const mediaId = await uploadPadSignature({
+      signaturePad: signaturePadRef.current,
+      orderId,
+      revision,
+      uploadMedia: uploadCheckInMedia.mutateAsync,
+    }).catch((error: unknown) => {
+      if (isUnanswered(error)) signatureUnansweredRef.current = true
+      throw error
+    })
+    if (!mediaId) {
+      toast.error(t('checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED'))
+      return false
+    }
+
+    // The upload moved the revision one up. Not the newest one: a colleague may have saved since, unseen by the signer.
+    signatureUnansweredRef.current = false
+    sendTurn.noteRevision(revision)
+    const signedRevision = revision + 1
+
+    const acknowledgementLocale = getAcknowledgementLocale(i18n.language)
+
+    await completeCheckIn.mutateAsync({
+      orderId,
+      expectedRevision: signedRevision,
+      signatureMediaId: mediaId,
+      signedByName: signedByName.trim(),
+      acknowledgementLocale,
+    })
+    sendTurn.noteRevision(signedRevision)
+    return true
+  }
+
+  const sendWithoutCustomer = async (revision: number) => {
+    if (!absence.reason) return false
+    await completeCheckIn.mutateAsync({
+      orderId,
+      expectedRevision: revision,
+      absenceReason: absence.reason,
+      acknowledgementLocale: getAcknowledgementLocale(i18n.language),
+    })
+    sendTurn.noteRevision(revision)
+    return true
+  }
+
+  const sendCompletion = (revision: number) =>
+    absence.absent ? sendWithoutCustomer(revision) : sendSigned(revision)
+
   const handleComplete = async () => {
-    const trimmedName = signedByName.trim()
     const blocker = checkInCompleteBlocker({
       tyreMeasurementPending,
       draft,
       acknowledged,
       signedByName,
       hasSignature: signaturePadRef.current?.hasInk() ?? false,
+      absence,
     })
     if (blocker) {
       toast.error(t(blocker.messageKey))
@@ -727,35 +792,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
     }
 
     try {
-      const mediaId = await uploadPadSignature({
-        signaturePad: signaturePadRef.current,
-        orderId,
-        revision,
-        uploadMedia: uploadCheckInMedia.mutateAsync,
-      }).catch((error: unknown) => {
-        if (isUnanswered(error)) signatureUnansweredRef.current = true
-        throw error
-      })
-      if (!mediaId) {
-        toast.error(t('checkIn.errors.CHECK_IN_SIGNATURE_REQUIRED'))
-        return
-      }
-
-      // The upload moved the revision one up. Not the newest one: a colleague may have saved since, unseen by the signer.
-      signatureUnansweredRef.current = false
-      sendTurn.noteRevision(revision)
-      const signedRevision = revision + 1
-
-      const acknowledgementLocale = getAcknowledgementLocale(i18n.language)
-
-      await completeCheckIn.mutateAsync({
-        orderId,
-        expectedRevision: signedRevision,
-        signatureMediaId: mediaId,
-        signedByName: trimmedName,
-        acknowledgementLocale,
-      })
-      sendTurn.noteRevision(signedRevision)
+      if (!(await sendCompletion(revision))) return
       toast.success(t('checkIn.complete.success'))
       await checkInQuery.refetch()
       navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId))
@@ -786,12 +823,15 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         />
 
         {readOnly && (
-          <p
-            className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning"
-            role="status"
-          >
-            {t('checkIn.completedBanner')}
-          </p>
+          <>
+            <p
+              className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning"
+              role="status"
+            >
+              {t('checkIn.completedBanner')}
+            </p>
+            <CheckInAddendumSection orderId={orderId} cancelled={orderQuery.data.status === 'CANCELLED'} />
+          </>
         )}
 
         {offline.draftExpiryWarning && (
@@ -850,21 +890,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             localPreviewUrls={gallery.previewUrls}
             onRemovePhoto={photoRemoval.remove}
             removingPhotoIds={photoRemoval.removingIds}
-            onRegisterPreview={registerPreview}
-            onMediaUploaded={(item) =>
-              setSessionMedia((previous) =>
-                previous.some((entry) => entry.id === item.id)
-                  ? previous
-                  : [...previous, item],
-              )
-            }
+            capture={photoCapture}
+            failedUploadIds={failedPhotoIds}
             onPatch={patchDraft}
-            onRevisionBump={() => {
-              void checkInQuery.refetch()
-            }}
-            onQueuePhoto={async (file, clientUploadId) => {
-              await offline.enqueuePhoto(file, clientUploadId)
-            }}
             pendingUploadIds={waitingPhotoIds}
             onRetryUploads={offline.retryFailedUploads}
             rejected={{ photos: rejectedPhotos, onRemove: () => void removeRejectedPhotos() }}
@@ -899,6 +927,7 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
             onInkChange={setPadHasInk}
             missing={missingFields}
             signatureInkRef={signatureInkRef}
+            absence={absence}
             signatureBasis={checkInSignatureBasis(draft, answeredInspection(inspectionQuery.data, checklist.answers), [mediaQuery.data, sessionMedia], offline.queuedPhotos)}
             media={checkInMedia}
             localPreviewUrls={gallery.previewUrls}

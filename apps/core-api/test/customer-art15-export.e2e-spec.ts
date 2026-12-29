@@ -688,6 +688,42 @@ describe('Art. 15 export of linked records (AUT-4414 e2e)', () => {
     expect(text).not.toContain('Hans Anderer');
   });
 
+  it('WHEN a call about a loan was noted THEN time and note are exported (AUT-3999)', async () => {
+    const contact = await seedContact('Lena', 'Leih');
+    const tenant_id = tenants[0].tenantId;
+    const vehicle = await db.vehicle.create({
+      data: { tenant_id, make: 'VW', model: 'Polo', year: 2022 },
+    });
+    const loaner = await db.loanerVehicle.create({
+      data: {
+        tenant_id,
+        site_id: siteId,
+        vehicle_id: vehicle.id,
+        display_name: 'Ersatz 4414',
+      },
+    });
+    await db.loanerBooking.create({
+      data: {
+        tenant_id,
+        loaner_vehicle_id: loaner.id,
+        customer_id: contact.id,
+        planned_from: day,
+        planned_to: day,
+        contacted_at: day,
+        contact_note: 'Kommt um 17 Uhr',
+      },
+    });
+
+    const { body } = await art15(contact.id).expect(200);
+
+    expect(body.loaner_bookings).toEqual([
+      expect.objectContaining({
+        contacted_at: day.toISOString(),
+        contact_note: 'Kommt um 17 Uhr',
+      }),
+    ]);
+  });
+
   it('WHEN the customer belongs to another tenant THEN the export is 404', async () => {
     await art15(otherCustomerId).expect(404);
   });

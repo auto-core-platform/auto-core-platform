@@ -1,4 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
+import { SignatureSubjectHandlerRegistry } from './signature-subject-handler.js';
 import { SignatureRequestService } from './signature-request.service.js';
 import { SignatureTransitionService } from './signature-transition.service.js';
 import {
@@ -28,6 +29,7 @@ function setup(
     db.prisma as never,
     transitions,
     tasks as never,
+    new SignatureSubjectHandlerRegistry(),
   );
   return { db, domainEvents, tasks, service };
 }
@@ -166,6 +168,7 @@ describe('SignatureRequestService.retryFailed', () => {
       db.prisma as never,
       transitions,
       tasks as never,
+      new SignatureSubjectHandlerRegistry(),
     );
     return { db, tasks, service };
   }

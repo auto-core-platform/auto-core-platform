@@ -17,6 +17,7 @@ import { WorkshopSiteCopyService } from './workshop-site-copy.service.js';
 import { WorkshopHolidayController } from './workshop-holidays.controller.js';
 import { WorkshopSettingsController } from './workshop-settings.controller.js';
 import { WorkshopPlannerController } from './workshop-planner.controller.js';
+import { WorkshopBoardReassignService } from './workshop-board-reassign.service.js';
 import { WorkshopBoardService } from './workshop-board.service.js';
 import { WorkshopCatalogLineService } from './workshop-catalog-line.service.js';
 import { WorkshopCalendarImpactService } from './workshop-calendar-impact.service.js';
@@ -42,6 +43,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { EffectiveCapabilitiesService } from '../common/country-pack/effective-capabilities.guard.js';
 import { LaborCostRateWriteGuard } from '../labor/labor-cost-rate-write.guard.js';
+import { TaskMechanicWriteGuard } from './workshop-task-mechanic-write.guard.js';
 
 describe('WorkshopOrdersController', () => {
   let controller: WorkshopOrdersController;
@@ -206,6 +208,8 @@ describe('WorkshopOrderTasksController', () => {
     })
       .overrideGuard(PermissionGuard)
       .useValue({ canActivate: () => true })
+      .overrideGuard(TaskMechanicWriteGuard)
+      .useValue({ canActivate: () => true })
       .overrideGuard(LaborCostRateWriteGuard)
       .useValue({ canActivate: () => true })
       .compile();
@@ -266,6 +270,7 @@ describe('WorkshopController', () => {
         WorkshopController,
         { provide: WorkshopIntakeService, useValue: {} },
         { provide: WorkshopBoardService, useValue: {} },
+        { provide: WorkshopBoardReassignService, useValue: {} },
         { provide: PermissionResolver, useValue: {} },
       ],
     }).compile();
@@ -333,6 +338,8 @@ describe('WorkshopHolidayController', () => {
     })
       .overrideGuard(PermissionGuard)
       .useValue({ canActivate: () => true })
+      .overrideGuard(TaskMechanicWriteGuard)
+      .useValue({ canActivate: () => true })
       .compile();
 
     controller = module.get(WorkshopHolidayController);
@@ -392,6 +399,8 @@ describe('WorkshopSettingsController', () => {
     })
       .overrideGuard(PermissionGuard)
       .useValue({ canActivate: () => true })
+      .overrideGuard(TaskMechanicWriteGuard)
+      .useValue({ canActivate: () => true })
       .compile();
 
     controller = module.get(WorkshopSettingsController);
@@ -424,6 +433,8 @@ describe('WorkshopPlannerController', () => {
       ],
     })
       .overrideGuard(PermissionGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(TaskMechanicWriteGuard)
       .useValue({ canActivate: () => true })
       .compile();
 

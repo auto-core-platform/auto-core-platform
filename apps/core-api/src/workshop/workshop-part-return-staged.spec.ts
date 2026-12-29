@@ -28,6 +28,8 @@ describe('returnStagedLineQuantity (AUT-3125)', () => {
       findFirstOrThrow: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     },
     workshopTaskLineItem: {
+      // No EUR discount on the line.
+      findFirst: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
       findMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
       updateMany: jest.fn<(...args: unknown[]) => Promise<unknown>>(),
     },

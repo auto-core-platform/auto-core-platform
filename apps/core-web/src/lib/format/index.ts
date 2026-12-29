@@ -11,6 +11,7 @@ export {
   formatIsoMonth,
   formatDateLabel,
   formatDateTime,
+  formatDateTimeInLanguage,
   formatSlotRange,
   formatDateShort,
   formatDateUtcMedium,

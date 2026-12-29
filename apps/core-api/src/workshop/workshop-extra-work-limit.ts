@@ -37,15 +37,27 @@ function discountToRestore(
   approved: WorkshopEstimateLine,
   current: WorkshopEstimateLine,
 ) {
-  if (approved.discount_percent === current.discount_percent) return {};
+  if (
+    approved.discount_percent === current.discount_percent &&
+    approved.discount_net === current.discount_net
+  ) {
+    return {};
+  }
+  const discount = approvedDiscount(approved);
   return {
-    line_discount_type: approved.discount_percent
-      ? DiscountType.PERCENTAGE
-      : null,
-    line_discount_value: approved.discount_percent
-      ? new Prisma.Decimal(approved.discount_percent)
-      : null,
+    line_discount_type: discount?.type ?? null,
+    line_discount_value: discount ? new Prisma.Decimal(discount.value) : null,
   };
+}
+
+/** The approved discount as it is stored on the order line: percent, else the net EUR amount (AUT-3889). */
+function approvedDiscount(approved: WorkshopEstimateLine) {
+  if (approved.discount_percent) {
+    return { type: DiscountType.PERCENTAGE, value: approved.discount_percent };
+  }
+  return approved.discount_net
+    ? { type: DiscountType.FLAT_AMOUNT, value: approved.discount_net }
+    : null;
 }
 
 /** Approved values of a line that grew since (quantity, price or VAT rate), else null. */

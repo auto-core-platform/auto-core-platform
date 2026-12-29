@@ -1,3 +1,4 @@
+import { loanerKeys } from './loaner-keys'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import { fetchWithAuth } from './client'
@@ -99,6 +100,8 @@ export function useApplyInspectionImport(vehicleId: string) {
         queryKey: vehicleInspectionKeys.all(vehicleId),
       })
       queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
+      // AUT-3997: loaner bookings and the fleet show the sticker of the car.
+      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
     },
   })
 }

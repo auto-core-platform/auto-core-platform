@@ -1,7 +1,9 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import { mockJson, openIntakeNewVehicleDialog, shopFormValues } from './helpers/quick-register'
 import { createMockBay, createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { openMoreDetails } from './utils/workshop-order-page'
 
 /** AUT-3909: callback number, approval limit, odometer and fuel level stay editable on the order until invoiced. */
 const ORDER_ID = 'wo-intake-3909'
@@ -75,6 +77,7 @@ async function openOrder(page: Page, initial: Values, patchStatus = 200) {
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+  await openMoreDetails(page)
   return patches
 }
 
@@ -111,7 +114,7 @@ test.describe('AUT-3909: intake values on the order', () => {
     await openOrder(page, EMPTY)
     for (const field of ['callbackPhone', 'approvalLimitCents', 'odometer', 'fuelLevel'] as const) {
       await expect(value(page, field)).toHaveText(header.notSet)
-      await expect(page.getByTestId(`order-intake-edit-${field}`)).toHaveText(copy.add)
+      await expect(page.getByTestId(`order-intake-edit-${field}`)).toHaveAccessibleName(new RegExp(`: ${copy.add}$`))
     }
     await page.getByRole('button', { name: copy.history.title }).click()
     await expect(page.getByText(copy.history.empty)).toBeVisible()
@@ -128,6 +131,7 @@ test.describe('AUT-3909: intake values on the order', () => {
     await enter(page, 'approvalLimitCents', '350')
     await expect(value(page, 'approvalLimitCents')).toContainText('350,00')
     await page.reload()
+    await openMoreDetails(page)
     await expect(value(page, 'callbackPhone')).toHaveText('+43 660 2222222')
     await expect(value(page, 'approvalLimitCents')).toContainText('350,00')
     await value(page, 'callbackPhone').scrollIntoViewIfNeeded()
@@ -180,6 +184,33 @@ test.describe('AUT-3909: intake values on the order', () => {
     await expect(page.locator('[data-testid^="order-intake-edit-"]')).toHaveCount(0)
     await value(page, 'callbackPhone').scrollIntoViewIfNeeded()
     await shot(page, testInfo, 'aut3909-intake-values-invoiced-de-375')
+    expect(errors).toEqual([])
+  })
+
+  test('AUT-3928: WHEN a new customer is registered with a phone THEN the order shows it as a callable callback number', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    const oi = deWorkshop.orderIntake
+    let sentPhone: string | null = null
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/register'), (route) =>
+      route.fulfill({ status: 201, json: { id: 'veh-1', customer: { id: 'cus-1' } } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+      if (route.request().method() !== 'POST') return route.fulfill({ json: { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } } })
+      sentPhone = (route.request().postDataJSON() as { callbackPhone?: string }).callbackPhone ?? null
+      return route.fulfill({ status: 201, json: { id: ORDER_ID } })
+    })
+    await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } })
+    const dialog = await openIntakeNewVehicleDialog(page, deWorkshop.intakeDashboard.quickRegister, shopFormValues(oi, false))
+    await expect(dialog.getByLabel(deWorkshop.startService.callbackPhone)).toHaveValue('0699 1111111')
+    await dialog.getByRole('button', { name: oi.checkInLater }).click()
+    await expect.poll(() => sentPhone).toBe('0699 1111111')
+
+    await openOrder(page, { ...EMPTY, callback_phone: sentPhone, odometer: 12000, fuel_level: 50 })
+    const phone = value(page, 'callbackPhone').getByRole('link')
+    await expect(phone).toHaveText('0699 1111111')
+    await expect(phone).toHaveAttribute('href', 'tel:06991111111')
+    await phone.scrollIntoViewIfNeeded()
+    await shot(page, testInfo, 'aut3928-new-customer-callback-on-order-de-375')
     expect(errors).toEqual([])
   })
 })

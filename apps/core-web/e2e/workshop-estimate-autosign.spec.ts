@@ -106,6 +106,9 @@ function versionSummary(state: MockState) {
           customer_reaction: null,
           note: null,
           recorded_by_user_id: null,
+          recorded_by_name: null,
+          recorded_at: SIGNED_AT,
+          customer_name: null,
         }
       : null,
   }
@@ -173,10 +176,14 @@ async function mockMechanicOrderView(page: Page) {
   await route('/api/hr/me/clock', { state: 'CLOCKED_IN', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })
 }
 
-async function openCard(page: Page, state: MockState, viewport: (typeof VIEWPORTS)[number]) {
+async function openOrder(page: Page, state: MockState, viewport: (typeof VIEWPORTS)[number]) {
   await page.setViewportSize(viewport)
   await mockOrderPage(page, state)
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+}
+
+async function openCard(page: Page, state: MockState, viewport: (typeof VIEWPORTS)[number]) {
+  await openOrder(page, state, viewport)
   const section = page.getByTestId('estimate-signature')
   await expect(section).toBeVisible()
   return section
@@ -230,28 +237,27 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         await expect(section.getByTestId('signature-status')).toContainText('Unterschrieben')
         await expect(section.getByTestId('signature-status')).toContainText('Maria Muster')
         await expect(section.getByRole('button', { name: SIGN.actions.signedPdf })).toBeVisible()
-        await expect(page.getByText('Freigegeben – elektronisch unterschrieben (autosign)')).toBeVisible()
+        await expect(page.getByText('Beauftragt – elektronisch unterschrieben (autosign)')).toBeVisible()
         // On the phone the toasts can appear under the resting pointer, and a hovered toast never times out.
         await page.mouse.move(0, 0)
         await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
         await attach(testInfo, `autosign-signed-de-${viewport.width}`, await sectionShot(section, [section.getByTestId('signature-status')]))
       })
 
-      test('no connection for the company: the actions are disabled with the reason underneath', async ({ page }, testInfo) => {
-        const section = await openCard(page, newState({ options: { ...READY_OPTIONS, connection: 'NONE', tablets: [] } }), viewport)
+      test('no connection for the company: the card stands without the signature section and its dead buttons', async ({ page }, testInfo) => {
+        // The section waits for this answer, so it is what decides that nothing appears.
+        const options = page.waitForResponse((response) => response.url().endsWith(`/estimates/${VERSION_ID}/signature-options`))
+        await openOrder(page, newState({ options: { ...READY_OPTIONS, connection: 'NONE', tablets: [] } }), viewport)
+        await (await options).finished()
 
-        const tabletButton = section.getByRole('button', { name: SIGN.actions.tablet })
-        await expect(tabletButton).toBeDisabled()
-        await expect(section.getByText(SIGN.reasons.noConnection)).toHaveCount(1)
-        await expect(section.getByText(SIGN.reasons.noConnection)).toBeVisible()
+        const version = page.locator('#estimate-version-1')
+        await version.scrollIntoViewIfNeeded()
+        await expect(version).toBeVisible()
+        await expect(page.getByTestId('estimate-signature')).toHaveCount(0)
         for (const label of [SIGN.actions.tablet, SIGN.actions.linkEmail, SIGN.actions.handout]) {
-          await expect(section.getByRole('button', { name: label })).toHaveAccessibleDescription(SIGN.reasons.noConnection)
+          await expect(page.getByRole('button', { name: label })).toHaveCount(0)
         }
-        await attach(
-          testInfo,
-          `autosign-no-connection-de-${viewport.width}`,
-          await sectionShot(section, [section.getByText(SIGN.reasons.noConnection), section.getByRole('button', { name: SIGN.actions.handout })]),
-        )
+        await attach(testInfo, `autosign-no-connection-de-${viewport.width}`, await page.screenshot())
       })
 
       test('customer without email: the email link is disabled with a reason and handing over stays possible', async ({ page }, testInfo) => {

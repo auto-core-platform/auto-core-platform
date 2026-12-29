@@ -31,7 +31,7 @@ const order = (overrides: Record<string, unknown> = {}) =>
     ...overrides,
   }) as unknown as SalesOrder
 
-const openMenu = (name = 'Drucken') => fireEvent.keyDown(screen.getByRole('button', { name }), { key: 'Enter' })
+const openMenu = (name = 'Belege') => fireEvent.keyDown(screen.getByRole('button', { name }), { key: 'Enter' })
 const choose = (name: string) => fireEvent.click(screen.getByRole('menuitem', { name }))
 const entries = () => screen.queryAllByRole('menuitem').map((item) => item.textContent)
 
@@ -102,7 +102,7 @@ describe('sales order print menu (AUT-3371)', () => {
     await ensureNamespaceLoaded('sales')
     render(<SalesOrderPrintMenu order={order()} />)
 
-    openMenu('Print')
+    openMenu('Documents')
 
     expect(entries()).toEqual(['Print pick list', 'Print delivery note', 'Print order confirmation'])
   })

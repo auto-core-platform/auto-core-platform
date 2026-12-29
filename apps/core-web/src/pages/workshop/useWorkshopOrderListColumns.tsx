@@ -8,6 +8,7 @@ import { DataTablePendingIcon, isDataTablePendingRow } from '@/components/data-t
 import { EstimateStateBadge, useEstimateStateText } from '@/components/workshop/EstimateStateBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatCurrency, formatDateTime } from '@/lib/format'
+import { NO_MECHANIC_FILTER_VALUE } from '@/api/workshop-order-filters'
 import { isWorkshopOrderOverdue, isWorkshopPickupOverdue } from './workshop-order-list-fields'
 import { WorkshopOrderBlockerCell } from './WorkshopOrderBlockerCell'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
@@ -23,6 +24,16 @@ function OrderNumberCell({ orderNo, safetyDefects, t }: { orderNo: string; safet
   )
 }
 
+/** Every mechanic by name, then "without mechanic" (AUT-4025). */
+function mechanicFilterOptions(t: TFunction<'workshop'>, mechanicNameById: ReadonlyMap<string, string>) {
+  return [
+    ...[...mechanicNameById]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+    { value: NO_MECHANIC_FILTER_VALUE, label: t('orders.list.noMechanic') },
+  ]
+}
+
 export function useWorkshopOrderListColumns(
   t: TFunction<'workshop'>,
   tCommon: TFunction<'common'>,
@@ -35,7 +46,7 @@ export function useWorkshopOrderListColumns(
         accessorKey: 'orderNo',
         meta: { rowLink: true, mobile: 'trailing', label: t('orders.list.columns.orderNo') },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.orderNo')} />
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.orderNo')} compact="wide" />
         ),
         cell: ({ row }) =>
           isDataTablePendingRow(row.original) ? (
@@ -48,9 +59,8 @@ export function useWorkshopOrderListColumns(
         accessorKey: 'plate',
         meta: { mobile: 'subtitle', label: t('orders.list.columns.plate') },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.plate')} />
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.plate')} compact="wide" />
         ),
-        enableSorting: false,
         cell: ({ row }) =>
           isDataTablePendingRow(row.original) ? null : (
             <span className="font-medium">{row.original.plate || '–'}</span>
@@ -60,14 +70,14 @@ export function useWorkshopOrderListColumns(
         accessorKey: 'customer',
         meta: { mobile: 'title', label: t('orders.list.columns.customer') },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.customer')} />
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.customer')} compact="wide" />
         ),
       },
       {
         accessorKey: 'vehicle',
         meta: { mobile: 'additional', label: t('orders.list.columns.vehicle') },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.vehicle')} />
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.vehicle')} compact="wide" />
         ),
       },
       {
@@ -77,7 +87,7 @@ export function useWorkshopOrderListColumns(
           label: estimateText.columnTitle,
           filter: { type: 'faceted', title: estimateText.filterTitle, options: estimateText.options },
         },
-        header: ({ column }) => <DataTableColumnHeader column={column} title={estimateText.columnTitle} />,
+        header: ({ column }) => <DataTableColumnHeader column={column} title={estimateText.columnTitle} compact="wide" />,
         enableSorting: false,
         cell: ({ row }) =>
           isDataTablePendingRow(row.original) ? null : (
@@ -88,9 +98,8 @@ export function useWorkshopOrderListColumns(
         accessorKey: 'scheduledStartAt',
         meta: { mobile: 'additional', label: t('orders.list.columns.scheduled') },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.scheduled')} />
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.scheduled')} compact="wide" />
         ),
-        enableSorting: false,
         cell: ({ row }) => {
           const order = row.original
           if (isDataTablePendingRow(order)) return '–'
@@ -111,11 +120,18 @@ export function useWorkshopOrderListColumns(
               id: 'mechanicId',
               accessorFn: (row: WorkshopOrderListRow) =>
                 (row.mechanicId ? mechanicNameById.get(row.mechanicId) : undefined) ?? '',
-              meta: { mobile: 'additional', label: t('orders.list.columns.mechanic') },
+              meta: {
+                mobile: 'additional',
+                label: t('orders.list.columns.mechanic'),
+                filter: {
+                  type: 'faceted',
+                  title: t('orders.list.columns.mechanic'),
+                  options: mechanicFilterOptions(t, mechanicNameById),
+                },
+              },
               header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={t('orders.list.columns.mechanic')} />
+                <DataTableColumnHeader column={column} title={t('orders.list.columns.mechanic')} compact="wide" />
               ),
-              enableSorting: false,
               cell: ({ getValue }) => getValue<string>() || '–',
             } satisfies ColumnDef<WorkshopOrderListRow>,
           ]
@@ -124,7 +140,7 @@ export function useWorkshopOrderListColumns(
         accessorKey: 'openedAt',
         meta: { defaultHidden: true, label: t('orders.list.columns.opened') },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.opened')} />
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.opened')} compact="wide" />
         ),
         cell: ({ row }) =>
           isDataTablePendingRow(row.original) ? null : (
@@ -135,7 +151,7 @@ export function useWorkshopOrderListColumns(
         accessorKey: 'status',
         meta: { mobile: 'status', label: t('orders.list.columns.status') },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.status')} />
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.status')} compact="wide" />
         ),
         cell: ({ row }) =>
           isDataTablePendingRow(row.original) ? null : (
@@ -157,7 +173,7 @@ export function useWorkshopOrderListColumns(
         accessorFn: (row) => row.blocker?.kind ?? '',
         meta: { mobile: 'additional', label: t('orders.list.columns.reason') },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.reason')} />
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.reason')} compact="wide" />
         ),
         cell: ({ row }) =>
           isDataTablePendingRow(row.original) || !row.original.blocker ? (
@@ -171,7 +187,7 @@ export function useWorkshopOrderListColumns(
         accessorFn: (row) => row.pickupPromisedAt ?? '',
         meta: { mobile: 'additional', label: t('orders.list.columns.pickup') },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.pickup')} />
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.pickup')} compact="wide" />
         ),
         enableSorting: false,
         cell: ({ row }) => {
@@ -191,7 +207,7 @@ export function useWorkshopOrderListColumns(
         accessorKey: 'total',
         meta: { defaultHidden: true, label: t('orders.list.columns.total') },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.total')} />
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.total')} compact="wide" />
         ),
         enableSorting: false,
         cell: ({ row }) =>

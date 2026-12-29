@@ -4,7 +4,8 @@ import {
   formatBoardScheduleWindow,
   getBoardPromiseDelay,
   getBoardScheduleDelay,
-  isBoardOrderOverdue,
+  isBoardOrderDueOn,
+  isBoardOrderLate,
   splitOverdueDuration,
 } from './workshop-board-schedule'
 
@@ -40,12 +41,27 @@ describe('workshop-board-schedule', () => {
     expect(delay).toEqual({ kind: 'startMissed' })
   })
 
-  it('does not flag start missed for a planned (SCHEDULED) order whose start has passed', () => {
-    const delay = getBoardScheduleDelay(
-      { status: 'SCHEDULED', scheduledStartAt: '2026-12-07T09:00:00.000Z', scheduledEndAt: '2026-12-07T15:00:00.000Z' },
-      NOW,
-    )
-    expect(delay).toBeNull()
+  // AUT-3766: a planned appointment is never overdue, whatever its end or promise say.
+  it.each([
+    ['29 minutes after the start', '2026-12-07T09:01:00.000Z', { kind: 'startMissed' }],
+    ['30 minutes after the start', '2026-12-07T09:00:00.000Z', { kind: 'noShow' }],
+    ['the next day', '2026-12-06T07:00:00.000Z', { kind: 'noShow' }],
+    ['before the start', '2026-12-07T10:00:00.000Z', null],
+  ])('planned order %s', (_label, scheduledStartAt, expected) => {
+    const order = {
+      status: 'SCHEDULED' as const,
+      scheduledStartAt,
+      scheduledEndAt: new Date(Date.parse(scheduledStartAt) + 15 * 60_000).toISOString(),
+      pickupPromisedAt: scheduledStartAt,
+    }
+    expect(getBoardScheduleDelay(order, NOW)).toEqual(expected)
+    expect(getBoardPromiseDelay(order, NOW)).toBeNull()
+    expect(isBoardOrderLate(order, NOW)).toBe(expected !== null)
+  })
+
+  it('counts overdue work in days from one full day on', () => {
+    expect(splitOverdueDuration(1439)).toEqual({ unit: 'hours', count: 23 })
+    expect(splitOverdueDuration(1440)).toEqual({ unit: 'days', count: 1 })
   })
 
   it('shows no delay for in-progress orders within window and unplanned orders', () => {
@@ -91,20 +107,36 @@ describe('promised pickup (AUT-3739)', () => {
   const passed = '2026-12-07T08:00:00.000Z' // 90 min before NOW
   const unplanned = { status: 'INTAKE' as const, scheduledStartAt: null, scheduledEndAt: null }
 
-  it('counts an unfinished order with a passed promise as overdue', () => {
+  it('counts an unfinished order with a passed promise as late', () => {
     expect(getBoardPromiseDelay({ status: 'INTAKE', pickupPromisedAt: passed }, NOW)).toBe(90)
-    expect(isBoardOrderOverdue({ ...unplanned, pickupPromisedAt: passed }, NOW)).toBe(true)
+    expect(isBoardOrderLate({ ...unplanned, pickupPromisedAt: passed }, NOW)).toBe(true)
   })
 
-  it('is not overdue while the promise is ahead or missing', () => {
-    expect(isBoardOrderOverdue({ ...unplanned, pickupPromisedAt: '2026-12-07T15:00:00.000Z' }, NOW)).toBe(false)
-    expect(isBoardOrderOverdue({ ...unplanned, pickupPromisedAt: null }, NOW)).toBe(false)
+  it('is not late while the promise is ahead or missing', () => {
+    expect(isBoardOrderLate({ ...unplanned, pickupPromisedAt: '2026-12-07T15:00:00.000Z' }, NOW)).toBe(false)
+    expect(isBoardOrderLate({ ...unplanned, pickupPromisedAt: null }, NOW)).toBe(false)
   })
 
   it.each(['COMPLETED', 'INVOICED'] as const)('never flags a finished (%s) car', (status) => {
     const order = { status, scheduledStartAt: passed, scheduledEndAt: passed, pickupPromisedAt: passed }
     expect(getBoardScheduleDelay(order, NOW)).toBeNull()
     expect(getBoardPromiseDelay(order, NOW)).toBeNull()
-    expect(isBoardOrderOverdue(order, NOW)).toBe(false)
+    expect(isBoardOrderLate(order, NOW)).toBe(false)
+  })
+})
+
+describe('due today (AUT-3768)', () => {
+  const unplanned = { status: 'INTAKE' as const, scheduledEndAt: null, pickupPromisedAt: null }
+
+  it.each(['pickupPromisedAt', 'scheduledEndAt'] as const)('counts %s on the day, by the Vienna date', (field) => {
+    // 23:30 UTC on the 6th is 00:30 on the 7th in Vienna.
+    expect(isBoardOrderDueOn({ ...unplanned, [field]: '2026-12-06T23:30:00.000Z' }, '2026-12-07')).toBe(true)
+    expect(isBoardOrderDueOn({ ...unplanned, [field]: '2026-12-07T23:30:00.000Z' }, '2026-12-07')).toBe(false)
+  })
+
+  it('ignores unplanned and finished orders', () => {
+    expect(isBoardOrderDueOn(unplanned, '2026-12-07')).toBe(false)
+    const done = { ...unplanned, status: 'COMPLETED' as const, scheduledEndAt: '2026-12-07T08:00:00.000Z' }
+    expect(isBoardOrderDueOn(done, '2026-12-07')).toBe(false)
   })
 })

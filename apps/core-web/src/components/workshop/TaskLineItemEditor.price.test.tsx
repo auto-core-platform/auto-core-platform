@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import * as laborApi from '@/api/labor'
@@ -7,7 +7,9 @@ import * as standardFeesApi from '@/api/standard-fees'
 import { toast } from 'sonner'
 import { initI18n } from '@/lib/i18n'
 import { deWorkshop } from '@/test/de-workshop'
-import { TaskLineItemEditor, type TaskLineItem } from './TaskLineItemEditor'
+import { renderWithQueryClient } from '@/test/render-with-query-client'
+import { TaskLineItemEditorOnPage as TaskLineItemEditor } from '@/test/task-line-editor-on-page'
+import type { TaskLineItem } from './TaskLineItemEditor'
 
 const tle = deWorkshop.taskLineEditor
 
@@ -29,14 +31,14 @@ const feeLine: TaskLineItem = {
 
 function renderEditor(lineItems: TaskLineItem[] = []) {
   const onChange = vi.fn()
-  render(
+  renderWithQueryClient(
     <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={lineItems} readOnly={false} onLineItemsChange={onChange} />,
   )
   return onChange
 }
 
 function chooseFreeTextFee(text = 'Altöl') {
-  fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: text } })
+  fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), { target: { value: text } })
   act(() => vi.advanceTimersByTime(300))
   fireEvent.click(screen.getByText(`„${text}“ als Gebühr hinzufügen`))
   act(() => vi.advanceTimersByTime(50))
@@ -115,6 +117,12 @@ describe('TaskLineItemEditor prices (AUT-4066)', () => {
     expect(screen.getAllByText(tle.noPrice)).toHaveLength(1)
     expect(screen.getAllByText(tle.belowCost)).toHaveLength(1)
   })
+
+  it('WHEN "Ohne Preis" is chosen THEN the price field of that line has the focus', () => {
+    renderEditor([{ ...feeLine, unitPrice: 0 }])
+    fireEvent.click(screen.getByRole('button', { name: tle.enterPriceAria.replace('{{name}}', 'Altöl') }))
+    expect(screen.getByLabelText(tle.unitPriceAria.replace('{{name}}', 'Altöl'))).toHaveFocus()
+  })
 })
 
 describe('TaskLineItemEditor same part again (AUT-4074)', () => {
@@ -145,7 +153,7 @@ describe('TaskLineItemEditor same part again (AUT-4074)', () => {
       isFetching: false,
     } as never)
     const onChange = renderEditor(lineItems)
-    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'OF-1025' } })
+    fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), { target: { value: 'OF-1025' } })
     act(() => vi.advanceTimersByTime(300))
     fireEvent.click(screen.getByRole('option', { name: /Bestand|Stock/ }))
     act(() => vi.advanceTimersByTime(50))
@@ -177,7 +185,7 @@ describe('TaskLineItemEditor same part again (AUT-4074)', () => {
     } as never)
     const saved = { ...stored, unitPrice: 100 }
     const onChange = vi.fn()
-    render(
+    renderWithQueryClient(
       <TaskLineItemEditor
         workshopOrderId='wo-1'
         taskId='task-1'
@@ -187,7 +195,7 @@ describe('TaskLineItemEditor same part again (AUT-4074)', () => {
         onLineItemsChange={onChange}
       />,
     )
-    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'OF-1025' } })
+    fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), { target: { value: 'OF-1025' } })
     act(() => vi.advanceTimersByTime(300))
     fireEvent.click(screen.getByRole('option', { name: /Bestand|Stock/ }))
     await act(() => vi.advanceTimersByTimeAsync(50))

@@ -51,7 +51,9 @@ function CreditLimitContent({ warning, onClose }: { warning: CreditLimitWarning;
       onClose()
     } catch (error: unknown) {
       toast.error(translateSalesApiError(t, error, 'errors.generic'))
+      return
     }
+    await warning.onDone?.()
   }
 
   return (

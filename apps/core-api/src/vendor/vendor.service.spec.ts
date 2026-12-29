@@ -1267,6 +1267,32 @@ describe('VendorService', () => {
     });
   });
 
+  describe('delivery data (AUT-3723)', () => {
+    it('writes the sent fields only on a vendor of the own tenant', async () => {
+      mockPrisma.vendor.findFirst.mockResolvedValue({
+        id: 'v-1',
+        payment_term_days: null,
+        skonto_days: null,
+        skonto_percent: null,
+      });
+      mockPrisma.vendor.update.mockResolvedValue({ id: 'v-1' });
+      await service.update('v-1', {
+        deliveryLeadDays: 2,
+        orderCutoffTime: '14:00',
+      });
+
+      expect(mockPrisma.vendor.findFirst).toHaveBeenCalledWith({
+        where: { id: 'v-1', tenant_id: 'tenant-1' },
+      });
+      const [[args]] = mockPrisma.vendor.update.mock.calls;
+      expect(args.data).toMatchObject({
+        delivery_lead_days: 2,
+        order_cutoff_time: '14:00',
+      });
+      expect(args.data.extra_addresses).toBeUndefined();
+    });
+  });
+
   describe('concurrent edits (AUT-3701)', () => {
     const updatedAt = new Date();
     const row = {

@@ -34,7 +34,7 @@ import {
   type EstimateScope,
 } from './workshop-estimate-scope.js';
 import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
-import { openPartLineCount } from './workshop-order-blocker.js';
+import { findMissingPartLineIds } from './workshop-missing-parts.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 
 export const WORKSHOP_CAR_AWAY_AUDIT_SOURCE = 'workshop-order-car-away';
@@ -131,7 +131,7 @@ export class WorkshopCarAwayService {
             status: true,
             line_items: {
               where: { tenant_id: scope.tenantId },
-              select: { type: true, part_execution_status: true },
+              select: { id: true, type: true, part_execution_status: true },
             },
           },
         },
@@ -149,13 +149,21 @@ export class WorkshopCarAwayService {
       },
     });
     if (!order) throw new NotFoundException('Workshop order not found');
+    const call =
+      order.car_with_customer_since !== null &&
+      order.scheduled_start_at === null;
+    const missing = call
+      ? await findMissingPartLineIds(
+          this.prisma,
+          scope.tenantId,
+          scope.siteId,
+          [{ id: orderId, tasks: order.tasks }],
+        )
+      : new Set<string>();
     return {
       carWithCustomerSince: iso(order.car_with_customer_since),
       loanerOut: order.loaner_bookings.length > 0,
-      callCustomer:
-        order.car_with_customer_since !== null &&
-        order.scheduled_start_at === null &&
-        openPartLineCount(order.tasks) === 0,
+      callCustomer: call && missing.size === 0,
       visits: order.visits.map(toVisitDto),
     };
   }

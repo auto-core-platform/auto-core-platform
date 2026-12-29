@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateVendor } from '@/api/vendors'
 import type { Vendor } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { formatNumber } from '@/lib/format'
 import { Label } from '@/components/ui/label'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
-import { parsePaymentTerms, type PaymentTermsDraft, type PaymentTermsField, type PaymentTermsError } from './vendor-payment-terms'
+import { parsePaymentTerms, paymentTermsChanged, type PaymentTermsDraft, type PaymentTermsField, type PaymentTermsError } from './vendor-payment-terms'
+import { useVendorSaveEntry } from './vendor-save-bar-context'
 import { useVendorUnsaved } from './vendor-unsaved'
 import { VendorUnsavedBadge } from './VendorUnsavedGuard'
 
@@ -58,9 +58,10 @@ export function VendorPaymentTermsCard({ vendor, canEdit }: { vendor: Vendor; ca
     }
   }
 
-  const stored = toDraft(vendor)
-  const dirty = canEdit && (Object.keys(stored) as Array<keyof PaymentTermsDraft>).some((key) => draft[key].trim() !== stored[key])
-  const formRef = useVendorUnsaved({ title: t('vendors.detail.paymentTerms.title'), dirty, save })
+  const title = t('vendors.detail.paymentTerms.title')
+  const dirty = canEdit && paymentTermsChanged(draft, toDraft(vendor))
+  const submit = useVendorSaveEntry('paymentTerms', { label: title, dirty, save })
+  const formRef = useVendorUnsaved({ title, dirty, save })
 
   return (
     <Card>
@@ -73,10 +74,7 @@ export function VendorPaymentTermsCard({ vendor, canEdit }: { vendor: Vendor; ca
       <CardContent>
         <form
           ref={formRef}
-          onSubmit={(event) => {
-            event.preventDefault()
-            void save()
-          }}
+          onSubmit={submit}
           className='grid gap-4' data-testid='vendor-payment-terms-form'>
           <div className='grid gap-2'>
             <Label htmlFor='vendor-net-days'>{t('vendors.detail.paymentTerms.netDays')}</Label>
@@ -120,11 +118,8 @@ export function VendorPaymentTermsCard({ vendor, canEdit }: { vendor: Vendor; ca
               {fieldError('skontoPercent')}
             </div>
           </div>
-          {canEdit && (
-            <Button type='submit' className='max-sm:min-h-11' disabled={updateVendor.isPending}>
-              {t('vendors.detail.paymentTerms.save')}
-            </Button>
-          )}
+          {/* Enter saves: the visible button is in the shared save bar. */}
+          {canEdit && <input type='submit' hidden />}
         </form>
       </CardContent>
     </Card>

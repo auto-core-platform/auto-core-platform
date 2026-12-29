@@ -31,7 +31,7 @@ export interface CounterSupplierLine {
   quantity: Decimal;
   quantity_received: Decimal;
   sales_cancel_decision: string | null;
-  purchase_order: { status: PurchaseOrderStatus };
+  purchase_order: { status: PurchaseOrderStatus; sent_at?: Date | null };
 }
 
 export interface CounterPick {
@@ -52,14 +52,23 @@ export interface CounterLine {
   purchase_order_items: CounterSupplierLine[];
 }
 
-export type CounterLineState = 'ORDERED' | 'READY' | 'COLLECTED';
+/** `PREPARED`: on a supplier order that has not gone out yet (AUT-4741). */
+export const COUNTER_LINE_STATES = [
+  'PREPARED',
+  'ORDERED',
+  'READY',
+  'COLLECTED',
+] as const;
+export type CounterLineState = (typeof COUNTER_LINE_STATES)[number];
 
 export interface CounterLineProgress {
   /** True when a supplier line was ordered for this sales line. */
   ordered: boolean;
   state: CounterLineState | null;
-  /** Still expected from the supplier. */
+  /** Still expected from the supplier, prepared orders included: these are not bought again. */
   onOrder: Decimal;
+  /** The part of `onOrder` whose supplier order has not gone out yet. */
+  prepared: Decimal;
   /** Set aside for the customer. */
   ready: Decimal;
   collected: Decimal;
@@ -99,6 +108,14 @@ export function activeSupplierLines<T extends CounterSupplierLine>(
   );
 }
 
+/** The supplier already knows of the order. */
+export function isSentToSupplier(order: {
+  status: PurchaseOrderStatus;
+  sent_at?: Date | null;
+}): boolean {
+  return order.status !== PurchaseOrderStatus.DRAFT || Boolean(order.sent_at);
+}
+
 function outstandingOnOrder(lines: readonly CounterSupplierLine[]): Decimal {
   return sum(
     lines
@@ -111,10 +128,16 @@ function outstandingOnOrder(lines: readonly CounterSupplierLine[]): Decimal {
 
 function stateOf(
   line: CounterLine,
-  amounts: { ready: Decimal; collected: Decimal; onOrder: Decimal },
+  amounts: {
+    ready: Decimal;
+    collected: Decimal;
+    onOrder: Decimal;
+    prepared: Decimal;
+  },
 ): CounterLineState | null {
   if (amounts.collected.gte(line.quantity)) return 'COLLECTED';
   if (amounts.ready.add(amounts.collected).gte(line.quantity)) return 'READY';
+  if (amounts.prepared.gt(0)) return 'PREPARED';
   return amounts.onOrder.gt(0) ? 'ORDERED' : null;
 }
 
@@ -126,6 +149,9 @@ export function lineProgress(line: CounterLine): CounterLineProgress {
   const ready = sum(openPicks.map((pick) => openPickQuantity(pick)));
   const collected = sum(line.picks.map((pick) => pick.consumed_quantity));
   const onOrder = outstandingOnOrder(supplier);
+  const prepared = outstandingOnOrder(
+    supplier.filter((entry) => !isSentToSupplier(entry.purchase_order)),
+  );
   const ordered = supplier.length > 0;
   const newest = openPicks.reduce<CounterPick | null>(
     (latest, pick) =>
@@ -134,8 +160,11 @@ export function lineProgress(line: CounterLine): CounterLineProgress {
   );
   return {
     ordered,
-    state: ordered ? stateOf(line, { ready, collected, onOrder }) : null,
+    state: ordered
+      ? stateOf(line, { ready, collected, onOrder, prepared })
+      : null,
     onOrder,
+    prepared,
     ready,
     collected,
     missing: Decimal.max(line.quantity.sub(ready).sub(collected), 0),

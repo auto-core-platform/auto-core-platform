@@ -3,6 +3,7 @@ import {
   buildWorkshopEstimateLines,
   buildWorkshopEstimateTotals,
   collectEstimateSourceLines,
+  type EstimatePricing,
 } from './workshop-estimate-lines.helpers.js';
 import { ORDER_LINES_SELECT } from './workshop-estimate-overrun-sync.js';
 import { loadEstimatePricing } from './workshop-estimate-pricing.js';
@@ -65,6 +66,67 @@ function payerLimitCents(order: {
     : null;
 }
 
+type LimitOrder = {
+  approval_limit_cents?: number | null;
+  payer_approval_date?: Date | null;
+  payer_approval_limit_cents?: number | null;
+  payer_approval_recorded_at?: Date | null;
+};
+
+type LimitOrderLines = Prisma.WorkshopOrderGetPayload<{
+  select: typeof ORDER_LINES_SELECT;
+}>;
+
+/**
+ * Whether the version history lets a limit of the order count as approval, whatever the order costs. The payer's
+ * approval holds until a later decline; the intake limit only while nothing was sent.
+ */
+export function limitCanCover(
+  order: LimitOrder,
+  versions: ApprovalLimitVersion[],
+): boolean {
+  if (payerLimitCents(order) !== null) {
+    return !declinedSince(versions, order.payer_approval_recorded_at);
+  }
+  return (
+    typeof order.approval_limit_cents === 'number' && !versions.some(wasSent)
+  );
+}
+
+/** The order's current gross against one limit, from data already loaded. */
+function compareWithLimit(
+  order: LimitOrderLines,
+  limitCents: number,
+  pricing: EstimatePricing,
+) {
+  const lines = buildWorkshopEstimateLines(
+    collectEstimateSourceLines(order.tasks),
+    pricing,
+  );
+  const gross = buildWorkshopEstimateTotals(lines).total_gross;
+  const over = new Prisma.Decimal(gross).minus(
+    new Prisma.Decimal(limitCents).div(100),
+  );
+  return { gross, over, exceeded: over.gt(0) };
+}
+
+/**
+ * AUT-3875: `covers_approval` of a never approved order without a read of its own, so a list evaluates many
+ * orders with one order query and one pricing load.
+ */
+export function limitCoversApproval(
+  order: LimitOrder & LimitOrderLines,
+  versions: ApprovalLimitVersion[],
+  pricing: EstimatePricing,
+): boolean {
+  const limitCents = payerLimitCents(order) ?? order.approval_limit_cents;
+  return (
+    typeof limitCents === 'number' &&
+    limitCanCover(order, versions) &&
+    !compareWithLimit(order, limitCents, pricing).exceeded
+  );
+}
+
 /**
  * Null without a limit, and once a cost estimate was approved: that approval goes before the intake limit.
  * A recorded payer approval with a limit goes before both (AUT-4588).
@@ -98,25 +160,16 @@ export async function loadApprovalLimitCheck(
     payerLimit ?? (approved ? null : order.approval_limit_cents);
   if (typeof limitCents !== 'number') return null;
 
-  const lines = buildWorkshopEstimateLines(
-    collectEstimateSourceLines(order.tasks),
+  const { gross, over, exceeded } = compareWithLimit(
+    order,
+    limitCents,
     await loadEstimatePricing(tx, tenantId, siteId),
   );
-  const gross = buildWorkshopEstimateTotals(lines).total_gross;
-  const over = new Prisma.Decimal(gross).minus(
-    new Prisma.Decimal(limitCents).div(100),
-  );
-  const exceeded = over.gt(0);
   return {
     limit_cents: limitCents,
     current_gross: gross,
     exceeded,
-    // The payer's approval holds until a later decline; the intake limit only while nothing was sent.
-    covers_approval:
-      !exceeded &&
-      (payerLimit !== null
-        ? !declinedSince(versions, order.payer_approval_recorded_at)
-        : !versions.some(wasSent)),
+    covers_approval: !exceeded && limitCanCover(order, versions),
     source: payerLimit !== null ? 'PAYER' : 'INTAKE',
     missing_gross: exceeded ? over.toFixed(2) : '0.00',
   };
@@ -149,6 +202,7 @@ export async function loadOrderApprovalLimitCheck(
           sent_at: true,
           updatedAt: true,
           approvals: {
+            where: { revoked_at: null },
             orderBy: { decided_at: 'desc' },
             take: 1,
             select: { decided_at: true },

@@ -7,6 +7,7 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   vehicle_id: 'vehicleId',
   statuses: 'statuses',
   estimate_state: 'estimateStates',
+  mechanicId: 'mechanicIds',
   scheduled_from: 'scheduledFrom',
   scheduled_before: 'scheduledBefore',
   workshop_day: 'workshopDay',
@@ -17,6 +18,9 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   pickup_ready: 'readyForPickup',
   match_exact_number: 'matchExactNumber',
 }
+
+/** `filter_mechanicId` value for orders without a mechanic (AUT-4025). */
+export const NO_MECHANIC_FILTER_VALUE = 'none'
 
 /**
  * The query with `today` / `tomorrow` in the schedule and pickup filters replaced by the instant of that Vienna

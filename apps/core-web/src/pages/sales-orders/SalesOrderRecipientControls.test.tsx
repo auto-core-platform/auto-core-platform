@@ -1,4 +1,7 @@
+import type { ReactElement } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -7,10 +10,11 @@ import * as salesOrdersApi from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { deSales } from '@/test/de-sales'
 import { registerOrderFlush } from './sales-order-edit-flush'
-import { SalesOrderRecipientControls } from './SalesOrderRecipientControls'
+import { SalesOrderParties } from './SalesOrderParties'
 
 vi.mock('@/api/customers')
 vi.mock('@/api/sales-orders')
+vi.mock('@/components/customers/OverdueInvoicesHint', () => ({ OverdueInvoicesHint: () => null }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 vi.mock('@/components/sales/CustomerSearch', () => ({
   CustomerSearch: ({ onChange }: { onChange: (customer: { id: string }) => void }) => (
@@ -30,64 +34,75 @@ const mutateAsync = vi.fn()
 const ownVehicles = (vehicles: unknown[]) =>
   asMock(customersApi.useCustomer).mockReturnValue({ data: { id: 'cust-1', vehicles } })
 
-const changeButton = () => screen.queryByRole('button', { name: deSales.orders.detail.changeCustomer })
+const renderParties = (parties: ReactElement) => render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>{parties}</MemoryRouter>
+    </QueryClientProvider>,
+  )
+const changeButton = () => screen.queryByRole('button', { name: deSales.orders.detail.partiesChange })
+const closeButton = () => screen.queryByRole('button', { name: deSales.orders.detail.partiesClose })
 const vehicleSelect = () => screen.queryByRole('combobox', { name: deSales.orders.create.vehicleLabel })
 
 function chooseVehicle(name: string | RegExp) {
+  fireEvent.click(changeButton()!)
   fireEvent.keyDown(vehicleSelect()!, { key: 'Enter' })
   fireEvent.click(screen.getByRole('option', { name }))
 }
 
-describe('SalesOrderRecipientControls (AUT-3376)', () => {
+describe('customer and vehicle of a stored order (AUT-3376)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     auth.role = 'SALES'
     mutateAsync.mockResolvedValue({})
     asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync, isPending: false })
     ownVehicles([golf, polo])
+    asMock(customersApi.useCustomers).mockReturnValue({ data: undefined, isLoading: false })
   })
   afterEach(() => cleanup())
 
   it('sends only the new customer, so the lines stay and the server clears the vehicle', async () => {
-    render(<SalesOrderRecipientControls order={order({ status: 'CONFIRMED', vehicle: golf })} />)
+    renderParties(<SalesOrderParties order={order({ status: 'CONFIRMED', vehicle: golf })} />)
     fireEvent.click(changeButton()!)
     fireEvent.click(screen.getByRole('button', { name: 'pick second customer' }))
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'so-1', data: { customer_id: 'cust-2' } }))
-    expect(changeButton()).toBeInTheDocument()
+    // The fields stay open: after a new customer the vehicle is often next.
+    expect(vehicleSelect()).toBeInTheDocument()
   })
 
-  it('closes the customer search on cancel without saving', () => {
-    render(<SalesOrderRecipientControls order={order()} />)
+  it('closes the fields without saving and puts the focus back on "Ändern"', () => {
+    renderParties(<SalesOrderParties order={order()} />)
     fireEvent.click(changeButton()!)
-    fireEvent.click(screen.getByRole('button', { name: deSales.orders.detail.changeCancel }))
+    fireEvent.click(closeButton()!)
 
-    expect(changeButton()).toBeInTheDocument()
+    expect(changeButton()).toHaveFocus()
+    expect(vehicleSelect()).not.toBeInTheDocument()
     expect(mutateAsync).not.toHaveBeenCalled()
   })
 
   it('adds a missing vehicle', async () => {
-    render(<SalesOrderRecipientControls order={order()} />)
+    renderParties(<SalesOrderParties order={order()} />)
     chooseVehicle(/W-12345A/)
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'so-1', data: { vehicle_id: 'veh-1' } }))
   })
 
   it('removes the vehicle with "none"', async () => {
-    render(<SalesOrderRecipientControls order={order({ vehicle: golf })} />)
+    renderParties(<SalesOrderParties order={order({ vehicle: golf })} />)
     chooseVehicle(deSales.orders.create.vehicleNone)
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'so-1', data: { vehicle_id: null } }))
   })
 
   it('shows no vehicle select for a customer without vehicles', () => {
     ownVehicles([])
-    render(<SalesOrderRecipientControls order={order()} />)
+    renderParties(<SalesOrderParties order={order()} />)
+    fireEvent.click(changeButton()!)
+    expect(closeButton()).toBeInTheDocument()
     expect(vehicleSelect()).not.toBeInTheDocument()
-    expect(changeButton()).toBeInTheDocument()
   })
 
   it('says why a change was refused', async () => {
     mutateAsync.mockRejectedValue(new Error('boom'))
-    render(<SalesOrderRecipientControls order={order()} />)
+    renderParties(<SalesOrderParties order={order()} />)
     chooseVehicle(/W-12345A/)
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSales.errors.generic))
   })
@@ -95,7 +110,7 @@ describe('SalesOrderRecipientControls (AUT-3376)', () => {
   it('changes nothing while pending line edits cannot be saved', async () => {
     const flush = vi.fn().mockResolvedValue(false)
     const unregister = registerOrderFlush('so-1', flush)
-    render(<SalesOrderRecipientControls order={order()} />)
+    renderParties(<SalesOrderParties order={order()} />)
     chooseVehicle(/W-12345A/)
 
     await waitFor(() => expect(flush).toHaveBeenCalled())
@@ -111,8 +126,27 @@ describe('SalesOrderRecipientControls (AUT-3376)', () => {
     ['the TECH role', 'TECH', {}],
   ] as const)('offers no change for %s', (_name, role, overrides) => {
     auth.role = role
-    render(<SalesOrderRecipientControls order={order(overrides)} />)
+    renderParties(<SalesOrderParties order={order(overrides)} />)
     expect(changeButton()).not.toBeInTheDocument()
     expect(vehicleSelect()).not.toBeInTheDocument()
+  })
+
+  it('shows customer, vehicle and payer once, with the e-mail or else the phone (AUT-4719)', () => {
+    const customer = { id: 'cust-1', first_name: 'Eva', last_name: 'Muster', email: null, phone: '+43 1 234' }
+    renderParties(<SalesOrderParties order={order({ status: 'INVOICED', customer, vehicle: { ...golf, vin: 'WVWZZZ1JZXW000001' } })} />)
+    expect(screen.getByRole('link', { name: 'Eva Muster' })).toHaveAttribute('href', '/customers/cust-1')
+    expect(screen.getByTestId('sales-order-customer')).toHaveTextContent('+43 1 234')
+    expect(screen.getAllByRole('link', { name: /W-12345A/ })).toHaveLength(1)
+    expect(screen.getByTestId('sales-order-vehicle')).toHaveTextContent('WVWZZZ1JZXW000001')
+    expect(screen.getByTestId('sales-order-bill-to-value')).toHaveTextContent(deSales.orders.detail.billTo.self)
+  })
+
+  it('gives the walk-in customer neither a profile link nor "Ändern", only the company invoice (AUT-3368)', () => {
+    const customer = { id: 'cust-1', first_name: 'Lauf', last_name: 'Kundschaft', email: 'x@example.com', is_walk_in: true }
+    renderParties(<SalesOrderParties order={order({ customer })} />)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByTestId('sales-order-customer')).not.toHaveTextContent('x@example.com')
+    expect(changeButton()).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deSales.orders.walkIn.companyInvoice })).toBeInTheDocument()
   })
 })

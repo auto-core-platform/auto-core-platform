@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { unpressedWorkshopOrderFilters } from '@/api/workshop-order-filters'
+import { NO_MECHANIC_FILTER_VALUE, unpressedWorkshopOrderFilters } from '@/api/workshop-order-filters'
 import { Button } from '@/components/ui/button'
 import { useEstimateStateText, type EstimateState } from '@/components/workshop/EstimateStateBadge'
 import type { FilterParam } from '@/hooks/useDataTableQuery'
@@ -23,7 +23,21 @@ function dayText(t: TFunction<'workshop'>, value: string): string {
   return formatDate(value)
 }
 
-type Describe = (value: string, t: TFunction<'workshop'>, estimateLabels: Record<EstimateState, string>) => string
+type MechanicNames = ReadonlyMap<string, string> | null | undefined
+type Describe = (
+  value: string,
+  t: TFunction<'workshop'>,
+  estimateLabels: Record<EstimateState, string>,
+  mechanicNames: MechanicNames,
+) => string
+
+/** Names where the user may read them, else a neutral word: never a raw id. */
+function mechanicText(t: TFunction<'workshop'>, value: string, names: MechanicNames): string {
+  return value
+    .split(',')
+    .map((id) => (id === NO_MECHANIC_FILTER_VALUE ? t('orders.list.noMechanic') : (names?.get(id) ?? t('orders.list.filterMarks.oneMechanic'))))
+    .join(', ')
+}
 
 const status: Describe = (value, t) => t('orders.list.filterMarks.status', { value: statusText(t, value) })
 
@@ -39,12 +53,21 @@ const DESCRIPTIONS: Partial<Record<string, Describe>> = {
     t('orders.list.filterMarks.estimate', {
       value: value.split(',').map((state) => labels[state as EstimateState] ?? state).join(', '),
     }),
+  mechanicId: (value, t, _labels, names) => t('orders.list.filterMarks.mechanic', { value: mechanicText(t, value, names) }),
   customer_id: (_value, t) => t('orders.list.filterMarks.customer'),
   vehicle_id: (_value, t) => t('orders.list.filterMarks.vehicle'),
 }
 
 /** Removable marks for the URL filters that no quick filter shows, so a narrowed list says why (AUT-2869). */
-export function WorkshopOrderFilterMarks({ filters, onRemove }: { filters: FilterParam[]; onRemove: (field: string) => void }) {
+export function WorkshopOrderFilterMarks({
+  filters,
+  onRemove,
+  mechanicNames,
+}: {
+  filters: FilterParam[]
+  onRemove: (field: string) => void
+  mechanicNames?: MechanicNames
+}) {
   const { t } = useTranslation('workshop')
   const { shortLabels } = useEstimateStateText()
   const marks = unpressedWorkshopOrderFilters(filters)
@@ -52,7 +75,7 @@ export function WorkshopOrderFilterMarks({ filters, onRemove }: { filters: Filte
   return (
     <div className="flex flex-wrap gap-2" data-testid="workshop-order-filter-marks">
       {marks.map(({ field, value }) => {
-        const label = DESCRIPTIONS[field]?.(value, t, shortLabels) ?? t('orders.list.filterMarks.other', { value })
+        const label = DESCRIPTIONS[field]?.(value, t, shortLabels, mechanicNames) ?? t('orders.list.filterMarks.other', { value })
         return (
           <Button
             key={field}

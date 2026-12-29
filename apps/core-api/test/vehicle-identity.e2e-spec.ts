@@ -81,11 +81,12 @@ describe('Vehicle identity resolution (e2e)', () => {
   let otherAuthToken: string;
   let techAuthToken: string;
   const providerInputs: VehicleIdentityProviderInput[] = [];
+  let providerAvailable = true;
 
   beforeAll(async () => {
     const sandboxProvider = new SandboxVehicleIdentityProvider();
     const testProvider: VehicleIdentityProvider = {
-      isAvailable: () => true,
+      isAvailable: () => providerAvailable,
       resolve: async (input) => {
         providerInputs.push({ ...input });
         const resolved = await sandboxProvider.resolve(input);
@@ -217,13 +218,13 @@ describe('Vehicle identity resolution (e2e)', () => {
     expect(providerInputs).toHaveLength(0);
   });
 
-  it('resolves a VF VIN through sandbox and persists identity metadata', async () => {
+  it('fills the empty fields of a VF car and persists identity metadata', async () => {
     const vehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
-        make: 'Before resolution',
-        model: 'Before resolution',
-        year: 2020,
+        make: '',
+        model: '',
+        year: 0,
         vin: 'VF1AUT23100000001',
         plate: ' w-231-aut ',
       },
@@ -264,6 +265,96 @@ describe('Vehicle identity resolution (e2e)', () => {
     });
     expect(persisted?.make_brand_id).toBe(response.body.make_brand_id);
     expect(persisted?.identity_resolved_at).toBeInstanceOf(Date);
+  });
+
+  it('keeps filled fields, reports the differences and takes over the confirmed ones (AUT-4745)', async () => {
+    const car = {
+      make: 'Skoda',
+      model: 'Octavia',
+      year: 2004,
+      hsn: '8004',
+      tsn: 'ABC',
+    };
+    const vehicle = await prisma.vehicle.create({
+      data: { tenant_id: tenantId, ...car, vin: 'TMBAUT47450000001' },
+    });
+
+    const response = await request(app.getHttpServer())
+      .post(`/api/vehicles/${vehicle.id}/resolve-identity`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    expect(response.body).toMatchObject(car);
+    expect(response.body.differences).toEqual([
+      { field: 'make', current: 'Skoda', suggested: 'Volkswagen' },
+      { field: 'model', current: 'Octavia', suggested: 'Sandbox Model' },
+      { field: 'year', current: 2004, suggested: 2024 },
+    ]);
+    await expect(
+      prisma.vehicle.findFirst({
+        where: { tenant_id: tenantId, id: vehicle.id },
+      }),
+    ).resolves.toMatchObject(car);
+
+    await request(app.getHttpServer())
+      .patch(`/api/vehicles/${vehicle.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        year: 2024,
+        hsn: '0603',
+        expected_values: { year: 2004, hsn: '8004' },
+      })
+      .expect(200);
+
+    await expect(
+      prisma.vehicle.findFirst({
+        where: { tenant_id: tenantId, id: vehicle.id },
+      }),
+    ).resolves.toMatchObject({ ...car, year: 2024, hsn: '0603' });
+    const audit = await prisma.auditLog.findMany({
+      where: {
+        tenant_id: tenantId,
+        entity_type: 'Vehicle',
+        entity_id: vehicle.id,
+      },
+    });
+    expect(audit).toContainEqual(
+      expect.objectContaining({
+        before: expect.objectContaining({ year: 2004, hsn: '8004' }),
+        after: expect.objectContaining({ year: 2024, hsn: '0603' }),
+      }),
+    );
+  });
+
+  it('refuses the lookup without an available provider and leaves the car unchanged (AUT-4745)', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2004,
+        vin: 'TMBAUT47450000002',
+        hsn: '8004',
+        tsn: 'ABC',
+      },
+    });
+    providerAvailable = false;
+    try {
+      const response = await request(app.getHttpServer())
+        .post(`/api/vehicles/${vehicle.id}/resolve-identity`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(503);
+      expect(response.body.code).toBe('VEHICLE_IDENTITY_PROVIDER_UNAVAILABLE');
+    } finally {
+      providerAvailable = true;
+    }
+
+    expect(providerInputs).toHaveLength(0);
+    await expect(
+      prisma.vehicle.findFirst({
+        where: { tenant_id: tenantId, id: vehicle.id },
+      }),
+    ).resolves.toEqual(vehicle);
   });
 
   it('routes Peugeot through each tenant alias to its configured OEM concern', async () => {
@@ -365,8 +456,8 @@ describe('Vehicle identity resolution (e2e)', () => {
     const vehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
-        make: 'Pending make',
-        model: 'Pending model',
+        make: '',
+        model: '',
         year: 2020,
         vin: 'VF1AUT2310000002A',
       },
@@ -374,8 +465,8 @@ describe('Vehicle identity resolution (e2e)', () => {
     const otherVehicle = await otherPrisma.vehicle.create({
       data: {
         tenant_id: otherTenantId,
-        make: 'Pending make',
-        model: 'Pending model',
+        make: '',
+        model: '',
         year: 2020,
         vin: 'VF1AUT2310000002B',
       },
@@ -554,8 +645,8 @@ describe('Vehicle identity resolution (e2e)', () => {
     const tenantAVehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
-        make: 'Pending make',
-        model: 'Pending model',
+        make: '',
+        model: '',
         year: 2020,
         vin: 'VF1AUT2310000002C',
       },
@@ -563,8 +654,8 @@ describe('Vehicle identity resolution (e2e)', () => {
     const tenantBVehicle = await otherPrisma.vehicle.create({
       data: {
         tenant_id: otherTenantId,
-        make: 'Pending make',
-        model: 'Pending model',
+        make: '',
+        model: '',
         year: 2020,
         vin: 'VF1AUT2310000002D',
       },
@@ -776,8 +867,8 @@ describe('Vehicle identity resolution (e2e)', () => {
     const vehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
-        make: 'Pending make',
-        model: 'Pending model',
+        make: '',
+        model: '',
         year: 2020,
         vin: ' vf1aut23100000006 ',
         plate: 'VIN-CHANGE-PLATE',
@@ -819,7 +910,7 @@ describe('Vehicle identity resolution (e2e)', () => {
     });
   });
 
-  it('returns a provider error for a FAIL VIN and clears stale identity fields', async () => {
+  it('returns a provider error for a FAIL VIN and changes nothing on the car', async () => {
     const brand = await prisma.brand.create({
       data: {
         tenant_id: tenantId,
@@ -857,14 +948,7 @@ describe('Vehicle identity resolution (e2e)', () => {
     const persisted = await prisma.vehicle.findFirst({
       where: { tenant_id: tenantId, id: vehicle.id },
     });
-    expect(persisted).toMatchObject({
-      make_brand_id: null,
-      hsn: null,
-      tsn: null,
-      identity_keys: null,
-      identity_input_fingerprint: null,
-      identity_resolved_at: null,
-    });
+    expect(persisted).toEqual(vehicle);
   });
 
   it('rejects a TECH token from resolving vehicle identity', async () => {
@@ -937,8 +1021,8 @@ describe('Vehicle identity resolution (e2e)', () => {
     const vehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
-        make: 'Pending make',
-        model: 'Pending model',
+        make: '',
+        model: '',
         year: 2020,
         vin: SUCCESSFUL_UNKNOWN_VIN,
       },
@@ -1023,8 +1107,8 @@ describe('Vehicle identity resolution (e2e)', () => {
     const firstVehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
-        make: 'Pending make',
-        model: 'Pending model',
+        make: '',
+        model: '',
         year: 2020,
         vin: 'UNKNOWNAUT2310001',
       },
@@ -1032,8 +1116,8 @@ describe('Vehicle identity resolution (e2e)', () => {
     const secondVehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
-        make: 'Pending make',
-        model: 'Pending model',
+        make: '',
+        model: '',
         year: 2020,
         vin: 'UNKNOWNAUT2310002',
       },
@@ -1041,8 +1125,8 @@ describe('Vehicle identity resolution (e2e)', () => {
     const otherVehicle = await otherPrisma.vehicle.create({
       data: {
         tenant_id: otherTenantId,
-        make: 'Pending make',
-        model: 'Pending model',
+        make: '',
+        model: '',
         year: 2020,
         vin: 'UNKNOWNB231000001',
       },
@@ -1130,15 +1214,6 @@ describe('Vehicle identity resolution (e2e)', () => {
   });
 
   it('rolls back an unknown-make Brand when the vehicle update fails', async () => {
-    const originalBrand = await prisma.brand.create({
-      data: {
-        tenant_id: tenantId,
-        name: 'Original rollback make',
-        normalized_name: normalizeVehicleMakeAlias('Original rollback make'),
-        isVehicleMake: true,
-        isPartManufacturer: false,
-      },
-    });
     const rollbackMake = 'Rollback Sandbox Motors';
     const existingRollbackBrand = await prisma.brand.findFirst({
       where: { tenant_id: tenantId, name: rollbackMake },
@@ -1149,52 +1224,21 @@ describe('Vehicle identity resolution (e2e)', () => {
     const vehicle = await prisma.vehicle.create({
       data: {
         tenant_id: tenantId,
-        make: 'Original rollback make',
+        make: '',
         model: 'Original rollback model',
         year: 2019,
         vin: 'WVWROLLBACK123000',
         plate: 'ROLLBACK-PLATE',
         engine_code: 'ORIGINAL-ENGINE',
-        make_brand_id: originalBrand.id,
         hsn: 'ORIGINAL-HSN',
         tsn: 'ORIGINAL-TSN',
         identity_keys: { vin: 'WVWROLLBACK123000', source: 'original' },
         identity_input_fingerprint: 'b'.repeat(64),
         identity_resolved_at: resolvedAt,
         fuel_type: 'DIESEL',
-        power_kw: 88,
+        power_kw: null,
       },
     });
-    const originalVehicleFields = {
-      id: vehicle.id,
-      tenant_id: tenantId,
-      createdAt: vehicle.createdAt,
-      make: 'Original rollback make',
-      model: 'Original rollback model',
-      year: 2019,
-      engine_code: 'ORIGINAL-ENGINE',
-      vin: 'WVWROLLBACK123000',
-      plate: 'ROLLBACK-PLATE',
-      fuel_type: 'DIESEL',
-      power_kw: 88,
-      customer_id: null,
-      inventory_role: 'CUSTOMER',
-      stock_status: null,
-      tax_scheme: null,
-      mileage: null,
-      color: null,
-      key_number: null,
-      registration_certificate_no: null,
-      location_id: null,
-      reserved_for_customer_id: null,
-    };
-
-    await expect(
-      prisma.vehicle.findFirst({
-        where: { tenant_id: tenantId, id: vehicle.id },
-      }),
-    ).resolves.toMatchObject(originalVehicleFields);
-
     await request(app.getHttpServer())
       .post(`/api/vehicles/${vehicle.id}/resolve-identity`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -1203,11 +1247,7 @@ describe('Vehicle identity resolution (e2e)', () => {
     const persistedVehicle = await prisma.vehicle.findFirst({
       where: { tenant_id: tenantId, id: vehicle.id },
     });
-    expect(persistedVehicle).toMatchObject({
-      ...originalVehicleFields,
-      make_brand_id: null,
-      ...VEHICLE_IDENTITY_FIELDS_CLEARED,
-    });
+    expect(persistedVehicle).toEqual(vehicle);
 
     const createdBrand = await prisma.brand.findFirst({
       where: { tenant_id: tenantId, name: rollbackMake },

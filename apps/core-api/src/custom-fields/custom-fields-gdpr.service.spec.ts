@@ -316,6 +316,26 @@ describe('CustomFieldsGdprService', () => {
         customer_id: customerId,
       },
     });
+    // The customer's own decline reason and comment are part of the export (AUT-3887).
+    const { workshopEstimate } = prisma as unknown as {
+      workshopEstimate: { findMany: jest.Mock };
+    };
+    expect(workshopEstimate.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          versions: expect.objectContaining({
+            select: expect.objectContaining({
+              approvals: expect.objectContaining({
+                select: expect.objectContaining({
+                  decline_reason: true,
+                  decline_comment: true,
+                }),
+              }),
+            }),
+          }),
+        }),
+      }),
+    );
   });
 
   it('clears custom_fields, free-text fields, and contact-point addresses during erasure', async () => {
@@ -377,6 +397,9 @@ describe('CustomFieldsGdprService', () => {
       },
       loanerVehicleDamage: {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      loanerProtocolSignature: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };

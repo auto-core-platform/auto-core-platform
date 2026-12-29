@@ -7,6 +7,7 @@ describe('MCP estimate read tools role matrix', () => {
     ['list_estimates', 'ADMIN', true],
     ['list_estimates', 'SALES', true],
     ['list_estimates', 'TECH', false],
+    ['list_estimates', 'ACCOUNTING', false],
     ['get_estimate', 'OWNER', true],
     ['get_estimate', 'ADMIN', true],
     ['get_estimate', 'SALES', true],

@@ -10,8 +10,14 @@ export const WORKSHOP_COMMUNICATION_KINDS = [
   'RESCHEDULE_NOT_NEEDED',
   'APPOINTMENT_CONFIRMATION_EMAIL',
   'ESTIMATE_APPROVAL',
+  'ESTIMATE_APPROVAL_REVOKED',
+  'ESTIMATE_CONFIRMATION_EMAIL',
+  'ESTIMATE_CONFIRMATION_SKIPPED',
   'OVERRUN_DETECTED',
   'OVERRUN_NOTIFICATION',
+  'CUSTOMER_REACHED',
+  'CUSTOMER_NOT_REACHED',
+  'PICKUP_DELAY_EMAIL',
 ] as const;
 export type WorkshopCommunicationKind =
   (typeof WORKSHOP_COMMUNICATION_KINDS)[number];
@@ -47,7 +53,7 @@ export type WorkshopCommunicationDecision =
 export class WorkshopOrderCommunicationDto {
   @ApiProperty({
     description:
-      'Outbox row id for an estimate email, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice.',
+      'Outbox row id for an estimate or confirmation email, audit row id for a skipped confirmation, approval id for a customer decision, version id for a handover without email, overrun record id for an overrun notice.',
   })
   id!: string;
 
@@ -76,7 +82,7 @@ export class WorkshopOrderCommunicationDto {
     type: String,
     nullable: true,
     enum: WORKSHOP_COMMUNICATION_STATUSES,
-    description: 'Delivery state. Set for an estimate email only.',
+    description: 'Delivery state. Set for emails only.',
   })
   status!: WorkshopCommunicationStatus | null;
 
@@ -100,9 +106,14 @@ export class WorkshopOrderCommunicationDto {
     type: String,
     nullable: true,
     description:
-      'Name the customer typed on the device at the counter. Set for an in-person approval only.',
+      'Who decided: the name typed on the device at the counter, or recorded with a phone approval.',
   })
   customer_name?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Agreed on a version that was never sent (AUT-4737).',
+  })
+  without_send?: boolean;
 }
 
 export class WorkshopOrderCommunicationsResponseDto {

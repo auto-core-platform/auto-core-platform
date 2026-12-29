@@ -120,6 +120,12 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  // AUT-4738: only who may create the draft asks what "Abrechnen und kassieren" would do.
+  'WorkshopOrderCheckoutController.checkout': op(
+    'invoice.draft.create',
+    BACK_OFFICE,
+    'site',
+  ),
   'InvoicesController.createDraft': op(
     'invoice.draft.create',
     BACK_OFFICE,
@@ -313,6 +319,12 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['business_state'],
+  ),
+  // AUT-4731: only who may invoice the order asks what "Kassieren" would take.
+  'SalesOrderCheckoutController.checkout': op(
+    'sales.order.invoice',
+    BACK_OFFICE,
+    'site',
   ),
   'SalesOrderController.createPartialInvoice': op(
     'sales.order.invoice',

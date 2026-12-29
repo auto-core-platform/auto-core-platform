@@ -107,6 +107,15 @@ function mapRules(row: RuleRow | null) {
   };
 }
 
+function mapSiteSettings(
+  row: (RuleRow & { privacy_notice_url: string | null }) | null,
+) {
+  return {
+    rules: mapRules(row),
+    privacyNoticeUrl: row?.privacy_notice_url ?? null,
+  };
+}
+
 function ruleColumns(
   dto: UpdateOnlineBookingSettingsDto,
 ): Prisma.WorkshopOnlineBookingSettingsUpdateManyMutationInput {
@@ -119,6 +128,8 @@ function ruleColumns(
   if (dto.onlineSharePercent !== undefined)
     columns.online_share_percent = dto.onlineSharePercent;
   if (dto.holdTtlHours !== undefined) columns.hold_ttl_hours = dto.holdTtlHours;
+  if (dto.privacyNoticeUrl !== undefined)
+    columns.privacy_notice_url = dto.privacyNoticeUrl;
   return columns;
 }
 
@@ -166,6 +177,7 @@ export class OnlineBookingService {
               daily_online_cap: true,
               online_share_percent: true,
               hold_ttl_hours: true,
+              privacy_notice_url: true,
             },
           })
         : null;
@@ -185,7 +197,7 @@ export class OnlineBookingService {
       publicSlug: active?.publicSlug ?? null,
       sites,
       emailDeliveryAvailable: isEmailDeliveryAvailable(),
-      rules: mapRules(settings),
+      ...mapSiteSettings(settings),
     };
   }
 

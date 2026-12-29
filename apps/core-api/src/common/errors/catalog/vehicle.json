@@ -179,6 +179,11 @@
     "de": "Erstzulassungsdatum des Fahrzeugs ist ungültig.",
     "public": true
   },
+  "VEHICLE_IDENTITY_PROVIDER_UNAVAILABLE": {
+    "en": "No vehicle data provider is connected.",
+    "de": "Kein Anbieter für Fahrzeugdaten angebunden.",
+    "public": true
+  },
   "VEHICLE_MAKE_REQUIRED": {
     "en": "Make is required.",
     "de": "Marke fehlt.",

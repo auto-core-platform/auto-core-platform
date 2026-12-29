@@ -12,6 +12,7 @@ import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { recordPurchaseCreateAudit } from '../purchase/purchase-order-audit.helpers.js';
 import { assertVendorOrderable } from '../purchase/purchase-order-guards.helpers.js';
 import { createPurchaseOrderWithAllocatedNumber } from '../purchase/purchase-order-number.util.js';
+import { suggestedDeliveryData } from '../purchase/purchase-order-delivery-suggestion.js';
 import type { PurchaseOrderWithRelations } from '../purchase/purchase.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import type { CreateRequisitionPurchaseOrderDto } from './dto/create-requisition-purchase-order.dto.js';
@@ -36,6 +37,11 @@ async function createDraftHeader(
   siteId: string,
   vendorId: string,
 ): Promise<{ id: string; nextLineNo: number }> {
+  const delivery = await suggestedDeliveryData(tx, {
+    tenantId,
+    siteId,
+    vendorId,
+  });
   const order = await createPurchaseOrderWithAllocatedNumber(
     tx,
     tenantId,
@@ -48,6 +54,7 @@ async function createDraftHeader(
           vendor_id: vendorId,
           order_number: orderNumber,
           status: PurchaseOrderStatus.DRAFT,
+          ...delivery,
         },
         select: { id: true },
       }),

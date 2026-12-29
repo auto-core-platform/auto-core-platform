@@ -8,9 +8,11 @@ import {
   RESCHEDULE_NOTICE_AUDIT_SOURCE,
 } from './workshop-reschedule-notice.helpers.js';
 import {
+  CUSTOMER_CONTACT_AUDIT_SOURCE,
   READY_PHONE_AUDIT_ENTITY,
   READY_PHONE_AUDIT_SOURCE,
 } from './workshop-order-ready.constants.js';
+import { loadEstimateConfirmations } from './workshop-estimate-confirmation.load.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopOrderCommunicationsResponseDto } from './dto/workshop-order-communications.dto.js';
 import {
@@ -48,6 +50,44 @@ function findAppointmentEmails(
     take: WORKSHOP_COMMUNICATIONS_LIMIT,
     select: { id: true, status: true, createdAt: true },
   });
+}
+
+/** Calls recorded from the board and new-pickup-time mails of the order (AUT-3756). */
+function findBoardContacts(
+  prisma: PrismaService,
+  scope: EstimateScope,
+  orderId: string,
+) {
+  return Promise.all([
+    prisma.auditLog.findMany({
+      where: {
+        tenant_id: scope.tenantId,
+        entity_type: READY_PHONE_AUDIT_ENTITY,
+        entity_id: orderId,
+        source: CUSTOMER_CONTACT_AUDIT_SOURCE,
+      },
+      orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
+      take: WORKSHOP_COMMUNICATIONS_LIMIT,
+      select: {
+        id: true,
+        occurred_at: true,
+        actor_user_id: true,
+        after: true,
+      },
+    }),
+    prisma.notificationOutbox.findMany({
+      where: {
+        tenant_id: scope.tenantId,
+        workshop_order_id: orderId,
+        event_type: NotificationEventType.WORKSHOP_PICKUP_DELAYED,
+        channel: NotificationChannel.EMAIL,
+        recipient_kind: NotificationRecipientKind.CUSTOMER,
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: WORKSHOP_COMMUNICATIONS_LIMIT,
+      select: { id: true, status: true, createdAt: true },
+    }),
+  ]);
 }
 
 export async function loadWorkshopOrderCommunications(
@@ -170,6 +210,11 @@ export async function loadWorkshopOrderCommunications(
             decision: true,
             decided_at: true,
             typed_full_name: true,
+            without_send: true,
+            revoked_at: true,
+            revoked_by_user: {
+              select: { firstName: true, lastName: true },
+            },
           },
         }),
     prisma.workshopEstimateOverrun.findMany({
@@ -188,9 +233,20 @@ export async function loadWorkshopOrderCommunications(
       },
     }),
   ]);
+  const [contactAudits, pickupDelayEmails] = await findBoardContacts(
+    prisma,
+    scope,
+    orderId,
+  );
+  const confirmations = await loadEstimateConfirmations(
+    prisma,
+    scope.tenantId,
+    orderId,
+    approvals.map((approval) => approval.id),
+  );
   const actorIds = [
     ...new Set(
-      [...phoneAudits, ...rescheduleAudits].flatMap((row) =>
+      [...phoneAudits, ...rescheduleAudits, ...contactAudits].flatMap((row) =>
         row.actor_user_id ? [row.actor_user_id] : [],
       ),
     ),
@@ -229,6 +285,17 @@ export async function loadWorkshopOrderCommunications(
         : [];
     },
   );
+  const contactAttempts = contactAudits.map((row) => ({
+    id: row.id,
+    occurred_at: row.occurred_at,
+    outcome:
+      (row.after as { outcome?: unknown } | null)?.outcome === 'REACHED'
+        ? ('REACHED' as const)
+        : ('NOT_REACHED' as const),
+    actor_name: actorName(
+      actors.find((u) => u.id === row.actor_user_id) ?? null,
+    ),
+  }));
   const versionNumbers = new Map(
     versions.map((version): [string, number] => [version.id, version.version]),
   );
@@ -254,7 +321,13 @@ export async function loadWorkshopOrderCommunications(
       readyPhones,
       rescheduleEmails,
       rescheduleDecisions,
-      approvals,
+      approvals: approvals.map(({ revoked_by_user, ...approval }) => ({
+        ...approval,
+        revoked_by_name: actorName(revoked_by_user ?? null),
+      })),
+      contactAttempts,
+      pickupDelayEmails,
+      confirmations,
       overrunRecords,
       versionNumbers,
     }),

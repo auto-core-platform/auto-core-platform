@@ -13,6 +13,7 @@ const REASONS: Record<Blocker['kind'], (t: TFunction<'workshop'>, blocker: Block
   WAITING_PARTS: (t) => t('orders.list.blocker.waitingParts'),
   WAITING_CUSTOMER: (t) => t('orders.list.blocker.waitingCustomer'),
   PARTS_MISSING: (t, blocker) => t('nextStep.partsMissing', { count: blocker.count ?? 1 }),
+  PARTS_TO_PICK: (t, blocker) => t('nextStep.partsToPick', { count: blocker.count ?? 1 }),
   READY_FOR_BILLING: (t) => t('nextStep.readyForBilling'),
   PICKUP_OVERDUE: (t) => t('orders.list.blocker.pickupOverdue'),
   NO_MECHANIC: (t) => t('orders.list.blocker.noMechanic'),

@@ -1,6 +1,10 @@
 import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import { NotFoundException } from '@nestjs/common';
-import { Prisma, WorkshopEstimateStatus } from '@prisma/client';
+import {
+  Prisma,
+  WorkshopEstimateStatus,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import { toMoney } from '../invoices/invoice-snapshot-v2.helpers.js';
 import { computeEstimateDeviation } from './workshop-estimate-list-deviation.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -22,8 +26,17 @@ import {
   DEFAULT_OVERRUN_THRESHOLD_PCT,
   type WorkshopEstimateOverrunWarning,
 } from './workshop-estimate-overrun.helpers.js';
+import {
+  detectChangeSinceSend,
+  type SentEstimateContent,
+} from './workshop-estimate-sent-change.js';
 import type { WorkshopEstimateOverrunService } from './workshop-estimate-overrun.service.js';
 import { findOrderInScope } from './workshop-estimate-order-access.js';
+import {
+  isOnlineOrderAllowed,
+  needsIntakeQuestion,
+} from './workshop-estimate-online-order.js';
+import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import {
   WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT,
@@ -162,15 +175,53 @@ export async function readWorkshopEstimate(
         )
       : undefined;
 
+  // The newest version still waiting for the customer; an invoiced order can no longer send another one.
+  const sent =
+    order.status === WorkshopOrderStatus.INVOICED
+      ? undefined
+      : estimate.versions.findLast(
+          (version) => version.status === WorkshopEstimateStatus.SENT,
+        );
+  const changedSinceSend = sent
+    ? await readChangeSinceSend(prisma, scope, sent.id, order.tasks, pricing)
+    : null;
+
   return toWorkshopEstimateDto({
+    changedSinceSend,
     estimate,
     overrun,
     deviation,
     sendEnabled: isCustomerEstimateSendEnabled(),
+    intakeQuestionRequired: needsIntakeQuestion(
+      resolveEstimateRecipient(order)?.type,
+      order,
+    ),
+    remoteLinkBlocked: !isOnlineOrderAllowed(
+      resolveEstimateRecipient(order)?.type ?? '',
+      order,
+    ),
     thresholdPct,
     liveTotalGross,
     customerSendBlockers,
   });
+}
+
+async function readChangeSinceSend(
+  prisma: PrismaService,
+  scope: EstimateScope,
+  versionId: string,
+  tasks: Parameters<typeof detectChangeSinceSend>[0],
+  pricing: Parameters<typeof detectChangeSinceSend>[2],
+) {
+  const version = await prisma.workshopEstimateVersion.findFirst({
+    where: { id: versionId, tenant_id: scope.tenantId },
+    select: { snapshot: true },
+  });
+  const snapshot = version?.snapshot as unknown as
+    SentEstimateContent | null | undefined;
+  if (!snapshot?.lines || !snapshot.totals) return null;
+  const change = detectChangeSinceSend(tasks, snapshot, pricing);
+  return change ? { versionId, ...change } : null;
 }
 
 export async function readWorkshopEstimateVersion(

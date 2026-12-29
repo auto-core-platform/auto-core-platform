@@ -102,6 +102,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/protocol'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ terms: null, signatures: [], damageClaimDueOn: null, damageClaimRule: null }) }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
       await route.fulfill({
         status: 200,
@@ -125,6 +128,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
 
     await mockLastOdometer(page, { odometer: null, recordedAt: null })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockBookings.data[0]) }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-fees'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
     )
@@ -274,6 +280,74 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(page.getByTestId('loaner-cost-breakdown')).toBeVisible()
     return handedOver
   }
+
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    test(`AUT-3999: WHEN a loan is overdue and a car was not picked up THEN both are called from the top without scrolling (${viewport.width}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+      const withPhone = { ...mockBookings.data[0].customer, phone: '+43 664 1234567' }
+      const loanerVehicle = { id: 'loaner-1', siteId: 'site-1', displayName: 'Golf Ersatz', vehicle: mockFleet[0].vehicle }
+      const base = { ...mockBookings.data[0], customer: withPhone, loanerVehicle, contact: null }
+      const overdue = { ...base, id: 'booking-over', status: 'HANDED_OVER', plannedFrom: daysAgo(4), plannedTo: daysAgo(2), handedOverAt: daysAgo(4) }
+      const missed = { ...base, id: 'booking-missed', plannedFrom: daysAgo(1), plannedTo: daysAgo(-2) }
+
+      await page.setViewportSize(viewport)
+      await setupLoanerRoutes(page, [missed])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/overdue'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [overdue] }) }),
+      )
+      await page.goto('/workshop/loaner-vehicles')
+
+      for (const testId of ['loaner-overdue-row', 'loaner-not-picked-up-row']) {
+        const row = page.getByTestId(testId)
+        await expect(row.getByText('W-LOAN 1 · VW Golf')).toBeInViewport()
+        await expect(row.getByRole('link', { name: 'Anrufen: +43 664 1234567' })).toBeInViewport()
+        await expect(row.getByRole('button', { name: 'Anruf vermerken' })).toBeVisible()
+      }
+      await testInfo.attach(`loaner-today-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      if (viewport.width === 390) {
+        await page.getByTestId('loaner-overdue-row').getByRole('button', { name: 'Anruf vermerken' }).click()
+        const dialog = page.getByRole('dialog', { name: 'Anruf vermerken' })
+        await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeInViewport()
+        await testInfo.attach('loaner-contact-dialog-de-390', {
+          body: await page.screenshot({ animations: 'disabled' }),
+          contentType: 'image/png',
+        })
+      }
+      expect(errors).toEqual([])
+    })
+  }
+
+  test('AUT-3997: WHEN the Pickerl expired and the insurance has ended THEN the list shows both (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackErrors(page)
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              ...mockFleet[0],
+              pickerl: { dueMonth: '2024-01', latestValidUntil: '2024-05-31' },
+              insuranceValidUntil: '2024-03-31',
+            },
+          ],
+        }),
+      }),
+    )
+    await page.goto('/workshop/loaner-vehicles')
+    const card = page.getByTestId('loaner-insurance-card')
+    await expect(card).toContainText('Versicherung abgelaufen 31.03.2024')
+    await expect(page.getByText('Pickerl abgelaufen 01/2024').filter({ visible: true }).first()).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    await testInfo.attach('loaner-due-dates-list-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
 
   test('return shows the cost proposal by actual duration and sends it (de, desktop)', async ({ page }, testInfo) => {
     let returnBody: Record<string, unknown> | undefined
@@ -462,6 +536,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByLabel('Kilometerstand').fill('15000')
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Ohne Ablaufdatum').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
     await expect(page.getByText('Bekannte Schäden bestätigen')).toBeVisible()
     expect(handOverBody).toBeUndefined()
@@ -473,6 +548,44 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByLabel('Bekannte Schäden geprüft').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
     await expect.poll(() => handOverBody?.odometerOut).toBe(15000)
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-3990: WHEN another driver takes the car abroad THEN name, address and "no expiry" are sent (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page)
+    let handOverBody: Record<string, unknown> | undefined
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'), async (route) => {
+      handOverBody = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...mockBookings.data[0], status: 'HANDED_OVER' }) })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    const dialog = page.getByRole('dialog')
+    await page.getByLabel('Kilometerstand').fill('15000')
+    await page.getByRole('radio', { name: '¾' }).click()
+    await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Fahrer ist der Kunde').uncheck()
+    await dialog.getByLabel('Name', { exact: true }).fill('Anna Beispiel')
+    await dialog.getByLabel('Straße').fill('Ringstraße 1')
+    await dialog.getByLabel('PLZ').fill('1010')
+    await dialog.getByLabel('Ort', { exact: true }).fill('Wien')
+    await page.getByLabel('Ohne Ablaufdatum').check()
+    await page.getByLabel('Auslandsfahrt erlaubt').check()
+    await page.getByLabel('Länder').fill('Kroatien')
+    await page.getByRole('group', { name: 'Fahrer' }).scrollIntoViewIfNeeded()
+    const overflow = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+    await testInfo.attach('loaner-handover-drivers-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+    await expect.poll(() => handOverBody?.abroadCountries).toBe('Kroatien')
+    expect(handOverBody?.drivers).toEqual([
+      { name: 'Anna Beispiel', addressStreet: 'Ringstraße 1', addressZip: '1010', addressCity: 'Wien', licenceNoExpiry: true },
+    ])
     expect(problems).toEqual([])
   })
 
@@ -523,6 +636,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.getByLabel('Kilometerstand').fill('15000')
       await page.getByRole('radio', { name: '¾' }).click()
       await page.getByLabel('Führerschein geprüft').check()
+      await page.getByLabel('Ohne Ablaufdatum').check()
       return bodies
     }
 
@@ -587,6 +701,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       contentType: 'image/png',
     })
     await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Ohne Ablaufdatum').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).tap()
     await expect.poll(() => handOverBody?.fuelOut).toBe(75)
     expect(problems).toEqual([])
@@ -760,6 +875,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByLabel('Kilometerstand').fill('15000')
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Ohne Ablaufdatum').check()
     return sent
   }
 
@@ -1782,6 +1898,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByLabel('Kilometerstand').fill('15000')
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Ohne Ablaufdatum').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
 
     const toast = await expectMountedToast(page, 'noch auf einer anderen Buchung verliehen')
@@ -1824,6 +1941,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
       await page.getByRole('radio', { name: '¾' }).click()
       await page.getByLabel('Führerschein geprüft').check()
+      await page.getByLabel('Ohne Ablaufdatum').check()
       await odometer.fill('1871')
       await page.getByRole('button', { name: 'Übergabe speichern' }).click()
       await expect(page.getByText('Kleiner als der letzte Stand')).toBeVisible()
@@ -1880,6 +1998,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(odometer).toHaveAttribute('inputmode', 'numeric')
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Ohne Ablaufdatum').check()
 
     const error = page.locator('#handover-odometer-error')
     for (const [raw, shot] of [['125,5', 'decimal'], ['abc', 'letters']]) {
@@ -1923,6 +2042,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByLabel('Kilometerstand').fill('15000')
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Ohne Ablaufdatum').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
     const toast = await expectMountedToast(page, 'mindestens 18.712 sein')
     await attachToastShots(page, testInfo, toast, 'loaner-handover-km-below-last-server-de')
@@ -2201,13 +2321,21 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   test.describe('extend a handed-over booking', () => {
     test.use({ locale: 'de-AT', timezoneId: 'Europe/Vienna' })
 
+    /** Days from now on a full minute, as a `datetime-local` field keeps it. */
+    function fromNow(days: number) {
+      return new Date(Math.floor(Date.now() / 60_000) * 60_000 + days * 24 * 3_600_000).toISOString()
+    }
+
     const handedOver = {
       ...mockBookings.data[0],
       status: 'HANDED_OVER',
       odometerOut: 15000,
       fuelOut: 80,
       driverLicenceChecked: true,
-      handedOverAt: '2026-10-10T09:00:00.000Z',
+      // Relative to the run: a new return date must lie in the future (AUT-4002).
+      plannedFrom: fromNow(-1),
+      plannedTo: fromNow(2),
+      handedOverAt: fromNow(-1),
     }
     const LOANER_API = /\/api\/workshop\/loaner-/
 
@@ -2271,9 +2399,48 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       })
       await page.getByRole('dialog').getByRole('button', { name: 'Verlängern' }).click()
 
-      await expect.poll(() => patchBody?.plannedTo).toBe('2026-10-13T18:00:00.000Z')
+      await expect.poll(() => patchBody?.plannedTo).toBe(new Date(Date.parse(handedOver.plannedTo) + 24 * 3_600_000).toISOString())
       expect(Object.keys(patchBody ?? {})).toEqual(['plannedTo'])
       await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(errors).toEqual([])
+    })
+
+    test('AUT-4002: WHEN the new return is earlier THEN it is named and saved as moved earlier (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const errors = watchErrors(page)
+      let patchBody: Record<string, unknown> | undefined
+      await setupHandedOver(page, () => false)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback()
+          return
+        }
+        patchBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...handedOver, plannedTo: patchBody.plannedTo }),
+        })
+      })
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Verlängern', exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      const field = dialog.getByLabel('Neues Rückgabedatum')
+      // One day before the booked end, in the browser's local time.
+      const earlier = await field.evaluate((input: HTMLInputElement) => {
+        const date = new Date(input.value)
+        date.setDate(date.getDate() - 1)
+        date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
+        return date.toISOString().slice(0, 16)
+      })
+      await field.fill(earlier)
+      await expect(dialog.getByRole('heading', { name: 'Rückgabe vorverlegen' })).toBeVisible()
+      await testInfo.attach('loaner-return-move-earlier-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: 'Vorverlegen' }).click()
+
+      await expect(page.getByText('Rückgabetermin vorverlegt')).toBeVisible()
+      expect(Date.parse(String(patchBody?.plannedTo))).toBeLessThan(Date.parse(handedOver.plannedTo))
       expect(errors).toEqual([])
     })
 
@@ -2742,6 +2909,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         displayName: 'Scala Ersatz',
         dailyRateCents: 4500,
         insuranceNote: 'Vollkasko, SB 500',
+        insuranceValidUntil: null,
         prepareAfterReturn: true,
       })
       await expect(page.getByRole('cell', { name: 'Scala Ersatz', exact: true })).toBeVisible()
@@ -3699,6 +3867,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.getByLabel('Kilometerstand').fill('10150')
       await page.getByRole('radio', { name: '¾' }).click()
       await page.getByLabel('Führerschein geprüft').check()
+      await page.getByLabel('Ohne Ablaufdatum').check()
       await shot(page, testInfo, 'loaner-correction-next-handover-de-375')
       await page.getByRole('button', { name: 'Übergabe speichern' }).click()
       await expect.poll(() => handOverBody).toMatchObject({ odometerOut: 10150 })

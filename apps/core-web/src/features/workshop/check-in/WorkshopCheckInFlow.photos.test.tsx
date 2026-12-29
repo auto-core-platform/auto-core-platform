@@ -1,3 +1,4 @@
+import type { CheckInPhotoCapture } from './useCheckInPhotoCapture'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -66,19 +67,21 @@ vi.mock('./useCheckInOffline', async () => {
     markDraftSynced: async () => undefined,
     discardLocalDraft: async (options?: { withPhotos: boolean }) => { if (options?.withPhotos) mocks.queue.photos = [] },
     pendingPhotoIds: async () => mocks.queue.photos.map((photo) => photo.clientUploadId),
+    enqueuePhoto: async () => undefined,
     }
   },
   }
 })
 vi.mock('./CheckInVehicleStep', () => ({ CheckInVehicleStep: () => null }))
+vi.mock('@/lib/id', () => ({ generateId: () => 'lost' }))
 vi.mock('./CheckInConditionStep', () => ({
-  CheckInConditionStep: ({ onPatch, onMediaUploaded }: {
+  CheckInConditionStep: ({ onPatch, capture }: {
     onPatch: (patch: object) => void
-    onMediaUploaded: (media: WorkshopCheckInMedia) => void
+    capture: CheckInPhotoCapture
   }) => (
     <>
       <button type="button" data-testid="mock-mark" onClick={() => onPatch({ damage_markers: [{ id: 'm', zone_id: 'ROOF', type: 'DENT', note: '', media_ids: ['lost'] }] })}>mark</button>
-      <button type="button" data-testid="mock-capture" onClick={() => onMediaUploaded({ id: 'lost', purpose: 'CHECK_IN', mime_type: 'image/png', size_bytes: 1, processing_status: 'PENDING' })}>capture</button>
+      <button type="button" data-testid="mock-capture" onClick={() => void capture.addPhotos([new File(['x'], 'lost.png', { type: 'image/png' })], [])}>capture</button>
     </>
   ),
 }))

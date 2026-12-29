@@ -133,7 +133,8 @@ function RequestDecisions({ request, buttonProps }: { request: BookingRequestIte
       {button(
         ENTITY_ACTION_IDS.bookingRequestAccept,
         request.openOrder ? t('bookingRequests.attach') : t('bookingRequests.accept'),
-        !separate,
+        // AUT-3816: a stranger's request is never the obvious thing to add.
+        !separate && request.openOrder?.requesterMatches !== false,
       )}
       {!request.openOrder || separate
         ? button(ENTITY_ACTION_IDS.bookingRequestReschedule, t('bookingRequests.reschedule'))
@@ -163,7 +164,7 @@ function RequestCard({
             {[request.plate, request.vehicleLabel].filter(Boolean).join(' · ')}
           </p>
         </div>
-        <BookingMatchBadges customerStatus={request.customerStatus} vehicleStatus={request.vehicleStatus} />
+        <BookingMatchBadges {...request} />
         <RequestContact request={request} />
         <dl className="grid gap-1 text-sm">
           <div className="flex flex-wrap gap-x-2">
@@ -392,6 +393,7 @@ export default function BookingRequestsPage() {
         onSlot={flow.setSlot}
         pending={flow.pending}
         ownerConflict={flow.ownerConflict}
+        onEdited={flow.clearOwnerConflict}
         onUseVehicle={() => acceptTarget && void flow.useConflictVehicle(acceptTarget.slotStartAt)}
         onCancel={flow.close}
         onConfirm={(data) =>

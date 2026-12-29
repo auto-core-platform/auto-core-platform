@@ -9,6 +9,11 @@
     "de": "Der Betrag stimmt nicht mit dem Gesamtbetrag des Kostenvoranschlags überein.",
     "public": true
   },
+  "ESTIMATE_APPROVAL_NUMBER_REQUIRED": {
+    "en": "Enter the approval number of the payer.",
+    "de": "Bitte tragen Sie die Freigabenummer des Zahlers ein.",
+    "public": true
+  },
   "ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE": {
     "en": "Bitte bestätigen Sie die Hinweise und die Erklärung und geben Sie Ihren vollständigen Namen an.",
     "de": "Bitte bestätigen Sie noch die Hinweise und die Erklärung und tragen Sie Ihren vollständigen Namen ein.",
@@ -39,6 +44,18 @@
     "public": true,
     "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
   },
+  "ESTIMATE_QUESTION_EMPTY": {
+    "en": "Please write your question.",
+    "de": "Bitte schreiben Sie Ihre Frage.",
+    "public": true,
+    "note": "Public estimate approval link (AUT-3887). The page maps these codes to German copy."
+  },
+  "ESTIMATE_QUESTION_LIMIT_REACHED": {
+    "en": "Many questions were already asked about this estimate. Please call the workshop.",
+    "de": "Zu diesem Kostenvoranschlag wurden schon viele Fragen gestellt. Bitte rufen Sie die Werkstatt an.",
+    "public": true,
+    "note": "Public estimate approval link (AUT-3887). The page maps these codes to German copy."
+  },
   "ESTIMATE_APPROVAL_SUPERSEDED": {
     "en": "This estimate was replaced by a new version. Please use the link in the new email.",
     "de": "Dieser Kostenvoranschlag wurde durch eine neue Version ersetzt. Bitte verwenden Sie den Link in der neuen E-Mail.",
@@ -54,6 +71,16 @@
   "ESTIMATE_CONFLICT": {
     "en": "The estimate changed while it was being saved. Reload it and try again.",
     "de": "Der Kostenvoranschlag wurde beim Speichern geändert. Laden Sie ihn neu und versuchen Sie es erneut.",
+    "public": true
+  },
+  "ESTIMATE_COPY_NO_LINES": {
+    "en": "This estimate has no positions to copy.",
+    "de": "Dieser Kostenvoranschlag hat keine Positionen zum Kopieren.",
+    "public": true
+  },
+  "ESTIMATE_COPY_TARGET_IN_USE": {
+    "en": "The open order of this vehicle already has work or an estimate.",
+    "de": "Der offene Auftrag dieses Fahrzeugs hat bereits Arbeiten oder einen Kostenvoranschlag.",
     "public": true
   },
   "ESTIMATE_CUSTOMER_EMAIL_INVALID": {
@@ -104,14 +131,34 @@
     "public": true,
     "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
   },
+  "ESTIMATE_CUSTOMER_REVOCATION_REQUIRED": {
+    "en": "The customer approved this over a link. Mark it as withdrawn by the customer.",
+    "de": "Der Kunde hat selbst über den Link freigegeben. Bitte „Widerruf durch Kunde“ ankreuzen.",
+    "public": true
+  },
   "ESTIMATE_CUSTOMER_SEND_BLOCKED": {
     "en": "The estimate cannot be sent to the customer until zero-price and claimed-fitment lines are resolved.",
     "de": "Der Kostenvoranschlag kann erst gesendet werden, wenn Nullpreis- und Passform-Zeilen geklärt sind.",
     "public": true
   },
+  "ESTIMATE_DECISION_CHANGED": {
+    "en": "Someone else just changed this decision. Reload the order.",
+    "de": "Die Entscheidung wurde gerade von jemand anderem geändert. Bitte den Auftrag neu laden.",
+    "public": true
+  },
   "ESTIMATE_DECISION_CONFLICT": {
     "en": "The estimate changed just now. Reload and try again.",
     "de": "Der Kostenvoranschlag wurde gerade geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
+    "public": true
+  },
+  "ESTIMATE_DECISION_NOT_LATEST": {
+    "en": "There is a newer version of this estimate. The old decision can no longer be changed.",
+    "de": "Es gibt eine neuere Version dieses Kostenvoranschlags. Die alte Entscheidung kann nicht mehr geändert werden.",
+    "public": true
+  },
+  "ESTIMATE_DECISION_ORDER_COMPLETED": {
+    "en": "The order is completed. The decision can no longer be changed.",
+    "de": "Der Auftrag ist abgeschlossen. Die Entscheidung kann nicht mehr geändert werden.",
     "public": true
   },
   "ESTIMATE_DECISION_TIME_INVALID": {
@@ -149,10 +196,15 @@
     "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
   },
   "ESTIMATE_NOT_DECIDABLE": {
-    "en": "Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.",
+    "en": "Dieser Kostenvoranschlag kann nicht mehr beauftragt oder abgelehnt werden.",
     "de": "Über diesen Kostenvoranschlag kann nicht mehr entschieden werden (Annahme oder Ablehnung).",
     "public": true,
     "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_NOT_DISCARDABLE": {
+    "en": "Only a draft that was never sent can be discarded.",
+    "de": "Nur ein nie gesendeter Entwurf kann verworfen werden.",
+    "public": true
   },
   "ESTIMATE_NOT_DRAFT": {
     "en": "This version is no longer a draft and cannot be sent.",
@@ -177,6 +229,12 @@
     "de": "Dieser Kostenvoranschlag ist nicht mehr gültig, weil der Auftrag storniert oder abgerechnet ist.",
     "public": true,
     "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_ORDER_REMOTE_ONLY": {
+    "en": "This work cannot be ordered online. Please call us or bring the vehicle in.",
+    "de": "Online kann dieser Auftrag nicht erteilt werden. Bitte rufen Sie uns an oder bringen Sie das Fahrzeug.",
+    "public": true,
+    "note": "Public estimate approval link: private customer whose car was not in the shop (AUT-3885)."
   },
   "ESTIMATE_PDF_NOT_GENERATED": {
     "en": "This estimate has no PDF yet.",
@@ -293,7 +351,10 @@
   "OVERRUN_AMOUNT_MISMATCH": {
     "en": "The amount does not match the current job total.",
     "de": "Der Betrag stimmt nicht mit dem aktuellen Auftragsbetrag überein.",
-    "public": false
+    "public": true,
+    "params": [
+      "expected_amount_gross"
+    ]
   },
   "OVERRUN_NOT_DETECTED": {
     "en": "The job does not currently exceed the estimate.",

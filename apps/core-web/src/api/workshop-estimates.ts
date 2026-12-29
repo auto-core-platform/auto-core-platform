@@ -43,6 +43,7 @@ export const workshopEstimateKeys = {
     [...workshopEstimateKeys.all, 'capped-count', filters] as const,
   order: (orderId: string) => [...workshopEstimateKeys.all, 'order', orderId] as const,
   version: (versionId: string) => [...workshopEstimateKeys.all, 'version', versionId] as const,
+  discardPreview: (versionId: string) => [...workshopEstimateKeys.all, 'discard-preview', versionId] as const,
   quoteTarget: (customerId: string, vehicleId: string) =>
     [...workshopEstimateKeys.all, 'quote-target', customerId, vehicleId] as const,
 }
@@ -249,6 +250,7 @@ export function useSendWorkshopEstimateVersion() {
       notifyCustomerByEmail,
       signature,
       expectedTotalGross,
+      intakeChannel,
     }: {
       orderId: string
       versionId: string
@@ -257,11 +259,14 @@ export function useSendWorkshopEstimateVersion() {
       signature?: SendWorkshopEstimateVersionBody['signature']
       /** The gross total the advisor saw; the server refuses another one. */
       expectedTotalGross?: string
+      /** The answer whether the customer was in the shop (AUT-3885). */
+      intakeChannel?: SendWorkshopEstimateVersionBody['intakeChannel']
     }) => {
-      // Without any of the three the request has no body: the advisor records the send and nothing is emailed.
+      // Without any of these the request has no body: the advisor records the send and nothing is emailed.
       const fields: SendWorkshopEstimateVersionBody = {
         ...(signature ? { signature } : notifyCustomerByEmail ? { notifyCustomerByEmail: true } : {}),
         ...(expectedTotalGross ? { expectedTotalGross } : {}),
+        ...(intakeChannel ? { intakeChannel } : {}),
       }
       const body = Object.keys(fields).length > 0 ? fields : null
       const response = await fetchWithAuth(
@@ -305,6 +310,35 @@ export function useRecordWorkshopEstimateDecision() {
       return readJson<WorkshopEstimateVersionDetail>(response, 'Bestätigung konnte nicht erfasst werden.')
     },
     onSuccess: (_version, { orderId, versionId }) => {
+      void queryClient.invalidateQueries({ queryKey: workshopEstimateKeys.version(versionId) })
+      return invalidateEstimate(queryClient, orderId)
+    },
+  })
+}
+
+export type RevokeWorkshopEstimateDecisionBody = components['schemas']['RevokeWorkshopEstimateDecisionDto']
+
+/** Withdraws a recorded decision (AUT-3892). Also reads again after a refusal, since someone else may have changed it. */
+export function useRevokeWorkshopEstimateDecision() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...workshopEstimateKeys.all, 'revoke-decision'],
+    mutationFn: async ({
+      versionId,
+      body,
+    }: {
+      orderId: string
+      versionId: string
+      body: RevokeWorkshopEstimateDecisionBody
+    }) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/${versionId}/revoke-decision`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      return readJson<WorkshopEstimateVersionDetail>(response, 'Entscheidung konnte nicht geändert werden.')
+    },
+    onSettled: (_version, _error, { orderId, versionId }) => {
       void queryClient.invalidateQueries({ queryKey: workshopEstimateKeys.version(versionId) })
       return invalidateEstimate(queryClient, orderId)
     },

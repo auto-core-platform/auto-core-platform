@@ -6,7 +6,8 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { isEstimateFollowUpStatus, type EstimateListRow } from '@/features/actions/estimate-row-actions'
 import { estimateStatusTone, estimateVersionStatusLabel } from '@/features/workshop/workshop-estimate-decision'
-import { CustomerNameLink, CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
+import { CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
+import { EstimateCustomerCell } from './EstimateCustomerCell'
 import { EstimateDeviationCell } from './EstimateDeviationCell'
 import { EstimateFollowUpCell, EstimateSentAtCell, EstimateTotalCell, EstimateValidUntilCell } from './estimate-list-cells'
 
@@ -17,6 +18,8 @@ export function createEstimateListColumns(
   t: TFunction<'workshop'>,
   options?: {
     hideStatusColumn?: boolean
+    /** The "Abweichung" filter is on, so tablets keep that column. */
+    showDeviationOnTablet?: boolean
     canFollowUp?: boolean
     onFollowUp?: (row: EstimateListRow) => void
   },
@@ -25,36 +28,29 @@ export function createEstimateListColumns(
     {
       accessorKey: 'estimate_number',
       meta: { rowLink: true, mobile: 'title', label: t('estimateList.columns.number') },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.number')} />,
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.number')} compact />,
       cell: ({ row }) => (
-        <span className="font-medium">
+        // 44 px high, so the row link around it is a full tap target.
+        <span className="flex items-center gap-1 font-medium whitespace-nowrap md:min-h-11">
           {row.original.estimate_number}{' '}
           <span className="text-muted-foreground">{t('estimateList.version', { version: row.original.version })}</span>
         </span>
       ),
     },
     {
-      accessorKey: 'order_number',
-      meta: { hideBelow2xl: true, label: t('estimateList.columns.order') },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.order')} />,
-    },
-    {
       accessorKey: 'customer_name',
       meta: { mobile: 'subtitle', label: t('estimateList.columns.customer') },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.customer')} />,
-      cell: ({ row }) =>
-        row.original.customer_name ? (
-          <CustomerNameLink customerId={row.original.customer_id} name={row.original.customer_name} />
-        ) : (
-          EMPTY_CELL
-        ),
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.customer')} compact />,
+      cell: ({ row, table }) => (
+        <EstimateCustomerCell row={row.original} showPhone={table.getColumn('customer_phone')?.getIsVisible() !== false} />
+      ),
     },
     {
       id: 'customer_phone',
       // An empty string hides the empty "Telefon" line in the phone list.
       accessorFn: (row) => row.customer_phone ?? '',
       enableSorting: false,
-      meta: { mobile: 'additional', label: t('estimateList.columns.phone') },
+      meta: { mobile: 'additional', listOnly: true, label: t('estimateList.columns.phone') },
       header: t('estimateList.columns.phone'),
       cell: ({ row }) => (
         <CustomerPhoneCell
@@ -66,35 +62,18 @@ export function createEstimateListColumns(
       ),
     },
     {
-      accessorKey: 'vehicle_plate',
-      meta: { label: t('estimateList.columns.plate') },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.plate')} />,
-      cell: ({ row }) => row.original.vehicle_plate ?? EMPTY_CELL,
-    },
-    {
       accessorKey: 'status',
       meta: { mobile: 'status', label: t('estimateList.columns.status') },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.status')} />,
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.status')} compact />,
       cell: ({ row }) => (
         <StatusBadge status={estimateStatusTone(row.original.status)} label={estimateVersionStatusLabel(row.original.status)} />
       ),
     },
     {
-      id: 'current_total_gross',
-      accessorFn: (row) => row.current_total_gross ?? '',
-      enableSorting: false,
-      meta: { mobile: 'additional', numeric: true, label: t('estimateList.columns.deviation') },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.deviation')} />,
-      cell: ({ row }) => <EstimateDeviationCell row={row.original} />,
-    },
-    {
-      accessorKey: 'valid_until',
-      meta: {
-        mobile: options?.hideStatusColumn ? 'status' : 'details',
-        label: t('estimateList.columns.validUntil'),
-      },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.validUntil')} />,
-      cell: ({ row }) => <EstimateValidUntilCell row={row.original} />,
+      accessorKey: 'total_gross',
+      meta: { mobile: 'trailing', numeric: true, label: t('estimateList.columns.total') },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.total')} compact />,
+      cell: ({ row }) => <EstimateTotalCell row={row.original} />,
     },
     {
       id: 'followUp',
@@ -117,16 +96,45 @@ export function createEstimateListColumns(
       ),
     },
     {
-      accessorKey: 'sent_at',
-      meta: { hideBelow2xl: true, label: t('estimateList.columns.sentAt') },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.sentAt')} />,
-      cell: ({ row }) => <EstimateSentAtCell row={row.original} />,
+      id: 'current_total_gross',
+      // The phone list drops a field whose value is '', so a changed sent row needs one (AUT-3878).
+      accessorFn: (row) => row.current_total_gross ?? (row.changed_since_send ? 'changed' : ''),
+      enableSorting: false,
+      meta: {
+        mobile: 'additional',
+        numeric: true,
+        hideOnTablet: !options?.showDeviationOnTablet,
+        label: t('estimateList.columns.deviation'),
+      },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.deviation')} />,
+      cell: ({ row }) => <EstimateDeviationCell row={row.original} />,
     },
     {
-      accessorKey: 'total_gross',
-      meta: { mobile: 'trailing', numeric: true, label: t('estimateList.columns.total') },
-      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.total')} />,
-      cell: ({ row }) => <EstimateTotalCell row={row.original} />,
+      accessorKey: 'valid_until',
+      meta: {
+        mobile: options?.hideStatusColumn ? 'status' : 'details',
+        hideOnTablet: true,
+        label: t('estimateList.columns.validUntil'),
+      },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.validUntil')} />,
+      cell: ({ row }) => <EstimateValidUntilCell row={row.original} />,
+    },
+    {
+      accessorKey: 'vehicle_plate',
+      meta: { hideOnTablet: true, label: t('estimateList.columns.plate') },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.plate')} />,
+      cell: ({ row }) => row.original.vehicle_plate ?? EMPTY_CELL,
+    },
+    {
+      accessorKey: 'order_number',
+      meta: { hideBelow2xl: true, hideOnTablet: true, label: t('estimateList.columns.order') },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.order')} />,
+    },
+    {
+      accessorKey: 'sent_at',
+      meta: { hideBelow2xl: true, hideOnTablet: true, label: t('estimateList.columns.sentAt') },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('estimateList.columns.sentAt')} />,
+      cell: ({ row }) => <EstimateSentAtCell row={row.original} />,
     },
   ]
   return options?.hideStatusColumn

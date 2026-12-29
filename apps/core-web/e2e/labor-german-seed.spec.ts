@@ -48,7 +48,7 @@ for (const [term, expected, width] of [
     await new AutoCorePage(page, order.order_number).navigate(`/workshop/orders/${order.id}`)
     await page.getByText('Bremsen prüfen').first().click()
 
-    await page.getByPlaceholder(deWorkshop.taskLineEditor.searchPlaceholder).fill(term)
+    await page.getByRole('combobox', { name: deWorkshop.taskLineEditor.searchPlaceholder }).fill(term)
     const hit = page.getByRole('option', { name: new RegExp(expected) })
     await expect(hit).toBeVisible()
     await hit.evaluate((el) => el.scrollIntoView({ block: 'center' }))

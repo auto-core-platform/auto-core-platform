@@ -17,6 +17,8 @@ export interface PublicEstimateTaxBucket {
 
 export interface PublicEstimateView {
   document: {
+    /** AUT-3884: the customer's preferred language, frozen at send. */
+    language?: 'de' | 'en'
     estimate_number: string
     version: number
     issued_at: string
@@ -34,6 +36,7 @@ export interface PublicEstimateView {
     country_iso: string
     vat_id: string | null
     tax_number: string | null
+    phone?: string | null
   }
   customer: {
     type: string
@@ -69,6 +72,9 @@ export interface PublicEstimateView {
     gross: string
     /** AUT-4352: a labor line at a fixed price; its quantity is not hours. */
     is_fixed_price?: boolean
+    /** AUT-3889: the line's discount; the percent only for a percent discount. */
+    discount_percent?: string
+    discount_amount?: string
   }>
   totals: {
     total_net: string
@@ -83,10 +89,18 @@ export interface PublicEstimateView {
     text_sha256: string
     paragraphs: string[]
   }
+  /** English translation of `legal`; null or absent for estimates sent before AUT-3884. */
+  legal_en?: PublicEstimateView['legal'] | null
   tyre_report: PublicTyreReportView | null
   /** Null while the estimate can still be decided; otherwise the recorded answer of this link. */
   decision: PublicEstimateDecisionResult | null
+  /** False for a private customer who was never in the shop: no online order (AUT-3885). */
+  online_order_available: boolean
+  /** The workshop's phone, or null; without it the page shows no call button. */
+  workshop_phone?: string | null
 }
+
+export type PublicEstimateDeclineReason = NonNullable<PublicEstimateDecisionRequest['decline_reason']>
 
 type TyreWheelDto = components['schemas']['TyreWheelResponseDto']
 type TyreMeasurementDto = components['schemas']['TyreMeasurementResponseDto']
@@ -120,6 +134,8 @@ export interface PublicTyreReportView {
 export interface PublicEstimateDecisionResult {
   decision: 'APPROVED' | 'DECLINED'
   decided_at: string
+  /** Where the confirmation mail goes, or null when none was written. */
+  confirmation_email?: string | null
 }
 
 /** A failed public call. `status` is 0 when the request never reached the server. */
@@ -153,10 +169,10 @@ export function publicTyrePhotoUrl(token: string, position: PublicTyreWheelView[
   )
 }
 
-async function request<T>(token: string, init: RequestInit): Promise<T> {
+async function send(url: RequestInfo | URL, init: RequestInit): Promise<Response> {
   let response: Response
   try {
-    response = await fetch(approvalUrl(token), { ...NO_SIDE_CHANNEL_INIT, ...init })
+    response = await fetch(url, { ...NO_SIDE_CHANNEL_INIT, ...init })
   } catch {
     throw new PublicEstimateApprovalError(0, null, 'Network error')
   }
@@ -168,11 +184,36 @@ async function request<T>(token: string, init: RequestInit): Promise<T> {
       '',
     )
   }
-  return (await response.json()) as T
+  return response
+}
+
+async function request<T>(token: string, init: RequestInit, path = ''): Promise<T> {
+  const response = await send(`${String(approvalUrl(token))}${path}`, init)
+  return (response.status === 204 ? undefined : await response.json()) as T
+}
+
+/** The archived PDF of a decided estimate. */
+export async function fetchPublicEstimatePdf(token: string): Promise<Blob> {
+  const url = resolveApiUrl(`/api/public/estimate-approvals/${encodeURIComponent(token)}/pdf`)
+  const response = await send(url, { method: 'GET' })
+  return response.blob()
 }
 
 export function fetchPublicEstimate(token: string, signal?: AbortSignal): Promise<PublicEstimateView> {
   return request<PublicEstimateView>(token, { method: 'GET', headers: { Accept: 'application/json' }, signal })
+}
+
+/** Works for expired and used links too, so the error page can still offer a call. */
+export function fetchPublicEstimateContact(token: string, signal?: AbortSignal): Promise<{ phone: string | null }> {
+  return request(token, { method: 'GET', headers: { Accept: 'application/json' }, signal }, '/contact')
+}
+
+export function askPublicEstimateQuestion(token: string, question: string): Promise<void> {
+  return request(
+    token,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) },
+    '/questions',
+  )
 }
 
 export function submitPublicEstimateDecision(

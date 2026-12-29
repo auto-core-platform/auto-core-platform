@@ -58,7 +58,13 @@ export const COUNTER_ORDER_SELECT = {
           quantity: true,
           quantity_received: true,
           sales_cancel_decision: true,
-          purchase_order: { select: { status: true } },
+          purchase_order: {
+            select: {
+              id: true,
+              status: true,
+              sent_at: true,
+            },
+          },
         },
       },
     },

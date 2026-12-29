@@ -1,3 +1,4 @@
+import { omitIntakeSnapshot } from '../common/omit-intake-snapshot.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import {
   projectVehicleListOperationalFields,
@@ -61,6 +62,8 @@ export function toVehicleDetailResponse(
   const { parties, notices, invoices, ...rest } = vehicle;
   const stripped = stripVehicleIdentityResolutionState({
     ...rest,
+    workshop_orders: rest.workshop_orders?.map(omitIntakeSnapshot),
+    open_workshop_orders: rest.open_workshop_orders?.map(omitIntakeSnapshot),
     // The snapshot is private: a margin-scheme invoice carries the Einstand in it (AUT-3578).
     invoices: invoices?.map((invoice) => omitInvoiceSnapshot(invoice)),
     sales: vehicle.sales.map((sale) => ({

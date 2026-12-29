@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { toast } from 'sonner'
 import LoanerVehiclesPage from './LoanerVehiclesPage'
+import { loanerDay } from './loaner-due-dates'
+import { LoanerVehicleEditDialog } from './LoanerVehicleEditDialog'
 import { toLocalDateTimeInput as toLocalInput } from './loaner-datetime'
 import * as extendApi from '@/api/loaner-booking-extend'
 import * as updateApi from '@/api/loaner-booking-update'
@@ -117,6 +119,9 @@ const returnCostPreview = {
   orderInvoiced: false,
   splitInvoicingEnabled: true,
 }
+
+/** Days from now on a full minute, as a `datetime-local` field keeps it. */
+const fromNowOnTheMinute = (days: number) => new Date(Math.floor(Date.now() / 60_000) * 60_000 + days * 86_400_000).toISOString()
 
 describe('LoanerVehiclesPage', () => {
   const updateVehicleMutate = vi.fn()
@@ -247,6 +252,9 @@ describe('LoanerVehiclesPage', () => {
     } as unknown as ReturnType<typeof loanerApi.useReturnLoanerBooking>)
 
     mockKnownDamages([])
+    vi.mocked(loanerApi.useLoanerBooking).mockReturnValue({
+      data: undefined,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBooking>)
     vi.mocked(loanerApi.useLoanerDamagePhoto).mockReturnValue({
       data: undefined,
       isError: false,
@@ -338,7 +346,7 @@ describe('LoanerVehiclesPage', () => {
     renderPage('/workshop/loaner-vehicles')
 
     expect(screen.getByText('Nicht abgeholt')).toBeInTheDocument()
-    expect(screen.getByText(/· seit/)).toBeInTheDocument()
+    expect(screen.getByText(/^Abholung war:/)).toBeInTheDocument()
     expect(screen.queryByText('Überfällige Rückgaben')).not.toBeInTheDocument()
     expect(screen.queryByText(/überfällig$/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Übergabe' })).toBeInTheDocument()
@@ -381,6 +389,63 @@ describe('LoanerVehiclesPage', () => {
     await waitFor(() => {
       expect(createBookingMutate).toHaveBeenCalledWith(expect.objectContaining({ notes: 'Kindersitz gewünscht' }))
     })
+  })
+
+  function openNewBooking(dailyRateCents: number | null | undefined) {
+    vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+      data: { data: [{ ...mockFleetVehicle, dailyRateCents }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Buchung' }))
+    fireEvent.click(screen.getByTestId('customer-search'))
+    return within(screen.getByRole('dialog'))
+  }
+
+  it('AUT-3994: WHEN a booking is opened THEN the rate is prefilled and an untouched rate is not sent', async () => {
+    const dialog = openNewBooking(3900)
+    expect(dialog.getByLabelText('Tagessatz inkl. USt')).toHaveValue('39,00')
+    fireEvent.click(dialog.getByRole('button', { name: 'Buchung anlegen' }))
+
+    await waitFor(() => expect(createBookingMutate).toHaveBeenCalled())
+    expect(createBookingMutate.mock.calls[0]?.[0]).not.toHaveProperty('dailyRateCents')
+  })
+
+  it('AUT-3994: WHEN the loan is made free THEN a reason is required and sent with the booking', async () => {
+    const dialog = openNewBooking(3900)
+    fireEvent.change(dialog.getByLabelText('Tagessatz inkl. USt'), { target: { value: '0' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Buchung anlegen' }))
+    expect(toast.error).toHaveBeenCalledWith('Grund für kostenlos angeben')
+    expect(createBookingMutate).not.toHaveBeenCalled()
+
+    fireEvent.change(dialog.getByLabelText('Grund für kostenlos *'), { target: { value: 'Kulanz' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Buchung anlegen' }))
+    await waitFor(() =>
+      expect(createBookingMutate).toHaveBeenCalledWith(expect.objectContaining({ dailyRateCents: 0, dailyRateReason: 'Kulanz' })),
+    )
+  })
+
+  it('AUT-3994: WHEN the API hides rates THEN the booking dialog has no rate field', () => {
+    const dialog = openNewBooking(undefined)
+    expect(dialog.queryByLabelText('Tagessatz inkl. USt')).not.toBeInTheDocument()
+  })
+
+  it('AUT-3994: WHEN a reserved booking is edited THEN its agreed rate is shown and only the change is sent', async () => {
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [{ ...reservedBooking, dailyRateCents: 2500, dailyRateReason: null }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByLabelText('Tagessatz inkl. USt')).toHaveValue('25,00')
+    fireEvent.change(dialog.getByLabelText('Tagessatz inkl. USt'), { target: { value: '30' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() =>
+      expect(updateBookingMutate).toHaveBeenCalledWith({ id: 'booking-reserved', data: { dailyRateCents: 3000 } }),
+    )
   })
 
   it('WHEN a reserved booking is edited THEN the dialog is prefilled and only the changed fields are sent', async () => {
@@ -508,6 +573,8 @@ describe('LoanerVehiclesPage', () => {
     expect(handOverMutate).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+
+    fireEvent.click(screen.getByLabelText('Ohne Ablaufdatum'))
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
 
     await waitFor(() => {
@@ -531,10 +598,12 @@ describe('LoanerVehiclesPage', () => {
         isLoading: false,
       } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
       renderPage()
-      fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
+      // A pickup today is also listed under "Heute zu tun"; both buttons open the same dialog.
+      fireEvent.click(screen.getAllByRole('button', { name: 'Übergabe' })[0]!)
       fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
       fireEvent.click(screen.getByRole('radio', { name: '¾' }))
       fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+      fireEvent.click(screen.getByLabelText('Ohne Ablaufdatum'))
     }
 
     it('WHEN the reservation starts tomorrow THEN saving needs the confirmation and then sends it', async () => {
@@ -576,6 +645,7 @@ describe('LoanerVehiclesPage', () => {
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
     fireEvent.click(screen.getByRole('radio', { name: '¾' }))
     fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+    fireEvent.click(screen.getByLabelText('Ohne Ablaufdatum'))
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
 
     expect(screen.getByText('Bekannte Schäden bestätigen')).toBeInTheDocument()
@@ -639,6 +709,7 @@ describe('LoanerVehiclesPage', () => {
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
     fireEvent.click(screen.getByRole('radio', { name: '¾' }))
     fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+    fireEvent.click(screen.getByLabelText('Ohne Ablaufdatum'))
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
     expect(screen.getByText('Schäden konnten nicht geladen werden')).toBeInTheDocument()
     expect(handOverMutate).not.toHaveBeenCalled()
@@ -688,6 +759,7 @@ describe('LoanerVehiclesPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
       fireEvent.click(screen.getByRole('radio', { name: '¾' }))
       fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+      fireEvent.click(screen.getByLabelText('Ohne Ablaufdatum'))
     }
 
     it('WHEN the hand-over opens THEN the last reading is shown and prefilled', () => {
@@ -776,11 +848,11 @@ describe('LoanerVehiclesPage', () => {
     })
   })
 
-  it('WHEN hand-over is empty THEN km, fuel and licence errors are reported together', () => {
+  it('WHEN hand-over is empty THEN km, fuel, licence and validity errors are reported together', () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
-    expect(screen.getAllByRole('alert')).toHaveLength(3)
+    expect(screen.getAllByRole('alert')).toHaveLength(4)
   })
 
   it('WHEN the return dialog opens THEN the hand-over fuel is preselected and sent unchanged', async () => {
@@ -1263,10 +1335,46 @@ describe('LoanerVehiclesPage', () => {
     )
 
     fireEvent.change(screen.getByLabelText('Neues Rückgabedatum'), { target: { value: '2026-10-01T08:00' } })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Verlängern' }).at(-1)!)
+    // An earlier date is named as such (AUT-4002).
+    fireEvent.click(screen.getByRole('button', { name: 'Vorverlegen' }))
 
     expect(extendMutate).not.toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalledWith('Rückgabe muss nach dem Start liegen')
+  })
+
+  it('WHEN a reservation gets an earlier end THEN the save is named as moved earlier (AUT-4002)', async () => {
+    const booking = { ...reservedBooking, plannedFrom: fromNowOnTheMinute(1), plannedTo: fromNowOnTheMinute(5) }
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [booking] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    fireEvent.change(screen.getByLabelText('Geplant bis'), { target: { value: toLocalInput(fromNowOnTheMinute(3)) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Rückgabetermin vorverlegt'))
+  })
+
+  it('WHEN a reservation is made unusually long THEN "Trotzdem speichern" sends the confirmation (AUT-4002)', async () => {
+    const booking = { ...reservedBooking, plannedFrom: fromNowOnTheMinute(1), plannedTo: fromNowOnTheMinute(5) }
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [booking] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    fireEvent.change(screen.getByLabelText('Geplant bis'), { target: { value: toLocalInput(fromNowOnTheMinute(40)) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Trotzdem speichern' }))
+
+    await waitFor(() =>
+      expect(updateBookingMutate).toHaveBeenCalledWith({
+        id: 'booking-reserved',
+        data: { plannedTo: fromNowOnTheMinute(40), confirmLongPeriod: true },
+      }),
+    )
   })
 
   it('WHEN LoanerVehiclesPage renders THEN no subtitle sits under the page title', () => {
@@ -1324,5 +1432,55 @@ describe('LoanerVehiclesPage', () => {
     renderPage()
 
     expect(screen.getByRole('alert')).toHaveTextContent('Ältere Buchungen konnten nicht geladen werden.')
+  })
+
+  describe('due dates (AUT-3997)', () => {
+    const day = (offset: number) => loanerDay(new Date(Date.now() + offset * 86_400_000)) as string
+    const expired = { dueMonth: '2024-01', latestValidUntil: '2024-05-31' }
+
+    function mockFleet(extra: Record<string, unknown>) {
+      const vehicle = { ...mockFleetVehicle, ...extra }
+      vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+        data: { data: [vehicle] },
+        isLoading: false,
+      } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+    }
+
+    it('WHEN the Pickerl expired and the insurance ends soon THEN the list and the reminder show both', async () => {
+      mockFleet({ pickerl: expired, insuranceValidUntil: day(10) })
+      renderPage('/workshop/loaner-vehicles')
+      expect((await screen.findAllByText('Pickerl abgelaufen 01/2024')).length).toBeGreaterThan(0)
+      const card = screen.getByTestId('loaner-insurance-card')
+      expect(card).toHaveTextContent('Versicherung fällig')
+      expect(card).toHaveTextContent('Versicherung bis')
+    })
+
+    it('WHEN the insurance has ended THEN the reminder says so', () => {
+      mockFleet({ insuranceValidUntil: day(-1) })
+      renderPage('/workshop/loaner-vehicles')
+      expect(screen.getByTestId('loaner-insurance-card')).toHaveTextContent('Versicherung abgelaufen')
+    })
+
+    it('WHEN nothing is due THEN there is no hint and no reminder', () => {
+      mockFleet({ pickerl: { dueMonth: day(400).slice(0, 7), latestValidUntil: day(500) }, insuranceValidUntil: day(200) })
+      renderPage('/workshop/loaner-vehicles')
+      expect(screen.queryByTestId('loaner-insurance-card')).toBeNull()
+      expect(screen.queryByText(/Pickerl (fällig|abgelaufen)/)).toBeNull()
+    })
+
+    it('WHEN the insurance date is no date THEN nothing is saved', () => {
+      render(<LoanerVehicleEditDialog vehicle={mockFleetVehicle as never} onClose={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText('Versicherung gültig bis'), { target: { value: '31.02.2030' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+      expect(updateVehicleMutate).not.toHaveBeenCalled()
+    })
+
+    it('saves the insurance end date from the edit dialog', async () => {
+      render(<LoanerVehicleEditDialog vehicle={mockFleetVehicle as never} onClose={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText('Versicherung gültig bis'), { target: { value: day(90) } })
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+      await waitFor(() => expect(updateVehicleMutate).toHaveBeenCalled())
+      expect(updateVehicleMutate.mock.calls[0][0].data.insuranceValidUntil).toBe(day(90))
+    })
   })
 })

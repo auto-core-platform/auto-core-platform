@@ -184,7 +184,7 @@
     },
     "fetchData": "Fetch vehicle data",
     "fetchDataTitle": "Fetch vehicle data?",
-    "fetchDataText": "Make, model, year and engine data are replaced by the provider data.",
+    "fetchDataText": "Empty fields are filled. You choose which differences to apply.",
     "fetchDataConfirm": "Fetch",
     "fetchDataDone": "Vehicle data fetched",
     "fetchDataFailed": "Fetch failed",
@@ -242,7 +242,7 @@
     "phoneConsentAll": "Consent: All",
     "phoneConsentYes": "Consent: yes",
     "phoneConsentNo": "Consent: no",
-    "obtainConsentHint": "Obtain consent at next contact",
+    "obtainConsentHint": "Get consent at the next visit or in writing",
     "statusOk": "OK",
     "statusDueSoon": "Due soon",
     "statusOverdue": "Expired",
@@ -819,6 +819,7 @@
   },
   "customerContact": {
     "noCall": "Do not call",
+    "blockedHint": "Objection or restriction – do not call for advertising",
     "doNotContact": "Do not contact"
   },
   "dueRowActions": {
@@ -854,6 +855,19 @@
     "endFailed": "Payers could not be ended",
     "confirmTitle": "End payers?",
     "confirm": "They end on the day the present owner started. Open orders keep their payer."
+  },
+  "callReason": {
+    "action": "Choose call reason",
+    "title": "Call reason",
+    "label": "Reason *",
+    "placeholder": "Select reason",
+    "required": "Choose a reason.",
+    "saveError": "Could not save the call reason.",
+    "reasons": {
+      "CUSTOMER_REQUESTED_CALLBACK": "Customer asked for a callback",
+      "DEFECT_OR_OPEN_ORDER": "Reported defect or open order",
+      "SAFETY_RECALL": "Safety recall"
+    }
   },
   "lifecycle": {
     "reason": "Reason",
@@ -914,5 +928,17 @@
     "color": "Colour",
     "nationalCode": "National code",
     "powerRange": "Whole number from 0 to 2000"
+  },
+  "dataDifferences": {
+    "title": "Different vehicle data",
+    "current": "Current: {{value}}",
+    "suggested": "New: {{value}}",
+    "apply": "Apply",
+    "keep": "Keep all",
+    "selectFirst": "Select at least one value",
+    "saved": "Vehicle data applied",
+    "saveFailed": "Saving failed",
+    "hsn": "HSN",
+    "tsn": "TSN"
   }
 }

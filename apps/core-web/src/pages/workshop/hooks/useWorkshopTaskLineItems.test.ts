@@ -45,6 +45,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
     ...actual,
     useQueryClient: () => ({
       invalidateQueries: mockInvalidateQueries,
+      getQueryData: () => undefined,
     }),
   }
 })
@@ -804,7 +805,7 @@ describe('useWorkshopTaskLineItems', () => {
         useWorkshopTaskLineItems({ orderId: 'order-1', isLocked: false, getTasks: () => tasks }),
       )
 
-      let saves: Promise<void>[] = []
+      let saves: Promise<unknown>[] = []
       await act(async () => {
         saves = [result.current.handleTaskLineItemsChange('task-1', first)]
       })
@@ -840,6 +841,31 @@ describe('useWorkshopTaskLineItems', () => {
       const sent = await secondSaveItems([oil(4), fee(4)], [fee(4)], [], [fee(4), filter])
 
       expect(sent.map((line) => line.itemNo)).toEqual(['P-2'])
+    })
+
+    it.each([
+      ['percent', { lineDiscountPercent: 10 }],
+      ['EUR', { lineDiscountAmount: 0.5 }],
+    ])('keeps a %s discount entered on a fee while a save runs', async (_, discount) => {
+      const sent = await secondSaveItems(
+        [oil(4), fee(4)],
+        [oil(5), fee(4)],
+        [oil(5), fee(5)],
+        [oil(5), { ...fee(4), ...discount }],
+      )
+
+      expect(sent).toContainEqual(expect.objectContaining({ id: 'fee-1', ...discount }))
+    })
+
+    it('takes over the saved fee when a stored 0 % is only cleared', async () => {
+      const sent = await secondSaveItems(
+        [oil(4), { ...fee(4), lineDiscountPercent: 0 }],
+        [oil(5), fee(4)],
+        [oil(5), fee(5)],
+        [oil(5), fee(4)],
+      )
+
+      expect(sent).toContainEqual(expect.objectContaining({ id: 'fee-1', qty: 5 }))
     })
 
     it('keeps a fee quantity and a removal made by hand', async () => {

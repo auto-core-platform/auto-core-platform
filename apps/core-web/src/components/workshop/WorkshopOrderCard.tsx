@@ -27,8 +27,12 @@ import {
   splitOverdueDuration,
 } from '@/pages/workshop/workshop-board-schedule'
 import { BoardDoneSince } from './BoardDoneSince'
+import { BoardNoShowMenu } from './BoardNoShowMenu'
+import { WorkshopOrderCardMenu } from './WorkshopOrderCardMenu'
 import { useNowMinute } from '@/pages/workshop/useNowMinute'
 import { PickupPromise } from './PickupPromise'
+import { BoardStepMenu } from './BoardStepMenu'
+import { useBoardStep } from '@/pages/workshop/board-step-context'
 import { WorkshopOrderProgress } from './WorkshopOrderProgress'
 import { BadgesWithConcern, WarrantyMark } from './WorkshopOrderSummary'
 import { formatCustomerName } from '@/lib/format-customer-name'
@@ -190,18 +194,25 @@ function useDelayLabel(delay: BoardScheduleDelay | null): string | null {
   const { t } = useTranslation('workshop')
   if (!delay) return null
   if (delay.kind === 'startMissed') return t('orderCard.scheduleStartMissed')
+  if (delay.kind === 'noShow') return t('orderCard.noShow')
   const { unit, count } = splitOverdueDuration(delay.minutes)
   if (unit === 'days') return t('orderCard.scheduleOverdueDays', { count })
   if (unit === 'hours') return t('orderCard.scheduleOverdueHours', { count })
   return t('orderCard.scheduleOverdueMinutes', { count })
 }
 
-function ScheduleDelayBadge({ delay }: { delay: BoardScheduleDelay }) {
+const DELAY_STATUS = { overdue: 'OVERDUE', startMissed: 'START_MISSED', noShow: 'NO_SHOW' } as const
+
+/** The delay mark of a card; a no-show carries its menu with it. */
+function ScheduleDelayBadge({ delay, order }: { delay: BoardScheduleDelay; order: BoardOrder }) {
   const label = useDelayLabel(delay)
   return (
-    <span data-testid="order-schedule-delay">
-      <StatusBadge status={delay.kind === 'overdue' ? 'OVERDUE' : 'START_MISSED'} label={label ?? undefined} />
-    </span>
+    <>
+      <span data-testid="order-schedule-delay">
+        <StatusBadge status={DELAY_STATUS[delay.kind]} label={label ?? undefined} />
+      </span>
+      {delay.kind === 'noShow' ? <BoardNoShowMenu orderId={order.id} orderNumber={order.orderNumber} /> : null}
+    </>
   )
 }
 
@@ -225,7 +236,7 @@ function OrderSchedule({ order }: { order: BoardOrder }) {
           {windowLabel}
         </span>
       ) : null}
-      {delay ? <ScheduleDelayBadge delay={delay} /> : null}
+      {delay ? <ScheduleDelayBadge delay={delay} order={order} /> : null}
       {doneAt ? <BoardDoneSince completedAt={doneAt} nowMs={nowMs} className="text-xs text-foreground" /> : null}
     </div>
   )
@@ -307,7 +318,7 @@ function QuickAssignMenu({
             variant="outline"
             size="sm"
             aria-label={t('orderCard.assignAria', { orderNumber: orderNumber })}
-            className="ml-auto min-h-11 min-w-11 px-3"
+            className="min-h-11 min-w-11 px-3"
             disabled={isMoving}
             onMouseDown={stopEventFromStartingDrag}
             onPointerDown={stopEventFromStartingDrag}
@@ -390,9 +401,10 @@ function OrderBadgesRow({
   onQuickUnassign?: (kind: BoardAssignmentTarget['kind']) => void
 }) {
   const assignTargets = readOnly ? [] : targets
+  const hasStep = useBoardStep().offered(order) !== null
   return (
     <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-      <BadgesWithConcern order={order} besideButton={assignTargets.length > 0}>
+      <BadgesWithConcern order={order} besideButton={assignTargets.length > 0 || hasStep} keepWidth={hasStep}>
         <OrderPriorityBadge priority={order.priority} />
         <StatusBadge status={order.status} label={formatStatusLabel(order.status)} />
         <PartsStatusBadge order={order} />
@@ -400,14 +412,17 @@ function OrderBadgesRow({
         <CarWithCustomerBadge show={order.carWithCustomer === true} />
         <MechanicOverlapBadge show={order.mechanicOverlap === true} />
       </BadgesWithConcern>
-      <QuickAssignMenu
-        orderNumber={order.orderNumber}
-        targets={assignTargets}
-        isMoving={isMoving}
-        currentIds={order}
-        onQuickAssign={onQuickAssign}
-        onQuickUnassign={onQuickUnassign}
-      />
+      <div className="ml-auto flex gap-1.5 empty:hidden">
+        <BoardStepMenu order={order} />
+        <QuickAssignMenu
+          orderNumber={order.orderNumber}
+          targets={assignTargets}
+          isMoving={isMoving}
+          currentIds={order}
+          onQuickAssign={onQuickAssign}
+          onQuickUnassign={onQuickUnassign}
+        />
+      </div>
     </div>
   )
 }
@@ -452,6 +467,7 @@ export function WorkshopOrderCardContent({
         attributes={dragAttributes}
         hidden={readOnly}
       />
+      <WorkshopOrderCardMenu order={order} />
 
       {/* Order number */}
       <p className="flex flex-wrap items-center gap-x-1 pr-10 text-xs font-mono mb-1">
@@ -515,6 +531,7 @@ interface WorkshopOrderCardProps {
 }
 
 export function WorkshopOrderCard({ canAssign = true, searchMatch, ...props }: WorkshopOrderCardProps) {
+  const stepDraggable = useBoardStep().draggable(props.order)
   // Board search hides cards that do not match; dimming alone left them looking actionable.
   if (searchMatch === false) return null
   return (
@@ -523,8 +540,8 @@ export function WorkshopOrderCard({ canAssign = true, searchMatch, ...props }: W
       data-search-match={searchMatch === undefined ? undefined : String(searchMatch)}
       className={cn('rounded-md', searchMatch === true && 'ring-2 ring-primary')}
     >
-      {canAssign ? (
-        <DraggableWorkshopOrderCard {...props} />
+      {canAssign || stepDraggable ? (
+        <DraggableWorkshopOrderCard {...props} quickAssignTargets={canAssign ? props.quickAssignTargets : []} />
       ) : (
         <WorkshopOrderCardContent
           order={props.order}
@@ -547,6 +564,7 @@ function DraggableWorkshopOrderCard({
   quickAssignTargets = [],
   assignmentHintKind = null,
   taskMechanicNames = [],
+  showWaitingReason,
   onQuickAssign,
   onQuickUnassign,
 }: Omit<WorkshopOrderCardProps, 'canAssign' | 'searchMatch'>) {
@@ -563,6 +581,7 @@ function DraggableWorkshopOrderCard({
       quickAssignTargets={quickAssignTargets}
       assignmentHintKind={assignmentHintKind}
       taskMechanicNames={taskMechanicNames}
+      showWaitingReason={showWaitingReason}
       onQuickAssign={onQuickAssign}
       onQuickUnassign={onQuickUnassign}
       setNodeRef={setNodeRef}

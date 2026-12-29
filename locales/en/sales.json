@@ -328,14 +328,14 @@
       "removePickedHint": "{{quantity}} picked: goes back to its bin.",
       "removePickedConfirm": "Remove",
       "shortage": {
-        "title": "Parts short",
+        "title": "Missing",
         "line": "{{part}}: {{required}} needed, {{available}} available"
       },
       "loading": "Loading order...",
       "notFound": "Order not found",
       "breadcrumbFallback": "Sales order",
       "print": {
-        "menu": "Print",
+        "menu": "Documents",
         "pickList": "Print pick list",
         "deliveryNote": "Print delivery note",
         "orderConfirmation": "Print order confirmation",
@@ -347,7 +347,6 @@
       "scannerCode": "Scanner code",
       "createInvoice": "Create Invoice",
       "createInvoiceTitle": "Create invoice draft?",
-      "createInvoiceNoItems": "Add items first",
       "createInvoiceDraftConfirm": "This confirms the sales order and creates a draft invoice linked to it. Review and finalize the invoice from the draft editor.",
       "createInvoiceLinkedConfirm": "This creates a draft invoice linked to this sales order. Review and finalize it from the draft editor.",
       "openInvoice": "Open invoice",
@@ -360,13 +359,9 @@
       "openInvoiceDraft": "Open invoice draft",
       "invoiceDraftCreated": "Invoice draft created",
       "invoiceCreateFailed": "Failed to create invoice",
-      "invoiced": "Invoiced",
       "customer": "Customer",
-      "viewProfile": "View Profile",
       "change": "Change",
       "changeCustomer": "Change customer",
-      "changeCancel": "Cancel",
-      "selectCustomer": "New customer",
       "vehicle": "Vehicle",
       "vinLabel": "VIN: {{vin}}",
       "notes": "Notes",
@@ -379,9 +374,9 @@
       "columns": {
         "qty": "Qty",
         "price": "Unit price",
-        "picked": "Ready",
         "total": "Net total",
-        "tax": "VAT"
+        "tax": "VAT",
+        "state": "State"
       },
       "advance": {
         "confirm": "Confirm",
@@ -418,8 +413,6 @@
       "lockedTitle": "Already invoiced",
       "lockedAria": "Note on locked lines",
       "lockedHint": "Lines can no longer be changed once invoiced. Corrections go through a credit note.",
-      "subtotal": "Subtotal",
-      "discountTotal": "Total discount",
       "retrySave": "Save again",
       "createInvoiceBlocked": "Customer block: issuing will be refused",
       "conflict": {
@@ -459,13 +452,61 @@
         "search": "Search customer…",
         "loading": "Loading…",
         "empty": "No results",
-        "clear": "Remove recipient",
         "saved": "Recipient saved",
         "saveException": "Save with exception",
         "blocked": "Recipient is blocked"
       },
-      "pickedOf": "{{picked}} of {{quantity}}",
-      "pickedComplete": "All ready"
+      "moreActions": "More actions",
+      "partiesAria": "Customer, vehicle and invoice recipient",
+      "partiesChange": "Change customer, vehicle and invoice recipient",
+      "partiesClose": "Close",
+      "asideAria": "Parts, payment, notes and tasks",
+      "lineMenu": "{{label}}: more actions",
+      "changeStatus": "Status: {{status}}, change",
+      "lineState": {
+        "missing_one": "{{quantity}} missing",
+        "missing_other": "{{quantity}} missing",
+        "partly": "{{picked}} of {{quantity}} ready",
+        "late": "Ordered, overdue",
+        "ordered": "Ordered",
+        "arrives": "Ordered, {{date}}",
+        "collected": "Collected",
+        "ready": "Ready",
+        "prepared": "Order prepared",
+        "waiting": "Not ready yet"
+      },
+      "next": {
+        "openDownPayment": "Open down payment",
+        "openSupplierOrder": "Open supplier order",
+        "recordPayment": "Record payment",
+        "reason": {
+          "noItems": "Add lines first",
+          "partsMissing": "Parts are missing",
+          "supplyUnknown": "Parts status not loaded",
+          "amountUnknown": "Open amount not loaded",
+          "notSent": "The supplier order has not been sent yet",
+          "onTheWay": "Parts are ordered, no delivery date",
+          "arrives": "Parts arrive {{date}}",
+          "late": "Delivery overdue since {{date}}",
+          "downPaymentOpen": "Pay or cancel the down payment first",
+          "draftElsewhere": "Accounting has the invoice draft",
+          "paymentOpen": "Payment is open",
+          "settled": "Nothing left to pay",
+          "ordered": "Parts are ordered"
+        }
+      },
+      "lockedDraftTitle": "Invoice draft exists",
+      "lockedDraftHint": "The lines are locked here while the invoice draft exists.",
+      "checkout": {
+        "action": "Take payment",
+        "reason": {
+          "parts": "Parts missing",
+          "CUSTOMER_BLOCKED": "Recipient blocked for invoicing",
+          "DOWN_PAYMENT_UNPAID": "Down payment still open",
+          "DOWN_PAYMENT_EXCEEDS_TOTAL": "Down payment above order total",
+          "NO_REGISTER": "No cash register available"
+        }
+      }
     },
     "create": {
       "payerBlock": {
@@ -501,7 +542,7 @@
         "total": "Net total",
         "discount": "Discount"
       },
-      "done": "Done",
+      "done": "Create order",
       "descriptionPlaceholder": "Description",
       "total": "Total",
       "internalNotes": "Internal Notes",
@@ -519,7 +560,6 @@
       "searchPartsBySku": "Search parts by SKU or Name...",
       "noItemsAddItem": "No items added. Click \"Add Item\" to start.",
       "fieldAria": "{{field}}: {{label}}",
-      "removeLineAria": "Remove {{label}}",
       "rowNumber": "#",
       "tableAria": "Line items",
       "errors": {
@@ -545,12 +585,21 @@
       "discountTotal": "Total discount",
       "taxRateAria": "VAT rate line {{index}}",
       "removeLineAction": "Remove line item",
-      "lineOption": "Line {{index}}: {{label}}"
+      "lineOption": "Line {{index}}: {{label}}",
+      "doneQuote": "Create quote",
+      "addLineHint": "Part number, text or scan …"
     },
     "totals": {
       "net": "Net",
       "tax": "VAT {{rate}} %",
-      "gross": "Gross"
+      "gross": "Gross",
+      "grossPending": "Gross follows after saving (VAT still open)",
+      "grossPendingLine": "Gross follows once the new line is saved",
+      "label": "Totals and next step",
+      "downPayment": "Down payment",
+      "downPaymentOpen": "Down payment open",
+      "due": "Amount to pay",
+      "credit": "Credit"
     },
     "block": {
       "noNewOrder": "Full block: no new order",
@@ -712,12 +761,12 @@
     "cancel": "Cancel",
     "created": "Order {{number}} created",
     "state": {
+      "PREPARED": "Order prepared",
       "ORDERED": "Ordered",
       "READY": "Ready for pickup",
       "COLLECTED": "Collected"
     },
     "readyQuantity": "Here: {{quantity}}",
-    "missingQuantity": "Missing: {{quantity}}",
     "storagePlace": "Storage place: {{place}}",
     "allThere": "All parts here",
     "sendEmail": "E-mail the customer",
@@ -748,7 +797,11 @@
       "RETURN_TO_VENDOR": "Return"
     },
     "lineCancelled": "Line cancelled",
-    "requestCancellation": "Request cancellation"
+    "requestCancellation": "Request cancellation",
+    "notReadyQuantity": "Not ready yet: {{quantity}}",
+    "showCosts": "Show cost prices",
+    "confirmAndOrder": "Confirm and order",
+    "notPrepared": "Order confirmed. The supplier order could not be prepared."
   },
   "taxCase": {
     "title": "Tax case",

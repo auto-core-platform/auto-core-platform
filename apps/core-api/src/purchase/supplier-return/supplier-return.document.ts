@@ -2,6 +2,7 @@ import type { SupplierReturnReason } from '@prisma/client';
 import type { DisplayLanguage } from '../../common/i18n/display-language.js';
 import type { TypstDocument } from '../../pdf-typst/typst-document.js';
 import { buildMessageDocument } from '../purchase-mail.shared.js';
+import { returnAddressLines } from '../../vendor/vendor-delivery.js';
 import type { ReturnRow } from './supplier-return.loader.js';
 import { shipQuantity } from './supplier-return.rules.js';
 
@@ -11,6 +12,7 @@ const TEXTS = {
     greeting: (name: string) => `Guten Tag ${name},`,
     intro: 'wir senden Ihnen folgende Ware zurück und bitten um Gutschrift:',
     approval: 'Freigabenummer',
+    returnAddress: 'Retourenadresse',
     quantity: 'Menge',
     reason: 'Grund',
     closing: 'Freundliche Grüße',
@@ -27,6 +29,7 @@ const TEXTS = {
     greeting: (name: string) => `Dear ${name},`,
     intro: 'we are returning the following goods and ask for a credit note:',
     approval: 'Approval number',
+    returnAddress: 'Return address',
     quantity: 'Quantity',
     reason: 'Reason',
     closing: 'Kind regards',
@@ -65,6 +68,9 @@ export function returnText(
   const approval = row.approval_number
     ? [`${t.approval}: ${row.approval_number}`]
     : [];
+  const addresses = returnAddressLines(row.vendor.extra_addresses).map(
+    (address) => `${t.returnAddress}: ${address}`,
+  );
   return {
     subject,
     text: [
@@ -72,6 +78,7 @@ export function returnText(
       '',
       t.intro,
       ...approval,
+      ...addresses,
       '',
       ...lines,
       '',

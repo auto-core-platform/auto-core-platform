@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
 import {
+  CircleCheckBig,
   Eye,
   FilePlus2,
   FileText,
@@ -15,6 +16,7 @@ import {
   ShieldQuestion,
   ShoppingCart,
   Trash2,
+  Undo2,
   CircleStop, XCircle,
 } from 'lucide-react'
 
@@ -42,6 +44,8 @@ export type WorkOrderNoticeTarget = { id: string; label: string }
 export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoice'> & {
   /** Order purpose; stock preparation cannot be cancelled. Unknown in the palette. */
   purpose?: string | null
+  /** AUT-3915: the order came from an accepted appointment that can be put back. */
+  intakeUndoOffered?: boolean
   tasks?: (Pick<WorkshopTask, 'id' | 'title'> & Partial<Pick<WorkshopTask, 'status'>>)[] | null
   /** Status of the linked invoice once the page loaded it. Unknown (undefined) in the palette. */
   invoiceStatus?: string | null
@@ -59,6 +63,7 @@ export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoi
 export type WorkOrderDetailPageHandlers = {
   toggleCheckout?: () => void
   requestCancel?: () => void
+  requestIntakeUndo?: () => void
   requestAbort?: () => void
   createDraftInvoice?: () => void
   requestSupplementaryBilling?: () => void
@@ -68,6 +73,7 @@ export type WorkOrderDetailPageHandlers = {
   previewDraftInvoice?: () => void
   reopenTask?: (taskId: string) => void
   addTask?: () => void
+  finishOrder?: () => void
   openFitmentSearch?: (taskId: string) => void
   openPackagePicker?: (taskId: string) => void
   openDeductionDialog?: (taskId: string) => void
@@ -134,6 +140,11 @@ function isOrderOpen(record: WorkOrderDetailRecord): boolean {
   return !isWorkshopOrderLockedStatus(record.status)
 }
 
+/** Work can be finished while a task is open; the palette cannot see task states, so the page checks again. */
+export function canFinishWorkOrder({ status, tasks }: WorkOrderDetailRecord): boolean {
+  return (status === 'INTAKE' || status === 'IN_PROGRESS') && (tasks ?? []).some((task) => task.status !== 'DONE')
+}
+
 function hasTasks(record: WorkOrderDetailRecord): boolean {
   return (record.tasks?.length ?? 0) > 0
 }
@@ -184,6 +195,19 @@ function cancelAction(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition
     isAllowed: (access) => canUpdateWorkshopOrder(access) && canManageWorkshopTasks(access),
     isEnabled: canCancelWorkOrder,
     run: pageOrLink(ENTITY_ACTION_IDS.workOrderCancel, (page) => page.requestCancel),
+  }
+}
+
+/** AUT-3915: one click back to the appointment, as long as nothing was started; the server re-checks. */
+function intakeUndoAction(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderIntakeUndo,
+    kind: 'run',
+    label: t('intakeUndo.action'),
+    icon: Undo2,
+    isAllowed: (access) => canUpdateWorkshopOrder(access) && canManageWorkshopTasks(access),
+    isEnabled: (record) => record.intakeUndoOffered === true && record.status === 'INTAKE',
+    run: pageOrLink(ENTITY_ACTION_IDS.workOrderIntakeUndo, (page) => page.requestIntakeUndo),
   }
 }
 
@@ -299,6 +323,15 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
 
 function taskActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition[] {
   return [
+    {
+      id: ENTITY_ACTION_IDS.workOrderFinish,
+      kind: 'dialog',
+      label: t('orderPage.main.finish'),
+      icon: CircleCheckBig,
+      isAllowed: canManageWorkshopTasks,
+      isEnabled: canFinishWorkOrder,
+      run: pageOrLink(ENTITY_ACTION_IDS.workOrderFinish, (page) => page.finishOrder),
+    },
     {
       id: ENTITY_ACTION_IDS.workOrderAddTask,
       kind: 'dialog',
@@ -436,6 +469,7 @@ export function createWorkOrderDetailActions(
     ...checkoutActions(t),
     ...taskActions(t),
     cancelAction(t),
+    intakeUndoAction(t),
     abortAction(t),
     createWorkOrderAddNoticeTaskAction(t),
     createWorkOrderCreateWarrantyClaimAction(t),

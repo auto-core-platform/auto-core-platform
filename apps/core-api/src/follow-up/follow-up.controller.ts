@@ -10,11 +10,14 @@ import {
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
+import { FollowUpCallReasonService } from './follow-up-call-reason.service.js';
 import {
+  CallReasonResponseDto,
   FollowUpEntryResponseDto,
   FollowUpHistoryQueryDto,
   FollowUpHistoryResponseDto,
-  RecordFollowUpDto,
+  RecordCallReasonDto,
+  RecordGewaehrleistungFollowUpDto,
   RecordVehicleNoticeFollowUpDto,
 } from './follow-up.dto.js';
 import { FollowUpService } from './follow-up.service.js';
@@ -23,7 +26,10 @@ import { FollowUpService } from './follow-up.service.js';
 @Controller('follow-ups')
 @UseGuards(PermissionGuard)
 export class FollowUpController {
-  constructor(private readonly followUps: FollowUpService) {}
+  constructor(
+    private readonly followUps: FollowUpService,
+    private readonly callReasons: FollowUpCallReasonService,
+  ) {}
 
   @Get()
   @ApiOkResponse({ type: FollowUpHistoryResponseDto })
@@ -33,8 +39,14 @@ export class FollowUpController {
 
   @Post()
   @ApiCreatedResponse({ type: FollowUpEntryResponseDto })
-  record(@Body() body: RecordFollowUpDto) {
+  record(@Body() body: RecordGewaehrleistungFollowUpDto) {
     return this.followUps.record(body);
+  }
+
+  @Post('call-reasons')
+  @ApiCreatedResponse({ type: CallReasonResponseDto })
+  recordCallReason(@Body() body: RecordCallReasonDto) {
+    return this.callReasons.record(body);
   }
 
   @Get('vehicle-notices/:noticeId')

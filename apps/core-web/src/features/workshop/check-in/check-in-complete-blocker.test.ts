@@ -32,6 +32,25 @@ describe('checkInCompleteBlocker', () => {
   })
 })
 
+describe('without the customer (AUT-3913)', () => {
+  const nobody = { ...ready, acknowledged: false, signedByName: '', hasSignature: false }
+
+  it('asks for the reason instead of acknowledgement, name and signature', () => {
+    const absence = { absent: true, reason: null }
+    expect(checkInCompleteBlocker({ ...nobody, absence })).toEqual({ messageKey: 'checkIn.absent.reasonRequired' })
+    expect(checkInMissingFields({ ...nobody, requiredChecksOpen: 0, absence })).toEqual(['absenceReason'])
+  })
+
+  it('needs nothing else once a reason is chosen, but keeps the vehicle values', () => {
+    const absence = { absent: true, reason: 'KEY_DROP' }
+    expect(checkInCompleteBlocker({ ...nobody, absence })).toBeNull()
+    expect(checkInMissingFields({ ...nobody, requiredChecksOpen: 1, draft: draft(null, 25), absence })).toEqual([
+      'checklist',
+      'vehicle',
+    ])
+  })
+})
+
 describe('checkInMissingFields', () => {
   const full = { draft: draft(87000, 25), requiredChecksOpen: 0, acknowledged: true, signedByName: 'Max', hasSignature: true }
 

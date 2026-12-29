@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 
 import {
+  createAddCheckInAddendumAction,
   createCheckInPhotoRemoveAction,
   createCompleteCheckInAction,
   createConfirmCheckInOdometerAction,
@@ -9,11 +10,13 @@ import {
   createRemoveRejectedCheckInPhotosAction,
   createRetryCheckInCreateAction,
   createRetryCheckInUploadsAction,
+  createRetryCheckInPhotoSelectionAction,
 } from '../page-control-actions'
 
 const t = ((key: string) => key) as TFunction<'workshop'>
 
 export const registeredWorkshopCheckInActions = () => [
+  createAddCheckInAddendumAction(t),
   createCheckInPhotoRemoveAction(t),
   createCompleteCheckInAction(t),
   createConfirmCheckInOdometerAction(t),
@@ -22,4 +25,5 @@ export const registeredWorkshopCheckInActions = () => [
   createRemoveRejectedCheckInPhotosAction(t),
   createRetryCheckInCreateAction(t),
   createRetryCheckInUploadsAction(t),
+  createRetryCheckInPhotoSelectionAction(t),
 ]

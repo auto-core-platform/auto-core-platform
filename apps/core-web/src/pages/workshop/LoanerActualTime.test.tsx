@@ -160,7 +160,7 @@ describe('LoanerReturnDialog return time (AUT-4628)', () => {
 })
 
 describe('LoanerHandOverDialog hand-over time (AUT-4628)', () => {
-  const booking = { id: 'b1', loanerVehicleId: 'lv1', plannedFrom: ago(48 * HOUR) }
+  const booking = { id: 'b1', loanerVehicleId: 'lv1', plannedFrom: ago(48 * HOUR), plannedTo: ago(-24 * HOUR) }
 
   it('sends the earlier time with its reason', async () => {
     mockApi()
@@ -170,6 +170,7 @@ describe('LoanerHandOverDialog hand-over time (AUT-4628)', () => {
     type('handover-odometer', '12000')
     fireEvent.click(screen.getAllByRole('radio')[0])
     fireEvent.click(screen.getByRole('checkbox', { name: 'Führerschein geprüft' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ohne Ablaufdatum' }))
     await chooseReason('Vergessen')
     click('Übergabe speichern')
     await waitFor(() => expect(callTo('/b1/hand-over')).toBeDefined())

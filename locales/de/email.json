@@ -12,12 +12,13 @@
       "validity": "Der Kostenvoranschlag ist gültig bis {{validUntil}} Uhr. Bitte prüfen Sie ihn in Ruhe. {{contactSentence}}",
       "revisedSubject": "Aktualisierter Kostenvoranschlag {{estimateNumber}} (Version {{version}})",
       "revisedIntro": "Ihr Kostenvoranschlag {{estimateNumber}} für Ihr Fahrzeug {{vehicleLabel}} wurde aktualisiert (Version {{version}}, ersetzt Version {{replacesVersion}} vom {{replacesSentAt}}). Neuer Betrag: {{totalGross}} brutto.",
-      "revisedLink": "Die aktualisierte Version können Sie unter folgendem Link einsehen: {{approvalUrl}}"
+      "revisedLink": "Die aktualisierte Version können Sie unter folgendem Link einsehen: {{approvalUrl}}",
+      "call": "Werkstatt anrufen: {{phone}}"
     },
     "estimateApprovalConfirmed": {
-      "subject": "Bestätigung Ihrer Freigabe: Kostenvoranschlag {{estimateNumber}}",
-      "thanks": "vielen Dank für Ihre Freigabe des Kostenvoranschlags {{estimateNumber}} am {{approvedAt}}.",
-      "confirm": "Wir bestätigen Ihre Freigabe hiermit. {{contactSentence}}"
+      "subject": "Bestätigung Ihrer Beauftragung: Kostenvoranschlag {{estimateNumber}}",
+      "thanks": "vielen Dank für Ihre Beauftragung zum Kostenvoranschlag {{estimateNumber}} (Version {{version}}) über {{totalGross}} brutto am {{approvedAt}} Uhr.",
+      "confirm": "Wir bestätigen Ihre Beauftragung hiermit. {{contactSentence}}"
     },
     "orderReady": {
       "subject": "{{orderNumber}}",
@@ -48,6 +49,11 @@
     "appointmentRescheduled": {
       "subject": "Terminverschiebung zu Auftrag {{orderNumber}}",
       "body": "Ihr Werkstatttermin für das Fahrzeug {{vehicleLabel}} wurde verschoben. Der bisherige Termin war am {{previousStart}} Uhr, der neue Termin ist am {{newStart}} Uhr.",
+      "footer": "Wir bitten um Entschuldigung für die Änderung. {{contactSentence}}"
+    },
+    "pickupDelayed": {
+      "subject": "Neue Abholzeit zu Auftrag {{orderNumber}}",
+      "body": "die Abholzeit für Ihr Fahrzeug {{vehicleLabel}} hat sich geändert. Die neue Abholzeit ist am {{pickupAt}} Uhr.",
       "footer": "Wir bitten um Entschuldigung für die Änderung. {{contactSentence}}"
     },
     "appointmentConfirmation": {
@@ -126,6 +132,11 @@
       "code": "{{code}}",
       "validity": "Der Code ist {{minutes}} Minuten gültig.",
       "ignore": "Wenn Sie keine Terminanfrage gestellt haben, ignorieren Sie diese E-Mail."
+    },
+    "received": {
+      "subject": "Anfrage erhalten – noch nicht bestätigt: {{when}}",
+      "intro": "Ihre Terminanfrage bei {{workshop}} ist angekommen. Sie ist noch nicht bestätigt.",
+      "hearBy": "Sie hören bis {{when}} von uns."
     }
   }
 }

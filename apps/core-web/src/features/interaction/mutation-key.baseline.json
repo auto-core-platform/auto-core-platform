@@ -29,7 +29,6 @@
     "useSendWorkshopEstimateVersion",
     "useSubmitMechanicFinding",
     "useUploadVoiceNote",
-    "useUploadWorkshopCheckInMedia",
-    "WorkshopReadyEmailNotice"
+    "useUploadWorkshopCheckInMedia"
   ]
 }

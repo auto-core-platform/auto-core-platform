@@ -15,9 +15,11 @@ import * as estimateApi from '@/api/workshop-estimates'
 import type { WorkshopEstimateOverrunWarning } from '@/api/workshop-estimates'
 import * as customersApi from '@/api/customers'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
+import { chooseFromMoreMenu, openMoreMenu } from '@/test/more-menu'
 import { LineNumberInput } from './LineNumberInput'
 import { workshopKeys } from '@/api/workshop'
 import { ApprovalLimitContext, type ApprovalLimitCheck } from '@/features/workshop/approval-limit'
+import { formatDateTime } from '@/lib/format'
 import { estimateCardCustomerOf, type PayerOrder } from '@/features/workshop/payer-references'
 import { WorkshopEstimateCard, describeEstimateOverrun } from './WorkshopEstimateCard'
 
@@ -31,6 +33,7 @@ vi.mock('@/api/workshop-estimates', async () => {
     useReviseWorkshopEstimate: vi.fn(),
     useSendWorkshopEstimateVersion: vi.fn(),
     fetchWorkshopEstimatePdfError: vi.fn(),
+    fetchWorkshopOrderEstimate: vi.fn(),
   }
 })
 const authRole = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
@@ -44,8 +47,17 @@ vi.mock('@/api/auth-session', () => ({
 vi.mock('@/api/customers', () => ({ useCustomer: vi.fn(), useUpdateCustomer: vi.fn() }))
 vi.mock('@/hooks/usePdfDownload', () => ({ usePdfDownload: vi.fn() }))
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn().mockReturnValue('toast-id'), dismiss: vi.fn() },
+  toast: { success: vi.fn(), info: vi.fn(), error: vi.fn(), loading: vi.fn().mockReturnValue('toast-id'), dismiss: vi.fn() },
 }))
+
+const versionMenu = (version: number) => `Mehr zu Version ${version}`
+/** The names of the steps in the "⋯" of a version; closes it again. */
+function versionSteps(version: number): string[] {
+  openMoreMenu(versionMenu(version))
+  const names = screen.getAllByRole('menuitem').map((item) => item.textContent ?? '')
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  return names
+}
 
 const asMock = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 
@@ -80,6 +92,7 @@ function summary(overrides: Partial<WorkshopEstimateVersionSummary>): WorkshopEs
   return {
     id: 'v1',
     approval: null,
+    revoked_approvals: [],
     version: 1,
     status: 'DRAFT',
     sent_at: null,
@@ -95,6 +108,7 @@ function summary(overrides: Partial<WorkshopEstimateVersionSummary>): WorkshopEs
     legal_hold: false,
     pdf_generated_at: null,
     pdf_generation_error: null,
+    customer_questions: [],
     ...overrides,
   }
 }
@@ -128,6 +142,8 @@ function estimate(versions: WorkshopEstimateVersionSummary[], extra: Partial<Wor
     current_total_gross: null,
     deviation_pct: null,
     deviates: false,
+    intake_question_required: false,
+    remote_link_blocked: false,
     overrun_threshold_pct: '15.00',
     ...extra,
   }
@@ -140,11 +156,14 @@ function estimate(versions: WorkshopEstimateVersionSummary[], extra: Partial<Wor
 const store: {
   versions: WorkshopEstimateVersionSummary[] | null
   sendEnabled: boolean
+  intakeQuestionRequired?: boolean
   customerSendBlockers: WorkshopEstimate['customer_send_blockers']
+  overrun: WorkshopEstimate['overrun_warning']
 } = {
   versions: null,
   sendEnabled: false,
   customerSendBlockers: [],
+  overrun: null,
 }
 
 const createMutateAsync = vi.fn(async (_input: string | { orderId: string }) => {
@@ -214,7 +233,9 @@ function syncStore(): void {
       ? null
       : estimate(store.versions, {
           send_enabled: store.sendEnabled,
+          intake_question_required: store.intakeQuestionRequired === true,
           customer_send_blockers: store.customerSendBlockers,
+          overrun_warning: store.overrun,
         })
   asMock(estimateApi.useWorkshopOrderEstimate).mockReturnValue({
     data,
@@ -241,7 +262,9 @@ beforeEach(() => {
   approvalLimit = null
   store.versions = null
   store.sendEnabled = false
+  store.intakeQuestionRequired = false
   store.customerSendBlockers = []
+  store.overrun = null
   createMutateAsync.mockClear()
   reviseMutateAsync.mockClear()
   sendMutateAsync.mockClear()
@@ -262,6 +285,7 @@ beforeEach(() => {
     isPending: false,
   })
   asMock(usePdfDownload).mockReturnValue({ download: downloadMock, isLoading: false, isDownloading: false })
+  asMock(estimateApi.fetchWorkshopOrderEstimate).mockImplementation(async () => estimate(store.versions ?? []))
 })
 
 afterEach(() => {
@@ -270,7 +294,40 @@ afterEach(() => {
 })
 
 describe('WorkshopEstimateCard', () => {
-  it('shows the exceeded intake approval limit of the order, also before an estimate exists (AUT-3894)', () => {
+  it.each([
+    ['APPROVED', 'Telefonisch beauftragt am'],
+    ['DECLINED', 'Telefonisch abgelehnt am'],
+  ] as const)('names time and recorder of a %s decision on the version row (AUT-3895)', (decision, headline) => {
+    store.versions = [
+      sentVersion('v1', 1, {
+        status: decision,
+        approval: {
+          id: 'a1',
+          channel: 'PHONE',
+          decision,
+          decided_at: SENT_AT,
+          amount_quoted_gross: '192.00',
+          customer_reaction: null,
+          note: 'Anruf 10:12',
+          recorded_by_user_id: 'user-1',
+          recorded_by_name: 'Anna Berger',
+          recorded_at: SENT_AT,
+          customer_name: null,
+          without_send: false,
+          decline_reason: null,
+          decline_comment: null,
+        },
+      }),
+    ]
+    renderCard()
+
+    const line = screen.getByTestId('estimate-approval-1').textContent
+    expect(line).toContain(`${headline} ${formatDateTime(SENT_AT)} · aufgenommen von Anna Berger`)
+    expect(line).toContain('Anruf 10:12')
+  })
+
+  it('shows the exceeded intake approval limit of the order (AUT-3894)', () => {
+    store.versions = [DRAFT_V1]
     approvalLimit = { limit_cents: 5000, current_gross: '113.05', exceeded: true, covers_approval: false, source: 'INTAKE', missing_gross: '0.00' }
     renderCard()
 
@@ -281,7 +338,6 @@ describe('WorkshopEstimateCard', () => {
     renderCard('INTAKE')
 
     expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeTruthy()
-    expect(screen.getByText('Noch kein Kostenvoranschlag für diesen Auftrag.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'PDF herunterladen' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'An Kunden senden' })).toBeNull()
   })
@@ -328,7 +384,19 @@ describe('WorkshopEstimateCard', () => {
 
     expect(screen.queryByRole('button', { name: 'Neue Version erstellen' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'An Kunden senden' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'PDF herunterladen' })).toBeTruthy()
+    expect(versionSteps(1)).toContain('PDF herunterladen')
+    expect(versionSteps(1)).not.toContain('Neue Version erstellen')
+  })
+
+  it('offers copy and discard on a draft, and only copy on a sent version (AUT-3893)', () => {
+    store.versions = [DRAFT_V1]
+    const view = renderCard()
+    expect(versionSteps(1)).toEqual(['Für anderes Fahrzeug kopieren', 'Entwurf verwerfen'])
+
+    store.versions = [sentVersion('v1', 1)]
+    rerenderCard(view)
+    expect(versionSteps(1)).toContain('Für anderes Fahrzeug kopieren')
+    expect(versionSteps(1)).not.toContain('Entwurf verwerfen')
   })
 
   // AUT-2023: after invoicing, the open draft is not sendable and the card says so instead of a misleading tooltip.
@@ -359,19 +427,14 @@ describe('WorkshopEstimateCard', () => {
     store.versions = null
     renderCard('SCHEDULED')
 
-    expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeTruthy()
-    expect(screen.getByTestId('estimate-empty-state').textContent).toBe('Noch kein Kostenvoranschlag für diesen Auftrag.')
+    expect(screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeEnabled()
   })
 
-  it.each([
-    ['COMPLETED', 'Auftrag abgeschlossen – kein neuer KVA möglich'],
-    ['INVOICED', 'Auftrag abgerechnet – kein neuer KVA möglich'],
-  ])('names the reason on an empty %s order', (status, text) => {
+  it.each(['COMPLETED', 'INVOICED'])('shows no card on a %s order that never had an estimate', (status) => {
     store.versions = null
-    renderCard(status)
+    const { container } = renderCard(status)
 
-    expect(screen.getByTestId('estimate-empty-state').textContent).toBe(text)
-    expect(screen.queryByRole('button', { name: 'Kostenvoranschlag erstellen' })).toBeNull()
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('shows no closed-order note while the order is still open', () => {
@@ -457,8 +520,8 @@ describe('WorkshopEstimateCard', () => {
     store.versions = [DRAFT_V1]
     renderCard()
 
-    const row = screen.getByTestId('estimate-version-1')
-    expect(within(row).queryByRole('button', { name: 'PDF herunterladen' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'PDF herunterladen' })).toBeNull()
+    expect(versionSteps(1)).not.toContain('PDF herunterladen')
     expect(downloadMock).not.toHaveBeenCalled()
   })
 
@@ -562,6 +625,103 @@ describe('WorkshopEstimateCard', () => {
     expect(within(banner).queryByRole('button', { name: 'Kunde informiert' })).toBeNull()
   })
 
+  it('opens "Entscheidung ändern" on a decided version and shows the withdrawn decision (AUT-3892)', async () => {
+    store.versions = [
+      sentVersion('v1', 1, {
+        status: 'DECLINED',
+        approval: {
+          id: 'ap-2',
+          channel: 'PHONE',
+          decision: 'DECLINED',
+          decided_at: SENT_AT,
+          amount_quoted_gross: '216.00',
+          customer_reaction: null,
+          note: 'Abgesagt',
+          recorded_by_user_id: 'u1',
+          recorded_by_name: 'Sam Berater',
+          recorded_at: SENT_AT,
+          customer_name: null,
+          without_send: false,
+          decline_reason: null,
+          decline_comment: null,
+        },
+        revoked_approvals: [
+          {
+            id: 'ap-1',
+            channel: 'PHONE',
+            decision: 'APPROVED',
+            decided_at: SENT_AT,
+            revoked_at: SENT_AT,
+            revoked_by_name: 'Sam Berater',
+            revoke_reason: 'Falsch erfasst',
+            revoked_by_customer: false,
+          },
+        ],
+      }),
+    ]
+    renderCard()
+
+    expect(screen.getByTestId('estimate-revoked-decisions').textContent).toContain('Sam Berater: Falsch erfasst')
+    expect(screen.getByTestId('estimate-revoked-decisions').textContent).toContain(
+      `Telefonisch beauftragt am ${formatDateTime(SENT_AT)}`,
+    )
+    await chooseFromMoreMenu(versionMenu(1), 'Entscheidung ändern')
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: 'Entscheidung ändern · Version 1' })).toBeTruthy()
+  })
+
+  it('names no end of validity for a version that waits again after a withdrawal (AUT-3892)', () => {
+    store.versions = [sentVersion('v1', 1, { valid_until: null })]
+    renderCard()
+
+    const row = screen.getByTestId('estimate-version-1').textContent
+    expect(row).toContain('Gesendet')
+    expect(row).not.toContain('gültig bis')
+  })
+
+  it('never calls a version approved on the phone without sending it "sent" (AUT-4737)', () => {
+    store.versions = [
+      sentVersion('v1', 1, {
+        status: 'APPROVED',
+        sent_at: null,
+        sent_channel: null,
+        valid_until: SENT_AT,
+        approval: {
+          id: 'ap-1',
+          channel: 'PHONE',
+          decision: 'APPROVED',
+          decided_at: SENT_AT,
+          amount_quoted_gross: '216.00',
+          customer_reaction: 'AGREED',
+          note: null,
+          recorded_by_user_id: 'u1',
+          recorded_by_name: 'Berta Berater',
+          recorded_at: SENT_AT,
+          customer_name: 'Erika Musterfrau',
+          without_send: true,
+          decline_reason: null,
+          decline_comment: null,
+        },
+      }),
+    ]
+    renderCard()
+
+    const row = screen.getByTestId('estimate-version-1').textContent
+    expect(row).toContain('Nicht versendet')
+    expect(row).not.toContain('Gesendet')
+  })
+
+  it('offers no change of a decision on a completed order (AUT-3892)', () => {
+    store.versions = [
+      sentVersion('v1', 1, {
+        status: 'APPROVED',
+        approval: { id: 'ap-1', channel: 'PHONE', decision: 'APPROVED', decided_at: SENT_AT } as WorkshopEstimateVersionSummary['approval'],
+      }),
+    ]
+    renderCard('COMPLETED')
+    expect(versionSteps(1)).not.toContain('Entscheidung ändern')
+  })
+
   it('offers no one-step revision while customer sending is off', () => {
     store.versions = [sentVersion('v1', 1)]
     asMock(estimateApi.useWorkshopOrderEstimate).mockReturnValue({
@@ -599,7 +759,7 @@ describe('WorkshopEstimateCard', () => {
     expect(screen.getByTestId('estimate-version-1').textContent).toContain('Gesendet')
 
     // 3. Revise: a new DRAFT version 2 appears; version 1 is still listed and downloadable.
-    fireEvent.click(screen.getByRole('button', { name: 'Neue Version erstellen' }))
+    await chooseFromMoreMenu(versionMenu(1), 'Neue Version erstellen')
     await waitFor(() => expect(reviseMutateAsync).toHaveBeenCalledWith(ORDER_ID))
     rerenderCard(view)
     expect(screen.getByTestId('estimate-version-2').textContent).toContain('Entwurf')
@@ -620,7 +780,7 @@ describe('WorkshopEstimateCard', () => {
     downloadMock.mockClear()
 
     // 5. Download the revised PDF, then the superseded one. Each uses its own URL and file name.
-    fireEvent.click(within(screen.getByTestId('estimate-version-2')).getByRole('button', { name: 'PDF herunterladen' }))
+    await chooseFromMoreMenu(versionMenu(2), 'PDF herunterladen')
     await waitFor(() => expect(downloadMock).toHaveBeenCalledTimes(1))
     expect(downloadMock).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -630,7 +790,7 @@ describe('WorkshopEstimateCard', () => {
       }),
     )
 
-    fireEvent.click(within(screen.getByTestId('estimate-version-1')).getByRole('button', { name: 'PDF herunterladen' }))
+    await chooseFromMoreMenu(versionMenu(1), 'PDF herunterladen')
     await waitFor(() => expect(downloadMock).toHaveBeenCalledTimes(2))
     expect(downloadMock).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -661,18 +821,51 @@ describe('WorkshopEstimateCard', () => {
     expect(within(row).getByRole('alert').textContent).toContain('Das PDF konnte nicht erstellt werden. Bitte erneut versuchen.')
     expect(within(row).queryByText(/PDF generation failed/)).toBeNull()
     expect(within(row).getByRole('button', { name: 'Erneut versuchen' })).toBeTruthy()
-    expect(within(row).getByRole('button', { name: 'PDF herunterladen' })).toBeTruthy()
+    expect(versionSteps(1)).toContain('PDF herunterladen')
   })
 })
 
 describe('WorkshopEstimateCard send dialog', () => {
-  function openSendDialog() {
+  function openSendDialog(intakeQuestionRequired = false) {
+    store.intakeQuestionRequired = intakeQuestionRequired
     store.versions = [DRAFT_V1]
     store.sendEnabled = true
     renderCard()
     fireEvent.click(screen.getByRole('button', { name: 'An Kunden senden' }))
     return screen.findByRole('dialog')
   }
+
+  describe('visit question of the send dialog (AUT-3885)', () => {
+    const PRINT = 'Drucken und aushändigen'
+    const question = 'War der Kunde für diesen Auftrag im Betrieb?'
+
+    it('WHEN no answer is needed THEN nothing is asked and nothing is sent along', async () => {
+      orderCustomer = CUSTOMER
+      const dialog = await openSendDialog()
+      expect(within(dialog).queryByRole('radiogroup')).toBeNull()
+      expect(within(dialog).getByRole('button', { name: PRINT })).toHaveProperty('disabled', false)
+    })
+
+    it.each([
+      ['Ja', 'IN_PERSON'],
+      ['Nein', 'REMOTE_ONLY'],
+    ])('WHEN the question is open THEN sending waits for the answer, and %s is sent as %s', async (label, channel) => {
+      orderCustomer = CUSTOMER
+      const dialog = await openSendDialog(true)
+      const print = within(dialog).getByRole('button', { name: PRINT })
+      expect(within(dialog).getByRole('radiogroup', { name: question })).toBeTruthy()
+      expect(print).toHaveProperty('disabled', true)
+      expect(within(dialog).getByText('Frage zum Besuch beantworten.')).toBeTruthy()
+
+      fireEvent.click(within(dialog).getByRole('radio', { name: label }))
+      expect(within(dialog).queryByText('Frage zum Besuch beantworten.')).toBeNull()
+      fireEvent.click(print)
+
+      await waitFor(() =>
+        expect(sendMutateAsync).toHaveBeenCalledWith(expect.objectContaining({ intakeChannel: channel })),
+      )
+    })
+  })
 
   it('shows the recipient, the validity and the snapshot note', async () => {
     orderCustomer = CUSTOMER
@@ -1098,5 +1291,136 @@ describe('WorkshopEstimateCard send gate (AUT-3874)', () => {
       expect(within(dialog).getByRole('button', { name: 'Per E-Mail senden' })).toHaveProperty('disabled', false),
     )
     expect(sendMutateAsync).not.toHaveBeenCalled()
+  })
+
+})
+
+describe('WorkshopEstimateCard change after send (AUT-3878)', () => {
+  const sentAs = (currentTotal: string | null) =>
+    sentVersion('v1', 1, {
+      total_gross: '323.88',
+      changed_since_send: currentTotal === null ? null : { current_total_gross: currentTotal },
+    })
+  const notice = () => screen.queryByTestId('estimate-sent-change')
+  const text = () => notice()?.textContent?.replace(/\s/g, ' ')
+  const newVersionButton = () => screen.queryByRole('button', { name: 'Neue Version senden' })
+
+  beforeEach(() => {
+    store.sendEnabled = true
+  })
+
+  it('names both totals once the order changed, and drops the hint when the change is taken back', () => {
+    store.versions = [sentAs(null)]
+    const view = renderCard()
+    expect(notice()).toBeNull()
+
+    store.versions = [sentAs('611.88')]
+    rerenderCard(view)
+    expect(text()).toContain('Auftrag seit dem Versand geändert: € 323,88 → € 611,88')
+    expect(newVersionButton()).toBeTruthy()
+
+    store.versions = [sentAs(null)]
+    rerenderCard(view)
+    expect(notice()).toBeNull()
+    expect(newVersionButton()).toBeNull()
+  })
+
+  it('says that lines changed when the total stayed the same', () => {
+    store.versions = [sentAs('323.88')]
+    renderCard()
+    expect(text()).toContain('Positionen seit dem Versand geändert, Summe € 323,88')
+  })
+
+  it('opens the send dialog for the next version', async () => {
+    orderCustomer = CUSTOMER
+    store.versions = [sentAs('611.88')]
+    renderCard()
+    fireEvent.click(newVersionButton()!)
+    expect((await screen.findByTestId('estimate-send-amount')).textContent).toContain('Version 2')
+    expect(reviseMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('shows the hint without a send button on a completed order', () => {
+    store.versions = [sentAs('611.88')]
+    renderCard('COMPLETED')
+    expect(notice()).toBeTruthy()
+    expect(newVersionButton()).toBeNull()
+  })
+
+  it('repeats the hint in the decision dialog and follows the order while it is open', async () => {
+    store.versions = [sentAs('611.88')]
+    const view = renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Bestätigung erfassen' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByTestId('estimate-sent-change').textContent).toContain('611,88')
+
+    store.versions = [sentAs(null)]
+    rerenderCard(view)
+    expect(within(screen.getByRole('dialog')).queryByTestId('estimate-sent-change')).toBeNull()
+  })
+  it('offers one send button when a sent version covers the overrun and lines then change (AUT-3878)', () => {
+    store.versions = [
+      { ...sentVersion('v1', 1), status: 'APPROVED' },
+      sentVersion('v2', 2, { total_gross: '270.00', changed_since_send: { current_total_gross: '270.00' } }),
+    ]
+    store.overrun = OVERRUN_OVER_THRESHOLD
+    renderCard()
+
+    expect(screen.getByTestId('estimate-overrun-pending')).toBeTruthy()
+    expect(notice()).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /Neue Version senden|Überarbeiteten Kostenvoranschlag senden/ })).toHaveLength(1)
+  })
+})
+
+describe('failed send (AUT-3899)', () => {
+  const lost = () => new TypeError('Failed to fetch')
+  const notDraft = () => Object.assign(new Error('x'), { status: 409, data: { code: 'ESTIMATE_NOT_DRAFT' } })
+  const reread = (version: WorkshopEstimateVersionSummary) =>
+    asMock(estimateApi.fetchWorkshopOrderEstimate).mockResolvedValue(estimate([version]))
+
+  async function handOver() {
+    store.versions = [DRAFT_V1]
+    store.sendEnabled = true
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'An Kunden senden' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Drucken und aushändigen' }))
+    return dialog
+  }
+
+  it.each([
+    ['the response is lost', lost],
+    ['the version is no draft any more', notDraft],
+  ])('closes the dialog and says the version is already sent when %s', async (_case, failure) => {
+    sendMutateAsync.mockRejectedValueOnce(failure())
+    reread(sentVersion('v1', 1))
+
+    await handOver()
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(toast.info).toHaveBeenCalledWith('Version 1 ist bereits gesendet')
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(sendMutateAsync).toHaveBeenCalledTimes(1)
+    expect(downloadMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the dialog and says it may be sent when the order cannot be read', async () => {
+    sendMutateAsync.mockRejectedValueOnce(lost())
+    asMock(estimateApi.fetchWorkshopOrderEstimate).mockRejectedValue(lost())
+
+    const dialog = await handOver()
+
+    expect(await within(dialog).findByText('Keine Verbindung. Vielleicht schon gesendet. Bitte neu laden.')).toBeTruthy()
+    expect(toast.info).not.toHaveBeenCalled()
+  })
+
+  it('keeps the dialog with the failure when the version is still a draft', async () => {
+    sendMutateAsync.mockRejectedValueOnce(lost())
+    reread(DRAFT_V1)
+
+    const dialog = await handOver()
+
+    expect(await within(dialog).findByText('Kostenvoranschlag konnte nicht gesendet werden.')).toBeTruthy()
+    expect(toast.info).not.toHaveBeenCalled()
   })
 })
