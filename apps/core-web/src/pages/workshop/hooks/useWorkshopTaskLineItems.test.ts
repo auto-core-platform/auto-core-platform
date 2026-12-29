@@ -930,4 +930,83 @@ describe('useWorkshopTaskLineItems', () => {
       expect(sent).toMatchObject({ qty: 2, costBearer: 'GOODWILL', customerSharePct: 50 })
     })
   })
+
+  describe('prices in overlapping saves (AUT-4062)', () => {
+    const line = { id: 'line-1', type: 'LABOR' as const, itemNo: 'LAB', description: 'Pads', qty: 2, unitPrice: 60 }
+    const payer = (costBearer: 'WARRANTY' | 'CUSTOMER') => ({ ...line, costBearer, bearerEdited: true })
+    const answered = (version: number, saved: object) =>
+      ({ id: 'order-1', tasks: [{ id: 'task-1', lineItemsVersion: version, lineItems: [saved] }] }) as unknown as WorkshopOrder
+
+    type Edit = (rows: ReturnType<typeof toTaskLineItems>) => TaskLineItemInput[]
+    const change =
+      (patch: Partial<TaskLineItemInput>): Edit =>
+      (rows) =>
+        rows.map((row) => ({ ...row, ...patch }))
+
+    /**
+     * Makes the edits one after the other while the first save is still running. Each save is answered with the
+     * repriced line of `answers`, or fails for null. Returns the line each save sent.
+     */
+    async function overlapping(edits: Edit[], answers: Array<object | null>) {
+      let release: () => void = () => undefined
+      const gate = new Promise<void>((resolve) => { release = resolve })
+      answers.forEach((saved, index) => {
+        mockMutateAsync.mockImplementationOnce(async () => {
+          await gate
+          if (!saved) throw new Error('offline')
+          return answered(index + 1, saved)
+        })
+      })
+      const tasks = [{ id: 'task-1', lineItemsVersion: 0, lineItems: [line] }] as unknown as WorkshopTask[]
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({ orderId: 'order-1', isLocked: false, getTasks: () => tasks }),
+      )
+
+      const saves: Promise<unknown>[] = []
+      for (const edit of edits) {
+        await act(async () => {
+          saves.push(
+            result.current.updateTaskLineItems('task-1', (lineItems) => edit(toTaskLineItems({ id: 'task-1', lineItems }))),
+          )
+        })
+      }
+      await act(async () => {
+        release()
+        await Promise.all(saves)
+      })
+      return mockMutateAsync.mock.calls.map((call) => call[0].items[0])
+    }
+
+    const repriced = { ...line, unitPrice: 70, lineDiscountPercent: 5 }
+
+    it('sends the price the running save gave the line, not the former one', async () => {
+      const sent = await overlapping(
+        [() => [payer('WARRANTY')], () => [payer('CUSTOMER')]],
+        [repriced, line],
+      )
+
+      expect(sent[1]).toMatchObject({ unitPrice: 70, lineDiscountPercent: 5, costBearer: 'CUSTOMER' })
+    })
+
+    it('takes the new price for a quantity change too', async () => {
+      const sent = await overlapping([() => [payer('WARRANTY')], change({ qty: 3 })], [repriced, repriced])
+
+      expect(sent[1]).toMatchObject({ qty: 3, unitPrice: 70 })
+    })
+
+    it('keeps a price typed during the save', async () => {
+      const sent = await overlapping([() => [payer('WARRANTY')], change({ unitPrice: 90 })], [repriced, repriced])
+
+      expect(sent[1]).toMatchObject({ unitPrice: 90 })
+    })
+
+    it('keeps a typed price whose own save failed', async () => {
+      const sent = await overlapping(
+        [() => [payer('WARRANTY')], change({ unitPrice: 90 }), change({ qty: 3 })],
+        [repriced, null, repriced],
+      )
+
+      expect(sent[2]).toMatchObject({ qty: 3, unitPrice: 90 })
+    })
+  })
 })

@@ -16,6 +16,7 @@ import { getErrorBody, getErrorMessage, getErrorStatus } from '@/lib/error-utils
 import { i18n } from '@/lib/i18n'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { detectLineEdit, markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
+import { markPriceEdits, withSavedPrices } from './line-price-edits'
 import { linesToSend, nextSavedLines, type SavedLines } from './rebaseStandardFeeLines'
 
 export interface TaskLineItemInput {
@@ -40,6 +41,7 @@ export interface TaskLineItemInput {
   costBearer?: WorkshopTaskLineItem['costBearer']
   customerSharePct?: number | null
   bearerEdited?: boolean
+  priceEdited?: boolean
   /** Kept on the optimistic row, so a package text line is not flagged while it saves. */
   packageVersionId?: string | null
   taxRate?: number
@@ -64,6 +66,7 @@ function deductionUiFields({ deductionReason, revenueAccountName }: TaskLineItem
 export type UiTaskLineItem = WorkshopTaskLineItem & {
   /** AUT-4062: kept until the save answers, so a following edit sends the payer again. */
   bearerEdited?: boolean
+  priceEdited?: boolean
 }
 
 export function buildUiLineItems(
@@ -87,6 +90,7 @@ export function buildUiLineItems(
     costBearer: item.costBearer,
     customerSharePct: item.customerSharePct,
     bearerEdited: item.bearerEdited,
+    priceEdited: item.priceEdited,
     taxRate: item.taxRate,
     taxReason: item.taxReason,
     standardFeeId: item.standardFeeId ?? undefined,
@@ -277,8 +281,8 @@ export function useWorkshopTaskLineItems({
   const lineItemSaveSeq = useRef<Record<string, number>>({})
   const lineItemsVersionByTaskRef = useRef<Record<string, number>>({})
   const saveChainByTaskRef = useRef<Record<string, Promise<boolean | null>>>({})
-  /** Per task, how many saves run and the lines to go back to when the last of them fails. */
-  const runningByTaskRef = useRef<Record<string, { saves: number; lines: WorkshopTask['lineItems'] }>>({})
+  /** Per task, how many saves run, the lines to go back to when the last of them fails, and the answers before them. */
+  const runningByTaskRef = useRef<Record<string, { saves: number; lines: WorkshopTask['lineItems']; countAtStart: number }>>({})
   const savedLinesByTaskRef = useRef<Record<string, SavedLines>>({})
 
   const setTaskLineItemOverride = (taskId: string, lineItems: WorkshopTask['lineItems'] | undefined) => {
@@ -294,7 +298,8 @@ export function useWorkshopTaskLineItems({
 
   const startSave = (taskId: string, linesBefore: WorkshopTask['lineItems']) => {
     const current = runningByTaskRef.current[taskId]
-    const running = current && current.saves > 0 ? current : { saves: 0, lines: linesBefore }
+    const countAtStart = savedLinesByTaskRef.current[taskId]?.count ?? 0
+    const running = current && current.saves > 0 ? current : { saves: 0, lines: linesBefore, countAtStart }
     running.saves += 1
     runningByTaskRef.current[taskId] = running
     return running
@@ -320,13 +325,14 @@ export function useWorkshopTaskLineItems({
     lineItemSaveSeq.current[taskId] = saveSeq
 
     const previousItems = overrides.current[taskId] ?? currentTask?.lineItems ?? []
-    const nextItemsForUi = buildUiLineItems(taskId, items)
+    const marked = markPriceEdits(previousItems, items)
+    const nextItemsForUi = buildUiLineItems(taskId, marked)
     // Read at edit time: it tells which lines the user was looking at.
     const linesPinned = overrides.current[taskId] !== undefined
     const edit = {
       savedCount: savedLinesByTaskRef.current[taskId]?.count ?? 0,
       seen: previousItems,
-      next: items,
+      next: marked,
     }
 
     setTaskLineItemOverride(taskId, nextItemsForUi)
@@ -348,7 +354,13 @@ export function useWorkshopTaskLineItems({
           taskId,
           expectedLineItemsVersion,
           // A save that answered after this edit may have changed the standard fee lines.
-          items: buildApiLineItemsPayload(linesToSend(savedLinesByTaskRef.current[taskId], edit)),
+          items: buildApiLineItemsPayload(
+            withSavedPrices(
+              savedLinesByTaskRef.current[taskId],
+              running.countAtStart,
+              linesToSend(savedLinesByTaskRef.current[taskId], edit),
+            ),
+          ),
           returnLocationId: options?.returnLocationId,
         })
 
