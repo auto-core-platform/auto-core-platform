@@ -145,8 +145,14 @@ const supersededOrder = createMockWorkshopOrder({
 
 test('WHEN an old part number is searched or on a line THEN the successor with its stock is offered and takes the line (375px)', async ({ page }, testInfo) => {
   const consoleErrors: string[] = []
+  const failedResponses: string[] = []
   page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) consoleErrors.push(message.text())
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+  page.on('response', (response) => {
+    if (response.status() >= 400 && /\/api\/(catalog\/search|workshop\/orders\/[^/]+(\/part-successors|\/tasks\/[^/]+\/line-items)?)(\?|$)/.test(response.url())) {
+      failedResponses.push(`${response.status()} ${response.url()}`)
+    }
   })
   let replaceBody: { items: Array<Record<string, unknown>> } | null = null
   const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
@@ -183,5 +189,7 @@ test('WHEN an old part number is searched or on a line THEN the successor with i
   await expect.poll(async () => Math.round((await replace.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   await replace.click()
   await expect.poll(() => replaceBody?.items.at(0)?.catalogItemId).toBe('cat-561b')
-  expect(consoleErrors).toEqual([])
+  expect(failedResponses).toEqual([])
+  // Unmocked side requests fail with a generic resource error; the flow's own calls are checked above.
+  expect(consoleErrors.filter((text) => !text.startsWith('Failed to load resource'))).toEqual([])
 })

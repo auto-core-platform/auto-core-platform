@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PartSuccessor } from '@/api/workshop-part-successors'
-import { canReplaceWithSuccessor, replaceLineWithSuccessor, successorPayload } from './replace-with-successor'
+import { buildApiLineItemsPayload } from '@/pages/workshop/hooks/useWorkshopTaskLineItems'
+import { canReplaceWithSuccessor, replaceLineWithSuccessor } from './replace-with-successor'
 
 const successor = {
   id: 'b',
@@ -28,18 +29,19 @@ describe('replaceLineWithSuccessor', () => {
   })
 })
 
-describe('successorPayload', () => {
-  it('keeps who pays the line and its customer share on the new line', () => {
+describe('the saved successor line', () => {
+  const payload = (old: Parameters<typeof replaceLineWithSuccessor>[0]) =>
+    buildApiLineItemsPayload(replaceLineWithSuccessor(old, 'line-1', successor))
+
+  it('keeps who pays the line and its customer share', () => {
     const goodwill = { ...line, costBearer: 'GOODWILL' as const, customerSharePct: 40 }
-    const saved = { ...line, id: 'line-2' }
-    const [next, untouched] = successorPayload([goodwill, saved], 'line-1', successor)
+    const [next, untouched] = payload([goodwill, { ...line, id: 'line-2' }])
     expect(next).toMatchObject({ catalogItemId: 'b', costBearer: 'GOODWILL', customerSharePct: 40 })
     expect(untouched).not.toHaveProperty('costBearer')
   })
 
   it('sends no payer for a line that follows its task', () => {
-    const [next] = successorPayload([line], 'line-1', successor)
-    expect(next).not.toHaveProperty('costBearer')
+    expect(payload([line])[0]).not.toHaveProperty('costBearer')
   })
 })
 
@@ -51,4 +53,11 @@ describe('canReplaceWithSuccessor', () => {
     expect(canReplaceWithSuccessor({ type: 'PART', onOrderQty: 1 })).toBe(false)
     expect(canReplaceWithSuccessor({ type: 'LABOR' })).toBe(false)
   })
+
+  it.each([{ priceSource: 'PACKAGE' }, { packageVersionId: 'v1' }, { packageGroupId: 'g1' }])(
+    'leaves a package line alone (%o)',
+    (marks) => {
+      expect(canReplaceWithSuccessor({ type: 'PART', partExecutionStatus: 'PENDING_PICK', ...marks })).toBe(false)
+    },
+  )
 })

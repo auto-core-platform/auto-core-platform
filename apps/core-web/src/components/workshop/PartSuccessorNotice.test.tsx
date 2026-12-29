@@ -129,6 +129,14 @@ describe('PartSuccessorNotice (AUT-4058)', () => {
     )
   })
 
+  it('WHEN the line belongs to a package THEN the successor is named without the button', async () => {
+    const lineItems = [{ ...order.tasks![0].lineItems![0], priceSource: 'PACKAGE', packageVersionId: 'v1', packageGroupId: 'g1' }]
+    const packaged = { ...order, tasks: [{ ...order.tasks![0], lineItems }] } as WorkshopOrder
+    renderWithOrder(<PickLineSuccessor order={packaged} lineId="line-1" ordered={0} />)
+    await screen.findByText(/Ersetzt durch 06J-115-561-B/)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it('WHEN a quantity of the line is on order THEN the pick drawer offers no replacement', async () => {
     renderWithOrder(<PickLineSuccessor order={order} lineId="line-1" ordered={1} />)
     await screen.findByText(/Ersetzt durch/)

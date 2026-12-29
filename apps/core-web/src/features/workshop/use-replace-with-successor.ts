@@ -6,8 +6,8 @@ import { useReplaceWorkshopTaskLineItems, workshopKeys } from '@/api/workshop'
 import { partSuccessorsKey, type PartSuccessor } from '@/api/workshop-part-successors'
 import type { WorkshopOrder } from '@/api/types'
 import { getErrorMessage } from '@/lib/error-utils'
-import type { TaskLineItemInput } from '@/pages/workshop/hooks/useWorkshopTaskLineItems'
-import { successorPayload } from './replace-with-successor'
+import { buildApiLineItemsPayload, type TaskLineItemInput } from '@/pages/workshop/hooks/useWorkshopTaskLineItems'
+import { replaceLineWithSuccessor } from './replace-with-successor'
 
 /** "Durch Nachfolger ersetzen": the old line goes, the successor takes its place; the server moves the reservation. */
 export function useReplaceWithSuccessor(orderId: string) {
@@ -20,12 +20,13 @@ export function useReplaceWithSuccessor(orderId: string) {
       const order = queryClient.getQueryData<WorkshopOrder>(workshopKeys.order(orderId))
       const task = order?.tasks?.find((candidate) => candidate.lineItems?.some((line) => line.id === lineId))
       if (!task) return
+      const lines = replaceLineWithSuccessor((task.lineItems ?? []) as TaskLineItemInput[], lineId, successor)
       try {
         await mutateAsync({
           orderId,
           taskId: task.id,
           expectedLineItemsVersion: task.lineItemsVersion ?? 0,
-          items: successorPayload((task.lineItems ?? []) as TaskLineItemInput[], lineId, successor),
+          items: buildApiLineItemsPayload(lines),
         })
         toast.success(t('partSuccessor.replaced', { sku: successor.supplierPartNumber }))
       } catch (error: unknown) {
