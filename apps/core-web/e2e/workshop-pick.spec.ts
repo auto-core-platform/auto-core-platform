@@ -2427,6 +2427,17 @@ test.describe('Parts pick without network (AUT-4083, mocked)', () => {
       contentType: 'image/png',
     });
 
+    await page.keyboard.press('Escape');
+    const question = page.getByRole('alertdialog', { name: PICK.drawer.leaveTitle });
+    await expect(question).toBeVisible();
+    await testInfo.attach('pick-waiting-leave-question-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    });
+    await question.getByRole('button', { name: PICK.drawer.keepWaiting, exact: true }).click();
+    await expect(question).toBeHidden();
+    expect(bookings).toBe(0);
+
     await context.setOffline(false);
     await expect(page.getByText('WO-2026-0099 in Kiste TOTE-001 nachgebucht.')).toBeVisible();
     await expect(drawer).toBeHidden();
