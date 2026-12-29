@@ -13,9 +13,9 @@ export function PickDrawerFreeParts({ order }: { order: WorkshopOrder | null | u
     <div
       role='status'
       data-testid='pick-free-parts'
-      className='rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm'
+      className='rounded-md border px-3 py-2 text-sm'
     >
-      <p className='font-medium text-warning'>{t('pick.drawer.noArticle')}</p>
+      <p className='font-medium'>{t('pick.drawer.noArticle')}</p>
       <ul>
         {lines.map((line) => (
           <li key={line.lineItemId} className='break-words'>
