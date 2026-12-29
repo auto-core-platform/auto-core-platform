@@ -16,6 +16,7 @@ import {
   createMockListResponse,
 } from "./utils/mock-factories";
 import { mockDeliveryTargets } from "./utils/mock-delivery-targets";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 test.beforeEach(async ({ page }) => mockDeliveryTargets(page));
 
@@ -145,11 +146,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
 
     await corePage.navigate(`/purchase-orders/${PO_ID}`);
 
-    const sendButton = page.getByRole("button", {
-      name: DE_FINANCE.actions.markAsSent,
-    });
-    await expect(sendButton).toBeVisible();
-    await sendButton.click();
+    await new RecordPagePOM(page).run("purchaseOrder.markAsSent");
     await expect(page.getByText(DE_STATUS.SENT, { exact: true })).toBeVisible();
   });
 
@@ -195,8 +192,9 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       await page.goto(`/purchase-orders/${PO_ID}`);
       await expect(page.getByRole("heading", { name: "PO-2026-0005", exact: true })).toBeVisible();
 
-      await expect(page.getByRole("button", { name: DE_FINANCE.actions.markAsSent })).toBeDisabled();
-      await expect(page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods })).toBeDisabled();
+      for (const id of ["purchaseOrder.markAsSent", "purchaseOrder.receive"]) {
+        await expect(await new RecordPagePOM(page).step(id)).toBeDisabled();
+      }
       await expect(page.getByTestId("po-no-items-hint")).toBeVisible();
       expect(problems, "no console, page or API errors while the empty order loads").toEqual([]);
       await expectNoPageScroll(page);
@@ -208,10 +206,10 @@ test.describe("Blueprint: Purchase Order Detail", () => {
 
     // AUT-659 scenario 5: the purchase order header (PageHeader migration) keeps the phone layout.
     await test.step("header actions fit 375px with 44px targets", async () => {
-      for (const name of [DE_FINANCE.actions.markAsSent, DE_FINANCE.actions.receiveGoods]) {
-        const box = (await page.getByRole("button", { name }).first().boundingBox())!;
-        expect(box.x + box.width, name).toBeLessThanOrEqual(375);
-        expect(box.height, name).toBeGreaterThanOrEqual(44);
+      for (const id of ["purchaseOrder.markAsSent", "purchaseOrder.receive"]) {
+        const box = (await (await new RecordPagePOM(page).step(id)).boundingBox())!;
+        expect(box.x + box.width, id).toBeLessThanOrEqual(375);
+        expect(box.height, id).toBeGreaterThanOrEqual(44);
       }
       await expectNoPageScroll(page);
     });
@@ -323,7 +321,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await corePage.navigate(`/purchase-orders/${PO_ID}`);
     await expect(page.getByRole("heading", { name: "PO-2026-0003", exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+    await new RecordPagePOM(page).run("purchaseOrder.receive");
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).fill("6");
@@ -336,7 +334,9 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await expect(row.locator("td").nth(3)).toHaveText("10");
     await expect(row.locator("td").nth(4)).toHaveText("0");
     // AUT-1564: the header count refreshes without reloading; the toast offers the bill.
-    await expect(page.getByRole("button", { name: /Eingangsrechnung anlegen \(1 Position\)/ })).toBeEnabled();
+    const createBill = await new RecordPagePOM(page).step("purchaseOrder.createBill");
+    await expect(createBill).toBeEnabled();
+    await expect(createBill).toHaveText(/Eingangsrechnung anlegen \(1 Position\)/);
     await expect(page.getByRole("button", { name: DE_FINANCE.purchaseOrders.detail.toast.createBill })).toBeVisible();
     expect(flowErrors.consoleErrors).toEqual([]);
     expect(flowErrors.failedResponses).toEqual([]);
@@ -425,7 +425,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.receipts.empty)).toBeVisible();
 
       const bookReceipt = async (fields: { deliveryNote: string; date: string; note: string; quantity: string }) => {
-        await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+        await new RecordPagePOM(page).run("purchaseOrder.receive");
         const dialog = page.getByRole("dialog");
         await dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).fill(fields.quantity);
         await dialog.getByLabel(DE_FINANCE.purchaseOrders.detail.receiveDialog.deliveryNoteNumber).fill(fields.deliveryNote);
@@ -487,7 +487,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
 
     await page.goto(`/purchase-orders/${PO_ID}`);
     await expect(page.getByRole("alert").filter({ hasText: DE_FINANCE.purchaseOrders.detail.receipts.loadError })).toBeVisible();
-    await expect(page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods })).toBeVisible();
+    await new RecordPagePOM(page).expectOffered("purchaseOrder.receive");
     await testInfo.attach("receipts-list-error-de-1280", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   });
 
@@ -569,7 +569,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       );
 
       await page.goto(`/purchase-orders/${PO_ID}`);
-      await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+      await new RecordPagePOM(page).run("purchaseOrder.receive");
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("textbox", { name: /^Empfangsmenge/ }).fill("10");
       const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
@@ -699,6 +699,19 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       body: await page.screenshot(),
       contentType: "image/png",
     });
+  });
+
+  test("AUT-4766: WHEN the order does not load THEN expectNotOffered fails instead of passing on an empty page", async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), (route) =>
+      route.fulfill({ status: 500, json: { message: "boom" } }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) => route.fulfill({ json: [] }));
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`/purchase-orders/${PO_ID}`);
+    await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.loadError)).toBeVisible({ timeout: 15_000 });
+
+    await expect(new RecordPagePOM(page).expectNotOffered("purchaseOrder.receive")).rejects.toThrow("the record page is loaded");
+    await testInfo.attach("po-detail-load-error-de-375", { body: await page.screenshot(), contentType: "image/png" });
   });
 
   // AUT-707: TECH cannot run purchasing actions, and the mechanic shell still opens Cmd+K on these URLs.

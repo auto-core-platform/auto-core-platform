@@ -2,6 +2,7 @@ import { test, expect } from "./fixtures/test";
 import { DE_FINANCE } from "./helpers/de-finance";
 import { expectNoPageScroll } from "./utils/phone-layout";
 import { mockPurchaseOrder, openPurchaseOrder } from "./utils/purchase-order-mocks";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 /** AUT-2574: a draft order of an inactive vendor cannot be sent; the reason is visible under the buttons (synthetic data). */
 const detail = DE_FINANCE.purchaseOrders.detail;
@@ -14,10 +15,8 @@ for (const width of [375, 1280]) {
 
     const reason = page.locator("#po-vendor-inactive-reason");
     await expect(reason).toHaveText(detail.vendorInactiveReason);
-    for (const name of [DE_FINANCE.actions.send, DE_FINANCE.actions.markAsSent]) {
-      const button = page.getByRole("button", { name });
-      await expect(button).toBeDisabled();
-      await expect(button).toHaveAttribute("aria-describedby", "po-vendor-inactive-reason");
+    for (const id of ["purchaseOrder.send", "purchaseOrder.markAsSent"]) {
+      await new RecordPagePOM(page).expectBlocked(id, detail.vendorInactiveReason);
     }
     if (width < 768) await expectNoPageScroll(page);
     await reason.scrollIntoViewIfNeeded();

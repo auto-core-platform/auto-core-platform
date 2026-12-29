@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockSalesOrder } from './utils/mock-factories'
 import { elementsPastTheScreen, pageOverflow } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 
@@ -102,7 +103,8 @@ test('WHEN the pick list is chosen in the print menu at 375 px THEN its PDF down
   )
 
   await page.goto(`/sales-orders/${ORDER_ID}`)
-  await page.getByRole('button', { name: deSales.orders.detail.print.menu, exact: true }).click()
+  const recordPage = new RecordPagePOM(page)
+  await recordPage.step('salesOrder.printPickList')
 
   const menu = page.getByRole('menu')
   await expect(menu.getByRole('menuitem')).toHaveText([
@@ -121,7 +123,7 @@ test('WHEN the pick list is chosen in the print menu at 375 px THEN its PDF down
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    menu.getByRole('menuitem', { name: deSales.orders.detail.print.pickList }).click(),
+    recordPage.run('salesOrder.printPickList'),
   ])
   expect(download.suggestedFilename()).toBe('pick-list-SO-2026-1001.pdf')
 })

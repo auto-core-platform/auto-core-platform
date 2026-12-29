@@ -4,6 +4,7 @@ import { AutoCorePage } from "./pom/AutoCorePage";
 import { expectNoPageScroll } from "./utils/phone-layout";
 import rolePermissions from "../src/access/role-permissions.generated.json" with { type: "json" };
 import { createMockPurchaseOrder, createMockVendor, createMockListResponse } from "./utils/mock-factories";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 /** AUT-2644: receive dialog names its target, fills the phone and scrolls; the order line links the part. */
 const PO_ID = "po-target";
@@ -47,7 +48,7 @@ async function openOrder(page: Page, locations: unknown[], withoutStockAccess = 
 
 async function openDialog(page: Page, locations: unknown[]) {
   await openOrder(page, locations);
-  await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+  await new RecordPagePOM(page).run("purchaseOrder.receive");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   return dialog;
@@ -166,7 +167,7 @@ test.describe("AUT-3300: Wareneingang mit Scanner (de-375)", () => {
     await page.route(AutoCorePage.apiRouteMatcher("/api/purchase-deliveries/targets"), (route) => route.fulfill(json(targets)));
     const items = Array.from({ length: 30 }, (_, i) => line(`i${i + 1}`, `SKU-${i + 1}`));
     await openOrder(page, ONE_WAREHOUSE, false, items);
-    await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+    await new RecordPagePOM(page).run("purchaseOrder.receive");
     const dialog = page.getByRole("dialog");
     const field = dialog.getByRole("textbox", { name: DE_FINANCE.purchaseOrders.detail.receiveDialog.scanLabel });
     await expect(field).toBeFocused();

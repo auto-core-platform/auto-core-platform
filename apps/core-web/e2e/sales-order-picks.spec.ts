@@ -5,8 +5,9 @@ import { elementsPastTheScreen, pageOverflow } from './utils/phone-layout'
 import { heightOf } from './utils/height-of'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
-import { openLineMenu, openOrderMenu, removeLine } from './utils/sales-order-more-menu'
+import { openLineMenu, removeLine } from './utils/sales-order-more-menu'
 import { mockSalesOrderSurroundings } from './utils/mock-sales-order-surroundings'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 
 const SIZES = [
   { name: '1280', width: 1280, height: 800 },
@@ -115,7 +116,8 @@ for (const { name, width, height } of SIZES) {
       await expect(wiper.getByRole('menuitem', { name: sales.orders.detail.releaseLinePicks })).toHaveCount(0)
       await page.keyboard.press('Escape')
       await expect(page.getByRole('menu')).toHaveCount(0)
-      const menuReset = (await openOrderMenu(page, sales)).getByRole('menuitem', { name: sales.orders.detail.releasePicks })
+      const menuReset = await new RecordPagePOM(page).step('salesOrder.releasePicks')
+      await expect(menuReset).toHaveText(sales.orders.detail.releasePicks)
       await expect.poll(async () => Math.round((await menuReset.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await page.keyboard.press('Escape')
 
@@ -132,7 +134,7 @@ for (const { name, width, height } of SIZES) {
       const releases = await mockOrder(page, { brake: '2', wiper: '1' })
 
       await page.goto(`/sales-orders/${ORDER_ID}`)
-      await (await openOrderMenu(page, sales)).getByRole('menuitem', { name: sales.orders.detail.releasePicks }).click()
+      await new RecordPagePOM(page).run('salesOrder.releasePicks')
       const dialog = page.getByRole('alertdialog')
       await expect(dialog).toContainText(sales.orders.detail.releasePicksConfirm)
       await dialog.getByRole('button', { name: sales.orders.detail.releasePicks }).click()
@@ -140,8 +142,8 @@ for (const { name, width, height } of SIZES) {
       await expect(page.getByTestId('sales-order-line-state-line-brake')).toHaveText(stateOf(sales, 0, 3))
       await expect(page.getByTestId('sales-order-line-state-line-wiper')).toHaveText(stateOf(sales, 0, 1))
       expect(releases).toEqual([{}])
-      // It was the only step in "⋯": the button goes with it.
-      await expect(page.getByRole('button', { name: sales.orders.detail.moreActions, exact: true })).toHaveCount(0)
+      // Nothing is picked any more, so the step goes.
+      await new RecordPagePOM(page).expectNotOffered('salesOrder.releasePicks')
       expect(await pageOverflow(page)).toBe(0)
 
       await page.getByTestId('sales-order-line-state-line-brake').scrollIntoViewIfNeeded()
@@ -213,9 +215,7 @@ test('WHEN the member is in accounting THEN the loaded order offers no reset act
   // The order is rendered before the absence of the buttons means anything.
   await expect(page.getByTestId('sales-order-line-state-line-brake')).toHaveText(stateOf(deSales, 2, 3))
 
-  // No menu at all: nothing in it is allowed for accounting.
-  await expect(page.getByRole('button', { name: deSales.orders.detail.moreActions, exact: true })).toHaveCount(0)
-  await expect(page.locator('[data-action-id="salesOrder.releasePicks"]')).toHaveCount(0)
+  await new RecordPagePOM(page).expectNotOffered('salesOrder.releasePicks')
   await expect(page.getByRole('button', { name: deSales.orders.detail.releaseLinePicks })).toHaveCount(0)
   await testInfo.attach('sales-order-no-reset-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })

@@ -4,9 +4,9 @@ import { createMockInventoryItem, createMockListResponse, createMockSalesOrder, 
 import { mockPartPrices } from './utils/mock-part-prices'
 import { heightOf } from './utils/height-of'
 import { expectNoPageScroll } from './utils/phone-layout'
-import { openOrderMenu, openStatusMenu, statusButtonName } from './utils/sales-order-more-menu'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
@@ -84,7 +84,10 @@ test('WHEN an invoiced order opens at 1440x900 THEN its lines start above 350px 
   await expect(page.getByTestId('document-aside')).toContainText('Abholung Freitag')
   // Only the payment is left: no "⋯", and "Verrechnet" only as the status.
   await expect(filled(page)).toHaveText([detail.next.recordPayment])
-  await expect(page.getByRole('button', { name: detail.moreActions, exact: true })).toHaveCount(0)
+  const recordPage = new RecordPagePOM(page)
+  for (const id of ['salesOrder.releasePicks', 'salesOrder.delete', 'salesOrder.createInvoice']) {
+    await recordPage.expectNotOffered(id)
+  }
   await expect(page.getByRole('button', { name: detail.partiesChange })).toHaveCount(0)
   await expect(page.getByText(detail.lockedTitle)).toHaveCount(0)
   await expectNoPageScroll(page)
@@ -161,35 +164,34 @@ test('WHEN only the keyboard is used THEN "Ändern" opens all three fields and c
 test('WHEN "⋯" and the status open with the keyboard THEN every other step is there, the ending ones last and red, and Cmd+K has them too', async ({ page }, testInfo) => {
   const problems = trackErrors(page)
   await openPage(page, 1440, 900, { ...base, status: 'DRAFT' })
-  const more = page.getByRole('button', { name: detail.moreActions, exact: true })
-  await more.focus()
-  await page.keyboard.press('Enter')
-  const entries = page.getByRole('menu').getByRole('menuitem')
-  await expect(entries).toHaveText([detail.releasePicks, deSales.shared.delete])
-  await expect(entries.last()).toHaveClass(/text-destructive/)
+  const recordPage = new RecordPagePOM(page)
+  const menuEntries = page.getByRole('menu').getByRole('menuitem')
+  await recordPage.expectOffered('salesOrder.releasePicks')
+  const { control: remove, opener: more } = await recordPage.openByKeyboard('salesOrder.delete')
+  await expect(remove).toHaveText(deSales.shared.delete)
+  await expect(remove).toHaveClass(/text-destructive/)
+  await expect(menuEntries.last()).toHaveAttribute('data-action-id', 'salesOrder.delete')
   await testInfo.attach('sales-order-page-more-menu-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
   await page.keyboard.press('End')
-  await expect(entries.last()).toBeFocused()
+  await expect(remove).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('alertdialog')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await expect(more).toBeFocused()
-  // The same for the two others that ask first; the status holds what changes the status.
-  const status = page.getByRole('button', { name: statusButtonName() })
-  await status.focus()
-  await page.keyboard.press('Enter')
-  await expect(entries).toHaveText([detail.advance.confirm, detail.cancel.action])
-  await expect(entries.last()).toHaveClass(/text-destructive/)
-  await page.keyboard.press('Escape')
-  for (const [trigger, name, dialog] of [[more, detail.releasePicks, 'alertdialog'], [status, detail.cancel.action, 'dialog']] as const) {
-    await trigger.focus()
-    await page.keyboard.press('Enter')
-    await page.getByRole('menuitem', { name, exact: true }).press('Enter')
+  // The same for the two others that ask first.
+  await expect(await recordPage.step('salesOrder.advanceStatus')).toHaveText(detail.advance.confirm)
+  const cancel = await recordPage.step('salesOrder.cancel')
+  await expect(cancel).toHaveText(detail.cancel.action)
+  await expect(cancel).toHaveClass(/text-destructive/)
+  await expect(menuEntries.last()).toHaveAttribute('data-action-id', 'salesOrder.cancel')
+  await recordPage.close()
+  for (const [id, dialog] of [['salesOrder.releasePicks', 'alertdialog'], ['salesOrder.cancel', 'dialog']] as const) {
+    const opener = await recordPage.runByKeyboard(id)
     await expect(page.getByRole(dialog)).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole(dialog)).toHaveCount(0)
-    await expect(trigger).toBeFocused()
+    await expect(opener).toBeFocused()
   }
 
   await page.keyboard.press('ControlOrMeta+k')
@@ -204,15 +206,13 @@ test('WHEN "⋯" and the status open with the keyboard THEN every other step is 
 test('WHEN sending or rejecting a quote is called off THEN the focus returns to "⋯"', async ({ page }, testInfo) => {
   const problems = trackErrors(page)
   await openPage(page, 1440, 900, { ...base, status: 'QUOTE', quote_valid_until: '2099-12-31' })
-  const more = page.getByRole('button', { name: detail.moreActions, exact: true })
-  for (const name of [deSales.orders.quote.send, deSales.orders.quote.reject]) {
-    await more.focus()
-    await page.keyboard.press('Enter')
-    await page.getByRole('menuitem', { name, exact: true }).press('Enter')
+  const recordPage = new RecordPagePOM(page)
+  for (const id of ['salesQuote.send', 'salesQuote.reject']) {
+    const opener = await recordPage.runByKeyboard(id)
     await expect(page.getByRole('alertdialog')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
-    await expect(more).toBeFocused()
+    await expect(opener).toBeFocused()
   }
   expect(problems).toEqual([])
   await testInfo.attach('sales-order-page-quote-menu-focus-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
@@ -221,8 +221,9 @@ test('WHEN sending or rejecting a quote is called off THEN the focus returns to 
 test('WHEN the invoice is not possible yet THEN the reason is readable with the menu closed', async ({ page }, testInfo) => {
   await openPage(page, 390, 844, { ...base, items: [], total_amount: '0.00' })
   await expect(page.locator('#sales-order-main-action-reason')).toHaveText(detail.next.reason.noItems)
-  await expect(page.getByRole('button', { name: detail.createInvoice })).toBeDisabled()
-  await openStatusMenu(page)
+  const recordPage = new RecordPagePOM(page)
+  await recordPage.expectBlocked('salesOrder.createInvoice', detail.next.reason.noItems)
+  await recordPage.step('salesOrder.cancel')
   await expectNoPageScroll(page)
   await testInfo.attach('sales-order-page-no-items-de-390', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 })
@@ -319,9 +320,7 @@ for (const { parts, width } of [{ parts: 1, width: 1440 }, { parts: 2, width: 14
     if (width === 1440) await expect(partial).toBeVisible()
     else {
       await expect(partial).toBeHidden()
-      await expect((await openOrderMenu(page)).getByRole('menuitem', { name: detail.partial.action })).toBeVisible()
-      await page.keyboard.press('Escape')
-      await expect(page.getByRole('menu')).toHaveCount(0)
+      await new RecordPagePOM(page).expectOffered('salesOrder.createPartialInvoice')
     }
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
@@ -337,7 +336,7 @@ test.describe('dark', () => {
       const problems = trackErrors(page)
       await openPage(page, 1440, 900, order)
       await expect(page.locator('html')).toHaveClass(/dark/)
-      if (name === 'open') await expect(await openOrderMenu(page)).toBeVisible()
+      if (name === 'open') await new RecordPagePOM(page).step('salesOrder.releasePicks')
       else await expect(page.getByTestId('sales-order-invoice-card')).toContainText('RE-2026-0092')
       await expectNoPageScroll(page)
       expect(problems).toEqual([])
@@ -367,10 +366,9 @@ test('WHEN "Kassieren" opens with the keyboard at 390px THEN amount and method f
   await openPage(page, 390, 844, { ...base, customer: { ...base.customer, is_walk_in: true } })
   // For a walk-in customer it is the one main action, in the bar at the end of the page.
   await expect(filled(page)).toHaveText([detail.checkout.action])
-  const trigger = page.getByRole('button', { name: detail.checkout.action, exact: true })
-  await expect.poll(heightOf(trigger)).toBeGreaterThanOrEqual(44)
-  await trigger.focus()
-  await page.keyboard.press('Enter')
+  const recordPage = new RecordPagePOM(page)
+  await expect.poll(heightOf(await recordPage.step('salesOrder.checkout'))).toBeGreaterThanOrEqual(44)
+  const trigger = await recordPage.runByKeyboard('salesOrder.checkout')
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByTestId('checkout-amount')).toContainText('271,60')
   await expect.poll(heightOf(dialog.getByRole('radio', { name: deFinance.register.card }))).toBeGreaterThanOrEqual(44)

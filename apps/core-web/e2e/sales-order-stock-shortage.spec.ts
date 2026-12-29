@@ -4,7 +4,6 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
 import { heightOf } from './utils/height-of'
-import { openOrderMenu } from './utils/sales-order-more-menu'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
@@ -12,6 +11,7 @@ import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 import { mockPartPrices } from './utils/mock-part-prices'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 
 test.beforeEach(({ page }) => mockPartPrices(page))
 
@@ -128,7 +128,7 @@ test('WHEN one part is missing THEN the phone view offers to invoice the rest an
 
   await page.goto(`/sales-orders/${ORDER_ID}`)
   // The bar has room for one button on a phone: this one stands in "⋯".
-  const partial = (await openOrderMenu(page)).getByRole('menuitem', { name: deSales.orders.detail.partial.action })
+  const partial = await new RecordPagePOM(page).step('salesOrder.createPartialInvoice')
   await expect.poll(heightOf(partial)).toBeGreaterThanOrEqual(44)
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
   await attach(page, testInfo, 'sales-order-partial-delivery-action-de-375')

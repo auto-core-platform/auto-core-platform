@@ -5,10 +5,10 @@ import { mockCursorList } from './utils/cursor-list-mock'
 import { mockSalesOrderSurroundings } from './utils/mock-sales-order-surroundings'
 import { heightOf } from './utils/height-of'
 import { pageOverflow } from './utils/phone-layout'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
-import { openStatusMenu, statusButtonName } from './utils/sales-order-more-menu'
 
 const ORDER_ID = 'so-cancel'
 const NUMBER = 'SO-2026-33'
@@ -73,7 +73,8 @@ for (const { language, sales } of [
     const cancels = await mockOrder(page)
     await page.goto(`/sales-orders/${ORDER_ID}`)
 
-    const trigger = (await openStatusMenu(page, sales)).locator(ACTION)
+    const recordPage = new RecordPagePOM(page)
+    const trigger = await recordPage.step('salesOrder.cancel')
     await expect(trigger).toHaveText(sales.orders.detail.cancel.action)
     await expect.poll(async () => Math.round((await trigger.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await trigger.click()
@@ -92,11 +93,8 @@ for (const { language, sales } of [
     const card = page.getByTestId('sales-order-cancelled-card')
     await expect(card).toContainText(REASON)
     await expect(page.getByText('Bremsscheibe')).toBeVisible()
-    for (const name of [sales.orders.detail.moreActions, statusButtonName(sales)]) {
-      await expect(page.getByRole('button', { name })).toHaveCount(0)
-    }
     for (const id of ['salesOrder.cancel', 'salesOrder.advanceStatus', 'salesOrder.createInvoice', 'salesOrder.releasePicks', 'salesOrder.delete']) {
-      await expect(page.locator(`[data-action-id="${id}"]`)).toHaveCount(0)
+      await recordPage.expectNotOffered(id)
     }
     expect(cancels).toEqual([{ reason: REASON }])
     expect(await pageOverflow(page)).toBe(0)
@@ -110,7 +108,7 @@ test('WHEN the order got an invoice meanwhile THEN the dialog closes and the inv
   await mockOrder(page, { reject: 'SALES_ORDER_HAS_INVOICE' })
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
-  await (await openStatusMenu(page)).locator(ACTION).click()
+  await new RecordPagePOM(page).run('salesOrder.cancel')
   await dialogOf(page).getByLabel(deSales.orders.detail.cancel.reasonLabel).fill(REASON)
   await dialogOf(page).getByRole('button', { name: deSales.orders.detail.cancel.submit, exact: true }).click()
 
@@ -119,10 +117,9 @@ test('WHEN the order got an invoice meanwhile THEN the dialog closes and the inv
   await expect(dialogOf(page)).toHaveCount(0)
   await expect(page.getByTestId('sales-order-invoice-card')).toBeVisible()
   // The menu keeps the next status, but no longer offers to cancel.
-  const menu = await openStatusMenu(page)
-  await expect(menu).toBeVisible()
-  await expect(menu.locator(ACTION)).toHaveCount(0)
-  await page.keyboard.press('Escape')
+  const recordPage = new RecordPagePOM(page)
+  await recordPage.expectNotOffered('salesOrder.cancel')
+  await recordPage.expectOffered('salesOrder.advanceStatus')
   await expect(page.getByTestId('sales-order-cancelled-card')).toHaveCount(0)
   await expect(toast).toHaveCSS('opacity', '1')
   await testInfo.attach('sales-order-cancel-rejected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
@@ -135,7 +132,7 @@ test('WHEN a line is invalid THEN cancelling says so in the dialog and sends not
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
   await page.locator('#line-0-description').fill('')
-  await (await openStatusMenu(page)).locator(ACTION).click()
+  await new RecordPagePOM(page).run('salesOrder.cancel')
   await dialogOf(page).getByLabel(deSales.orders.detail.cancel.reasonLabel).fill(REASON)
   await dialogOf(page).getByRole('button', { name: deSales.orders.detail.cancel.submit, exact: true }).click()
 
@@ -150,7 +147,7 @@ test('WHEN Cmd+K runs "Stornieren" on the order THEN the dialog asks for the rea
   const cancels = await mockOrder(page)
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
-  await expect(page.getByRole('button', { name: statusButtonName() })).toBeVisible()
+  await new RecordPagePOM(page).expectOffered('salesOrder.cancel')
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('option').and(page.locator(ACTION)).click()
 
@@ -211,10 +208,10 @@ test('WHEN the member is in accounting THEN the order offers no cancel action, a
 
   await expect(page.getByText(NUMBER).first()).toBeVisible()
   await expect(page).toHaveURL(new RegExp(`/sales-orders/${ORDER_ID}$`))
-  for (const name of [deSales.orders.detail.moreActions, statusButtonName()]) {
-    await expect(page.getByRole('button', { name })).toHaveCount(0)
+  const recordPage = new RecordPagePOM(page)
+  for (const id of ['salesOrder.cancel', 'salesOrder.advanceStatus', 'salesOrder.releasePicks', 'salesOrder.delete']) {
+    await recordPage.expectNotOffered(id)
   }
-  await expect(page.locator(ACTION)).toHaveCount(0)
   await expect(dialogOf(page)).toHaveCount(0)
   expect(cancels).toEqual([])
   await testInfo.attach('sales-order-cancel-no-action-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })

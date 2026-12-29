@@ -61,6 +61,9 @@ const actions = useRecordActions('invoice', { record, context, name: invoice.inv
 2. Put the steps into `useRecordActions` and the rest into the slots of `RecordPage`. Cards keep their component.
 3. Delete own phone lists, own gaps and own card frames.
 4. Delete the line of the page in `record-page.guard.test.ts`.
+5. In the browser tests of the page, run and check the steps only through `apps/core-web/e2e/pom/RecordPagePOM.ts`
+   (`run`, `expectOffered`, `expectNotOffered`, `expectBlocked`, all by `data-action-id`), never by button name or test
+   id. Every menu entry carries `data-action-id`.
 
 Editable line grids, dialogs and print sheets stay outside the kit. An editor passes its lines as children and its own bar as `footer`.
 

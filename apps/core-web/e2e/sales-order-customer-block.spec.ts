@@ -8,6 +8,7 @@ import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 import { mockPartPrices } from './utils/mock-part-prices'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 
 test.beforeEach(({ page }) => mockPartPrices(page))
 
@@ -145,7 +146,7 @@ test.describe('Sales order for a blocked customer (AUT-3361)', () => {
 
     await expect(page.getByTestId('sales-order-customer-block')).toContainText(REASON)
     await expect(page.locator('#sales-order-main-action-reason')).toHaveText(deSales.orders.detail.createInvoiceBlocked)
-    await expect(page.getByRole('button', { name: deSales.orders.detail.createInvoice })).toHaveAccessibleDescription(
+    await expect(await new RecordPagePOM(page).step('salesOrder.createInvoice')).toHaveAccessibleDescription(
       deSales.orders.detail.createInvoiceBlocked,
     )
     expect(errors).toEqual([])
@@ -163,7 +164,7 @@ test.describe('Sales order for a blocked customer (AUT-3361)', () => {
     await shot(page, testInfo, 'sales-order-block-none-create-de-375')
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await expect(page.getByRole('button', { name: deSales.orders.detail.createInvoice })).toBeVisible()
+    await new RecordPagePOM(page).expectOffered('salesOrder.createInvoice')
     await expect(page.getByTestId('sales-order-customer-block')).toHaveCount(0)
     await expect(page.locator('#sales-order-main-action-reason')).toHaveCount(0)
     expect(errors).toEqual([])

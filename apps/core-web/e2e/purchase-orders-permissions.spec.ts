@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockPurchaseOrder, createMockVendor } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 
 /**
  * AUT-1554: purchase orders follow purchase.order.read. ACCOUNTING holds none, so list and detail close to the
@@ -53,7 +54,8 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     test('ACCOUNTING detail by link shows no-access and no action', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
       const result = await openAs(page, 'ACCOUNTING', '/purchase-orders/po-1')
       await expect(page.getByRole('status')).toBeVisible()
-      await expect(page.getByRole('button', { name: /Wareneingang buchen|Als gesendet markieren|Eingangsrechnung/ })).toHaveCount(0)
+      // No record page here: any step of an order anywhere would be one too many.
+      await expect(page.locator('[data-action-id^="purchaseOrder."]')).toHaveCount(0)
       expect(result.purchaseOrderRequests).toBe(0)
       expect(result.consoleErrors).toEqual([])
       await testInfo.attach(`purchase-orders-accounting-detail-no-access-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -84,10 +86,11 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
         const result = await openAs(page, 'DEMO', '/purchase-orders/po-demo-1')
         await expect(page.getByRole('heading', { name: 'PO-2026-0101', exact: true })).toBeVisible()
         await expect(page.getByText('OF-1043').first()).toBeVisible()
-        for (const name of ['Als gesendet markieren', 'Wareneingang buchen', 'Bestellung ändern']) {
-          await expect(page.getByRole('button', { name })).toHaveCount(0)
+        const recordPage = new RecordPagePOM(page)
+        for (const id of ['send', 'markAsSent', 'receive', 'createBill', 'cancel', 'delete']) {
+          await recordPage.expectNotOffered(`purchaseOrder.${id}`)
         }
-        await expect(page.getByRole('button', { name: /Eingangsrechnung/ })).toHaveCount(0)
+        await expect(page.getByRole('button', { name: 'Bestellung ändern' })).toHaveCount(0)
         await expect(page.getByTestId('po-edit-order')).toHaveCount(0)
         await expect(page.getByPlaceholder('Teilenummer oder Bezeichnung suchen…')).toHaveCount(0)
         expect(result.consoleErrors).toEqual([])

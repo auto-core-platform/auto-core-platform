@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
@@ -153,15 +154,17 @@ test.describe('Sales order line discount (AUT-3353)', () => {
     const errors = collectErrors(page)
     await mockSalesOrders(page, [{ id: 'line-free', description: 'Arbeit', quantity: '1', unit_price: '80' }])
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    const createInvoice = page.locator('[data-action-id="salesOrder.createInvoice"]')
+    const recordPage = new RecordPagePOM(page)
 
     await valueInput(page, 1).fill('150')
     await expect(page.getByText(deSales.orders.create.errors.discountInvalid)).toBeVisible()
-    await expect(createInvoice).toBeDisabled()
+    await expect(await recordPage.step('salesOrder.createInvoice')).toBeDisabled()
+    await recordPage.close()
 
     await valueInput(page, 1).fill('')
     await expectNoInvalidDiscount(page)
-    await expect(createInvoice).toBeEnabled()
+    await expect(await recordPage.step('salesOrder.createInvoice')).toBeEnabled()
+    await recordPage.close()
     await testInfo.attach('sales-order-detail-discount-invalid-cleared-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
@@ -296,7 +299,7 @@ test.describe('Sales order line discount (AUT-3353)', () => {
     await expect(warnings).toHaveText([deSales.orders.priceWarning.belowMinimum, deSales.orders.priceWarning.zero])
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
 
-    await page.locator('[data-action-id="salesOrder.createInvoice"]').click()
+    await new RecordPagePOM(page).run('salesOrder.createInvoice')
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText(`Oil Filter: ${deSales.orders.priceWarning.belowMinimum}`)
     await expect(dialog).toContainText(`Zugabe: ${deSales.orders.priceWarning.zero}`)

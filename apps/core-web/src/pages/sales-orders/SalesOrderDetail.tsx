@@ -185,6 +185,7 @@ function SalesOrderHeader({ order, actions }: { order: SalesOrder; actions: Reac
   const description = useSalesOrderDescription(order)
   return (
     <PageHeader
+      record
       className="mb-0"
       leading={
         <Button variant="ghost" size="icon" className="max-sm:min-h-11 max-sm:min-w-11" asChild>
