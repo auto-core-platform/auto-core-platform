@@ -116,8 +116,12 @@ export function useWorkshopCheckout({
   const draftBlockReason = getCheckoutBlockReason({ orderStatus: order?.status, activeInvoiceId, invoiceStatus, tasks })
 
   const customerBlock = invoiceBlockOf(order)
-  const invalidDiscount =
-    discounts.invalidInvoiceDiscount || hasInvalidDiscount(groupedCheckoutTasks, discounts.taskDiscountOverrides, isLocked)
+  const invalidDiscount = hasInvalidDiscount(
+    groupedCheckoutTasks,
+    discounts.taskDiscountOverrides,
+    isLocked,
+    discounts.invalidInvoiceDiscount,
+  )
   const gate = gateInvalidDiscount(invalidDiscount, {
     canCreate: orderAllowsDraft && draftBlockReason?.kind !== 'noLines',
     canIssue: orderAllowsIssue,
