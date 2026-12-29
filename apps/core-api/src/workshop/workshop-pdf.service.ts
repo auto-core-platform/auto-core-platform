@@ -140,6 +140,10 @@ export class WorkshopPdfService {
       };
     }
 
+    if (order.pdf_generated_at) {
+      await this.markStoredPdfOutdated(workshopOrderId, tenantId);
+    }
+
     const outcome = await enqueueOrGeneratePdf({
       kind: 'workshop-order',
       resourceId: workshopOrderId,
@@ -209,6 +213,7 @@ export class WorkshopPdfService {
         order_number: true,
         pdf_storage_bucket: true,
         pdf_storage_key: true,
+        pdf_generated_at: true,
       },
     });
 
@@ -216,7 +221,7 @@ export class WorkshopPdfService {
       throw new NotFoundException('Workshop order not found');
     }
 
-    if (!order.pdf_storage_key) {
+    if (!order.pdf_storage_key || !order.pdf_generated_at) {
       throw new NotFoundException({
         code: 'WORKSHOP_PDF_NOT_GENERATED',
         message: 'Workshop PDF is not generated yet',
@@ -535,6 +540,17 @@ export class WorkshopPdfService {
       error instanceof Error ? error.stack : undefined,
     );
     await this.safeStoreGenerationError(workshopOrderId, message, tenantId);
+  }
+
+  /** The old file is not served while its replacement is still being rendered. */
+  private async markStoredPdfOutdated(
+    workshopOrderId: string,
+    tenantId: string,
+  ): Promise<void> {
+    await this.prisma.client.workshopOrder.updateMany({
+      where: { id: workshopOrderId, tenant_id: tenantId },
+      data: { pdf_generated_at: null },
+    });
   }
 
   private async clearGenerationError(

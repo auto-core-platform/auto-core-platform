@@ -309,6 +309,37 @@ describe('WorkshopPdfService', () => {
       },
     );
 
+    it('WHEN a task changed after the PDF was generated and the job is enqueued THEN the old PDF is not served', async () => {
+      const row: Record<string, unknown> = {
+        ...requestOrderRow,
+        pdf_storage_bucket: 'cached-bucket',
+        pdf_storage_key: 'cached-key.pdf',
+        pdf_generated_at: new Date('2026-04-01T10:00:00.000Z'),
+        tasks: [{ updatedAt: new Date('2026-04-01T10:30:00.000Z') }],
+      };
+      prisma.client.workshopOrder.findFirst.mockImplementation(async () => ({
+        ...row,
+      }));
+      prisma.client.workshopOrder.updateMany.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => {
+          Object.assign(row, data);
+          return { count: 1 };
+        },
+      );
+      process.env.NODE_ENV = 'production';
+      cloudTasks.isEnabled.mockReturnValue(true);
+      cloudTasks.enqueuePdfGeneration.mockResolvedValue({ taskId: 'task-1' });
+
+      await expect(
+        service.requestGeneration(workshopOrderId, { targetBaseUrl }),
+      ).resolves.toMatchObject({ mode: 'enqueued' });
+
+      await expect(service.getPdf(workshopOrderId)).rejects.toMatchObject({
+        response: { code: 'WORKSHOP_PDF_NOT_GENERATED' },
+      });
+      expect(storage.getPdfStream).not.toHaveBeenCalled();
+    });
+
     it('throws in production without Cloud Tasks config and does not generate inline', async () => {
       process.env.NODE_ENV = 'production';
       cloudTasks.isEnabled.mockReturnValue(false);
@@ -623,6 +654,7 @@ describe('WorkshopPdfService', () => {
         order_number: 'WO-42',
         pdf_storage_bucket: 'test-bucket',
         pdf_storage_key: 'workshop-orders/wo-42.pdf',
+        pdf_generated_at: new Date('2026-04-01T10:00:00.000Z'),
       });
 
       const result = await service.getPdf(workshopOrderId);
