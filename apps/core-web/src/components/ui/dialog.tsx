@@ -4,6 +4,7 @@ import { X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
+import { CardPlaceContext } from "./card-place"
 import { motionDurationClass } from "@/lib/motion-tokens"
 import { FocusReturnRoot, useFocusReturnHandler } from "@/components/ui/focus-return"
 import { findDialogFocusTarget, focusDialogTarget } from "@/components/ui/dialog-focus"
@@ -182,7 +183,8 @@ const DialogContent = React.forwardRef<
       onCloseAutoFocus={handleCloseAutoFocus}
       {...props}
     >
-      {managedLayout || !layout ? children : renderManagedDialogLayout(layout)}
+      {/* A dialog opened from inside a card is a place of its own. */}
+      <CardPlaceContext value="page">{managedLayout || !layout ? children : renderManagedDialogLayout(layout)}</CardPlaceContext>
       {/* Last in the DOM so the close affordance trails the form fields in the focus order (AUT-1163). */}
       <DialogPrimitive.Close className={dialogCloseClassName}>
         <X className="h-4 w-4" />

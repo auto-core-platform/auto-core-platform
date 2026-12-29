@@ -25,6 +25,11 @@
     "keep": "Keep editing",
     "confirm": "Discard"
   },
+  "recordPage": {
+    "retry": "Try again",
+    "documents": "Documents",
+    "create": "New"
+  },
   "peek": {
     "openInFull": "Open",
     "moreActions": "More actions"
