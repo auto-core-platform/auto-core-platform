@@ -24,6 +24,7 @@ describe('check-in draft helpers', () => {
       damage_markers_json: [],
       items_left: 'umbrella',
       key_count: 1,
+      key_tag: '',
       warning_lights: ['ABS'],
       odometer: 12000,
       fuel_level: 55,
@@ -76,7 +77,7 @@ describe('check-in draft helpers', () => {
     const base = draftFromCheckIn({
       id: 'ci-2', workshop_order_id: 'o', status: 'DRAFT', revision: 1,
       condition_json: {} as unknown as WorkshopCheckIn['condition_json'],
-      damage_markers_json: [], items_left: '', key_count: 0, warning_lights: [],
+      damage_markers_json: [], items_left: '', key_count: 0, key_tag: '', warning_lights: [],
       odometer: null, fuel_level: 40, odometer_unreadable: false, fuel_level_unreadable: false, inspection_id: null, content_sha256: null,
       completed_at: null, pdf_sha256: null, created_at: '', updated_at: '',
     } as WorkshopCheckIn)
@@ -165,4 +166,14 @@ describe('AUT-3912: not readable', () => {
     expect(payload).not.toHaveProperty('odometer')
     expect(applyOrderPrefill(draft, { odometer: 5, fuel_level: 5 })).toMatchObject({ odometer: null, fuel_level: null })
   })
+
+  it('carries the key tag and takes over a change from the order page (AUT-4041)', () => {
+    const draft = { ...draftFromCheckIn({ key_tag: '12', condition_json: {}, damage_markers_json: [] } as unknown as WorkshopCheckIn) }
+    expect(buildUpdatePayload(1, draft).key_tag).toBe('12')
+
+    const result = reconcileDraft({ server: { ...draft, key_tag: '7' }, base: [draft], own: [], draft })
+
+    expect(result).toMatchObject({ conflict: false, merged: { key_tag: '7' } })
+  })
+
 })

@@ -1,3 +1,4 @@
+import type { VehicleDocumentService } from '../vehicle-document/vehicle-document.service.js';
 import { checkPayerBlock } from './workshop-payer-block.helpers.js';
 import type { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import {
@@ -75,6 +76,7 @@ export interface WorkshopIntakeServices {
   requestContext: RequestContextService;
   positionPlan?: PositionPlanIntakeHooks;
   auditService?: AuditService;
+  vehicleDocuments?: Pick<VehicleDocumentService, 'withFilesMoved'>;
   defaultLocations?: DefaultLocationsLookup;
   estimateSignatures?: Pick<
     WorkshopEstimateSignatureService,

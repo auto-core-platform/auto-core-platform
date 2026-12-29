@@ -46,6 +46,7 @@ import {
   findMutableOrder,
 } from './workshop-check-in-order.helpers.js';
 import { checkInVehicleValuePatch } from './workshop-check-in-vehicle-values.js';
+import { syncKeyTagToOrder } from './workshop-key-tag.js';
 import {
   ensureInspectionLinked,
   isCheckInUniqueViolation,
@@ -191,6 +192,7 @@ export class WorkshopCheckInService {
             fuel_level: true,
             odometer_unreadable: true,
             fuel_level_unreadable: true,
+            key_tag: true,
           },
         });
         if (!order) {
@@ -215,6 +217,7 @@ export class WorkshopCheckInService {
             damage_markers_json: EMPTY_DAMAGE_MARKERS_JSON,
             items_left: '',
             key_count: 0,
+            key_tag: order.key_tag ?? '',
             warning_lights: [],
             odometer: order.odometer,
             fuel_level: order.fuel_level,
@@ -328,6 +331,9 @@ export class WorkshopCheckInService {
     if (dto.key_count !== undefined) {
       data.key_count = dto.key_count;
     }
+    if (dto.key_tag !== undefined) {
+      data.key_tag = dto.key_tag.trim();
+    }
     if (dto.warning_lights !== undefined) {
       data.warning_lights = [...new Set(dto.warning_lights)];
     }
@@ -336,6 +342,8 @@ export class WorkshopCheckInService {
     const nextRevision = dto.expected_revision + 1;
 
     const response = await this.prisma.$transaction(async (tx) => {
+      // A stale revision throws below and rolls this back.
+      await syncKeyTagToOrder(tx, { tenantId, siteId, orderId }, dto.key_tag);
       const { count } = await tx.workshopCheckIn.updateMany({
         where: draftWhere,
         data,

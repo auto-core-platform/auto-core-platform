@@ -2,7 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockJson, openIntakeNewVehicleDialog, shopFormValues } from './helpers/quick-register'
-import { createMockBay, createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockBay, createMockCustomer, createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import { openMoreDetails } from './utils/workshop-order-page'
 
 /** AUT-3909: callback number, approval limit, odometer and fuel level stay editable on the order until invoiced. */
@@ -16,9 +16,11 @@ type Values = {
   approval_limit_cents: number | null
   odometer: number | null
   fuel_level: number | null
+  key_tag?: string | null
 }
 
 const COLUMNS = {
+  keyTag: 'key_tag',
   callbackPhone: 'callback_phone',
   approvalLimitCents: 'approval_limit_cents',
   odometer: 'odometer',
@@ -108,6 +110,37 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
 
 test.describe('AUT-3909: intake values on the order', () => {
   test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN a key tag is entered THEN it survives a reload and the list search finds the order by it (AUT-4041)', async ({ page }, testInfo) => {
+    const errors = collectErrors(page)
+    const patches = await openOrder(page, EMPTY)
+    let savedTag = ''
+    const searches: string[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+      const search = new URL(route.request().url()).searchParams.get('search') ?? ''
+      searches.push(search)
+      const hit = { ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-3909' }), key_tag: savedTag }
+      return route.fulfill({ json: createMockListResponse(search === savedTag ? [hit] : []) })
+    })
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/capped-count'), (route) =>
+      route.fulfill({ json: { count: 1, isCapped: false } }),
+    )
+
+    await enter(page, 'keyTag', 'Haken 12')
+    await expect(value(page, 'keyTag')).toHaveText('Haken 12')
+    expect(patches).toEqual([{ keyTag: 'Haken 12' }])
+    savedTag = 'Haken 12'
+    await page.reload()
+    await expect(value(page, 'keyTag')).toHaveText('Haken 12')
+
+    await new AutoCorePage(page, 'Orders').navigate('/workshop/orders')
+    await page.getByPlaceholder(deWorkshop.orders.list.searchPlaceholder).fill(savedTag)
+    await expect.poll(() => searches).toContain(savedTag)
+    await expect(page.getByText(deWorkshop.orders.list.keyTag.replace('{{keyTag}}', savedTag))).toBeVisible()
+    expect(errors).toEqual([])
+    await shot(page, testInfo, 'aut4041-list-search-key-tag-de-375')
+  })
 
   test('WHEN nothing was captured THEN each value says "Nicht gesetzt" with "Hinzufügen" and the history is empty', async ({ page }, testInfo) => {
     const errors = collectErrors(page)

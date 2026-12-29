@@ -9,6 +9,7 @@ import { TaskPayerControl } from './TaskPayerControl'
 const mutateAsync = vi.fn()
 const state: { options?: WarrantyPayerOptions; isError: boolean } = { isError: false }
 
+vi.mock('@/components/workshop/PayerSettingsHint', () => ({ PayerSettingsHint: () => <a href="/settings/finance">payer settings</a> }))
 vi.mock('@/api/warranty-payer-options', () => ({
   useWarrantyPayerOptions: () => ({ data: state.options, isError: state.isError }),
 }))
@@ -121,6 +122,7 @@ describe('TaskPayerControl (AUT-4587)', () => {
     }
     show()
     expect(screen.getByRole('alert').textContent).toBe(texts.missing)
+    expect(screen.getByRole('link', { name: 'payer settings' })).toHaveAttribute('href', '/settings/finance')
   })
 
   it('WHEN the order is locked THEN the payer cannot be changed', () => {

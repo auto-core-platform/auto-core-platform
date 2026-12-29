@@ -2,7 +2,7 @@ import {
   assertEstimateApprovedOrAcknowledged,
   type EstimateGateActor,
 } from '../workshop/workshop-estimate-approval-gate.js';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 import { CostBearer, InvoiceStatus, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
@@ -50,6 +50,7 @@ import {
   workshopOrderAlreadyInvoiced,
   workshopOrderNoBillableLines,
   workshopOrderNothingNewToBill,
+  workshopOrderOnlyInternalWork,
 } from '../common/errors/invoice-state-errors.js';
 import {
   billedLineFilter,
@@ -166,9 +167,7 @@ async function planSplit(
   }
   const split = await splitOrderLines(tx, params, taggedLines, perClaim);
   if (split.groups.length === 0) {
-    throw new BadRequestException(
-      'Workshop order has only internal work: no invoice is created',
-    );
+    throw workshopOrderOnlyInternalWork();
   }
   return {
     ...withoutBilledLines(split, params.order, excludeInvoiceId),
@@ -337,6 +336,19 @@ async function createDraftForGroup(
       claimGroup: group.claimGroup,
     },
   });
+}
+
+/** AUT-3911: every billable line is paid by the dealership itself. */
+export async function hasOnlyInternalWork(
+  tx: Prisma.TransactionClient,
+  params: SplitParams,
+): Promise<boolean> {
+  const { groups, internalLines } = await splitOrderLines(
+    tx,
+    params,
+    await taggedBillableLines(tx, params),
+  );
+  return groups.length === 0 && internalLines.length > 0;
 }
 
 /**

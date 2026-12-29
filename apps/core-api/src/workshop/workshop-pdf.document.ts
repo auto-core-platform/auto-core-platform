@@ -200,6 +200,17 @@ function barcode(orderNumber: string): TypstBlock[] {
   );
 }
 
+/** AUT-4041: where the key hangs, above everything the mechanic reads. */
+function keyTagBlocks(
+  keyTag: string | null | undefined,
+  copy: WorkshopPdfCopy,
+): TypstBlock[] {
+  if (!keyTag) return [];
+  return [
+    { type: 'text', text: `${copy.keyTagLabel}: ${keyTag}`, style: 'strong' },
+  ];
+}
+
 /** The job card with its check-in evidence as a document. */
 export async function buildWorkshopOrderDocument(
   order: WorkshopOrderForPdf,
@@ -273,6 +284,7 @@ export async function buildWorkshopOrderDocument(
           style: 'muted',
         },
         ...barcode(orderNumber),
+        ...keyTagBlocks(order.key_tag, copy),
         ...workshopPlanningBlocks(order, copy, documentLocale),
         {
           type: 'columns',

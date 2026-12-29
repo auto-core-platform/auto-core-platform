@@ -13,6 +13,7 @@ import {
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
   WorkshopApproverKind,
+  CostBearer,
 } from '@prisma/client';
 import {
   WORKSHOP_ORDER_ESTIMATE_STATES,
@@ -131,6 +132,13 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ enum: WorkshopOrderPurpose })
   purpose!: WorkshopOrderPurpose;
+
+  @ApiProperty({
+    enum: CostBearer,
+    required: false,
+    description: 'AUT-3911: who pays the new tasks of the order.',
+  })
+  default_cost_bearer?: CostBearer;
 
   @ApiProperty({
     enum: WORKSHOP_ORDER_ESTIMATE_STATES,
@@ -326,6 +334,9 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   callback_phone?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  key_tag?: string | null;
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   approval_limit_cents?: number | null;

@@ -624,6 +624,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.scannerIntegration.deleteMany({});
   await tenantPrisma.tyreWheelReading.deleteMany({});
   await tenantPrisma.tyreMeasurement.deleteMany({});
+  await tenantPrisma.vehicleDocument.deleteMany({});
   await tenantPrisma.tyreStorageMedia.deleteMany({});
   await tenantPrisma.vehicleParty.deleteMany({});
   await tenantPrisma.vehicleNotice.deleteMany({});
