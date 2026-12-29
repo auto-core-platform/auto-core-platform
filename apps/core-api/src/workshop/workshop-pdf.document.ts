@@ -26,6 +26,10 @@ import {
   workshopOdometerText,
   workshopVehicleHeading,
 } from './workshop-pdf.content.js';
+import {
+  workshopPlanningBlocks,
+  workshopTaskAssignmentBlocks,
+} from './workshop-pdf-planning.document.js';
 import { isOrderEditable } from './workshop-order.helpers.js';
 import type { WorkshopOrderForPdf } from './workshop-pdf.types.js';
 
@@ -77,6 +81,7 @@ function vehicleBlocks(
 }
 
 function taskBlock(
+  order: WorkshopOrderForPdf,
   task: WorkshopOrderForPdf['tasks'][number],
   copy: WorkshopPdfCopy,
   documentLocale: DisplayLanguage,
@@ -121,7 +126,9 @@ function taskBlock(
   const card: TypstBlock = {
     type: 'box',
     blocks: [
-      { type: 'text', text: task.title, style: 'strong' },
+      // An empty box the mechanic ticks on paper.
+      { type: 'checklist', items: [{ label: task.title, checked: false }] },
+      ...workshopTaskAssignmentBlocks(order, task, copy),
       ...notes,
       ...table,
     ],
@@ -139,7 +146,7 @@ function taskBlocks(
   return [
     { type: 'section', text: copy.tasksSectionTitle },
     ...(tasks.length
-      ? tasks.map((task) => taskBlock(task, copy, documentLocale))
+      ? tasks.map((task) => taskBlock(order, task, copy, documentLocale))
       : [
           {
             type: 'text',
@@ -266,6 +273,7 @@ export async function buildWorkshopOrderDocument(
           style: 'muted',
         },
         ...barcode(orderNumber),
+        ...workshopPlanningBlocks(order, copy, documentLocale),
         {
           type: 'columns',
           columns: [customerBlocks(order, copy), vehicleBlocks(order, copy)],

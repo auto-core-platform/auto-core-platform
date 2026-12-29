@@ -32,7 +32,7 @@ Aufgabenstatus: **Nicht begonnen**, **In Bearbeitung**, **Wartet auf Teile**, **
     In der Karte **Notizen** schreiben Sie unter **Hinweis an die Werkstatt**, was der Mechaniker wissen muss (z. B. wo das Radschloss liegt): Der Hinweis steht auf der Mechaniker-Aufgabe und auf der Werkstattkarte, nicht auf Kundendokumenten. **Interne Notizen** sind nur im Büro sichtbar und stehen nicht auf der Werkstattkarte. Notizen und Kundenwunsch speichern beim Verlassen des Felds, bis der Auftrag **Verrechnet** ist. Nach einer Änderung der internen Notizen erscheint kurz **Rückgängig** — auch in **Strg+K** unter Aktionen am Auftrag.
   </Step>
   <Step title="Belege: Werkstattkarte und Annahmeprotokoll">
-    **Belege → Werkstattkarte (PDF)** erstellt die Karte und lädt sie herunter. Toast: **Werkstattkarte (PDF) wird erstellt…** Nach einer abgeschlossenen Fahrzeugannahme stehen dort auch **Annahmeprotokoll: Protokoll drucken** und **Annahmeprotokoll: Per E-Mail senden**. Fehlt die bestätigte E-Mail-Adresse, nennt der Eintrag den Grund.
+    **Belege → Werkstattkarte (PDF)** erstellt die Karte und lädt sie herunter. Die Karte zeigt, soweit erfasst, Abholzeit, Termin, Priorität, Mechaniker und Arbeitsplatz und hat je Aufgabe ein Kästchen zum Abhaken. Toast: **Werkstattkarte (PDF) wird erstellt…** Nach einer abgeschlossenen Fahrzeugannahme stehen dort auch **Annahmeprotokoll: Protokoll drucken** und **Annahmeprotokoll: Per E-Mail senden**. Fehlt die bestätigte E-Mail-Adresse, nennt der Eintrag den Grund.
   </Step>
   <Step title="Rabatt">
     Jede Position hat unter **Einzelheiten zeigen** ein Feld **Rabatt** in % oder € (netto). Mehr als 100 % oder mehr als der Betrag der Position wird abgelehnt. **Rabatt auf alle Positionen** mit **Anwenden** ersetzt die Rabatte aller Positionen, die der Kunde zahlt; ein Betrag in € wird nach dem Nettowert verteilt. Später hinzugefügte Positionen bekommen ihn nicht. KVA, PDF, Kundenseite und Rechnung zeigen den Rabatt. Nach der Freigabe zählt eine Änderung nur dann als Abweichung, wenn es teurer wird.
@@ -71,6 +71,12 @@ Aufgabenstatus: **Nicht begonnen**, **In Bearbeitung**, **Wartet auf Teile**, **
 ## Abrechnen und kassieren
 
 Ist der Auftrag abgeschlossen, stellt **Abrechnen und kassieren** die Rechnung aus und kassiert den Anteil des Kunden in einem Dialog. Garantie- und Kulanzrechnungen bleiben Entwürfe; der Dialog nennt sie mit Betrag. Offene Prüfungen (etwa fehlende Teile, Mehrarbeit ohne Freigabe, gesperrter Zahler oder fehlende Bestellnummer) stehen vor der Bestätigung. Nach der Zahlung können Sie **Fahrzeug übergeben** ankreuzen. Zahlt der Kunde nichts, heißt die Aktion **Abschließen**. Für Kunden auf Rechnung und Leasing bleibt **Rechnung erstellen** ohne Zahlung. Scheitert die Zahlung, ist die Rechnung ausgestellt und **Kassieren** setzt dort fort. Die Aktion steht auch in Strg+K und sieht nur, wer Rechnungen ausstellen und Zahlungen erfassen darf.
+
+## Falscher Kunde oder falsches Fahrzeug
+
+Der Stift neben **Kunde** oder **Fahrzeug** ändert den Auftrag. Aufgaben, Notizen und Termin bleiben, die Änderung steht im Änderungsverlauf. Die App fragt nach, wenn der Kunde nicht Halter ist oder zum Fahrzeug schon ein Auftrag offen ist.
+
+Nach einer Unterschrift, einem gesendeten oder freigegebenen KVA (auch telefonisch) oder einem Rechnungsentwurf ist der Stift gesperrt und nennt den Grund. Hat der Auftrag schon Aufzeichnungen zum Fahrzeug (zum Beispiel Reifenmessungen oder §57a-Ergebnis), lässt sich nur noch der Kunde ändern.
 
 ## Sicherheitsmangel
 

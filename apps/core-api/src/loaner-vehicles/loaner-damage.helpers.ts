@@ -16,6 +16,7 @@ export function mapLoanerDamage(row: DamageListRow, hasPhoto: boolean) {
     phase: row.phase,
     zone: row.zone,
     note: row.note,
+    repairOrderId: row.repair_order_id,
     hasPhoto,
     createdAt: row.createdAt,
   };
@@ -37,6 +38,9 @@ async function findDamages(
       phase: true,
       zone: true,
       note: true,
+      repaired_at: true,
+      repair_order_id: true,
+      cost_bearer: true,
       createdAt: true,
     },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -64,7 +68,11 @@ export async function listLoanerVehicleDamages(
 ) {
   return findDamages(
     db,
-    { tenant_id: tenantId, loaner_vehicle_id: loanerVehicleId },
+    {
+      tenant_id: tenantId,
+      loaner_vehicle_id: loanerVehicleId,
+      repaired_at: null,
+    },
     LOANER_DAMAGE_LIST_LIMIT,
   );
 }
@@ -74,7 +82,7 @@ export async function listLoanerVehicleDamages(
  * loan started (this hand-over plus every loan handed over earlier), so later loans never change an
  * old protocol. It goes by hand-over order, not by damage timestamps: a vehicle has only one loan out
  * at a time. A booking that is not handed over yet shows all damages known today. No list limit: the
- * protocol must be complete.
+ * protocol must be complete. AUT-3996: a damage repaired before the hand-over is left out.
  */
 export async function listLoanerBookingDamages(
   db: Pick<Prisma.TransactionClient, 'loanerVehicleDamage'>,
@@ -94,10 +102,16 @@ export async function listLoanerBookingDamages(
       ? {
           OR: [
             { booking_id: booking.id, phase: 'HANDOVER' },
-            { booking: { handed_over_at: { lt: booking.handed_over_at } } },
+            {
+              booking: { handed_over_at: { lt: booking.handed_over_at } },
+              OR: [
+                { repaired_at: null },
+                { repaired_at: { gt: booking.handed_over_at } },
+              ],
+            },
           ],
         }
-      : {};
+      : { repaired_at: null };
   const [atHandover, newAtReturn] = await Promise.all([
     findDamages(db, { ...vehicle, ...knownAtHandover }),
     findDamages(db, { ...vehicle, booking_id: booking.id, phase: 'RETURN' }),

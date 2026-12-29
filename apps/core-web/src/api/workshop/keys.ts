@@ -39,6 +39,7 @@ export const workshopKeys = {
   /** AUT-4682: fee lines of a preparation order that still need a cost. */
   feeCosts: (id: string) => [...workshopKeys.order(id), 'fee-costs'] as const,
   intakeChanges: (id: string) => [...workshopKeys.order(id), 'intake-changes'] as const,
+  partyChange: (id: string) => [...workshopKeys.order(id), 'party-change'] as const,
   extraWorkIssued: (id: string) => [...workshopKeys.order(id), 'extra-work-issued'] as const,
   taskLaborEntries: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskLaborEntries', orderId, taskId] as const,

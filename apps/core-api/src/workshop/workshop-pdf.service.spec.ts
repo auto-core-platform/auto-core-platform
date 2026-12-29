@@ -55,6 +55,7 @@ describe('WorkshopPdfService', () => {
     pdf_generated_at: null,
     pdf_render_input: null,
     updatedAt: new Date('2026-04-01T00:00:00.000Z'),
+    tasks: [],
     check_in: null,
   };
 
@@ -231,6 +232,17 @@ describe('WorkshopPdfService', () => {
         generatedAt,
       });
       expect(cloudTasks.enqueuePdfGeneration).not.toHaveBeenCalled();
+      expect(prisma.client.workshopOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          select: expect.objectContaining({
+            tasks: {
+              select: { updatedAt: true },
+              orderBy: { updatedAt: 'desc' },
+              take: 1,
+            },
+          }),
+        }),
+      );
     });
 
     it('regenerates when a completed check-in was recorded after the cached PDF', async () => {
@@ -263,6 +275,69 @@ describe('WorkshopPdfService', () => {
       await expect(
         service.requestGeneration(workshopOrderId, { targetBaseUrl: '' }),
       ).resolves.toMatchObject({ mode: 'generated' });
+    });
+
+    it.each([
+      ['after', '2026-04-01T10:30:00.000Z', 'generated'],
+      ['before', '2026-04-01T09:30:00.000Z', 'cached'],
+    ])(
+      'WHEN a task changed %s the PDF was generated THEN the card is %s',
+      async (_when, taskUpdatedAt, mode) => {
+        prisma.client.workshopOrder.findFirst.mockResolvedValue({
+          ...requestOrderRow,
+          pdf_storage_bucket: 'cached-bucket',
+          pdf_storage_key: 'cached-key.pdf',
+          pdf_generated_at: new Date('2026-04-01T10:00:00.000Z'),
+          pdf_render_input: {
+            schema_version: 2,
+            check_in_content_sha256: null,
+          },
+          tasks: [{ updatedAt: new Date(taskUpdatedAt) }],
+        });
+        process.env.NODE_ENV = 'test';
+        cloudTasks.isEnabled.mockReturnValue(false);
+        jest.spyOn(service, 'generateNow').mockResolvedValue({
+          workshopOrderId,
+          bucket: 'bucket',
+          key: 'workshop-orders/workshop-1.pdf',
+          generatedAt: new Date(),
+        });
+
+        await expect(
+          service.requestGeneration(workshopOrderId, { targetBaseUrl: '' }),
+        ).resolves.toMatchObject({ mode });
+      },
+    );
+
+    it('WHEN a task changed after the PDF was generated and the job is enqueued THEN the old PDF is not served', async () => {
+      const row: Record<string, unknown> = {
+        ...requestOrderRow,
+        pdf_storage_bucket: 'cached-bucket',
+        pdf_storage_key: 'cached-key.pdf',
+        pdf_generated_at: new Date('2026-04-01T10:00:00.000Z'),
+        tasks: [{ updatedAt: new Date('2026-04-01T10:30:00.000Z') }],
+      };
+      prisma.client.workshopOrder.findFirst.mockImplementation(async () => ({
+        ...row,
+      }));
+      prisma.client.workshopOrder.updateMany.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => {
+          Object.assign(row, data);
+          return { count: 1 };
+        },
+      );
+      process.env.NODE_ENV = 'production';
+      cloudTasks.isEnabled.mockReturnValue(true);
+      cloudTasks.enqueuePdfGeneration.mockResolvedValue({ taskId: 'task-1' });
+
+      await expect(
+        service.requestGeneration(workshopOrderId, { targetBaseUrl }),
+      ).resolves.toMatchObject({ mode: 'enqueued' });
+
+      await expect(service.getPdf(workshopOrderId)).rejects.toMatchObject({
+        response: { code: 'WORKSHOP_PDF_NOT_GENERATED' },
+      });
+      expect(storage.getPdfStream).not.toHaveBeenCalled();
     });
 
     it('throws in production without Cloud Tasks config and does not generate inline', async () => {
@@ -547,6 +622,31 @@ describe('WorkshopPdfService', () => {
     }, 15000);
   });
 
+  describe('job card planning data (AUT-4034)', () => {
+    it('hands priority, times, mechanic, bay and the site time zone to the renderer', async () => {
+      const planning = {
+        priority: 'URGENT',
+        scheduled_start_at: new Date('2026-01-19T07:00:00.000Z'),
+        scheduled_end_at: new Date('2026-01-19T09:00:00.000Z'),
+        pickup_promised_at: new Date('2026-01-19T15:00:00.000Z'),
+        mechanic: { name: 'Max Muster' },
+        bay: { name: 'Bühne 2' },
+      };
+      prisma.client.workshopOrder.findFirst.mockResolvedValue({
+        ...generationOrderRow,
+        ...planning,
+        site: { legal_entity_id: null, timezone: 'Europe/London' },
+      });
+
+      await service.generateNow(workshopOrderId);
+
+      expect(renderer.render).toHaveBeenCalledWith(
+        expect.objectContaining({ ...planning, time_zone: 'Europe/London' }),
+        expect.anything(),
+      );
+    }, 15000);
+  });
+
   describe('getPdf', () => {
     it('streams PDF successfully when available', async () => {
       prisma.client.workshopOrder.findFirst.mockResolvedValue({
@@ -554,6 +654,7 @@ describe('WorkshopPdfService', () => {
         order_number: 'WO-42',
         pdf_storage_bucket: 'test-bucket',
         pdf_storage_key: 'workshop-orders/wo-42.pdf',
+        pdf_generated_at: new Date('2026-04-01T10:00:00.000Z'),
       });
 
       const result = await service.getPdf(workshopOrderId);

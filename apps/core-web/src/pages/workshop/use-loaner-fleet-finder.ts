@@ -51,7 +51,12 @@ function usePeriodAvailability(period: LoanerPeriod, bookings: LoanerBooking[]) 
     )
   }, [enabled, data, bookings, from, to])
 
-  return { phase, kinds, loading: enabled && isLoading, failed: enabled && isError }
+  const orderNumbers = useMemo(
+    () => new Map((data?.data ?? []).map((item) => [item.vehicle.id, item.openOrderNumber])),
+    [data],
+  )
+
+  return { phase, kinds, orderNumbers, loading: enabled && isLoading, failed: enabled && isError }
 }
 
 const NO_BOOKINGS: LoanerBooking[] = []
