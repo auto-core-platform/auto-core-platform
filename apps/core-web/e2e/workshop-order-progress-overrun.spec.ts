@@ -395,7 +395,8 @@ test.describe('AUT-2719: work order layout', () => {
       await mockOrder(page, OVER, 'IN_PROGRESS', { checkIn: 'completed', extras: FACTS })
       await openOrder(page)
 
-      const toggle = page.getByRole('button', { name: 'Ölwechsel mit Inspektion', exact: true })
+      // The task row's toggle: a line of this task carries the same text.
+      const toggle = page.locator('button[data-row-toggle]', { hasText: 'Ölwechsel mit Inspektion' })
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-expanded', 'true')
