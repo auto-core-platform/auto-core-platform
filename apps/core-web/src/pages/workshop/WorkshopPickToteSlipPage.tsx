@@ -189,7 +189,6 @@ function SlipParts({ lines }: { lines: WorkshopPickDrawerLine[] }) {
 }
 
 function SlipSheets({ order }: { order: WorkshopOrder }) {
-  const { t } = useTranslation('workshop')
   const printedAt = usePrintedAt()
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
