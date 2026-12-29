@@ -553,6 +553,8 @@ test.describe('AUT-4738 invoice, payment and handover in one dialog', () => {
     })
     await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
     await expect(page.getByRole('button', { name: deWorkshop.checkoutPay.pay })).toBeVisible()
+    // The way without a payment stays, for account customers and leasing.
+    await expect(page.getByRole('button', { name: deWorkshop.checkoutPay.invoiceOnly })).toBeVisible()
 
     const input = await openPalette(page)
     await input.fill(deWorkshop.checkoutPay.pay)
