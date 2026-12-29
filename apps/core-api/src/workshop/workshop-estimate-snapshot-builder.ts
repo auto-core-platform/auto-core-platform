@@ -51,7 +51,7 @@ export type BuiltEstimateSnapshot = {
 /**
  * Builds the customer-facing snapshot of a draft version. Send freezes it, and the draft preview renders it
  * without storing anything, so both show the same document, except that the preview marks incomplete customer data with placeholders
- * while send refuses it. `mode: 'send'` locks the order rows and
+ * and shows lines without a price or with a fitment note, while send refuses both. `mode: 'send'` locks the order rows and
  * the logo; `mode: 'preview'` only reads.
  */
 export async function buildEstimateSnapshotInTx(
@@ -78,11 +78,12 @@ export async function buildEstimateSnapshotInTx(
     : await findOrderInScope(tx, scope, version.estimate.workshop_order_id);
   const sourceLines = collectEstimateSourceLines(order.tasks);
   const sendBlockers = collectEstimateCustomerSendBlockers(sourceLines);
-  if (sendBlockers.length > 0) {
+  // AUT-4774: the internal preview opens with these lines; only sending refuses them.
+  if (sendBlockers.length > 0 && mode === 'send') {
     throw new UnprocessableEntityException({
       code: 'ESTIMATE_CUSTOMER_SEND_BLOCKED',
       message:
-        'The estimate cannot be sent to the customer until zero-price and claimed-fitment lines are resolved.',
+        'The estimate cannot be sent until every line has a price and fitment is checked.',
       blockers: sendBlockers,
     });
   }

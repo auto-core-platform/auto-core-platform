@@ -136,6 +136,8 @@ export interface AppointmentConfirmationInput extends CustomerMessageContext {
   vehicleLabel: string;
   /** The appointment start, already formatted in the site time zone (AUT-2079). */
   appointmentLabel: string;
+  /** Promised pickup, already formatted (AUT-4130). */
+  pickupLabel?: string;
 }
 
 export interface PrivacyDeclarationSignatureLinkInput extends CustomerMessageContext {
@@ -536,6 +538,13 @@ export function renderAppointmentConfirmationEmail(
           vehicleLabel,
           appointment,
         }),
+        ...(input.pickupLabel
+          ? [
+              t('customer.appointmentConfirmation.pickup', {
+                pickup: requiredText('pickupLabel', input.pickupLabel),
+              }),
+            ]
+          : []),
         contactSentence,
         t('customer.appointmentConfirmation.footer', { orderNumber }),
       ],

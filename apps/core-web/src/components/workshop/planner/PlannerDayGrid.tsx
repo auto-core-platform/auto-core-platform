@@ -10,7 +10,7 @@ import { isPastPlannerSlot } from '@/features/workshop/planner/planner-past'
 import { bayKindLabel, plannerBayLabel, useBayKindLabels, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 import { PlannerExtendMenu } from './PlannerExtendMenu'
-import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
+import { PlannerExtendContext, hasExtendTrigger, type TimeAxis } from './planner-extend'
 import { PlannerOnlineRequestBlock } from './PlannerOnlineRequestBlock'
 
 type PlannerOnlineRequest = components['schemas']['PlannerOnlineRequestDto']
@@ -121,7 +121,9 @@ function buildDayTimeline(
     width: (offsets.get(span.end)! - offsets.get(span.start)!) / width * 100,
   }))
 
-  return { slotColumns, width, positioned }
+  const axis = [...offsets].map(([time, offset]) => ({ time, at: offset / width }))
+
+  return { slotColumns, width, positioned, axis }
 }
 
 type PositionedEntry = ReturnType<typeof buildDayTimeline>['positioned'][number]
@@ -132,8 +134,10 @@ function DayBookingLanes({
   conflictOf,
   timezone,
   date,
+  axis,
 }: {
   entries: PositionedEntry[]
+  axis: TimeAxis
   date: string
   dayEnd: Date | null
   timezone: string
@@ -151,6 +155,7 @@ function DayBookingLanes({
 
   return (
     <div
+      data-planner-lane
       className="pointer-events-none relative"
       style={{ height: `${Math.max(1, laneEnds.length) * LANE_HEIGHT_REM}rem` }}
     >
@@ -171,7 +176,7 @@ function DayBookingLanes({
         return (
           <React.Fragment key={booking.orderId}>
             <PlannerBookingBlock booking={booking} conflict={conflictOf(booking)} style={position} timezone={timezone} date={date} />
-            <PlannerExtendMenu booking={booking} dayEnd={dayEnd} style={position} />
+            <PlannerExtendMenu booking={booking} dayEnd={dayEnd} style={position} timezone={timezone} axis={axis} />
           </React.Fragment>
         )
       })}
@@ -242,7 +247,7 @@ export function PlannerDayGrid({
   const closingTime = closingTimeOf(hours, dayWindow)
   const conflictOf = (booking: PlannerBooking) => bookingHoursConflict(booking, hours, timezone, date, now)
   const canExtend = React.useContext(PlannerExtendContext) !== undefined
-  const { width, slotColumns, positioned } = buildDayTimeline(slots, dayEntries(bookings, onlineRequests, canExtend), dayWindow)
+  const { width, slotColumns, positioned, axis } = buildDayTimeline(slots, dayEntries(bookings, onlineRequests, canExtend), dayWindow)
   const rows = bays.map((bay) => ({
     ...bay,
     label: plannerBayLabel(bay, t('planner.grid.inactiveBay'), bayKindLabel(bay, bayKindLabels)),
@@ -257,7 +262,7 @@ export function PlannerDayGrid({
             <p className="text-sm font-semibold text-foreground mb-2">{bay.label}</p>
             <div className="overflow-x-auto rounded-md border border-dashed border-border bg-card">
               <div style={{ minWidth: width }}>
-                <DayBookingLanes entries={bay.entries} dayEnd={closingTime} conflictOf={conflictOf} timezone={timezone} date={date} />
+                <DayBookingLanes entries={bay.entries} dayEnd={closingTime} conflictOf={conflictOf} timezone={timezone} date={date} axis={axis} />
               </div>
             </div>
           </div>
@@ -305,7 +310,7 @@ export function PlannerDayGrid({
                   />
                 ))}
               </div>
-              <DayBookingLanes entries={bay.entries} dayEnd={closingTime} conflictOf={conflictOf} timezone={timezone} date={date} />
+              <DayBookingLanes entries={bay.entries} dayEnd={closingTime} conflictOf={conflictOf} timezone={timezone} date={date} axis={axis} />
             </div>
           </React.Fragment>
         ))}

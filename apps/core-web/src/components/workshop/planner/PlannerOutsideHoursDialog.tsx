@@ -9,7 +9,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { formatTimeInZone } from '@/lib/format'
+import { formatDateTime } from '@/lib/format/display'
 import type { usePlannerDragAndDrop } from '@/pages/workshop/hooks/usePlannerDragAndDrop'
 
 type Props = {
@@ -20,13 +22,19 @@ type Props = {
   timezone: string
 }
 
+/** Times only within one day; with the dates when the window runs over several. */
+function rangeLabel(start: Date, end: Date, timezone: string): string {
+  const sameDay = formatLocalDate(start, timezone) === formatLocalDate(end, timezone)
+  const format = (value: Date) =>
+    sameDay ? formatTimeInZone(value.toISOString(), timezone) : formatDateTime(value, { timeZone: timezone })
+  return `${format(start)}–${format(end)}`
+}
+
 /** Asks before a dropped booking is saved with a window outside the opening hours (AUT-2063). */
 export function PlannerOutsideHoursDialog({ drag, timezone }: Props) {
   const { t } = useTranslation('workshop')
   const { pendingOutsideHours: pending, confirmOutsideHours, cancelOutsideHours } = drag
-  const range = pending
-    ? `${formatTimeInZone(pending.startAt.toISOString(), timezone)}–${formatTimeInZone(pending.endAt.toISOString(), timezone)}`
-    : ''
+  const range = pending ? rangeLabel(pending.startAt, pending.endAt, timezone) : ''
   const hours = pending?.hours
   const hoursLabel =
     !hours || hours.isClosed || !hours.openTime || !hours.closeTime

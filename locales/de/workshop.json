@@ -1039,6 +1039,11 @@
       "end": "Ende",
       "startTime": "Uhrzeit Beginn",
       "endTime": "Uhrzeit Ende",
+      "pickup": {
+        "label": "Abholung zugesagt",
+        "useEnd": "Terminende übernehmen",
+        "beforeEnd": "Abholung liegt vor dem Terminende."
+      },
       "reportedIssue": "Gemeldetes Problem",
       "optional": "Optional",
       "outsideHoursTitle": "Außerhalb der Öffnungszeiten",
@@ -1049,6 +1054,7 @@
       "bayOccupiedDescription": "Überlappung mit {{orderNumber}}. Anderen Zeitraum wählen.",
       "vehicleNoCustomer": "Kein Kunde.",
       "reason": {
+        "pickup": "Abholzeit vervollständigen",
         "vehicle": "Fahrzeug wählen",
         "noCustomer": "Kunde fehlt",
         "bay": "Arbeitsplatz wählen",
@@ -1081,8 +1087,14 @@
       "duration": "Dauer",
       "durationHours": "{{hours}} h",
       "durationDay": "Ganzer Tag",
-      "durationNeedsStart": "Zuerst Startzeit wählen.",
       "durationMinutes": "{{minutes}} min",
+      "suggestions": {
+        "title": "Nächste freie Zeiten",
+        "loading": "Freie Zeiten werden gesucht …",
+        "error": "Freie Zeiten nicht geladen.",
+        "retry": "Erneut suchen",
+        "empty": "Keine freie Zeit gefunden."
+      },
       "pickerlType": "§57a-Begutachtung",
       "pickerlOrderExists": "§57a-Auftrag {{orderNumber}} besteht bereits. Nicht gespeichert.",
       "unknownBayTitle": "Arbeitsplatz nicht verfügbar",
@@ -1123,11 +1135,28 @@
       "undo": "Rückgängig"
     },
     "extend": {
-      "trigger": "Ende von {{order}} ändern",
+      "trigger": "Dauer von {{order}} ändern",
       "plus30": "+30 Min",
       "plus60": "+1 Std",
       "untilClose": "Bis Betriebsschluss",
-      "plusDay": "+1 Tag"
+      "plusDay": "+1 Tag",
+      "title": "Dauer ändern",
+      "minus30": "−30 Min",
+      "minus30_running": "−30 Min (läuft)",
+      "minus30_overdue": "−30 Min (überfällig)",
+      "minus30_minimum": "−30 Min (mind. 30 Min)",
+      "chooseEnd": "Ende wählen",
+      "endDate": "Enddatum",
+      "endTime": "Endzeit",
+      "save": "Ende speichern",
+      "until": "bis {{time}}",
+      "afterPickup": "Ende liegt nach der zugesagten Abholung ({{time}}).",
+      "endReason": {
+        "missing": "Datum und Zeit eingeben",
+        "unchanged": "Neues Ende wählen",
+        "tooShort": "Mindestens 30 Minuten",
+        "running": "Auftrag läuft: nur späteres Ende"
+      }
     },
     "rescheduleNotice": {
       "title": "Kunde informieren",
@@ -1170,7 +1199,10 @@
       "change": "Mechaniker ändern",
       "without": "Ohne Mechaniker",
       "anyway": "Trotzdem verschieben",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "awayDescriptionDuration": "Dauer von {{orderNumber}} trotzdem ändern?",
+      "overlapDescriptionDuration": "Überschneidung mit Auftrag {{other}}. Dauer von {{orderNumber}} trotzdem ändern?",
+      "anywayDuration": "Trotzdem ändern"
     },
     "rows": {
       "label": "Zeilen",
@@ -3724,8 +3756,11 @@
       "decisionRevokedUnsent": "Entscheidung zu Version {{version}} zurückgenommen, neuer Entwurf angelegt",
       "decisionRevoked": "Entscheidung zurückgenommen, Version {{version}} wartet auf Freigabe"
     },
-    "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
-    "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
+    "sendBlocked": "Noch nicht versandbereit",
+    "blockerZeroPrice": "Preis fehlt: {{name}}",
+    "blockerFitment": "Passung prüfen: {{name}}",
+    "blockerMore_one": "{{count}} weitere",
+    "blockerMore_other": "{{count}} weitere",
     "nextSteps": {
       "label": "Nächste Schritte",
       "planAppointment": "Termin planen",

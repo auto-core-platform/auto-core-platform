@@ -178,6 +178,45 @@ describe('WorkshopAppointmentConfirmationService.send', () => {
     expect(outbox.enqueueInTx).toHaveBeenCalledTimes(1);
   });
 
+  const queuedText = (outbox: { enqueueInTx: jest.Mock }): string =>
+    (
+      outbox.enqueueInTx.mock.calls[0] as [unknown, { email: { text: string } }]
+    )[1].email.text;
+
+  it('names the pickup promised for the appointment in the queued mail (AUT-4130)', async () => {
+    const { service, outbox, findOrder } = build({
+      order: order({
+        pickup_promised_at: new Date('2026-12-09T15:00:00.000Z'),
+      }),
+    });
+
+    await service.send('order-1');
+
+    const [query] = findOrder.mock.calls[0] as [
+      { select: Record<string, unknown> },
+    ];
+    expect(query.select.pickup_promised_at).toBe(true);
+    expect(queuedText(outbox)).toContain(
+      'Abholung zugesagt: 09.12.2026, 16:00.',
+    );
+  });
+
+  it('leaves the pickup of the previous visit out of the next-visit mail (AUT-4130)', async () => {
+    const { service, outbox } = build({
+      order: order({
+        status: 'IN_PROGRESS',
+        car_with_customer_since: new Date('2026-12-09T15:00:00.000Z'),
+        scheduled_start_at: new Date('2026-12-16T07:00:00.000Z'),
+        pickup_promised_at: new Date('2026-12-09T15:00:00.000Z'),
+      }),
+    });
+
+    await service.send('order-1');
+
+    expect(queuedText(outbox)).toContain('16.12.2026, 08:00');
+    expect(queuedText(outbox)).not.toContain('Abholung');
+  });
+
   it('answers 404 for an order outside the tenant or site', async () => {
     const { service, outbox } = build({ order: null });
     await expect(service.send('order-1')).rejects.toBeInstanceOf(

@@ -177,6 +177,61 @@ describe('Workshop planner booking (e2e)', () => {
     expect(statuses).toEqual([201, 409]);
   });
 
+  it('AUT-4130: stores the promised pickup and the waiting customer, and the planner shows the latter', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        make: 'VW',
+        model: 'Tiguan',
+        year: 2023,
+        vin: `VIN-PLAN-PICKUP-${Date.now()}`,
+      },
+    });
+
+    // Derived from the clock: far enough ahead to be in the future and clear of the other bookings here.
+    const day = new Date(Date.now() + 400 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const pickupAt = `${day}T14:00:00.000Z`;
+
+    const created = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        vehicleId: vehicle.id,
+        status: 'SCHEDULED',
+        bayId,
+        scheduledStartAt: `${day}T08:00:00.000Z`,
+        scheduledEndAt: `${day}T09:00:00.000Z`,
+        pickupPromisedAt: pickupAt,
+        customerWaits: true,
+      })
+      .expect(201);
+
+    const stored = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: created.body.id, tenant_id: tenantId },
+    });
+    expect(stored.pickup_promised_at?.toISOString()).toBe(pickupAt);
+    expect(stored.customer_waits).toBe(true);
+
+    const planner = await request(app.getHttpServer())
+      .get('/api/workshop/planner')
+      .query({
+        from: `${day}T00:00:00.000Z`,
+        to: `${day}T23:59:59.999Z`,
+      })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(planner.body.bookings).toEqual([
+      expect.objectContaining({
+        orderId: created.body.id,
+        customerWaits: true,
+      }),
+    ]);
+  });
+
   it('rejects create and reschedule into the past with 422 SCHEDULE_START_IN_PAST (AUT-2062)', async () => {
     const vehicle = await prisma.vehicle.create({
       data: {

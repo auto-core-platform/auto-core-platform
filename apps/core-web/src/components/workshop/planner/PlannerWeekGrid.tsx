@@ -13,7 +13,7 @@ import { isPastPlannerDate } from '@/features/workshop/planner/planner-past'
 import { addLocalDays, formatDateLabel, formatLocalDate, localDateRangeToUtc } from '@/features/workshop/planner/planner-time'
 import { bayKindLabel, plannerBayLabel, useBayKindLabels, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
-import { PlannerHighlightContext } from './planner-pending-moves'
+import { PlannerAffectedFocusContext, PlannerHighlightContext } from './planner-pending-moves'
 import { PlannerOnlineRequestBlock } from './PlannerOnlineRequestBlock'
 import { usePlannerCompact } from './use-planner-compact'
 
@@ -55,11 +55,17 @@ function WeekCellNote({ isPast, hours }: { isPast: boolean; hours: EffectiveHour
   return <p className="text-xs text-muted-foreground px-1">{text}</p>
 }
 
-/** Search matches come first so a hit is never folded into the "+N" chip (AUT-2082). */
-function splitWeekCellBookings(bookings: PlannerBooking[], highlighted: ReadonlySet<string>) {
+/** Search matches, then affected orders, come first so they are not folded into the "+N" chip (AUT-2082, AUT-4138). */
+function splitWeekCellBookings(
+  bookings: PlannerBooking[],
+  highlighted: ReadonlySet<string>,
+  focused: ReadonlySet<string> | null,
+) {
+  const rank = (booking: PlannerBooking) =>
+    Number(highlighted.has(booking.orderId)) * 2 + Number(focused?.has(booking.orderId) ?? false)
   const sorted = [...bookings].sort(
     (a, b) =>
-      Number(highlighted.has(b.orderId)) - Number(highlighted.has(a.orderId)) ||
+      rank(b) - rank(a) ||
       Date.parse(a.scheduledStartAt) - Date.parse(b.scheduledStartAt),
   )
   const hidden = sorted.slice(VISIBLE_BOOKINGS)
@@ -67,18 +73,21 @@ function splitWeekCellBookings(bookings: PlannerBooking[], highlighted: Readonly
     visible: sorted.slice(0, VISIBLE_BOOKINGS),
     hiddenCount: hidden.length,
     hiddenMatch: hidden.some((booking) => highlighted.has(booking.orderId)),
+    hiddenAffected: hidden.some((booking) => focused?.has(booking.orderId)),
   }
 }
 
 function MoreOrdersChip({
   count,
   hasMatch,
+  hasAffected,
   date,
   timezone,
   onShowDay,
 }: {
   count: number
   hasMatch: boolean
+  hasAffected: boolean
   date: string
   timezone: string
   onShowDay: (date: string) => void
@@ -89,7 +98,8 @@ function MoreOrdersChip({
     <button
       type="button"
       data-highlighted={hasMatch ? 'true' : undefined}
-      className={`relative z-10 min-h-6 rounded-full border border-border bg-muted px-2 text-xs font-medium text-foreground hover:bg-accent ${hasMatch ? 'ring-2 ring-primary' : ''} focus-visible:ring-1 focus-visible:ring-ring max-lg:min-h-11 max-lg:min-w-11`}
+      data-affected={hasAffected ? 'true' : undefined}
+      className={`relative z-10 min-h-6 rounded-full border ${hasAffected ? 'border-2 border-foreground' : 'border-border'} bg-muted px-2 text-xs font-medium text-foreground hover:bg-accent ${hasMatch ? 'ring-2 ring-primary' : ''} focus-visible:ring-1 focus-visible:ring-ring max-lg:min-h-11 max-lg:min-w-11`}
       aria-label={t('planner.grid.moreOrders', { count, date: formatDateLabel(date, timezone) })}
       onClick={() => onShowDay(date)}
     >
@@ -128,21 +138,23 @@ function WeekDayCell({
 }) {
   const { t } = useTranslation('workshop')
   const droppableId = `planner-week-slot-${bayId}__${date}`
-  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isPast || isInactiveBay })
+  const isBlocked = isPast || isInactiveBay
+  const { isOver, setNodeRef } = useDroppable({ id: droppableId, disabled: isBlocked })
   const highlighted = useContext(PlannerHighlightContext)
-  const { visible, hiddenCount, hiddenMatch } = splitWeekCellBookings(bookings, highlighted)
+  const focused = useContext(PlannerAffectedFocusContext)
+  const { visible, hiddenCount, hiddenMatch, hiddenAffected } = splitWeekCellBookings(bookings, highlighted, focused)
 
   return (
     <div
       ref={setNodeRef}
       data-testid={droppableId}
       data-past={isPast ? 'true' : undefined}
-      className={`relative flex min-h-24 flex-col items-start gap-1 border-r border-b border-border p-1 transition-colors ${weekCellTone(isPast || isInactiveBay, isOver, hours.isClosed)}`}
+      className={`relative flex min-h-24 flex-col items-start gap-1 border-r border-b border-border p-1 transition-colors ${weekCellTone(isBlocked, isOver, hours.isClosed)}`}
     >
       <WeekCellNote isPast={isPast} hours={hours} />
       <button
         type="button"
-        disabled={isPast || isInactiveBay}
+        disabled={isBlocked}
         className="absolute inset-0 z-0 disabled:cursor-not-allowed"
         onClick={() => onDayClick(bayId, date, startIso)}
         aria-label={t('planner.grid.bookSlotAria')}
@@ -159,7 +171,7 @@ function WeekDayCell({
           week={{ date, timezone }}
         />
       ))}
-      <MoreOrdersChip count={hiddenCount} hasMatch={hiddenMatch} date={date} timezone={timezone} onShowDay={onShowDay} />
+      <MoreOrdersChip count={hiddenCount} hasMatch={hiddenMatch} hasAffected={hiddenAffected} date={date} timezone={timezone} onShowDay={onShowDay} />
     </div>
   )
 }

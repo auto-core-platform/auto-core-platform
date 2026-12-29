@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { WARNING } from '@/components/status/status-class-map'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,7 +23,7 @@ export function PlannerBayFitNote({ requirement, bayId, occupancyKnown, onSwitch
   if (!requirement || fitsBayRequirement(requirement, bayId, query.bays)) return null
   const free = occupancyKnown ? findFreeFittingBay({ ...query, requirement }) : undefined
   return (
-    <Alert className="border-warning/30 bg-warning/10 text-warning" data-testid="planner-bay-fit">
+    <Alert className={WARNING} data-testid="planner-bay-fit">
       <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
         {bayFitMessage(requirement, t)}
         {free && (

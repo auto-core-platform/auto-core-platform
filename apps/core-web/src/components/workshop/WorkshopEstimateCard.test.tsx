@@ -518,9 +518,9 @@ describe('WorkshopEstimateCard', () => {
 
     const send = screen.getByRole('button', { name: 'An Kunden senden' }) as HTMLButtonElement
     expect(send.disabled).toBe(true)
-    expect(screen.getByTestId('estimate-customer-send-blockers')).toHaveTextContent(
-      /Nullpreis-Positionen und beanspruchte Passgenauigkeit/i,
-    )
+    const note = screen.getByTestId('estimate-customer-send-blockers')
+    expect(note).toHaveTextContent('Noch nicht versandbereit')
+    expect(note).toHaveTextContent('Preis fehlt: pilot customer washer')
   })
 
   it('never offers a PDF for a DRAFT version', () => {

@@ -1,10 +1,10 @@
 import * as React from 'react'
-import { storedWindow, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePlannerCreateSheet } from './usePlannerCreateSheet'
 import { usePlannerDragAndDrop } from './usePlannerDragAndDrop'
 import { usePlannerBayFitMove } from './usePlannerBayFitMove'
+import { usePlannerDurationChange } from './usePlannerDurationChange'
 import { usePlannerPendingReschedule } from './usePlannerPendingReschedule'
 import { usePlannerRescheduleNotice } from './usePlannerRescheduleNotice'
 import { persistPlannerViewMode } from '@/features/workshop/planner/planner-view-mode'
@@ -24,14 +24,6 @@ export function useWorkshopPlannerPage() {
     [query.bookings, query.bays, query.plannerTimezone],
   )
   const { performReschedule, pendingMoves } = usePlannerPendingReschedule(t, rescheduleContext)
-
-  const extendBooking = React.useCallback<PlannerExtendHandler>(
-    (booking, endIso) => {
-      const { startIso } = storedWindow(booking)
-      performReschedule(booking.orderId, booking.bayId, startIso, Date.parse(endIso) - Date.parse(startIso))
-    },
-    [performReschedule],
-  )
 
   const rescheduleNotice = usePlannerRescheduleNotice(query.bookings, performReschedule)
 
@@ -56,6 +48,17 @@ export function useWorkshopPlannerPage() {
     t,
     bays: query.bays,
     performReschedule: performDrop,
+  })
+
+  const extendBooking = usePlannerDurationChange({
+    bookings: query.bookings,
+    employeesAway: query.employeesAway,
+    openings: query.openings,
+    holidays: query.holidays,
+    loaded: query.loadedRange,
+    plannerTimezone: query.plannerTimezone,
+    t,
+    applyOutcome: drag.applyOutcome,
   })
 
   // One URL write: two separate updates would each start from the same old params and drop one.
