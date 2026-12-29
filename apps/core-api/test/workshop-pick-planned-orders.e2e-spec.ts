@@ -256,6 +256,13 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
     await pick(fixture, freeTote.id).expect(201);
   });
 
+  const cancel = (fixture: Fixture) =>
+    api()
+      .post(`/api/workshop/orders/${fixture.orderId}/cancel`)
+      .set('Authorization', bearer())
+      .send({ reason: 'DUPLICATE' })
+      .expect(200);
+
   /** Reserves the line, cancels the order and leaves it ready to be reopened (AUT-4028). */
   async function cancelReservedOrder() {
     const fixture = await createPlannedOrder(tomorrow());
@@ -268,11 +275,7 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
         locationId: binId,
       })
       .expect(201);
-    await api()
-      .post(`/api/workshop/orders/${fixture.orderId}/cancel`)
-      .set('Authorization', bearer())
-      .send({ reason: 'DUPLICATE' })
-      .expect(200);
+    await cancel(fixture);
     expect(await partState(fixture)).toEqual({
       quantity: 0,
       status: 'CANCELLED',
@@ -361,11 +364,7 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
     const fixture = await createPlannedOrder(tomorrow());
     await pick(fixture).expect(201);
 
-    await api()
-      .post(`/api/workshop/orders/${fixture.orderId}/cancel`)
-      .set('Authorization', bearer())
-      .send({ reason: 'DUPLICATE' })
-      .expect(200);
+    await cancel(fixture);
 
     expect(await listRow(fixture.orderId)).toMatchObject({
       pick_stage: 'RETURN',
