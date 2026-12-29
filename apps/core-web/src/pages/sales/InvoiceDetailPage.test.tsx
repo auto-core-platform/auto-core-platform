@@ -11,7 +11,7 @@ import enSales from '../../../../../locales/en/sales.json' with { type: 'json' }
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { changeUiLanguage } from '@/lib/i18n'
 import { findPageStep, runPageStep } from '@/test/page-steps'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatPercent } from '@/lib/format'
 import * as salesApi from '@/api/sales'
 import * as invoicesApi from '@/api/invoices'
 import type { Invoice } from '@/api/types'
@@ -624,7 +624,7 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
     )
 
     expect(screen.getByText('Volvo V60')).toBeInTheDocument()
-    expect(screen.queryByText('20%')).not.toBeInTheDocument()
+    expect(screen.queryByText(formatPercent(20))).not.toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'USt.' })).not.toBeInTheDocument()
   })
 
@@ -636,7 +636,7 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
       } as Partial<Invoice>),
     )
 
-    expect(screen.getByText('20%')).toBeInTheDocument()
+    expect(screen.getByText(formatPercent(20))).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'USt.' })).toBeInTheDocument()
   })
 
@@ -664,8 +664,8 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
       [`${columns.description}:`, 'Bremsscheiben vorne'],
       [`${columns.qty}:`, '2'],
       [`${columns.unitPrice}:`, formatCurrency(80)],
-      [`${columns.discount}:`, '10%'],
-      [`${columns.tax}:`, '20%'],
+      [`${columns.discount}:`, formatPercent(10)],
+      [`${columns.tax}:`, formatPercent(20)],
       [`${columns.total}:`, formatCurrency(144)],
     ])
     expect(screen.queryByRole('region', { name: 'Scrollbare Tabelle' })).not.toBeInTheDocument()

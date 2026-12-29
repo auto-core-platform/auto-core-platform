@@ -243,13 +243,14 @@ test.describe('Invoice detail settlement outstanding amount (AUT-1069)', () => {
 
   test('WHEN a full credit note leaves nothing outstanding THEN the settle button is gone and the bar shows Offen € 0,00', { tag: ['@golden-invoice'] }, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await openInvoice(page, { outstanding: '0.00' }, { ...issuedInvoice, paid_amount: '0.00', credited_amount: '120.00', outstanding_amount: '0.00' })
 
     const payment = new InvoicePaymentPOM(page)
     await expect(payment.amount('Offen')).toContainText(/€\s0,00/)
     await expect(payment.record).toHaveCount(0)
+    await testInfo.attach('settlement-nothing-outstanding-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 
@@ -776,7 +777,7 @@ test.describe('Invoice detail margin scheme lines (AUT-1709)', () => {
 
         const lines = page.getByRole('table', { name: deSales.invoices.detail.lineItems })
         await expect(lines.getByText('2021 Volvo V60')).toBeVisible()
-        await expect(lines.getByText('20%')).toHaveCount(0)
+        await expect(lines.getByText(/^20\s?%$/)).toHaveCount(0)
         await expect(page.getByRole('columnheader', { name: 'USt.' })).toHaveCount(0)
         await expect(page.getByText('Differenzbesteuerung gemäß § 24 UStG 1994')).toBeVisible()
         expect(errors).toEqual([])

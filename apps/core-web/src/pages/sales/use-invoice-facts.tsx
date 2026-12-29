@@ -5,6 +5,7 @@ import { useSalesOrder } from '@/api/sales-orders'
 import type { Invoice } from '@/api/types'
 import { isSettleableStatus } from '@/components/finance/invoice-settlement-state'
 import type { PageFact } from '@/components/page/RecordPage'
+import { formatMakeModel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateShort } from '@/lib/format'
 import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
@@ -74,7 +75,7 @@ export function useInvoiceFacts(invoice: Invoice, workshopOrderNumber: string | 
       ? {
           id: 'vehicle',
           label: t('invoices.detail.vehicle'),
-          value: [vehicle.plate, `${vehicle.make} ${vehicle.model}`.trim()].filter(Boolean).join(' · '),
+          value: [vehicle.plate, formatMakeModel(vehicle.make, vehicle.model)].filter(Boolean).join(' · '),
           to: can(access, 'vehicle.read') ? at(APP_ROUTE_PATHS.vehicleDetail, invoice.vehicle_id ?? vehicle.id) : null,
         }
       : null,

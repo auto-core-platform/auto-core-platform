@@ -9,7 +9,7 @@ import { deSales } from '@/test/de-sales'
 import * as salesApi from '@/api/sales'
 import type { Invoice, InvoiceItem } from '@/api/types'
 import { formatCurrency } from '@/lib/utils'
-import { formatDateShort } from '@/lib/format'
+import { formatDateShort, formatPercent } from '@/lib/format'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import deFinance from '../../../../../locales/de/finance.json'
 import { findPageStep, runPageStep } from '@/test/page-steps'
@@ -439,12 +439,12 @@ describe('InvoiceDetailPage characterization: line items', () => {
     )
     expect(workshopOrderArgs.every((arg) => arg === '')).toBe(true)
     expect(bodyRows()).toEqual([
-      ['Plain', '2', '1,5 ', formatCurrency(10), '—', '20%', formatCurrency(20)],
-      ['Percent', '1,5', '—', formatCurrency(100), '12.5%', '10%', formatCurrency(131.25)],
-      ['Capped', '1', '—', formatCurrency(40), '100%', '0%', formatCurrency(0)],
-      ['Flat', '1', '—', formatCurrency(40), `-${formatCurrency(5)}`, '20%', formatCurrency(35)],
-      ['Zero', '1', '—', formatCurrency(40), '—', '20%', formatCurrency(40)],
-      ['Broken', '0', '—', formatCurrency(0), '—', '20%', formatCurrency(0)],
+      ['Plain', '2', '1,5 ', formatCurrency(10), '—', formatPercent(20), formatCurrency(20)],
+      ['Percent', '1,5', '—', formatCurrency(100), formatPercent(12.5), formatPercent(10), formatCurrency(131.25)],
+      ['Capped', '1', '—', formatCurrency(40), formatPercent(100), formatPercent(0), formatCurrency(0)],
+      ['Flat', '1', '—', formatCurrency(40), `-${formatCurrency(5)}`, formatPercent(20), formatCurrency(35)],
+      ['Zero', '1', '—', formatCurrency(40), '—', formatPercent(20), formatCurrency(40)],
+      ['Broken', '0', '—', formatCurrency(0), '—', formatPercent(20), formatCurrency(0)],
     ])
   })
 })
@@ -470,7 +470,7 @@ describe('InvoiceDetailPage characterization: workshop task groups', () => {
     mockWorkshop = { data: undefined, isLoading: false, error: new Error('nope') }
     renderPage(makeInvoice({ workshop_order_id: 'wo-1', items: workshopItems.slice(0, 1) }))
     expect(screen.getByText(detail.taskGroupsFailed)).toBeInTheDocument()
-    expect(bodyRows()).toEqual([['Labour', '2', formatCurrency(50), '20%', formatCurrency(100)]])
+    expect(bodyRows()).toEqual([['Labour', '2', formatCurrency(50), formatPercent(20), formatCurrency(100)]])
   })
 
   it('groups lines under matching tasks, once per line, and collects leftovers', () => {
@@ -497,12 +497,12 @@ describe('InvoiceDetailPage characterization: workshop task groups', () => {
     renderPage(makeInvoice({ workshop_order_id: 'wo-1', items: workshopItems }))
     expect(bodyRows()).toEqual([
       ['Service', formatCurrency(120)],
-      ['Labour', '2', formatCurrency(50), '20%', formatCurrency(100)],
-      ['Oil', '1', formatCurrency(20), '20%', formatCurrency(20)],
+      ['Labour', '2', formatCurrency(50), formatPercent(20), formatCurrency(100)],
+      ['Oil', '1', formatCurrency(20), formatPercent(20), formatCurrency(20)],
       ['Second oil', formatCurrency(20)],
-      ['Oil', '1', formatCurrency(20), '20%', formatCurrency(20)],
+      ['Oil', '1', formatCurrency(20), formatPercent(20), formatCurrency(20)],
       [detail.additionalItems, formatCurrency(15)],
-      ['Wiper', '1', formatCurrency(15), '20%', formatCurrency(15)],
+      ['Wiper', '1', formatCurrency(15), formatPercent(20), formatCurrency(15)],
     ])
     expect(screen.getByLabelText(`${detail.taskSubtotal}: ${formatCurrency(120)}`, { normalizer: (text) => text })).toBeInTheDocument()
   })
@@ -514,18 +514,18 @@ describe('InvoiceDetailPage characterization: workshop task groups', () => {
       data: { id: 'wo-1', tasks: [{ id: 't1', title: 'Other', lineItems: [{ description: 'X', qty: 1, unitPrice: 1 }] }] },
     }
     renderPage(makeInvoice({ workshop_order_id: 'wo-1', items: workshopItems.slice(3) }))
-    expect(bodyRows()).toEqual([['Wiper', '1', formatCurrency(15), '20%', formatCurrency(15)]])
+    expect(bodyRows()).toEqual([['Wiper', '1', formatCurrency(15), formatPercent(20), formatCurrency(15)]])
   })
 
   it('needs no heading when the order has no tasks', () => {
     mockWorkshop = { isLoading: false, error: null, data: { id: 'wo-1', tasks: [] } }
     renderPage(makeInvoice({ workshop_order_id: 'wo-1', items: workshopItems.slice(3) }))
-    expect(bodyRows()).toEqual([['Wiper', '1', formatCurrency(15), '20%', formatCurrency(15)]])
+    expect(bodyRows()).toEqual([['Wiper', '1', formatCurrency(15), formatPercent(20), formatCurrency(15)]])
   })
 
   it('needs no heading when the order has no data', () => {
     renderPage(makeInvoice({ workshop_order_id: 'wo-1', items: workshopItems.slice(3) }))
-    expect(bodyRows()).toEqual([['Wiper', '1', formatCurrency(15), '20%', formatCurrency(15)]])
+    expect(bodyRows()).toEqual([['Wiper', '1', formatCurrency(15), formatPercent(20), formatCurrency(15)]])
   })
 })
 

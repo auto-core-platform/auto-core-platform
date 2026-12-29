@@ -5,9 +5,9 @@ import { RecordTable, type RecordColumn, type RecordGroup } from '@/components/p
 import { EmptyValue } from '@/components/ui/empty-value'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatCurrency, formatQuantity } from '@/lib/format'
+import { formatCurrency, formatPercent, formatQuantity } from '@/lib/format'
 import { roundMoney } from '@/lib/money'
-import { formatLineDiscount, formatNumber, toNumber, type InvoiceLineSummary } from './invoice-detail-lines'
+import { formatLineDiscount, toNumber, type InvoiceLineSummary } from './invoice-detail-lines'
 import type { InvoiceLinesState } from './use-invoice-lines'
 
 type RemainingLine = InvoiceCreditContextResponseDto['remainingLines'][number]
@@ -53,7 +53,7 @@ function useLineColumns(invoice: Invoice, lines: readonly InvoiceLineSummary[], 
     id: 'tax', header: header('tax'), kind: 'number',
     // A phone card names only a rate that differs from the usual one.
     onPhone: ({ item }) => toNumber(item.tax_rate) !== invoice.allowed_tax_rates?.[0],
-    cell: ({ item }) => `${formatNumber(toNumber(item.tax_rate))}%`,
+    cell: ({ item }) => formatPercent(toNumber(item.tax_rate), { maximumFractionDigits: 2 }),
   }
   return [
     { id: 'description', header: header('description'), phone: 'title', cell: ({ item }) => item.description },

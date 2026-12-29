@@ -89,7 +89,7 @@ for (const width of [375, 390]) {
     await expect(value(0, columns.discount)).toBeVisible()
     await expect(value(1, columns.discount)).toBeHidden()
     await expect(value(0, columns.tax)).toBeHidden()
-    await expect(value(1, columns.tax)).toHaveText('10%')
+    await expect(value(1, columns.tax)).toHaveText(/^10\s%$/)
     // Rest only for the partly credited line, never for an uncredited one.
     await expect(value(0, columns.remaining)).toBeHidden()
     await expect(value(1, columns.remaining)).toContainText('0,5')
