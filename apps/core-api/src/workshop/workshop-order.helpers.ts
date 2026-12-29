@@ -302,6 +302,11 @@ function catalogItemFields(line: LineWithCatalogItem) {
  * AUT-2404: whether the line keeps its task from being completed. Same predicate as the server gate
  * (`listBlockingPartLineIds`), so the dialog and the 409 never disagree. Only for part lines with loaded reservations.
  */
+/** AUT-4089: only excluded lines carry the field. */
+function pickExclusionField(line: { pick_excluded?: boolean }) {
+  return line.pick_excluded ? { pickExcluded: true } : {};
+}
+
 function blocksCompletionField(
   line: LineWithReservations & {
     id: string;
@@ -445,7 +450,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             itemNo: line.item_no,
             description: line.description,
             requestedText: line.requested_text ?? null,
-            ...(line.pick_excluded ? { pickExcluded: true } : {}),
+            ...pickExclusionField(line),
             replacesItemNo: line.replaces_item_no ?? null,
             replacementListPrice:
               line.replacement_list_price?.toString() ?? null,
