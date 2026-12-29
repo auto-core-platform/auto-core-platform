@@ -28,9 +28,9 @@ import { loanerDriversPayload } from './loaner-drivers'
 import { useLoanerDrivers } from './use-loaner-drivers'
 import { Textarea } from '@/components/ui/textarea'
 
-/** Hand-over protocol of a reserved booking: odometer, fuel, licence check and damage notes. */
 type HandOverTarget = LoanerHeadlineBooking & { loanerVehicleId: string; plannedFrom: string }
 
+/** Hand-over protocol of a reserved booking: odometer, fuel, licence check and damage notes. */
 export function LoanerHandOverDialog({ booking, onClose }: { booking: HandOverTarget | null; onClose: () => void }) {
   return booking ? <LoanerHandOverDialogContent booking={booking} onClose={onClose} /> : null
 }

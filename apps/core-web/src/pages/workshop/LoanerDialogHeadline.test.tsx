@@ -1,10 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
+import { loanerReturnBookingKeys } from '@/api/loaner-return-booking'
 import { LoanerHandOverDialog } from './LoanerHandOverDialog'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
 
@@ -41,15 +42,20 @@ function mockApi({ bookingStatus = 200, damages = [] as unknown[] } = {}) {
 }
 
 function renderWithClient(ui: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <MemoryRouter>{ui}</MemoryRouter>
     </QueryClientProvider>,
   )
+  return client
 }
 
 describe('Loaner dialog headline (AUT-4000)', () => {
-  beforeEach(() => vi.mocked(fetchWithAuth).mockReset())
+  // Braces: a returned mock would run as the teardown hook and wait for the never-answered read below.
+  beforeEach(() => {
+    vi.mocked(fetchWithAuth).mockReset()
+  })
 
   it('return from the work order (id only) names the car and customer and shows hand-over values, driven km and known damages', async () => {
     mockApi({ damages: [{ id: 'd1', zone: 'LEFT', note: 'Kratzer', hasPhoto: false, createdAt: '2026-11-01T08:00:00.000Z' }] })
@@ -68,6 +74,31 @@ describe('Loaner dialog headline (AUT-4000)', () => {
 
     expect(await screen.findByRole('dialog', { name: 'Rückgabe protokollieren' })).toBeInTheDocument()
     expect(screen.queryByTestId('loaner-booking-headline')).toBeNull()
+  })
+
+  it('keeps the dialog and the input when the failed booking read runs again', async () => {
+    mockApi({ bookingStatus: 500 })
+    const client = renderWithClient(<LoanerReturnDialog booking={{ id: 'b1' }} onClose={vi.fn()} />)
+    await screen.findByRole('dialog', { name: 'Rückgabe protokollieren' })
+    fireEvent.change(document.getElementById('return-odometer') as HTMLInputElement, { target: { value: '10250' } })
+
+    const returnRead = () => client.getQueryState(loanerReturnBookingKeys.detail('b1'))
+
+    // Coming back to the tab does not read again.
+    act(() => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+    expect(returnRead()?.fetchStatus).toBe('idle')
+
+    // A booking change elsewhere does; the query is pending again while that read is open.
+    vi.mocked(fetchWithAuth).mockImplementation(() => new Promise<Response>(() => {}))
+    act(() => void client.invalidateQueries({ queryKey: ['loaner'] }))
+    await waitFor(() => expect(returnRead()).toMatchObject({ status: 'pending', fetchStatus: 'fetching' }))
+
+    expect(screen.getByRole('dialog', { name: 'Rückgabe protokollieren' })).toBeInTheDocument()
+    expect(document.getElementById('return-odometer')).toHaveValue('10250')
+    focusManager.setFocused(undefined)
   })
 
   it('hand-over from the work order names the car, customer and period', async () => {

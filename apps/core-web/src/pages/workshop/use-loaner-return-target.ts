@@ -9,7 +9,8 @@ export function useLoanerReturnTarget(booking: LoanerReturnTarget | null): Loane
   // A list row (period end) or a caller with the hand-over values needs no second read.
   const idOnly = booking && booking.odometerOut === undefined && !booking.plannedTo
   const missingId = idOnly ? booking.id : ''
-  const { data, isError } = useLoanerReturnBooking(missingId)
+  const { data, isFetched } = useLoanerReturnBooking(missingId)
   if (!missingId) return booking
-  return data ?? (isError ? booking : null)
+  // `isFetched` stays true when a failed read runs again; `isError` would not, and the open dialog would close.
+  return data ?? (isFetched ? booking : null)
 }

@@ -17,6 +17,9 @@ export function useLoanerReturnBooking(id: string) {
     enabled: Boolean(id),
     gcTime: 0,
     retry: false,
+    // Late data must not arrive just because the user switched tabs while filling in the form.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     queryFn: () => fetchJsonWithAuth(`${LOANER_BOOKINGS_API}/${id}`, 'Failed to fetch loaner booking'),
   })
 }
