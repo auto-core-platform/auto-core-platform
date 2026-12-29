@@ -266,7 +266,8 @@ describe('Abrechnen und kassieren on the workshop order (AUT-4738)', () => {
     renderPage()
     expect(await screen.findByTestId('palette-workOrder.checkoutAndPay')).toBeTruthy()
     fireEvent.click(screen.getByTestId('palette-workOrder.checkoutAndPay'))
-    expect(await screen.findByRole('dialog')).toBeTruthy()
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByTestId('checkout-amount').textContent).toContain('120,00')
   })
 
   it('WHEN a discount is invalid THEN "Abrechnen und kassieren" creates and issues nothing, also from Cmd+K (AUT-4063)', async () => {
