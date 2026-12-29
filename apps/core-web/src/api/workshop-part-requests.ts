@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { parseHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import type { WorkshopPartRequest } from '@/api/types'
@@ -28,6 +28,13 @@ export function useWorkshopPartRequests(enabled = true, status: PartRequestFilte
   })
 }
 
+/** The lists that show a part line's state: requests, pick queue and orders. */
+function invalidatePartLineViews(queryClient: QueryClient) {
+  queryClient.invalidateQueries({ queryKey: workshopKeys.partRequests() })
+  queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+  queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+}
+
 export const useAssignWorkshopPartRequest = () => {
   const queryClient = useQueryClient()
   return useMutation<unknown, Error, { lineItemId: string; catalogItemId: string }>({
@@ -44,9 +51,7 @@ export const useAssignWorkshopPartRequest = () => {
       return response.json()
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workshopKeys.partRequests() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      invalidatePartLineViews(queryClient)
       // A line that just got its article becomes orderable on the shortages page (AUT-2309).
       queryClient.invalidateQueries({ queryKey: partsShortageKeys.all })
     },
@@ -69,10 +74,6 @@ export const useSetWorkshopPartPickExclusion = () => {
       }
       return response.json()
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workshopKeys.partRequests() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
-    },
+    onSuccess: () => invalidatePartLineViews(queryClient),
   })
 }
