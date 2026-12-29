@@ -102,6 +102,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/protocol'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ terms: null, signatures: [], damageClaimDueOn: null, damageClaimRule: null }) }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
       await route.fulfill({
         status: 200,

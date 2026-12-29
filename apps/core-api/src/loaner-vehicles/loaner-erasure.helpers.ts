@@ -244,8 +244,12 @@ async function clearClosedLoanTexts(
       damage_notes_out: null,
       damage_notes_in: null,
       fee_waived_reason: null,
+      terms_snapshot: Prisma.DbNull,
       daily_rate_reason: null,
     },
+  });
+  await tx.loanerProtocolSignature.deleteMany({
+    where: { tenant_id: tenantId, booking: closed },
   });
   await tx.loanerVehicleDamage.updateMany({
     where: { tenant_id: tenantId, booking: closed },

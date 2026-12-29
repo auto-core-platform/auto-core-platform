@@ -75,6 +75,7 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
           <LoanerRateField
             value={rate}
             error={rateError}
+            storedCents={vehicle?.dailyRateCents}
             onChange={(value) => {
               setRate(value)
               setRateError(undefined)

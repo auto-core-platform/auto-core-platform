@@ -19,6 +19,10 @@ vi.mock('@/api/loaner-vehicles', async (importOriginal) => ({
   useHandOverLoanerBooking: () => ({ mutateAsync: handOver, isPending: false }),
 }))
 
+const protocol = vi.hoisted(() => ({ data: undefined as { terms: { deductibleCents: number | null } | null } | undefined }))
+vi.mock('@/api/loaner-protocol', () => ({ useLoanerProtocol: () => protocol }))
+vi.mock('./LoanerSignDialog', () => ({ LoanerSignDialog: ({ phase }: { phase: string }) => <div data-testid='sign-dialog'>{phase}</div> }))
+
 const booking = { id: 'b1', loanerVehicleId: 'lv1', plannedFrom: new Date().toISOString() }
 
 function renderDialog(onClose = vi.fn()) {
@@ -143,5 +147,33 @@ describe('LoanerHandOverDialog begun damage (AUT-3980)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('LoanerHandOverDialog loan conditions (AUT-3992)', () => {
+  const warning = 'Kein Selbstbehalt hinterlegt'
+
+  it('warns when the conditions have no deductible, and closes after saving', async () => {
+    protocol.data = { terms: null }
+    const onClose = vi.fn()
+    renderDialog(onClose)
+    expect(screen.getByText(warning, { exact: false })).toBeInTheDocument()
+    fillProtocol()
+    save()
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(screen.queryByTestId('sign-dialog')).toBeNull()
+    protocol.data = undefined
+  })
+
+  it('offers to sign right after saving when terms are approved', async () => {
+    protocol.data = { terms: { deductibleCents: 50000 } }
+    const onClose = vi.fn()
+    renderDialog(onClose)
+    expect(screen.queryByText(warning, { exact: false })).toBeNull()
+    fillProtocol()
+    save()
+    expect(await screen.findByTestId('sign-dialog')).toHaveTextContent('HANDOVER')
+    expect(onClose).not.toHaveBeenCalled()
+    protocol.data = undefined
   })
 })

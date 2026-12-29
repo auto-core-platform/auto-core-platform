@@ -5,6 +5,7 @@ import { CoreValueTaxationCard } from '../CoreValueTaxationCard'
 import { FreightInCostCard } from '../FreightInCostCard'
 import { ShopSuppliesCard } from '../ShopSuppliesCard'
 import { StandardFeesCard } from '../StandardFeesCard'
+import { LoanerTermsCard } from '../LoanerTermsCard'
 import { LegalEntityAccountingSummary } from '../LegalEntityAccountingSummary'
 import { LegalEntitySectionNav } from '../LegalEntitySectionNav'
 import type { LegalEntitySection } from '../legal-entity-sections'
@@ -36,6 +37,7 @@ export function LegalEntityDetail({
       </div>
       {section === 'standard-fees' ? <StandardFeesCard entity={entity} /> : null}
       {section === 'accounting' ? <LegalEntityAccountingSummary entity={entity} /> : null}
+      {section === 'loaner-terms' ? <LoanerTermsCard entity={entity} /> : null}
       <div hidden={section !== 'branding'}>
         <DocumentBrandingSettings entity={entity} />
       </div>

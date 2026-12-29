@@ -85,3 +85,36 @@ test('WHEN a standard fee is created THEN it is found on an order and added with
   expect(errors).toEqual([])
   await testInfo.attach('standard-fee-picked-on-order-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
+
+test('WHEN the loan conditions section is opened THEN the sample text can be adapted and approved (AUT-3992)', async ({
+  page,
+}, testInfo) => {
+  const errors = trackErrors(page)
+  const entity = createMockLegalEntity()
+  const terms = deSettings.legalEntities.loanerTerms
+  const get = (path: string, json: () => unknown) =>
+    page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: json() }))
+
+  await mockScopeContextHandshake(page)
+  await mockCommonSettingsApi(page)
+  await get(`/api/legal-entities/${entity.id}/bank-accounts`, () => [])
+  await get(`/api/legal-entities/${entity.id}/document-branding`, () => null)
+  await get(`/api/legal-entities/${entity.id}/document-branding/footer-status`, () => ({ outdated: false }))
+  await get('/api/legal-entities', () => [entity])
+  await get(`/api/legal-entities/${entity.id}/accounting-profile`, () =>
+    createMockAccountingProfile({ legal_entity_id: entity.id, tenant_id: entity.tenant_id }),
+  )
+  await get('/api/sites', () => [])
+  await get('/api/workshop/loaner-terms', () => ({ current: null }))
+
+  await page.goto(`/settings/legal-entities/${entity.id}/loaner-terms`)
+  await page.getByRole('button', { name: terms.useSample }).click()
+  await expect(page.getByRole('textbox', { name: terms.body, exact: true })).toHaveValue(/Wer fahren darf/)
+  const approve = page.getByRole('button', { name: terms.approve })
+  await expect.poll(async () => Math.round((await approve.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+  expect(errors).toEqual([])
+  const section = page.getByRole('region', { name: terms.title })
+  await testInfo.attach('loaner-terms-settings-de-375', { body: await section.screenshot(), contentType: 'image/png' })
+})

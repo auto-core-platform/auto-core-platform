@@ -1,11 +1,17 @@
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { LoanerRateHint } from './loaner-rate-hint'
 
-type Props = { value: string; error: string | undefined; onChange: (value: string) => void }
+type Props = {
+  value: string
+  error: string | undefined
+  storedCents: number | null | undefined
+  onChange: (value: string) => void
+}
 
 /** Daily rate of a loaner vehicle with the server's refusal below the field. */
-export function LoanerRateField({ value, error, onChange }: Props) {
+export function LoanerRateField({ value, error, storedCents, onChange }: Props) {
   const { t } = useTranslation('workshop')
   return (
     <div className='space-y-2'>
@@ -25,6 +31,7 @@ export function LoanerRateField({ value, error, onChange }: Props) {
           {error}
         </p>
       ) : null}
+      <LoanerRateHint entered={value} stored={storedCents} />
     </div>
   )
 }

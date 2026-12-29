@@ -4,6 +4,10 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import {
+  LOANER_PROTOCOL_ALREADY_SIGNED,
+  LOANER_PROTOCOL_NOT_SIGNABLE,
+  LOANER_DEDUCTIBLE_ACK_REQUIRED,
+  LOANER_SIGNATURE_INVALID,
   LOANER_ABROAD_COUNTRIES_REQUIRED,
   LOANER_DRIVER_DETAILS_REQUIRED,
   LOANER_LICENCE_EXPIRED,
@@ -409,6 +413,34 @@ export function loanerNonTaxableGroupInvalidException(): BadRequestException {
     code: LOANER_NON_TAXABLE_GROUP_INVALID,
     message:
       'Choose an active 0 % revenue group that is not the default fee group.',
+  });
+}
+
+export function loanerProtocolAlreadySignedException(): ConflictException {
+  return new ConflictException({
+    code: LOANER_PROTOCOL_ALREADY_SIGNED,
+    message: 'This protocol is already signed.',
+  });
+}
+
+export function loanerProtocolNotSignableException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_PROTOCOL_NOT_SIGNABLE,
+    message: 'The protocol can only be signed after the handover or return.',
+  });
+}
+
+export function loanerDeductibleAckRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_DEDUCTIBLE_ACK_REQUIRED,
+    message: 'The deductible must be acknowledged before signing.',
+  });
+}
+
+export function loanerSignatureInvalidException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_SIGNATURE_INVALID,
+    message: 'The signature image is not a valid PNG.',
   });
 }
 

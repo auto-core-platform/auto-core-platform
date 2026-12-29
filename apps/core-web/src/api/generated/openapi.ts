@@ -8114,6 +8114,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-bookings/{id}/protocol": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerProtocolController_getProtocol"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-bookings/{id}/signatures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LoanerProtocolController_sign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-bookings/{id}/signatures/{phase}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerProtocolController_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerTermsController_getCurrent"];
+        put?: never;
+        post: operations["LoanerTermsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchases": {
         parameters: {
             query?: never;
@@ -16481,6 +16545,23 @@ export interface paths {
         };
         /** What "Kassieren" takes for this order: recipient, gross, down payments, amount and payment way (AUT-4731) */
         get: operations["SalesOrderCheckoutController_checkout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/workshop-orders/{orderId}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What "Abrechnen und kassieren" does for a workshop order: customer share, payment way, open drafts and checks (AUT-4738) */
+        get: operations["WorkshopOrderCheckoutController_checkout"];
         put?: never;
         post?: never;
         delete?: never;
@@ -29703,6 +29784,13 @@ export interface components {
             fuelIn: number | null;
             damageNotesOut: string | null;
             damageNotesIn: string | null;
+            /**
+             * Format: date
+             * @description Deadline for a damage claim after the return.
+             */
+            damageClaimDueOn: string | null;
+            /** @enum {string|null} */
+            damageClaimRule: "AT_NOTIFY_30_DAYS" | "AT_COURT_1_YEAR" | "DE_6_MONTHS" | null;
             driverLicenceChecked?: boolean;
             licenceCheckedById?: string | null;
             licenceCheckedByName?: string | null;
@@ -30007,6 +30095,79 @@ export interface components {
             fuelFlatFeeCents: number | null;
             nonTaxableRevenueGroupId: number | null;
             taxTypes: components["schemas"]["LoanerChargeTaxTypesDto"];
+        };
+        LoanerProtocolTermsDto: {
+            version: number;
+            /** @enum {string} */
+            language: "de" | "en";
+            text: string;
+            returnPlace: string | null;
+            deductibleCents: number | null;
+            dailyRateCents: number | null;
+            freeKm: number | null;
+            pricePerKmCents: number | null;
+            insuranceNote: string | null;
+        };
+        LoanerProtocolSignatureDto: {
+            /** @enum {string} */
+            phase: "HANDOVER" | "RETURN";
+            signedByName: string;
+            /** Format: date-time */
+            signedAt: string;
+        };
+        LoanerProtocolResponseDto: {
+            /** @description Terms frozen at hand-over; before it the current approved version. */
+            terms: components["schemas"]["LoanerProtocolTermsDto"] | null;
+            signatures: components["schemas"]["LoanerProtocolSignatureDto"][];
+            /** Format: date */
+            damageClaimDueOn: string | null;
+            /** @enum {string|null} */
+            damageClaimRule: "AT_NOTIFY_30_DAYS" | "AT_COURT_1_YEAR" | "DE_6_MONTHS" | null;
+        };
+        SignLoanerProtocolDto: {
+            /** @enum {string} */
+            phase: "HANDOVER" | "RETURN";
+            signedByName: string;
+            /** @description PNG data URL from the signature pad. */
+            signature: string;
+            /** @description Required at hand-over when the terms carry a deductible. */
+            deductibleAcknowledged?: boolean;
+        };
+        LoanerTermsVersionDto: {
+            version: number;
+            /** @enum {string} */
+            language: "de" | "en";
+            body: string;
+            returnPlace: string | null;
+            deductibleCents: number | null;
+            fineProcessingCents: number | null;
+            fuelSurchargeCents: number | null;
+            freeKm: number | null;
+            pricePerKmCents: number | null;
+            accidentPhone: string | null;
+            vignette: boolean;
+            casco: boolean;
+            /** Format: date-time */
+            approvedAt: string;
+        };
+        LoanerTermsResponseDto: {
+            current: components["schemas"]["LoanerTermsVersionDto"] | null;
+        };
+        LoanerTermsInputDto: {
+            /** Format: uuid */
+            legalEntityId: string;
+            /** @enum {string} */
+            language: "de" | "en";
+            body: string;
+            returnPlace?: string | null;
+            deductibleCents?: number | null;
+            fineProcessingCents?: number | null;
+            fuelSurchargeCents?: number | null;
+            freeKm?: number | null;
+            pricePerKmCents?: number | null;
+            accidentPhone?: string | null;
+            vignette: boolean;
+            casco: boolean;
         };
         CreateVehiclePurchaseDto: {
             /** @enum {string} */
@@ -39777,6 +39938,36 @@ export interface components {
             /** @enum {string|null} */
             blocker: "CUSTOMER_BLOCKED" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER" | null;
             invoice: components["schemas"]["CheckoutInvoiceDto"] | null;
+        };
+        WorkshopCheckoutOpenDraftDto: {
+            costBearer: components["schemas"]["CostBearer"];
+            /** @description Gross, two decimals. */
+            gross: string;
+        };
+        WorkshopOrderCheckoutDto: {
+            /** @description The order's site; its register takes cash. */
+            siteId: string;
+            recipientName: string;
+            recipientEmail: string | null;
+            /** @description The customer's share before down payments. */
+            gross: string;
+            /** @description Down payments the invoice deducts. */
+            downPayments: string;
+            /** @description Open amount of the customer. */
+            amountToPay: string;
+            /**
+             * @description Null: the company takes no cash or card in ACP.
+             * @enum {string|null}
+             */
+            paymentWay: "REGISTER" | "EXTERNAL_KASSE" | "SIGNED" | null;
+            registers: components["schemas"]["RegisterPaymentRegisterDto"][];
+            blockers: ("PARTS_INCOMPLETE" | "ESTIMATE_NOT_APPROVED" | "EXTRA_WORK_UNCONFIRMED" | "PAYER_MISSING" | "CUSTOMER_BLOCKED" | "ORDER_NUMBER_MISSING" | "APPROVAL_MISSING" | "CUSTOMER_DATA_INCOMPLETE" | "BILL_TO_CHANGED" | "DRAFT_STALE" | "DRAFT_BEARER_MISSING" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER")[];
+            /** @description The customer's invoice of this billing round. */
+            invoice: components["schemas"]["CheckoutInvoiceDto"] | null;
+            /** @description Creating the drafts is still to be done. */
+            createsDrafts: boolean;
+            /** @description Warranty and goodwill invoices that stay drafts. */
+            openDrafts: components["schemas"]["WorkshopCheckoutOpenDraftDto"][];
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -56418,6 +56609,118 @@ export interface operations {
             };
         };
     };
+    LoanerProtocolController_getProtocol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerProtocolResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerProtocolController_sign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignLoanerProtocolDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerProtocolResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerProtocolController_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                phase: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    LoanerTermsController_getCurrent: {
+        parameters: {
+            query: {
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerTermsResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerTermsController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanerTermsInputDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerTermsResponseDto"];
+                };
+            };
+        };
+    };
     VehiclePurchaseController_findAll: {
         parameters: {
             query: {
@@ -71296,6 +71599,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesOrderCheckoutDto"];
+                };
+            };
+        };
+    };
+    WorkshopOrderCheckoutController_checkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderCheckoutDto"];
                 };
             };
         };
