@@ -5,6 +5,7 @@ import { useAccess } from '@/access/use-access'
 import { useCreateDraftInvoice, useIssueInvoice } from '@/api/invoices'
 import type { CreateDraftInvoiceResponse, WorkshopOrder } from '@/api/types'
 import { fetchWorkshopOrderCheckout, useWorkshopOrderCheckoutPreview } from '@/api/workshop-order-checkout'
+import { ClientValidationError } from '@/api/api-error'
 import { useVehicleHandover } from '@/components/workshop/use-vehicle-handover'
 import type { IssueInvoice } from '@/components/checkout/checkout-types'
 import { readIssuedInvoice } from '@/components/checkout/use-checkout'
@@ -27,17 +28,24 @@ function customerDraftId(created: CreateDraftInvoiceResponse): string | null {
  * The customer's invoice through the existing steps (drafts, then issue). Each call reads what is there, so a
  * repeat after a failure creates nothing twice. Null: the customer gets no invoice.
  */
-function useCustomerInvoice(orderId: string, createDraft: CreateDraft) {
+function useCustomerInvoice(orderId: string, createDraft: CreateDraft, blockedReason: string | null) {
   const issue = useIssueInvoice()
+  const assertAllowed = () => {
+    if (blockedReason) throw new ClientValidationError(blockedReason)
+  }
 
   return async (onDraft: (invoiceId: string) => void) => {
     const fresh = await fetchWorkshopOrderCheckout(orderId)
     let invoiceId = fresh.invoice?.id ?? null
-    if (!invoiceId && fresh.createsDrafts) invoiceId = customerDraftId(await createDraft.mutateAsync(orderId))
+    if (!invoiceId && fresh.createsDrafts) {
+      assertAllowed()
+      invoiceId = customerDraftId(await createDraft.mutateAsync(orderId))
+    }
     if (!invoiceId) return null
     onDraft(invoiceId)
     const current = await readIssuedInvoice(invoiceId)
     if (current.status !== 'DRAFT') return current
+    assertAllowed()
     await issue.mutateAsync(invoiceId)
     return readIssuedInvoice(invoiceId)
   }
@@ -86,13 +94,16 @@ function labelKeyOf(offer: WorkshopCheckoutOffer) {
 }
 
 /** "Abrechnen und kassieren" of a workshop order (AUT-4738): whether it is offered and the open dialog. */
-export function useWorkshopOrderCheckout(order: WorkshopOrder, createDraft: CreateDraft) {
+export function useWorkshopOrderCheckout(order: WorkshopOrder, createDraft: CreateDraft, invalidDiscount = false) {
   const { t } = useTranslation('workshop')
   const access = useAccess()
   const { offer, opened, open, close } = useCheckoutOffer(order, access)
   const handover = useCheckoutHandover(order, access)
 
-  const customerInvoice = useCustomerInvoice(order.id, createDraft)
+  // An issued invoice is only collected: its discounts are fixed.
+  const blocked = invalidDiscount && !(offer?.mode === 'pay' && offer.issued)
+  const blockedReason = blocked ? t('checkoutSummary.disabledInvalidDiscount') : null
+  const customerInvoice = useCustomerInvoice(order.id, createDraft, blockedReason)
   const issueInvoice: IssueInvoice = async (onDraft) => {
     const invoice = await customerInvoice(onDraft)
     if (!invoice) throw new Error(t('checkoutPay.nothingToPay'))
@@ -101,13 +112,14 @@ export function useWorkshopOrderCheckout(order: WorkshopOrder, createDraft: Crea
 
   const label = offer ? t(labelKeyOf(offer)) : ''
   const action = useMemo(() => createWorkOrderCheckoutPayAction(label), [label])
-  const record = useMemo(() => ({ id: order.id }), [order.id])
+  const record = useMemo(() => ({ id: order.id, invalidDiscount: blocked }), [order.id, blocked])
   const context = { run: () => void open() }
   const definitions = useMemo(() => (label ? [action] : []), [action, label])
   usePublishCurrentRecordActions('workshop_order', record, definitions, context, access, order.order_number ?? order.id)
 
   return {
     offered: offer !== null,
+    blockedReason,
     action,
     record,
     context,

@@ -2447,6 +2447,8 @@
     "expand": "Expand {{task}}",
     "collapse": "Collapse {{task}}",
     "reopenTask": "Go to items",
+    "discountRange": "0 to {{max}}",
+    "disabledInvalidDiscount": "Correct the invalid discount",
     "taskDiscountCaption": "Discount % per task",
     "taskDiscountFor": "Discount % for {{task}}",
     "noDiscount": "No discount",
