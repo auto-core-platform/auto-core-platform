@@ -5,6 +5,7 @@ import { accessForRole } from '@/access/test-access'
 import { executeEntityAction } from './entity-action'
 import {
   createWorkOrderLoanerBookAction,
+  createWorkOrderLoanerMatchPickupAction,
   hasOpenLoanerBooking,
   toWorkOrderLoanerRecord,
   type WorkOrderLoanerRecord,
@@ -60,8 +61,20 @@ describe('work order loaner booking action (AUT-2015)', () => {
       status: 'SCHEDULED',
       customerId: 'c',
       hasOpenLoaner: true,
+      loanerShortUntil: null,
     })
     expect(hasOpenLoanerBooking({ status: 'RETURNED' })).toBe(false)
     expect(hasOpenLoanerBooking(null)).toBe(false)
+  })
+
+  // AUT-4001: the palette and `?action=` run "extend to pickup" through this action.
+  it('extends to the pickup only while the loaner is short, with the right to change bookings', () => {
+    const match = createWorkOrderLoanerMatchPickupAction(t)
+    expect(match.isEnabled({ ...open, loanerShortUntil: '2099-01-05T16:00:00.000Z' })).toBe(true)
+    expect(match.isEnabled({ ...open, loanerShortUntil: null })).toBe(false)
+    expect(match.isAllowed(accessForRole('TECH'))).toBe(false)
+    const navigate = vi.fn()
+    executeEntityAction(match, open, { navigate })
+    expect(navigate).toHaveBeenCalledWith('/workshop/orders/order-1?action=workOrder.loanerMatchPickup')
   })
 })

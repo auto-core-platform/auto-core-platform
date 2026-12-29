@@ -9,14 +9,12 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 import { LoanerPickerlNotice } from './LoanerPickerlNotice'
 import { toLocalDateTimeInput } from './loaner-datetime'
 import {
   LoanerOverlapAlert,
-  readBookedPeriod,
-  readOverlapConflict,
+  reportExtendFailure,
   type BookedPeriod,
   type OverlapConflict,
 } from './loaner-overlap-conflict'
@@ -54,9 +52,7 @@ function LoanerExtendDialogContent({ booking, onClose }: { booking: LoanerBookin
       toast.success(t('loaner.toast.extendSuccess'))
       onClose()
     } catch (error) {
-      const overlap = readOverlapConflict(error) ?? readBookedPeriod(error)
-      if (overlap) setConflict(overlap)
-      else toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
+      reportExtendFailure(error, setConflict, t('loaner.toast.saveFailed'))
     }
   }
 
