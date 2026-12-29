@@ -110,10 +110,10 @@ describe('vendor palette context (AUT-1836)', () => {
     )
   }
 
-  it('offers no step of its own that the open page has blocked', () => {
-    const ids = vendorSection(0, [], [ENTITY_ACTION_IDS.vendorDelete])?.items.map((item) => item.id)
-    expect(ids).not.toContain(ENTITY_ACTION_IDS.vendorDelete)
-    expect(ids).not.toEqual([])
+  it('greys out a step of its own that the open page has blocked', () => {
+    const items = vendorSection(0, [], [ENTITY_ACTION_IDS.vendorDelete])?.items ?? []
+    expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual([ENTITY_ACTION_IDS.vendorDelete])
+    expect(items.length).toBeGreaterThan(1)
   })
 
   it('lists a step once that the open page offers too, and adds what only the page has', () => {

@@ -190,6 +190,11 @@ describe('SalesOrderTotalsBar (AUT-4741)', () => {
     expect(main().querySelector('button')).toHaveAccessibleDescription(next.reason.lines[linesBlock])
   })
 
+  it('WHEN the lines hold back a quote THEN its button points to the reason too', () => {
+    show({ next: { main: 'convertQuote', beside: null, reason: null }, pending: true, linesBlock: 'invalid' }, order({ status: 'QUOTE' }))
+    expect(main().querySelector('button')).toHaveAccessibleDescription(next.reason.lines.invalid)
+  })
+
   it('WHEN a save runs, or the step only opens a page, THEN nothing is said about the lines', () => {
     const { rerender } = show({ ...ORDER_PARTS, pending: true, linesBlock: 'saving' })
     expect(main().querySelector('button')).not.toHaveAccessibleDescription()

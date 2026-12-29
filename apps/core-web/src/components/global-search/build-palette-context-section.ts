@@ -848,12 +848,12 @@ export function buildPaletteContextSection(
   translations: PaletteContextTranslations,
   runContexts: PaletteContextRunContexts,
   mountedActions: PaletteContextAction[] = [],
-  /** Steps the open page has blocked: they must not run past it from here. */
+  /** Steps the open page has blocked: they stay visible but cannot run past it from here. */
   blockedIds: readonly string[] = [],
 ): PaletteContextActionSection | null {
   // A page built with `useRecordActions` offers its steps itself: the same step is listed once, as the page runs it.
   const items = [...paletteItems({ ref, access, records, translations, runContexts }), ...mountedActions]
-    .filter((item) => !blockedIds.includes(item.id))
+    .map((item) => (blockedIds.includes(item.id) ? { ...item, disabled: true } : item))
   const filtered = filterPaletteContextActions(
     [...new Map(items.map((item) => [item.id, item])).values()],
     query,

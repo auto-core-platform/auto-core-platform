@@ -82,7 +82,7 @@ export function useRecordActions<TRecord extends { id: string }, TContext>(
     }
   }, [steps, busy])
   usePublishCurrentRecordActions(entity, record, runnable, context, access, name, blocked)
-  return steps.flatMap((step) => toPageAction(step, record, context, access)).map((action) => (busy ? { ...action, disabled: true } : action))
+  return steps.flatMap((step) => toPageAction(step, record, context, access)).map((action) => (busy ? { ...action, disabled: true, href: undefined } : action))
 }
 
 /** At most one main step: the first one offered. A second one, or one beside an own main button, moves to "⋯". */

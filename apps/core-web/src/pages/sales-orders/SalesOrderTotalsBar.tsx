@@ -106,7 +106,7 @@ function AdvanceButton({ order, actions, describedBy, main = false }: ButtonProp
   )
 }
 
-function ConvertButton({ order, actions }: ButtonProps) {
+function ConvertButton({ order, actions, describedBy }: ButtonProps) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const context = useSalesQuoteRunContext()
@@ -119,6 +119,7 @@ function ConvertButton({ order, actions }: ButtonProps) {
       runContext={context}
       access={access}
       disabled={context.pending || actions.pending}
+      aria-describedby={describedBy}
     />
   )
 }

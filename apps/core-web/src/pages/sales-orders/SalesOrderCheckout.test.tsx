@@ -138,7 +138,7 @@ function Page({ order, step }: { order: SalesOrder; step: SalesOrderMainActionKi
   const checkout = useSalesOrderCheckout(order, false)
   const next = withCheckout({ main: step, beside: null, reason: null }, checkout)
   const invoicing = { onCreateInvoice: vi.fn(), onCreatePartialInvoice: vi.fn(), pending: false }
-  const { actions } = useSalesOrderSteps(order, { next, checkout, editorBlocked: false, invoicing: false, ...invoicing })
+  const { actions } = useSalesOrderSteps(order, { next, checkout, editorBlocked: false, busy: false, advancing: false, ...invoicing })
   return (
     <>
       <RecordPage back={{ to: '/sales-orders', label: 'back' }} title="SO" statusLabel="Status" actions={actions}>lines</RecordPage>

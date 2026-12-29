@@ -48,7 +48,7 @@ Flags of a step:
 
 `side` as a list gives every entry its own panel. Keep an entry that is empty now as `null`, so the others keep what is typed in them.
 
-A step that both the page and the record search offer appears once in Ctrl+K: the page runs it. A step that is blocked on the page is blocked in Ctrl+K as well.
+A step that both the page and the record search offer appears once in Ctrl+K: the page runs it. A step that is blocked on the page is blocked in Ctrl+K as well; a step the search knows itself stays visible there, greyed out.
 
 Pass `busy` to `useRecordActions` while one step of the record is running: until it is done no other step starts, neither on the page nor in Ctrl+K.
 

@@ -50,8 +50,10 @@ describe('useRecordActions', () => {
   })
 
   it('starts no step, on the page or in Ctrl+K, while one of the record is running', () => {
-    const steps: PageStep<Item, undefined>[] = [{ place: 'main', action: action('a.send') }, { place: 'more', action: action('a.save'), pending: true }]
+    const steps: PageStep<Item, undefined>[] = [{ place: 'main', action: { ...action('a.send'), href: () => '/next' } }, { place: 'more', action: action('a.save'), pending: true }]
     const { result } = renderHook(() => useRecordActions('invoice', { record, context: undefined, steps, name: 'R-1', busy: true }))
+    // A link would stay clickable.
+    expect(result.current.every((entry) => entry.href === undefined)).toBe(true)
     expect(result.current.map((entry) => entry.disabled)).toEqual([true, true])
     expect(published.mock.calls[0]?.[2]).toEqual([])
     expect(published.mock.calls[0]?.[6]).toEqual(['a.send', 'a.save'])

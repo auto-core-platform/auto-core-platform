@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useIsMutating } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { can, canAny } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useDownPayments } from '@/api/down-payments'
 import { useInvoice } from '@/api/sales'
-import { useSalesOrder } from '@/api/sales-orders'
+import { ADVANCE_STATUS_MUTATION_KEY, useSalesOrder } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { DownPaymentsCard } from '@/components/down-payments/DownPaymentsCard'
 import { RecordPage } from '@/components/page/RecordPage'
@@ -233,7 +234,9 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const [totalsSlot, setTotalsSlot] = useState<HTMLElement | null>(null)
   const isQuote = isSalesQuoteStatus(order.status)
   const editorBlocked = linesBlock !== null
-  const pending = handingOffInvoice || editorBlocked
+  const advancing = useIsMutating({ mutationKey: ADVANCE_STATUS_MUTATION_KEY }) > 0
+  const busy = handingOffInvoice || advancing
+  const pending = busy || editorBlocked
   const supply = useSalesOrderSupply(order)
   const ordering = useCounterOrdering(order.id, !isQuote)
   const { next, checkout, confirmAndOrder, outstanding, openDownPaymentId } = useNextStep(order, { supply, ordering, pending })
@@ -268,7 +271,8 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
     next,
     checkout,
     pending,
-    invoicing: handingOffInvoice,
+    busy,
+    advancing,
     editorBlocked,
     onCreateInvoice: createInvoiceAfterSave,
     onCreatePartialInvoice: createPartialInvoiceAfterSave,

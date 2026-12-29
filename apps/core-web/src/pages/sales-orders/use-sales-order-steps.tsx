@@ -1,9 +1,7 @@
 import { useMemo } from 'react'
-import { useIsMutating } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ADVANCE_STATUS_MUTATION_KEY } from '@/api/sales-orders'
 import { useAccess } from '@/access/use-access'
 import type { SalesOrder } from '@/api/types'
 import { menuEntry } from '@/components/document/DocumentMoreMenu'
@@ -44,8 +42,10 @@ type Situation = {
   checkout: SalesOrderCheckoutStep
   /** The lines are being saved or are not valid: nothing is billed from this state. */
   pending: boolean
-  /** The invoice is being created. */
-  invoicing: boolean
+  /** A step of the order is running, here or in the bar: no other one starts. */
+  busy: boolean
+  /** The running step is the change to the next status. */
+  advancing: boolean
   /** Only the lines: a quote cannot go out from this state. */
   editorBlocked: boolean
   onCreateInvoice: (order: SalesOrder) => void
@@ -104,8 +104,7 @@ export function useSalesOrderSteps(order: SalesOrder, situation: Situation) {
   const { t } = useTranslation('sales')
   const cancel = useSalesOrderCancel(order)
   const context = useStepContext(situation, cancel.runContext.onCancel)
-  const advancing = useIsMutating({ mutationKey: ADVANCE_STATUS_MUTATION_KEY }) > 0
-  const { next, pending } = situation
+  const { next, pending, busy, advancing } = situation
   const invoiceIsMain = isInvoiceStep(next)
   const partialBeside = next.beside === 'partialInvoice'
 
@@ -122,8 +121,8 @@ export function useSalesOrderSteps(order: SalesOrder, situation: Situation) {
     ],
     [t, advancing, cancel.action],
   )
-  const shared = { record: order, context, name: order.order_number, busy: situation.invoicing || advancing }
-  usePublishCurrentRecordActions('sales_order', order, NO_STEPS, context, useAccess(), order.order_number, situation.invoicing ? INVOICE_IDS : NO_IDS)
+  const shared = { record: order, context, name: order.order_number, busy }
+  usePublishCurrentRecordActions('sales_order', order, NO_STEPS, context, useAccess(), order.order_number, busy ? INVOICE_IDS : NO_IDS)
   const billingActions = useRecordActions('sales_order', { ...shared, steps: billing })
   const otherActions = useRecordActions('sales_order', { ...shared, steps: others })
   const quoteActions = useSalesQuoteSteps(order, situation.editorBlocked)
