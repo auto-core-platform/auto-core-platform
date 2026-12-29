@@ -1,5 +1,8 @@
-import type { ComponentProps, ReactElement } from 'react'
-import { Trans } from 'react-i18next'
+import type { Namespace, ParseKeys, TOptions } from 'i18next'
+import type { ReactElement } from 'react'
+import { Trans, type TransProps } from 'react-i18next'
+
+type SafeTOptions = TOptions & { context?: undefined }
 
 /**
  * Safe wrapper around react-i18next <Trans>.
@@ -13,7 +16,12 @@ import { Trans } from 'react-i18next'
  * values are parsed as plain text nodes; <Trans> decodes the entities again after parsing, so
  * special characters (like ampersands, slashes, quotes) still render as written.
  */
-export function SafeTrans({ tOptions, ...props }: ComponentProps<typeof Trans>): ReactElement {
+export function SafeTrans<Key extends ParseKeys<Ns>, Ns extends Namespace = 'common'>({
+  tOptions,
+  ...props
+}: TransProps<Key, Ns, undefined, undefined, SafeTOptions>): ReactElement {
+  // Typed by the caller's namespace: `ComponentProps<typeof Trans>` expands every key of every namespace, which
+  // the compiler gives up on (TS2589).
   const safeTOptions = {
     ...tOptions,
     interpolation: {
@@ -22,5 +30,5 @@ export function SafeTrans({ tOptions, ...props }: ComponentProps<typeof Trans>):
     },
   }
 
-  return <Trans tOptions={safeTOptions} {...props} />
+  return <Trans<Key, Ns, undefined, undefined, SafeTOptions> tOptions={safeTOptions} {...props} />
 }
