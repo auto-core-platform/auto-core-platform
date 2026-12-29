@@ -79,6 +79,13 @@ describe('createLineOrderActions (AUT-4061)', () => {
     expect(run.moveLine).toHaveBeenCalledWith('t1', ['c', 'p'])
   })
 
+  it('skips a line the server sent without an id', () => {
+    const lines = [{ description: 'Ohne Nummer' }, { id: 'o', description: 'Motoröl' }] as { id: string; description: string }[]
+    const [copyAction, moveAction] = createLineOrderActions([{ id: 't', title: 'Service', lines }], false, lineLabels)
+    expect(childrenOf(copyAction).map((child) => child.label)).toEqual(['Motoröl · Service'])
+    expect(moveAction.isEnabled!(record)).toBe(false)
+  })
+
   it('is off on a locked order and needs the right to edit lines', () => {
     for (const action of createLineOrderActions(lineTasks, true, lineLabels)) expect(action.isEnabled!(record)).toBe(false)
     for (const action of [copy, move]) {

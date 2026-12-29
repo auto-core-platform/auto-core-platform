@@ -71,8 +71,10 @@ export function createLineOrderActions(
   labels: LineOrderLabels,
 ): EntityActionDefinition<{ id: string }, LineOrderRunContext>[] {
   const rows = tasks.flatMap((task) => {
-    const ids = task.lines.map((line) => line.id)
-    return task.lines.map((line) => ({ line, taskId: task.id, ids, label: `${line.description} · ${task.title}` }))
+    // A line without an id cannot be named to the server, so it gets no entry.
+    const lines = task.lines.filter((line) => line.id)
+    const ids = lines.map((line) => line.id)
+    return lines.map((line) => ({ line, taskId: task.id, ids, label: `${line.description} · ${task.title}` }))
   })
   const copyId = ENTITY_ACTION_IDS.workOrderLineCopy
   const moveId = ENTITY_ACTION_IDS.workOrderLineMove
@@ -102,7 +104,7 @@ export function createLineOrderActions(
       label: labels.move,
       icon: ArrowUpDown,
       isAllowed: (access) => can(access, 'workshop.task.lines.edit'),
-      isEnabled: () => !locked && tasks.some((task) => task.lines.length > 1),
+      isEnabled: () => !locked && rows.some((row) => row.ids.length > 1),
       children: (['up', 'down'] as const).map((direction) => {
         const directionId = `${moveId}.${direction}`
         const Icon = direction === 'up' ? ArrowUp : ArrowDown
