@@ -98,7 +98,7 @@ export function OrderFileRow({
       <RowStatus file={file} />
       <RowIssues file={file} />
       <div className="flex flex-wrap gap-2">
-        <RegistryActionButton action={actions.download} variant="default" whenUnavailable="disable" {...shared} />
+        <RegistryActionButton action={actions.download} variant="outline" whenUnavailable="disable" {...shared} />
         <RegistryActionButton action={actions.copy} variant="outline" {...shared} />
         {file.portalUrl && canSendPurchaseOrder(access) && (
           <Button asChild variant="outline" className="min-h-11">

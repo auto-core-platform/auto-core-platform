@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures/test";
 import { DE_FINANCE } from "./helpers/de-finance";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { mockCursorList } from "./utils/cursor-list-mock";
@@ -9,6 +9,8 @@ import {
 } from "./utils/mock-factories";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 import { expectNoPageScroll } from "./utils/phone-layout";
+import { heightOf } from "./utils/height-of";
+import { chooseOrderStep, expectNoOrderSteps, openOrderMenu } from "./utils/purchase-order-steps";
 import { trackErrors } from "./utils/track-errors";
 
 /** AUT-2575: a sent order is cancelled with a reason ("Rest stornieren" once goods arrived), never deleted. */
@@ -117,12 +119,14 @@ for (const width of [375, 1280]) {
       const bodies = await mockOrder(page, { status: "SENT" });
       await openOrder(page);
 
-      const trigger = page.getByTestId("po-cancel-order");
-      await expect(trigger).toHaveText(DE_FINANCE.actions.cancelOrder);
+      const menu = await openOrderMenu(page, "status");
+      const trigger = menu.getByRole("menuitem", {
+        name: DE_FINANCE.actions.cancelOrder,
+        exact: true,
+      });
+      await expect(trigger).toBeVisible();
       if (width < 768) {
-        expect(
-          (await trigger.boundingBox())?.height ?? 0,
-        ).toBeGreaterThanOrEqual(44);
+        await expect.poll(heightOf(trigger)).toBeGreaterThanOrEqual(44);
       }
       await trigger.click();
 
@@ -148,10 +152,8 @@ for (const width of [375, 1280]) {
       await expect(page.getByTestId("po-read-only-note")).toHaveText(
         detail.readOnlyCancelled,
       );
-      await expect(page.getByTestId("po-cancel-order")).toHaveCount(0);
-      await expect(
-        page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }),
-      ).toHaveCount(0);
+      // Neither cancelling again nor receiving: no main button and no menu is left.
+      await expectNoOrderSteps(page);
       expect(bodies).toEqual([{ reason: REASON }]);
       await expect(page.getByText(detail.cancel.done)).toBeVisible();
       await expect(page.getByText(detail.cancel.done)).toBeHidden({ timeout: 15000 });
@@ -169,10 +171,7 @@ for (const width of [375, 1280]) {
       await mockOrder(page, { status: "PARTIAL", received: 5 });
       await openOrder(page);
 
-      await expect(page.getByTestId("po-cancel-order")).toHaveText(
-        DE_FINANCE.actions.cancelRest,
-      );
-      await page.getByTestId("po-cancel-order").click();
+      await chooseOrderStep(page, "status", DE_FINANCE.actions.cancelRest);
       const dialog = page.getByTestId("po-cancel-dialog");
       await expect(dialog.getByRole("heading")).toContainText(
         "Rest von PO-2026-0042 stornieren",

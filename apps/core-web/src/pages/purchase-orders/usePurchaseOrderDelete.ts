@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -8,15 +9,15 @@ import { getErrorMessage } from "@/lib/error-utils";
 export function usePurchaseOrderDelete(orderId: string | undefined) {
   const { t } = useTranslation("finance");
   const navigate = useNavigate();
-  const deleteOrder = useDeletePurchaseOrder();
-  return async () => {
+  const { mutateAsync: deleteOrder } = useDeletePurchaseOrder();
+  return useCallback(async () => {
     if (!orderId) return;
     try {
-      await deleteOrder.mutateAsync(orderId);
+      await deleteOrder(orderId);
       toast.success(t("purchaseOrders.list.deleted"));
       navigate("/purchase-orders");
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t("purchaseOrders.list.deleteFailed")));
     }
-  };
+  }, [deleteOrder, navigate, orderId, t]);
 }

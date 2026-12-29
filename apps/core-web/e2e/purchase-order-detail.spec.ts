@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures/test";
 import { DE_STATUS } from "./helpers/de-enums";
 import { trackFlowErrors } from "./helpers/flow-errors";
 import { DE_FINANCE } from "./helpers/de-finance";
@@ -16,6 +16,8 @@ import {
   createMockListResponse,
 } from "./utils/mock-factories";
 import { mockDeliveryTargets } from "./utils/mock-delivery-targets";
+import { heightOf } from "./utils/height-of";
+import { chooseOrderStep, openOrderMenu, orderMainButton, orderMenuButton } from "./utils/purchase-order-steps";
 
 test.beforeEach(async ({ page }) => mockDeliveryTargets(page));
 
@@ -143,13 +145,11 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       },
     );
 
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receipts`), (route) => route.fulfill({ json: [] }));
+
     await corePage.navigate(`/purchase-orders/${PO_ID}`);
 
-    const sendButton = page.getByRole("button", {
-      name: DE_FINANCE.actions.markAsSent,
-    });
-    await expect(sendButton).toBeVisible();
-    await sendButton.click();
+    await chooseOrderStep(page, "status", DE_FINANCE.actions.markAsSent);
     await expect(page.getByText(DE_STATUS.SENT, { exact: true })).toBeVisible();
   });
 
@@ -163,7 +163,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       vendor: mockVendor,
       items: [],
     });
-    const json = (body: unknown) => async (route: import("@playwright/test").Route) => {
+    const json = (body: unknown) => async (route: import("./fixtures/test").Route) => {
       if (route.request().method() !== "GET") return route.fallback();
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     };
@@ -195,8 +195,17 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       await page.goto(`/purchase-orders/${PO_ID}`);
       await expect(page.getByRole("heading", { name: "PO-2026-0005", exact: true })).toBeVisible();
 
-      await expect(page.getByRole("button", { name: DE_FINANCE.actions.markAsSent })).toBeDisabled();
-      await expect(page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods })).toBeDisabled();
+      const reason = DE_FINANCE.purchaseOrders.detail.noItemsReason;
+      await expect(orderMainButton(page)).toHaveText(DE_FINANCE.actions.send);
+      await expect(orderMainButton(page)).toBeDisabled();
+      await expect(orderMainButton(page)).toHaveAccessibleDescription(reason);
+      for (const [menu, name] of [["status", DE_FINANCE.actions.markAsSent], ["more", DE_FINANCE.actions.receiveGoods]] as const) {
+        const entry = (await openOrderMenu(page, menu)).getByRole("menuitem", { name });
+        await expect(entry).toBeDisabled();
+        await expect(entry).toContainText(reason);
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+      }
       await expect(page.getByTestId("po-no-items-hint")).toBeVisible();
       expect(problems, "no console, page or API errors while the empty order loads").toEqual([]);
       await expectNoPageScroll(page);
@@ -208,10 +217,9 @@ test.describe("Blueprint: Purchase Order Detail", () => {
 
     // AUT-659 scenario 5: the purchase order header (PageHeader migration) keeps the phone layout.
     await test.step("header actions fit 375px with 44px targets", async () => {
-      for (const name of [DE_FINANCE.actions.markAsSent, DE_FINANCE.actions.receiveGoods]) {
-        const box = (await page.getByRole("button", { name }).first().boundingBox())!;
-        expect(box.x + box.width, name).toBeLessThanOrEqual(375);
-        expect(box.height, name).toBeGreaterThanOrEqual(44);
+      for (const target of [orderMainButton(page), orderMenuButton(page, "status"), orderMenuButton(page, "more")]) {
+        await expect.poll(heightOf(target)).toBeGreaterThanOrEqual(44);
+        await expect(target).toBeInViewport({ ratio: 1 });
       }
       await expectNoPageScroll(page);
     });
@@ -379,7 +387,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       page.on("response", (response) => {
         if (response.status() >= 400) flowErrors.push(`${response.status()} ${response.url()}`);
       });
-      const json = (body: () => unknown) => (route: import("@playwright/test").Route) =>
+      const json = (body: () => unknown) => (route: import("./fixtures/test").Route) =>
         route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body()) });
       await mockScopeContextHandshake(page);
       await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json(() => []));
@@ -422,7 +430,9 @@ test.describe("Blueprint: Purchase Order Detail", () => {
 
       await page.goto(`/purchase-orders/${PO_ID}`);
       const receiptsTitle = DE_FINANCE.purchaseOrders.detail.receipts.title;
-      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.receipts.empty)).toBeVisible();
+      await expect(orderMainButton(page)).toBeEnabled();
+      // Nothing received yet: the side panel has no card for it.
+      await expect(page.getByTestId("purchase-order-receipts-card")).toHaveCount(0);
 
       const bookReceipt = async (fields: { deliveryNote: string; date: string; note: string; quantity: string }) => {
         await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
@@ -436,8 +446,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
           contentType: "image/png",
         });
         const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
-        const box = await confirm.boundingBox();
-        expect(box?.height ?? 0).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 36);
+        await expect.poll(heightOf(confirm)).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 36);
         await confirm.click();
         await expect(dialog).toBeHidden();
       };
@@ -472,7 +481,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
   test("AUT-1563: WHEN the receipts cannot be loaded THEN the card shows an error message and the order stays usable", async ({ page }, testInfo) => {
     const mockVendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
     const order = createMockPurchaseOrder({ id: PO_ID, order_number: "PO-2026-0006", status: "SENT", vendor_id: VENDOR_ID, vendor: mockVendor, items: [] });
-    const json = (body: unknown) => (route: import("@playwright/test").Route) =>
+    const json = (body: unknown) => (route: import("./fixtures/test").Route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     await mockScopeContextHandshake(page);
     await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
@@ -508,8 +517,8 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     });
   }
   async function testReceiveWarehouse(
-    page: import("@playwright/test").Page,
-    testInfo: import("@playwright/test").TestInfo,
+    page: import("./fixtures/test").Page,
+    testInfo: import("./fixtures/test").TestInfo,
     viewport: { name: string; width: number; height: number },
     mode: "preselected" | "blocked",
   ) {
@@ -543,7 +552,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       page.on("response", (response) => {
         if (response.status() >= 400) flowErrors.push(`${response.status()} ${response.url()}`);
       });
-      const json = (body: unknown) => (route: import("@playwright/test").Route) =>
+      const json = (body: unknown) => (route: import("./fixtures/test").Route) =>
         route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
       await mockScopeContextHandshake(page);
       await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), json([]));
@@ -597,8 +606,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
         contentType: "image/png",
       });
       await page.getByRole("option", { name: /WH-VIE-01/ }).click();
-      const box = await confirm.boundingBox();
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 36);
+      await expect.poll(heightOf(confirm)).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 36);
       await testInfo.attach(`receipt-warehouse-chosen-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: "image/png",
@@ -658,6 +666,12 @@ test.describe("Blueprint: Purchase Order Detail", () => {
       AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`),
       async (route) => route.fulfill({ json: [] }),
     );
+
+    await mockScopeContextHandshake(page);
+    await mockDeliveryTargets(page);
+    for (const path of ["/api/inventory/locations", "/api/workshop/resources", `/api/purchase-orders/${PO_ID}/receipts`]) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }));
+    }
 
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto(`/purchase-orders/${PO_ID}`);
@@ -730,6 +744,8 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await page.addInitScript(() => {
       window.localStorage.setItem("e2e-active-role", "TECH");
     });
+    await mockScopeContextHandshake(page);
+    await page.route(AutoCorePage.apiRouteMatcher("/api/mechanic/queue"), (route) => route.fulfill({ json: { data: [] } }));
     await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) =>
       route.fulfill({ json: [] }),
     );
@@ -791,7 +807,7 @@ test.describe("Blueprint: Purchase Order Detail", () => {
 });
 
 /** App errors of a flow: page errors, console errors, failed or >= 400 purchase-order/inventory calls. */
-function collectAppErrors(page: import("@playwright/test").Page): string[] {
+function collectAppErrors(page: import("./fixtures/test").Page): string[] {
   const errors: string[] = [];
   const watched = (url: string) => url.includes("/api/purchase-orders") || url.includes("/api/inventory");
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
@@ -809,7 +825,7 @@ function collectAppErrors(page: import("@playwright/test").Page): string[] {
 }
 
 async function setupQuickAdd(
-  page: import("@playwright/test").Page,
+  page: import("./fixtures/test").Page,
   part: Record<string, unknown>,
   otherBrandPart?: Record<string, unknown>,
   supportedBrands: { id: number; name: string }[] = [{ id: 1, name: "Bosch" }],
@@ -821,7 +837,7 @@ async function setupQuickAdd(
     supportedBrands,
   });
   const order = createMockPurchaseOrder({ id: poId, status: "DRAFT", vendor_id: vendor.id, vendor, items: [] });
-  const json = (body: () => unknown) => (route: import("@playwright/test").Route) =>
+  const json = (body: () => unknown) => (route: import("./fixtures/test").Route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body()) });
   const errors = collectAppErrors(page);
   const posts: { items: { unitCost: number }[] }[] = [];
@@ -853,7 +869,9 @@ async function setupQuickAdd(
     const hits = candidates.filter((c) => c && String(c.sku).toLowerCase().includes(term));
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(createMockListResponse(hits)) });
   });
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), json(() => []));
+  for (const path of ["unbilled-receipts", "articles"]) {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/${path}`), json(() => []));
+  }
 
   await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate(`/purchase-orders/${poId}`);
   const search = page.getByPlaceholder(DE_FINANCE.purchaseOrders.detail.searchPartsPlaceholder);
@@ -902,6 +920,10 @@ test("AUT-2583: WHEN the hint link is followed THEN the vendor opens on the Mark
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}`), (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(detail) }),
   );
+  const surroundings = { "/api/brands": createMockListResponse([]), [`/api/vendors/${vendor.id}/bank-history`]: [], [`/api/vendors/${vendor.id}/payables`]: { open_amount: "0.00", overdue_amount: "0.00", open_count: 0, overdue_count: 0 } };
+  for (const [path, body] of Object.entries(surroundings)) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }));
+  }
   await page.getByTestId("po-no-vendor-brands-hint").getByRole("link", { name: "Marken am Lieferanten zuordnen" }).click();
   await expect(page).toHaveURL(new RegExp(`/vendors/${vendor.id}\\?tab=brands`));
   await expect(page.getByRole("tab", { name: "Marken" })).toHaveAttribute("aria-selected", "true");
@@ -963,6 +985,8 @@ test.describe('AUT-1565: order value', () => {
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/purchase-orders');
+    // Sorting while the first answer is still on its way would cancel that request.
+    await expect(page.getByRole('cell', { name: /536,00/ })).toBeVisible();
     await page.getByRole('button', { name: 'Wert', exact: true }).click();
     await expect.poll(() => requests.some((url) => url.includes('sortField=total_amount'))).toBe(true);
     await expect(page.getByRole('cell', { name: /536,00/ })).toBeVisible();
@@ -983,3 +1007,77 @@ test.describe('AUT-1565: order value', () => {
     expect(errors).toEqual([]);
   });
   });
+
+test.describe('Purchase order on one page', () => {
+  for (const { name, width, height, dark } of [
+    { name: '1440', width: 1440, height: 900, dark: false },
+    { name: '390', width: 390, height: 844, dark: false },
+    { name: '375', width: 375, height: 812, dark: false },
+    { name: 'dark-1440', width: 1440, height: 900, dark: true },
+  ]) {
+    test(`WHEN a partly delivered order is opened THEN one main button, facts, lines, side panel and totals are there (de-${name})`, async ({ page }, testInfo) => {
+      await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+      const id = 'po-one-page';
+      const vendor = createMockVendor({ id: 'vendor-one-page', name: 'Beispiel Teilehandel', email: 'bestellung@teilehandel.example' });
+      const order = {
+        ...createMockPurchaseOrder({
+          id,
+          order_number: 'PO-2026-0815',
+          status: 'PARTIAL',
+          vendor_id: vendor.id,
+          vendor,
+          items: [
+            { id: 'line-1', catalog_item_id: 'cat-1', quantity: 10, quantity_received: 4, unit_cost: 12.5, catalog_item: { sku: 'OF-1007', name: 'Ölfilter' } },
+            { id: 'line-2', catalog_item_id: 'cat-2', quantity: 2, quantity_received: 2, unit_cost: 48, catalog_item: { sku: 'BB-2040', name: 'Bremsbelag vorne' } },
+          ],
+        }),
+        createdAt: '2026-12-14T08:00:00.000Z',
+        sent_at: '2026-12-14T10:00:00.000Z',
+      };
+      const receipt = {
+        id: 'receipt-1',
+        delivery_note_number: 'LS-4711',
+        received_on: '2026-12-16',
+        note: null,
+        received_by: { id: 'user-1', name: 'Anna Teile' },
+        createdAt: '2026-12-16T09:00:00.000Z',
+        lines: [{ purchase_order_item_id: 'line-1', quantity: 4 }, { purchase_order_item_id: 'line-2', quantity: 2 }],
+        reversed: null,
+        reversal_block: null,
+      };
+      const sent = {
+        id: 'h1:0', type: 'ORDER_SENT', occurredAt: '2026-12-14T10:00:00.000Z', actor: { userId: 'user-1', name: 'Anna Teile', isSystem: false },
+        itemId: null, itemLabel: null, from: null, to: null,
+      };
+      await mockScopeContextHandshake(page);
+      const answers: Record<string, unknown> = {
+        '/api/me/sites': [],
+        '/api/saved-views': [],
+        '/api/vendors': createMockListResponse([vendor]),
+        '/api/inventory': createMockListResponse([]),
+        [`/api/vendors/${vendor.id}/unbilled-receipts`]: [],
+        [`/api/purchase-orders/${id}`]: order,
+        [`/api/purchase-orders/${id}/receipts`]: [receipt],
+        [`/api/purchase-orders/${id}/history`]: { data: [sent], nextCursor: null },
+      };
+      for (const [path, body] of Object.entries(answers)) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }));
+      }
+
+      await page.setViewportSize({ width, height });
+      await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate(`/purchase-orders/${id}`);
+
+      await expect(page.getByRole('heading', { name: 'PO-2026-0815', exact: true })).toBeVisible();
+      await expect(page.locator('html')).toHaveClass(dark ? /dark/ : /^(?!.*dark)/);
+      await expect(orderMainButton(page)).toHaveText(DE_FINANCE.actions.receiveGoods);
+      await expect(page.getByTestId('po-vendor-link')).toHaveAttribute('href', `/vendors/${vendor.id}`);
+      await expect(page.getByTestId('po-total-net')).toContainText('221,00');
+      await expect(page.getByTestId('po-open-value')).toContainText('75,00');
+      const side = page.getByTestId('document-side-panel');
+      await expect(side.getByTestId('purchase-order-receipts')).toContainText('LS-4711');
+      await expect(side.getByTestId('purchase-order-history-entry')).toHaveCount(1);
+      await expectNoPageScroll(page);
+      await testInfo.attach(`purchase-order-page-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  }
+});

@@ -1,8 +1,9 @@
-import { test, expect, type Page, type TestInfo } from "@playwright/test";
+import { test, expect, type Page, type TestInfo } from "./fixtures/test";
 import deErrors from "../../../locales/de/errors.json" with { type: "json" };
 import deFinance from "../../../locales/de/finance.json" with { type: "json" };
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
+import { orderMainButton } from "./utils/purchase-order-steps";
 import { expectNoPageScroll } from "./utils/phone-layout";
 import {
   createMockPurchaseOrder,
@@ -309,14 +310,16 @@ test.describe("AUT-3287: take back and correct a goods receipt", () => {
     await attach(testInfo, "goods-receipt-reversal-refused-de-1280", await page.screenshot({ animations: "disabled" }));
   });
 
-  test("an order without receipts shows the empty text and no actions", async ({ page }, testInfo) => {
+  test("an order without receipts shows no receipts card and no receipt actions", async ({ page }, testInfo) => {
     await mockOrderPage(page, []);
+    const receiptsAnswered = page.waitForResponse((response) => response.url().endsWith(`/api/purchase-orders/${PO_ID}/receipts`));
     await openOrder(page, 1280);
+    await receiptsAnswered;
 
-    const empty = page.getByText(receipts.empty, { exact: true });
-    await expect(empty).toBeVisible();
+    await expect(orderMainButton(page)).toHaveText(deFinance.actions.receiveGoods);
+    await expect(receiptsCard(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: receipts.reverse })).toHaveCount(0);
-    await attach(testInfo, "goods-receipt-empty-de-1280", await cardShot(page));
+    await attach(testInfo, "goods-receipt-none-de-1280", await page.screenshot());
   });
 
   test("a member who may not receive goods sees the receipt without actions", async ({ page }, testInfo) => {

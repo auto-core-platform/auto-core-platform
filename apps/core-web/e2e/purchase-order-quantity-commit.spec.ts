@@ -1,8 +1,9 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures/test";
 import { DE_FINANCE } from "./helpers/de-finance";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { trackErrors } from "./utils/track-errors";
 import { mockPurchaseOrder, openPurchaseOrder, PO_MOCK_ID } from "./utils/purchase-order-mocks";
+import { chooseOrderStep } from "./utils/purchase-order-steps";
 
 const SEND = DE_FINANCE.purchaseOrders.detail.send;
 
@@ -23,18 +24,19 @@ for (const width of [375, 1280]) {
     test(`WHEN a quantity is typed and Escape is pressed THEN nothing is sent and the old quantity returns (${width}px)`, async ({ page }, testInfo) => {
       const errors = trackErrors(page);
       const writes = await mockPurchaseOrder(page, { status: "DRAFT" });
+      await page.clock.install();
       const input = await openQuantityField(page);
       await input.pressSequentially("55");
       // Longer than the former 750 ms autosave debounce.
-      await page.waitForTimeout(1800);
+      await page.clock.fastForward(1800);
       await input.press("Escape");
 
       const quantity = page.getByRole("button", { name: "12", exact: true });
       await expect(quantity).toBeVisible();
-      await page.waitForTimeout(1000);
-      expect(writes).toEqual([]);
+      await page.clock.fastForward(1000);
       await quantity.scrollIntoViewIfNeeded();
       await testInfo.attach(`po-quantity-escape-discarded-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+      expect(writes).toEqual([]);
       expect(errors).toEqual([]);
     });
 
@@ -42,20 +44,21 @@ for (const width of [375, 1280]) {
       test(`WHEN a quantity is confirmed with ${key} THEN it is saved exactly once without intermediate values (${width}px)`, async ({ page }, testInfo) => {
         const errors = trackErrors(page);
         const writes = await mockPurchaseOrder(page, { status: "DRAFT" });
+        await page.clock.install();
         const input = await openQuantityField(page);
         await input.pressSequentially("1");
-        await page.waitForTimeout(1000);
+        await page.clock.fastForward(1000);
         await input.pressSequentially("4");
-        await page.waitForTimeout(1000);
+        await page.clock.fastForward(1000);
         expect(writes).toEqual([]);
         await input.press(key);
 
         const quantity = page.getByRole("button", { name: "14", exact: true });
         await expect(quantity).toBeVisible();
-        await page.waitForTimeout(1000);
-        expect(writes).toEqual([{ quantity: 14 }]);
+        await page.clock.fastForward(1000);
         await quantity.scrollIntoViewIfNeeded();
         await testInfo.attach(`po-quantity-${key.toLowerCase()}-saved-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+        expect(writes).toEqual([{ quantity: 14 }]);
         expect(errors).toEqual([]);
       });
     }
@@ -136,7 +139,7 @@ for (const width of [375, 1280]) {
       const input = await openQuantityField(page);
       await input.fill("14");
 
-      await page.getByRole("button", { name: DE_FINANCE.actions.markAsSent }).click();
+      await chooseOrderStep(page, "status", DE_FINANCE.actions.markAsSent);
 
       await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.markedSent)).toBeVisible();
       expect(writes).toEqual([{ quantity: 14 }, "mark-as-sent"]);
@@ -157,14 +160,15 @@ for (const width of [375, 1280]) {
       const input = await openQuantityField(page);
       await input.fill("100000");
 
-      await page.getByRole("button", { name: DE_FINANCE.actions.markAsSent }).click();
+      await chooseOrderStep(page, "status", DE_FINANCE.actions.markAsSent);
 
       await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.quantityNotSaved)).toBeVisible();
-      await page.waitForTimeout(500);
-      expect(writes).toEqual([{ quantity: 100000 }]);
+      // The order offers sending again, so nothing is on its way any more.
+      await expect(page.getByRole("button", { name: DE_FINANCE.actions.send })).toBeEnabled();
       const quantity = page.getByRole("button", { name: "12", exact: true });
       await quantity.scrollIntoViewIfNeeded();
       await testInfo.attach(`po-quantity-rejected-not-marked-sent-de-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+      expect(writes).toEqual([{ quantity: 100000 }]);
       expect(errors).toEqual([]);
     });
 

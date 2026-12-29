@@ -131,6 +131,7 @@ describe('parseGlobalSearchRecordRef', () => {
       id: 'po-2',
     })
     expect(parseGlobalSearchRecordRef('/purchase-orders/new')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/purchase-orders/shortages')).toBeNull()
     expect(parseGlobalSearchRecordRef('/purchase-orders')).toBeNull()
   })
 

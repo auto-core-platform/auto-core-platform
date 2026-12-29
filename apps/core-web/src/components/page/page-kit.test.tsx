@@ -99,8 +99,8 @@ describe('RecordPage', () => {
   })
 
   it('leaves out empty facts and shows no empty side panel', () => {
-    show(<RecordPage back={back} title="R-1" facts={[{ id: 'a', label: 'Kunde', value: 'Muster', to: '/customers/1' }, null, false]}>x</RecordPage>)
-    expect(screen.getByRole('link', { name: 'Muster' })).toHaveAttribute('href', '/customers/1')
+    show(<RecordPage back={back} title="R-1" facts={[{ id: 'a', label: 'Kunde', value: 'Muster', to: '/customers/1', testId: 'customer' }, null, false]}>x</RecordPage>)
+    expect(screen.getByTestId('customer')).toHaveAttribute('href', '/customers/1')
     expect(screen.queryByTestId('document-side-panel')).toBeNull()
   })
 
@@ -137,6 +137,26 @@ describe('RecordPage', () => {
   it('gives a card in a dialog its frame back, also when the side panel opened it', () => {
     show(<RecordPage back={back} title="R-1" side={<Dialog open><DialogContent><DialogTitle>Frage</DialogTitle><PageCard title="Drin" testId="inner" /></DialogContent></Dialog>}>x</RecordPage>)
     expect(screen.getByTestId('inner')).not.toHaveClass('border-0')
+  })
+
+  it('says that a card is empty in the main column; in the side panel it stays only with an action', () => {
+    const card = <PageCard title="Wareneingänge" empty emptyText="Noch keiner" />
+    const { unmount } = show(<RecordPage back={back} title="R-1">{card}</RecordPage>)
+    expect(screen.getByText('Noch keiner')).toBeInTheDocument()
+    unmount()
+    show(<RecordPage back={back} title="R-1" side={<>{card}<PageCard title="Notizen" empty emptyText="Keine" action={<button type="button">Neu</button>} /></>}>x</RecordPage>)
+    expect(screen.queryByRole('heading', { name: 'Wareneingänge' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Notizen' })).toBeInTheDocument()
+    expect(screen.queryByText('Keine')).toBeNull()
+  })
+
+  it('shows the button of every notice, the others once they are opened', () => {
+    const notice = (id: string) => ({ id, content: id, action: <button type="button">{`Schritt ${id}`}</button> })
+    show(<RecordPage back={back} title="R-1" notices={[notice('a'), notice('b')]}>x</RecordPage>)
+    expect(screen.getByRole('button', { name: 'Schritt a' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Schritt b' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'documentNotices.more' }))
+    expect(screen.getByRole('button', { name: 'Schritt b' })).toBeInTheDocument()
   })
 })
 
@@ -210,6 +230,9 @@ describe('RecordState', () => {
     fireEvent.click(screen.getByRole('button', { name: 'recordPage.retry' }))
     expect(refetch).toHaveBeenCalledTimes(1)
     unmount()
+    const silent = show(<RecordState query={{ data: undefined, isPending: false, error: {}, refetch }} back={back} notFound="Nicht gefunden" failed="Laden fehlgeschlagen">{() => null}</RecordState>)
+    expect(screen.getByText('Laden fehlgeschlagen')).toBeInTheDocument()
+    silent.unmount()
     show(state({}))
     expect(screen.getByText('Nicht gefunden')).toBeInTheDocument()
     expect(screen.queryByRole('button')).toBeNull()

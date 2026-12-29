@@ -5,7 +5,7 @@ import {
 } from "@/api/purchase-order-history";
 import { LoadMoreButton } from "@/components/list/LoadMoreButton";
 import { DataTableFetchError } from "@/components/data-table/data-table-states";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageCard } from "@/components/page/PageCard";
 import {
   formatCurrency,
   formatDate,
@@ -187,38 +187,32 @@ export function PurchaseOrderHistoryCard({ orderId }: { orderId: string }) {
       .filter((event) => event.type !== "GOODS_RECEIVED") ?? [];
 
   return (
-    <Card data-testid="purchase-order-history-card">
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">
-          {t("purchaseOrders.detail.history.title")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4 text-sm">
-        {isError ? (
-          <DataTableFetchError
-            message={t("purchaseOrders.detail.history.loadError")}
-            onRetry={() => void refetch()}
-          />
-        ) : isLoading ? null : events.length > 0 || hasNextPage ? (
-          <>
-            <ol className="space-y-4">
-              {events.map((event) => (
-                <HistoryEntry key={event.id} event={event} />
-              ))}
-            </ol>
-            {hasNextPage && (
-              <LoadMoreButton
-                isLoading={isFetchingNextPage}
-                onLoadMore={() => void fetchNextPage()}
-              />
-            )}
-          </>
-        ) : (
-          <p className="text-muted-foreground">
-            {t("purchaseOrders.detail.history.empty")}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <PageCard
+      title={t("purchaseOrders.detail.history.title")}
+      testId="purchase-order-history-card"
+      empty={!isError && events.length === 0 && !hasNextPage}
+      emptyText={isLoading ? undefined : t("purchaseOrders.detail.history.empty")}
+    >
+      {isError ? (
+        <DataTableFetchError
+          message={t("purchaseOrders.detail.history.loadError")}
+          onRetry={() => void refetch()}
+        />
+      ) : (
+        <>
+          <ol className="space-y-3 text-sm">
+            {events.map((event) => (
+              <HistoryEntry key={event.id} event={event} />
+            ))}
+          </ol>
+          {hasNextPage && (
+            <LoadMoreButton
+              isLoading={isFetchingNextPage}
+              onLoadMore={() => void fetchNextPage()}
+            />
+          )}
+        </>
+      )}
+    </PageCard>
   );
 }

@@ -1626,3 +1626,22 @@ describe('vehicle data fetch in Cmd+K (AUT-3644)', () => {
     expect(items(false).map((item) => item.id)).not.toContain('vehicle.fetchData')
   })
 })
+
+it('WHEN the open page offers a step itself THEN Cmd+K lists it once, as the page runs it', () => {
+  const vehicle = { id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2024, vin: 'WVWZZZSYNTH000001' }
+  const fromPalette = vi.fn()
+  const fromPage = vi.fn()
+  const build = (mounted: Parameters<typeof buildPaletteContextSection>[6]) =>
+    buildPaletteContextSection(
+      { entity: 'vehicle', id: vehicle.id }, accessForRole('ADMIN'), '',
+      { vehicle, vehicleIdentityAvailable: true } as never, translations,
+      { vehicle: { navigate: fromPalette, t: translations.vehicles } } as never, mounted,
+    )?.items ?? []
+  const before = build([])
+  const step = before.find((item) => item.id === 'vehicle.fetchData')!
+  const after = build([{ ...step, onSelect: fromPage }])
+  expect(after).toHaveLength(before.length)
+  after.find((item) => item.id === step.id)!.onSelect()
+  expect(fromPage).toHaveBeenCalledTimes(1)
+  expect(fromPalette).not.toHaveBeenCalled()
+})

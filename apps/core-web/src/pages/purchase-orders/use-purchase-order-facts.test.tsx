@@ -5,7 +5,8 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import deFinance from '../../../../../locales/de/finance.json'
 import * as purchaseOrderApi from '@/api/purchase-orders'
 import type { PurchaseOrder } from '@/api/types'
-import { PurchaseOrderDeliveryFields } from './PurchaseOrderDeliveryCard'
+import { DocumentFactsBar } from '@/components/document/DocumentFactsBar'
+import { usePurchaseOrderFacts } from './use-purchase-order-facts'
 
 registerGermanUiForTests()
 
@@ -28,7 +29,12 @@ const order = (overrides: Partial<PurchaseOrder>) =>
 
 const deDate = (day: string) => day.split('-').reverse().join('.')
 
-describe('PurchaseOrderDeliveryFields', () => {
+/** The facts line of the page, without its frame. */
+function PurchaseOrderDeliveryFields({ po }: { po: PurchaseOrder }) {
+  return <DocumentFactsBar facts={usePurchaseOrderFacts(po).filter((fact) => fact !== null)} />
+}
+
+describe('usePurchaseOrderFacts: sent and delivery date', () => {
   const mutate = vi.fn()
   beforeEach(() => {
     accessRole.role = 'ADMIN'
@@ -157,25 +163,32 @@ describe('PurchaseOrderDeliveryFields', () => {
     expect(screen.queryByRole('button', { name: deFinance.purchaseOrders.delivery.confirm })).toBeNull()
   })
 
-  it.each([['SENT'], ['PARTIAL'], ['COMPLETED']] as const)('WHEN a %s order has no sent date (sent before it was recorded) THEN it does not read "not sent yet"', (status) => {
+  it.each([['DRAFT'], ['SENT'], ['PARTIAL'], ['COMPLETED']] as const)('WHEN a %s order has no sent date THEN the fact is left out', (status) => {
     render(<PurchaseOrderDeliveryFields po={order({ status, sent_at: null })} />)
-    expect(screen.getByTestId('purchase-order-sent-at').textContent).toBe('–')
+    expect(screen.queryByText(deFinance.purchaseOrders.delivery.sentAt)).toBeNull()
   })
 
-  it('WHEN the order is a draft without dates THEN the sent date reads "not sent yet"', () => {
-    render(<PurchaseOrderDeliveryFields po={order({ status: 'DRAFT', sent_at: null })} />)
-    expect(screen.getByTestId('purchase-order-sent-at').textContent).toBe(deFinance.purchaseOrders.delivery.notSent)
+  it('WHEN the order was sent THEN the day shows', () => {
+    render(<PurchaseOrderDeliveryFields po={order({})} />)
+    expect(screen.getByTestId('purchase-order-sent-at')).toHaveTextContent('01.12.2026')
+  })
+
+  it.each([['COMPLETED'], ['CANCELLED']] as const)('WHEN a %s order has no delivery day THEN the fact is left out', (status) => {
+    render(<PurchaseOrderDeliveryFields po={order({ status })} />)
+    expect(screen.queryByText(deFinance.purchaseOrders.delivery.date)).toBeNull()
   })
 
   it('WHEN the order is completed THEN the delivery day is read-only', () => {
     render(<PurchaseOrderDeliveryFields po={order({ status: 'COMPLETED', expected_delivery_date: '2026-12-24T00:00:00.000Z' })} />)
     expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.getByText('24.12.2026')).toBeTruthy()
     expect(screen.queryByText('Überfällig')).toBeNull()
   })
 
   it('WHEN the user is a mechanic THEN the delivery day is read-only', () => {
     accessRole.role = 'TECH'
-    render(<PurchaseOrderDeliveryFields po={order({})} />)
+    render(<PurchaseOrderDeliveryFields po={order({ expected_delivery_date: '2026-12-24T00:00:00.000Z' })} />)
     expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.getByText('24.12.2026')).toBeTruthy()
   })
 })

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { DE_FINANCE } from './helpers/de-finance'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -6,6 +6,9 @@ import { mockCursorList } from './utils/cursor-list-mock'
 import { mockDeliveryTargets } from './utils/mock-delivery-targets'
 import { createMockListResponse, createMockPurchaseOrder, createMockStockTransfer, createMockVendor } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { heightOf } from './utils/height-of'
+import { settledBoxes } from './utils/settled-boxes'
+import { chooseOrderStep } from './utils/purchase-order-steps'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 
@@ -90,7 +93,7 @@ async function mockShell(page: Page) {
   await ensureDefaultScopeContextHandshake(page)
   // The queue asks for open drafts to offer them; tests with drafts or an order list override this.
   await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders'), (route) => route.fulfill(json(createMockListResponse([]))))
-  for (const path of ['/api/me/sites', '/api/saved-views', '/api/inventory/locations']) {
+  for (const path of ['/api/me/sites', '/api/saved-views', '/api/inventory/locations', '/api/workshop/resources']) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
   }
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill(json(createMockListResponse([]))))
@@ -156,7 +159,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await expect(job.getByRole('link', { name: 'WO-2026-0003' })).toHaveAttribute('href', '/workshop/orders/wo-3')
     await testInfo.attach('purchase-order-job-link-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
-    await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
+    await chooseOrderStep(page, 'more', DE_FINANCE.actions.receiveGoods)
     await expect(page.getByTestId('receive-target')).toHaveText('→ Auftragskiste TOTE-003')
     await testInfo.attach('receive-target-tote-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -188,7 +191,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     })
     await page.setViewportSize(viewport)
     await page.goto('/purchase-orders/po-shortage')
-    await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
+    await chooseOrderStep(page, 'more', DE_FINANCE.actions.receiveGoods)
   }
 
   test('goods receipt names the target for stock', async ({ page }, testInfo) => {
@@ -437,7 +440,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await expect(page.getByTestId('shortage-row')).toBeVisible()
     await expectNoPageScroll(page)
     for (const target of [page.getByRole('checkbox'), page.getByRole('button', { name: text.order }), page.getByRole('combobox', { name: DE_FINANCE.columns.vendor })]) {
-      expect((await target.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(target)).toBeGreaterThanOrEqual(44)
     }
     await testInfo.attach('shortages-list-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
@@ -452,8 +455,8 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       await expect(order).not.toHaveAttribute('title')
       const reason = page.getByTestId('disabled-reason')
       await expect(reason).toHaveText(text.reason.vendor)
-      const [orderBox, reasonBox] = [await order.boundingBox(), await reason.boundingBox()]
-      expect(reasonBox!.y).toBeGreaterThanOrEqual(orderBox!.y + orderBox!.height - 1)
+      const boxes = await settledBoxes(page, { order, reason })
+      expect(boxes.reason.y).toBeGreaterThanOrEqual(boxes.order.y + boxes.order.height - 1)
       await expectNoPageScroll(page)
       await testInfo.attach(`shortages-order-no-vendor-reason-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
@@ -526,7 +529,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       await expect(ordered.getByRole('checkbox')).toBeChecked()
       await expectNoPageScroll(page)
       const reserve = stocked.getByRole('button', { name: text.reserve })
-      expect((await reserve.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(size === PHONE ? 44 : 32)
+      await expect.poll(heightOf(reserve)).toBeGreaterThanOrEqual(size === PHONE ? 44 : 32)
       await testInfo.attach(`shortages-free-stock-open-order-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
       await reserve.click()
@@ -946,7 +949,7 @@ for (const [label, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
 
       await expect(page.getByTestId('shortage-other-site')).toContainText('Wien: 5 frei')
       if (label === '375') {
-        expect((await transferButton(page).boundingBox())?.height).toBeGreaterThanOrEqual(44)
+        await expect.poll(heightOf(transferButton(page))).toBeGreaterThanOrEqual(44)
         await expectNoPageScroll(page)
       }
       await testInfo.attach(`shortage-other-site-stock-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -1085,7 +1088,7 @@ test.describe('AUT-3545: refused and empty states', () => {
       await expect(notice).toBeInViewport()
       const link = notice.getByRole('link', { name: 'PO-2026-0007' })
       await expect(link).toHaveAttribute('href', '/purchase-orders/po-7')
-      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(link)).toBeGreaterThanOrEqual(44)
       await expect(second.getByTestId('shortage-row')).toHaveCount(1)
       await expect(second.getByRole('checkbox', { name: /AF-1030-AUD/ })).toBeChecked()
       await expect(second.getByRole('button', { name: text.order })).toBeEnabled()
@@ -1192,7 +1195,7 @@ for (const [width, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
       await expectNoPageScroll(page)
       if (width === '375') {
         for (const name of [text.byVendor, text.byMake]) {
-          expect((await page.getByRole('radio', { name }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+          await expect.poll(heightOf(page.getByRole('radio', { name }))).toBeGreaterThanOrEqual(44)
         }
       }
       await testInfo.attach(`shortages-by-vendor-bundled-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })

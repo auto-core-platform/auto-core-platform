@@ -18,13 +18,15 @@ export function receiveTargetOf(item: PurchaseOrderItem): ReceiveTargetKind {
   return job.toteCode ? { kind: 'tote', code: job.toteCode } : { kind: 'no-tote' }
 }
 
+const ORDER_LINK = 'font-medium text-foreground hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
+
 /** "für WO-2026-0003 · W-7741UA · Termin 09.12." with a link to the workshop order. */
 function JobReservationLink({ job }: { job: PurchaseOrderJobReservation }) {
   const { t } = useTranslation('finance')
   return (
     <div className="text-xs text-muted-foreground" data-testid="job-reservation">
       {t('purchaseOrders.detail.forOrder')}{' '}
-      <Link to={`/workshop/orders/${job.workshopOrderId}`} className="font-medium text-foreground hover:underline">
+      <Link to={`/workshop/orders/${job.workshopOrderId}`} className={ORDER_LINK}>
         {job.workshopOrderNumber}
       </Link>
       {' · '}
@@ -39,7 +41,7 @@ function SalesLink({ link }: { link: NonNullable<PurchaseOrderItem['sales_link']
   const { t } = useCounterTexts()
   return (
     <div className='text-xs text-muted-foreground' data-testid='sales-link'>
-      <Link to={`/sales-orders/${link.salesOrderId}`} className='font-medium text-foreground hover:underline'>
+      <Link to={`/sales-orders/${link.salesOrderId}`} className={ORDER_LINK}>
         {t('counterParts.forCustomer', { number: link.salesOrderNumber, customer: link.customerName })}
       </Link>
       {link.decision ? ` · ${t(`counterParts.decision.${link.decision}`)}` : link.lineCancelled ? ` · ${t('counterParts.lineCancelled')}` : ''}

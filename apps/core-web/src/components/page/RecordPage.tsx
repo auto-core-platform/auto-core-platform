@@ -143,8 +143,9 @@ function MainSlot({ children, reason, pending, unsaved }: { children: ReactNode;
 
 const isFact = (fact: PageFact | null | false | undefined): fact is PageFact => Boolean(fact)
 
-const linked = ({ to, ...fact }: PageFact): DocumentFact =>
-  to ? { ...fact, value: <Link to={to} className="text-primary hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{fact.value}</Link> } : fact
+/** With a link the test id stands on the link. */
+const linked = ({ to, testId, ...fact }: PageFact): DocumentFact =>
+  to ? { ...fact, value: <Link to={to} data-testid={testId} className="text-primary hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{fact.value}</Link> } : { ...fact, testId }
 
 /** The side column as one card with a line per subject. Cards inside lose their frame by their place, not by a switch. */
 function SidePanel({ alone, children }: { alone: boolean; children: ReactNode }) {
@@ -191,7 +192,7 @@ function RecordHeader(props: HeaderProps) {
   )
 }
 
-/** The bar at the end of the window, also below a short document. */
+/** The bar at the end of the window, also below a short document: 3rem app header and 1.5rem gap stand above the page. */
 const WITH_BAR = '-mb-4 md:-mb-6 md:min-h-[calc(100svh-6.75rem)] md:gap-3'
 
 function sidePanels(side: RecordPageProps['side']) {

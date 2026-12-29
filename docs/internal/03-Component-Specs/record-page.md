@@ -46,9 +46,19 @@ Flags of a step:
 | `danger` | The step ends something, but the registry does not mark it `destructive` |
 | `reasonOnPage` | The user looks for the step: its reason stands below the buttons, not only in the menu |
 
-Ctrl+K lists a step once, also when the record has it in `build-palette-context-section.ts` already; that entry wins.
-
 `side` as a list gives every entry its own panel. Keep an entry that is empty now as `null`, so the others keep what is typed in them.
+
+A step that both the page and the record search offer appears once in Ctrl+K: the page runs it.
+
+## Small options
+
+| Option | Use it for |
+|------|---------|
+| `totals` without `gross` and `vat` | A document that knows only net (purchase order): net is the large amount |
+| `onPhone` on a line in `totals.leading` | An amount that stays visible in the one-row bar of a phone |
+| `PageCard` `flush` | Content that brings its own padding, e.g. a line editor |
+| `PageCard` `emptyText` | Says that the card is empty. In the side panel an `empty` card without an action disappears |
+| `RecordState` `failed` | Text for a failure without a reason from the API |
 
 ## Example
 
