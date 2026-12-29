@@ -200,10 +200,7 @@ describe('assertOrderRetargetingPrerequisites window (AUT-2514)', () => {
   it.each([
     [
       'year 9999',
-      {
-        scheduledStartAt: '9999-12-21T08:00:00Z',
-        scheduledEndAt: '9999-12-21T10:00:00Z',
-      },
+      { scheduledStartAt: '9999-12-21T08:00:00Z', scheduledEndAt: '9999-12-21T10:00:00Z' },
       'WORKSHOP_DATE_OUT_OF_RANGE',
     ],
     [

@@ -15,9 +15,7 @@ function listRow(mechanic: { name: string } | null) {
     customer: null,
     vehicle: null,
     tasks: [],
-  } as unknown as WorkshopOrderWithRelations & {
-    mechanic: { name: string } | null;
-  };
+  } as unknown as WorkshopOrderWithRelations & { mechanic: { name: string } | null };
 }
 
 describe('mapWorkshopOrderListRow mechanic', () => {
