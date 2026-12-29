@@ -249,6 +249,25 @@ describe("useWorkshopPickList", () => {
     expect(result.current.data?.meta).toEqual({ total: 250, page: 3, pageSize: 25, pageCount: 10 });
   });
 
+  it("sends the priority facet of the pick queue to the API", async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(createJsonResponse({ data: [], meta: {} }));
+    const queryClient = createQueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+
+    const { result } = renderHook(
+      () => useWorkshopPickList({ page: 1, pageSize: 10, filters: [{ field: "priority", value: "URGENT,HIGH" }] }),
+      { wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+    const url = String(vi.mocked(fetchWithAuth).mock.calls[0][0]);
+    expect(new URL(url, "http://localhost").searchParams.get("priority")).toBe("URGENT,HIGH");
+  });
+
   it("surfaces an error when the pick-list request fails", async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(createJsonResponse({}, false, 500));
     const queryClient = createQueryClient();

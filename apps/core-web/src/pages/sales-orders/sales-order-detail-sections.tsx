@@ -246,7 +246,7 @@ export function SalesOrderItemsCard({
   const columns = (showState ? LINE_COLUMNS.lockedState : LINE_COLUMNS.locked)[showTax ? 'withTax' : 'plain']
 
   return (
-    <Card>
+    <Card className="overflow-hidden">
       <CardHeader className="flex min-h-13 flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4 py-2 md:min-h-11 md:py-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <CardTitle className="text-base font-semibold">{t('orders.detail.orderItems')}</CardTitle>

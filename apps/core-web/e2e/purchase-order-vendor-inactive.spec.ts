@@ -13,16 +13,16 @@ for (const width of [375, 1280]) {
     await mockPurchaseOrder(page, { status: "DRAFT", vendorActive: false });
     await openPurchaseOrder(page, DE_FINANCE.purchaseOrders.list.create, "PO-2026-0004");
 
-    const reason = page.locator("#po-vendor-inactive-reason");
-    await expect(reason).toHaveText(detail.vendorInactiveReason);
+    const recordPage = new RecordPagePOM(page);
+    await expect(recordPage.mainAction).toHaveText(DE_FINANCE.actions.send);
     for (const id of ["purchaseOrder.send", "purchaseOrder.markAsSent"]) {
-      await new RecordPagePOM(page).expectBlocked(id, detail.vendorInactiveReason);
+      await recordPage.expectBlocked(id, detail.vendorInactiveReason);
     }
-    // One reason line for both buttons, not one each.
-    await expect(page.getByText(detail.vendorInactiveReason)).toHaveCount(1);
-    if (width < 768) await expectNoPageScroll(page);
-    await reason.scrollIntoViewIfNeeded();
+    // On the page the reason stands once, under the main button.
+    const reason = page.getByText(detail.vendorInactiveReason);
+    await expect(reason).toHaveCount(1);
     await expect(reason).toBeInViewport();
+    if (width < 768) await expectNoPageScroll(page);
     await testInfo.attach(`po-vendor-inactive-send-disabled-de-${width}`, {
       body: await page.screenshot(),
       contentType: "image/png",

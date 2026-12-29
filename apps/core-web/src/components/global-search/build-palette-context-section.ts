@@ -849,11 +849,10 @@ export function buildPaletteContextSection(
   runContexts: PaletteContextRunContexts,
   mountedActions: PaletteContextAction[] = [],
 ): PaletteContextActionSection | null {
-  const ownItems = paletteItems({ ref, access, records, translations, runContexts })
-  const ownIds = new Set(ownItems.map(({ id }) => id))
+  // A page built with `useRecordActions` offers its steps itself: the same step is listed once, as the page runs it.
+  const items = [...paletteItems({ ref, access, records, translations, runContexts }), ...mountedActions]
   const filtered = filterPaletteContextActions(
-    // The open page offers its steps too (`useRecordActions`): a step of both lists stands here once.
-    [...ownItems, ...mountedActions.filter(({ id }) => !ownIds.has(id))],
+    [...new Map(items.map((item) => [item.id, item])).values()],
     query,
   )
   if (filtered.length === 0) return null

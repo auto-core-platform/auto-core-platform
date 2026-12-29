@@ -191,6 +191,38 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
       .expect(400);
   });
 
+  it('WHEN an order is urgent THEN it leads the queue and the priority filter finds it (AUT-4087)', async () => {
+    const sooner = await createPlannedOrder(tomorrow());
+    const later = await createPlannedOrder(
+      new Date(tomorrow().getTime() + HOUR),
+    );
+    await prisma.workshopOrder.updateMany({
+      where: { id: later.orderId, tenant_id: tenantId },
+      data: { priority: 'URGENT' },
+    });
+    const ids = async (query: Record<string, string>) => {
+      const res = await api()
+        .get('/api/workshop/pick-list')
+        .query({ pageSize: 100, ...query })
+        .set('Authorization', bearer())
+        .expect(200);
+      return res.body.data.map((row: { id: string }) => row.id) as string[];
+    };
+
+    const all = await ids({});
+    expect(all[0]).toBe(later.orderId);
+    expect(all).toContain(sooner.orderId);
+    expect(await ids({ priority: 'URGENT' })).toEqual([later.orderId]);
+    const normal = await ids({ priority: 'NORMAL' });
+    expect(normal).toContain(sooner.orderId);
+    expect(normal).not.toContain(later.orderId);
+    await api()
+      .get('/api/workshop/pick-list')
+      .query({ priority: 'SOON' })
+      .set('Authorization', bearer())
+      .expect(400);
+  });
+
   it('keeps orders beyond the next working day out and refuses to pick them', async () => {
     const fixture = await createPlannedOrder(afterWindow());
 

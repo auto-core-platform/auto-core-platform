@@ -12,10 +12,13 @@ export class RecordPagePOM {
   private readonly page: Page
   /** The header of a loaded record page. Loading and error states have none. */
   readonly header: Locator
+  /** The one button that comes next, in the header or in the bar at the end. */
+  readonly mainAction: Locator
 
   constructor(page: Page) {
     this.page = page
     this.header = page.getByTestId('record-page-header')
+    this.mainAction = page.getByTestId('page-main-action').getByRole('button')
   }
 
   /**
@@ -24,6 +27,13 @@ export class RecordPagePOM {
    */
   async step(actionId: string): Promise<Locator> {
     return (await this.locate(actionId)).control
+  }
+
+  /** What stands on the page for the step: the button of its menu, or the step itself. The menu is closed again. */
+  async opener(actionId: string): Promise<Locator> {
+    const { control, trigger } = await this.locate(actionId)
+    await this.close()
+    return trigger ?? control
   }
 
   async run(actionId: string) {
@@ -68,6 +78,12 @@ export class RecordPagePOM {
       .toBe(true)
   }
 
+  /** Exactly these steps and no other, blocked ones included, e.g. for a role that only reads. */
+  async expectOnlyOffered(actionIds: readonly string[]) {
+    await expect(this.header, 'the record page is loaded').toBeVisible()
+    await expect.poll(() => this.offered(), { message: 'steps of the page' }).toEqual([...actionIds].sort())
+  }
+
   /** The step is there, cannot run and says why. */
   async expectBlocked(actionId: string, reason: string | RegExp) {
     const control = await this.step(actionId)
@@ -95,24 +111,35 @@ export class RecordPagePOM {
     return found!
   }
 
-  private async find(actionId: string): Promise<Found | null> {
+  /** Every step on screen, one place after the other: the buttons first, then the content of each menu, left open. */
+  private async *places(): AsyncGenerator<{ steps: Locator; trigger?: Locator }> {
     await this.close()
-    const selector = `[data-action-id="${actionId}"]`
-    const button = this.header
-      .locator(selector)
-      .or(this.page.getByTestId('document-totals').locator(selector))
-      .filter({ visible: true })
-    if ((await button.count()) > 0) return { control: button.first() }
+    const steps = '[data-action-id]'
+    yield { steps: this.header.locator(steps).or(this.page.getByTestId('document-totals').locator(steps)).filter({ visible: true }) }
     const triggers = this.header.locator('button[aria-haspopup="menu"]').filter({ visible: true })
     for (let index = 0; index < (await triggers.count()); index += 1) {
       const trigger = triggers.nth(index)
       await trigger.click()
       const menu = this.page.getByRole('menu')
       await expect(menu).toBeVisible()
-      const control = menu.locator(selector)
-      if ((await control.count()) > 0) return { control, trigger }
+      yield { steps: menu.locator(steps), trigger }
       await this.close()
     }
+  }
+
+  private async find(actionId: string): Promise<Found | null> {
+    for await (const { steps, trigger } of this.places()) {
+      const control = steps.and(this.page.locator(`[data-action-id="${actionId}"]`))
+      if ((await control.count()) > 0) return { control: trigger ? control : control.first(), trigger }
+    }
     return null
+  }
+
+  private async offered(): Promise<string[]> {
+    const ids: string[] = []
+    for await (const { steps } of this.places()) {
+      ids.push(...(await steps.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-action-id') ?? ''))))
+    }
+    return ids.sort()
   }
 }
