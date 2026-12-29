@@ -24,6 +24,12 @@ import { lockReservationRows } from './workshop-task.helpers.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import { lockRequisitionTask } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
 import { proposeCoreLines } from './workshop-core-lines.js';
+import {
+  ASSIGNMENT_COLUMNS,
+  linkedLineIds,
+  recordAssignment,
+  undoPartRequestAssignment,
+} from './workshop-part-request-undo.js';
 
 const OPEN_ORDER_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.INTAKE,
@@ -36,6 +42,16 @@ const CANCELLED_WINDOW_DAYS = 7;
 
 function cancelled(status: WorkshopPartLineExecutionStatus | null): boolean {
   return status === WorkshopPartLineExecutionStatus.CANCELLED;
+}
+
+/** The vehicle decides which article fits, so the assign dialog names it (AUT-4110). */
+function requestVehicle(
+  vehicle: { make: string; model: string; plate: string | null } | null,
+): { vehicleName: string; plate: string | null } {
+  return {
+    vehicleName: [vehicle?.make, vehicle?.model].filter(Boolean).join(' '),
+    plate: vehicle?.plate ?? null,
+  };
 }
 
 /**
@@ -99,6 +115,7 @@ export class WorkshopPartRequestsService {
               select: {
                 id: true,
                 order_number: true,
+                vehicle: { select: { make: true, model: true, plate: true } },
                 mechanic: { select: { name: true } },
               },
             },
@@ -111,6 +128,7 @@ export class WorkshopPartRequestsService {
         lineItemId: row.id,
         orderId: row.workshop_task.workshop_order.id,
         orderNumber: row.workshop_task.workshop_order.order_number,
+        ...requestVehicle(row.workshop_task.workshop_order.vehicle),
         taskId: row.workshop_task.id,
         taskTitle: row.workshop_task.title,
         itemNo: row.item_no,
@@ -151,11 +169,9 @@ export class WorkshopPartRequestsService {
           workshop_task: { workshop_order: { site_id: siteId } },
         },
         select: {
+          ...ASSIGNMENT_COLUMNS,
           id: true,
           workshop_task_id: true,
-          description: true,
-          requested_text: true,
-          part_execution_status: true,
           catalog_item_id: true,
           workshop_task: {
             select: {
@@ -199,6 +215,7 @@ export class WorkshopPartRequestsService {
         );
       }
 
+      const coreLineIdsBefore = await linkedLineIds(tx, tenantId, line.id);
       // Conditional on the open state so two parts clerks assigning at once cannot overwrite each other.
       const claimed = await tx.workshopTaskLineItem.updateMany({
         where: {
@@ -247,6 +264,13 @@ export class WorkshopPartRequestsService {
         },
       });
       await proposeCoreLines(tx, { tenantId, lineIds: [line.id] });
+      await recordAssignment(tx, {
+        tenantId,
+        lineItemId: line.id,
+        catalogItemId: catalogItem.id,
+        before: line,
+        coreLineIdsBefore,
+      });
       await tx.workshopTask.updateMany({
         where: { id: line.workshop_task_id, tenant_id: tenantId },
         data: { line_items_version: { increment: 1 } },
@@ -273,5 +297,22 @@ export class WorkshopPartRequestsService {
       id: lineItemId,
       partExecutionStatus: WorkshopPartLineExecutionStatus.PENDING_PICK,
     };
+  }
+
+  /** "Rückgängig" after linking an article (AUT-4110). */
+  async undoAssign(lineItemId: string): Promise<{ id: string }> {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Assigning part requests');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const orderId = await this.prisma.$transaction((tx) =>
+      undoPartRequestAssignment(tx, this.atp, { tenantId, siteId, lineItemId }),
+    );
+    await syncWorkshopEstimateOverrunAfterWrite(
+      this.prisma,
+      this.siteContext,
+      tenantId,
+      orderId,
+    );
+    return { id: lineItemId };
   }
 }

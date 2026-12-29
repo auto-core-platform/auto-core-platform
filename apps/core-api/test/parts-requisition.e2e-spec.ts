@@ -448,6 +448,56 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
     expect(sheet.status).toBe(201);
   });
 
+  it('undoes an assignment: the request is open again and its stock is free (AUT-4110)', async () => {
+    const { prisma, lineId, stockId, catalogItemId, authToken } = fixture;
+    await prisma.workshopTaskLineItem.update({
+      where: { id: lineId },
+      data: {
+        part_execution_status: 'REQUESTED',
+        catalog_item_id: null,
+        item_no: '',
+        description: 'Verschleisswarnkontakt',
+      },
+    });
+    const reserved = async () =>
+      (
+        await prisma.inventoryStock.findFirstOrThrow({
+          where: { id: stockId, tenant_id: fixture.tenant.tenantId },
+        })
+      ).quantity_reserved.toString();
+    const post = (path: string, body: object = {}) =>
+      request(app.getHttpServer())
+        .post(`/api/workshop/part-requests/${lineId}/${path}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+
+    await post('assign', { catalogItemId }).expect(200);
+    expect(await reserved()).not.toBe('0');
+
+    await post('assign/undo').expect(200);
+
+    expect(await reserved()).toBe('0');
+    await expect(
+      prisma.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: lineId, tenant_id: fixture.tenant.tenantId },
+      }),
+    ).resolves.toMatchObject({
+      catalog_item_id: null,
+      item_no: '',
+      description: 'Verschleisswarnkontakt',
+      requested_text: null,
+      part_execution_status: 'REQUESTED',
+    });
+    const open = await request(app.getHttpServer())
+      .get('/api/workshop/part-requests')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(open.body.data).toEqual([
+      expect.objectContaining({ lineItemId: lineId }),
+    ]);
+    await post('assign/undo').expect(409);
+  });
+
   it('keeps cancelled lines out of the shortages list', async () => {
     await fixture.prisma.workshopTaskLineItem.update({
       where: { id: fixture.lineId },

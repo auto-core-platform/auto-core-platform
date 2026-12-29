@@ -177,6 +177,18 @@ export class WorkshopOrderTasksController {
     return this.partRequests.assign(lineItemId, dto);
   }
 
+  @Post('part-requests/:lineItemId/assign/undo')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_undoPartRequestAssignment',
+    summary: 'Undo the article assignment of a part request',
+  })
+  @ApiOkResponse({ description: 'The request is open again.' })
+  undoPartRequestAssignment(@Param('lineItemId') lineItemId: string) {
+    this.logAction('undoPartRequestAssignment');
+    return this.partRequests.undoAssign(lineItemId);
+  }
+
   @Post('part-requests/:lineItemId/cancel')
   @HttpCode(200)
   @ApiOperation({

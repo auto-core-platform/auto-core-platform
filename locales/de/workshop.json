@@ -1317,8 +1317,7 @@
       "title": "Teileanforderungen",
       "assign": "Artikel zuordnen",
       "requestedText": "Angefordert: {{text}}",
-      "stockLine": "Bestand: {{count}}",
-      "noStock": "Kein Bestand",
+      "stockLine": "{{onHand}} im Regal, {{free}} frei",
       "location": "Lagerplatz: {{location}}",
       "searchPlaceholder": "Artikel suchen…",
       "assigned": "Artikel zugeordnet.",
@@ -1329,7 +1328,13 @@
         "open": "Offen",
         "cancelled": "Storniert (7 Tage)"
       },
-      "cancelledAt": "storniert {{date}}"
+      "cancelledAt": "storniert {{date}}",
+      "noMatch": "Kein passender Artikel. Suchtext ändern.",
+      "typeToSearch": "Suchtext eingeben.",
+      "undo": "Rückgängig",
+      "undone": "Anforderung wiederhergestellt.",
+      "undoFailed": "Rückgängig fehlgeschlagen.",
+      "searchFailed": "Suche fehlgeschlagen."
     }
   },
   "orders": {
@@ -5975,7 +5980,7 @@
   },
   "sort": {
     "failed": "Änderung nicht gespeichert."
-    },
+  },
   "missingWork": {
     "title": "Was fehlt noch?",
     "noLine": "{{clocked}} h gestempelt, keine Arbeit",

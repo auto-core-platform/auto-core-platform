@@ -1317,8 +1317,7 @@
       "title": "Part requests",
       "assign": "Assign article",
       "requestedText": "Requested: {{text}}",
-      "stockLine": "Stock: {{count}}",
-      "noStock": "Out of stock",
+      "stockLine": "{{onHand}} on shelf, {{free}} free",
       "location": "Location: {{location}}",
       "searchPlaceholder": "Search article…",
       "assigned": "Article assigned.",
@@ -1329,7 +1328,13 @@
         "open": "Open",
         "cancelled": "Cancelled (7 days)"
       },
-      "cancelledAt": "cancelled {{date}}"
+      "cancelledAt": "cancelled {{date}}",
+      "noMatch": "No matching article. Change the search.",
+      "typeToSearch": "Enter a search term.",
+      "undo": "Undo",
+      "undone": "Request restored.",
+      "undoFailed": "Undo failed.",
+      "searchFailed": "Search failed."
     }
   },
   "orders": {
@@ -5975,7 +5980,7 @@
   },
   "sort": {
     "failed": "Change not saved."
-    },
+  },
   "missingWork": {
     "title": "What is missing?",
     "noLine": "{{clocked}} h clocked, no labor",

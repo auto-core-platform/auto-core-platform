@@ -3,7 +3,10 @@ import { transformInventoryListItem } from './inventory-item.transform.js';
 import type { AtpService } from './atp.service.js';
 
 const atp = {
-  sumAtp: () => ({ quantityAvailable: new Prisma.Decimal(3) }),
+  sumAtp: () => ({
+    quantityOnHand: new Prisma.Decimal(5),
+    quantityAvailable: new Prisma.Decimal(3),
+  }),
 } as unknown as AtpService;
 
 function row(overrides: Record<string, unknown> = {}) {
@@ -26,6 +29,11 @@ function row(overrides: Record<string, unknown> = {}) {
 }
 
 describe('transformInventoryListItem purchase cost', () => {
+  it('exposes shelf and free stock separately (AUT-4110)', () => {
+    const out = transformInventoryListItem(row(), atp, 's1');
+    expect(out).toMatchObject({ quantity_on_hand: 5, quantity_available: 3 });
+  });
+
   it('exposes cost_price next to the retail price', () => {
     const out = transformInventoryListItem(row(), atp, 's1');
     expect(out.price).toBe(67);
@@ -196,6 +204,7 @@ describe('transformInventoryListItem primary bin (AUT-2292)', () => {
 describe('transformInventoryListItem availability_clamped (AUT-3123)', () => {
   const clampedAtp = {
     sumAtp: () => ({
+      quantityOnHand: new Prisma.Decimal(1),
       quantityAvailable: new Prisma.Decimal(0),
       availabilityClamped: true,
     }),

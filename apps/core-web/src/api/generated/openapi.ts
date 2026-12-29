@@ -6689,6 +6689,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/part-requests/{lineItemId}/assign/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo the article assignment of a part request */
+        post: operations["WorkshopController_undoPartRequestAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/part-requests/{lineItemId}/cancel": {
         parameters: {
             query?: never;
@@ -18900,6 +18917,7 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            quantity_on_hand?: number;
             /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
             availability_clamped?: boolean;
             /** @description Unit of measure (pcs, l, m, kg, set) */
@@ -18970,6 +18988,7 @@ export interface components {
             /** @enum {string} */
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
+            quantity_on_hand?: number;
             /** @description Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123) */
             availability_clamped?: boolean;
             /** @description Unit of measure (pcs, l, m, kg, set) */
@@ -28615,6 +28634,9 @@ export interface components {
             lineItemId: string;
             orderId: string;
             orderNumber: string;
+            /** @description Make and model, empty when unknown. */
+            vehicleName: string;
+            plate: string | null;
             taskId: string;
             taskTitle: string;
             itemNo: string;
@@ -54655,6 +54677,26 @@ export interface operations {
         };
         responses: {
             /** @description The line is now waiting for picking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopController_undoPartRequestAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request is open again. */
             200: {
                 headers: {
                     [name: string]: unknown;

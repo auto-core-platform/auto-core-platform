@@ -13,6 +13,8 @@ const REQUEST = {
   orderNumber: 'WO-2026-0003',
   taskId: 'task-1',
   taskTitle: '§57a',
+  vehicleName: 'VW Golf',
+  plate: 'W-123AB',
   itemNo: 'WB-1009-BOS',
   description: 'Wischerblatt',
   qty: 1,
@@ -62,8 +64,8 @@ function collectBrowserErrors(page: Page) {
 }
 
 const STOCK_HITS = [
-  { id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5, quantity_available: 13, default_location: 'A-01-02' },
-  { id: 'catalog-2', sku: 'WB-1022-MAN', name: 'Wischerblatt Mann', price: 9, quantity_available: 0, default_location: null },
+  { id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5, quantity_on_hand: 15, quantity_available: 13, default_location: 'A-01-02' },
+  { id: 'catalog-2', sku: 'WB-1022-MAN', name: 'Wischerblatt Mann', price: 9, quantity_on_hand: 3, quantity_available: 0, default_location: null },
 ]
 
 async function mockPickList(page: Page, requests: unknown[], hits: unknown[] = [{ id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5 }], initialOrders: unknown[] = []) {
@@ -77,6 +79,11 @@ async function mockPickList(page: Page, requests: unknown[], hits: unknown[] = [
     open = []
     orders = [ASSIGNED_ORDER]
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'line-1', partExecutionStatus: 'PENDING_PICK' }) })
+  })
+  await page.route(/\/api\/workshop\/part-requests\/[^/]+\/assign\/undo/, async (route) => {
+    open = requests
+    orders = initialOrders
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'line-1' }) })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: open }) })
@@ -134,6 +141,34 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     })
   }
 
+  test('WHEN parts staff undo an assignment at 375px THEN the request is open again (AUT-4110)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const errors = collectBrowserErrors(page)
+    await mockPickList(page, [REQUEST], STOCK_HITS)
+
+    await page.goto('/workshop/pick-list')
+    await page.getByRole('button', { name: R.assign }).click()
+    const dialog = page.getByRole('dialog')
+    const search = dialog.getByRole('combobox')
+    await expect(search).toHaveValue('Wischerblatt')
+    await expect(search).toBeFocused()
+    expect(await search.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([0, 12])
+    await expect(dialog.getByText('WO-2026-0003 · VW Golf · W-123AB')).toBeVisible()
+    await expect(dialog.getByText('3 im Regal, 0 frei')).toBeVisible()
+    await testInfo.attach('part-requests-assign-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByText('WB-1034-BOS').click()
+    await expect(page.getByRole('heading', { name: R.title })).toHaveCount(0)
+    const undo = page.getByRole('button', { name: R.undo })
+    expect((await undo.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await undo.click()
+
+    await expect(page.getByText(R.undone)).toBeVisible()
+    await expect(page.getByText(/WB-1009-BOS · Wischerblatt × 1/)).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('part-requests-assign-undone-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('lists the request at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await mockPickList(page, [REQUEST])
@@ -154,8 +189,8 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     await testInfo.attach('part-requests-free-text-no-separator-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.getByRole('button', { name: R.assign }).click()
-    await expect(page.getByText('Bestand: 13 · Lagerplatz: A-01-02')).toBeVisible()
-    await expect(page.getByText(R.noStock)).toBeVisible()
+    await expect(page.getByText('15 im Regal, 13 frei · Lagerplatz: A-01-02')).toBeVisible()
+    await expect(page.getByText('3 im Regal, 0 frei')).toBeVisible()
     await testInfo.attach('part-requests-assign-stock-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
