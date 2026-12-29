@@ -92,6 +92,10 @@ function matchWhere(
   for (const filter of documentNumberFilters(tier, query)) {
     or.push({ order_number: filter });
   }
+  // AUT-4041: the tag on the key in hand; an address or phone number is never one.
+  if (query.kind !== 'email' && query.kind !== 'phone') {
+    or.push({ key_tag: tierFilter(tier, query.text) });
+  }
   const prefix = documentPrefixFilter(query.documentPrefix);
   if (prefix) or.push({ order_number: prefix });
   const vehicle = vehicleMatchWhere(query, tier);

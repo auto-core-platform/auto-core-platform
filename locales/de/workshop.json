@@ -1375,7 +1375,8 @@
         "vehicle": "Ein Fahrzeug",
         "other": "Filter: {{value}}"
       },
-      "approvalExpired": "Zusage abgelaufen"
+      "approvalExpired": "Zusage abgelaufen",
+      "keyTag": "Anhänger {{keyTag}}"
     },
     "peek": {
       "mechanic": "Mechaniker",
@@ -1668,6 +1669,7 @@
     "promisedTime": "Zugesagter Termin",
     "vin": "FIN",
     "mileage": "Kilometerstand",
+    "keyTag": "Schlüsselanhänger",
     "fuel": "Tankfüllung",
     "pickup": {
       "label": "Abholung zugesagt",
@@ -4013,6 +4015,7 @@
       "fuelLevel": "Tankfüllung (%)",
       "itemsLeft": "Gegenstände im Fahrzeug",
       "keyCount": "Schlüsselanzahl",
+      "keyTag": "Schlüsselanhänger",
       "warningLights": "Warnleuchten",
       "warningLightsPlaceholder": "z. B. ABS, Motoröl (kommagetrennt)",
       "tyreSeason": "Bereifung",

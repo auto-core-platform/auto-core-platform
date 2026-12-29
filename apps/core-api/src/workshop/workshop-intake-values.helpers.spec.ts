@@ -15,6 +15,7 @@ const current = {
   approval_limit_cents: 20000,
   odometer: 50000,
   fuel_level: 40,
+  key_tag: null,
 };
 
 function build() {
@@ -54,7 +55,7 @@ function build() {
 }
 
 describe('workshop intake values (AUT-3909)', () => {
-  it('recognises the four values and clears a blank phone number', () => {
+  it('recognises the five values and clears a blank phone number', () => {
     expect(hasIntakeValueFields({ notes: 'x' })).toBe(false);
     expect(hasIntakeValueFields({ approvalLimitCents: null })).toBe(true);
     expect(intakeValuesData({ callbackPhone: '  ' })).toEqual({
@@ -106,6 +107,32 @@ describe('workshop intake values (AUT-3909)', () => {
     expect(tx.vehicle.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: { mileage: 49000 } }),
     );
+  });
+
+  it('saves a trimmed key tag with history and hands it to the unsigned check-in (AUT-4041)', async () => {
+    const { tx, audit, run, checkIn } = build();
+
+    await run({ keyTag: ' Haken 12 ' });
+
+    expect(tx.workshopOrder.updateMany).toHaveBeenCalledWith({
+      where: { id: 'wo-1', tenant_id: 't-1', site_id: 's-1' },
+      data: { key_tag: 'Haken 12' },
+    });
+    expect(audit.recordTenantMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        before: { key_tag: null },
+        after: { key_tag: 'Haken 12' },
+      }),
+      tx,
+    );
+    expect(checkIn).toHaveBeenCalledWith({
+      where: { tenant_id: 't-1', workshop_order_id: 'wo-1', status: 'DRAFT' },
+      data: { key_tag: 'Haken 12', revision: { increment: 1 } },
+    });
+  });
+
+  it('clears a blank key tag (AUT-4041)', () => {
+    expect(intakeValuesData({ keyTag: '  ' })).toEqual({ key_tag: null });
   });
 
   it('carries a corrected reading into the unsigned check-in draft only', async () => {

@@ -27731,6 +27731,7 @@ export interface components {
             /** @description Start the customer last knew while a move of the appointment is not yet communicated; null when no case is open (AUT-2078). */
             reschedule_notice_from_start_at?: string | null;
             callback_phone?: string | null;
+            key_tag?: string | null;
             approval_limit_cents?: number | null;
             /** @description AUT-3894: the order against the intake approval limit (order detail); null without a limit or once a cost estimate was approved. */
             approvalLimitCheck?: components["schemas"]["WorkshopApprovalLimitCheckDto"] | null;
@@ -27842,7 +27843,7 @@ export interface components {
         };
         WorkshopOrderIntakeChangeDto: {
             /** @enum {string} */
-            field: "callbackPhone" | "approvalLimitCents" | "odometer" | "fuelLevel" | "customer" | "vehicle";
+            field: "callbackPhone" | "approvalLimitCents" | "odometer" | "fuelLevel" | "keyTag" | "customer" | "vehicle";
             before: string | null;
             after: string | null;
         };
@@ -27903,6 +27904,8 @@ export interface components {
             pickupPromisedAt?: string | null;
             /** @description Callback number for this order; null or blank clears it. */
             callbackPhone?: string | null;
+            /** @description Key tag number or hook (AUT-4041); null or blank clears it. */
+            keyTag?: string | null;
             /** @description Extra work up to this amount (cents) needs no callback; null clears it. */
             approvalLimitCents?: number | null;
             /** @description Odometer in km; cannot be cleared. */
@@ -29529,6 +29532,7 @@ export interface components {
             damage_markers_json: string[];
             items_left: string;
             key_count: number;
+            key_tag: string;
             warning_lights: string[];
             odometer: number | null;
             fuel_level: number | null;
@@ -29572,6 +29576,8 @@ export interface components {
             damage_markers?: components["schemas"]["CheckInDamageMarkerDto"][];
             items_left?: string;
             key_count?: number;
+            /** @description Key tag number or hook (AUT-4041); '' clears it. */
+            key_tag?: string;
             warning_lights?: string[];
             odometer?: number;
             fuel_level?: number;
