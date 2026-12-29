@@ -159,8 +159,6 @@ export function useWorkshopOrderListState(rawQueryParams: DataTableQueryParams) 
   const offsetMeta = offsetList.isPlaceholderData || scope.hidden ? undefined : offsetList.data?.meta
   return {
     infinite: false,
-    /** AUT-4026: a page behind the end of the list, and the last page to show instead. */
-    lastPageIfBeyond: offsetMeta && offset.page > Math.max(offsetMeta.pageCount, 1) ? Math.max(offsetMeta.pageCount, 1) : undefined,
     orders: scope.hidden ? NO_ORDERS : offsetList.data?.data,
     isError: offsetList.isError,
     dataUpdatedAt: offsetList.dataUpdatedAt,

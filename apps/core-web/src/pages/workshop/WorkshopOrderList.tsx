@@ -14,7 +14,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { useWorkshopOrderListState } from '@/api/workshop-order-list'
 import { CURSOR_PAGE_LIMIT } from '@/api/cursor-list'
-import { useLastPageRedirect } from '@/hooks/useLastPageRedirect'
+import { usePageWithinList } from '@/hooks/use-page-within-list'
 import { useListReturnPosition } from '@/hooks/useListReturnPosition'
 import { finalizeBookingSlug } from '@/lib/booking-slug'
 import { formatLocalIsoDate } from '@/lib/period-presets'
@@ -106,7 +106,7 @@ export default function WorkshopOrderList() {
   // AUT-4026: a sorted (paged) view shows as many rows at a time as the unsorted one loads.
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: CURSOR_PAGE_LIMIT })
   const list = useWorkshopOrderListState(queryParams)
-  useLastPageRedirect(list.lastPageIfBeyond)
+  usePageWithinList(queryParams.page, list.tableProps)
   const quick = useWorkshopOrderQuickFilter(queryParams, tableState.setColumnFilters, t, list)
   const peek = usePeekSearchParam()
   const rows = useWorkshopOrderListRows(list.orders, list.isError)

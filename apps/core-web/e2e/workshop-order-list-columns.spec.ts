@@ -162,7 +162,9 @@ test.describe('AUT-4026: the long workshop order list keeps its place', () => {
 
     await expect(row).toHaveAttribute('data-returned', 'true')
     await expect(row).toBeInViewport()
-    expect(Math.abs((await row.boundingBox())!.y - placeBefore)).toBeLessThanOrEqual(4)
+    await expect(async () => {
+      expect(Math.abs((await row.boundingBox())!.y - placeBefore)).toBeLessThanOrEqual(4)
+    }).toPass()
     // Without a backend the detail page's unmocked side panels answer 502; anything else counts.
     expect(problems.filter((problem) => !problem.startsWith('502:') && !problem.includes('502 (Bad Gateway)'))).toEqual([])
     await testInfo.attach('order-list-back-to-row-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
