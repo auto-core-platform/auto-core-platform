@@ -43,7 +43,7 @@ Pull requests do not run the whole UI suite. The `Frontend UI Smoke` job in `.gi
 | merge queue | `full` | every UI spec | 18 |
 | push to `main` after a passed queue run of the same commit | `baseline` | none, it only publishes the PWA bundle size | 1 |
 | other push to `main` (a merge past the queue), `workflow_dispatch` | `full` | every UI spec | 6 |
-| nightly, `workflow_dispatch`, PR label `run-full-e2e` (`.github/workflows/ui-e2e-full.yaml`) | `full` | every UI spec | 6 |
+| nightly, `workflow_dispatch`, PR label `run-full-e2e` (`.github/workflows/ui-e2e-full.yaml`) | `full` | every UI spec | 8 |
 
 The merge queue is the required full gate: nothing reaches `main` without the whole suite. Add the label
 `run-full-e2e` to a PR to get the full suite before it enters the queue (for example after a change in
@@ -70,9 +70,9 @@ path drops below its minimum in `tools/golden-tags-baseline.json`, when a tag is
 project has no tagged test. When you replace a golden test, tag the replacement in the same PR.
 
 ```bash
-# From apps/core-web: what a PR runs (shard 1 of 3), and the full run (shard 1 of 6), without running anything
+# From apps/core-web: what a PR runs (shard 1 of 3), and the nightly full run (shard 1 of 8), without running anything
 UI_SMOKE_MODE=pr UI_SMOKE_CHANGED_SPECS="e2e/my-feature.spec.ts" node scripts/run-e2e-sharded.mjs 1 3 --list
-UI_SMOKE_MODE=full node scripts/run-e2e-sharded.mjs 1 6 --list
+UI_SMOKE_MODE=full node scripts/run-e2e-sharded.mjs 1 8 --list
 ```
 
 **Shard weights.** `scripts/e2e-shard-weights.json` holds the measured test time per spec. Every full run in

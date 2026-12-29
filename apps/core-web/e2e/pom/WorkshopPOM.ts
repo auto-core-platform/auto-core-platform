@@ -61,6 +61,10 @@ export class WorkshopPOM extends AutoCorePage {
     lineItems: unknown[] = [],
     scheduledStartAt?: string,
   ) {
+    // A line search without a part asks for similar ones ("Meinten Sie").
+    await this.page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
+    );
     await this.page.route(
       AutoCorePage.apiRouteMatcher('/api/workshop/resources'),
       async (route) => {

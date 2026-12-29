@@ -3,7 +3,7 @@ title: "Workshop orders"
 description: "Run the job: tasks, parts, notes, job card PDF, then checkout invoice."
 ---
 
-**Workshop Orders** lists open work. At the default **Opened** sort, the table loads more rows as you scroll (up to **2,000** loaded rows); other sorts keep page numbers. Search checks each word against number, customer, vehicle, customer request, tasks, mechanic and open part lines; all words must match. Without a hit, **Did you mean** offers similar customers. Click a row for a preview; **Open** or **O** with row focus opens the full job; the quick actions in the peek sit behind **⋯**. Right-click a row for quick actions (e.g. **Vehicle check-in**, **Job card (PDF)**, **Assign mechanic**, **Task status** per task) when your role and status allow. The same actions appear in **Global Search** under **Current record** while the order is open. Top-right: **Parts pick queue** and **Order**.
+**Workshop Orders** lists open work. At the default **Opened** sort, the table loads more rows as you scroll (up to **2,000** loaded rows); other sorts keep page numbers. Search checks each word against number, **Key tag** (number or hook, entered in the facts at the top of the order or at check-in; also printed on the job card), customer, vehicle, customer request, tasks, mechanic and open part lines; all words must match. Without a hit, **Did you mean** offers similar customers. Click a row for a preview; **Open** or **O** with row focus opens the full job; the quick actions in the peek sit behind **⋯**. Right-click a row for quick actions (e.g. **Vehicle check-in**, **Job card (PDF)**, **Assign mechanic**, **Task status** per task) when your role and status allow. The same actions appear in **Global Search** under **Current record** while the order is open. Top-right: **Parts pick queue** and **Order**.
 
 Order statuses: **Scheduled → Check-in → In Progress → Completed → Invoiced**. Appointments booked in the [Workshop Planner](/en/workflows/workshop-planner) start in **Scheduled** holding the bay, then advance to **Check-in** when the car arrives.
 
@@ -24,7 +24,7 @@ Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Cu
 
     **Mechanic** names who does the task: the mechanic of the order or an own one. It is grey only while none is set. The list (**Same as order** first) changes it for this task; changing the mechanic of the order leaves own ones untouched. If time is running on the task, the page asks first whether to end it. Change **State** with a searchable picker; the toast offers **Undo**.
 
-    Lines: **Search labor or part number...**, pick a result, **Add**. Next to it are **Matching parts**, **Package** and **Deduction**. Change quantity, actual hours and price in the row; **No price** can be clicked and jumps to the price field. Open discount and further values from the **⋯** menu of the line with **Show details**; removing the line is there too. **Delete task** is in the **⋯** menu of the task.
+    Lines: **Search labor or part number...**, pick a result, **Add**. Parts are found as in the warehouse: number with or without separators, several words (for example brand and number), EAN and OEM number. If no part is found, **Did you mean** offers similar ones. Next to it are **Matching parts**, **Package** and **Deduction**. Change quantity, actual hours and price in the row; **No price** can be clicked and jumps to the price field. Open discount and further values from the **⋯** menu of the line with **Show details**; removing the line is there too. **Delete task** is in the **⋯** menu of the task.
 
     **Deduction** adds a negative line with its own text, gross amount, reason and revenue account (for example a redeemed bonus credit). Labor and stock parts never go negative, and ACP refuses an invoice below 0.00.
   </Step>
@@ -61,12 +61,16 @@ Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Cu
     When the order is above the approved estimate (from the first cent, also below the threshold) and the customer has not been told that amount yet, **Over approval: … gross** appears in the footer (a hint only). When an order without an approved estimate is above the approval limit from intake, **Over limit … · ask the customer** appears there; the **Mark finished** dialog names it too. Mechanic findings nobody has answered yet are listed with task and text under **Open findings**, in the **Mark finished** dialog and in **Checkout** until the invoice is issued (a hint only). A finding that expired unanswered after 7 days is no longer listed.
   </Step>
   <Step title="Checkout">
-    **Checkout** opens checkout at the bottom of the order; before the order is finished, use the status and **Go to billing**. While it is open, **Create draft invoice** or **Issue invoice** is the main action. **Create draft invoice** works only once the order is **Completed**. Before that, checkout shows **Only possible once all tasks are done (n open)** with **Open task** per open task. Then **Issue invoice**. The confirm dialog uses that same title and button and shows **Recipient**, **Net**, **VAT**, and **Gross**. Then **Open invoice**. **Regenerate draft** and **Discard draft** apply to the draft. **Edit items** on a task jumps back to its lines. If the customer address is missing, issuing fails with **Customer identity is incomplete for invoice issuance.** Complete the address under **More details** on the customer, then **Regenerate draft**. After issue the order is **Invoiced** and tasks lock. A discount is stored on the draft invoice: when you create the draft and, on an existing draft, when you leave the discount field. If you leave the page with a discount that is not stored, the app asks first.
+    **Checkout** opens checkout at the bottom of the order; before the order is finished, use the status and **Go to billing**. While it is open, **Create draft invoice** or **Issue invoice** is the main action. **Create draft invoice** works only once the order is **Completed**. Before that, checkout shows **Only possible once all tasks are done (n open)** with **Open task** per open task. **What is missing?** lists tasks with clocked time but no labor, and tasks with more clocked than billed; a running time counts up to now. **Apply** sets the labor quantity to the clocked time (only with exactly one labor line that is not a fixed price). The hint does not block the invoice. Then **Issue invoice**. The confirm dialog uses that same title and button and shows **Recipient**, **Net**, **VAT**, and **Gross**. Then **Open invoice**. **Regenerate draft** and **Discard draft** apply to the draft. **Edit items** on a task jumps back to its lines. If the customer address is missing, issuing fails with **Customer identity is incomplete for invoice issuance.** Complete the address under **More details** on the customer, then **Regenerate draft**. After issue the order is **Invoiced** and tasks lock. A discount is stored on the draft invoice: when you create the draft and, on an existing draft, when you leave the discount field. If you leave the page with a discount that is not stored, the app asks first.
   </Step>
   <Step title="Ready-for-pickup email">
     When every task is **Done**, the order becomes **Completed** and the platform queues one transactional ready-for-pickup email to the customer (no marketing; language follows the customer or tenant default, typically German or English), if the customer has a confirmed email for order communication. The **Pick-up message** card shows the delivery state and lets you record that you called the customer; the history is under **Customer communication**. Advisors can **Resend** when contact details were missing at completion or delivery failed; mechanics cannot send or resend.
   </Step>
 </Steps>
+
+## Change the payer of a task
+
+With **Split invoicing** you choose the **Cost bearer** or the **Payer** on the task. If a price would change, ACP first shows the old and new price per line and the new total. **Use new prices** sets the prices of the new payer, **Keep prices** leaves them, **Cancel** changes nothing. Prices entered by hand stay unless you tick **Recalculate these too**. ACP never changes fixed prices, packages, deductions, deposits, lines with their own cost bearer or invoiced lines. Back to the customer, the price of the approved estimate applies. After the change, **Undo** restores payer, prices and discounts. The change history lists payer and prices.
 
 ## Invoice and take payment
 
@@ -102,6 +106,12 @@ You cannot delete tasks after the order is invoiced or already has a linked invo
 4. Enter the company's **order number**. Order number and approval are printed on the invoice and sent as the order reference of the e-invoice.
 
 On the customer record of a company, set whether an order number or an approval is required. ACP then reminds you at check-in and issues the invoice only with the number. Owner and admin can still issue it with a reason.
+
+## Documents and photos
+
+The **Documents** card on the order collects expert reports, insurance approvals and photos. Drop PDF files or pictures (HEIC too) on it, choose **Add file**, or **Take photo** on a phone. Set the kind per file. Pictures from intake and tasks are listed with them. If you change the vehicle of the order, the files go with it.
+
+Everything is internal and never appears on customer documents. A deleted file stays in the list with person and time; **Undo** brings it back. Owner, admin and sales can make changes.
 
 <AccordionGroup>
   <Accordion title="Draft invoice is not possible">

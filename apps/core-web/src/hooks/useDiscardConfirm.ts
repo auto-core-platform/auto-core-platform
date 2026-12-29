@@ -21,6 +21,8 @@ export function useDiscardConfirm<T extends FieldValues>({ isOpen, form, extras,
     /** Where the focus goes back to when the user keeps editing. */
     const lastFocused = useRef<HTMLElement | null>(null)
     const discarded = useRef(false)
+    /** What "discard" does instead of only closing, when the close was asked for in order to go somewhere else. */
+    const leave = useRef<(() => void) | null>(null)
 
     useEffect(() => {
         if (!isOpen) setAsking(false)
@@ -31,14 +33,21 @@ export function useDiscardConfirm<T extends FieldValues>({ isOpen, form, extras,
         return !isSameInput([form?.getValues(), current], [form?.formState.defaultValues, initial])
     }
 
-    const requestOpenChange = (next: boolean) => {
-        if (next || !hasChanges()) return onOpenChange(next)
+    const ask = (then: (() => void) | null) => {
+        leave.current = then
         discarded.current = false
         setAsking(true)
     }
 
+    const requestOpenChange = (next: boolean) => {
+        if (next || !hasChanges()) return onOpenChange(next)
+        ask(null)
+    }
+
     return {
         requestOpenChange,
+        /** For a link out of the dialog: `then` closes and navigates, at once or after "discard". */
+        requestLeave: (then: () => void) => (hasChanges() ? ask(then) : then()),
         /** For the form dialog's content. */
         onFocusCapture: (event: FocusEvent<HTMLElement>) => {
             lastFocused.current = event.target
@@ -49,7 +58,8 @@ export function useDiscardConfirm<T extends FieldValues>({ isOpen, form, extras,
             onDiscard: () => {
                 discarded.current = true
                 setAsking(false)
-                onOpenChange(false)
+                if (leave.current) leave.current()
+                else onOpenChange(false)
             },
             onCloseAutoFocus: (event: Event) => {
                 // Discarding closes the form dialog too, which hands the focus back to its opener itself.

@@ -77,7 +77,10 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
     return { customer, vehicle, order };
   }
 
-  async function accept(a: Awaited<ReturnType<typeof newAppointment>>) {
+  async function accept(
+    a: Awaited<ReturnType<typeof newAppointment>>,
+    extra: Record<string, unknown> = {},
+  ) {
     await http()
       .post('/api/workshop/orders')
       .set('Authorization', auth())
@@ -88,6 +91,7 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
         odometer: 5000,
         fuelLevel: 50,
         reportedIssue: 'Typed for the wrong car',
+        ...extra,
       })
       .expect(201);
   }
@@ -129,6 +133,34 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
       where: { id: appointment.vehicle.id, tenant_id: tenant.tenantId },
     });
     expect(vehicle.mileage).toBe(1000);
+  });
+
+  it('restores the payer of the appointment (AUT-3911)', async () => {
+    const { tenantId, prisma } = tenant;
+    await prisma.financeSettings.upsert({
+      where: { tenant_id: tenantId },
+      create: {
+        tenant_id: tenantId,
+        workshop_order_prefix: 'WO-',
+        split_invoicing_enabled: true,
+      },
+      update: { split_invoicing_enabled: true },
+    });
+    const appointment = await newAppointment();
+    await prisma.workshopOrder.update({
+      where: { id: appointment.order.id, tenant_id: tenantId },
+      data: { default_cost_bearer: 'WARRANTY' },
+    });
+    await accept(appointment, { defaultCostBearer: 'CUSTOMER' });
+    expect((await reload(appointment.order.id)).default_cost_bearer).toBe(
+      'CUSTOMER',
+    );
+
+    await undo(appointment.order.id).expect(200);
+
+    expect((await reload(appointment.order.id)).default_cost_bearer).toBe(
+      'WARRANTY',
+    );
   });
 
   it('keeps a planned part through take-back and reserves it again', async () => {

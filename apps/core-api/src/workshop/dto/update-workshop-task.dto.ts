@@ -11,6 +11,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { SafetyDefectAnswerDto } from './safety-defect.dto.js';
+import { WorkshopPriceDecisionDto } from './workshop-payer-prices.dto.js';
 import { EXPECTED_TASK_NOTES_MAX_LENGTH } from '../workshop-task-notes-conflict.helpers.js';
 
 export class UpdateWorkshopTaskDto {
@@ -77,6 +78,16 @@ export class UpdateWorkshopTaskDto {
   @IsUUID()
   @IsOptional()
   payerCustomerId?: string | null;
+
+  @ApiPropertyOptional({
+    type: () => WorkshopPriceDecisionDto,
+    description:
+      'AUT-4749: with a changed cost bearer or payer: take over the new prices or keep the old ones. Without it, parts keep their price and labor follows the payer.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => WorkshopPriceDecisionDto)
+  priceDecision?: WorkshopPriceDecisionDto;
 
   @ApiPropertyOptional({
     maxLength: 500,

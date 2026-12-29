@@ -64,6 +64,10 @@ function VehicleFacts({ draft }: { draft: CheckInDraftSnapshot }) {
         <dt className="text-sm text-muted-foreground">{t('checkIn.fields.keyCount')}</dt>
         <dd className="text-base">{draft.key_count}</dd>
       </div>
+        <div>
+          <dt className="text-sm text-muted-foreground">{t('checkIn.fields.keyTag')}</dt>
+          <dd className="text-base">{draft.key_tag || t('checkIn.review.none')}</dd>
+        </div>
       <div>
         <dt className="text-sm text-muted-foreground">{t('checkIn.fields.warningLights')}</dt>
         <dd className="text-base">

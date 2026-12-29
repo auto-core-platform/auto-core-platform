@@ -31,6 +31,7 @@ const INPUT_PROPS: Record<IntakeValueField, React.ComponentProps<'input'>> = {
   approvalLimitCents: { inputMode: 'decimal' },
   odometer: { inputMode: 'numeric' },
   fuelLevel: { inputMode: 'numeric' },
+  keyTag: { maxLength: 20 },
 }
 
 const MISSING_KEYS = {
@@ -42,7 +43,11 @@ function ValueDisplay({ field, value, missing }: { field: IntakeValueField; valu
   const { t } = useTranslation('workshop')
   if (missing) return <span className="text-destructive">{t(MISSING_KEYS[missing])}</span>
   const text = intakeValueText(field, value)
-  if (text === null) return <span className="font-normal text-muted-foreground">{t('orderHeader.notSet')}</span>
+  if (text === null) {
+    // AUT-4041: the key tag stands in the facts bar, where an open value says "offen".
+    const unset = field === 'keyTag' ? 'orderPage.facts.none' : 'orderHeader.notSet'
+    return <span className="font-normal text-muted-foreground">{t(unset)}</span>
+  }
   if (field !== 'callbackPhone') return <span>{text}</span>
   return (
     <a className="inline-flex min-h-11 items-center" href={`tel:${text.replace(/[^\d+]/g, '')}`}>

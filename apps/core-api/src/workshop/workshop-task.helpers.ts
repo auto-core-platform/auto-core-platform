@@ -64,6 +64,7 @@ import { prepareTaskMechanicChange } from './workshop-task-mechanic.js';
 import type { CreateWorkshopTaskDto } from './dto/create-workshop-task.dto.js';
 import {
   assertSplitInvoicingAllowedFor,
+  defaultTaskBearerFields,
   assertTaskPayerChange,
   assertWarrantyClaimBelongsToOrder,
   taskPayerFields,
@@ -97,6 +98,7 @@ import {
 } from './workshop-line-pricing.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { guardBilledLines } from './workshop-billed-lines.js';
+import { changePayerWithPrices } from './workshop-payer-prices.js';
 
 export * from './workshop-task-line-items.helpers.js';
 
@@ -427,7 +429,14 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
       sequence:
         order.tasks.reduce((max, t) => Math.max(max, t.sequence), 0) + 1,
       scheduled_date: scheduledDate,
-      ...(dto.isPickerl ? { is_pickerl: true } : {}),
+      // The statutory §57a inspection is the customer's, whatever pays the repair.
+      ...(dto.isPickerl
+        ? { is_pickerl: true }
+        : await defaultTaskBearerFields(
+            tx,
+            tenantId,
+            order.default_cost_bearer,
+          )),
       ...(params.fromRecall ? await recallTaskFields(tx, tenantId) : {}),
     },
     include: {
@@ -1128,10 +1137,17 @@ export async function executeTaskUpdateTransaction(params: {
       dto,
       siteId,
     });
-  // Only the cost bearer of the task can move its lines onto or off an issued invoice.
-  await (dto.costBearer === undefined
-    ? update()
-    : guardBilledLines(tx, tenantId, taskId, update));
+  const repriced = () =>
+    changePayerWithPrices(
+      tx,
+      { tenantId, siteId, orderId, taskId },
+      dto,
+      update,
+    );
+  // Only cost bearer and payer can move lines onto or off an issued invoice, or reprice them.
+  await (dto.costBearer === undefined && dto.payerCustomerId === undefined
+    ? repriced()
+    : guardBilledLines(tx, tenantId, taskId, repriced));
 
   await recalculateAndApplyOrderStatus({
     tx,

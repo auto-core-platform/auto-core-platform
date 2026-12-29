@@ -137,6 +137,10 @@ async function mockOrderWithClaim(page: Page, scenario: Scenario) {
     state.bearer = body.costBearer
     await r.fulfill(json(order()))
   })
+  // AUT-4749: the payer change asks for new prices first; here none would change, so no dialog opens.
+  await page.route(route(`/api/workshop/orders/${ORDER_ID}/tasks/task-pump/price-change/preview`), (r) =>
+    r.fulfill(json({ state: 'state-1', lines: [], unresolved: [], oldTotal: '360.00', newTotal: '360.00', newTotalWithManual: '360.00' })),
+  )
   await page.route(route('/api/finance/settings'), (r) =>
     r.fulfill(json({ ...createMockFinanceSettings(), split_invoicing_enabled: true })),
   )
@@ -219,7 +223,7 @@ for (const width of [375, 1280]) {
 
       await panel.getByRole('button', { name: billing.switchTo.replace('{{payer}}', bearer.WARRANTY) }).click()
       await expect(panel).toContainText(billing.matches)
-      await expect.poll(() => state.patches).toEqual([{ costBearer: 'WARRANTY', warrantyClaimId: CLAIM_ID }])
+      await expect.poll(() => state.patches).toMatchObject([{ costBearer: 'WARRANTY', warrantyClaimId: CLAIM_ID }])
       await attach(page, testInfo, `aut-4204-approved-switched-de-${width}`)
 
       await openCheckout(page, W.checkout.primaryAction)
@@ -250,7 +254,7 @@ for (const width of [375, 1280]) {
 
       await panel.getByRole('button', { name: bearer.CUSTOMER, exact: true }).click()
       await expect(panel.getByRole('button', { name: bearer.CUSTOMER, exact: true })).toHaveAttribute('aria-pressed', 'true')
-      await expect.poll(() => state.patches).toEqual([{ costBearer: 'CUSTOMER' }])
+      await expect.poll(() => state.patches).toMatchObject([{ costBearer: 'CUSTOMER' }])
 
       await openCheckout(page, W.checkout.primaryAction)
       const create = page.getByRole('button', { name: W.checkoutSummary.createDraft, exact: true })

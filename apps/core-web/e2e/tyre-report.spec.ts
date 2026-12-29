@@ -176,8 +176,10 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
   }
 }
 
-async function navigateToPlacement(page: Page, placement: 'order' | 'check-in' | 'hotel') {
-  const path = placement === 'hotel' ? HOTEL_PATH : placement === 'check-in' ? `${ORDER_PATH}/check-in` : ORDER_PATH
+async function navigateToPlacement(page: Page, placement: 'order' | 'check-in' | 'hotel', role: 'ADMIN' | 'TECH' = 'ADMIN') {
+  // AUT-4036: a mechanic reaches the report of an order from the own task.
+  const orderPath = role === 'TECH' ? `${ORDER_PATH}?taskId=${TASK_ID}` : ORDER_PATH
+  const path = placement === 'hotel' ? HOTEL_PATH : placement === 'check-in' ? `${ORDER_PATH}/check-in` : orderPath
   const localeReady = waitForDeNamespace(page, placement === 'hotel' ? 'inventory' : 'workshop', 1000)
   await new AutoCorePage(page, report.title).navigate(path)
   await localeReady
@@ -391,7 +393,7 @@ test.describe('Synthetic tyre reports', () => {
   ] as const) {
     test(`${role} reaches the same ${placement} inspection dialog through its registry button and Cmd+K`, async ({ page }) => {
       const state = await mockTyreReport(page, role)
-      await navigateToPlacement(page, placement)
+      await navigateToPlacement(page, placement, role)
       const entity = placement === 'hotel' ? 'tyreSet' : 'workOrder'
       const dialog = await openMeasurement(page, entity)
       await expect(treadInput(dialog, 'FL')).toBeVisible()

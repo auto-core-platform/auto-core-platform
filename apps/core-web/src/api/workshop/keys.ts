@@ -44,6 +44,9 @@ export const workshopKeys = {
   taskLaborEntries: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskLaborEntries', orderId, taskId] as const,
   taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,
+  /** AUT-3911 */
+  payerAvailability: (bearer: string | null, vehicleId: string | undefined) =>
+    [...workshopKeys.all, 'payer-availability', bearer, vehicleId ?? null] as const,
   payerProposal: (vehicleId: string, customerId: string) =>
     [...workshopKeys.all, 'payer-proposal', vehicleId, customerId] as const,
   search: (query: string) => [...workshopKeys.all, 'search', query] as const,
@@ -67,6 +70,7 @@ export const workshopKeys = {
   boardResources: () => [...workshopKeys.all, 'board', 'resources'] as const,
   boardActive: () => [...workshopKeys.all, 'board', 'active'] as const,
   lastOdometer: (vehicleId: string) => [...workshopKeys.all, 'last-odometer', vehicleId] as const,
+  vehicleOpenOrders: (vehicleId: string) => [...workshopKeys.all, 'vehicle-open-orders', vehicleId] as const,
 }
 
 /** AUT-4079 day filter of the pick queue; `tomorrow` is the next working day. */

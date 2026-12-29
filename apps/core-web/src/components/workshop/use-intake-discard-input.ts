@@ -13,6 +13,7 @@ type Input = {
   textsChanged: boolean
   loanerRequested: boolean
   payerChanged: boolean
+  whoPaysChanged: boolean
   blockOverride: boolean
   blockOverrideReason: string
   /** The "blocked payer" notice keeps its own pick and exception (AUT-4624). */

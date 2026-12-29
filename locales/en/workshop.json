@@ -10,6 +10,22 @@
     "URGENT": "Urgent",
     "HIGH": "High"
   },
+  "payerPrices": {
+    "title": "Payer: {{from}} → {{to}}",
+    "question": "Take over the prices for {{to}}?",
+    "manualTitle": "Entered by hand, stays",
+    "unresolvedTitle": "No customer rate, stays",
+    "recalculate": "Recalculate these too",
+    "discount": "−{{percent}}%",
+    "total": "Net total",
+    "take": "Use new prices",
+    "keep": "Keep prices",
+    "changed": "Payer changed",
+    "undo": "Undo",
+    "undone": "Restored",
+    "previewFailed": "Could not load the prices",
+    "undoFailed": "Undo is not possible"
+  },
   "taskPayer": {
     "change": "Change payer",
     "label": "Payer",
@@ -373,6 +389,13 @@
     }
   },
   "mechanic": {
+    "orderView": {
+      "title": "Order {{orderNumber}}",
+      "fallbackTitle": "Order",
+      "noTask": "This order is not in your queue.",
+      "planned": "Planned, not in your queue yet.",
+      "loadError": "Tasks not loaded."
+    },
     "accessDenied": {
       "title": "Office access restricted",
       "description": "You don't have access to office tools from a mechanic account.",
@@ -1352,7 +1375,8 @@
         "vehicle": "One vehicle",
         "other": "Filter: {{value}}"
       },
-      "approvalExpired": "Approval expired"
+      "approvalExpired": "Approval expired",
+      "keyTag": "Tag {{keyTag}}"
     },
     "peek": {
       "mechanic": "Mechanic",
@@ -1645,6 +1669,7 @@
     "promisedTime": "Promised time",
     "vin": "VIN",
     "mileage": "Mileage",
+    "keyTag": "Key tag",
     "fuel": "Fuel",
     "pickup": {
       "label": "Pickup promised",
@@ -1737,7 +1762,9 @@
       "noBillable": "No billable items (€ 0.00).",
       "notifyAddress": "To {{email}}",
       "notifyNoAddress": "No confirmed email address",
-      "notifyUnconfirmed": "{{email}} (not confirmed)"
+      "notifyUnconfirmed": "{{email}} (not confirmed)",
+      "running": "running",
+      "billed": "Billed {{value}} h"
     },
     "deleteTaskTitle": "Delete task?",
     "deleteTaskDescription": "Delete \"{{title}}\" from this workshop order? This also removes its parts and labor lines.",
@@ -2111,6 +2138,7 @@
       "closedWithOrdersMany": "Closed, {{count}} orders scheduled",
       "overbooked": "Overbooked by {{hours}}",
       "fullyBooked": "Fully booked",
+      "noneLeft": "No time left",
       "free": "{{hours}} free",
       "dayOccupied": "{{hours}} occupied",
       "meterLabel": "{{bay}} occupied hours",
@@ -2159,7 +2187,7 @@
       "nextWeek": "Next week",
       "thisWeek": "This week",
       "weekTotal": "Week total",
-      "weekTotalValue": "{{booked}} / {{available}} · {{free}} free · {{percent}}",
+      "weekTotalValue": "{{booked}} / {{available}} · {{free}} still free · {{percent}}",
       "jumpToDate": "Jump to date",
       "overbookedHint": "Red cells are overbooked: the labour does not fit the appointment or opening time.",
       "loadError": "Could not load the capacity week.",
@@ -3299,6 +3327,10 @@
       "parts": "Matching parts",
       "package": "Package",
       "deduction": "Deduction"
+    },
+    "clocked": {
+      "line": "Planned {{planned}} · Clocked {{clocked}} · Billed {{billed}}",
+      "running": "running"
     }
   },
   "taskLineEditor": {
@@ -3738,6 +3770,18 @@
     "toastPickerlOpened": "§57a workshop order opened",
     "toastOrderCreated": "Workshop order created",
     "toastOrderTaken": "Appointment {{orderNumber}} accepted",
+    "vehicleOrders": {
+      "open": "Open order {{orderNumber}} ({{status}})",
+      "done": "Completed, not invoiced: {{orderNumber}}",
+      "openAt": "Open at {{site}}: {{orderNumber}} ({{status}})",
+      "doneAt": "Not invoiced at {{site}}: {{orderNumber}}",
+      "view": "Open",
+      "addTask": "Add as task",
+      "addTaskReason": "Describe the problem first",
+      "taskAdded": "Task added to {{orderNumber}}",
+      "taskFailed": "Task not added",
+      "checkFailed": "Open orders not checked"
+    },
     "scheduled": {
       "title": "Scheduled: {{orderNumber}}, {{when}}",
       "take": "Take appointment",
@@ -3977,6 +4021,7 @@
       "fuelLevel": "Fuel level (%)",
       "itemsLeft": "Items in vehicle",
       "keyCount": "Number of keys",
+      "keyTag": "Key tag",
       "warningLights": "Warning lights",
       "warningLightsPlaceholder": "e.g. ABS, oil (comma-separated)",
       "tyreSeason": "Tyres",
@@ -5466,6 +5511,34 @@
       "RETURNING": "Going back to {{site}}"
     }
   },
+  "whoPays": {
+    "title": "Who pays?",
+    "info": "Applies to new tasks of the order. Changeable per task. For insurance claims, choose the insurer as invoice recipient.",
+    "missing": "No payer on file.",
+    "ambiguous": "Several payers on file. Choose on the task.",
+    "settingsLink": "Add in settings",
+    "askAdmin": "An admin adds it.",
+    "recipient": "Other invoice recipient (e.g. insurer)",
+    "recipientNone": "As stored for the customer",
+    "recipientClear": "Remove invoice recipient"
+  },
+  "orderPayers": {
+    "label": "Payers",
+    "customer": "Customer: {{name}}",
+    "bearer": "{{bearer}}: {{name}}",
+    "unknown": "Payer open",
+    "open": "Open points",
+    "noClaim": "Warranty lines without claim: {{count}}",
+    "missingFor": "Payer missing for {{bearer}}",
+    "onlyInternal": "Only internal work: no invoice.",
+    "close": "Close without invoice",
+    "confirmTitle": "Close without invoice?",
+    "confirmBody": "The order then counts as billed and is locked.",
+    "confirm": "Close order",
+    "cancel": "Cancel",
+    "closed": "Order closed without invoice",
+    "closeFailed": "Closing failed"
+  },
   "orderPage": {
     "back": "Back to the work orders",
     "changeStatus": "Status: {{status}}, change",
@@ -5667,6 +5740,40 @@
       "NO_REGISTER": "No register available"
     }
   },
+  "orderDocuments": {
+    "title": "Documents",
+    "internal": "Internal",
+    "add": "Add file",
+    "camera": "Take photo",
+    "dropHint": "Drop files here",
+    "uploading": "Uploading…",
+    "uploadFailed": "Upload failed",
+    "tooLarge": "Larger than 20 MB",
+    "empty": "No documents yet",
+    "loading": "Loading…",
+    "loadFailed": "Documents not loaded",
+    "retry": "Try again",
+    "downloadFile": "Download file",
+    "deleteFile": "Delete file",
+    "restoreFile": "Restore file",
+    "download": "Download",
+    "delete": "Delete",
+    "undo": "Undo",
+    "deletedBy": "Deleted: {{meta}}",
+    "kind": "Kind: {{name}}",
+    "openFailed": "File not loaded",
+    "deleteFailed": "Delete failed",
+    "restoreFailed": "Restore failed",
+    "categoryFailed": "Kind not changed",
+    "fromCheckIn": "Intake",
+    "fromTask": "Task",
+    "category": {
+      "REPORT": "Expert report",
+      "INSURANCE": "Insurance",
+      "PHOTO": "Photo",
+      "OTHER": "Other"
+      }
+    },
   "orderPartyChange": {
     "changeCustomer": "Change customer",
     "changeVehicle": "Change vehicle",
@@ -5689,5 +5796,13 @@
       "INVOICE": "Invoice exists – can no longer be changed",
       "VEHICLE_RECORDS": "Vehicle data recorded – car stays"
     }
+  },
+  "missingWork": {
+    "title": "What is missing?",
+    "noLine": "{{clocked}} h clocked, no labor",
+    "overBilled": "{{clocked}} h clocked, {{billed}} h billed",
+    "running": "running",
+    "apply": "Apply",
+    "applyFor": "Apply clocked time: {{task}}"
   }
 }

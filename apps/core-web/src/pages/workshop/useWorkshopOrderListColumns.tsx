@@ -14,13 +14,15 @@ import { isWorkshopOrderOverdue, isWorkshopPickupOverdue } from './workshop-orde
 import { WorkshopOrderBlockerCell } from './WorkshopOrderBlockerCell'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
 
-/** The order number, marked while the order has an open safety defect (AUT-3197). */
-function OrderNumberCell({ orderNo, safetyDefects, t }: { orderNo: string; safetyDefects: number; t: TFunction<'workshop'> }) {
-  if (safetyDefects === 0) return orderNo
+/** The order number with its key tag (AUT-4041), marked while the order has an open safety defect (AUT-3197). */
+function OrderNumberCell({ row, t }: { row: WorkshopOrderListRow; t: TFunction<'workshop'> }) {
+  const safetyDefects = row.safetyDefectCount ?? 0
+  if (safetyDefects === 0 && !row.keyTag) return row.orderNo
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      {orderNo}
-      <Badge variant="destructive">{t('safetyDefect.badge')}</Badge>
+      {row.orderNo}
+      {row.keyTag ? <Badge variant="outline">{t('orders.list.keyTag', { keyTag: row.keyTag })}</Badge> : null}
+      {safetyDefects > 0 ? <Badge variant="destructive">{t('safetyDefect.badge')}</Badge> : null}
     </span>
   )
 }
@@ -64,7 +66,7 @@ export function useWorkshopOrderListColumns(
           isDataTablePendingRow(row.original) ? (
             <DataTablePendingIcon label={tCommon('dataTable.loading.pendingRow')} />
           ) : (
-            <OrderNumberCell orderNo={row.original.orderNo} safetyDefects={row.original.safetyDefectCount ?? 0} t={t} />
+            <OrderNumberCell row={row.original} t={t} />
           ),
       },
       {

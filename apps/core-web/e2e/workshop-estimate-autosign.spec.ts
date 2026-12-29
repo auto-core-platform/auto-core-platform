@@ -309,7 +309,7 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         await attach(testInfo, `autosign-signing-link-closed-de-${viewport.width}`, await sectionShot(section, [section.getByTestId('signature-status')]))
       })
 
-      test('TECH opens the order: the tyre report, no estimate card and no signature actions', async ({ page }, testInfo) => {
+      test('TECH opens the order: the own tasks view, no estimate card and no signature actions', async ({ page }, testInfo) => {
         await page.addInitScript(() => {
           window.localStorage.setItem('e2e-active-role', 'TECH')
           window.localStorage.setItem('e2e-active-site-id', 'e2e-site-1')
@@ -319,8 +319,8 @@ test.describe('KVA card: autosign signature (AUT-2735)', () => {
         await mockMechanicOrderView(page)
         await new AutoCorePage(page, '').navigate(`/workshop/orders/${ORDER_ID}`)
 
-        // The mechanic shell renders the tyre report under the order URL (MechanicTyreReportPage).
-        await expect(page.getByText(deWorkshop.tyreReport.title, { exact: true }).first()).toBeVisible()
+        // AUT-4036: the mechanic shell shows the own tasks under the order URL; here there is none.
+        await expect(page.getByText(deWorkshop.mechanic.orderView.noTask)).toBeVisible()
         await expect(page.getByText(deCommon.errorBoundary.unexpectedTitle)).toHaveCount(0)
         await expect(page.getByText(deWorkshop.estimateCard.title).first()).toHaveCount(0)
         await expect(page.getByTestId('estimate-signature')).toHaveCount(0)

@@ -60,6 +60,18 @@
       "serverConfirmedReason": "The approval carries an uploaded PDF; the server checks the order status and the file."
     },
     {
+      "operationId": "workshop.task.payer-change.preview",
+      "owningHook": "usePayerChangePreview",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saves nothing: the server computes the prices of the new payer, which the client cannot derive."
+    },
+    {
+      "operationId": "workshop.task.payer-change.undo",
+      "owningHook": "useUndoPayerChange",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server restores payer and prices from its history and refuses when the task changed or a line is billed."
+    },
+    {
       "operationId": "workshop.order.update",
       "owningHook": "useUpdateWorkshopOrder",
       "classification": "server-confirmed",
@@ -401,6 +413,30 @@
       "owningHook": "useReadyEmailResend",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Customer delivery resend triggers external email delivery."
+    },
+    {
+      "operationId": "workshop.order.document.upload",
+      "owningHook": "useUploadOrderDocument",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the file by its bytes, converts pictures and assigns the identity of the stored file."
+    },
+    {
+      "operationId": "workshop.order.document.category",
+      "owningHook": "useSetOrderDocumentCategory",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses a change of a file that was deleted meanwhile."
+    },
+    {
+      "operationId": "workshop.order.document.delete",
+      "owningHook": "useDeleteOrderDocument",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server records who deleted the file and when; the row shows both."
+    },
+    {
+      "operationId": "workshop.order.document.restore",
+      "owningHook": "useRestoreOrderDocument",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server knows whether the file is still deleted."
     }
   ]
 }

@@ -58,6 +58,7 @@ type OrderRowForPdfGeneration = {
   fuel_level: number | null;
   reported_issue: string | null;
   workshop_note: string | null;
+  key_tag: string | null;
   priority: WorkshopOrderForPdf['priority'];
   scheduled_start_at: Date | null;
   scheduled_end_at: Date | null;
@@ -282,6 +283,7 @@ export class WorkshopPdfService {
         fuel_level: true,
         reported_issue: true,
         workshop_note: true,
+        key_tag: true,
         priority: true,
         scheduled_start_at: true,
         scheduled_end_at: true,
@@ -335,6 +337,7 @@ export class WorkshopPdfService {
       fuel_level: order.fuel_level,
       reported_issue: order.reported_issue,
       workshop_note: order.workshop_note,
+      key_tag: order.key_tag,
       priority: order.priority,
       scheduled_start_at: order.scheduled_start_at,
       scheduled_end_at: order.scheduled_end_at,

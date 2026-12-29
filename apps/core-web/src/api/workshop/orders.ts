@@ -157,3 +157,19 @@ export function useLastKnownOdometer(vehicleId: string) {
     },
   })
 }
+
+export type VehicleOpenOrder = components['schemas']['VehicleOpenOrderDto']
+
+/** AUT-4029: open and completed, not invoiced orders of a vehicle; read again each time the intake picks it. */
+export function useVehicleOpenOrders(vehicleId: string) {
+  return useQuery<{ orders: VehicleOpenOrder[] }>({
+    queryKey: workshopKeys.vehicleOpenOrders(vehicleId),
+    enabled: !!vehicleId,
+    staleTime: 0,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/vehicle-open?vehicleId=${encodeURIComponent(vehicleId)}`)
+      if (!response.ok) throw new Error('Failed to fetch open orders of the vehicle')
+      return response.json()
+    },
+  })
+}

@@ -901,6 +901,7 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'inspection_report_identities',
     clean: (p) => p.inspectionReportIdentity.deleteMany(),
   },
+  { table: 'vehicle_documents', clean: (p) => p.vehicleDocument.deleteMany() },
   { table: 'vehicle_media', clean: (p) => p.vehicleMedia.deleteMany() },
   {
     table: 'vehicle_purchase_loan_amounts',

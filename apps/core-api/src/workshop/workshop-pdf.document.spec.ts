@@ -157,6 +157,15 @@ describe('buildWorkshopOrderDocument', () => {
     expect(text).not.toContain('Note to the workshop');
   });
 
+  it('AUT-4041: prints the key tag on the job card, and no line without one', async () => {
+    const tagged = buildWorkshopPdfFixtureOrder({ key_tag: 'Haken 12' });
+
+    expect(await textOf(tagged, 'en')).toContain('Key tag: Haken 12');
+    expect(await textOf(buildWorkshopPdfFixtureOrder(), 'en')).not.toContain(
+      'Key tag',
+    );
+  });
+
   it('prints mechanic notes and the workshop note under their titles', async () => {
     const text = await textOf(buildWorkshopPdfFixtureOrder(), 'en');
 

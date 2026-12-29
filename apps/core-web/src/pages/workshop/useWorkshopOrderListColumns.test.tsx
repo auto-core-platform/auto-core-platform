@@ -65,6 +65,25 @@ describe('useWorkshopOrderListColumns safety defect mark (AUT-3197)', () => {
   })
 })
 
+describe('useWorkshopOrderListColumns key tag (AUT-4041)', () => {
+  function renderOrderCell(keyTag: string | null) {
+    const { result } = renderHook(() => useWorkshopOrderListColumns(t, t as unknown as never, null))
+    const column = result.current.find((c) => 'accessorKey' in c && c.accessorKey === 'orderNo')
+    const cell = column?.cell as (context: unknown) => React.ReactNode
+    return render(<>{cell({ row: { original: { orderNo: 'WO-1', keyTag } } })}</>)
+  }
+
+  it('shows the key tag beside the order number', () => {
+    renderOrderCell('12')
+    expect(screen.getByText('orders.list.keyTag')).toBeInTheDocument()
+  })
+
+  it('shows only the order number without one', () => {
+    const { container } = renderOrderCell(null)
+    expect(container).toHaveTextContent(/^WO-1$/)
+  })
+})
+
 describe('useWorkshopOrderListColumns phone card (AUT-4033)', () => {
   it.each([
     [true, 'W-1AB · 2020 Skoda Octavia'],

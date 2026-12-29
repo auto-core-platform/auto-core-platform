@@ -404,6 +404,7 @@ model Tenant {
   supplier_return_rules       SupplierReturnRule[]
   supplier_return_sequences   SupplierReturnSequence[]
   testDrives VehicleTestDrive[]
+  vehicleDocuments                 VehicleDocument[]
 
   @@map("tenants")
 }
@@ -590,6 +591,8 @@ model User {
   vehicle_deposits_resolved VehicleDeposit[] @relation("VehicleDepositResolvedBy")
 
   purchase_replacements_created PurchaseOrderReplacement[] @relation("PurchaseReplacementCreatedBy")
+  uploadedVehicleDocuments          VehicleDocument[]            @relation("VehicleDocumentUploadedBy")
+  deletedVehicleDocuments           VehicleDocument[]            @relation("VehicleDocumentDeletedBy")
 
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
@@ -4614,6 +4617,7 @@ model Vehicle {
   mileage_entries                 VehicleMileageEntry[]
   arrivalChecks                   VehicleArrivalCheck[]
   testDrives VehicleTestDrive[]
+  documents                       VehicleDocument[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
@@ -7932,6 +7936,8 @@ model WorkshopOrder {
   billing_round Int                 @default(0)
   /// AUT-4590: when billing recall work to the customer was confirmed; asked once per order.
   recall_billing_confirmed_at DateTime?
+  /// AUT-3911: "Wer zahlt?" at intake; new tasks of the order start with it.
+  default_cost_bearer CostBearer @default(CUSTOMER)
   /// AUT-3885: asked once at send ("was the customer in the shop?"); REMOTE_ONLY blocks online ordering.
   intake_channel              WorkshopIntakeChannel?
 
@@ -7982,6 +7988,8 @@ model WorkshopOrder {
   notes                           String?
   /// AUT-3207: note from the office to the mechanic (task and job card, never customer documents).
   workshop_note                   String?
+  /// AUT-4041: number or hook of the key tag; null = not set.
+  key_tag                         String?              @db.VarChar(20)
   scheduled_start_at              DateTime?
   scheduled_end_at                DateTime?
   /// AUT-4622: when the customer brings the car; null = start of the work.
@@ -8055,6 +8063,7 @@ model WorkshopOrder {
   down_payments InvoiceDownPayment[]
   arrival_checks                  VehicleArrivalCheck[]
   safety_defects WorkshopSafetyDefect[]
+  documents                       VehicleDocument[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")
@@ -9810,6 +9819,8 @@ model WorkshopCheckIn {
   damage_markers_json     Json                  @default("[]")
   items_left              String                @default("")
   key_count               Int                   @default(0)
+  /// AUT-4041: copy of the order's key tag while the Annahme is a draft; '' = not set.
+  key_tag                 String                @default("") @db.VarChar(20)
   warning_lights          String[]              @default([])
   /// AUT-1815: null until the Annahme records it; completing requires both.
   odometer                Int?
@@ -12904,4 +12915,41 @@ model SupplierReturnSequence {
 
   @@unique([tenant_id, year])
   @@map("supplier_return_sequences")
+}
+
+enum VehicleDocumentCategory {
+  REPORT
+  INSURANCE
+  PHOTO
+  OTHER
+}
+
+/// AUT-4038: the shared file store of a vehicle. Order uploads also carry the order, so the vehicle page can show
+/// them all. Always internal: no customer document reads this table. Delete is soft, so it can be undone.
+model VehicleDocument {
+  id                  String                  @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                  @relation(fields: [tenant_id], references: [id])
+  vehicle_id          String
+  vehicle             Vehicle                 @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: Cascade)
+  workshop_order_id   String?
+  workshop_order      WorkshopOrder?          @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Cascade)
+  category            VehicleDocumentCategory @default(OTHER)
+  file_name           String                  @db.VarChar(255)
+  mime_type           String                  @db.VarChar(100)
+  size_bytes          Int
+  storage_bucket      String
+  storage_key         String
+  uploaded_by_user_id String?
+  uploaded_by         User?                   @relation("VehicleDocumentUploadedBy", fields: [uploaded_by_user_id], references: [id], onDelete: SetNull)
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  deleted_at          DateTime?
+  deleted_by_user_id  String?
+  deleted_by          User?                   @relation("VehicleDocumentDeletedBy", fields: [deleted_by_user_id], references: [id], onDelete: SetNull)
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, workshop_order_id])
+  @@index([tenant_id, vehicle_id])
+  @@map("vehicle_documents")
 }
