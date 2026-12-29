@@ -141,6 +141,17 @@ export class WorkshopCapacityAbsentMechanicDto {
   dayPart!: LeaveDayPart;
 }
 
+export class WorkshopCapacityPendingLeaveDto {
+  @ApiProperty({ example: 1, description: 'Open requests that cost hours.' })
+  count!: number;
+
+  @ApiProperty({
+    example: 8.5,
+    description: 'Hours approval would take from availableHours.',
+  })
+  hours!: number;
+}
+
 export class WorkshopCapacityDayDto {
   @ApiProperty({ type: String, format: 'date', example: '2026-10-12' })
   date!: string;
@@ -225,6 +236,14 @@ export class WorkshopCapacityDayDto {
     description: 'Mechanics on booked leave that day with their day part.',
   })
   absentMechanics?: WorkshopCapacityAbsentMechanicDto[];
+
+  @ApiPropertyOptional({
+    type: () => WorkshopCapacityPendingLeaveDto,
+    nullable: true,
+    description:
+      'Leave requests awaiting a decision; availableHours still counts these mechanics in full. No names.',
+  })
+  pendingLeave?: WorkshopCapacityPendingLeaveDto | null;
 }
 
 export class WorkshopCapacityTotalsDto {

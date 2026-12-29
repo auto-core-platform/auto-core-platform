@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { WorkshopCapacityWeek } from '@/api/workshop'
 import { formatHours } from '@/features/workshop/capacity/capacity-format'
+import { CapacityPendingLeave } from './CapacityPendingLeave'
 
 type CapacityDay = WorkshopCapacityWeek['days'][number]
 
@@ -22,9 +23,12 @@ export function CapacityDayStaffing({ day, showAbsent = false }: { day: Capacity
   if (presentMechanicCount === 0) label = t('capacity.weekGrid.staffingNone')
   else if (mechanicCount === 1) label = t('capacity.weekGrid.staffingOne', counts)
   return (
-    <span className="block text-xs font-normal text-muted-foreground" data-testid="capacity-day-staffing" title={away}>
-      {label} · {t('capacity.weekGrid.staffingHours', { hours: formatHours(day.availableHours) })}
-      {showAbsent && away ? <span className="block">{away}</span> : null}
-    </span>
+    <>
+      <span className="block text-xs font-normal text-muted-foreground" data-testid="capacity-day-staffing" title={away}>
+        {label} · {t('capacity.weekGrid.staffingHours', { hours: formatHours(day.availableHours) })}
+        {showAbsent && away ? <span className="block">{away}</span> : null}
+      </span>
+      <CapacityPendingLeave day={day} />
+    </>
   )
 }

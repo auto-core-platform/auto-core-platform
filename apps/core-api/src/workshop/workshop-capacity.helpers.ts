@@ -149,6 +149,8 @@ export type CapacityDayStaffing = {
   absentMechanics?: WorkshopCapacityAbsentMechanicDto[];
   /** AUT-3837: hours the mechanics have left (today only). */
   hoursLeft?: Prisma.Decimal;
+  /** AUT-3835: open leave requests that would cost hours, and how many. */
+  pendingLeave?: { count: number; hours: Prisma.Decimal };
 };
 
 /** Staffing by site-local date; undefined means no mechanics are known (bay window applies). */
@@ -199,6 +201,28 @@ export function capDayFree(
     );
     return { ...day, freeCap: Prisma.Decimal.min(bayHours, mechanicHours) };
   });
+}
+
+/**
+ * AUT-3835: what approval would take from the day's available hours (the bay window can absorb part of it).
+ * Count and hours only: no name or reason leaves the server here.
+ */
+function pendingLeaveFigures(
+  hours: EffectiveHours,
+  activeBayCount: number,
+  staffing: CapacityDayStaffing | undefined,
+): WorkshopCapacityDayDto['pendingLeave'] {
+  const pending = staffing?.pendingLeave;
+  if (!staffing || !pending || pending.count === 0) return null;
+  const approved = { ...staffing, hours: staffing.hours.minus(pending.hours) };
+  return {
+    count: pending.count,
+    hours: roundHours(
+      dayAvailable(hours, activeBayCount, staffing).minus(
+        dayAvailable(hours, activeBayCount, approved),
+      ),
+    ),
+  };
 }
 
 /** Hours a bay can work on a day: the open window, zero when closed. */
@@ -255,6 +279,7 @@ export function buildCapacityDays(
       holidayName: hours.holidayName ?? null,
       isOverbooked: !hours.isClosed && booked.greaterThan(available),
       ...staffingFigures(dayStaffing),
+      pendingLeave: pendingLeaveFigures(hours, activeBayCount, dayStaffing),
     };
   });
 }

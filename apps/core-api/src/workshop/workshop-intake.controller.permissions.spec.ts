@@ -43,6 +43,7 @@ const ROUTES: Row[] = [
   { controller: WorkshopOrdersController, handler: 'updateOrder', method: 'PATCH', path: '/api/workshop/orders/o1', allowed: WITH_DEMO },
   { controller: WorkshopOrdersController, handler: 'undoOrderNotes', method: 'POST', path: '/api/workshop/orders/o1/notes/undo', allowed: WITH_DEMO },
   { controller: WorkshopOrdersController, handler: 'billingPreview', method: 'GET', path: '/api/workshop/orders/o1/billing-preview', allowed: WITH_ACCOUNTING },
+  { controller: WorkshopOrdersController, handler: 'partyChangeStatus', method: 'GET', path: '/api/workshop/orders/o1/party-change', allowed: WITH_DEMO },
   { controller: WorkshopOrdersController, handler: 'intakeUndoStatus', method: 'GET', path: '/api/workshop/orders/o1/intake-undo', allowed: WITH_DEMO },
   { controller: WorkshopOrdersController, handler: 'undoIntake', method: 'POST', path: '/api/workshop/orders/o1/intake-undo', allowed: WITH_DEMO },
   { controller: WorkshopOrdersController, handler: 'cancelPreview', method: 'GET', path: '/api/workshop/orders/o1/cancel-preview', allowed: WITH_DEMO },

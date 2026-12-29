@@ -171,7 +171,7 @@ function SavedViewsListContent({
 }
 
 /** The saved views of the list that is open: open, rename, share, copy and remove them. Hidden while the list has none. */
-export function SavedViewsMenu({ title }: { title: string }) {
+export function SavedViewsMenu({ title, labelled = false }: { title: string; labelled?: boolean }) {
   const { t } = useTranslation('common')
   const location = useLocation()
   const isMobile = useIsMobile()
@@ -182,16 +182,18 @@ export function SavedViewsMenu({ title }: { title: string }) {
   if (views.length === 0) return null
 
   if (isMobile) {
+    const Icon = labelled ? BookmarkCheck : MoreHorizontal
     return (
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
           <Button
             variant="outline"
-            size="icon"
-            className="min-h-11 min-w-11 shrink-0"
+            size={labelled ? 'sm' : 'icon'}
+            className="min-h-11 min-w-11 shrink-0 gap-2"
             aria-label={t('savedViews.menuAria', { title })}
           >
-            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            {labelled ? <span>{t('savedViews.menuButton')}</span> : null}
           </Button>
         </SheetTrigger>
         <SheetContent

@@ -33,6 +33,8 @@ type DataTableColumnMeta = {
   csv?: 'date' | { parts: readonly DataTableCsvPart[] }
   /** Slot of this column in the phone list mode (below md). Unannotated lists fall back to their first two data columns. */
   mobile?: DataTableMobileRole
+  /** An `additional` phone-card field that reads on its own: it takes the full width and its label is for screen readers only. */
+  mobileWide?: boolean
   /** Adds a filter control to the toolbar. The value is a string, so it survives the URL round trip. */
   filter?: DataTableFilterMeta
   /** Right-aligned with tabular figures. */

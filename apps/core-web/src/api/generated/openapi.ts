@@ -6385,6 +6385,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/party-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether customer and vehicle of the order can still be changed (AUT-4030) */
+        get: operations["WorkshopController_partyChangeStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/cancel-preview": {
         parameters: {
             query?: never;
@@ -7756,6 +7773,38 @@ export interface paths {
         get: operations["InspectionMeasurementController_list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-vehicles/{id}/damage-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LoanerVehiclesController_damageOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-vehicles/{id}/damage-repairs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LoanerVehiclesController_damageRepairs"];
         delete?: never;
         options?: never;
         head?: never;
@@ -26272,6 +26321,18 @@ export interface components {
             name: string;
             dayPart: components["schemas"]["LeaveDayPart"];
         };
+        WorkshopCapacityPendingLeaveDto: {
+            /**
+             * @description Open requests that cost hours.
+             * @example 1
+             */
+            count: number;
+            /**
+             * @description Hours approval would take from availableHours.
+             * @example 8.5
+             */
+            hours: number;
+        };
         WorkshopCapacityDayDto: {
             /**
              * Format: date
@@ -26322,6 +26383,8 @@ export interface components {
             absentMechanicNames: string[];
             /** @description Mechanics on booked leave that day with their day part. */
             absentMechanics?: components["schemas"]["WorkshopCapacityAbsentMechanicDto"][];
+            /** @description Leave requests awaiting a decision; availableHours still counts these mechanics in full. No names. */
+            pendingLeave?: components["schemas"]["WorkshopCapacityPendingLeaveDto"] | null;
         };
         WorkshopCapacityTotalsDto: {
             /** @example 171 */
@@ -27657,6 +27720,8 @@ export interface components {
             /** @description AUT-4049: raised when a full credit note or a supplementary billing reopened the order. */
             billing_round?: number;
             loanerBooking?: components["schemas"]["WorkshopOrderLoanerBookingSummaryDto"] | null;
+            /** @description AUT-3996: set when the car of the order belongs to the loaner fleet. */
+            loanerVehicleId?: string;
             /** @description Labor margin and efficiency of the order detail (AUT-40). Null-safe: no cost rate or no hours yields null, not 0. */
             labor_summary?: components["schemas"]["WorkshopLaborSummaryDto"];
             /** @description Order numbers of the system the order was imported from (AUT-631); empty for an order created in ACP. Order detail only. */
@@ -27714,7 +27779,7 @@ export interface components {
         };
         WorkshopOrderIntakeChangeDto: {
             /** @enum {string} */
-            field: "callbackPhone" | "approvalLimitCents" | "odometer" | "fuelLevel";
+            field: "callbackPhone" | "approvalLimitCents" | "odometer" | "fuelLevel" | "customer" | "vehicle";
             before: string | null;
             after: string | null;
         };
@@ -27754,6 +27819,18 @@ export interface components {
             /** @description Books a quarter hour that is already full. */
             allowBringOverLimit?: boolean;
             reportedIssue?: string;
+            /**
+             * Format: uuid
+             * @description AUT-4030: corrects the customer; refused once signed, sent or invoiced.
+             */
+            customerId?: string;
+            /**
+             * Format: uuid
+             * @description AUT-4030: corrects the vehicle; refused once signed, sent or invoiced.
+             */
+            vehicleId?: string;
+            /** @description Open orders of the new vehicle the user was warned about. */
+            confirmedOpenOrderIds?: string[];
             notes?: string;
             /** @description Note to the workshop; the mechanic sees it (AUT-3207). */
             workshopNote?: string;
@@ -27850,6 +27927,17 @@ export interface components {
              * @enum {string|null}
              */
             block: "WORK_STARTED" | "SIGNED" | null;
+        };
+        WorkshopOrderPartyChangeStatusDto: {
+            /** @description False for an invoiced, cancelled or stock preparation order: nothing to offer. */
+            available: boolean;
+            /**
+             * @description Why customer and vehicle are fixed; null while changeable.
+             * @enum {string|null}
+             */
+            block: "SIGNED" | "ESTIMATE_SENT" | "INVOICE" | null;
+            /** @description Only the vehicle is fixed: the order holds records of that car. */
+            vehicleBlocked: boolean;
         };
         UndoIntakeSlotDto: {
             /** Format: uuid */
@@ -29630,6 +29718,26 @@ export interface components {
             createdAt: string;
             applied_measurement?: components["schemas"]["AppliedMeasurementSummaryDto"] | null;
         };
+        LoanerDamageOrderDto: {
+            /**
+             * Format: uuid
+             * @description The returned booking whose new damages the order repairs.
+             */
+            bookingId: string;
+            /** Format: uuid */
+            orderId: string;
+            /** @enum {string} */
+            costBearer: "CUSTOMER" | "INSURANCE" | "COMPANY";
+        };
+        LoanerDamageWriteResponseDto: {
+            /** @description Number of damages updated. */
+            updated: number;
+        };
+        LoanerDamageRepairDto: {
+            damageIds: string[];
+            /** @description Also set a vehicle that is in the workshop free again. */
+            release?: boolean;
+        };
         LoanerPickerlDto: {
             /** @description Sticker month, YYYY-MM. */
             dueMonth: string;
@@ -29638,6 +29746,16 @@ export interface components {
              * @description Last tolerated day; no hand-over after it.
              */
             latestValidUntil: string;
+        };
+        LoanerOpenOrderPeriodDto: {
+            orderNumber: string;
+            /** Format: date-time */
+            from: string;
+            /**
+             * Format: date-time
+             * @description Missing: no known end.
+             */
+            to?: string;
         };
         LoanerVehicleResponseDto: {
             id: string;
@@ -29654,6 +29772,10 @@ export interface components {
             pickerl: components["schemas"]["LoanerPickerlDto"] | null;
             active: boolean;
             prepareAfterReturn: boolean;
+            /** @description Open workshop order that keeps the car right now (fleet list). */
+            openOrderNumber?: string;
+            /** @description Times open workshop orders keep the car (fleet list). */
+            openOrderPeriods?: components["schemas"]["LoanerOpenOrderPeriodDto"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -29662,6 +29784,8 @@ export interface components {
         LoanerAvailabilityItemDto: {
             vehicle: components["schemas"]["LoanerVehicleResponseDto"];
             available: boolean;
+            /** @description Open workshop order that keeps the car in the period. */
+            openOrderNumber?: string;
         };
         LoanerAvailabilityResponseDto: {
             data: components["schemas"]["LoanerAvailabilityItemDto"][];
@@ -29681,6 +29805,7 @@ export interface components {
             /** @enum {string} */
             zone: "FRONT" | "FRONT_LEFT" | "FRONT_RIGHT" | "LEFT" | "RIGHT" | "REAR" | "REAR_LEFT" | "REAR_RIGHT" | "ROOF" | "GLASS" | "WHEELS" | "INTERIOR";
             note: string;
+            repairOrderId?: string | null;
             /** @description The photo is served by the photo endpoint. */
             hasPhoto: boolean;
             /** Format: date-time */
@@ -53335,6 +53460,27 @@ export interface operations {
             };
         };
     };
+    WorkshopController_partyChangeStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderPartyChangeStatusDto"];
+                };
+            };
+        };
+    };
     WorkshopController_getCancelPreview: {
         parameters: {
             query?: never;
@@ -55880,6 +56026,56 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedResponseDto"] & {
                         data?: components["schemas"]["MeasurementImportListItemDto"][];
                     };
+                };
+            };
+        };
+    };
+    LoanerVehiclesController_damageOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanerDamageOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerDamageWriteResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerVehiclesController_damageRepairs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanerDamageRepairDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerDamageWriteResponseDto"];
                 };
             };
         };

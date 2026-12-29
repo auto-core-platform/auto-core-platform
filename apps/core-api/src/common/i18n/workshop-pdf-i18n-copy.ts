@@ -8,6 +8,16 @@ export function buildWorkshopPdfCopyFromI18n(
   const t = createPdfTranslator(documentLocale);
   return {
     jobCardTitle: t('workshop.jobCardTitle'),
+    pickupLabel: t('workshop.pickupLabel'),
+    appointmentLabel: t('workshop.appointmentLabel'),
+    priorityLabel: t('workshop.priorityLabel'),
+    priorityLabels: {
+      NORMAL: t('workshop.priorityNormal'),
+      HIGH: t('workshop.priorityHigh'),
+      URGENT: t('workshop.priorityUrgent'),
+    },
+    mechanicLabel: t('workshop.mechanicLabel'),
+    bayLabel: t('workshop.bayLabel'),
     internalDocumentBadge: t('workshop.internalDocumentBadge'),
     orderLabel: t('workshop.orderLabel'),
     customerSectionTitle: t('workshop.customerSectionTitle'),

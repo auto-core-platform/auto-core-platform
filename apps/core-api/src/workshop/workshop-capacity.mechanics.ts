@@ -44,7 +44,15 @@ export type CapacityMechanicInput = {
   /** AUT-3066: share of the scheduled hours that counts as capacity; absent = 100. */
   sharePercentOn?: (date: string) => number;
   /** Booked leave as inclusive ISO date ranges. */
-  leaves: { startOn: string; endOn: string; dayPart?: LeaveDayPart }[];
+  leaves: CapacityLeave[];
+  /** AUT-3835: requests still awaiting a decision; they never reduce capacity. */
+  pendingLeaves?: CapacityLeave[];
+};
+
+type CapacityLeave = {
+  startOn: string;
+  endOn: string;
+  dayPart?: LeaveDayPart;
 };
 
 /** The version in force on `date`: the latest one that started on or before it. */
@@ -115,8 +123,9 @@ export function mechanicDayCapacity(
 function effectiveLeaveDayPart(
   mechanic: CapacityMechanicInput,
   date: string,
+  leaves = mechanic.leaves,
 ): LeaveDayPart | null {
-  const matching = mechanic.leaves
+  const matching = leaves
     .filter((leave) => leave.startOn <= date && date <= leave.endOn)
     .map((leave, index) => ({
       id: `${mechanic.id}-${index}`,
@@ -173,6 +182,42 @@ function mechanicFreeAhead(
   if (!left || !day.ahead) return undefined;
   const free = left.minus(bookedHoursAhead(day.ahead, orders));
   return Prisma.Decimal.max(free, ZERO);
+}
+
+/**
+ * What approving the open requests of the day would change: how many of them cost hours, and how many hours.
+ */
+function pendingLeaveEffect(
+  roster: CapacityMechanicInput[],
+  day: CapacityDayInput,
+  siteId: string,
+) {
+  let count = 0;
+  let hours = ZERO;
+  for (const mechanic of roster) {
+    const booked = leaveAdjustedCapacity(
+      mechanic,
+      day,
+      siteId,
+      effectiveLeaveDayPart(mechanic, day.date),
+    );
+    const afterApproval = (requests: CapacityLeave[]) =>
+      leaveAdjustedCapacity(
+        mechanic,
+        day,
+        siteId,
+        effectiveLeaveDayPart(mechanic, day.date, [
+          ...mechanic.leaves,
+          ...requests,
+        ]),
+      );
+    const requests = mechanic.pendingLeaves ?? [];
+    hours = hours.plus(booked.minus(afterApproval(requests)));
+    count += requests.filter((request) =>
+      afterApproval([request]).lessThan(booked),
+    ).length;
+  }
+  return { count, hours };
 }
 
 /**
@@ -273,6 +318,7 @@ export function buildCapacityStaffing(input: {
             name: entry.mechanic.name,
             dayPart: entry.dayPart,
           })),
+          pendingLeave: pendingLeaveEffect(roster, day, input.siteId),
         },
       ];
     }),

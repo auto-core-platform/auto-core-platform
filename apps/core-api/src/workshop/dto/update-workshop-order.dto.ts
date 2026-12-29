@@ -2,6 +2,8 @@ import { AllowPastStartField } from './allow-past-start.decorator.js';
 import { BringTimeFieldsDto } from './bring-time.fields.js';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsInt,
@@ -25,6 +27,35 @@ export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsString()
   @IsOptional()
   reportedIssue?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'AUT-4030: corrects the customer; refused once signed, sent or invoiced.',
+  })
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
+  @IsUUID()
+  customerId?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'AUT-4030: corrects the vehicle; refused once signed, sent or invoiced.',
+  })
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
+  @IsUUID()
+  vehicleId?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description: 'Open orders of the new vehicle the user was warned about.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID('all', { each: true })
+  confirmedOpenOrderIds?: string[];
 
   @ApiPropertyOptional()
   @IsString()

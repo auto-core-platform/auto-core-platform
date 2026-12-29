@@ -1,5 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useAccess } from '@/access/use-access'
+import { createLoanerDamageActions, loanerDamageRepairedActionId } from '@/features/actions/loaner-damage-actions'
+import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import { useLoanerRunHandlers } from '@/features/actions/use-loaner-run-handlers'
 import { useLoanerDamagePhoto, useLoanerVehicleDamages, type LoanerDamage } from '@/api/loaner-vehicles'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
@@ -37,6 +41,25 @@ function KnownDamagePhoto({ damage }: { damage: LoanerDamage }) {
     <LoanerFormButton variant='outline' className='mt-1 h-11' disabled={shown && !isError} onClick={() => setShown(true)}>
       {isError ? t('loaner.damage.photoLoadFailed') : t('loaner.damage.photoShow')}
     </LoanerFormButton>
+  )
+}
+
+/** Marks one damage repaired after a confirmation; it then leaves the list. */
+function RepairedButton({ damage }: { damage: LoanerDamage }) {
+  const { t } = useTranslation('workshop')
+  const access = useAccess()
+  const { repairLoanerDamages } = useLoanerRunHandlers()
+  return (
+    <RegistryActionByIdButton
+      definitions={createLoanerDamageActions(t)}
+      actionId={loanerDamageRepairedActionId(damage.id)}
+      record={{ id: damage.loanerVehicleId, loanerVehicleId: damage.loanerVehicleId, damages: [damage] }}
+      runContext={{ repairLoanerDamages }}
+      access={access}
+      label={t('loaner.damage.repaired')}
+      showIcon={false}
+      className='mt-1 h-11'
+    />
   )
 }
 
@@ -84,6 +107,7 @@ export function LoanerDamageKnownList({ vehicleId, confirm }: { vehicleId: strin
                 </p>
                 <p className='break-words text-muted-foreground'>{damage.note}</p>
                 {damage.hasPhoto ? <KnownDamagePhoto damage={damage} /> : null}
+                <RepairedButton damage={damage} />
               </div>
             </li>
           ))}

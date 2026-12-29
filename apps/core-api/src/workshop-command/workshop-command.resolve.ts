@@ -10,6 +10,8 @@ import {
 import { appliedFixedPrice } from '../labor/labor-resolve.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LoanerVehiclesAuthorization } from '../loaner-vehicles/loaner-vehicles.authorization.js';
+import { getLoanerNow } from '../loaner-vehicles/loaner-clock.js';
+import { findLoanerOpenOrders } from '../loaner-vehicles/loaner-open-order.helpers.js';
 import {
   parseCommandText,
   resolveCommandDay,
@@ -1153,8 +1155,15 @@ export class WorkshopCommandResolver {
     const bookedIds = new Set(
       overlappingBookings.map((booking) => booking.loaner_vehicle_id),
     );
+    const openOrders = await findLoanerOpenOrders(
+      this.prisma,
+      tenantId,
+      loaners.map((loaner) => loaner.vehicle_id),
+      { from: time.startAt, to: time.endAt, asOf: getLoanerNow() },
+    );
     const eligibleLoaners = loaners
       .filter((loaner) => !bookedIds.has(loaner.id))
+      .filter((loaner) => !openOrders.has(loaner.vehicle_id))
       .filter((loaner) =>
         this.matchesSelection(loaner.id, selections.get('loaner_vehicle_id')),
       );

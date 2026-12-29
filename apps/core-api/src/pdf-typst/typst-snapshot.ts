@@ -116,7 +116,8 @@ const blockSchema: z.ZodType<TypstBlock> = z.lazy(() =>
     z.strictObject({
       type: z.literal('checklist'),
       items: z
-        .array(z.strictObject({ label: short, checked: z.boolean() }))
+        // A label can be a whole task title, which nothing limits to a short line.
+        .array(z.strictObject({ label: long, checked: z.boolean() }))
         .max(MAX_BLOCKS),
     }),
     z.strictObject({ type: z.literal('gap'), mm: millimetres }),

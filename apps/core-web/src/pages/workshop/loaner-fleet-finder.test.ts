@@ -111,3 +111,9 @@ describe('week', () => {
     expect(dayPeriod(days[0], at(0, 18, 30))).toBeNull()
   })
 })
+
+describe('open workshop order (AUT-3996)', () => {
+  it('WHEN an open order occupies the car now THEN it is not free', () => {
+    expect(matchesFleetState('free', { ...vehicle(), openOrderNumber: 'WA-1' }, [], null, NOW)).toBe(false)
+  })
+})
