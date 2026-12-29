@@ -90,6 +90,12 @@ After a signature, a sent or approved estimate (also by phone) or an invoice dra
 
 When the mechanic sends a finding marked as **Safety defect**, it shows at the top of the order and as a mark in the order list. When you finish the order and at **Hand over vehicle**, ACP asks **Customer informed?**. On **Yes**, enter the person you informed. ACP stores the answer, that person, the user and the time. On **No** the warning stays and you are asked again.
 
+## Cancel
+
+**Cancel order** requires a **Reason**: **Customer cancelled**, **No-show**, **Duplicate** or **Other**, plus an optional note. The dialog names what goes away: appointment, estimate and reserved parts. The header then reads **Cancelled on … by … · reason**, and the list shows cancelled orders under **Cancelled**.
+
+To go back, use **Undo** in the message or **Undo cancellation** in the status menu. The order gets its previous status back, and the appointment and parts are checked again. If the bay is taken meanwhile or stock is missing, ACP says so; a withdrawn estimate has to be sent again. A cancelled purchase order or a mail already sent is not recalled. Orders ended with **Stop work** cannot be restored.
+
 ## Customer takes the car along
 
 If a part is missing or the customer needs the car, choose **Customer takes the car along** behind **⋯** on an order in progress (reason, mileage, who takes it, whether the car may be driven). Stop running time entries first. Only the workshop manager, **ADMIN** or **OWNER** can release a car that must not be driven.

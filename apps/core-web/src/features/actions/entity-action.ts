@@ -131,6 +131,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderCheckoutAndPay: 'workOrder.checkoutAndPay',
   workOrderCancel: 'workOrder.cancel',
   workOrderIntakeUndo: 'workOrder.intakeUndo',
+  workOrderReopenCancelled: 'workOrder.reopenCancelled',
   workOrderAbort: 'workOrder.abort',
   workOrderOpenInvoice: 'workOrder.openInvoice',
   workOrderCreateDraftInvoice: 'workOrder.createDraftInvoice',

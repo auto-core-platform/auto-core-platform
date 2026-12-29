@@ -1366,6 +1366,7 @@
         "waiting": "Wartet (Teile/Kunde)",
         "pickup": "Fertig zur Abholung",
         "ready": "Fertig – nicht abgerechnet",
+        "cancelled": "Storniert",
         "all": "Alle"
       },
       "noAppointment": "Ohne Termin",
@@ -5816,6 +5817,36 @@
       "DOWN_PAYMENT_EXCEEDS_TOTAL": "Anzahlung höher als Rechnung",
       "NO_REGISTER": "Keine Kasse verfügbar"
     }
+  },
+  "cancelUndo": {
+    "action": "Storno aufheben",
+    "undoShort": "Rückgängig",
+    "reason": "Grund",
+    "reasonMissing": "Grund wählen.",
+    "note": "Notiz (optional)",
+    "reasons": {
+      "CUSTOMER_CANCELLED": "Kunde abgesagt",
+      "NO_SHOW": "Nicht erschienen",
+      "DUPLICATE": "Doppelt angelegt",
+      "OTHER": "Anderes"
+    },
+    "losses": "Fällt weg:",
+    "appointment": "Termin {{when}}",
+    "estimate": {
+      "SENT": "KVA v{{version}} (gesendet)",
+      "APPROVED": "KVA v{{version}} (angenommen)"
+    },
+    "reservedPart": "Reserviert: {{quantity}} {{part}}",
+    "cancelledBy": "Storniert am {{date}} von {{name}}",
+    "cancelledOn": "Storniert am {{date}}",
+    "done": "Storno aufgehoben",
+    "doneWithConflicts": "Storno aufgehoben – bitte prüfen",
+    "failed": "Aufheben fehlgeschlagen",
+    "bayTaken": "Platz {{bay}} belegt: neu einplanen",
+    "appointmentPast": "Termin liegt in der Vergangenheit",
+    "partMissing": "Nicht reserviert: {{quantity}} {{part}}",
+    "estimateWithdrawn": "KVA neu senden",
+    "customerNotified": "Kunde hat die Absage erhalten"
   },
   "orderDocuments": {
     "title": "Dokumente",

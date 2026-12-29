@@ -9268,6 +9268,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_REOPEN_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_VEHICLE_HAS_RECORDS": {
       "public": true,
       "params": []

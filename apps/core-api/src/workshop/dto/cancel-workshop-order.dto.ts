@@ -1,8 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { WorkshopCancelReason } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsEnum,
   IsOptional,
   IsString,
   IsUUID,
@@ -21,6 +23,22 @@ export class CancelWorkshopOrderReturnLocationDto {
 }
 
 export class CancelWorkshopOrderDto {
+  @ApiProperty({
+    enum: WorkshopCancelReason,
+    description: 'Why the order is cancelled (AUT-4028).',
+  })
+  @IsEnum(WorkshopCancelReason)
+  reason!: WorkshopCancelReason;
+
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description: 'Free text added to the reason; stays internal.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
   @ApiPropertyOptional({
     format: 'uuid',
     description:
@@ -115,7 +133,49 @@ export class CancelWorkshopOrderCustomerNoticeDto {
   email!: string;
 }
 
+export class CancelWorkshopOrderPreviewAppointmentDto {
+  @ApiProperty()
+  startAt!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  bayName!: string | null;
+}
+
+export class CancelWorkshopOrderPreviewEstimateDto {
+  @ApiProperty()
+  versionNumber!: number;
+
+  @ApiProperty({ enum: ['SENT', 'APPROVED'] })
+  status!: 'SENT' | 'APPROVED';
+}
+
+export class CancelWorkshopOrderPreviewReservedPartDto {
+  @ApiProperty()
+  lineItemId!: string;
+
+  @ApiProperty()
+  description!: string;
+
+  @ApiProperty()
+  quantity!: number;
+
+  @ApiProperty({ nullable: true, type: String })
+  unit!: string | null;
+}
+
 export class CancelWorkshopOrderPreviewResponseDto {
+  @ApiProperty({
+    nullable: true,
+    type: () => CancelWorkshopOrderPreviewAppointmentDto,
+  })
+  appointment!: CancelWorkshopOrderPreviewAppointmentDto | null;
+
+  @ApiProperty({ type: [CancelWorkshopOrderPreviewEstimateDto] })
+  estimates!: CancelWorkshopOrderPreviewEstimateDto[];
+
+  @ApiProperty({ type: [CancelWorkshopOrderPreviewReservedPartDto] })
+  reservedParts!: CancelWorkshopOrderPreviewReservedPartDto[];
+
   @ApiProperty({ type: [CancelWorkshopOrderPreviewItemDto] })
   stagedParts!: CancelWorkshopOrderPreviewItemDto[];
 

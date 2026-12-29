@@ -93,6 +93,7 @@ describe('AUT-3659 cancelled orders release their planned notices (e2e)', () => 
   const cancel = (orderId: string) =>
     http()
       .post(`/api/workshop/orders/${orderId}/cancel`)
+      .send({ reason: 'DUPLICATE' })
       .set('Authorization', auth());
 
   async function caseList(ref: string, state: 'OPEN' | 'PLANNED') {

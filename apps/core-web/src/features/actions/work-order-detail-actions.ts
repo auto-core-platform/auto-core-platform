@@ -47,6 +47,7 @@ export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoi
   purpose?: string | null
   /** AUT-3915: the order came from an accepted appointment that can be put back. */
   intakeUndoOffered?: boolean
+  cancelReopenOffered?: boolean
   tasks?: (Pick<WorkshopTask, 'id' | 'title'> & Partial<Pick<WorkshopTask, 'status' | 'cost_bearer' | 'lineItems'>>)[] | null
   /** Status of the linked invoice once the page loaded it. Unknown (undefined) in the palette. */
   invoiceStatus?: string | null
@@ -65,6 +66,7 @@ export type WorkOrderDetailPageHandlers = {
   toggleCheckout?: () => void
   requestCancel?: () => void
   requestIntakeUndo?: () => void
+  requestReopenCancelled?: () => void
   requestAbort?: () => void
   createDraftInvoice?: () => void
   requestSupplementaryBilling?: () => void
@@ -219,6 +221,19 @@ function intakeUndoAction(t: TFunction<'workshop'>): WorkOrderDetailActionDefini
     isAllowed: (access) => canUpdateWorkshopOrder(access) && canManageWorkshopTasks(access),
     isEnabled: (record) => record.intakeUndoOffered === true && record.status === 'INTAKE',
     run: pageOrLink(ENTITY_ACTION_IDS.workOrderIntakeUndo, (page) => page.requestIntakeUndo),
+  }
+}
+
+/** AUT-4028 "Storno aufheben": only for a cancellation the server can take back. */
+function reopenCancelledAction(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderReopenCancelled,
+    kind: 'run',
+    label: t('cancelUndo.action'),
+    icon: Undo2,
+    isAllowed: (access) => canUpdateWorkshopOrder(access) && canManageWorkshopTasks(access),
+    isEnabled: (record) => record.cancelReopenOffered === true && record.status === 'CANCELLED',
+    run: pageOrLink(ENTITY_ACTION_IDS.workOrderReopenCancelled, (page) => page.requestReopenCancelled),
   }
 }
 
@@ -490,6 +505,7 @@ export function createWorkOrderDetailActions(
     ...taskActions(t),
     cancelAction(t),
     intakeUndoAction(t),
+    reopenCancelledAction(t),
     abortAction(t),
     createWorkOrderAddNoticeTaskAction(t),
     createWorkOrderCreateWarrantyClaimAction(t),

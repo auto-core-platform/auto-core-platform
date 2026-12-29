@@ -161,7 +161,7 @@ describe('Workshop order history (AUT-4037 e2e)', () => {
     await api()
       .post(`/api/workshop/orders/${cancelledId}/cancel`)
       .set(advisor)
-      .send({})
+      .send({ reason: 'DUPLICATE' })
       .expect(200);
 
     const entries = (await history(orderId).expect(200)).body.data as Entry[];

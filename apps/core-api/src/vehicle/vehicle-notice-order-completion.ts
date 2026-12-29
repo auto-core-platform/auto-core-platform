@@ -196,6 +196,39 @@ export async function releaseNoticesForCancelledOrder(
   }
 }
 
+/** AUT-4028: the cancellation was taken back, so its notices are planned again unless planned elsewhere. */
+export async function replanNoticesForReopenedOrder(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+  noticeIds: string[],
+): Promise<void> {
+  if (noticeIds.length === 0) return;
+  const free = {
+    tenant_id: tenantId,
+    status: VehicleNoticeStatus.OPEN,
+    resolved_workshop_order_id: null,
+  };
+  const notices = await tx.vehicleNotice.findMany({
+    where: { ...free, id: { in: noticeIds } },
+  });
+  for (const before of notices) {
+    const { count } = await tx.vehicleNotice.updateMany({
+      where: { ...free, id: before.id },
+      data: { resolved_workshop_order_id: orderId },
+    });
+    if (count > 0) {
+      await writeNoticeAudit(tx, {
+        tenantId,
+        noticeId: before.id,
+        action: AuditLogAction.UPDATE,
+        before,
+        after: { ...before, resolved_workshop_order_id: orderId },
+      });
+    }
+  }
+}
+
 /** The campaign task is matched to its notice by title, so that title stays while the notice is planned. */
 export async function assertNoticeTaskTitleKept(
   tx: Prisma.TransactionClient,

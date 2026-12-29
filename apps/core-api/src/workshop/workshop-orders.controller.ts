@@ -41,6 +41,7 @@ import {
   WorkshopOrdersCappedCountQueryDto,
   WorkshopPickListQueryDto,
 } from './dto/index.js';
+import { ReopenWorkshopOrderResponseDto } from './dto/reopen-cancelled-workshop-order.dto.js';
 import { WorkshopBillingPreviewDto } from './dto/workshop-billing-preview.dto.js';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
 import {
@@ -326,6 +327,18 @@ export class WorkshopOrdersController {
   @ApiWorkshopOrderOkResponse()
   cancelOrder(@Param('id') id: string, @Body() dto?: CancelWorkshopOrderDto) {
     return this.intakeService.cancelOrder(id, dto);
+  }
+
+  @Post('orders/:id/reopen-cancelled')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: 'WorkshopController_reopenCancelledOrder',
+    summary:
+      'Take the cancellation of a workshop order back; taken bays and missing stock are reported (AUT-4028)',
+  })
+  @ApiOkResponse({ type: ReopenWorkshopOrderResponseDto })
+  reopenCancelledOrder(@Param('id') id: string) {
+    return this.intakeService.reopenCancelledOrder(id);
   }
 
   @Post('orders/:id/abort')

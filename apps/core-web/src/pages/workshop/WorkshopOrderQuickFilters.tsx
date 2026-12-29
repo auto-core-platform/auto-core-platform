@@ -29,6 +29,8 @@ function quickFilterLabel(t: TFunction<'workshop'>, key: WorkshopOrderQuickFilte
       return t('orders.list.quickFilters.pickup')
     case 'ready':
       return t('orders.list.quickFilters.ready')
+    case 'cancelled':
+      return t('orders.list.quickFilters.cancelled')
     case 'all':
       return t('orders.list.quickFilters.all')
   }

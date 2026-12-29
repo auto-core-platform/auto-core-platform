@@ -584,6 +584,7 @@ describe('Stop started work on a workshop order (AUT-3202 e2e)', () => {
     const { orderId } = await startedOrder();
     const res = await http()
       .post(`/api/workshop/orders/${orderId}/cancel`)
+      .send({ reason: 'DUPLICATE' })
       .set('Authorization', admin)
       .set('x-tenant-id', tenantId)
       .set('x-site-id', siteId)

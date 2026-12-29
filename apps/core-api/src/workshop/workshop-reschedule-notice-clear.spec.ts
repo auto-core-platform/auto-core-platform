@@ -84,7 +84,7 @@ describe('open reschedule notice is cleared when the order leaves SCHEDULED (AUT
 
     await executeCancelWorkshopOrder(services, 'wo-1');
 
-    expect(updateMany.mock.calls[0][0].data).toEqual({
+    expect(updateMany.mock.calls[0][0].data).toMatchObject({
       status: WorkshopOrderStatus.CANCELLED,
       reschedule_notice_from_start_at: null,
     });

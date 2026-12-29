@@ -35,7 +35,7 @@ function renderHeader(order: Partial<WorkshopOrder> = {}) {
   } as unknown as WorkshopOrder
   return renderWithQueryClient(
     <MemoryRouter initialEntries={['/workshop/orders/ws-1']}>
-      <WorkshopOrderHeader order={full} checkInHref={null} onRequestCancel={vi.fn()} onRequestAbort={vi.fn()} onRequestIntakeUndo={vi.fn()} />
+      <WorkshopOrderHeader order={full} checkInHref={null} onRequestCancel={vi.fn()} onRequestAbort={vi.fn()} onRequestIntakeUndo={vi.fn()} onRequestReopenCancelled={vi.fn()} />
       <Where />
     </MemoryRouter>,
   )
