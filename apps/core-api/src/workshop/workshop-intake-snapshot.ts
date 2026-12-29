@@ -17,6 +17,7 @@ const RESTORED_COLUMNS = {
   approval_limit_cents: true,
   key_tag: true,
   bill_to_customer_id: true,
+  default_cost_bearer: true,
   approver_kind: true,
   approver_customer_id: true,
   payer_order_number: true,

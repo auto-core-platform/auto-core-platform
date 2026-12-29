@@ -1,6 +1,6 @@
 name: Playwright UI Full Regression
 
-# The full Playwright UI suite (every spec, 6 shards) outside the PR Build Check:
+# The full Playwright UI suite (every spec, 8 shards) outside the PR Build Check:
 # - nightly on main, which also publishes fresh shard weights (artifact e2e-shard-weights),
 # - on demand (workflow_dispatch, any branch),
 # - on a pull request that carries the `run-full-e2e` label (on labeling and on every later push).
@@ -51,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

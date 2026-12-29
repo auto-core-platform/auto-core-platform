@@ -95,6 +95,11 @@ export const ENTITY_ACTION_IDS = {
   workOrderChangeVehicle: 'workOrder.changeVehicle',
   workOrderRecordPayerApproval: 'workOrder.recordPayerApproval',
   workOrderOpenPayerApproval: 'workOrder.openPayerApproval',
+  orderDocumentAdd: 'orderDocument.add',
+  orderDocumentCamera: 'orderDocument.camera',
+  orderDocumentOpen: 'orderDocument.open',
+  orderDocumentDelete: 'orderDocument.delete',
+  orderDocumentRestore: 'orderDocument.restore',
   workOrderOpen: 'workOrder.open',
   workOrderCheckIn: 'workOrder.checkIn',
   workOrderAccept: 'workOrder.accept',
@@ -105,7 +110,9 @@ export const ENTITY_ACTION_IDS = {
   workOrderTaskCostBearer: 'workOrder.taskCostBearer',
   workOrderTaskMechanic: 'workOrder.taskMechanic',
   workOrderTaskPayer: 'workOrder.taskPayer',
+  workOrderTaskMandatory: 'workOrder.taskMandatory',
   workOrderTaskLaborCorrect: 'workOrder.taskLaborCorrect',
+  workOrderApplyClockedHours: 'workOrder.applyClockedHours',
   workshopPartRequestAssign: 'workshopPartRequest.assign',
   workshopPartRequestCancel: 'workshopPartRequest.cancel',
   workOrderCoreLines: 'workOrder.coreLines',
@@ -113,6 +120,7 @@ export const ENTITY_ACTION_IDS = {
   workshopPartLineReturnStaged: 'workshopPartLine.returnStaged',
   workshopPartLineUndoIssue: 'workshopPartLine.undoIssue',
   workshopPartLineTakeFromStock: 'workshopPartLine.takeFromStock',
+  workshopPartLineReplaceSuccessor: 'workshopPartLine.replaceSuccessor',
   workshopPickBoxReturned: 'workshopPickQueue.boxReturned',
   partsShortageOrder: 'partsShortage.order',
   partsShortageReserve: 'partsShortage.reserve',
@@ -124,10 +132,12 @@ export const ENTITY_ACTION_IDS = {
   workOrderCheckoutAndPay: 'workOrder.checkoutAndPay',
   workOrderCancel: 'workOrder.cancel',
   workOrderIntakeUndo: 'workOrder.intakeUndo',
+  workOrderReopenCancelled: 'workOrder.reopenCancelled',
   workOrderAbort: 'workOrder.abort',
   workOrderOpenInvoice: 'workOrder.openInvoice',
   workOrderCreateDraftInvoice: 'workOrder.createDraftInvoice',
   workOrderSupplementaryBilling: 'workOrder.supplementaryBilling',
+  workOrderCloseWithoutInvoice: 'workOrder.closeWithoutInvoice',
   workOrderIssueInvoice: 'workOrder.issueInvoice',
   workOrderPreviewDraftInvoice: 'workOrder.previewDraftInvoice',
   workOrderRegenerateDraftInvoice: 'workOrder.regenerateDraftInvoice',
@@ -402,6 +412,7 @@ export const ENTITY_ACTION_IDS = {
   invoiceDownloadPdf: 'invoice.downloadPdf',
   invoicePreview: 'invoice.preview',
   invoiceSend: 'invoice.send',
+  invoicePrint: 'invoice.print',
   pdfPreviewOpenInNewTab: 'pdfPreview.openInNewTab',
   invoiceCreateCreditNote: 'invoice.createCreditNote',
   invoiceRequestCreditNote: 'invoice.requestCreditNote',
@@ -844,6 +855,8 @@ export type EntityActionDefinition<TRecord, TRunContext> = {
   whenUnavailable?: 'hide' | 'disable' | ((record: TRecord) => 'hide' | 'disable')
   /** Why a disabled action cannot run; the page shows it as visible text (not yet used by the shared button or Cmd+K). */
   unavailableReason?: (record: TRecord) => string | undefined
+  /** The step only opens this page: shown as a real link where the place allows it. */
+  href?: (record: TRecord) => string
   children?: EntityActionChildren<TRecord, TRunContext>
   run: (record: TRecord, context: TRunContext, input?: EntityActionRunInput) => void | Promise<void>
 } & EntityActionConfirmationVariant<TRecord>

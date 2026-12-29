@@ -1,4 +1,4 @@
-import { Link2, PackageCheck, PackageOpen, Undo2 } from 'lucide-react'
+import { Link2, PackageCheck, PackageOpen, Replace, Undo2 } from 'lucide-react'
 
 import { canManageWorkshopTasks, canPickWorkshopParts } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -157,6 +157,31 @@ export function createWorkshopPartLineUndoIssueAction(
       label: entry.label,
       icon: Undo2,
       run: (_record, context) => context.undoIssue?.(entry.lineItemId),
+    })),
+    run: () => {},
+  }
+}
+
+export function workshopPartLineReplaceSuccessorActionId(lineItemId: string): string {
+  return `${ENTITY_ACTION_IDS.workshopPartLineReplaceSuccessor}.${sanitizeActionIdSegment(lineItemId)}`
+}
+
+/** "Durch Nachfolger ersetzen": swap a superseded part of the order for the current one (AUT-4058). */
+export function createWorkshopPartLineReplaceSuccessorAction(
+  state: WorkshopPartRequestPaletteState,
+): EntityActionDefinition<Record<string, never>, { replaceWithSuccessor?: (lineItemId: string) => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.workshopPartLineReplaceSuccessor,
+    kind: 'run',
+    label: state.label,
+    icon: Replace,
+    isAllowed: canManageWorkshopTasks,
+    isEnabled: () => state.entries.length > 0,
+    children: state.entries.map((entry) => ({
+      id: workshopPartLineReplaceSuccessorActionId(entry.lineItemId),
+      label: entry.label,
+      icon: Replace,
+      run: (_record, context) => context.replaceWithSuccessor?.(entry.lineItemId),
     })),
     run: () => {},
   }

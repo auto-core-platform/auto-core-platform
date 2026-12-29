@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
@@ -9,6 +9,7 @@ import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
 import { hasOpenScans } from '@/features/workshop/settle-line-entries'
 import { useInvoiceDraftPreview } from '@/pages/sales/useInvoiceDraftPreview'
 import { getErrorMessage } from '@/lib/error-utils'
+import { hasInvalidEntry, validDiscounts } from '../components/checkout-discount-errors'
 import { isDraftStale } from '../components/draft-stale'
 import { changedDiscounts, hasUnplacedDiscount, unsavedDiscountUpdates, type CheckoutRows } from './checkout-discount-save'
 import type { InvoiceLineDiscountUpdate } from './useWorkshopCheckout.logic'
@@ -58,6 +59,34 @@ function useDiscountLeaveGuard(save: () => Promise<boolean>, hasUnsaved: () => b
   }
 }
 
+/** Preview and regenerate would drop an invalid entry, so both wait until every entry is stored. */
+function useCompleteDraftActions(
+  invoiceId: string | null | undefined,
+  state: RefObject<CheckoutDiscountState | null>,
+  save: () => Promise<boolean>,
+  requestSave: () => void,
+) {
+  const { t } = useTranslation('workshop')
+  const saveComplete = useCallback(async () => {
+    if (!(await save())) return false
+    const current = state.current
+    if (!current || !hasInvalidEntry(current.overrides, current.groups)) return true
+    toast.error(t('checkoutSummary.disabledInvalidDiscount'))
+    return false
+  }, [save, state, t])
+
+  /** The server keeps stored discounts per line: save first, then place the ones for newly added lines. */
+  const saveAround = async (action: () => Promise<void>) => {
+    if (!(await saveComplete())) return
+    await action()
+    requestSave()
+  }
+
+  // AUT-3336: the draft preview opens only once an entered discount is stored.
+  const preview = useInvoiceDraftPreview(invoiceId, saveComplete)
+  return { saveAround, preview }
+}
+
 /**
  * AUT-4046: a discount belongs to the draft as soon as it is entered. Saves run one after another, a discount
  * entered before the draft exists is written right after the draft is created, and leaving with a discount
@@ -101,7 +130,7 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
       const current = state.current
       const invoice = current && storedInvoice(current)
       if (!current || invoice?.status !== 'DRAFT') return true
-      return send(invoice.id, unsavedDiscountUpdates(current.overrides, current.rows, invoice.items))
+      return send(invoice.id, unsavedDiscountUpdates(validDiscounts(current.overrides, current.groups), current.rows, invoice.items))
     })
     return queue.current
   }, [send, storedInvoice])
@@ -149,16 +178,8 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
 
   const requestSave = useRequestedSave(save)
 
-  /** The server keeps stored discounts per line: save first, then place the ones for newly added lines. */
-  const saveAround = async (action: () => Promise<void>) => {
-    if (!(await save())) return
-    await action()
-    requestSave()
-  }
-
   const leaveDialogProps = useDiscountLeaveGuard(save, hasUnsaved)
-  // AUT-3336: the draft preview opens only once an entered discount is stored.
-  const preview = useInvoiceDraftPreview(latest.invoiceId, save)
+  const { saveAround, preview } = useCompleteDraftActions(latest.invoiceId, state, save, requestSave)
 
   return {
     save,

@@ -25,6 +25,12 @@
     "keep": "Weiter bearbeiten",
     "confirm": "Verwerfen"
   },
+  "recordPage": {
+    "changeStatus": "Status ändern",
+    "retry": "Erneut versuchen",
+    "documents": "Belege",
+    "create": "Neu"
+  },
   "peek": {
     "openInFull": "Öffnen",
     "moreActions": "Weitere Aktionen"

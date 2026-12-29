@@ -6,8 +6,12 @@ import {
 describe('vehicle response mapper', () => {
   const siteId = 'site-1';
 
-  it('keeps the intake snapshot out of both order lists of the detail (AUT-3915)', () => {
-    const row = { id: 'order-1', intake_snapshot: { order: {} } };
+  it('keeps both order snapshots out of both order lists of the detail (AUT-3915, AUT-4028)', () => {
+    const row = {
+      id: 'order-1',
+      intake_snapshot: { order: {} },
+      cancel_snapshot: { lines: [] },
+    };
 
     const response = toVehicleDetailResponse(
       {

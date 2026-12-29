@@ -157,6 +157,20 @@ describe('buildWorkshopOrderDocument', () => {
     expect(text).not.toContain('Note to the workshop');
   });
 
+  it('AUT-3886: leaves declined work off the job card', async () => {
+    const task = { mechanic_notes: null, line_items: [] };
+    const text = await textOf(
+      buildWorkshopPdfFixtureOrder({
+        tasks: [
+          { ...task, title: 'Bremsen', customer_declined_at: null },
+          { ...task, title: 'Ölwechsel', customer_declined_at: new Date() },
+        ],
+      }),
+    );
+    expect(text).toContain('Bremsen');
+    expect(text).not.toContain('Ölwechsel');
+  });
+
   it('AUT-4041: prints the key tag on the job card, and no line without one', async () => {
     const tagged = buildWorkshopPdfFixtureOrder({ key_tag: 'Haken 12' });
 

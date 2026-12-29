@@ -21,6 +21,12 @@ export class OrderCostBearerGroupDto {
 
   @ApiProperty({ description: 'No payer is configured for a draft yet.' })
   payer_missing!: boolean;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Who is billed for this cost bearer, as far as known.',
+  })
+  payer_names!: string[];
 }
 
 export class OrderCostBearerSummaryDto {

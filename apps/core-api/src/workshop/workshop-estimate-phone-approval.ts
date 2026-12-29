@@ -13,6 +13,10 @@ import type { AuditService } from '../audit/audit.service.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import type { WorkshopEstimateConfirmationService } from './workshop-estimate-confirmation.service.js';
+import {
+  partialApprovalOf,
+  type WorkshopEstimatePartialApprovalService,
+} from './workshop-estimate-partial-approval.service.js';
 import { createEstimateForOrderInTx } from './workshop-estimate-create.command.js';
 import {
   appendEstimateDecisionDomainEvent,
@@ -29,6 +33,7 @@ import {
 import { createEstimateRevisionInTx } from './workshop-estimate-revision.command.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import { commitSendVersionInTx } from './workshop-estimate-send.transaction.js';
+import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import type { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 
 export type PhoneApprovalInput = {
@@ -51,6 +56,7 @@ export type PhoneApprovalDeps = {
   audit: AuditService;
   domainEventStore: DomainEventStoreService;
   confirmations: WorkshopEstimateConfirmationService;
+  partialApprovals: WorkshopEstimatePartialApprovalService;
   traceId: string | undefined;
 };
 
@@ -167,6 +173,7 @@ export async function freezeAndApproveByPhoneInTx(
       pdf_sha256: true,
       legal_text_version: true,
       legal_text_sha256: true,
+      snapshot: true,
     },
   });
   const totalGross = version.total_gross?.toFixed(2) ?? '0.00';
@@ -225,6 +232,20 @@ export async function freezeAndApproveByPhoneInTx(
     },
     tx,
   );
+  // AUT-3886: the yes covers the whole estimate, so work declined before is open work again.
+  await deps.partialApprovals.applyInTx(tx, {
+    tenantId,
+    siteId: scope.siteId,
+    orderId: input.orderId,
+    versionId,
+    decidedAt,
+    selection: partialApprovalOf(
+      version.snapshot as unknown as WorkshopEstimateSnapshot,
+      undefined,
+    ),
+    approved: true,
+    actorUserId,
+  });
   await appendEstimateDecisionDomainEvent(tx, {
     tenantId,
     siteId: scope.siteId,

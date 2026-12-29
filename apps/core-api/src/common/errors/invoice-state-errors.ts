@@ -54,6 +54,22 @@ export function workshopOrderNoBillableLines(): BadRequestException {
   });
 }
 
+/** AUT-3911: the dealership pays everything itself: there is nothing to invoice (400, own code). */
+export function workshopOrderOnlyInternalWork(): BadRequestException {
+  return new BadRequestException({
+    code: 'WORKSHOP_ORDER_ONLY_INTERNAL_WORK',
+    message: 'Workshop order has only internal work: no invoice is created',
+  });
+}
+
+/** AUT-3911: closing without an invoice is only for an order with nothing but internal work (409, own code). */
+export function workshopOrderNotOnlyInternalWork(): ConflictException {
+  return new ConflictException({
+    code: 'WORKSHOP_ORDER_NOT_ONLY_INTERNAL_WORK',
+    message: 'This order has work to invoice.',
+  });
+}
+
 /** AUT-4049: only an invoiced order can be reopened for a supplementary billing (409, own code). */
 export function workshopOrderNotInvoiced(): ConflictException {
   return new ConflictException({

@@ -30,6 +30,7 @@ import { VehicleInfoCard } from './VehicleInfoCard'
 import { VehicleFilePhotos } from '@/features/vehicle-stock/photos/VehiclePhotoPanel'
 import { OpenBookingRequestsHint } from '@/components/online-booking/OpenBookingRequestsHint'
 import { VehicleOpenDueDates } from './VehicleOpenDueDates'
+import { VehicleDeclinedWork } from './VehicleDeclinedWork'
 import { VehicleNoticesSection } from './VehicleNoticesSection'
 import { VehicleOrderTabs } from './VehicleOrderTabs'
 import { VehiclePartiesSection } from './VehiclePartiesSection'
@@ -121,6 +122,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
           <VehicleNoticesSection vehicleId={vehicle.id} orders={vehicle.workshop_orders ?? []} />
         </div>
         <VehicleOpenDueDates dueDates={vehicle.open_due_dates ?? []} />
+        <VehicleDeclinedWork vehicleId={vehicle.id} />
       </div>
 
       <div className='grid grid-cols-1 lg:grid-cols-3 gap-6 items-start'>

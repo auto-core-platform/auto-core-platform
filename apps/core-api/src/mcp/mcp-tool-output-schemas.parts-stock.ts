@@ -138,6 +138,13 @@ const searchPartsCatalogPart = z.object({
   binLocation: nullableString,
   costPrice: z.number().nullable(),
   retailPrice: z.number().nullable(),
+  supersededBy: z
+    .object({
+      catalogItemId: idString,
+      supplierPartNumber: z.string(),
+      quantityOnHand: z.number(),
+    })
+    .optional(),
   ...stockBinSummaryFields,
 });
 

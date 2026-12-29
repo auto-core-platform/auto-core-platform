@@ -1833,6 +1833,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_DECISION_PARTIAL": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_DECISION_TIME_INVALID": {
       "public": true,
       "params": []
@@ -1917,6 +1921,14 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_SELECTION_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_SELECTION_INVALID": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_SEND_CHANNEL_CONFLICT": {
       "public": true,
       "params": []
@@ -1926,6 +1938,14 @@
       "params": []
     },
     "ESTIMATE_SEND_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_TASK_ALREADY_STARTED": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_TASK_MANDATORY": {
       "public": true,
       "params": []
     },
@@ -7412,6 +7432,26 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_DOCUMENT_FILE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_MOVE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_EQUIPMENT_OPTION_INVALID": {
       "public": false,
       "params": []
@@ -9178,6 +9218,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_NOT_ONLY_INTERNAL_WORK": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_NOT_OPEN": {
       "public": true,
       "params": []
@@ -9191,6 +9235,10 @@
       "params": [
         "lastOdometer"
       ]
+    },
+    "WORKSHOP_ORDER_ONLY_INTERNAL_WORK": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
       "public": true,
@@ -9217,6 +9265,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_PARTY_STOCK_PREP": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_REOPEN_UNAVAILABLE": {
       "public": true,
       "params": []
     },

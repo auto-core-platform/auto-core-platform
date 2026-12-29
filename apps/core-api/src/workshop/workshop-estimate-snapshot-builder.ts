@@ -25,6 +25,7 @@ import {
   buildWorkshopEstimateValidityWindow,
   type WorkshopEstimateSnapshot,
 } from './workshop-estimate-snapshot.js';
+import { buildEstimateSnapshotSelection } from './workshop-estimate-selection.js';
 import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 import { loadLatestWorkshopEstimateTyreReport } from './workshop-estimate-tyre-report.js';
 import {
@@ -85,9 +86,10 @@ export async function buildEstimateSnapshotInTx(
       blockers: sendBlockers,
     });
   }
-  const lines = buildWorkshopEstimateLines(
-    sourceLines,
-    await loadEstimatePricing(tx, scope.tenantId, scope.siteId),
+  const pricing = await loadEstimatePricing(tx, scope.tenantId, scope.siteId);
+  const lines = withTaskIds(
+    buildWorkshopEstimateLines(sourceLines, pricing),
+    order.tasks,
   );
   if (lines.length === 0) {
     throw new UnprocessableEntityException({
@@ -187,6 +189,11 @@ export async function buildEstimateSnapshotInTx(
       odometer: order.odometer,
     },
     lines,
+    selection: buildEstimateSnapshotSelection(
+      order.tasks,
+      lines,
+      pricing.shopSupplies,
+    ),
     totals,
     hidePartsDiscount:
       (orderPayerRecordOf(order) ?? recipient).show_parts_discount === false,
@@ -210,6 +217,22 @@ export async function buildEstimateSnapshotInTx(
     validFrom,
     validUntil,
   };
+}
+
+/** Source line id to the task it belongs to, for the per-task choice (AUT-3886). */
+function withTaskIds(
+  lines: ReturnType<typeof buildWorkshopEstimateLines>,
+  tasks: OrderForEstimate['tasks'],
+) {
+  const taskOfLine = new Map(
+    tasks.flatMap((task) =>
+      task.line_items.map((line) => [line.id, task.id] as const),
+    ),
+  );
+  return lines.map((line) => {
+    const taskId = taskOfLine.get(line.source_line_id);
+    return taskId ? { ...line, task_id: taskId } : line;
+  });
 }
 
 const PLACEHOLDER_FIELDS = [

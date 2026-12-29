@@ -41,7 +41,7 @@ function MoveStep({ order, onClose, onNotice }: StepProps & { onNotice: (notice:
 }
 
 function CancelStep({ order, onClose }: StepProps) {
-  const cancel = useWorkshopOrderCancel(order.id, hasOrderStagedParts(order), true)
+  const cancel = useWorkshopOrderCancel(order.id, hasOrderStagedParts(order), true, undefined, 'NO_SHOW')
   useEffect(() => {
     if (!cancel.open) onClose()
   }, [cancel.open, onClose])

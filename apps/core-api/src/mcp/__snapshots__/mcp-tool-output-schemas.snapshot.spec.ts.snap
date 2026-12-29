@@ -9958,6 +9958,27 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "null"
               ]
             },
+            "supersededBy": {
+              "type": "object",
+              "properties": {
+                "catalogItemId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "supplierPartNumber": {
+                  "type": "string"
+                },
+                "quantityOnHand": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "catalogItemId",
+                "supplierPartNumber",
+                "quantityOnHand"
+              ],
+              "additionalProperties": false
+            },
             "bin_id": {
               "anyOf": [
                 {
@@ -22009,6 +22030,27 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "number",
                 "null"
               ]
+            },
+            "supersededBy": {
+              "type": "object",
+              "properties": {
+                "catalogItemId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "supplierPartNumber": {
+                  "type": "string"
+                },
+                "quantityOnHand": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "catalogItemId",
+                "supplierPartNumber",
+                "quantityOnHand"
+              ],
+              "additionalProperties": false
             },
             "bin_id": {
               "anyOf": [

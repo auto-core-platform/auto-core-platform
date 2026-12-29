@@ -61,6 +61,11 @@ describe('useFinishWorkshopOrder', () => {
     ])
   })
 
+  it('AUT-3886: sends a worked task as done again when declining left only done tasks', async () => {
+    await finish([{ ...task('declined', 'DONE'), customer_declined_at: '2026-10-12T08:00:00.000Z' }, task('worked', 'DONE')])
+    expect(taskActions.changeTaskStatus).toHaveBeenCalledWith('worked', 'DONE')
+  })
+
   it('changes nothing when the question is cancelled', async () => {
     ask.mockResolvedValue(null)
     await finish([task('b', 'NOT_STARTED'), task('c', 'NOT_STARTED')])

@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import {
@@ -50,6 +51,8 @@ interface IssueInvoiceConfirmDialogProps {
   orderTasks?: WorkshopTask[]
   /** The order's km and fuel, to remind of values ticked "not readable" (AUT-3912). */
   readings?: Parameters<typeof missingReading>[0]
+  /** AUT-4065: the draft as the customer would get it, before the number is assigned. */
+  previewButton?: ReactNode
   onCancel: () => void
   onConfirm: () => void
 }
@@ -148,6 +151,42 @@ function IssueFailureNotes({
   )
 }
 
+/**
+ * Cancel, the draft preview and the issue button with the reason that locks it. On a phone cancel and preview
+ * share one row, so the preview does not push "Abbrechen" down under the toast of a refused issue.
+ */
+function IssueConfirmFooter({
+  isIssuing,
+  zeroReason,
+  previewButton,
+  onConfirm,
+}: Pick<IssueInvoiceConfirmDialogProps, 'isIssuing' | 'previewButton' | 'onConfirm'> & { zeroReason: string | null }) {
+  const { t } = useTranslation(['workshop', 'common'])
+  return (
+    <AlertDialogFooter className='max-sm:grid max-sm:grid-cols-2 max-sm:gap-2'>
+      {/* Without a preview cancel keeps the whole row. */}
+      <AlertDialogCancel disabled={isIssuing} className='max-sm:mt-0 max-sm:min-h-11 max-sm:[&:nth-last-child(2)]:col-span-2'>
+        {t('common:actions.cancel')}
+      </AlertDialogCancel>
+      {previewButton}
+      <div className='flex flex-col gap-1 max-sm:order-first max-sm:col-span-2'>
+        <Button
+          type='button'
+          className='max-sm:min-h-11'
+          disabled={isIssuing || Boolean(zeroReason)}
+          aria-busy={isIssuing}
+          aria-describedby={disabledReasonDescribedBy(ZERO_REASON_ID, zeroReason)}
+          onClick={onConfirm}
+        >
+          {isIssuing ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : null}
+          {t('workshop:checkoutSummary.issue')}
+        </Button>
+        <DisabledReason id={ZERO_REASON_ID} reason={zeroReason} className='text-center' />
+      </div>
+    </AlertDialogFooter>
+  )
+}
+
 /** Summary and confirmation before the final invoice number is assigned from the checkout. */
 export function IssueInvoiceConfirmDialog({
   open,
@@ -159,6 +198,7 @@ export function IssueInvoiceConfirmDialog({
   loanerStatus,
   orderTasks,
   readings,
+  previewButton,
   onCancel,
   onConfirm,
 }: IssueInvoiceConfirmDialogProps) {
@@ -185,25 +225,7 @@ export function IssueInvoiceConfirmDialog({
         {zero.isZero && <ZeroTotalConfirm confirmed={zero.confirmed} onChange={zero.setConfirmed} />}
         <PreIssueReminders loanerStatus={loanerStatus} readings={readings} />
         <IssueFailureNotes missingFields={missingFields} customerId={invoice?.customer?.id} numberTaken={numberTaken} />
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isIssuing} className='max-sm:min-h-11'>
-            {t('common:actions.cancel')}
-          </AlertDialogCancel>
-          <div className='flex flex-col gap-1'>
-            <Button
-              type='button'
-              className='max-sm:min-h-11'
-              disabled={isIssuing || zero.missing}
-              aria-busy={isIssuing}
-              aria-describedby={disabledReasonDescribedBy(ZERO_REASON_ID, zeroReason)}
-              onClick={onConfirm}
-            >
-              {isIssuing ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : null}
-              {t('workshop:checkoutSummary.issue')}
-            </Button>
-            <DisabledReason id={ZERO_REASON_ID} reason={zeroReason} className='text-center' />
-          </div>
-        </AlertDialogFooter>
+        <IssueConfirmFooter isIssuing={isIssuing} zeroReason={zeroReason} previewButton={previewButton} onConfirm={onConfirm} />
       </AlertDialogContent>
     </AlertDialog>
   )

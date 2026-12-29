@@ -229,13 +229,21 @@ export class WorkshopEstimateRevocationService {
     // Read after the lock: a newer version may have been created while waiting.
     const current = await tx.workshopEstimateVersion.findFirst({
       where: { id: versionId, tenant_id: scope.tenantId },
-      select: { is_latest: true, valid_until: true },
+      select: { is_latest: true, valid_until: true, declined_task_ids: true },
     });
     if (!current?.is_latest) {
       throw new ConflictException({
         code: 'ESTIMATE_DECISION_NOT_LATEST',
         message:
           'There is a newer version of this estimate. Only its decision can be changed.',
+      });
+    }
+    // AUT-3886: the declined tasks' lines left the order with the decision; only a new version brings them back.
+    if (current.declined_task_ids.length > 0) {
+      throw new ConflictException({
+        code: 'ESTIMATE_DECISION_PARTIAL',
+        message:
+          'Declined work was removed from the order. Send a new version instead of changing this decision.',
       });
     }
     return { validUntil: current.valid_until, orderId };

@@ -98,6 +98,7 @@ async function openCancelDialog(page: Page, width: number, height: number) {
   await page.getByTestId('order-status-item-workOrder.cancel').click()
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toBeVisible()
+  await dialog.getByRole('radio', { name: 'Doppelt angelegt' }).check()
   return dialog
 }
 
@@ -138,7 +139,7 @@ test.describe('AUT-3124: cancel order with staged parts', () => {
 
       await dialog.getByRole('button', { name: 'Stornieren' }).click()
       await expect(page.locator('header').filter({ hasText: ORDER_NUMBER })).toContainText('Storniert')
-      expect(cancelBodies).toEqual([{ returnLocations: [{ reservationId: 'res-1', locationId: 'bin-a1' }] }])
+      expect(cancelBodies).toEqual([{ reason: 'DUPLICATE', returnLocations: [{ reservationId: 'res-1', locationId: 'bin-a1' }] }])
       if (viewport.name === '1280') {
         await testInfo.attach('aut3124-cancel-staged-done-de-1280', {
           body: await page.locator('header').filter({ hasText: ORDER_NUMBER }).screenshot(),
@@ -181,7 +182,7 @@ test.describe('AUT-3124: cancel order with staged parts', () => {
 
     await dialog.getByRole('button', { name: 'Stornieren' }).click()
     await expect(page.locator('header').filter({ hasText: ORDER_NUMBER })).toContainText('Storniert')
-    expect(cancelBodies).toEqual([{ returnLocations: [{ reservationId: 'res-1', locationId: 'bin-b2' }] }])
+    expect(cancelBodies).toEqual([{ reason: 'DUPLICATE', returnLocations: [{ reservationId: 'res-1', locationId: 'bin-b2' }] }])
     expect(errors).toEqual([])
   })
 
@@ -288,6 +289,81 @@ test.describe('AUT-3124: cancel order with staged parts', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+})
+
+test.describe('AUT-4028: cancel with a reason and take it back', () => {
+  test('WHEN an order is cancelled and undone THEN header names date, person and reason, then the order is back', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const { cancelBodies } = await setupStagedOrder(page, {
+      preview: {
+        stagedParts: [],
+        appointment: { startAt: '2030-01-08T08:00:00Z', bayName: 'Hebebühne 2' },
+        estimates: [{ versionNumber: 1, status: 'SENT' }],
+        reservedParts: [{ lineItemId: 'line-1', description: 'Bremsbelagsatz', quantity: 2, unit: 'pcs' }],
+      },
+    })
+    const open = createMockWorkshopOrder({ id: ORDER_ID, order_number: ORDER_NUMBER, status: 'INTAKE', tasks: STAGED_TASKS })
+    const cancelled = {
+      ...open,
+      status: 'CANCELLED',
+      cancelled_at: '2026-01-01T10:00:00Z',
+      cancelledByName: 'Maria Muster',
+      cancel_reason: 'CUSTOMER_CANCELLED',
+      cancel_note: null,
+      cancelReopenOffered: true,
+    }
+    let current: unknown = open
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+      route.fulfill({ status: 200, json: current }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/cancel`), (route) => {
+      cancelBodies.push(route.request().postDataJSON())
+      current = cancelled
+      return route.fulfill({ status: 200, json: current })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/reopen-cancelled`), (route) => {
+      current = open
+      return route.fulfill({
+        status: 200,
+        json: {
+          order: open,
+          conflicts: {
+            bayName: 'Hebebühne 2',
+            appointmentPast: false,
+            parts: [{ description: 'Bremsbelagsatz', quantity: 2 }],
+            estimateWithdrawn: true,
+            customerNotified: false,
+          },
+        },
+      })
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+    await page.getByTestId('order-status-trigger').click()
+    await page.getByTestId('order-status-item-workOrder.cancel').click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog.getByTestId('cancel-order-losses')).toContainText('Hebebühne 2')
+    await dialog.getByRole('radio', { name: 'Kunde abgesagt' }).check()
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+    expect(fits, 'dialog overflows viewport').toBe(true)
+    await testInfo.attach('aut4028-cancel-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: 'Stornieren' }).click()
+
+    const line = page.getByTestId('order-cancelled-line')
+    await expect(line).toContainText('von Maria Muster · Kunde abgesagt')
+    expect(cancelBodies).toEqual([{ reason: 'CUSTOMER_CANCELLED' }])
+    await expect(page.locator('[data-sonner-toast]').first()).toHaveCSS('opacity', '1')
+    await testInfo.attach('aut4028-cancelled-header-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByRole('button', { name: 'Rückgängig' }).click()
+    await expect(page.getByText('Storno aufgehoben – bitte prüfen')).toBeVisible()
+    await expect(page.getByText('Platz Hebebühne 2 belegt: neu einplanen', { exact: false })).toBeVisible()
+    await expect(line).toHaveCount(0)
+    await expect(page.locator('[data-sonner-toast]').first()).toHaveCSS('opacity', '1')
+    await testInfo.attach('aut4028-cancel-undone-conflicts-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 })
 

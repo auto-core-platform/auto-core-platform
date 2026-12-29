@@ -2,7 +2,7 @@ import { useId, type ComponentProps } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { StorageLocation } from '@/api/locations'
-import type { CancelWorkshopOrderPreviewItem } from '@/api/workshop'
+import type { CancelWorkshopOrderPreviewItem, CancelWorkshopOrderPreviewResponse } from '@/api/workshop'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,6 +19,8 @@ import { OnOrderParts } from '@/features/part-cancellations/OnOrderParts'
 import { StagedPartsReturnSection } from './StagedPartsReturnSection'
 import { hasUnchosenBin } from './staged-return-bins'
 import { CancelOrderCustomerNotice, type CancelCustomerNotice } from './CancelOrderCustomerNotice'
+import { CancelOrderLosses } from './CancelOrderLosses'
+import { CancelOrderReason, type CancelReasonChoice } from './CancelOrderReason'
 
 interface CancelOrderDialogProps {
   open: boolean
@@ -32,6 +34,8 @@ interface CancelOrderDialogProps {
   previewError?: boolean
   customerNotice?: CancelCustomerNotice | null
   onOrder?: ComponentProps<typeof OnOrderParts>
+  reason: CancelReasonChoice
+  losses?: CancelWorkshopOrderPreviewResponse
   /** AUT-3915: set for an accepted appointment that could simply go back to the planner. */
   keepAppointment?: { checked: boolean; onChange: (checked: boolean) => void } | null
   onClose: () => void
@@ -39,9 +43,10 @@ interface CancelOrderDialogProps {
 }
 
 /** Why the confirm button is blocked; loading and load errors block so no customer notice is skipped unseen. */
-function resolveDisabledReasonKey(isLoadingPreview: boolean, previewError: boolean, missingBin: boolean) {
+function resolveDisabledReasonKey(isLoadingPreview: boolean, previewError: boolean, missingBin: boolean, missingReason: boolean) {
   if (isLoadingPreview) return 'statusMenu.dialog.loadingReason' as const
   if (previewError) return 'statusMenu.dialog.loadErrorReason' as const
+  if (missingReason) return 'cancelUndo.reasonMissing' as const
   if (missingBin) return 'statusMenu.dialog.missingBinReason' as const
   return null
 }
@@ -93,6 +98,20 @@ function CancelConsequences({ customerNotice = null, onOrder = NOTHING_ON_ORDER,
   )
 }
 
+type CancelDetailsProps = CancelConsequencesProps & Pick<CancelOrderDialogProps, 'reason' | 'losses'> & { hidden: boolean }
+
+/** Why, what goes away and what it touches; nothing of it applies when the appointment is kept. */
+function CancelDetails({ hidden, reason, losses, ...consequences }: CancelDetailsProps) {
+  if (hidden) return null
+  return (
+    <>
+      <CancelOrderReason choice={reason} disabled={consequences.isCancelling} />
+      <CancelOrderLosses losses={losses} />
+      <CancelConsequences {...consequences} />
+    </>
+  )
+}
+
 type ConfirmState = {
   keeping: boolean
   isCancelling: boolean
@@ -101,13 +120,14 @@ type ConfirmState = {
   hasStagedParts: boolean
   stagedParts: Parameters<typeof hasUnchosenBin>[1]
   selectedLocations: Parameters<typeof hasUnchosenBin>[2]
+  missingReason: boolean
 }
 
 /** Label of the confirm button and why it is blocked. */
 function resolveConfirmState(t: TFunction<'workshop'>, state: ConfirmState) {
   // Keeping the appointment cancels nothing, so parts and the customer notice do not apply.
   const missingBin = hasUnchosenBin(state.hasStagedParts && !state.isLoadingPreview && !state.previewError, state.stagedParts, state.selectedLocations)
-  const key = state.keeping ? null : resolveDisabledReasonKey(state.isLoadingPreview, state.previewError, missingBin)
+  const key = state.keeping ? null : resolveDisabledReasonKey(state.isLoadingPreview, state.previewError, missingBin, state.missingReason)
   const idleLabel = state.keeping ? t('intakeUndo.action') : t('statusMenu.dialog.confirm')
   const disabledReason = key ? t(key) : null
   return {
@@ -131,6 +151,8 @@ export function CancelOrderDialog({
   customerNotice = null,
   onOrder = NOTHING_ON_ORDER,
   keepAppointment = null,
+  reason,
+  losses,
   onClose,
   onConfirm,
 }: CancelOrderDialogProps) {
@@ -146,6 +168,7 @@ export function CancelOrderDialog({
     previewError,
     stagedParts,
     selectedLocations,
+    missingReason: reason.reason === null,
   })
 
   const handleOpenChange = (next: boolean) => {
@@ -154,7 +177,7 @@ export function CancelOrderDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogContent className="w-[calc(100vw-2rem)] max-w-lg">
+      <AlertDialogContent className="max-h-[calc(100svh-2rem)] w-[calc(100vw-2rem)] max-w-lg overflow-y-auto">
         <AlertDialogHeader>
           <AlertDialogTitle>{t('statusMenu.dialog.title')}</AlertDialogTitle>
           <AlertDialogDescription>{t(keeping ? 'intakeUndo.keepBody' : 'statusMenu.dialog.body')}</AlertDialogDescription>
@@ -162,20 +185,21 @@ export function CancelOrderDialog({
 
         <KeepAppointmentChoice choice={keepAppointment} disabled={isCancelling} />
 
-        {keeping ? null : (
-          <CancelConsequences
-            hasStagedParts={hasStagedParts}
-            isLoadingPreview={isLoadingPreview}
-            previewError={previewError}
-            stagedParts={stagedParts}
-            bins={bins}
-            selectedLocations={selectedLocations}
-            isCancelling={isCancelling}
-            onReturnLocationChange={onReturnLocationChange}
-            customerNotice={customerNotice}
-            onOrder={onOrder}
-          />
-        )}
+        <CancelDetails
+          hidden={keeping}
+          reason={reason}
+          losses={losses}
+          hasStagedParts={hasStagedParts}
+          isLoadingPreview={isLoadingPreview}
+          previewError={previewError}
+          stagedParts={stagedParts}
+          bins={bins}
+          selectedLocations={selectedLocations}
+          isCancelling={isCancelling}
+          onReturnLocationChange={onReturnLocationChange}
+          customerNotice={customerNotice}
+          onOrder={onOrder}
+        />
 
         <AlertDialogFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-start sm:justify-end">
           <AlertDialogCancel className="min-h-11" disabled={isCancelling}>

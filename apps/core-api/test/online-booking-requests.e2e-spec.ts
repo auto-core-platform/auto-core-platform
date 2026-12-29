@@ -661,7 +661,9 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
     }
 
     const cancel = (orderId: string) =>
-      staffPost(`/api/workshop/orders/${orderId}/cancel`).expect(200);
+      staffPost(`/api/workshop/orders/${orderId}/cancel`)
+        .send({ reason: 'DUPLICATE' })
+        .expect(200);
 
     async function expectFull(slot: Date) {
       const { res } = await hold(slot);

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
 import { partBrandDescription } from '@/lib/part-line-text'
 import { cn, formatCurrency } from '@/lib/utils'
-import type { LineOption } from './line-suggestion-options'
+import type { LineHits, LineOption } from './line-suggestion-options'
 
 export type LineSearchState = 'searching' | 'failed' | 'ready'
 
@@ -26,16 +26,21 @@ const MIN_SPACE_BELOW = 280
 
 export const suggestionId = (listId: string, option: LineOption) => `${listId}-${option.key}`
 
-function Choice({ title, note, aside }: { title: ReactNode; note?: ReactNode; aside?: ReactNode }) {
+function Choice({ title, note, hint, aside }: { title: ReactNode; note?: ReactNode; hint?: ReactNode; aside?: ReactNode }) {
   return (
     <div className="flex w-full min-w-0 items-center justify-between gap-3">
       <div className="min-w-0">
         <div className="truncate font-medium">{title}</div>
         {note ? <div className="truncate text-xs text-muted-foreground">{note}</div> : null}
+        {hint ? <div className="text-xs font-medium">{hint}</div> : null}
       </div>
       {aside ? <div className="shrink-0 text-right text-xs text-muted-foreground">{aside}</div> : null}
     </div>
   )
+}
+
+function supersededHint(by: LineHits['parts'][number]['supersededBy'], t: TFunction<'workshop'>) {
+  return by ? t('taskLineEditor.supersededBy', { sku: by.supplierPartNumber, qty: formatNumber(by.quantityOnHand) }) : null
 }
 
 function choiceOf(option: LineOption, text: string, t: TFunction<'workshop'>): ReactNode {
@@ -53,6 +58,7 @@ function choiceOf(option: LineOption, text: string, t: TFunction<'workshop'>): R
       return (
         <Choice
           title={partBrandDescription(part.brand, part.description)}
+          hint={supersededHint(part.supersededBy, t)}
           note={
             <>
               {part.supplierPartNumber}
