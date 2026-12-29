@@ -166,6 +166,8 @@ export function DataTablePendingIcon({ label }: DataTablePendingIconProps) {
 type InteractionErrorMarkerProps = {
   message: string
   onRetry?: () => void
+  /** Replaces "Reload" where the retry does something else, such as saving again. */
+  retryLabel?: string
   /** A follow-up other than retry, such as opening the order a conflict refers to. */
   action?: { label: string; onClick: () => void }
   onDismiss?: () => void
@@ -175,7 +177,7 @@ type InteractionErrorMarkerProps = {
 }
 
 /** Visible, non-color-only error marker until retry, edit or dismiss (ADR-0036 R1). */
-export function InteractionErrorMarker({ message, onRetry, action, onDismiss, className, children }: InteractionErrorMarkerProps) {
+export function InteractionErrorMarker({ message, onRetry, retryLabel, action, onDismiss, className, children }: InteractionErrorMarkerProps) {
   const { t } = useTranslation('common')
   return (
     <div
@@ -189,7 +191,7 @@ export function InteractionErrorMarker({ message, onRetry, action, onDismiss, cl
       <span>{message}</span>
       {onRetry ? (
         <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={onRetry}>
-          {t('dataTable.loading.retry')}
+          {retryLabel ?? t('dataTable.loading.retry')}
         </Button>
       ) : null}
       {action ? (

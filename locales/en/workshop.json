@@ -1337,9 +1337,12 @@
       "emptyViewElsewhere_one": "Nothing in this view. {{formatted}} match in all orders.",
       "emptyViewElsewhere_other": "Nothing in this view. {{formatted}} matches in all orders.",
       "showAll": "Show all",
+      "noMechanic": "No mechanic",
       "filterMarks": {
         "remove": "{{label}} – remove filter",
         "status": "Status: {{value}}",
+        "mechanic": "Mechanic: {{value}}",
+        "oneMechanic": "selected",
         "scheduledFrom": "Scheduled from: {{value}}",
         "scheduledBefore": "Scheduled before: {{value}}",
         "today": "today",
@@ -1743,6 +1746,7 @@
     "deleteTask": "Delete task",
     "deleting": "Deleting...",
     "fieldSaveFailed": "{{record}}: {{field}} not saved, previous value restored.",
+    "saveAgain": "Save again",
     "fieldLabels": {
       "workshopNote": "Note to the workshop",
       "notes": "Internal notes",
@@ -1778,6 +1782,7 @@
       "mechanicNotesUpdateFailed": "Failed to update mechanic notes",
       "taskDeleted": "Task deleted",
       "taskDeleteFailed": "Failed to delete task",
+      "jobCardFileName": "job-card-{{orderNo}}",
       "jobCardPdfGenerating": "Creating job card (PDF)…",
       "jobCardPdfDownloaded": "Job card (PDF) downloaded",
       "jobCardPdfFailed": "Failed to generate PDF",
@@ -2882,7 +2887,8 @@
       "invalidRange": "End must be after start.",
       "loadFailed": "Could not load availability.",
       "loading": "Loading…",
-      "overdueAt": "Overdue at {{customer}} since {{date}}"
+      "overdueAt": "Overdue at {{customer}} since {{date}}",
+      "openOrder": "Order {{orderNumber}}"
     },
     "extend": "Extend",
     "extendDialog": {
@@ -2987,7 +2993,24 @@
       },
       "photoShow": "Show photo",
       "photoLoadFailed": "Photo not available",
-      "orderFailed": "Order could not be created"
+      "orderFailed": "Order could not be created",
+      "costBearer": "Cost bearer *",
+      "bearer": {
+        "CUSTOMER": "Customer",
+        "INSURANCE": "Insurance",
+        "COMPANY": "Company"
+      },
+      "costBearerRequired": "Choose a cost bearer",
+      "costBearerLine": "Cost bearer: {{value}}",
+      "linkFailed": "Cost bearer not saved",
+      "repaired": "Repaired",
+      "repairedConfirmTitle": "Mark damage as repaired?",
+      "repairFailed": "Damage not saved",
+      "releaseQuestion": "Damage repaired? Car available again?",
+      "releaseOpen": "Check",
+      "releaseConfirm": "Yes, release",
+      "released": "Car released",
+      "repairSaved": "Damage repaired"
     },
     "fees": {
       "title": "Still to be billed",
@@ -5652,6 +5675,29 @@
       "DOWN_PAYMENT_UNPAID": "Down payment still open",
       "DOWN_PAYMENT_EXCEEDS_TOTAL": "Down payment exceeds the invoice",
       "NO_REGISTER": "No register available"
+    }
+  },
+  "orderPartyChange": {
+    "changeCustomer": "Change customer",
+    "changeVehicle": "Change vehicle",
+    "chooseCustomer": "Search customer",
+    "missingCustomer": "Choose the new customer",
+    "missingVehicle": "Choose the new vehicle",
+    "checkingHolder": "Checking the holder …",
+    "notHolder": "Customer is not the holder. Change anyway?",
+    "openOrder": "Order {{orderNumber}} is open for this vehicle.",
+    "openOrderLink": "Open order",
+    "save": "Change",
+    "confirm": "Change anyway",
+    "exception": "Change with exception",
+    "cancel": "Cancel",
+    "saved": "Changed",
+    "failed": "Change failed",
+    "block": {
+      "SIGNED": "Signed – can no longer be changed",
+      "ESTIMATE_SENT": "Estimate sent or approved – can’t change",
+      "INVOICE": "Invoice exists – can no longer be changed",
+      "VEHICLE_RECORDS": "Vehicle data recorded – car stays"
     }
   }
 }

@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { TruncatedValueTooltip } from '@/components/ui/tooltip'
 import type { ZodType } from 'zod'
 import { Textarea } from '@/components/ui/textarea'
+import { useSaveOnLeave } from './use-save-on-leave'
 
 type InlineEditMode = 'text' | 'textarea'
 
@@ -27,6 +28,8 @@ type InlineEditProps = {
   readOnly?: boolean
   /** Opens the editor right away, e.g. after "add a note". */
   startEditing?: boolean
+  /** An open draft is also saved when the page is left without a blur (browser back), for `onSave` that does not throw. */
+  saveOnLeave?: boolean
   className?: string
   displayClassName?: string
   inputClassName?: string
@@ -148,6 +151,7 @@ type InlineEditSessionOptions = {
   onEditStart?: (value: string) => void
   schema?: ZodType<string>
   describeSaveError?: (error: unknown) => React.ReactNode
+  saveOnLeave?: boolean
 }
 
 /** Owns the draft value, focus, saving flag and validation error of an edit session. */
@@ -161,6 +165,7 @@ function useInlineEditSession({
   onEditStart,
   schema,
   describeSaveError,
+  saveOnLeave = false,
 }: InlineEditSessionOptions) {
   const { t } = useTranslation('common')
   const normalizedValue = value ?? ''
@@ -264,6 +269,10 @@ function useInlineEditSession({
       setIsSaving(false)
     }
   }, [closeEditor, draftValue, keepRefusedDraft, normalizedValue, onSave, rejectDraft, schema, t])
+
+  useSaveOnLeave(saveOnLeave && isEditing && !isSaving && draftValue !== normalizedValue, () => {
+    if (draftValue !== startValueRef.current) void onSave(draftValue, startValueRef.current)
+  })
 
   const handleBlur = () => {
     if (skipBlurCommitRef.current) {
@@ -591,6 +600,7 @@ export function InlineEdit({
   formatDisplay,
   describeSaveError,
   startEditing,
+  saveOnLeave,
   ...extras
 }: InlineEditProps) {
   const session = useInlineEditSession({
@@ -603,6 +613,7 @@ export function InlineEdit({
     schema,
     describeSaveError,
     startEditing,
+    saveOnLeave,
   })
   const editorProps = buildEditorProps(session, extras)
   const displayRef = React.useRef<HTMLButtonElement>(null)

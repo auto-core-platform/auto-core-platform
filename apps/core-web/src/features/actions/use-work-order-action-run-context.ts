@@ -34,7 +34,7 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
   const updateOrder = useUpdateWorkshopOrder()
   const updateTaskStatus = useChangeTaskStatus()
   const workshopResourcesQuery = useWorkshopResources()
-  const { cancelLoanerBooking, markLoanerNoShow } = useLoanerRunHandlers()
+  const { cancelLoanerBooking, markLoanerNoShow, repairLoanerDamages } = useLoanerRunHandlers()
 
   const mechanics = useMemo(
     () =>
@@ -82,6 +82,7 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
       reschedule,
       cancelLoanerBooking,
       markLoanerNoShow,
+      repairLoanerDamages,
       undoNotes: (orderId: string) => {
         const entry = getUndoEligibleEntry()
         if (entry?.orderId === orderId) {
@@ -89,6 +90,6 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
         }
       },
     }),
-    [assignMechanic, cancelLoanerBooking, markLoanerNoShow, generatePdf, mechanics, navigate, reschedule, t, updateTaskStatus],
+    [assignMechanic, cancelLoanerBooking, markLoanerNoShow, repairLoanerDamages, generatePdf, mechanics, navigate, reschedule, t, updateTaskStatus],
   )
 }

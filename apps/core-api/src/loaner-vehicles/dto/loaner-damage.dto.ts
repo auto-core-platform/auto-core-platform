@@ -5,13 +5,20 @@ import {
   IsEnum,
   IsOptional,
   IsString,
+  IsUUID,
+  ArrayMinSize,
+  IsBoolean,
   Matches,
   MaxLength,
   MinLength,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { LoanerDamagePhase, LoanerDamageZone } from '@prisma/client';
+import {
+  LoanerDamageCostBearer,
+  LoanerDamagePhase,
+  LoanerDamageZone,
+} from '@prisma/client';
 import {
   LOANER_DAMAGE_MAX_NEW_PER_PROTOCOL,
   LOANER_DAMAGE_MAX_PHOTO_CHARS,
@@ -74,6 +81,9 @@ export class LoanerDamageResponseDto {
   @ApiProperty()
   note!: string;
 
+  @ApiPropertyOptional({ nullable: true, type: String })
+  repairOrderId?: string | null;
+
   @ApiProperty({ description: 'The photo is served by the photo endpoint.' })
   hasPhoto!: boolean;
 
@@ -100,4 +110,42 @@ export class LoanerBookingDamagesResponseDto {
 export class LoanerDamagePhotoResponseDto {
   @ApiProperty()
   photoDataUrl!: string;
+}
+
+export class LoanerDamageOrderDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The returned booking whose new damages the order repairs.',
+  })
+  @IsUUID()
+  bookingId!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  orderId!: string;
+
+  @ApiProperty({ enum: LoanerDamageCostBearer })
+  @IsEnum(LoanerDamageCostBearer)
+  costBearer!: LoanerDamageCostBearer;
+}
+
+export class LoanerDamageRepairDto {
+  @ApiProperty({ type: [String], format: 'uuid' })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @IsUUID(undefined, { each: true })
+  damageIds!: string[];
+
+  @ApiPropertyOptional({
+    description: 'Also set a vehicle that is in the workshop free again.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  release?: boolean;
+}
+
+export class LoanerDamageWriteResponseDto {
+  @ApiProperty({ description: 'Number of damages updated.' })
+  updated!: number;
 }

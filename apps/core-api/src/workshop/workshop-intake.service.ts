@@ -54,6 +54,7 @@ import {
   type WorkshopIntakeServices,
 } from './workshop-intake.helpers.js';
 import { findSimilarIntakeHits } from './workshop-search-suggestions.js';
+import { executeGetPartyChangeStatus } from './workshop-order-party-change.helpers.js';
 import { loadIntakeValueChanges } from './workshop-intake-values-history.helpers.js';
 import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
 import { findVehicleOpenOrders } from './workshop-vehicle-open-orders.helpers.js';
@@ -234,6 +235,10 @@ export class WorkshopIntakeService {
 
   async intakeChanges(id: string) {
     return loadIntakeValueChanges(this.getServices(), id);
+  }
+
+  async partyChangeStatus(id: string) {
+    return executeGetPartyChangeStatus(this.getServices(), id);
   }
 
   async vatRates(id: string) {
