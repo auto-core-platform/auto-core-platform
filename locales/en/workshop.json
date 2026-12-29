@@ -1253,7 +1253,6 @@
       "noToteHint": "Create totes in Settings → Storage locations.",
       "createTote": "Create tote",
       "noToteNoAccess": "Ask an admin to create totes.",
-      "selectedTote": "Selected tote {{code}}",
       "assignedTote": "Assigned: {{tote}}",
       "toteOccupied": "in use: {{order}}",
       "toteOccupiedError": "Tote is in use by {{order}}. Pick another.",
