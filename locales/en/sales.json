@@ -335,6 +335,7 @@
       },
       "loading": "Loading order...",
       "notFound": "Order not found",
+      "loadFailed": "Order could not be loaded",
       "breadcrumbFallback": "Sales order",
       "print": {
         "pickList": "Print pick list",

@@ -335,6 +335,7 @@
       },
       "loading": "Auftrag wird geladen…",
       "notFound": "Auftrag nicht gefunden",
+      "loadFailed": "Auftrag konnte nicht geladen werden",
       "breadcrumbFallback": "Kundenauftrag",
       "print": {
         "pickList": "Kommissionierschein drucken",
