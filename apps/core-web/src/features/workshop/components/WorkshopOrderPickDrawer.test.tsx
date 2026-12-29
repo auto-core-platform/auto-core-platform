@@ -878,7 +878,7 @@ describe('WorkshopOrderPickDrawer', () => {
 
       expect(mutateAsync).not.toHaveBeenCalled()
       expect(screen.queryByText(deWorkshop.pick.drawer.waitingForNetwork)).not.toBeInTheDocument()
-      expect(screen.getByLabelText(qtyLabel)).toHaveValue(2)
+      expect(screen.getByLabelText(qtyLabel)).toHaveValue('2')
     })
 
     it('asks before the drawer closes and drops the booking on Verwerfen', async () => {
