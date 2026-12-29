@@ -206,7 +206,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, checkout, pickerl, orderActions,
     cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary, internalClose,
   } = useWorkshopOrderPage(order);
-  const payStep = useWorkshopOrderCheckout(order, checkout.createDraftInvoice);
+  const payStep = useWorkshopOrderCheckout(order, checkout.createDraftInvoice, checkout.invalidDiscount);
 
   return (
     <>

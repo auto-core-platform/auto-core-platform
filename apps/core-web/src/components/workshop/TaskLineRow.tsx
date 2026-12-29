@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import { Package, Receipt, SlidersHorizontal, Trash2, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useUndoIssueWorkshopPartLine } from '@/api/workshop-part-lines'
-import type { WorkshopLineItemType } from '@/api/types'
+import type { CostBearer, WorkshopLineItemType } from '@/api/types'
 import { DocumentMoreMenu, type MenuEntry } from '@/components/document/DocumentMoreMenu'
 import {
   CardLabel,
@@ -36,6 +36,8 @@ import { CoreLineControls } from './CoreLineControls'
 import { DeductionLineDetails } from './DeductionLineDetails'
 import { laborStandardHours } from './labor-resolution'
 import { LaborTimeSourceBadge } from './LaborTimeChoice'
+import type { LineBearerPatch } from './line-cost-split'
+import { LineBearerMark, LineCostBearerField } from './LineCostBearerField'
 import type { LineDiscountPatch } from './line-discount'
 import { LineDiscountField } from './LineDiscountField'
 import { LineNumberInput } from './LineNumberInput'
@@ -67,6 +69,7 @@ export interface TaskLineUpdates {
   onDiscount: (id: string, patch: LineDiscountPatch) => void
   onVat: (id: string, vat: LineVat) => void
   onActualHours: (id: string, hours: number | null) => void
+  onBearer: (id: string, patch: LineBearerPatch) => void
 }
 
 interface TaskLineRowProps {
@@ -74,6 +77,8 @@ interface TaskLineRowProps {
   readOnly: boolean
   orderId: string
   taskId: string
+  /** Payer of the task; a line without its own follows it. */
+  taskCostBearer: CostBearer
   lineError: ReturnType<typeof useLineItemFieldError>
   updates: TaskLineUpdates
   /** The quantity was just raised by adding the same line again. */
@@ -103,7 +108,7 @@ function DiscountMark({ item: { lineDiscountPercent: percent, lineDiscountAmount
 }
 
 /** Number once and what kind of line it is, on one line below the description. */
-function LineMeta({ item, mixedVat, onEnterPrice }: Pick<TaskLineRowProps, 'item' | 'mixedVat'> & { onEnterPrice?: () => void }) {
+function LineMeta({ item, mixedVat, taskCostBearer, onEnterPrice }: Pick<TaskLineRowProps, 'item' | 'mixedVat' | 'taskCostBearer'> & { onEnterPrice?: () => void }) {
   const { t } = useTranslation('workshop')
   const description = stripLeadingNoBrand(item.description)
   const showVat = item.taxRate !== undefined && (mixedVat || item.taxRate === 0)
@@ -117,6 +122,7 @@ function LineMeta({ item, mixedVat, onEnterPrice }: Pick<TaskLineRowProps, 'item
   return (
     <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground empty:hidden">
       {marks}
+      <LineBearerMark item={item} taskBearer={taskCostBearer} />
       <StandardFeeAutoBadge auto={item.standardFeeAuto} />
       {onEnterPrice && hasNoPrice(item) ? (
         <button
@@ -347,7 +353,7 @@ function Efficiency({ item }: { item: TaskLineItem }) {
 }
 
 /** What is needed now and then: discount, VAT, price group, core charge, time source, and the steps of the part. */
-function LineDetails({ item, readOnly, orderId, taskId, updates, onOpen }: Pick<TaskLineRowProps, 'item' | 'readOnly' | 'orderId' | 'taskId' | 'updates'> & { onOpen: () => void }) {
+function LineDetails({ item, readOnly, orderId, taskId, taskCostBearer, updates, open, onOpen }: Pick<TaskLineRowProps, 'item' | 'readOnly' | 'orderId' | 'taskId' | 'taskCostBearer' | 'updates'> & { open: boolean; onOpen: () => void }) {
   const isPart = item.type === 'PART'
   return (
     <div className="space-y-2">
@@ -376,6 +382,14 @@ function LineDetails({ item, readOnly, orderId, taskId, updates, onOpen }: Pick<
           </>
         ) : null}
       </div>
+      {open && !readOnly ? (
+        <LineCostBearerField
+          item={item}
+          taskBearer={taskCostBearer}
+          lineName={lineName(item)}
+          onChange={(patch) => updates.onBearer(item.id, patch)}
+        />
+      ) : null}
       <div className="flex flex-wrap items-start gap-2 empty:hidden">
         {readOnly ? null : <PartSteps item={item} orderId={orderId} taskId={taskId} />}
         <CoreLineControls item={item} readOnly={readOnly} orderId={orderId} taskId={taskId} onOpen={onOpen} />
@@ -456,7 +470,7 @@ export function TaskLineRow({ merged, mixedVat, ...line }: TaskLineRowProps) {
           <span className="mt-0.5 line-table:hidden"><TypeMark type={item.type} /></span>
           <span className={cn('min-w-0', !open && 'line-table:line-clamp-1')} title={lineName(item)}>{stripLeadingNoBrand(item.description) || item.itemNo}</span>
         </div>
-        <LineMeta item={item} mixedVat={mixedVat} onEnterPrice={cell.readOnly ? undefined : enterPrice} />
+        <LineMeta item={item} mixedVat={mixedVat} taskCostBearer={line.taskCostBearer} onEnterPrice={cell.readOnly ? undefined : enterPrice} />
         <LineNotes item={item} />
       </div>
       <div role="cell" className="min-w-0">
@@ -480,7 +494,7 @@ export function TaskLineRow({ merged, mixedVat, ...line }: TaskLineRowProps) {
         <DocumentMoreMenu entries={menu} label={t('taskLineEditor.lineMenu', { name: lineName(item) })} triggerClassName={LINE_MENU_TRIGGER} />
       </div>
       <div id={detailsId} hidden={!open} className="order-2 col-span-full pb-2 line-table:order-none line-table:pl-7">
-        <LineDetails {...line} onOpen={show} />
+        <LineDetails {...line} open={open} onOpen={show} />
       </div>
     </div>
   )

@@ -2447,6 +2447,8 @@
     "expand": "{{task}} aufklappen",
     "collapse": "{{task}} zuklappen",
     "reopenTask": "Zu den Positionen",
+    "discountRange": "0 bis {{max}}",
+    "disabledInvalidDiscount": "Ungültigen Rabatt korrigieren",
     "taskDiscountCaption": "Rabatt % je Aufgabe",
     "taskDiscountFor": "Rabatt in % für {{task}}",
     "noDiscount": "Kein Rabatt",
@@ -3390,6 +3392,19 @@
         "lineDiscountPercent": "Rabatt",
         "lineDiscountAmount": "Rabatt"
       }
+    },
+    "bearer": {
+      "label": "Kostenträger",
+      "aria": "Kostenträger {{name}}",
+      "share": "Kunde zahlt %",
+      "shareAria": "Kunde zahlt % {{name}}",
+      "shareError": "Zahl von 0 bis 100",
+      "split": "Kunde {{customer}} · {{bearer}} {{other}} netto",
+      "asGoodwill": "Ein Anteil zählt als Kulanz.",
+      "mark": "Kunde {{percent}} %",
+      "off": "Kostenteilung ist aus.",
+      "settings": "Zur Einstellung",
+      "ownerOnly": "Nur Inhaber schalten sie ein."
     },
     "mergedQty": "Menge auf {{qty}} erhöht",
     "feeGroup": "Standardgebühren",

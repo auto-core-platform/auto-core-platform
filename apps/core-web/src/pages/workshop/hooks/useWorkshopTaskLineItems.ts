@@ -17,6 +17,7 @@ import { i18n } from '@/lib/i18n'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { addTaskLineConflicts, changedLineValues, clearTaskLineConflicts, removeTaskLineConflicts } from '@/lib/task-line-conflicts'
 import { detectLineEdit, markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
+import { markPriceEdits, withSavedPrices } from './line-price-edits'
 import { linesToSend, nextSavedLines, type SavedLines } from './rebaseStandardFeeLines'
 
 export interface TaskLineItemInput {
@@ -39,6 +40,10 @@ export interface TaskLineItemInput {
   revenueAccountName?: string
   /** Kept on the optimistic row, so a line of another payer is not merged into while it saves. */
   costBearer?: WorkshopTaskLineItem['costBearer']
+  customerSharePct?: number | null
+  bearerEdited?: boolean
+  priceEdited?: boolean
+  discountEdited?: boolean
   /** Kept on the optimistic row, so a package text line is not flagged while it saves. */
   packageVersionId?: string | null
   taxRate?: number
@@ -59,10 +64,18 @@ function deductionUiFields({ deductionReason, revenueAccountName }: TaskLineItem
   return { deductionReason: deductionReason ?? undefined, revenueAccountName }
 }
 
+/** A saved line, or the optimistic row of one that is being saved. */
+export type UiTaskLineItem = WorkshopTaskLineItem & {
+  /** AUT-4062: kept until the save answers, so a following edit sends the payer again. */
+  bearerEdited?: boolean
+  priceEdited?: boolean
+  discountEdited?: boolean
+}
+
 export function buildUiLineItems(
   taskId: string,
   items: TaskLineItemInput[],
-): WorkshopTaskLineItem[] {
+): UiTaskLineItem[] {
   return items.map((item, index) => ({
     id: item.id ?? `tmp-${taskId}-${index}`,
     type: item.type,
@@ -78,6 +91,10 @@ export function buildUiLineItems(
     catalogItemId: item.catalogItemId ?? null,
     packageVersionId: item.packageVersionId,
     costBearer: item.costBearer,
+    customerSharePct: item.customerSharePct,
+    bearerEdited: item.bearerEdited,
+    priceEdited: item.priceEdited,
+    discountEdited: item.discountEdited,
     taxRate: item.taxRate,
     taxReason: item.taxReason,
     standardFeeId: item.standardFeeId ?? undefined,
@@ -97,6 +114,11 @@ export function buildUiLineItems(
 
 function isClientTempLineItemId(id: string): boolean {
   return id.startsWith('tmp-') || id.startsWith('li-')
+}
+
+/** AUT-4062: untouched payers stay as stored, so a switched-off split does not refuse other edits. */
+function lineBearerFields({ bearerEdited, costBearer, customerSharePct }: TaskLineItemInput) {
+  return bearerEdited ? { costBearer: costBearer ?? null, customerSharePct: customerSharePct ?? null } : {}
 }
 
 /** Lines without a rate (new ones) leave it to the server's prefill. */
@@ -147,8 +169,8 @@ function newDeductionFields({
 export function buildApiLineItemsPayload(
   items: TaskLineItemInput[],
 ): ReplaceWorkshopTaskLineItemPayload[] {
-  return withoutCancelledLineItems(items).map(
-    ({
+  return withoutCancelledLineItems(items).map((item) => {
+    const {
       id,
       type,
       itemNo,
@@ -172,36 +194,36 @@ export function buildApiLineItemsPayload(
       deductionReason,
       revenueGroupId,
       isFixedPrice,
-    }) => {
-      const payload: ReplaceWorkshopTaskLineItemPayload = {
-        type,
-        itemNo,
-        description,
-        qty,
-        unitPrice,
-        laborOperationId,
-        standardAw: standardAw ?? null,
-        actualHours: actualHours ?? null,
-        internalCostRate: internalCostRate ?? null,
-        ...lineVatFields({ taxRate, taxReason }),
-        ...(lineDiscountPercent === undefined ? {} : { lineDiscountPercent }),
-        ...(lineDiscountAmount === undefined ? {} : { lineDiscountAmount }),
-      }
+    } = item
+    const payload: ReplaceWorkshopTaskLineItemPayload = {
+      type,
+      itemNo,
+      description,
+      qty,
+      unitPrice,
+      laborOperationId,
+      standardAw: standardAw ?? null,
+      actualHours: actualHours ?? null,
+      internalCostRate: internalCostRate ?? null,
+      ...lineVatFields({ taxRate, taxReason }),
+      ...(lineDiscountPercent === undefined ? {} : { lineDiscountPercent }),
+      ...(lineDiscountAmount === undefined ? {} : { lineDiscountAmount }),
+      ...lineBearerFields(item),
+    }
 
-      if (id && !isClientTempLineItemId(id)) {
-        payload.id = id
-      } else {
-        // Only new lines send these; saved lines keep theirs on the server.
-        Object.assign(
-          payload,
-          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, priceSource, standardFeeId, isFixedPrice }),
-          newDeductionFields({ grossUnitPrice, deductionReason, revenueGroupId }),
-        )
-      }
+    if (id && !isClientTempLineItemId(id)) {
+      payload.id = id
+    } else {
+      // Only new lines send these; saved lines keep theirs on the server.
+      Object.assign(
+        payload,
+        newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, priceSource, standardFeeId, isFixedPrice }),
+        newDeductionFields({ grossUnitPrice, deductionReason, revenueGroupId }),
+      )
+    }
 
-      return payload
-    },
-  )
+    return payload
+  })
 }
 
 function readSavedTask(updatedOrder: WorkshopOrder, taskId: string): WorkshopTask | undefined {
@@ -261,8 +283,8 @@ export function useWorkshopTaskLineItems({
   const lineItemSaveSeq = useRef<Record<string, number>>({})
   const lineItemsVersionByTaskRef = useRef<Record<string, number>>({})
   const saveChainByTaskRef = useRef<Record<string, Promise<boolean | null>>>({})
-  /** Per task, how many saves run and the lines to go back to when the last of them fails. */
-  const runningByTaskRef = useRef<Record<string, { saves: number; lines: WorkshopTask['lineItems'] }>>({})
+  /** Per task, how many saves run, the lines to go back to when the last of them fails, and the answers before them. */
+  const runningByTaskRef = useRef<Record<string, { saves: number; lines: WorkshopTask['lineItems']; countAtStart: number }>>({})
   const savedLinesByTaskRef = useRef<Record<string, SavedLines>>({})
 
   const setTaskLineItemOverride = (taskId: string, lineItems: WorkshopTask['lineItems'] | undefined) => {
@@ -287,7 +309,8 @@ export function useWorkshopTaskLineItems({
 
   const startSave = (taskId: string, linesBefore: WorkshopTask['lineItems']) => {
     const current = runningByTaskRef.current[taskId]
-    const running = current && current.saves > 0 ? current : { saves: 0, lines: linesBefore }
+    const countAtStart = savedLinesByTaskRef.current[taskId]?.count ?? 0
+    const running = current && current.saves > 0 ? current : { saves: 0, lines: linesBefore, countAtStart }
     running.saves += 1
     runningByTaskRef.current[taskId] = running
     return running
@@ -313,13 +336,14 @@ export function useWorkshopTaskLineItems({
     lineItemSaveSeq.current[taskId] = saveSeq
 
     const previousItems = overrides.current[taskId] ?? currentTask?.lineItems ?? []
-    const nextItemsForUi = buildUiLineItems(taskId, items)
+    const marked = markPriceEdits(previousItems, items)
+    const nextItemsForUi = buildUiLineItems(taskId, marked)
     // Read at edit time: it tells which lines the user was looking at.
     const linesPinned = overrides.current[taskId] !== undefined
     const edit = {
       savedCount: savedLinesByTaskRef.current[taskId]?.count ?? 0,
       seen: previousItems,
-      next: items,
+      next: marked,
     }
 
     setTaskLineItemOverride(taskId, nextItemsForUi)
@@ -343,7 +367,13 @@ export function useWorkshopTaskLineItems({
           taskId,
           expectedLineItemsVersion,
           // A save that answered after this edit may have changed the standard fee lines.
-          items: buildApiLineItemsPayload(linesToSend(savedLinesByTaskRef.current[taskId], edit)),
+          items: buildApiLineItemsPayload(
+            withSavedPrices(
+              savedLinesByTaskRef.current[taskId],
+              running.countAtStart,
+              linesToSend(savedLinesByTaskRef.current[taskId], edit),
+            ),
+          ),
           returnLocationId: options?.returnLocationId,
         })
 

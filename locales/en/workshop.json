@@ -2447,6 +2447,8 @@
     "expand": "Expand {{task}}",
     "collapse": "Collapse {{task}}",
     "reopenTask": "Go to items",
+    "discountRange": "0 to {{max}}",
+    "disabledInvalidDiscount": "Correct the invalid discount",
     "taskDiscountCaption": "Discount % per task",
     "taskDiscountFor": "Discount % for {{task}}",
     "noDiscount": "No discount",
@@ -3390,6 +3392,19 @@
         "lineDiscountPercent": "discount",
         "lineDiscountAmount": "discount"
       }
+    },
+    "bearer": {
+      "label": "Cost bearer",
+      "aria": "Cost bearer {{name}}",
+      "share": "Customer pays %",
+      "shareAria": "Customer pays % {{name}}",
+      "shareError": "Number from 0 to 100",
+      "split": "Customer {{customer}} · {{bearer}} {{other}} net",
+      "asGoodwill": "A share counts as goodwill.",
+      "mark": "Customer {{percent}} %",
+      "off": "Cost split is off.",
+      "settings": "Open setting",
+      "ownerOnly": "Only an owner can switch it on."
     },
     "mergedQty": "Quantity raised to {{qty}}",
     "feeGroup": "Standard fees",
