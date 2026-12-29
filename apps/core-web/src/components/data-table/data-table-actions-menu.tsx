@@ -25,28 +25,31 @@ export function DataTableActionsMenu({ children }: { children: ReactNode }) {
   const panelId = useId()
 
   useEffect(() => {
-    if (!open) return
-    const onPointerDown = (event: PointerEvent) => {
-      if (isOutside(rootRef.current, event.target)) setOpen(false)
+    const root = rootRef.current
+    if (!open || !root) return
+    const onOutside = (target: EventTarget | null) => {
+      if (isOutside(root, target)) setOpen(false)
+    }
+    const onPointerDown = (event: PointerEvent) => onOutside(event.target)
+    const onFocusOut = (event: FocusEvent) => onOutside(event.relatedTarget)
+    const onKeyDown = (event: KeyboardEvent) => {
+      // A nested menu or dialog handles its own Escape first; it is portaled, so it never reaches this element.
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      setOpen(false)
+      triggerRef.current?.focus()
     }
     document.addEventListener('pointerdown', onPointerDown, true)
-    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+    root.addEventListener('focusout', onFocusOut)
+    root.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      root.removeEventListener('focusout', onFocusOut)
+      root.removeEventListener('keydown', onKeyDown)
+    }
   }, [open])
 
   return (
-    <div
-      ref={rootRef}
-      className="relative"
-      onKeyDown={(event) => {
-        // A nested menu or dialog handles its own Escape first.
-        if (event.key !== 'Escape' || event.defaultPrevented || !rootRef.current?.contains(event.target as Node)) return
-        setOpen(false)
-        triggerRef.current?.focus()
-      }}
-      onBlur={(event) => {
-        if (isOutside(rootRef.current, event.relatedTarget)) setOpen(false)
-      }}
-    >
+    <div ref={rootRef} className="relative">
       <Button
         ref={triggerRef}
         type="button"

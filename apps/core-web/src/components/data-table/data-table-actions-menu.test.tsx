@@ -51,7 +51,7 @@ describe('DataTableActionsMenu (AUT-4033)', () => {
     expect(isOpen(trigger)).toBe(false)
 
     fireEvent.click(trigger)
-    fireEvent.blur(screen.getByText('Eintrag'), { relatedTarget: screen.getByText('Daneben') })
+    fireEvent.focusOut(screen.getByText('Eintrag'), { relatedTarget: screen.getByText('Daneben') })
     expect(isOpen(trigger)).toBe(false)
   })
 

@@ -50,7 +50,7 @@ async function rowsAbove(page: Page, limit: number) {
 test.describe('AUT-4033: workshop order list layout', () => {
   test('WHEN the list opens at 1440x900 THEN at least ten orders are on screen', async ({ page }, testInfo) => {
     await open(page, 1440, 900)
-    expect(await rowsAbove(page, 900)).toBeGreaterThanOrEqual(10)
+    await expect.poll(() => rowsAbove(page, 900)).toBeGreaterThanOrEqual(10)
     await testInfo.attach('order-list-layout-ten-rows-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -64,8 +64,8 @@ test.describe('AUT-4033: workshop order list layout', () => {
 
   test('WHEN the list opens at 390x844 THEN two cards are on screen above the bottom bar', async ({ page }, testInfo) => {
     await open(page, 390, 844)
-    const bar = await page.getByRole('navigation').last().boundingBox()
-    expect(await rowsAbove(page, bar!.y)).toBeGreaterThanOrEqual(2)
+    const bar = page.getByRole('navigation').last()
+    await expect.poll(async () => rowsAbove(page, (await bar.boundingBox())?.y ?? 0)).toBeGreaterThanOrEqual(2)
     await testInfo.attach('order-list-layout-phone-de-390', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
