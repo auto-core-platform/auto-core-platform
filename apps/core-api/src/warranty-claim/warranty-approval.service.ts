@@ -20,6 +20,10 @@ import { discountedLineNet } from '../invoices/line-net.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { toViennaDayString } from '../vehicle/pickerl/pickerl-date.util.js';
+import {
+  repriceApprovedLines,
+  syncPayerLaborRates,
+} from '../workshop/workshop-payer-prices.js';
 import { guardBilledLines } from '../workshop/workshop-billed-lines.js';
 import { assertSplitInvoicingAllowedFor } from '../workshop/workshop-cost-bearer.helpers.js';
 import { incrementTaskLineItemsVersion } from '../workshop/workshop-task-line-items.helpers.js';
@@ -206,11 +210,12 @@ export class WarrantyApprovalService {
       for (const taskId of new Set(targets.map((target) => target.taskId))) {
         await this.applyToTask(
           tx,
-          scope,
+          { ...scope, orderId },
           taskId,
           targets.filter((target) => target.taskId === taskId),
         );
       }
+      await syncPayerLaborRates(tx, { ...scope, orderId });
       const after = await this.readOne(tx, scope, order, requestId);
       await this.audit(tx, scope, requestId, AuditLogAction.UPDATE, {
         after: { ...after, appliedRestPayer: dto.restPayer },
@@ -283,7 +288,7 @@ export class WarrantyApprovalService {
 
   private async applyToTask(
     tx: Prisma.TransactionClient,
-    scope: Scope,
+    scope: Scope & { orderId: string },
     taskId: string,
     targets: Target[],
   ): Promise<void> {
@@ -313,6 +318,11 @@ export class WarrantyApprovalService {
           },
         });
       }
+      await repriceApprovedLines(
+        tx,
+        { ...scope, taskId },
+        targets.map((target) => target.lineItemId),
+      );
     });
   }
 

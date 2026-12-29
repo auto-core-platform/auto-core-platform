@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { PayerChangePreview } from '@/api/workshop'
+import type { PayerChangePreview, PayerChangeTarget } from '@/api/workshop'
 import type { WorkshopTask } from '@/api/types'
 import { changeUiLanguage } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -42,15 +42,21 @@ const shown: PayerChangePreview = {
   oldTotal: '200.00',
   newTotal: '192.00',
   newTotalWithManual: '142.00',
+  unresolved: [],
 }
 
-function Harness() {
+type HarnessProps = {
+  target?: PayerChangeTarget
+  payerNames?: { from: string; to: string }
+}
+
+function Harness({ target = { costBearer: 'WARRANTY' }, payerNames }: HarnessProps) {
   const payerChange = usePayerChange('wo-1')
   return (
     <>
       <button
         type="button"
-        onClick={() => void payerChange.change({ task, target: { costBearer: 'WARRANTY' }, failure: 'failed' })}
+        onClick={() => void payerChange.change({ task, target, payerNames, failure: 'failed' })}
       >
         change
       </button>
@@ -138,6 +144,29 @@ describe('payer change with prices (AUT-4749)', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deErrors.codes.WORKSHOP_PAYER_CHANGE_STALE))
     expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('names old and new payer when only the payer changes', async () => {
+    render(
+      <Harness target={{ payerCustomerId: 'c-2' }} payerNames={{ from: 'Alt GmbH', to: 'Hersteller GmbH' }} />,
+    )
+    fireEvent.click(screen.getByText('change'))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Zahler: Alt GmbH → Hersteller GmbH')
+    expect(dialog).toHaveTextContent('Preise für Hersteller GmbH übernehmen?')
+  })
+
+  it('names the labor line that has no customer rate to go back to', async () => {
+    preview.mockResolvedValue({
+      ...shown,
+      lines: [],
+      unresolved: [{ lineId: 'l3', description: 'Arbeitszeit', unitPrice: '70.00' }],
+    })
+    await start()
+
+    expect(await screen.findByTestId('payer-prices-unresolved')).toHaveTextContent(/Arbeitszeit.*70,00/)
+    expect(update).not.toHaveBeenCalled()
   })
 
   it('speaks English too', async () => {

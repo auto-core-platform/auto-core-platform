@@ -28,6 +28,8 @@ import {
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
+export const PAYER_CHANGE_AUDIT_SOURCE = 'workshop-payer-change';
+
 export type TaskPriceScope = {
   tenantId: string;
   siteId: string;
@@ -56,6 +58,7 @@ export async function loadPricedTask(
       payer_customer_id: true,
       from_recall: true,
       line_items_version: true,
+      warranty_claim_id: true,
       payer_customer: {
         select: { company_name: true, first_name: true, last_name: true },
       },
@@ -95,6 +98,7 @@ export async function loadPricedTask(
           line_kind: true,
           is_fixed_price: true,
           cost_bearer: true,
+          customer_share_pct: true,
           part_execution_status: true,
         },
       },
@@ -134,13 +138,21 @@ async function payerRate(
   ).laborHourlyRate;
 }
 
+type RatedLine = {
+  labor_operation_id: string | null;
+  labor_category_id: string | null;
+};
+
 /** The customer's rate group, otherwise the operation's (or category's) rate. */
-async function customerRates(
+export async function customerRates(
   tx: Prisma.TransactionClient,
-  scope: TaskPriceScope,
-  task: PricedTask,
-  lines: PayerPriceLine[],
-): Promise<(line: PayerPriceLine) => Prisma.Decimal | null> {
+  scope: { tenantId: string },
+  task: {
+    workshop_order: Parameters<typeof orderPayerOf>[0];
+  },
+  lines: RatedLine[],
+  date = new Date(),
+): Promise<(line: RatedLine) => Prisma.Decimal | null> {
   const customerId = orderPayerOf(task.workshop_order).customerId;
   const customer = customerId
     ? await tx.customer.findFirst({
@@ -149,7 +161,7 @@ async function customerRates(
           labor_price_group: {
             select: {
               ...customerRateSelect().labor_price_group.select,
-              rates: validRateSelect(toIsoDate(new Date())),
+              rates: validRateSelect(toIsoDate(date)),
             },
           },
         },
@@ -185,6 +197,41 @@ async function customerRates(
     null;
 }
 
+/** The customer price a line had before its last payer change away from the customer (the undo snapshot). */
+async function lastCustomerPrices(
+  tx: Prisma.TransactionClient,
+  scope: TaskPriceScope,
+): Promise<Map<string, Prisma.Decimal>> {
+  const rows = await tx.auditLog.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      entity_type: 'WorkshopOrder',
+      entity_id: scope.orderId,
+      source: PAYER_CHANGE_AUDIT_SOURCE,
+    },
+    orderBy: { occurred_at: 'asc' },
+    select: { after: true },
+  });
+  const prices = new Map<string, Prisma.Decimal>();
+  for (const row of rows) {
+    const snapshot = (
+      row.after as {
+        undo_snapshot?: {
+          task_id: string;
+          before: { cost_bearer: CostBearer };
+          lines: Array<{ id: string; before: { unit_price: string } }>;
+        };
+      } | null
+    )?.undo_snapshot;
+    if (snapshot?.task_id !== scope.taskId) continue;
+    if (snapshot.before.cost_bearer !== CostBearer.CUSTOMER) continue;
+    for (const line of snapshot.lines) {
+      prices.set(line.id, new Prisma.Decimal(line.before.unit_price));
+    }
+  }
+  return prices;
+}
+
 async function laborPrices(
   tx: Prisma.TransactionClient,
   scope: TaskPriceScope,
@@ -197,7 +244,11 @@ async function laborPrices(
   const forCustomer = target.costBearer === CostBearer.CUSTOMER;
   let rateOf: (line: PayerPriceLine) => Prisma.Decimal | null;
   if (forCustomer) {
-    rateOf = await customerRates(tx, scope, task, lines);
+    const current = await customerRates(tx, scope, task, lines);
+    const former = lines.every((line) => current(line))
+      ? new Map<string, Prisma.Decimal>()
+      : await lastCustomerPrices(tx, scope);
+    rateOf = (line) => current(line) ?? former.get(line.id) ?? null;
   } else {
     const rate = await payerRate(tx, scope, task, target);
     rateOf = () => rate;

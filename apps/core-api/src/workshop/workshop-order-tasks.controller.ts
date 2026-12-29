@@ -369,7 +369,7 @@ export class WorkshopOrderTasksController {
     return this.taskService.updateTask(orderId, taskId, dto);
   }
 
-  @Post('orders/:orderId/tasks/:taskId/payer-change/preview')
+  @Post('orders/:orderId/tasks/:taskId/price-change/preview')
   @HttpCode(200)
   @ApiOperation({
     operationId: 'WorkshopController_previewPayerChange',
@@ -385,7 +385,7 @@ export class WorkshopOrderTasksController {
     return this.taskService.previewPayerChange(orderId, taskId, dto);
   }
 
-  @Post('orders/:orderId/tasks/:taskId/payer-change/undo')
+  @Post('orders/:orderId/tasks/:taskId/price-change/undo')
   @HttpCode(200)
   @ApiOperation({
     operationId: 'WorkshopController_undoPayerChange',

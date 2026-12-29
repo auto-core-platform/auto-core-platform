@@ -14,6 +14,7 @@
     "title": "Zahler: {{from}} → {{to}}",
     "question": "Preise für {{to}} übernehmen?",
     "manualTitle": "Von Hand, bleibt",
+    "unresolvedTitle": "Kein Kundensatz, bleibt",
     "recalculate": "Auch neu berechnen",
     "discount": "−{{percent}} %",
     "total": "Summe netto",

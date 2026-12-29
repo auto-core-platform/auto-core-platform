@@ -16,7 +16,7 @@ vi.mock('@/api/workshop', () => ({
   useUpdateWorkshopTask: () => ({ mutateAsync, isPending: false }),
   // No price would change, so the payer is changed without a question (AUT-4749).
   usePayerChangePreview: () => ({
-    mutateAsync: vi.fn().mockResolvedValue({ state: 'state-1', lines: [] }),
+    mutateAsync: vi.fn().mockResolvedValue({ state: 'state-1', lines: [], unresolved: [] }),
     isPending: false,
   }),
   useUndoPayerChange: () => ({ mutateAsync: vi.fn() }),

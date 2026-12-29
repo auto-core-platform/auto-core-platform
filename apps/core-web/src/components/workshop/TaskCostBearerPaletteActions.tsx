@@ -9,6 +9,7 @@ import { createTaskCostBearerAction } from "@/features/actions/task-cost-bearer-
 import { createTaskPayerAction } from "@/features/actions/task-payer-actions";
 import { useActionAccess } from "@/features/actions/use-action-access";
 import { usePublishCurrentRecordActions } from "@/features/actions/use-current-record-actions";
+import { payerChangeNames } from "@/components/workshop/TaskPayerControl";
 import { usePayerChange } from "@/components/workshop/usePayerChange";
 
 type Props = {
@@ -44,6 +45,11 @@ export function TaskCostBearerPaletteActions({
     },
     [change, t, tasks],
   );
+  const hasPaidTask = tasks.some(hasThirdPartyWork);
+  const { data: payerOptions } = useWarrantyPayerOptions(
+    workshopOrderId,
+    enabled && hasPaidTask,
+  );
   const updatePayer = useCallback(
     async (taskId: string, payerCustomerId: string | null) => {
       const task = tasks.find((entry) => entry.id === taskId);
@@ -51,15 +57,16 @@ export function TaskCostBearerPaletteActions({
       await change({
         task,
         target: { payerCustomerId },
+        payerNames:
+          payerOptions &&
+          payerChangeNames(payerOptions, taskId, { id: payerCustomerId }, {
+            none: t("workshop:taskPayer.none"),
+            proposal: t("workshop:taskPayer.reset"),
+          }),
         failure: t("workshop:taskPayer.saveFailed"),
       });
     },
-    [change, t, tasks],
-  );
-  const hasPaidTask = tasks.some(hasThirdPartyWork);
-  const { data: payerOptions } = useWarrantyPayerOptions(
-    workshopOrderId,
-    enabled && hasPaidTask,
+    [change, payerOptions, t, tasks],
   );
   const record = useMemo(() => ({ id: workshopOrderId }), [workshopOrderId]);
   const runContext = useMemo(

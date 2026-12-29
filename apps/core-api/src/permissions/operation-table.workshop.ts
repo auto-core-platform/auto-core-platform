@@ -347,13 +347,13 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopOrderTasksController.previewPayerChange': op(
     'workshop.task.update',
-    BACK_OFFICE,
+    BACK_OFFICE_DEMO,
     'site',
     ['document_site'],
   ),
   'WorkshopOrderTasksController.undoPayerChange': op(
     'workshop.task.update',
-    BACK_OFFICE,
+    BACK_OFFICE_DEMO,
     'site',
     ['document_site'],
   ),

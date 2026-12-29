@@ -3,9 +3,8 @@ import { toast } from 'sonner'
 
 import type { CostBearer, WarrantyClaim, WorkshopTask } from '@/api/types'
 import { useFinanceSettings } from '@/api/useFinance'
-import { useUpdateWorkshopTask } from '@/api/workshop'
+import { usePayerChange } from '@/components/workshop/usePayerChange'
 import type { WarrantyClaimPageHandlers } from '@/features/actions/warranty-claim-actions'
-import { getErrorMessage } from '@/lib/error-utils'
 import { claimedTasks, isAlreadyBilled, payerBlock, tasksToSwitch, type OrderBilling } from './claim-billing'
 
 type UseClaimPayerOptions = {
@@ -23,7 +22,7 @@ export function useClaimPayer({ orderId, claim, tasks, order }: UseClaimPayerOpt
   const { t } = useTranslation(['workshop', 'enums'])
   const outcome = claim.status === 'APPROVED' || claim.status === 'REJECTED' ? claim.status : null
   const settings = useFinanceSettings(undefined, { enabled: outcome !== null })
-  const updateTask = useUpdateWorkshopTask()
+  const payerChange = usePayerChange(orderId)
   const splitEnabled = settings.data?.split_invoicing_enabled === true
   const claimed = outcome ? claimedTasks(claim, tasks, splitEnabled, order.billedLineItemIds) : []
 
@@ -54,20 +53,20 @@ export function useClaimPayer({ orderId, claim, tasks, order }: UseClaimPayerOpt
       toast.error(blocked)
       return
     }
-    try {
-      for (const task of tasksToSwitch(current, payer)) {
-        await updateTask.mutateAsync({
-          orderId,
-          taskId: task.taskId,
-          costBearer: payer,
-          // The invoice of a paying manufacturer or goodwill carries the claim it belongs to.
-          ...(outcome === 'APPROVED' ? { warrantyClaimId: claim.id } : {}),
-        })
-      }
-      toast.success(t('workshop:warranty.billing.switched', { payer: t(`enums:costBearer.${payer}`) }))
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('workshop:warranty.billing.switchFailed')))
+    // AUT-4749: each task asks about its prices first; cancelling one stops here.
+    for (const { taskId } of tasksToSwitch(current, payer)) {
+      const task = tasks.find((entry) => entry.id === taskId)
+      if (!task) continue
+      const changed = await payerChange.change({
+        task,
+        target: { costBearer: payer },
+        failure: t('workshop:warranty.billing.switchFailed'),
+        // The invoice of a paying manufacturer or goodwill carries the claim it belongs to.
+        ...(outcome === 'APPROVED' ? { warrantyClaimId: claim.id } : {}),
+      })
+      if (!changed) return
     }
+    toast.success(t('workshop:warranty.billing.switched', { payer: t(`enums:costBearer.${payer}`) }))
   }
 
   const handlers: Required<Pick<WarrantyClaimPageHandlers, 'payCustomer' | 'payWarranty' | 'payGoodwill' | 'payInternal'>> = {
@@ -82,7 +81,8 @@ export function useClaimPayer({ orderId, claim, tasks, order }: UseClaimPayerOpt
     claimed,
     blockedReason: blockedReasonFor(splitEnabled, claimed),
     payerBlockedReason: (option: CostBearer) => payerBlockedReason(option, claimed),
-    isSaving: updateTask.isPending,
+    isSaving: payerChange.pending,
+    dialog: payerChange.dialog,
     handlers,
   }
 }

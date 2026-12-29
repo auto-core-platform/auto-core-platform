@@ -67,6 +67,19 @@ export function PayerPricesDialog({ preview, from, to, pending, onTake, onKeep, 
         <div className="space-y-3 text-sm">
           <p id={questionId}>{t('workshop:payerPrices.question', { to })}</p>
           {automatic.length > 0 ? <PriceLines lines={automatic} testId="payer-prices-lines" /> : null}
+          {preview.unresolved.length > 0 ? (
+            <div className="space-y-1" data-testid="payer-prices-unresolved">
+              <p className="font-semibold">{t('workshop:payerPrices.unresolvedTitle')}</p>
+              <ul className="divide-y">
+                {preview.unresolved.map((line) => (
+                  <li key={line.lineId} className="flex flex-wrap justify-between gap-x-3 py-1.5">
+                    <span className="min-w-0 break-words">{line.description}</span>
+                    <span className="ml-auto whitespace-nowrap tabular-nums">{formatUnitPrice(line.unitPrice)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {manual.length > 0 ? (
             <div className="space-y-1">
               <p className="font-semibold">{t('workshop:payerPrices.manualTitle')}</p>

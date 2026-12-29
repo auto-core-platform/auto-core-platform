@@ -18,7 +18,7 @@ export type PayerChangeTarget = {
 
 type TaskRef = { orderId: string; taskId: string }
 
-const taskUrl = ({ orderId, taskId }: TaskRef) => `${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}/payer-change`
+const taskUrl = ({ orderId, taskId }: TaskRef) => `${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}/price-change`
 
 async function post(url: string, body: object, failure: string) {
   const response = await fetchWithAuth(url, {

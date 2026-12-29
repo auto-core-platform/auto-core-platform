@@ -6784,7 +6784,7 @@ export interface paths {
         patch: operations["WorkshopController_updateTask"];
         trace?: never;
     };
-    "/api/workshop/orders/{orderId}/tasks/{taskId}/payer-change/preview": {
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/price-change/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -6801,7 +6801,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/workshop/orders/{orderId}/tasks/{taskId}/payer-change/undo": {
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/price-change/undo": {
         parameters: {
             query?: never;
             header?: never;
@@ -28115,6 +28115,11 @@ export interface components {
             /** Format: uuid */
             payerCustomerId?: string | null;
         };
+        WorkshopUnresolvedPriceLineDto: {
+            lineId: string;
+            description: string;
+            unitPrice: string;
+        };
         WorkshopPayerPriceLineDto: {
             lineId: string;
             itemNo: string;
@@ -28127,6 +28132,8 @@ export interface components {
             newDiscountPercent: string | null;
         };
         WorkshopPayerChangePreviewDto: {
+            /** @description Labor at a payer rate with no customer price to go back to: it keeps its rate. */
+            unresolved: components["schemas"]["WorkshopUnresolvedPriceLineDto"][];
             state: string;
             lines: components["schemas"]["WorkshopPayerPriceLineDto"][];
             /** @description Net of the task now. */

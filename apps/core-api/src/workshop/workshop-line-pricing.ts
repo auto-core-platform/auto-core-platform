@@ -20,9 +20,11 @@ import {
   changesDiscount,
   lineDiscountResponseFields,
 } from './workshop-line-discount.js';
+import { customerRates } from './workshop-payer-prices.load.js';
 
 export type PricedSubmittedLine = SubmittedLineItem & {
-  reason?: LinePriceFields;
+  /** `priced_at` null: a typed labor rate that invoicing may still replace with a payer's rate. */
+  reason?: Omit<LinePriceFields, 'priced_at'> & { priced_at: Date | null };
   /** AUT-4378: reason and account of a deduction line. */
   deduction?: DeductionColumns;
 };
@@ -53,6 +55,7 @@ async function loadPricingTask(tx: Prisma.TransactionClient, scope: TaskScope) {
           customer_id: true,
           bill_to_customer_id: true,
           vehicle_id: true,
+          scheduled_start_at: true,
         },
       },
     },
@@ -123,12 +126,65 @@ export async function priceNewTaskLines(
   items: SubmittedLineItem[],
 ): Promise<PricedSubmittedLine[]> {
   const priced = await priceByBearer(tx, scope, items.filter(wantsServerPrice));
-  return items.map(
-    (item) =>
-      priced.get(item) ??
-      (!item.id && isPart(item)
-        ? { ...item, reason: linePriceFields() }
-        : item),
+  const typed = await typedLaborLines(tx, scope, items);
+  return items.map((item) => {
+    const price = priced.get(item);
+    if (price) return price;
+    if (!item.id && isPart(item)) return { ...item, reason: linePriceFields() };
+    // Unpriced (`priced_at` null) on purpose: invoicing and the rate sync still apply a payer's rate.
+    return typed.has(item)
+      ? { ...item, reason: { ...linePriceFields(), priced_at: null } }
+      : item;
+  });
+}
+
+const isNewHourlyLabor = (item: SubmittedLineItem) =>
+  !item.id &&
+  resolveWorkshopLineItemType(item.type) === WorkshopLineItemType.LABOR &&
+  !item.priceSource &&
+  !item.isFixedPrice &&
+  !item.standardFeeId;
+
+/**
+ * AUT-4749: a new labor line whose rate is not the customer's rate (price group, else operation or category) was
+ * typed by hand, so a payer change leaves it unless the user ticks it.
+ */
+async function typedLaborLines(
+  tx: Prisma.TransactionClient,
+  scope: TaskScope,
+  items: SubmittedLineItem[],
+): Promise<Set<SubmittedLineItem>> {
+  const labor = items.filter(isNewHourlyLabor);
+  if (labor.length === 0) return new Set();
+  const task = await loadPricingTask(tx, scope);
+  const operations = await tx.laborOperation.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      id: {
+        in: labor.flatMap((item) => item.laborOperationId ?? []),
+      },
+    },
+    select: { id: true, category_id: true },
+  });
+  const categoryOf = new Map(operations.map((o) => [o.id, o.category_id]));
+  const lines = labor.map((item) => ({
+    item,
+    labor_operation_id: item.laborOperationId ?? null,
+    labor_category_id: categoryOf.get(item.laborOperationId ?? '') ?? null,
+  }));
+  // The quick entry proposes the rate of the service date; API clients may mean today's.
+  const dates = [new Date(), task.workshop_order.scheduled_start_at];
+  const rates: Awaited<ReturnType<typeof customerRates>>[] = [];
+  for (const date of dates) {
+    if (date) rates.push(await customerRates(tx, scope, task, lines, date));
+  }
+  return new Set(
+    lines
+      .filter(
+        (line) =>
+          !rates.some((rateOf) => rateOf(line)?.equals(line.item.unitPrice)),
+      )
+      .map((line) => line.item),
   );
 }
 

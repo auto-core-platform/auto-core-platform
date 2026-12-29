@@ -90,7 +90,7 @@ async function openOrderTask(
   );
   await page.route(
     AutoCorePage.apiRouteMatcher(
-      `/api/workshop/orders/${ORDER_ID}/tasks/${TASK_ID}/payer-change/preview`,
+      `/api/workshop/orders/${ORDER_ID}/tasks/${TASK_ID}/price-change/preview`,
     ),
     (route) =>
       route.fulfill({
@@ -101,7 +101,8 @@ async function openOrderTask(
           lines: options.priceLines ?? [],
           oldTotal: "300.00",
           newTotal: "232.00",
-          newTotalWithManual: "232.00",
+          unresolved: [],
+        newTotalWithManual: "232.00",
         }),
       }),
   );

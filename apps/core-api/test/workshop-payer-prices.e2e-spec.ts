@@ -40,13 +40,13 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
     line_discount_value: string | null;
   };
 
-  async function newOrder() {
+  async function newOrder(customerId = ordererId) {
     const order = await createOrderForNewVehicle({
       app,
       prisma,
       tenantId,
       token,
-      customerId: ordererId,
+      customerId,
     });
     return order.body.id as string;
   }
@@ -99,14 +99,14 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
   const preview = (orderId: string, taskId: string, body: object) =>
     asAdmin(
       api().post(
-        `/api/workshop/orders/${orderId}/tasks/${taskId}/payer-change/preview`,
+        `/api/workshop/orders/${orderId}/tasks/${taskId}/price-change/preview`,
       ),
     ).send(body);
 
   const undo = (orderId: string, taskId: string, changeId: string) =>
     asAdmin(
       api().post(
-        `/api/workshop/orders/${orderId}/tasks/${taskId}/payer-change/undo`,
+        `/api/workshop/orders/${orderId}/tasks/${taskId}/price-change/undo`,
       ),
     ).send({ changeId });
 
@@ -346,6 +346,146 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
   });
 
   it.each([
+    ['CUSTOMER', '100.00'],
+    ['WARRANTY', '70.00'],
+    ['GOODWILL', '60.00'],
+  ])('bills %s at the labor rate the order shows', async (bearer, rate) => {
+    const orderId = await newOrder();
+    const taskId = await newTask(orderId, [labor()]);
+    if (bearer !== 'CUSTOMER') {
+      await change(orderId, taskId, bearer, 'NEW');
+    }
+
+    expect(await prices(taskId)).toEqual({ LABOR: rate });
+    expect(await invoicePrices(orderId, taskId)).toEqual([rate]);
+  });
+
+  it('shows the warranty rate on a warranty line of a customer task', async () => {
+    const orderId = await newOrder();
+    const taskId = await newTask(orderId, [
+      { ...labor(), costBearer: 'WARRANTY' },
+    ]);
+
+    expect(await prices(taskId)).toEqual({ LABOR: '70.00' });
+    expect(await invoicePrices(orderId, taskId)).toEqual(['70.00']);
+  });
+
+  it('refuses a line save of the list from before a payer change or its undo', async () => {
+    const orderId = await newOrder();
+    const taskId = await newTask(orderId, [part(), labor()]);
+    const version = async () =>
+      (await prisma.workshopTask.findFirstOrThrow({ where: { id: taskId } }))
+        .line_items_version;
+    const saveWith = (expectedLineItemsVersion: number) =>
+      asAdmin(
+        api().patch(
+          `/api/workshop/orders/${orderId}/tasks/${taskId}/line-items`,
+        ),
+      ).send({ expectedLineItemsVersion, items: [part(), labor()] });
+
+    const beforeChange = await version();
+    const { changeId } = await change(orderId, taskId, 'WARRANTY', 'NEW');
+    await saveWith(beforeChange).expect(409);
+    const beforeUndo = await version();
+    await undo(orderId, taskId, changeId).expect(200);
+    await saveWith(beforeUndo).expect(409);
+  });
+
+  it('leaves a labor rate typed on a new line unless it is ticked', async () => {
+    const orderId = await newOrder();
+    const taskId = await newTask(orderId, [labor(55)]);
+
+    const { shown } = await change(orderId, taskId, 'WARRANTY', 'NEW');
+
+    expect(shown.lines).toMatchObject([{ manual: true }]);
+    expect(await prices(taskId)).toEqual({ LABOR: '55.00' });
+  });
+
+  it('goes back to the former customer price when the customer has no price group', async () => {
+    const customerId = (await seedInvoiceReadyCustomer(basePrisma, tenantId))
+      .id;
+    const orderId = await newOrder(customerId);
+    const taskId = await newTask(orderId, [labor()]);
+    await change(orderId, taskId, 'WARRANTY', 'NEW', true);
+    expect(await prices(taskId)).toEqual({ LABOR: '70.00' });
+
+    await change(orderId, taskId, 'CUSTOMER', 'NEW');
+
+    expect(await prices(taskId)).toEqual({ LABOR: '100.00' });
+  });
+
+  /** A warranty task whose labor is asked of the manufacturer and answered. */
+  async function answered(type: string, answer: Record<string, unknown>) {
+    const orderId = await newOrder();
+    const taskId = await newTask(orderId, [labor()], 'WARRANTY');
+    const base = `/api/workshop/orders/${orderId}/warranty-approvals`;
+    const asked = await asAdmin(api().post(base))
+      .send({
+        type,
+        reason: 'Noise',
+        lineItemIds: (await lines(taskId)).map((line) => line.id),
+      })
+      .expect(201);
+    await asAdmin(api().put(`${base}/${asked.body.id}/answer`))
+      .send(answer)
+      .expect(200);
+    await asAdmin(api().post(`${base}/${asked.body.id}/apply`))
+      .send({ restPayer: 'CUSTOMER' })
+      .expect(201);
+    return { orderId, taskId };
+  }
+
+  it('bills a refused request at the customer rate again', async () => {
+    const { orderId, taskId } = await answered('GEWAEHRLEISTUNG', {
+      status: 'REFUSED',
+    });
+
+    expect(await prices(taskId)).toEqual({ LABOR: '100.00' });
+    expect(await invoicePrices(orderId, taskId)).toEqual(['100.00']);
+  });
+
+  it('splits a goodwill share at the shop and the goodwill rate', async () => {
+    const { orderId, taskId } = await answered('KULANZ', {
+      status: 'APPROVED_IN_PART',
+      approvalNumber: '4749',
+      laborSharePct: 50,
+      partsSharePct: 50,
+    });
+
+    expect(await prices(taskId)).toEqual({ LABOR: '100.00' });
+    // Half of 2 h each: the customer at 100, the goodwill payer at 60.
+    expect(await invoicePrices(orderId, taskId)).toEqual(['30.00', '50.00']);
+  });
+
+  it('refuses to undo a payer change once the new payer is invoiced', async () => {
+    const orderId = await newOrder();
+    const paid = await newTask(orderId, [labor()], 'WARRANTY');
+    const open = await newTask(orderId, [labor()]);
+    const payerCustomerId = (
+      await seedInvoiceReadyCustomer(basePrisma, tenantId)
+    ).id;
+    const shown = await preview(orderId, paid, { payerCustomerId }).expect(200);
+    const changeId = randomUUID();
+    await patchTask(orderId, paid, {
+      payerCustomerId,
+      priceDecision: { choice: 'KEEP', state: shown.body.state, changeId },
+    }).expect(200);
+    await patchTask(orderId, paid, { status: 'DONE' }).expect(200);
+    await patchTask(orderId, open, { status: 'DONE' }).expect(200);
+    await asAdmin(api().post('/api/invoices/drafts'))
+      .send({ workshopOrderId: orderId })
+      .expect(201);
+    const draft = await prisma.invoice.findFirstOrThrow({
+      where: { workshop_order_id: orderId, cost_bearer: 'WARRANTY' },
+    });
+    await asAdmin(api().patch(`/api/invoices/${draft.id}/issue`)).expect(200);
+
+    const res = await undo(orderId, paid, changeId).expect(409);
+
+    expect(res.body.code).toBe('WORKSHOP_TASK_PAYER_INVOICED');
+  });
+
+  it.each([
     // Goodwill: sales price for the part, the goodwill payer's rate for labor.
     ['GOODWILL', { PART: '100.00', LABOR: '60.00' }],
     // Internal: sales price for the part; there is no internal payer, so labor keeps its rate.
@@ -413,14 +553,19 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
 
   it('Rückgängig restores payer, prices, discounts and price source exactly', async () => {
     const orderId = await newOrder();
-    const taskId = await newTask(orderId, [
-      part({ lineDiscountPercent: 10 }),
-      labor(),
-    ]);
+    const taskId = await newTask(orderId, [part(), labor()]);
+    await prisma.workshopTaskLineItem.updateMany({
+      where: { workshop_task_id: taskId, type: 'PART' },
+      data: { line_discount_type: 'PERCENTAGE', line_discount_value: 10 },
+    });
+    const partDiscount = async () =>
+      (await lines(taskId)).find((line) => line.type === 'PART')!
+        .line_discount_value;
     const before = await lines(taskId);
+    expect(await partDiscount()).toBe('10.00');
 
     const { changeId } = await change(orderId, taskId, 'WARRANTY', 'NEW');
-    expect(await lines(taskId)).not.toEqual(before);
+    expect(await partDiscount()).toBeNull();
     await undo(orderId, taskId, changeId).expect(200);
 
     expect(await lines(taskId)).toEqual(before);
@@ -532,7 +677,7 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
     );
     const other = await createTestTenant(basePrisma, 'aut-4749-other');
     const stranger = createTestAuthToken(auth, other);
-    const url = `/api/workshop/orders/${orderId}/tasks/${taskId}/payer-change`;
+    const url = `/api/workshop/orders/${orderId}/tasks/${taskId}/price-change`;
     try {
       for (const path of ['preview', 'undo']) {
         await api()

@@ -21266,7 +21266,7 @@
         ]
       }
     },
-    "/api/workshop/orders/{orderId}/tasks/{taskId}/payer-change/preview": {
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/price-change/preview": {
       "post": {
         "operationId": "WorkshopController_previewPayerChange",
         "parameters": [
@@ -21315,7 +21315,7 @@
         ]
       }
     },
-    "/api/workshop/orders/{orderId}/tasks/{taskId}/payer-change/undo": {
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/price-change/undo": {
       "post": {
         "operationId": "WorkshopController_undoPayerChange",
         "parameters": [
@@ -87747,6 +87747,25 @@
           }
         }
       },
+      "WorkshopUnresolvedPriceLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lineId",
+          "description",
+          "unitPrice"
+        ]
+      },
       "WorkshopPayerPriceLineDto": {
         "type": "object",
         "properties": {
@@ -87792,6 +87811,13 @@
       "WorkshopPayerChangePreviewDto": {
         "type": "object",
         "properties": {
+          "unresolved": {
+            "description": "Labor at a payer rate with no customer price to go back to: it keeps its rate.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopUnresolvedPriceLineDto"
+            }
+          },
           "state": {
             "type": "string"
           },
@@ -87815,6 +87841,7 @@
           }
         },
         "required": [
+          "unresolved",
           "state",
           "lines",
           "oldTotal",

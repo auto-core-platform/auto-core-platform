@@ -71,7 +71,20 @@ export class WorkshopPayerPriceLineDto {
   newDiscountPercent!: string | null;
 }
 
+export class WorkshopUnresolvedPriceLineDto {
+  @ApiProperty() lineId!: string;
+  @ApiProperty() description!: string;
+  @ApiProperty() unitPrice!: string;
+}
+
 export class WorkshopPayerChangePreviewDto {
+  @ApiProperty({
+    type: () => WorkshopUnresolvedPriceLineDto,
+    isArray: true,
+    description:
+      'Labor at a payer rate with no customer price to go back to: it keeps its rate.',
+  })
+  unresolved!: WorkshopUnresolvedPriceLineDto[];
   @ApiProperty() state!: string;
   @ApiProperty({ type: () => WorkshopPayerPriceLineDto, isArray: true })
   lines!: WorkshopPayerPriceLineDto[];

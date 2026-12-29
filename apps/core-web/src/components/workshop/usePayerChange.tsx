@@ -19,11 +19,17 @@ type PayerChangeRequest = {
   target: PayerChangeTarget
   /** Shown when the change fails. */
   failure: string
-  /** Name of the new payer when only the payer changes. */
-  payerName?: string
+  /** Old and new payer when only the payer changes; a cost bearer change names the bearers. */
+  payerNames?: { from: string; to: string }
+  /** A paying manufacturer's or goodwill invoice carries the claim it belongs to. */
+  warrantyClaimId?: string
 }
 
-type Pending = PayerChangeRequest & { preview: PayerChangePreview }
+type Pending = PayerChangeRequest & {
+  preview: PayerChangePreview
+  /** Tells the caller whether the payer was changed. */
+  done: (changed: boolean) => void
+}
 
 /**
  * AUT-4749: changes who pays a task. Asks about the prices when one would change, then offers "Rückgängig".
@@ -57,6 +63,7 @@ export function usePayerChange(workshopOrderId: string) {
         orderId: workshopOrderId,
         taskId,
         ...request.target,
+        ...(request.warrantyClaimId ? { warrantyClaimId: request.warrantyClaimId } : {}),
         priceDecision: { choice, recalculateManual, state: request.preview.state, changeId },
       })
       toast.success(t('workshop:payerPrices.changed'), {
@@ -64,43 +71,52 @@ export function usePayerChange(workshopOrderId: string) {
         actionButtonStyle: { minHeight: 44 },
         duration: 10_000,
       })
+      request.done(true)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, request.failure))
+      request.done(false)
     }
     setAsking(null)
   }
 
-  const change = async (request: PayerChangeRequest) => {
-    try {
-      const shown = await preview.mutateAsync({
-        orderId: workshopOrderId,
-        taskId: request.task.id,
-        ...request.target,
+  /** Resolves once the change is saved (true), or was cancelled or failed (false). */
+  const change = (request: PayerChangeRequest) =>
+    new Promise<boolean>((done) => {
+      const run = async () => {
+        const shown = await preview.mutateAsync({
+          orderId: workshopOrderId,
+          taskId: request.task.id,
+          ...request.target,
+        })
+        const pending = { ...request, preview: shown, done }
+        if (shown.lines.length > 0 || shown.unresolved.length > 0) setAsking(pending)
+        else await apply(pending, 'NEW')
+      }
+      void run().catch((error: unknown) => {
+        toast.error(getErrorMessage(error, request.failure))
+        done(false)
       })
-      const pending = { ...request, preview: shown }
-      if (shown.lines.length > 0) setAsking(pending)
-      else await apply(pending, 'NEW')
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, request.failure))
-    }
-  }
+    })
 
   const bearerName = (bearer: CostBearer) => t(`enums:costBearer.${bearer}`)
-  const from = asking ? bearerName(asking.task.cost_bearer ?? 'CUSTOMER') : ''
+  const namesOf = ({ task, target, payerNames }: Pending) => {
+    if (payerNames) return payerNames
+    const from = bearerName(task.cost_bearer ?? 'CUSTOMER')
+    return { from, to: target.costBearer ? bearerName(target.costBearer) : from }
+  }
+  const cancel = (pending: Pending) => {
+    setAsking(null)
+    pending.done(false)
+  }
 
   const dialog = asking ? (
     <PayerPricesDialog
       preview={asking.preview}
-      from={from}
-      to={
-        asking.target.costBearer
-          ? bearerName(asking.target.costBearer)
-          : (asking.payerName ?? bearerName(asking.task.cost_bearer ?? 'CUSTOMER'))
-      }
+      {...namesOf(asking)}
       pending={updateTask.isPending}
       onTake={(recalculateManual) => void apply(asking, 'NEW', recalculateManual)}
       onKeep={() => void apply(asking, 'KEEP')}
-      onCancel={() => setAsking(null)}
+      onCancel={() => cancel(asking)}
     />
   ) : null
 

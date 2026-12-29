@@ -975,6 +975,8 @@
       "WHOLE_EURO": "Whole euro"
     },
     "moved_to_cost_bearer": {
+      "CUSTOMER": "Customer",
+      "WARRANTY": "Warranty",
       "GOODWILL": "Goodwill",
       "INTERNAL": "Internal"
     },
