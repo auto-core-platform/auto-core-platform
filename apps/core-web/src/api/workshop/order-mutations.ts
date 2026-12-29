@@ -107,6 +107,10 @@ export const useUpdateWorkshopOrder = () => {
       mechanicId?: string | null
       scheduledStartAt?: string
       scheduledEndAt?: string
+      /** AUT-4030: corrects customer or vehicle; refused once signed, sent or invoiced. */
+      customerId?: string
+      vehicleId?: string
+      confirmedOpenOrderIds?: string[]
       /** The payer; null clears it. Refused once the order is invoiced. */
       billToCustomerId?: string | null
       /** AUT-4624: exception for a blocked new payer. */

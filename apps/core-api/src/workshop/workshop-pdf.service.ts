@@ -59,6 +59,12 @@ type OrderRowForPdfGeneration = {
   reported_issue: string | null;
   workshop_note: string | null;
   key_tag: string | null;
+  priority: WorkshopOrderForPdf['priority'];
+  scheduled_start_at: Date | null;
+  scheduled_end_at: Date | null;
+  pickup_promised_at: Date | null;
+  mechanic: WorkshopOrderForPdf['mechanic'];
+  bay: WorkshopOrderForPdf['bay'];
   pdf_render_input: unknown;
   customer: WorkshopOrderForPdf['customer'];
   vehicle: WorkshopOrderForPdf['vehicle'];
@@ -102,6 +108,11 @@ export class WorkshopPdfService {
         pdf_generated_at: true,
         pdf_render_input: true,
         updatedAt: true,
+        tasks: {
+          select: { updatedAt: true },
+          orderBy: { updatedAt: 'desc' },
+          take: 1,
+        },
         check_in: {
           select: {
             status: true,
@@ -116,8 +127,10 @@ export class WorkshopPdfService {
       throw new NotFoundException('Workshop order not found');
     }
 
-    const cacheContext = this.buildPdfCacheContext(order.check_in);
-    const cached = readCachedWorkshopPdfMetadata(order, cacheContext);
+    const cached = readCachedWorkshopPdfMetadata(order, {
+      ...this.buildPdfCacheContext(order.check_in),
+      tasksUpdatedAt: order.tasks[0]?.updatedAt,
+    });
     if (cached) {
       return {
         mode: 'cached',
@@ -126,6 +139,10 @@ export class WorkshopPdfService {
         key: cached.key,
         generatedAt: cached.generatedAt,
       };
+    }
+
+    if (order.pdf_generated_at) {
+      await this.markStoredPdfOutdated(workshopOrderId, tenantId);
     }
 
     const outcome = await enqueueOrGeneratePdf({
@@ -197,6 +214,7 @@ export class WorkshopPdfService {
         order_number: true,
         pdf_storage_bucket: true,
         pdf_storage_key: true,
+        pdf_generated_at: true,
       },
     });
 
@@ -204,7 +222,7 @@ export class WorkshopPdfService {
       throw new NotFoundException('Workshop order not found');
     }
 
-    if (!order.pdf_storage_key) {
+    if (!order.pdf_storage_key || !order.pdf_generated_at) {
       throw new NotFoundException({
         code: 'WORKSHOP_PDF_NOT_GENERATED',
         message: 'Workshop PDF is not generated yet',
@@ -266,12 +284,20 @@ export class WorkshopPdfService {
         reported_issue: true,
         workshop_note: true,
         key_tag: true,
+        priority: true,
+        scheduled_start_at: true,
+        scheduled_end_at: true,
+        pickup_promised_at: true,
+        mechanic: { select: { name: true } },
+        bay: { select: { name: true } },
         pdf_render_input: true,
         site: { select: { legal_entity_id: true, timezone: true } },
         customer: true,
         vehicle: true,
         tasks: {
           include: {
+            mechanic: { select: { name: true } },
+            bay: { select: { name: true } },
             line_items: { orderBy: WORKSHOP_LINE_ITEM_ORDER },
           },
         },
@@ -312,6 +338,13 @@ export class WorkshopPdfService {
       reported_issue: order.reported_issue,
       workshop_note: order.workshop_note,
       key_tag: order.key_tag,
+      priority: order.priority,
+      scheduled_start_at: order.scheduled_start_at,
+      scheduled_end_at: order.scheduled_end_at,
+      pickup_promised_at: order.pickup_promised_at,
+      mechanic: order.mechanic,
+      bay: order.bay,
+      time_zone: order.site?.timezone,
       customer: order.customer,
       vehicle: order.vehicle,
       tasks: order.tasks,
@@ -510,6 +543,17 @@ export class WorkshopPdfService {
       error instanceof Error ? error.stack : undefined,
     );
     await this.safeStoreGenerationError(workshopOrderId, message, tenantId);
+  }
+
+  /** The old file is not served while its replacement is still being rendered. */
+  private async markStoredPdfOutdated(
+    workshopOrderId: string,
+    tenantId: string,
+  ): Promise<void> {
+    await this.prisma.client.workshopOrder.updateMany({
+      where: { id: workshopOrderId, tenant_id: tenantId },
+      data: { pdf_generated_at: null },
+    });
   }
 
   private async clearGenerationError(

@@ -3,7 +3,15 @@
     "authoritativeGermanNotice": "Die deutsche Fassung der Rechtstexte ist maßgeblich. Die englische Übersetzung dient der Information. Ein Fehler in der Übersetzung geht nicht zu Ihren Lasten als Verbraucher. Zwingende gesetzliche Rechte bleiben unberührt."
   },
   "workshop": {
-    "jobCardTitle": "Arbeitskarte",
+    "jobCardTitle": "Werkstattkarte",
+    "pickupLabel": "Fertig bis",
+    "appointmentLabel": "Termin",
+    "priorityLabel": "Priorität",
+    "priorityNormal": "Normal",
+    "priorityHigh": "Hoch",
+    "priorityUrgent": "DRINGEND",
+    "mechanicLabel": "Mechaniker",
+    "bayLabel": "Arbeitsplatz",
     "internalDocumentBadge": "Internes Dokument",
     "orderLabel": "Auftrag",
     "customerSectionTitle": "Kunde",
@@ -28,7 +36,7 @@
     "workshopNoteTitle": "Hinweis an die Werkstatt",
     "keyTagLabel": "Schlüsselanhänger",
     "footerSignatureLine": "Unterschrift Mechaniker: ___________________________ &nbsp;&nbsp;&nbsp;&nbsp; Datum: ________________",
-    "footerDocumentLabel": "Arbeitskarte {{orderNumber}}",
+    "footerDocumentLabel": "Werkstattkarte {{orderNumber}}",
     "checkIn": {
       "sectionTitle": "Fahrzeugannahme",
       "signedAtLabel": "Unterzeichnet am",

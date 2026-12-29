@@ -3329,7 +3329,7 @@ describe("WorkshopOrderDetails Characterization", () => {
             id: "toast-id",
           }),
         );
-        expect(downloads).toEqual(["job_card_wo_001.pdf"]);
+        expect(downloads).toEqual(["werkstattkarte_wo_001.pdf"]);
         clickSpy.mockRestore();
       });
 

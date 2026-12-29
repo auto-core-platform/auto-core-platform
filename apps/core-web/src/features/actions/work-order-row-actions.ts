@@ -128,6 +128,8 @@ export type WorkshopOrderRowActionContext = {
   cancelLoanerBooking?: (bookingId: string) => void | Promise<void>
   /** Marks the order's reserved loaner as no-show (same mutation as the loaner page). */
   markLoanerNoShow?: (bookingId: string) => void | Promise<void>
+  /** AUT-3996: marks loaner damages repaired, from the order page and Cmd+K. */
+  repairLoanerDamages?: (vehicleId: string, damageIds: string[], release: boolean) => void | Promise<void>
 }
 
 function workshopOrderDetailPath(orderId: string) {
@@ -421,7 +423,7 @@ export async function runGenerateWorkshopJobCardPdf(
     const blob = res.enqueued
       ? await downloadWorkshopPdf(row.id, { poll: true })
       : await downloadWorkshopPdf(row.id)
-    const fileName = `job-card-${row.orderNo}`
+    const fileName = translate('orderDetail.toast.jobCardFileName', { orderNo: row.orderNo })
       .replace(/[^a-z0-9]/gi, '_')
       .toLowerCase()
     triggerBlobDownload(blob, `${fileName}.pdf`)

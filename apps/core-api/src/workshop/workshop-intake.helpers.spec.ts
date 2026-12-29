@@ -726,6 +726,7 @@ describe('workshop-intake.helpers', () => {
             .mockResolvedValue({ id: 'wo-1', order_number: 'WO-1' }),
         },
         customer: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: 1000 }) },
       } as any;
 
       const result = await insertWorkshopOrder({

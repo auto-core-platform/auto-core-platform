@@ -3,6 +3,12 @@ import { buildWorkshopPdfCopyFromI18n } from '../common/i18n/workshop-pdf-i18n-c
 
 export type WorkshopPdfCopy = {
   jobCardTitle: string;
+  pickupLabel: string;
+  appointmentLabel: string;
+  priorityLabel: string;
+  priorityLabels: Record<'NORMAL' | 'HIGH' | 'URGENT', string>;
+  mechanicLabel: string;
+  bayLabel: string;
   internalDocumentBadge: string;
   orderLabel: string;
   customerSectionTitle: string;
@@ -31,7 +37,13 @@ export type WorkshopPdfCopy = {
 
 const WORKSHOP_PDF_COPY: Record<DisplayLanguage, WorkshopPdfCopy> = {
   de: {
-    jobCardTitle: 'Arbeitskarte',
+    jobCardTitle: 'Werkstattkarte',
+    pickupLabel: 'Fertig bis',
+    appointmentLabel: 'Termin',
+    priorityLabel: 'Priorität',
+    priorityLabels: { NORMAL: 'Normal', HIGH: 'Hoch', URGENT: 'DRINGEND' },
+    mechanicLabel: 'Mechaniker',
+    bayLabel: 'Arbeitsplatz',
     internalDocumentBadge: 'Internes Dokument',
     orderLabel: 'Auftrag',
     customerSectionTitle: 'Kunde',
@@ -55,10 +67,16 @@ const WORKSHOP_PDF_COPY: Record<DisplayLanguage, WorkshopPdfCopy> = {
     keyTagLabel: 'Schlüsselanhänger',
     footerSignatureLine:
       'Unterschrift Mechaniker: ___________________________ &nbsp;&nbsp;&nbsp;&nbsp; Datum: ________________',
-    footerDocumentLabel: (orderNumber) => `Arbeitskarte ${orderNumber}`,
+    footerDocumentLabel: (orderNumber) => `Werkstattkarte ${orderNumber}`,
   },
   en: {
-    jobCardTitle: 'Job Card',
+    jobCardTitle: 'Job card',
+    pickupLabel: 'Ready by',
+    appointmentLabel: 'Appointment',
+    priorityLabel: 'Priority',
+    priorityLabels: { NORMAL: 'Normal', HIGH: 'High', URGENT: 'URGENT' },
+    mechanicLabel: 'Mechanic',
+    bayLabel: 'Bay',
     internalDocumentBadge: 'Internal Document',
     orderLabel: 'Order',
     customerSectionTitle: 'Customer',
@@ -82,7 +100,7 @@ const WORKSHOP_PDF_COPY: Record<DisplayLanguage, WorkshopPdfCopy> = {
     keyTagLabel: 'Key tag',
     footerSignatureLine:
       "Mechanic's signature: ___________________________ &nbsp;&nbsp;&nbsp;&nbsp; Date: ________________",
-    footerDocumentLabel: (orderNumber) => `Job Card ${orderNumber}`,
+    footerDocumentLabel: (orderNumber) => `Job card ${orderNumber}`,
   },
 };
 

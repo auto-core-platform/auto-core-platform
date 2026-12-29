@@ -832,13 +832,19 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(problems).toEqual([])
   })
 
-  test('AUT-2014: Schadensauftrag anlegen creates an order for the loaner vehicle and opens it (de, 375px)', async ({ page }) => {
+  test('AUT-2014 AUT-3996: WHEN a damage order is opened THEN the cost bearer is chosen first, the car goes to the workshop and the order opens (de, 375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
     await setupReturnRoutes(page, costPreview, () => ({
       status: 201,
-      body: { ...mockBookings.data[0], status: 'RETURNED', newDamageCount: 1 },
+      body: { ...mockBookings.data[0], status: 'RETURNED', customerId: 'cust-pilot', newDamageCount: 1 },
     }))
     let orderBody: Record<string, unknown> | undefined
+    let link: Record<string, unknown> | undefined
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1/damage-order'), async (route) => {
+      link = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ updated: 1 }) })
+    })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
       if (route.request().method() !== 'POST') {
         await route.fallback()
@@ -851,14 +857,22 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByLabel('Beschreibung').fill('Kratzer Stoßstange')
     await page.getByRole('button', { name: 'Schaden hinzufügen' }).click()
     await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
-    await page.getByRole('button', { name: 'Schadensauftrag anlegen' }).click()
+    const followUp = page.getByTestId('loaner-damage-followup')
+    const create = followUp.getByRole('button', { name: 'Schadensauftrag anlegen' })
+    await expect(create).toBeDisabled()
+    await expect(followUp.getByTestId('disabled-reason')).toHaveText('Kostenträger wählen')
+    await testInfo.attach('loaner-damage-order-cost-bearer-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
+    await followUp.getByRole('radio', { name: 'Versicherung' }).click()
+    await create.click()
     await expect.poll(() => orderBody).toEqual({
       vehicleId: 'veh-loaner-1',
       customerId: 'cust-pilot',
       odometer: 15100,
       fuelLevel: 25,
-      reportedIssue: 'Hinten rechts: Kratzer Stoßstange',
+      reportedIssue: 'Kostenträger: Versicherung\nHinten rechts: Kratzer Stoßstange',
     })
+    await expect.poll(() => link).toEqual({ bookingId: 'booking-1', orderId: 'order-77', costBearer: 'INSURANCE' })
     await expect(page).toHaveURL(/\/workshop\/orders\/order-77$/)
   })
 
