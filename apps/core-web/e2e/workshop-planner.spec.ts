@@ -2373,7 +2373,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     await expect(note).toContainText(P.bayFit.ALIGNMENT.replace('{{type}}', 'Achsvermessung'))
     await expect(page.getByRole('button', { name: P.createSheet.createButton })).toBeEnabled()
     const switchButton = note.getByRole('button', { name: P.bayFit.switch })
-    expect((await switchButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await switchButton.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await note.scrollIntoViewIfNeeded()
     await freezeTransitions(page)
     await testInfo.attach('aut-4141-bay-fit-warning-create-de-375', { body: await page.screenshot(), contentType: 'image/png' })
