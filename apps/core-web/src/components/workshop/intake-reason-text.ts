@@ -1,6 +1,5 @@
 import type { TFunction } from 'i18next'
 import { intakeSubmitReason, missingNewCustomerFields, type CanSubmitInput, type IntakeSubmitReason } from '@/features/workshop/intake-form'
-
 import { INTAKE_FIELD_IDS } from './intake-field-ids'
 
 const REASON_FIELD_IDS: Partial<Record<IntakeSubmitReason, string>> = {
@@ -27,28 +26,11 @@ export function intakeReasonJump(input: CanSubmitInput, pending: boolean): (() =
 
 /** The one short line under the disabled "Auftrag anlegen" / quick-register button. */
 export function intakeReasonText(t: TFunction<'workshop'>, reason: IntakeSubmitReason | 'override' | null, customerBlocked?: string): string | null {
-  switch (reason) {
-    case 'incomplete':
-    case 'address':
-      return customerBlocked ?? t('orderIntake.reason.names')
-    case 'registration': return t('orderIntake.reason.registration')
-    case 'vehicle': return t('orderIntake.reason.vehicle')
-    case 'noCustomer': return t('orderIntake.reason.noCustomer')
-    case 'vehicleData': return t('orderIntake.reason.vehicleData')
-    case 'vehicleId': return t('orderIntake.reason.vehicleId')
-    case 'make': return t('orderIntake.reason.make')
-    case 'model': return t('orderIntake.reason.model')
-    case 'year': return t('orderIntake.reason.year')
-    case 'customer': return t('orderIntake.reason.customer')
-    case 'names': return customerBlocked ?? t('orderIntake.reason.names')
-    case 'companyName': return customerBlocked ?? t('orderIntake.reason.companyName')
-    case 'odometer': return t('orderIntake.reason.odometer')
-    case 'odometerInvalid': return t('orderIntake.reason.odometerInvalid')
-    case 'fuelRange': return t('orderIntake.reason.fuelRange')
-    case 'fuel': return t('orderIntake.reason.fuel')
-    case 'override': return t('orderIntake.reason.override')
-    default: return null
-  }
+  if (!reason) return null
+  // The customer's missing fields are named one by one where known.
+  if (reason === 'incomplete' || reason === 'address') return customerBlocked ?? t('orderIntake.reason.names')
+  if (reason === 'names' || reason === 'companyName') return customerBlocked ?? t(`orderIntake.reason.${reason}`)
+  return t(`orderIntake.reason.${reason}`)
 }
 
 /** Reason line for the intake dialog: the first missing field, else the owner's block-override reason. */
