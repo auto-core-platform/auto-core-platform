@@ -13,15 +13,18 @@ type Props = {
   onNameChange: (value: string) => void
   padRef: React.RefObject<CheckInSignaturePadHandle | null>
   onInkChange: (hasInk: boolean) => void
+  /** What the signature covers; ink drawn under other content is dropped. */
+  inkBasis: string
 }
 
 /** The customer's optional signature under an addendum: acknowledgement, name and drawing. */
-export function CheckInAddendumSignature({ name, onNameChange, padRef, onInkChange }: Props) {
+export function CheckInAddendumSignature({ name, onNameChange, padRef, onInkChange, inkBasis }: Props) {
   const { t } = useTranslation('workshop')
   const { canvasRef, clearCanvas, startStroke, continueStroke, endStroke } = useSignatureCanvas({
     readOnly: false,
     padRef,
     onInkChange,
+    inkBasis,
   })
   return (
     <div className="space-y-3">

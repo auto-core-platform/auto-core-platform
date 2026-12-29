@@ -113,6 +113,12 @@
     "public": true,
     "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
   },
+  "CHECK_IN_ADDENDUM_CHANGED": {
+    "en": "An earlier version of this addendum is already saved (see the list). Saving again adds your changes as another addendum.",
+    "de": "Eine frühere Fassung dieses Nachtrags ist bereits gespeichert (siehe Liste). Erneutes Speichern legt die Änderungen als weiteren Nachtrag an.",
+    "public": true,
+    "note": "Addendum to a completed check-in (AUT-3916)."
+  },
   "CHECK_IN_ADDENDUM_INVALID": {
     "en": "The addendum is incomplete. Check the text, damage and signature.",
     "de": "Der Nachtrag ist unvollständig. Bitte prüfen Sie Text, Schaden und Unterschrift.",

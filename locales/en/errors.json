@@ -229,6 +229,7 @@
     "CATALOG_ITEM_SKU_TOO_LONG": "The part number is too long (max. 64 characters).",
     "CATALOG_ITEM_UNIT_LOCKED": "Unit locked: stock or movements exist.",
     "CATALOG_ITEM_VALIDATION_FAILED": "Some fields are invalid.",
+    "CHECK_IN_ADDENDUM_CHANGED": "An earlier version of this addendum is already saved (see the list). Saving again adds your changes as another addendum.",
     "CHECK_IN_ADDENDUM_INVALID": "The addendum is incomplete. Check the text, damage and signature.",
     "CHECK_IN_ADDENDUM_LIMIT": "No more addenda can be added to this check-in.",
     "CHECK_IN_ADDENDUM_NOT_COMPLETED": "An addendum is possible once the check-in is completed.",

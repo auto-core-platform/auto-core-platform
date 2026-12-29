@@ -628,14 +628,31 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
     });
 
     it('answers a repeat with the stored addendum, refuses other content under its id and offers no change', async () => {
-      await add({
+      const same = {
         id: addendumId,
         text: 'Delle am Heck entdeckt',
         zone_id: 'BOOT',
         damage_type: 'DENT',
-      }).expect(200);
-      const reused = await add({ id: addendumId, text: 'Anders' }).expect(409);
-      expect(reused.body.code).toBe('UPLOAD_ID_REUSED');
+      };
+      const png = { filename: 'delle.png', contentType: 'image/png' };
+      await add(same).attach('photos', photoBytes, png).expect(200);
+      const otherPhoto = Buffer.concat([photoBytes, Buffer.from([0])]);
+      for (const changed of [
+        add({ ...same, text: 'Anders' }).attach('photos', photoBytes, png),
+        add({ ...same, damage_type: 'SCRATCH' }).attach(
+          'photos',
+          photoBytes,
+          png,
+        ),
+        add(same),
+        add(same).attach('photos', otherPhoto, png),
+        add(same)
+          .attach('photos', photoBytes, png)
+          .attach('photos', photoBytes, png),
+      ]) {
+        const res = await changed.expect(409);
+        expect(res.body.code).toBe('CHECK_IN_ADDENDUM_CHANGED');
+      }
       for (const method of ['patch', 'delete'] as const) {
         await request(app.getHttpServer())
           [method](`${addendaUrl}/${addendumId}`)
@@ -658,17 +675,37 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
         .expect(201);
 
       const text = (await downloadPdf(orderId)).toLowerCase();
-      const year = String(new Date().getFullYear());
+      const stored = await request(app.getHttpServer())
+        .get(addendaUrl)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const snapshot = (await storedCheckIn()).snapshot_json as unknown as {
+        protocol: { time_zone: string };
+      };
+      const time = new Intl.DateTimeFormat('de-AT', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: snapshot.protocol.time_zone,
+      });
+      const headings = (stored.body.data as Array<{ created_at: string }>).map(
+        (addendum, index) =>
+          `Nachtrag ${index + 1} · ${time.format(new Date(addendum.created_at))} · Advisor`,
+      );
+      expect(headings).toHaveLength(2);
+      // Apart from the signed record: the section follows the customer confirmation.
+      expect(
+        text.indexOf(lettersAndDigits('Nachträge').toLowerCase()),
+      ).toBeGreaterThan(
+        text.indexOf(lettersAndDigits('Kundenbestätigung').toLowerCase()),
+      );
       for (const expected of [
         'Nachträge',
-        'Nachtrag 1',
+        ...headings,
         'Delle am Heck entdeckt',
         'Ohne Unterschrift des Kunden ergänzt',
         'Nachtrag 2',
         'Zweiter Schluessel uebergeben',
         'zur Kenntnis genommen',
-        'Advisor',
-        year,
       ]) {
         expect(text).toContain(lettersAndDigits(expected).toLowerCase());
       }

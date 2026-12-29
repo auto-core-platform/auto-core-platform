@@ -82,9 +82,14 @@ function DamageSelect<T extends string>({
 export function CheckInAddendumDialog({ orderId, onClose }: { orderId: string; onClose: () => void }) {
   const { t, i18n } = useTranslation('workshop')
   const create = useCreateCheckInAddendum()
-  const [id] = useState(generateId)
+  const [id, setId] = useState(generateId)
   const [form, setForm] = useState<Form>({ text: '', zoneId: '', type: '', signs: false, name: '', hasInk: false })
   const [photos, setPhotos] = useState<File[]>([])
+  const [photoRevision, setPhotoRevision] = useState(0)
+  const changePhotos = (update: (current: File[]) => File[]) => {
+    setPhotos(update)
+    setPhotoRevision((revision) => revision + 1)
+  }
   const padRef = useRef<CheckInSignaturePadHandle | null>(null)
   const patch = (change: Partial<Form>) => setForm((current) => ({ ...current, ...change }))
   const blocker = saveBlockerKey(form)
@@ -112,6 +117,8 @@ export function CheckInAddendumDialog({ orderId, onClose }: { orderId: string; o
         },
         onError: (error) => {
           const code = getErrorCode(error)
+          // An earlier attempt was stored after all: keep the input and save it as a further addendum.
+          if (code === 'CHECK_IN_ADDENDUM_CHANGED') setId(generateId())
           toast.error(code ? translateApiError({ response: { data: { code } } }) : t('checkIn.addendum.failed'))
         },
       },
@@ -155,7 +162,7 @@ export function CheckInAddendumDialog({ orderId, onClose }: { orderId: string; o
               optionLabel={(type) => t(`checkIn.damageTypes.${type}`)}
             />
           </div>
-          <CheckInAddendumPhotos photos={photos} onChange={setPhotos} />
+          <CheckInAddendumPhotos photos={photos} onChange={changePhotos} />
           <div className="flex min-h-11 items-center gap-3">
             <Checkbox
               id="check-in-addendum-signs"
@@ -170,6 +177,7 @@ export function CheckInAddendumDialog({ orderId, onClose }: { orderId: string; o
               name={form.name}
               onNameChange={(name) => patch({ name })}
               padRef={padRef}
+              inkBasis={JSON.stringify([form.text.trim(), form.zoneId, form.type, photoRevision])}
               onInkChange={(hasInk) => patch({ hasInk })}
             />
           ) : (

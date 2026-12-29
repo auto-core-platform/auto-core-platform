@@ -122,6 +122,45 @@ describe('CheckInAddendumSection (AUT-3916)', () => {
     expect(save()).toHaveAccessibleDescription('Unterschrift fehlt')
   })
 
+  it.each([
+    ['the text', () => fireEvent.change(screen.getByRole('textbox', { name: 'Nachtrag' }), { target: { value: 'Delle und Kratzer' } })],
+    ['the photos', () => fireEvent.change(screen.getByTestId('check-in-addendum-photo-input'), { target: { files: [new File(['x'], 'neu.jpg', { type: 'image/jpeg' })] } })],
+  ])('drops the signature when %s changes after signing', async (_what, change) => {
+    HTMLCanvasElement.prototype.setPointerCapture = vi.fn()
+    HTMLCanvasElement.prototype.hasPointerCapture = () => false
+    renderSection()
+    await openDialog()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nachtrag' }), { target: { value: 'Delle' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Kunde unterschreibt' }))
+    fireEvent.change(screen.getByRole('textbox', { name: /Name des Kunden/ }), { target: { value: 'Pilot Customer' } })
+    const canvas = screen.getByTestId('check-in-addendum-canvas')
+    fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 2, clientY: 2 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 20, clientY: 20 })
+    fireEvent.pointerUp(canvas, { pointerId: 1 })
+    expect(save()).toBeEnabled()
+
+    change()
+    await waitFor(() => expect(save()).toHaveAccessibleDescription('Unterschrift fehlt'))
+  })
+
+  it('keeps the input after an already stored attempt and saves it under a new id', async () => {
+    mocks.fetch.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST' ? json({ code: 'CHECK_IN_ADDENDUM_CHANGED' }, 409) : json({ data: [unsigned] }),
+    )
+    renderSection()
+    await openDialog()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nachtrag' }), { target: { value: 'Delle und Kratzer' } })
+    fireEvent.click(save())
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(expect.stringContaining('bereits gespeichert')))
+    await waitFor(() => expect(save()).toBeEnabled())
+    fireEvent.click(save())
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(2))
+
+    const ids = mocks.fetch.mock.calls.filter(([, init]) => init?.method === 'POST').map(([, init]) => (init.body as FormData).get('id'))
+    expect(new Set(ids).size).toBe(2)
+    expect(screen.getByRole('textbox', { name: 'Nachtrag' })).toHaveValue('Delle und Kratzer')
+  })
+
   it('keeps the dialog open and shows the reason when saving is refused', async () => {
     mocks.fetch.mockImplementation(async (_url: string, init?: RequestInit) =>
       init?.method === 'POST' ? json({ code: 'CHECK_IN_ADDENDUM_LIMIT' }, 409) : json({ data: [] }),

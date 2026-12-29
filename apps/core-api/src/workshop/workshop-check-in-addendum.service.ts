@@ -21,6 +21,7 @@ import {
   resolveCheckInAddendumAcknowledgementText,
 } from './workshop-check-in-acknowledgement.js';
 import {
+  addendumContentSha256,
   assertAddendumAllowed,
   assertSameAddendum,
   parseAddendumRequest,
@@ -90,9 +91,15 @@ export class WorkshopCheckInAddendumService {
       await this.findTarget(orderId);
     assertAddendumAllowed(orderStatus, checkInStatus);
 
+    const contentSha256 = addendumContentSha256(
+      dto,
+      request,
+      files.photos ?? [],
+      signatureFile,
+    );
     const existing = await this.findById(target.tenantId, dto.id);
     if (existing) {
-      assertSameAddendum(existing, target.checkInId, request);
+      assertSameAddendum(existing, target.checkInId, contentSha256);
       return { created: false, body: await this.toDto(existing) };
     }
 
@@ -104,6 +111,7 @@ export class WorkshopCheckInAddendumService {
     );
 
     const stored: StoredObject[] = [];
+    let row: WorkshopCheckInAddendum;
     try {
       const photos = await this.storePhotos(
         target,
@@ -114,11 +122,12 @@ export class WorkshopCheckInAddendumService {
       const signature = signatureFile
         ? await this.storeSignature(target, dto.id, signatureFile, stored)
         : null;
-      const row = await this.insert(target, {
+      row = await this.insert(target, {
         id: dto.id,
         tenant_id: target.tenantId,
         check_in_id: target.checkInId,
         text: request.text,
+        content_sha256: contentSha256,
         zone_id: dto.zone_id ?? null,
         damage_type: dto.damage_type ?? null,
         photos_json: photos,
@@ -138,13 +147,6 @@ export class WorkshopCheckInAddendumService {
             }
           : {}),
       });
-      this.realtime.emitEntityUpdated(target.tenantId, {
-        type: 'WORKSHOP_ORDER',
-        action: 'UPDATED',
-        entityId: orderId,
-        siteId: target.siteId,
-      });
-      return { created: true, body: await this.toDto(row) };
     } catch (error) {
       await Promise.all(
         stored.map((object) =>
@@ -155,6 +157,13 @@ export class WorkshopCheckInAddendumService {
       );
       throw error;
     }
+    this.realtime.emitEntityUpdated(target.tenantId, {
+      type: 'WORKSHOP_ORDER',
+      action: 'UPDATED',
+      entityId: orderId,
+      siteId: target.siteId,
+    });
+    return { created: true, body: await this.toDto(row) };
   }
 
   /** Locks the check-in (no write to it) so the limit holds for parallel requests. */

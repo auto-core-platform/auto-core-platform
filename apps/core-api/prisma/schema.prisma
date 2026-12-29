@@ -9728,6 +9728,8 @@ model WorkshopCheckInAddendum {
   text                    String          @db.Text
   zone_id                 String?         @db.VarChar(32)
   damage_type             String?         @db.VarChar(16)
+  /// Digest of the request, so a repeat with changed content is refused.
+  content_sha256          String          @db.Char(64)
   /// Array of {storage_bucket, storage_key, mime_type, size_bytes}.
   photos_json             Json            @default("[]")
   created_by_user_id      String?

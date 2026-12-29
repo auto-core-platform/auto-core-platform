@@ -460,7 +460,8 @@ export function useCreateCheckInAddendum() {
       }
       return response.json() as Promise<WorkshopCheckInAddendum>
     },
-    onSuccess: (_data, payload) =>
+    // Also after an error: a request whose response was lost may have been stored.
+    onSettled: (_data, _error, payload) =>
       queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.addenda(payload.orderId) }),
   })
 }
