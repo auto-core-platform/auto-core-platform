@@ -59,6 +59,9 @@ A step that both the page and the record search offer appears once in Ctrl+K: th
 | `PageCard` `flush` | Content that brings its own padding, e.g. a line editor |
 | `PageCard` `empty` | Nothing to show: the title line with its action stays; in the side panel a card without an action disappears |
 | `RecordState` `failed` | Text for a failure without a reason from the API |
+| `RecordState` `failedTitle` | What could not be loaded: stands above the reason of the API (403, 500), and alone when there is no answer |
+| `RecordTable` column `kind: 'action'` | The button of a row, e.g. remove. Its header is only read out |
+| `RecordTable` column `phone: 'input'` | An input of the row: on a phone it shares the second line with the button of the row |
 
 ## Example
 
@@ -84,6 +87,8 @@ const actions = useRecordActions('invoice', { record, context, name: invoice.inv
 2. Put the steps into `useRecordActions` and the rest into the slots of `RecordPage`. Cards keep their component. Keep `record`, `context` and `steps` in a `useMemo` and handlers in `useStableRun` (`features/actions/use-stable-run.ts`): a new list is published to Ctrl+K again.
 3. Delete own phone lists, own gaps, own card frames and, in both languages, every text that lost its last use (CI does not report them).
    In the pull request name only the pictures that prove the change, 1440 px, 390 px and dark mode among them: the reviewer gets the first 40.
+   The request behind `RecordState` must throw with the HTTP status (`throwHttpError`), or every failure reads "not found".
+   Without a network the same failure shows, and the page loads by itself once the network is back. Test it with the real request and a replaced `fetch` (`CreditNoteDetailPage.loading.test.tsx`).
 4. Call `usePageBreadcrumbs` next to the query of the page, so that the path also stands while the record loads.
 5. Delete the line of the page in `record-page.guard.test.ts`.
 6. Search `apps/core-web/e2e` for the old test ids, button names and reason texts. A step that moved into a menu needs its menu opened first; a check that something is absent must name the new place, or it passes without checking.

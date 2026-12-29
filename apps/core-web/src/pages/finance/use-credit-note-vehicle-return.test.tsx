@@ -2,13 +2,19 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
+import { RecordPage } from '@/components/page/RecordPage'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import * as vehicleStockApi from '@/api/vehicle-stock'
-import { CreditNoteVehicleReturnHint } from './CreditNoteVehicleReturnHint'
+import { toast } from 'sonner'
+import { useCreditNoteVehicleReturn } from './use-credit-note-vehicle-return'
 import deFinance from '../../../../../locales/de/finance.json'
 
+type Role = 'OWNER' | 'SALES' | 'ACCOUNTING'
+const member = vi.hoisted(() => ({ role: 'OWNER' as Role }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(member.role) }))
 vi.mock('@/api/vehicle-stock')
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) => fn as unknown as ReturnType<typeof vi.fn>
 const hint = deFinance.creditNotes.detail.vehicleReturn
@@ -28,18 +34,28 @@ const reversal = (over: Record<string, unknown> = {}) => ({
 
 const mutateAsync = vi.fn()
 
-function renderHint(role: 'OWNER' | 'SALES' | 'ACCOUNTING', data: unknown, note = creditNote) {
+function Page({ note }: { note: CreditNoteResponseDto }) {
+  const { actions, card, notice, dialog } = useCreditNoteVehicleReturn(note, 'sale-1', accessForRole(member.role), 'CN-2026-0025')
+  return (
+    <RecordPage back={{ to: '/finance/credit-notes', label: 'back' }} title="CN-2026-0025" actions={actions} notices={notice ? [notice] : []} side={card}>
+      {dialog}
+    </RecordPage>
+  )
+}
+
+function renderPage(role: Role, data: unknown, note = creditNote) {
+  member.role = role
   asMock(vehicleStockApi.useVehicleSaleReversal).mockReturnValue({ data })
   asMock(vehicleStockApi.useReverseVehicleSale).mockReturnValue({ mutateAsync, isPending: false })
   return render(
     <MemoryRouter>
-      <CreditNoteVehicleReturnHint creditNote={note} vehicleSaleId="sale-1" access={accessForRole(role)} />
+      <Page note={note} />
       <EntityActionConfirmHost />
     </MemoryRouter>,
   )
 }
 
-describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
+describe('useCreditNoteVehicleReturn (AUT-2946)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mutateAsync.mockResolvedValue(reversal({ status: 'REVERSED', eligible: false }))
@@ -47,7 +63,7 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
   afterEach(() => cleanup())
 
   it('WHEN the sale is fully credited THEN the action asks once and takes the vehicle back after confirming', async () => {
-    renderHint('OWNER', reversal())
+    renderPage('OWNER', reversal())
     expect(screen.getByTestId('credit-note-vehicle-return-hint')).toHaveTextContent('VS-2026-0001')
 
     fireEvent.click(screen.getByRole('button', { name: hint.action }))
@@ -58,9 +74,18 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
   })
 
   it('WHEN the role may not reverse sales THEN a hint names who does it and no button shows', () => {
-    renderHint('ACCOUNTING', reversal())
+    renderPage('ACCOUNTING', reversal())
     expect(screen.getByTestId('credit-note-vehicle-return-readonly')).toHaveTextContent(hint.readOnly)
     expect(screen.queryByRole('button', { name: hint.action })).not.toBeInTheDocument()
+  })
+
+  it('WHEN the take-back fails THEN the reason shows and the button stays', async () => {
+    mutateAsync.mockRejectedValue(new Error())
+    renderPage('OWNER', reversal())
+    fireEvent.click(screen.getByRole('button', { name: hint.action }))
+    fireEvent.click(await screen.findByRole('button', { name: hint.confirm }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(hint.toast.failed))
+    await waitFor(() => expect(screen.getByRole('button', { name: hint.action })).toBeEnabled())
   })
 
   const withTradeIn = (returnBlockedCode: string | null = null) =>
@@ -71,7 +96,7 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
   }
 
   it('WHEN the sale had a trade-in THEN the dialog asks about that car with "keep" preselected', async () => {
-    renderHint('OWNER', withTradeIn())
+    renderPage('OWNER', withTradeIn())
     const dialog = await openDialog()
     expect(dialog).toHaveTextContent('2016 Skoda Octavia')
     expect(screen.getByRole('radio', { name: hint.tradeIn.keep })).toBeChecked()
@@ -83,7 +108,7 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
   })
 
   it('WHEN the kept car is already sold THEN the dialog says to correct it by hand (AUT-4240)', async () => {
-    renderHint('OWNER', reversal({ tradeIn: { vehicleLabel: '2016 Skoda Octavia', returnBlockedCode: null, correctByHand: true } }))
+    renderPage('OWNER', reversal({ tradeIn: { vehicleLabel: '2016 Skoda Octavia', returnBlockedCode: null, correctByHand: true } }))
     const dialog = await openDialog()
     expect(dialog).toHaveTextContent('von Hand korrigieren')
     fireEvent.click(screen.getByRole('radio', { name: hint.tradeIn.return }))
@@ -91,7 +116,7 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
   })
 
   it('WHEN "return" is picked THEN the car goes back with the take-back', async () => {
-    renderHint('OWNER', withTradeIn())
+    renderPage('OWNER', withTradeIn())
     await openDialog()
     fireEvent.click(screen.getByRole('radio', { name: hint.tradeIn.return }))
     fireEvent.click(screen.getByRole('button', { name: hint.confirm }))
@@ -105,7 +130,7 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
     ['FISCAL_PERIOD_LOCKED', hint.tradeIn.blocked.periodLocked],
     ['VEHICLE_SALE_TRADE_IN_CREDIT_USED', hint.tradeIn.blocked.creditUsed],
   ])('WHEN %s blocks the return THEN only keeping is offered, with the reason', async (code, reason) => {
-    renderHint('OWNER', withTradeIn(code))
+    renderPage('OWNER', withTradeIn(code))
     await openDialog()
     const back = screen.getByRole('radio', { name: hint.tradeIn.return })
     expect(back).toBeDisabled()
@@ -114,7 +139,7 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
   })
 
   it('WHEN the bank of the trade-in car was paid THEN the reason names the payment (AUT-4601)', async () => {
-    renderHint(
+    renderPage(
       'OWNER',
       reversal({
         tradeIn: {
@@ -130,7 +155,7 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
 
   it('WHEN the take-back with a trade-in fails THEN the dialog stays open', async () => {
     mutateAsync.mockRejectedValue(new Error('nope'))
-    renderHint('OWNER', withTradeIn())
+    renderPage('OWNER', withTradeIn())
     await openDialog()
     fireEvent.click(screen.getByRole('button', { name: hint.confirm }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalled())
@@ -138,17 +163,18 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
   })
 
   it('WHEN the vehicle was sold again THEN the action is blocked with the resold reason', () => {
-    renderHint(
+    renderPage(
       'OWNER',
       reversal({ eligible: false, blockedCode: 'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD' }),
     )
     expect(screen.getByTestId('credit-note-vehicle-return-blocked')).toHaveTextContent(
       hint.blocked.VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD,
     )
+    expect(screen.queryByRole('button', { name: hint.action })).not.toBeInTheDocument()
   })
 
   it('WHEN the credit is only partial THEN nothing shows', () => {
-    renderHint(
+    renderPage(
       'OWNER',
       reversal({ eligible: false, blockedCode: 'VEHICLE_SALE_REVERSAL_NOT_FULLY_CREDITED' }),
     )
@@ -156,13 +182,13 @@ describe('CreditNoteVehicleReturnHint (AUT-2946)', () => {
   })
 
   it('WHEN the sale is already reversed THEN a done notice links to the vehicle', () => {
-    renderHint('OWNER', reversal({ status: 'REVERSED', eligible: false, blockedCode: 'VEHICLE_SALE_REVERSAL_NOT_INVOICED' }))
+    renderPage('OWNER', reversal({ status: 'REVERSED', eligible: false, blockedCode: 'VEHICLE_SALE_REVERSAL_NOT_INVOICED' }))
     expect(screen.getByTestId('credit-note-vehicle-return-done')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: hint.openVehicle })).toHaveAttribute('href', '/vehicles/veh-1')
   })
 
   it('WHEN the credit note is still a draft THEN nothing shows', () => {
-    renderHint('OWNER', reversal(), { ...creditNote, status: 'DRAFT' })
+    renderPage('OWNER', reversal(), { ...creditNote, status: 'DRAFT' })
     expect(screen.queryByTestId('credit-note-vehicle-return-hint')).not.toBeInTheDocument()
   })
 })

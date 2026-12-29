@@ -7,10 +7,10 @@ export interface RecordColumn<Row> {
   id: string
   header: ReactNode
   cell: (row: Row) => ReactNode
-  /** `number`: right-aligned, digits of equal width. */
-  kind?: 'text' | 'number'
-  /** On a phone card: `title` and `amount` share the first line, `hidden` is left out, the rest follows with its label. */
-  phone?: 'title' | 'amount' | 'hidden'
+  /** `number`: right-aligned, digits of equal width. `action`: a button of the row at its end; the header is only read out. */
+  kind?: 'text' | 'number' | 'action'
+  /** On a phone card: `title` and `amount` share the first line, `hidden` is left out, `input` opens the second line together with the button of the row, the rest follows with its label. */
+  phone?: 'title' | 'amount' | 'input' | 'hidden'
 }
 
 export interface RecordGroup<Row> {
@@ -41,20 +41,24 @@ function isPlainRowClick(event: MouseEvent<HTMLTableRowElement>) {
 
 const CELL = 'min-w-0 @min-[40rem]/table:px-2 @min-[40rem]/table:py-2 @min-[40rem]/table:first:pl-4 @min-[40rem]/table:last:pr-4 @min-[40rem]/table:table-cell'
 
+const LABELLED = 'has-[[data-nothing]]:hidden @min-[40rem]/table:has-[[data-nothing]]:table-cell text-muted-foreground before:mr-1 before:content-[attr(data-label)] @min-[40rem]/table:text-foreground @min-[40rem]/table:before:content-none'
+
 const PHONE = {
   title: 'order-1 flex-1 basis-1/2 font-medium',
   amount: 'order-2 shrink-0 text-right font-medium',
   hidden: 'hidden',
-  rest: 'order-4 has-[[data-nothing]]:hidden @min-[40rem]/table:has-[[data-nothing]]:table-cell text-muted-foreground before:mr-1 before:content-[attr(data-label)] @min-[40rem]/table:text-foreground @min-[40rem]/table:before:content-none',
+  input: cn('order-4', LABELLED),
+  rest: cn('order-7', LABELLED),
 }
 
 function Cell<Row>({ column, row, href }: { column: RecordColumn<Row>; row: Row; href: string | null }) {
   const isNumber = column.kind === 'number'
+  const isAction = column.kind === 'action'
   const content = column.cell(row)
   return (
     <td
-      data-label={typeof column.header === 'string' ? `${column.header}:` : undefined}
-      className={cn(CELL, PHONE[column.phone ?? 'rest'], '@min-[40rem]/table:font-normal', isNumber && 'tabular-nums @min-[40rem]/table:text-right', column.phone === 'amount' && '@min-[40rem]/table:font-medium')}
+      data-label={typeof column.header === 'string' && !isAction ? `${column.header}:` : undefined}
+      className={cn(CELL, PHONE[column.phone ?? 'rest'], '@min-[40rem]/table:font-normal', isNumber && 'tabular-nums @min-[40rem]/table:text-right', column.phone === 'amount' && '@min-[40rem]/table:font-medium', isAction && 'order-5 -mr-3 ml-auto self-start @min-[40rem]/table:mr-0 @min-[40rem]/table:w-px @min-[40rem]/table:py-0')}
     >
       {href ? <Link to={href} className={ROW_LINK}>{content}</Link> : content}
     </td>
@@ -66,11 +70,12 @@ function BodyRow<Row>({ columns, row, href, linkColumn }: { columns: readonly Re
   const open = (event: MouseEvent<HTMLTableRowElement>) => {
     if (href && isPlainRowClick(event)) navigate(href)
   }
+  const hasInputLine = columns.some((column) => column.phone === 'input' || column.kind === 'action')
   return (
     <tr
       onClick={href ? open : undefined}
-      // The empty box breaks the line of the card after title and amount.
-      className={cn('flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 after:order-3 after:basis-full after:content-[""] @min-[40rem]/table:table-row @min-[40rem]/table:after:content-none', href && 'cursor-pointer hover:bg-accent')}
+      // The empty boxes break the line of the card after title and amount, and after an input with its button.
+      className={cn('flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 after:order-3 after:basis-full after:content-[""] @min-[40rem]/table:table-row @min-[40rem]/table:after:content-none', hasInputLine && 'before:order-6 before:basis-full before:content-[""] @min-[40rem]/table:before:content-none', href && 'cursor-pointer hover:bg-accent')}
     >
       {columns.map((column) => <Cell key={column.id} column={column} row={row} href={column.id === linkColumn ? href : null} />)}
     </tr>
@@ -88,13 +93,14 @@ function GroupRow({ title, total, columns }: { title?: ReactNode; total?: { labe
   )
 }
 
+/** Read out only on a phone; its cells stand below each other there, so none lies past the edge of the screen. */
 function HeadRow<Row>({ columns }: { columns: readonly RecordColumn<Row>[] }) {
   return (
     <thead className="sr-only @min-[40rem]/table:not-sr-only @min-[40rem]/table:table-header-group">
-      <tr className="border-b bg-muted/60">
+      <tr className="block border-b bg-muted/60 @min-[40rem]/table:table-row">
         {columns.map((column) => (
-          <th key={column.id} scope="col" className={cn('h-9 px-2 text-left text-xs font-medium text-muted-foreground first:pl-4 last:pr-4', column.kind === 'number' && 'text-right')}>
-            {column.header}
+          <th key={column.id} scope="col" className={cn('block h-9 px-2 text-left text-xs font-medium text-muted-foreground first:pl-4 last:pr-4 @min-[40rem]/table:table-cell', column.kind === 'number' && 'text-right')}>
+            {column.kind === 'action' ? <span className="sr-only">{column.header}</span> : column.header}
           </th>
         ))}
       </tr>
