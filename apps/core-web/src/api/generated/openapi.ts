@@ -28686,6 +28686,26 @@ export interface components {
             /** @description Name of the parent location (warehouse or shelf). */
             parentName: string | null;
         };
+        WorkshopPickAvailabilityBinDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example A-01 */
+            code: string;
+            /** @example Regal A, Fach 01 */
+            name: string;
+            /** @description Name of the parent location (warehouse or shelf). */
+            parentName: string | null;
+            /**
+             * @description Taken from this bin when the pick names none.
+             * @example 1
+             */
+            planned: string;
+            /**
+             * @description The most the line can take from this bin.
+             * @example 3
+             */
+            available: string;
+        };
         WorkshopPickAvailabilityLineDto: {
             /** Format: uuid */
             workshopTaskLineItemId: string;
@@ -28723,6 +28743,8 @@ export interface components {
             purchaseOrder: components["schemas"]["WorkshopPickAvailabilityPurchaseOrderDto"] | null;
             /** @description Source bin: the reservation bin, else the bin with the most free stock. Null without stock. */
             location: components["schemas"]["WorkshopPickAvailabilityLocationDto"] | null;
+            /** @description Bins the line can be picked from; those with a planned quantity first. */
+            bins: components["schemas"]["WorkshopPickAvailabilityBinDto"][];
         };
         WorkshopPickAvailabilityResponseDto: {
             lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
@@ -28794,7 +28816,10 @@ export interface components {
             workshopTaskLineItemId: string;
             /** @example 4 */
             quantity: number;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Storage bin to take this quantity from; one line may be listed once per bin. Without it the bin is chosen by the server.
+             */
             sourceLocationId?: string;
         };
         PickWorkshopPartsDto: {
@@ -54038,6 +54063,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged) */
                 pickState?: string;
+                /** @description Priority facet, comma-separated: URGENT, HIGH, NORMAL (includes orders without a priority) */
+                priority?: string;
                 /** @description Free-text search: order number, customer, plate or vehicle */
                 search?: string;
                 sortDirection?: "asc" | "desc";
@@ -54919,7 +54946,10 @@ export interface operations {
     WorkshopController_pickParts: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Key of one booking, chosen by the device. A repeat with the same key and body books nothing and returns the first answer. */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: string;
             };

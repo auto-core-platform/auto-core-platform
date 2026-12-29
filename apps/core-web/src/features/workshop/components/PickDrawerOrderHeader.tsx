@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router-dom'
 import type { WorkshopOrder } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
+import { OrderPriorityBadge } from '@/components/workshop/OrderPriorityBadge'
 import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { getPickNeededFrom } from '@/features/workshop/pick-utils'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -27,6 +28,7 @@ export function PickDrawerOrderBadges({ order, statusLabel, onClose }: {
       >
         <Badge variant='outline' className='underline underline-offset-4'>{order.order_number}</Badge>
       </Link>
+      <OrderPriorityBadge priority={order.priority} />
       <Badge variant='outline' className='max-w-full whitespace-normal text-left break-words'>
         {statusLabel}
       </Badge>

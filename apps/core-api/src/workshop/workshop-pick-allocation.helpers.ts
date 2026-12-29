@@ -38,6 +38,8 @@ export const PICK_ELIGIBLE_ORDER_STATUSES: WorkshopOrderStatus[] = [
 export type RequestedPick = {
   workshopTaskLineItemId: string;
   quantity: Decimal;
+  /** AUT-4086: the part of `quantity` to take from named source bins (bin id → quantity). */
+  bins?: Map<string, Decimal>;
 };
 
 export type PickLine = {
@@ -189,6 +191,61 @@ export function getUnstagedQuantity(
   return unstagedQuantity;
 }
 
+function addBinQuantity(
+  pick: RequestedPick,
+  binId: string | undefined,
+  quantity: Decimal,
+): void {
+  if (!binId) return;
+  pick.bins ??= new Map();
+  pick.bins.set(binId, quantity.add(pick.bins.get(binId) ?? 0));
+}
+
+/**
+ * Pure function. Takes `quantity` from the reservations in order (only those at `binId` when given), on top of what
+ * `taken` already holds; returns what could not be taken.
+ */
+function takeFromReservations(
+  reservations: readonly ReservationSlice[],
+  taken: Map<ReservationSlice, Decimal>,
+  quantity: Decimal,
+  binId?: string,
+): Decimal {
+  let remaining = quantity;
+  for (const reservation of reservations) {
+    if (remaining.lte(0)) break;
+    if (binId && reservation.location_id !== binId) continue;
+    const already = taken.get(reservation) ?? new Decimal(0);
+    const available = getUnstagedQuantity(
+      reservation.quantity,
+      reservation.quantity_received,
+    ).sub(already);
+    if (available.lte(0)) continue;
+    const slice = Decimal.min(remaining, available);
+    taken.set(reservation, already.add(slice));
+    remaining = remaining.sub(slice);
+  }
+  return remaining;
+}
+
+/** Pure function. What the pick takes from each reservation: named bins first, so the rest cannot use them up. */
+function takeForPick(
+  reservations: readonly ReservationSlice[],
+  pick: RequestedPick,
+): { taken: Map<ReservationSlice, Decimal>; missing: Decimal } {
+  const taken = new Map<ReservationSlice, Decimal>();
+  let unnamed = pick.quantity;
+  let missing = new Decimal(0);
+  for (const [binId, quantity] of pick.bins ?? []) {
+    missing = missing.add(
+      takeFromReservations(reservations, taken, quantity, binId),
+    );
+    unnamed = unnamed.sub(quantity);
+  }
+  missing = missing.add(takeFromReservations(reservations, taken, unnamed));
+  return { taken, missing };
+}
+
 /**
  * Pure function. Aggregates pick quantities by line item id.
  * Throws `BadRequestException` if any quantity is <= 0.
@@ -204,15 +261,13 @@ export function aggregateRequestedPicks(
       throw new BadRequestException('Pick quantity must be greater than zero');
     }
 
-    const existing = requestedPicks.get(item.workshopTaskLineItemId);
-    if (existing) {
-      existing.quantity = existing.quantity.add(quantity);
-    } else {
-      requestedPicks.set(item.workshopTaskLineItemId, {
-        workshopTaskLineItemId: item.workshopTaskLineItemId,
-        quantity,
-      });
-    }
+    const pick = requestedPicks.get(item.workshopTaskLineItemId) ?? {
+      workshopTaskLineItemId: item.workshopTaskLineItemId,
+      quantity: new Decimal(0),
+    };
+    pick.quantity = pick.quantity.add(quantity);
+    addBinQuantity(pick, item.sourceLocationId, quantity);
+    requestedPicks.set(item.workshopTaskLineItemId, pick);
   }
 
   return requestedPicks;
@@ -241,12 +296,16 @@ export function calculatePickAllocations(
       );
     }
     assertCatalogBackedPickLines([line]);
-    assertQuantityAllowedForUnit(line, requestedPick.quantity);
+    for (const quantity of [
+      requestedPick.quantity,
+      ...(requestedPick.bins?.values() ?? []),
+    ]) {
+      assertQuantityAllowedForUnit(line, quantity);
+    }
 
     const reservations = (reservationsByLine.get(line.id) ?? []).filter(
       (reservation) => reservation.status === PartsReservationStatus.OPEN,
     );
-    let remaining = requestedPick.quantity;
     const availableQuantity = reservations.reduce(
       (sum, reservation) =>
         sum.add(
@@ -267,32 +326,19 @@ export function calculatePickAllocations(
       });
     }
 
-    for (const reservation of reservations) {
-      if (remaining.lte(0)) {
-        break;
-      }
-      const available = getUnstagedQuantity(
-        reservation.quantity,
-        reservation.quantity_received,
-      );
-      if (available.lte(0)) {
-        continue;
-      }
+    const { taken, missing } = takeForPick(reservations, requestedPick);
 
-      const stagedQuantity = Decimal.min(remaining, available);
-      preliminaryPlans.push({
-        line,
-        reservation,
-        quantity: stagedQuantity,
-      });
-      remaining = remaining.sub(stagedQuantity);
-    }
-
-    if (remaining.gt(0)) {
+    if (missing.gt(0)) {
       throw pickStagingIncompleteError({
         lineId: line.id,
         itemNo: line.item_no,
       });
+    }
+    for (const reservation of reservations) {
+      const quantity = taken.get(reservation);
+      if (quantity) {
+        preliminaryPlans.push({ line, reservation, quantity });
+      }
     }
   }
 

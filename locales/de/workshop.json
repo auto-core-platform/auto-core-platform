@@ -1205,7 +1205,8 @@
         "mechanic": "Mechaniker",
         "progress": "Offen / Positionen",
         "staging": "Kommissionierung",
-        "approval": "Freigabe"
+        "approval": "Freigabe",
+        "priority": "Priorität"
       },
       "progress": {
         "quantity": "{{picked}} von {{required}} bereitgelegt",
@@ -1286,6 +1287,9 @@
       "conflict": "Auftrag wurde von einem anderen Benutzer aktualisiert. Daten wurden aktualisiert.",
       "notFound": "Auftragsdaten nicht gefunden. Schublade wurde geschlossen.",
       "failed": "Kommissionierung fehlgeschlagen",
+      "chooseBin": "Fach wählen",
+      "binSuggested": "Vorschlag",
+      "binOption": "{{bin}} · {{qty}} verfügbar",
       "locationNone": "Kein Lagerplatz",
       "reserved": "Reserviert",
       "available": "Verfügbar",

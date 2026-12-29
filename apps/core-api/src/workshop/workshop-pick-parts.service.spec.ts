@@ -949,9 +949,9 @@ describe('WorkshopPickPartsService', () => {
   });
 
   it.each([
-    ['no stock', 2, [], 0, '2', '2', '0', '0', false],
-    ['partial stock', 5, [], 2, '5', '3', '0', '2', true],
-    ['enough free stock', 2, [], 9, '2', '0', '0', '9', true],
+    ['no stock', 2, [], 0, '2', '2', '0', '0', false, null],
+    ['partial stock', 5, [], 2, '5', '3', '0', '2', true, ['2', '2']],
+    ['enough free stock', 2, [], 9, '2', '0', '0', '9', true, ['2', '9']],
     [
       'an open reservation covers the rest',
       3,
@@ -962,6 +962,7 @@ describe('WorkshopPickPartsService', () => {
       '2',
       '1',
       true,
+      ['3', '3'],
     ],
   ])(
     'reports the Fehlmenge of a pending line without reserving: %s',
@@ -975,6 +976,7 @@ describe('WorkshopPickPartsService', () => {
       reserved,
       available,
       hasLocation,
+      bin,
     ) => {
       arrangeShortagePick({ lineQuantity, reservations, freeStock });
       mockPrisma.storageLocation.findMany.mockResolvedValue([
@@ -1014,6 +1016,18 @@ describe('WorkshopPickPartsService', () => {
                 parentName: 'Regal A',
               }
             : null,
+          bins: bin
+            ? [
+                {
+                  id: 'bin-a',
+                  code: 'A-01',
+                  name: 'Fach 01',
+                  parentName: 'Regal A',
+                  planned: bin[0],
+                  available: bin[1],
+                },
+              ]
+            : [],
         },
       ]);
       if (hasLocation) {
