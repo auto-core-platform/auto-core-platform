@@ -1,4 +1,5 @@
 import {
+  Headers,
   UseGuards,
   Body,
   Controller,
@@ -12,6 +13,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiHeader,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiOkResponse,
@@ -366,9 +368,19 @@ export class WorkshopOrderTasksController {
     description: 'Workshop parts pick transfer summary.',
     type: PickWorkshopPartsResponseDto,
   })
-  pickParts(@Param('id') orderId: string, @Body() dto: PickWorkshopPartsDto) {
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description:
+      'Key of one booking, chosen by the device. A repeat with the same key and body books nothing and returns the first answer.',
+  })
+  pickParts(
+    @Param('id') orderId: string,
+    @Body() dto: PickWorkshopPartsDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
     this.logAction('pickParts');
-    return this.pickPartsService.pickParts(orderId, dto);
+    return this.pickPartsService.pickParts(orderId, dto, idempotencyKey);
   }
 
   @Patch('orders/:orderId/task-order')
