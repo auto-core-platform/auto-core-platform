@@ -2265,6 +2265,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     const slip = page.getByTestId('tote-slip');
     await expect(slip).toContainText('TOTE-001 - Staging Tote 001');
     await expect(slip).toContainText('Max Mechaniker');
+    await expect(slip).toContainText('Tina Teile');
     expect(flowErrors.consoleErrors).toEqual([]);
   });
 

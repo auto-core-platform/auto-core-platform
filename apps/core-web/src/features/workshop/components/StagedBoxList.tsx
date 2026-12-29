@@ -46,7 +46,7 @@ function StagedBoxCard({ box }: { box: WorkshopStagedBox }) {
         <BoxFact label={t('pick.staged.stagedBy')} value={box.stagedByName || dash} />
       </dl>
       <Button asChild variant='outline' className='min-h-11 w-full'>
-        <Link to={toteSlipHref(box.orderId, box.mechanicName, toteLabel)}>
+        <Link to={toteSlipHref(box.orderId, box.mechanicName, toteLabel, box.stagedByName)}>
           <Printer className='mr-2 h-4 w-4' />
           {t('pick.drawer.printSlip')}
         </Link>

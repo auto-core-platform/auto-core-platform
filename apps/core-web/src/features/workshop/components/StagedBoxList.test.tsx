@@ -53,7 +53,7 @@ describe('StagedBoxList (AUT-4092)', () => {
     const [slip] = screen.getAllByRole('link', { name: 'Zettel drucken' })
     expect(slip).toHaveAttribute(
       'href',
-      '/workshop/pick-list/order-1/tote-slip?mechanic=Max+Muster&tote=TOTE-01+-+Kiste+rot',
+      '/workshop/pick-list/order-1/tote-slip?mechanic=Max+Muster&tote=TOTE-01+-+Kiste+rot&stagedBy=Tina+Teile',
     )
   })
 
