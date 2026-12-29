@@ -346,7 +346,7 @@ describe('LoanerVehiclesPage', () => {
     renderPage('/workshop/loaner-vehicles')
 
     expect(screen.getByText('Nicht abgeholt')).toBeInTheDocument()
-    expect(screen.getByText(/· seit/)).toBeInTheDocument()
+    expect(screen.getByText(/^Abholung war:/)).toBeInTheDocument()
     expect(screen.queryByText('Überfällige Rückgaben')).not.toBeInTheDocument()
     expect(screen.queryByText(/überfällig$/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Übergabe' })).toBeInTheDocument()
@@ -598,7 +598,8 @@ describe('LoanerVehiclesPage', () => {
         isLoading: false,
       } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
       renderPage()
-      fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
+      // A pickup today is also listed under "Heute zu tun"; both buttons open the same dialog.
+      fireEvent.click(screen.getAllByRole('button', { name: 'Übergabe' })[0]!)
       fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
       fireEvent.click(screen.getByRole('radio', { name: '¾' }))
       fireEvent.click(screen.getByLabelText('Führerschein geprüft'))

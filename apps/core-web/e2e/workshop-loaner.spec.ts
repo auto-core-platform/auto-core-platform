@@ -281,6 +281,46 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     return handedOver
   }
 
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    test(`AUT-3999: WHEN a loan is overdue and a car was not picked up THEN both are called from the top without scrolling (${viewport.width}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+      const withPhone = { ...mockBookings.data[0].customer, phone: '+43 664 1234567' }
+      const loanerVehicle = { id: 'loaner-1', siteId: 'site-1', displayName: 'Golf Ersatz', vehicle: mockFleet[0].vehicle }
+      const base = { ...mockBookings.data[0], customer: withPhone, loanerVehicle, contact: null }
+      const overdue = { ...base, id: 'booking-over', status: 'HANDED_OVER', plannedFrom: daysAgo(4), plannedTo: daysAgo(2), handedOverAt: daysAgo(4) }
+      const missed = { ...base, id: 'booking-missed', plannedFrom: daysAgo(1), plannedTo: daysAgo(-2) }
+
+      await page.setViewportSize(viewport)
+      await setupLoanerRoutes(page, [missed])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/overdue'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [overdue] }) }),
+      )
+      await page.goto('/workshop/loaner-vehicles')
+
+      for (const testId of ['loaner-overdue-row', 'loaner-not-picked-up-row']) {
+        const row = page.getByTestId(testId)
+        await expect(row.getByText('W-LOAN 1 · VW Golf')).toBeInViewport()
+        await expect(row.getByRole('link', { name: 'Anrufen: +43 664 1234567' })).toBeInViewport()
+        await expect(row.getByRole('button', { name: 'Anruf vermerken' })).toBeVisible()
+      }
+      await testInfo.attach(`loaner-today-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      if (viewport.width === 390) {
+        await page.getByTestId('loaner-overdue-row').getByRole('button', { name: 'Anruf vermerken' }).click()
+        const dialog = page.getByRole('dialog', { name: 'Anruf vermerken' })
+        await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeInViewport()
+        await testInfo.attach('loaner-contact-dialog-de-390', {
+          body: await page.screenshot({ animations: 'disabled' }),
+          contentType: 'image/png',
+        })
+      }
+      expect(errors).toEqual([])
+    })
+  }
+
   test('AUT-3997: WHEN the Pickerl expired and the insurance has ended THEN the list shows both (de, 375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const errors = trackErrors(page)

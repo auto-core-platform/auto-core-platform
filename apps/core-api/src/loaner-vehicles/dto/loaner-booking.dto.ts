@@ -441,6 +441,28 @@ export class LoanerReturnCostPreviewDto {
   splitInvoicingEnabled!: boolean;
 }
 
+export class RecordLoanerContactDto {
+  @ApiPropertyOptional({
+    maxLength: 200,
+    description: 'What was agreed, e.g. "comes at 4 pm".',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  note?: string;
+}
+
+export class LoanerBookingContactDto {
+  @ApiProperty()
+  at!: Date;
+
+  @ApiProperty({ type: String, nullable: true })
+  by!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  note!: string | null;
+}
+
 export class LoanerOverdueQueryDto {
   @ApiPropertyOptional({
     description:
@@ -681,6 +703,14 @@ export class LoanerBookingResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   dailyRateReason?: string | null;
+
+  @ApiPropertyOptional({
+    type: () => LoanerBookingContactDto,
+    nullable: true,
+    description:
+      'Latest contact with the customer since the hand-over. Omitted without customer.read.',
+  })
+  contact?: LoanerBookingContactDto | null;
 
   @ApiProperty()
   createdAt!: Date;

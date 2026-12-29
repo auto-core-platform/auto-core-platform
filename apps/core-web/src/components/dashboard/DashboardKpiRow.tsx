@@ -1,4 +1,5 @@
 import { AgentSupervisionDashboardWidget } from '@/components/dashboard/AgentSupervisionDashboardWidget'
+import { LoanerOverdueDashboardCard } from '@/components/dashboard/LoanerOverdueDashboardCard'
 import { ReceivablesDashboardCard } from '@/components/dashboard/ReceivablesDashboardCard'
 import { RevenueDashboardCard } from '@/components/dashboard/RevenueDashboardCard'
 import { useFixedDashboardCards } from '@/components/dashboard/use-fixed-dashboard-cards'
@@ -15,6 +16,7 @@ export function DashboardKpiRow() {
   const { shown } = useFixedDashboardCards()
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
+      {shown.has('loanerOverdue') && <LoanerOverdueDashboardCard />}
       {shown.has('revenue') && <RevenueDashboardCard />}
       {shown.has('receivables') && <ReceivablesDashboardCard />}
       {shown.has('workshopSites') && <WorkshopSitesDashboardCard />}

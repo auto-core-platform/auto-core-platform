@@ -2754,7 +2754,7 @@
     "overdueNoPhone": "Keine Telefonnummer",
     "overdueOrderLink": "Auftrag öffnen",
     "notPickedUpTitle": "Nicht abgeholt",
-    "notPickedUpSince": "{{customer}} · seit {{date}}",
+    "notPickedUpDue": "Abholung war: {{date}}",
     "noShow": "Nicht erschienen",
     "addDialogTitle": "Ersatzfahrzeug hinzufügen",
     "searchVehicle": "Fahrzeug suchen",
@@ -3138,6 +3138,22 @@
       "missing": "Angabe fehlt",
       "expired": "Führerschein abgelaufen",
       "expiredReason": "Führerschein abgelaufen"
+    },
+    "today": {
+      "title": "Heute zu tun",
+      "empty": "Heute nichts offen.",
+      "loadFailed": "Liste konnte nicht vollständig geladen werden.",
+      "returns": "Heute zurück",
+      "handOuts": "Heute auszugeben",
+      "returnDue": "Zurück bis: {{date}}",
+      "handOutDue": "Abholung: {{date}}"
+    },
+    "contact": {
+      "action": "Anruf vermerken",
+      "note": "Vereinbart (optional)",
+      "placeholder": "z. B. kommt um 16 Uhr",
+      "saved": "Anruf vermerkt",
+      "done": "Angerufen {{date}} · {{by}}"
     },
     "pickerl": {
       "due": "Pickerl fällig {{month}}",
@@ -4427,7 +4443,8 @@
     "warrantyApprovalBillCustomer": "Zusage: Kunde zahlt Rest",
     "warrantyApprovalBillDealer": "Ablehnung: Händler zahlt",
     "warrantyApprovalCreateClaim": "Antrag aus Zusage anlegen",
-    "warrantyApprovalOption": "Anfrage vom {{date}}"
+    "warrantyApprovalOption": "Anfrage vom {{date}}",
+    "loanerContact": "Anruf zur Ersatzfahrzeug-Buchung vermerken"
   },
   "payer": {
     "title": "Zahler",
@@ -4824,8 +4841,10 @@
       "agentSupervision": "Agentenüberwachung",
       "revenue": "Umsatz diesen Monat",
       "receivables": "Forderungen",
-      "workshopSites": "Werkstatt je Standort"
-    }
+      "workshopSites": "Werkstatt je Standort",
+      "loanerOverdue": "Ersatzwagen überfällig"
+    },
+    "loanerOverdue": "Überfällige Ersatzwagen"
   },
   "estimateQuote": {
     "title": "Neuer Kostenvoranschlag",
