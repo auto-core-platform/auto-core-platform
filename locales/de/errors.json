@@ -1019,6 +1019,7 @@
     "LOANER_ORDER_CUSTOMER_MISMATCH": "Dieser Werkstattauftrag gehört zu einem anderen Kunden.",
     "LOANER_ORDER_NOT_OPEN": "Dieser Werkstattauftrag ist bereits abgeschlossen, abgerechnet oder storniert.",
     "LOANER_PERIOD_END_IN_PAST": "Das Ende der Buchung liegt in der Vergangenheit. Bitte Zeitraum prüfen.",
+    "LOANER_PICKERL_EXPIRED": "Pickerl abgelaufen: Übergabe war nur bis {{validUntil}} möglich.",
     "LOANER_PROTOCOL_ALREADY_SIGNED": "Dieses Protokoll ist bereits unterschrieben.",
     "LOANER_PROTOCOL_NOT_SIGNABLE": "Unterschreiben geht erst nach Übergabe oder Rückgabe.",
     "LOANER_RATE_REASON_REQUIRED": "Bitte einen Grund für die kostenlose Leihe angeben.",

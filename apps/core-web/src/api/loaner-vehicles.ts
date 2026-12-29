@@ -1,7 +1,10 @@
 import { fetchJsonWithAuth } from "./api-error";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
+import { loanerKeys, type ListLoanerFleetOptions } from './loaner-keys'
 import { workshopKeys } from './workshop'
+
+export { loanerKeys }
 
 const LOANER_VEHICLES_API = '/api/workshop/loaner-vehicles'
 export const LOANER_BOOKINGS_API = '/api/workshop/loaner-bookings'
@@ -44,35 +47,6 @@ export type LoanerBookingDamages = components['schemas']['LoanerBookingDamagesRe
 export type LoanerDamageInput = components['schemas']['LoanerDamageInputDto']
 
 export type LoanerReturnCostPreview = components['schemas']['LoanerReturnCostPreviewDto']
-
-export type ListLoanerFleetOptions = {
-  includeInactive?: boolean
-}
-
-export const loanerKeys = {
-  all: ['loaner'] as const,
-  fleet: (options?: ListLoanerFleetOptions) =>
-    [...loanerKeys.all, 'fleet', options] as const,
-  fleetDetail: (id: string) => [...loanerKeys.all, 'fleet', id] as const,
-  availability: (from: string, to: string, asOf?: string) =>
-    [...loanerKeys.all, 'availability', from, to, asOf ?? ''] as const,
-  bookings: (loanerVehicleId?: string) =>
-    [...loanerKeys.all, 'bookings', loanerVehicleId ?? 'all'] as const,
-  bookingHistory: (loanerVehicleId: string) =>
-    [...loanerKeys.all, 'booking-history', loanerVehicleId] as const,
-  booking: (id: string) => [...loanerKeys.all, 'booking', id] as const,
-  bookingsAt: (loanerVehicleId: string, at: string) =>
-    [...loanerKeys.all, 'bookings-at', loanerVehicleId, at] as const,
-  damages: (vehicleId: string) => [...loanerKeys.all, 'damages', vehicleId] as const,
-  bookingDamages: (bookingId: string) => [...loanerKeys.all, 'booking-damages', bookingId] as const,
-  damagePhoto: (vehicleId: string, damageId: string) =>
-    [...loanerKeys.all, 'damage-photo', vehicleId, damageId] as const,
-  lastReturn: (id: string) => [...loanerKeys.all, 'last-return', id] as const,
-  lastOdometer: (id: string) => [...loanerKeys.all, 'last-odometer', id] as const,
-  returnCost: (id: string, returnedAt = '') => [...loanerKeys.all, 'return-cost', id, returnedAt] as const,
-  overdue: (asOf?: string) => [...loanerKeys.all, 'overdue', asOf ?? ''] as const,
-  notPickedUp: (asOf?: string) => [...loanerKeys.all, 'not-picked-up', asOf ?? ''] as const,
-}
 
 export function useLoanerFleet(options?: ListLoanerFleetOptions, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<LoanerVehicleListResponse>({
@@ -339,8 +313,9 @@ export function useLoanerBookingsAt(loanerVehicleId: string, at: string | null) 
   })
 }
 
-export function useLoanerBooking(id: string) {
+export function useLoanerBooking(id: string, { refetchOnMount }: { refetchOnMount?: 'always' } = {}) {
   return useQuery<LoanerBooking>({
+    refetchOnMount,
     queryKey: loanerKeys.booking(id),
     queryFn: async () => {
       return fetchJsonWithAuth(

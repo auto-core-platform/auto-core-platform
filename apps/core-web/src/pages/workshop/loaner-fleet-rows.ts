@@ -15,6 +15,8 @@ export type FleetRow = {
   /** Open workshop order that occupies the car right now. */
   openOrderNumber?: string
   dailyRate: string
+  pickerl: LoanerVehicle['pickerl']
+  insuranceValidUntil: string | null
   active: boolean
   customerId: string
   customerName: string
@@ -69,6 +71,8 @@ export function buildFleetRows(
       openOrderNumber: vehicle.openOrderNumber,
       dailyRate: formatLoanerDailyRate(vehicle.dailyRateCents, '–'),
       active: vehicle.active,
+      pickerl: vehicle.pickerl,
+      insuranceValidUntil: vehicle.insuranceValidUntil,
       customerId: current?.customerId ?? '',
       customerName,
       returnDue: current ? formatDateTime(current.plannedTo) : '',

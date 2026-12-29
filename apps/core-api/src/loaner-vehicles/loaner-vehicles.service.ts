@@ -63,6 +63,10 @@ import {
   buildLoanerDriverRows,
   loanerAbroadColumns,
 } from './loaner-drivers.js';
+import {
+  assertLoanerPickerlValidAt,
+  loanerPickerlVehicleSelect,
+} from './loaner-pickerl.js';
 import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 import {
   findLoanerDamagePhoto,
@@ -130,19 +134,22 @@ import {
 } from './loaner.mapper.js';
 import { LoanerVehiclesAuthorization } from './loaner-vehicles.authorization.js';
 
-const LOANER_VEHICLE_INCLUDE = {
-  vehicle: {
-    select: {
-      id: true,
-      make: true,
-      model: true,
-      year: true,
-      plate: true,
-      vin: true,
-      customer_id: true,
+function loanerVehicleInclude(tenantId: string) {
+  return {
+    vehicle: {
+      select: {
+        id: true,
+        make: true,
+        model: true,
+        year: true,
+        plate: true,
+        vin: true,
+        customer_id: true,
+        ...loanerPickerlVehicleSelect(tenantId),
+      },
     },
-  },
-} as const;
+  };
+}
 
 const LOANER_BOOKING_INCLUDE = {
   customer: {
@@ -178,6 +185,9 @@ const LOANER_BOOKING_INCLUDE = {
   },
 } as const;
 
+const toDateColumn = (day: string | null | undefined) =>
+  day ? new Date(`${day}T00:00:00.000Z`) : day;
+
 /**
  * Read variants of the includes: customer contact, rates, insurance note and legal entity are fetched only with
  * `customer.read` (defense in depth next to the mapper projection, AUT-2493). The flag is typed `boolean`.
@@ -195,6 +205,7 @@ function bookingListInclude(canReadCustomer: boolean) {
 }
 
 function bookingDetailInclude(
+  tenantId: string,
   canReadCustomer: boolean,
   canReadDrivers: boolean,
 ) {
@@ -217,6 +228,12 @@ function bookingDetailInclude(
         ...detail.loaner_vehicle.select,
         daily_rate_cents: canReadCustomer,
         insurance_note: canReadCustomer,
+        vehicle: {
+          select: {
+            ...detail.loaner_vehicle.select.vehicle.select,
+            ...loanerPickerlVehicleSelect(tenantId),
+          },
+        },
       },
     },
   };
@@ -315,7 +332,7 @@ export class LoanerVehiclesService {
           ? {}
           : { active: true, ...fleetListHolderFilter(tenantId) }),
       },
-      include: LOANER_VEHICLE_INCLUDE,
+      include: loanerVehicleInclude(tenantId),
       orderBy: [{ display_name: 'asc' }],
     });
 
@@ -369,9 +386,10 @@ export class LoanerVehiclesService {
           status: dto.status ?? LoanerVehicleStatus.AVAILABLE,
           daily_rate_cents: dto.dailyRateCents,
           insurance_note: dto.insuranceNote,
+          insurance_valid_until: toDateColumn(dto.insuranceValidUntil),
           active: dto.active ?? true,
         } as Prisma.LoanerVehicleUncheckedCreateInput,
-        include: LOANER_VEHICLE_INCLUDE,
+        include: loanerVehicleInclude(tenantId),
       });
       return mapLoanerVehicle(created, await this.canReadCustomer());
     } catch (error) {
@@ -453,12 +471,15 @@ export class LoanerVehiclesService {
         ...(dto.insuranceNote !== undefined && {
           insurance_note: dto.insuranceNote,
         }),
+        ...(dto.insuranceValidUntil !== undefined && {
+          insurance_valid_until: toDateColumn(dto.insuranceValidUntil),
+        }),
         ...(dto.active !== undefined && { active: dto.active }),
         ...(dto.prepareAfterReturn !== undefined && {
           prepare_after_return: dto.prepareAfterReturn,
         }),
       },
-      include: LOANER_VEHICLE_INCLUDE,
+      include: loanerVehicleInclude(tenantId),
     });
     return mapLoanerVehicle(updated, await this.canReadCustomer());
   }
@@ -510,7 +531,7 @@ export class LoanerVehiclesService {
         status: { not: LoanerVehicleStatus.RETIRED },
         vehicle: { is: { customer_id: null } },
       },
-      include: LOANER_VEHICLE_INCLUDE,
+      include: loanerVehicleInclude(tenantId),
       orderBy: [{ display_name: 'asc' }],
     });
 
@@ -616,7 +637,7 @@ export class LoanerVehiclesService {
       tenantId,
       siteId,
       id,
-      bookingDetailInclude(canReadCustomer, canReadDrivers),
+      bookingDetailInclude(tenantId, canReadCustomer, canReadDrivers),
     );
     return mapLoanerBooking(row, canReadCustomer, canReadDrivers);
   }
@@ -1116,6 +1137,7 @@ export class LoanerVehiclesService {
       to: new Date(Math.max(existing.planned_to.getTime(), now.getTime() + 1)),
       asOf: now,
     });
+    assertLoanerPickerlValidAt(fleetVehicle.vehicle, handedOverAt);
     const drivers = buildLoanerDriverRows(dto.drivers, handedOverAt);
     const abroad = loanerAbroadColumns(dto);
     const enteredById = await this.resolveActorUserId(tenantId);
@@ -2004,7 +2026,7 @@ export class LoanerVehiclesService {
   ) {
     const row = await this.prisma.loanerVehicle.findFirst({
       where: { tenant_id: tenantId, site_id: siteId, id },
-      include: LOANER_VEHICLE_INCLUDE,
+      include: loanerVehicleInclude(tenantId),
     });
     if (!row) {
       throw new NotFoundException(`Loaner vehicle ${id} not found`);

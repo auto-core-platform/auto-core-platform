@@ -64,10 +64,16 @@ type Options = {
   free?: Array<ReturnType<typeof fleetVehicle>>
   createStatus?: number
   status?: string
+  pickupPromisedAt?: string
 }
 
 async function openOrder(page: Page, options: Options = {}) {
-  const state = { loaner: options.loaner ?? null, createBody: null as Record<string, unknown> | null }
+  const state = {
+    loaner: options.loaner ?? null,
+    createBody: null as Record<string, unknown> | null,
+    pickup: options.pickupPromisedAt ?? null,
+    extendBody: null as Record<string, unknown> | null,
+  }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   const free = options.free ?? [polo, golf]
   const emptyPaths = [
@@ -92,17 +98,21 @@ async function openOrder(page: Page, options: Options = {}) {
     route.fulfill(json(createMockWorkshopOrder().vehicle)),
   )
   await mockScopeContextHandshake(page)
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
-    route.fulfill(
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => {
+    if (route.request().method() === 'PATCH') {
+      state.pickup = (route.request().postDataJSON() as { pickupPromisedAt: string }).pickupPromisedAt
+    }
+    return route.fulfill(
       json({
         ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0004', status: options.status ?? 'IN_PROGRESS' }),
         customer_id: CUSTOMER_ID,
         scheduledStartAt: SCHEDULE_START,
         scheduledEndAt: SCHEDULE_END,
         loanerBooking: state.loaner,
+        pickup_promised_at: state.pickup,
       }),
-    ),
-  )
+    )
+  })
   for (const sub of ['estimates', 'mechanic-findings', 'communications']) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/${sub}`), (route) => route.fulfill(json([])))
   }
@@ -146,16 +156,20 @@ async function openOrder(page: Page, options: Options = {}) {
     state.loaner = bookedSummary
     return route.fulfill(json({ id: BOOKING_ID, status: 'RESERVED' }, 201))
   })
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}`), (route) =>
-    route.fulfill(
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}`), (route) => {
+    if (route.request().method() === 'PATCH') {
+      state.extendBody = route.request().postDataJSON() as Record<string, unknown>
+      state.loaner = { ...state.loaner, ...state.extendBody }
+    }
+    return route.fulfill(
       json({
         ...bookedSummary,
         workshopOrderId: ORDER_ID,
         customerId: CUSTOMER_ID,
         customer: { id: CUSTOMER_ID, firstName: 'Stefan', lastName: 'Pichler', companyName: null },
       }),
-    ),
-  )
+    )
+  })
   await page.goto(`/workshop/orders/${ORDER_ID}`)
   return state
 }
@@ -324,5 +338,32 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
     await expect(page.getByRole('dialog')).toContainText(DE_WORKSHOP.loaner.returnTitle)
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
     await attach(page, testInfo, 'order-loaner-return-dialog-de-375')
+  })
+
+  // AUT-4001: WHEN the promised pickup moves past the loaner THEN the order asks and one click extends the loaner.
+  test('moving the promised pickup offers to extend the loaner to it (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const errors = collectBrowserErrors(page)
+    const state = await openOrder(page, { loaner: bookedSummary, pickupPromisedAt: SCHEDULE_END })
+    await expect(page.getByTestId('order-loaner-actions')).toBeVisible()
+    await expect(page.getByTestId('order-loaner-pickup-notice')).toHaveCount(0)
+
+    const laterDay = new Date(tomorrow.getTime() + 4 * DAY_MS).toISOString().slice(0, 10)
+    await page.getByTestId('order-pickup-trigger').click()
+    await page.getByLabel(DE_WORKSHOP.orderHeader.pickup.label, { exact: true }).fill(`${laterDay}T17:00`)
+    await page.getByRole('button', { name: DE_WORKSHOP.orderHeader.pickup.save, exact: true }).click()
+
+    const dialog = page.getByTestId('order-loaner-pickup-dialog')
+    const extend = dialog.getByRole('button', { name: DE_WORKSHOP.loaner.extend, exact: true })
+    await expect(extend).toBeEnabled()
+    await expect(extend).toBeInViewport()
+    await expect.poll(async () => Math.round((await extend.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await attach(page, testInfo, 'order-loaner-pickup-offer-de-375')
+
+    await extend.click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByTestId('order-loaner-pickup-notice')).toHaveCount(0)
+    expect(state.extendBody).toEqual({ plannedTo: state.pickup })
+    expect(errors).toEqual([])
   })
 })
