@@ -36,7 +36,7 @@ for (const width of [375, 1280]) {
       await setup(page)
     })
 
-    test(`WHEN "Werkstattauftrag planen" opens THEN the search field has the focus, typing lands in it and Esc returns to the opener`, async ({ page }, testInfo) => {
+    test(`WHEN "Werkstattauftrag planen" opens THEN the search field has the focus, typing lands in it, Esc asks before dropping it and discarding returns to the opener`, async ({ page }, testInfo) => {
       await new AutoCorePage(page, 'Werkstattplaner').navigate(`/workshop/planner?date=${DATE}`)
       const opener = page.getByRole('button', { name: '+ Werkstattauftrag' })
       await opener.click()
@@ -49,7 +49,24 @@ for (const width of [375, 1280]) {
       await expect(search).toHaveValue('W-QA24')
       await testInfo.attach(`planner-create-sheet-focus-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
+      // AUT-4127: with input, Escape and a click outside ask first.
+      const question = page.getByRole('alertdialog', { name: 'Eingaben verwerfen?' })
       await page.keyboard.press('Escape')
+      await expect(question.getByRole('button', { name: 'Weiter bearbeiten' })).toBeFocused()
+      await testInfo.attach(`planner-create-sheet-discard-question-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.press('Enter')
+      await expect(question).toBeHidden()
+      await expect(search).toBeFocused()
+      await expect(search).toHaveValue('W-QA24')
+
+      // The sheet leaves no free overlay at 375px, so there is nothing to click beside it there.
+      if (width > 375) {
+        await page.mouse.click(10, 400)
+        await expect(question).toBeVisible()
+      } else {
+        await page.keyboard.press('Escape')
+      }
+      await question.getByRole('button', { name: 'Verwerfen' }).click()
       await expect(sheet).toBeHidden()
       await expect(opener).toBeFocused()
       await testInfo.attach(`planner-create-sheet-esc-focus-return-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
