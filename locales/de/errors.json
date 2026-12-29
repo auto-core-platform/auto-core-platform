@@ -2104,7 +2104,7 @@
     "WORKSHOP_ORDER_ODOMETER_LOWER": "Der Kilometerstand liegt unter dem letzten Stand ({{lastOdometer}} km). Bitte bestätigen.",
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": "Rechnung erst möglich, wenn alle Teile-Arbeiten abgeschlossen sind.",
     "WORKSHOP_ORDER_PARTS_ISSUED": "Teile sind ausgegeben. Zuerst die Ausgabe zurücknehmen, dann abbrechen.",
-    "WORKSHOP_ORDER_PARTY_ESTIMATE_SENT": "KVA gesendet. Kunde und Fahrzeug sind fix.",
+    "WORKSHOP_ORDER_PARTY_ESTIMATE_SENT": "KVA gesendet oder freigegeben. Kunde und Fahrzeug sind fix.",
     "WORKSHOP_ORDER_PARTY_INVOICE": "Rechnung angelegt. Kunde und Fahrzeug sind fix.",
     "WORKSHOP_ORDER_PARTY_SEPARATE": "Kunde und Fahrzeug bitte getrennt von anderen Werten ändern.",
     "WORKSHOP_ORDER_PARTY_SIGNED": "Bereits unterschrieben. Kunde und Fahrzeug sind fix.",

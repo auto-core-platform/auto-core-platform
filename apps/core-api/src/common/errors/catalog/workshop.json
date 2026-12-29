@@ -721,8 +721,8 @@
     "note": "AUT-3909: intake values are changed on the order; the field shows both."
   },
   "WORKSHOP_ORDER_PARTY_ESTIMATE_SENT": {
-    "en": "An estimate was sent. Customer and vehicle are fixed.",
-    "de": "KVA gesendet. Kunde und Fahrzeug sind fix.",
+    "en": "An estimate was sent or approved. Customer and vehicle are fixed.",
+    "de": "KVA gesendet oder freigegeben. Kunde und Fahrzeug sind fix.",
     "public": true
   },
   "WORKSHOP_ORDER_PARTY_INVOICE": {

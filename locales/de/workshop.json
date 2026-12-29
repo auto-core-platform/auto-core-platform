@@ -5629,7 +5629,7 @@
     "failed": "Änderung fehlgeschlagen",
     "block": {
       "SIGNED": "Unterschrieben – nicht mehr änderbar",
-      "ESTIMATE_SENT": "KVA gesendet – nicht mehr änderbar",
+      "ESTIMATE_SENT": "KVA gesendet oder freigegeben – nicht änderbar",
       "INVOICE": "Rechnung angelegt – nicht mehr änderbar",
       "VEHICLE_RECORDS": "Fahrzeugdaten erfasst – Auto bleibt"
     }

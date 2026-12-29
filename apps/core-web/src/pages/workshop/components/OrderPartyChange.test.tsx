@@ -96,7 +96,7 @@ describe('OrderPartyChange', () => {
 
   it.each([
     ['SIGNED', 'Unterschrieben – nicht mehr änderbar'],
-    ['ESTIMATE_SENT', 'KVA gesendet – nicht mehr änderbar'],
+    ['ESTIMATE_SENT', 'KVA gesendet oder freigegeben – nicht änderbar'],
     ['INVOICE', 'Rechnung angelegt – nicht mehr änderbar'],
   ])('locks both pencils and names the reason: %s', (block, reason) => {
     state.status = { available: true, block, vehicleBlocked: false }

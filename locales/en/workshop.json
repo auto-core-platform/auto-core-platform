@@ -5629,7 +5629,7 @@
     "failed": "Change failed",
     "block": {
       "SIGNED": "Signed – can no longer be changed",
-      "ESTIMATE_SENT": "Estimate sent – can no longer be changed",
+      "ESTIMATE_SENT": "Estimate sent or approved – can’t change",
       "INVOICE": "Invoice exists – can no longer be changed",
       "VEHICLE_RECORDS": "Vehicle data recorded – car stays"
     }

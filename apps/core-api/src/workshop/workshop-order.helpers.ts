@@ -387,8 +387,10 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
     site,
     // The raw snapshot repeats storage internals and old contact data; only the offer leaves the server.
     intake_snapshot,
+    mileage_before_intake,
     ...rest
   } = order;
+  void mileage_before_intake;
   return {
     // Storage internals of the payer approval PDF stay on the server; the name is enough to offer it.
     ...omitColumn(

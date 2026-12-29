@@ -24,6 +24,9 @@ function buildCreateTx() {
     workshopOrder: {
       create: jest.fn().mockResolvedValue({ id: 'wo-1' }),
     },
+    vehicle: {
+      findFirst: jest.fn().mockResolvedValue({ mileage: 1000 }),
+    },
   } as any;
 }
 
@@ -53,6 +56,7 @@ describe('insertWorkshopOrder', () => {
     );
     expect(data.callback_phone).toBe('+43 660 1234567');
     expect(data.approval_limit_cents).toBe(20000);
+    expect(data.mileage_before_intake).toEqual({ mileage: 1000 });
   });
 
   it('leaves the commitments unset when intake sends none (AUT-1962)', async () => {

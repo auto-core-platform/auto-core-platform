@@ -2,6 +2,7 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   AuditLogAction,
   Prisma,
+  StaffTaskStatus,
   WorkshopApproverKind,
   WorkshopCheckInStatus,
   WorkshopOrderPurpose,
@@ -11,6 +12,7 @@ import { assertBillToCustomerInTenant } from '../customer/customer-bill-to.helpe
 import { orderPayerOf } from '../invoices/payer/order-payer.js';
 import type { UpdateWorkshopOrderDto } from './dto/update-workshop-order.dto.js';
 import type { WorkshopOrderPartyChangeStatusDto } from './dto/workshop-order-party-change.dto.js';
+import { UNSENT_ESTIMATE_STATUSES } from './workshop-approval-limit.js';
 import { lockWorkshopOrderForUpdate } from './workshop-check-in-lock.helpers.js';
 import {
   findLiveOrderForVehicle,
@@ -38,7 +40,8 @@ const BLOCK_ERRORS: Record<PartyBlock, { code: string; message: string }> = {
   },
   ESTIMATE_SENT: {
     code: 'WORKSHOP_ORDER_PARTY_ESTIMATE_SENT',
-    message: 'Customer and vehicle are fixed: an estimate was sent.',
+    message:
+      'Customer and vehicle are fixed: an estimate was sent or approved.',
   },
   INVOICE: {
     code: 'WORKSHOP_ORDER_PARTY_INVOICE',
@@ -83,12 +86,17 @@ async function isSigned(db: Db, { tenantId, orderId }: OrderScope) {
   return Boolean(signature);
 }
 
+/** Sent, or decided without sending (phone approval); a replaced version keeps its approval. */
 async function isEstimateSent(db: Db, { tenantId, orderId }: OrderScope) {
   const sent = await db.workshopEstimateVersion.findFirst({
     where: {
       tenant_id: tenantId,
       estimate: { workshop_order_id: orderId },
-      sent_at: { not: null },
+      OR: [
+        { sent_at: { not: null } },
+        { status: { notIn: [...UNSENT_ESTIMATE_STATUSES] } },
+        { approvals: { some: { tenant_id: tenantId } } },
+      ],
     },
     select: { id: true },
   });
@@ -119,8 +127,24 @@ export async function findPartyBlock(
   return (await hasInvoice(db, scope)) ? 'INVOICE' : null;
 }
 
+/** A §57a result is tied to the order only through the task it was captured for. */
+async function findInspectionRecord(db: Db, { tenantId, orderId }: OrderScope) {
+  const tasks = await db.workshopTask.findMany({
+    where: { tenant_id: tenantId, workshop_order_id: orderId },
+    select: { id: true },
+  });
+  return db.vehicleInspectionRecord.findFirst({
+    where: {
+      tenant_id: tenantId,
+      workshop_task_id: { in: tasks.map((task) => task.id) },
+    },
+    select: { id: true },
+  });
+}
+
 /** Records that belong to the car and cannot move to another one. */
-async function hasVehicleRecords(db: Db, { tenantId, orderId }: OrderScope) {
+async function hasVehicleRecords(db: Db, scope: OrderScope) {
+  const { tenantId, orderId } = scope;
   const query = {
     where: { tenant_id: tenantId, workshop_order_id: orderId },
     select: { id: true },
@@ -137,6 +161,7 @@ async function hasVehicleRecords(db: Db, { tenantId, orderId }: OrderScope) {
       where: { tenant_id: tenantId, repair_workshop_order_id: orderId },
       select: { id: true },
     }),
+    await findInspectionRecord(db, scope),
   ];
   return found.some(Boolean);
 }
@@ -192,6 +217,7 @@ type PartyOrder = {
   approver_customer_id: string | null;
   odometer: number | null;
   intake_snapshot: Prisma.JsonValue;
+  mileage_before_intake: Prisma.JsonValue;
 };
 
 async function defaultPayerOf(
@@ -216,31 +242,32 @@ export async function nextPayer(
 ): Promise<string | null | undefined> {
   const previousDefault = await defaultPayerOf(db, tenantId, order.customer_id);
   const followsDefault = order.bill_to_customer_id === previousDefault;
-  const picked = followsDefault
-    ? await defaultPayerOf(db, tenantId, customerId)
-    : order.bill_to_customer_id;
+  // Read in every case: it is also the tenant check of the new customer.
+  const newDefault = await defaultPayerOf(db, tenantId, customerId);
+  const picked = followsDefault ? newDefault : order.bill_to_customer_id;
   const next = picked === customerId ? null : picked;
   return next === order.bill_to_customer_id ? undefined : next;
 }
 
-/** The new customer and the payer columns that follow it. */
-async function customerData(
+type PayerParties = Pick<PartyOrder, 'customer_id' | 'bill_to_customer_id'> & {
+  approver_customer_id: string | null;
+};
+
+/** The payer and approver columns that change with the customer. */
+async function payerColumnsFor(
   tx: Db,
   tenantId: string,
-  order: PartyOrder,
+  parties: PayerParties,
   customerId: string,
-): Promise<Prisma.WorkshopOrderUncheckedUpdateManyInput> {
-  const billToCustomerId = await nextPayer(tx, tenantId, order, customerId);
-  const approverIsNewCustomer = order.approver_customer_id === customerId;
-  return {
-    customer_id: customerId,
-    ...payerUpdateData({
-      billToCustomerId,
-      ...(approverIsNewCustomer
-        ? { approverKind: WorkshopApproverKind.CUSTOMER }
-        : {}),
-    }),
-  };
+) {
+  const billToCustomerId = await nextPayer(tx, tenantId, parties, customerId);
+  const approverIsNewCustomer = parties.approver_customer_id === customerId;
+  return payerUpdateData({
+    billToCustomerId,
+    ...(approverIsNewCustomer
+      ? { approverKind: WorkshopApproverKind.CUSTOMER }
+      : {}),
+  });
 }
 
 async function assertVehicleChangeable(
@@ -270,6 +297,14 @@ async function assertVehicleChangeable(
   return vehicle;
 }
 
+/** The car's reading before this order wrote to it; undefined when that was never kept. */
+function mileageBefore(order: PartyOrder): number | null | undefined {
+  const snapshot = order.intake_snapshot as IntakeSnapshot | null;
+  if (snapshot) return snapshot.vehicleMileage;
+  const kept = order.mileage_before_intake as { mileage: number | null } | null;
+  return kept?.mileage;
+}
+
 /** The reading typed for this order moves from the wrong car's record to the right one. */
 async function moveMileage(
   tx: Db,
@@ -279,15 +314,15 @@ async function moveMileage(
 ): Promise<void> {
   const { odometer } = order;
   if (odometer === null) return;
-  const snapshot = order.intake_snapshot as IntakeSnapshot | null;
-  if (snapshot) {
+  const previous = mileageBefore(order);
+  if (previous !== undefined) {
     await tx.vehicle.updateMany({
       where: {
         id: order.vehicle_id,
         tenant_id: tenantId,
         mileage: odometer,
       },
-      data: { mileage: snapshot.vehicleMileage },
+      data: { mileage: previous },
     });
   }
   await tx.vehicle.updateMany({
@@ -300,28 +335,58 @@ async function moveMileage(
   });
 }
 
-async function vehicleData(
+/**
+ * Taking the intake back restores the reading of the car now on the order and the payer of the customer now on it.
+ * A directly accepted order has no snapshot and only keeps the new car's earlier reading.
+ */
+async function keptValuesData(
   tx: Db,
-  params: { tenantId: string; siteId: string; order: PartyOrder },
-  dto: UpdateWorkshopOrderDto,
-  vehicleId: string,
+  tenantId: string,
+  order: PartyOrder,
+  customerId: string | undefined,
+  vehicle: { mileage: number | null } | undefined,
 ): Promise<Prisma.WorkshopOrderUncheckedUpdateManyInput> {
-  const vehicle = await assertVehicleChangeable(tx, params, dto, vehicleId);
-  const { tenantId, order } = params;
-  await moveMileage(tx, tenantId, order, vehicleId);
   const snapshot = order.intake_snapshot as IntakeSnapshot | null;
+  if (!snapshot) {
+    return vehicle
+      ? { mileage_before_intake: { mileage: vehicle.mileage } }
+      : {};
+  }
+  const payer =
+    customerId === undefined
+      ? {}
+      : await payerColumnsFor(
+          tx,
+          tenantId,
+          { ...snapshot.order, customer_id: order.customer_id },
+          customerId,
+        );
   return {
-    vehicle_id: vehicleId,
-    // Taking the intake back restores the reading of the car that is on the order now.
-    ...(snapshot
-      ? {
-          intake_snapshot: {
-            ...snapshot,
-            vehicleMileage: vehicle.mileage,
-          },
-        }
-      : {}),
+    intake_snapshot: {
+      ...snapshot,
+      order: { ...snapshot.order, ...payer } as IntakeSnapshot['order'],
+      ...(vehicle ? { vehicleMileage: vehicle.mileage } : {}),
+    },
   };
+}
+
+/** Open callbacks of the order show the number of their customer, so they follow the correction. */
+async function moveOpenStaffTasks(
+  tx: Db,
+  { tenantId, orderId }: OrderScope,
+  previousCustomerId: string | null,
+  customerId: string,
+): Promise<void> {
+  if (!previousCustomerId) return;
+  await tx.staffTask.updateMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: orderId,
+      customer_id: previousCustomerId,
+      status: StaffTaskStatus.OPEN,
+    },
+    data: { customer_id: customerId },
+  });
 }
 
 /** A reserved loaner is still to be handed over, so it goes to the corrected customer. */
@@ -420,18 +485,25 @@ async function partyData(
 ): Promise<Prisma.WorkshopOrderUncheckedUpdateManyInput> {
   const { tenantId, siteId, dto } = params;
   const scope = { tenantId, siteId, order };
+  let vehicle: { mileage: number | null } | undefined;
+  if (vehicleId !== undefined) {
+    vehicle = await assertVehicleChangeable(tx, scope, dto, vehicleId);
+    await moveMileage(tx, tenantId, order, vehicleId);
+  }
+  const payer =
+    customerId === undefined
+      ? {}
+      : await payerColumnsFor(tx, tenantId, order, customerId);
   return {
-    ...(vehicleId === undefined
-      ? {}
-      : await vehicleData(tx, scope, dto, vehicleId)),
-    ...(customerId === undefined
-      ? {}
-      : await customerData(tx, tenantId, order, customerId)),
+    ...(vehicleId === undefined ? {} : { vehicle_id: vehicleId }),
+    ...(customerId === undefined ? {} : { customer_id: customerId }),
+    ...payer,
+    ...(await keptValuesData(tx, tenantId, order, customerId, vehicle)),
     ...CLEARED_PDF,
   };
 }
 
-/** What a new customer brings along: the payer block rule and the reserved loaner. */
+/** What a new customer brings along: the payer block rule, the reserved loaner and open callbacks. */
 async function applyNewCustomer(
   tx: Db,
   params: ExecutePartyChangeParams,
@@ -443,6 +515,12 @@ async function applyNewCustomer(
   const { id, tenantId, services } = params;
   await record({ orderId: id, auditService: services.auditService, tx });
   await moveReservedLoaner(tx, { tenantId, orderId: id }, customerId);
+  await moveOpenStaffTasks(
+    tx,
+    { tenantId, orderId: id },
+    order.customer_id,
+    customerId,
+  );
 }
 
 async function writeParties(
