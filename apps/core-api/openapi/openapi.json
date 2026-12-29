@@ -20230,6 +20230,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/party-change": {
+      "get": {
+        "operationId": "WorkshopController_partyChangeStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderPartyChangeStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether customer and vehicle of the order can still be changed (AUT-4030)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/cancel-preview": {
       "get": {
         "operationId": "WorkshopController_getCancelPreview",
@@ -86551,7 +86582,9 @@
               "callbackPhone",
               "approvalLimitCents",
               "odometer",
-              "fuelLevel"
+              "fuelLevel",
+              "customer",
+              "vehicle"
             ]
           },
           "before": {
@@ -86657,6 +86690,24 @@
           },
           "reportedIssue": {
             "type": "string"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "AUT-4030: corrects the customer; refused once signed, sent or invoiced."
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "AUT-4030: corrects the vehicle; refused once signed, sent or invoiced."
+          },
+          "confirmedOpenOrderIds": {
+            "description": "Open orders of the new vehicle the user was warned about.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           "notes": {
             "type": "string"
@@ -86895,6 +86946,34 @@
         "required": [
           "available",
           "block"
+        ]
+      },
+      "WorkshopOrderPartyChangeStatusDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False for an invoiced, cancelled or stock preparation order: nothing to offer."
+          },
+          "block": {
+            "type": "string",
+            "enum": [
+              "SIGNED",
+              "ESTIMATE_SENT",
+              "INVOICE"
+            ],
+            "nullable": true,
+            "description": "Why customer and vehicle are fixed; null while changeable."
+          },
+          "vehicleBlocked": {
+            "type": "boolean",
+            "description": "Only the vehicle is fixed: the order holds records of that car."
+          }
+        },
+        "required": [
+          "available",
+          "block",
+          "vehicleBlocked"
         ]
       },
       "UndoIntakeSlotDto": {

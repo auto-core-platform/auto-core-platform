@@ -22,6 +22,7 @@ const DETAIL_PAGES: Defaults[] = [
       [/\/api\/(finance\/settings|settings\/catalog-providers)(\?.*)?$/, empty],
       [/\/api\/workshop\/resources(\?.*)?$/, { mechanics: [], bays: [] }],
       [/\/api\/workshop\/orders\/[^/?]+\/part-supply$/, { lines: [] }],
+      [/\/api\/workshop\/orders\/[^/?]+\/party-change$/, { available: false, block: null, vehicleBlocked: false }],
     ],
   },
   {
