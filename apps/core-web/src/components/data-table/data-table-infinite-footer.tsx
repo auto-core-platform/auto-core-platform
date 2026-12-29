@@ -24,6 +24,17 @@ export function DataTableInfiniteRefresh({ view }: { view: DataTableInfiniteView
   )
 }
 
+/** The match count line of a list ("1.211 Treffer"). */
+export function DataTableResultCount({ count, isCapped = false }: { count: number; isCapped?: boolean }) {
+  const { t } = useTranslation('common')
+  const formatted = formatNumber(count)
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="data-table-count">
+      {isCapped ? t('dataTable.infinite.countCapped', { formatted }) : t('dataTable.infinite.count', { count, formatted })}
+    </p>
+  )
+}
+
 /** The capped match count above the rows ("1.000+ Treffer"); a failed count never blocks the rows (ADR-0035 §5). */
 export function DataTableInfiniteCount({
   view,
@@ -37,14 +48,7 @@ export function DataTableInfiniteCount({
   const { totalCount, isCountError, retryCount } = view
   if (totalCount) {
     if (totalCount.count === 0 && isLoading) return null
-    const formatted = formatNumber(totalCount.count)
-    return (
-      <p className="text-sm text-muted-foreground" data-testid="data-table-count">
-        {totalCount.isCapped
-          ? t('dataTable.infinite.countCapped', { formatted })
-          : t('dataTable.infinite.count', { count: totalCount.count, formatted })}
-      </p>
-    )
+    return <DataTableResultCount count={totalCount.count} isCapped={totalCount.isCapped} />
   }
   if (!isCountError || !retryCount) return null
   return (
