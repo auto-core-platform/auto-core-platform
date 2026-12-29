@@ -1181,6 +1181,34 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   }
 
+  test('keeps the scanned quantity and reopens the order after a reload at 375px', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+
+    await page.goto('/workshop/pick-list');
+    await page.getByText(mockedOrder.order_number).first().click();
+    const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+    await expectScanFieldFocused(page);
+    await scanWithKeyboard(page, '06J115403Q');
+    await expect(dialog.getByTestId('pick-line-counted')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`[?&]pick=${mockedOrder.id}`));
+
+    await page.reload();
+
+    await expect(dialog.getByRole('textbox', { name: /06J-115-403-Q/ })).toHaveValue('1');
+    await expect(dialog.getByTestId('pick-line-counted')).toHaveText(PICK.drawer.counted);
+    await expect(dialog.getByRole('button', { name: PICK.drawer.discard })).toBeVisible();
+    await testInfo.attach('pick-drawer-draft-after-reload-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
+  });
+
   test('explains the empty tote picker and links to Lagerorte at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
@@ -1204,7 +1232,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     const link = page.getByRole('link', { name: PICK.drawer.createTote });
     await expect(link).toHaveAttribute(
       'href',
-      `/settings/locations?type=staging_tote&returnTo=${encodeURIComponent('/workshop/pick-list')}`,
+      `/settings/locations?type=staging_tote&returnTo=${encodeURIComponent(`/workshop/pick-list?pick=${mockedOrder.id}`)}`,
     );
     expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await testInfo.attach('pick-drawer-no-tote-de-375', {

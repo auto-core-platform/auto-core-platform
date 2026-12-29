@@ -1297,6 +1297,11 @@
       "takeFromStockFailed": "Release failed",
       "takeFromStockNothing": "Nothing to release: parts already received",
       "paletteHeading": "Picking",
+      "draftSaved": "Draft saved",
+      "discard": "Discard",
+      "draftChanged": "Order changed. Check quantities.",
+      "counted": "Counted",
+      "prefilled": "Prefilled",
       "reason": {
         "noStock": "no stock",
         "partialStock": "not enough stock"
