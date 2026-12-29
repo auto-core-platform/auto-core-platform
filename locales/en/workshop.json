@@ -2750,7 +2750,7 @@
     "overdueNoPhone": "No phone number",
     "overdueOrderLink": "Open order",
     "notPickedUpTitle": "Not picked up",
-    "notPickedUpSince": "{{customer}} · since {{date}}",
+    "notPickedUpDue": "Pick-up was: {{date}}",
     "noShow": "No-show",
     "addDialogTitle": "Add loaner vehicle",
     "searchVehicle": "Search vehicle",
@@ -3130,6 +3130,22 @@
       "missing": "Entry missing",
       "expired": "Licence expired",
       "expiredReason": "Driving licence expired"
+    },
+    "today": {
+      "title": "To do today",
+      "empty": "Nothing open today.",
+      "loadFailed": "The list could not be loaded completely.",
+      "returns": "Due back today",
+      "handOuts": "To hand out today",
+      "returnDue": "Back by: {{date}}",
+      "handOutDue": "Pick-up: {{date}}"
+    },
+    "contact": {
+      "action": "Log call",
+      "note": "Agreed (optional)",
+      "placeholder": "e.g. comes at 4 pm",
+      "saved": "Call logged",
+      "done": "Called {{date}} · {{by}}"
     }
   },
   "taskList": {
@@ -4397,7 +4413,8 @@
     "warrantyApprovalBillCustomer": "Approval: customer pays the rest",
     "warrantyApprovalBillDealer": "Refusal: dealer pays",
     "warrantyApprovalCreateClaim": "Create claim from approval",
-    "warrantyApprovalOption": "Request of {{date}}"
+    "warrantyApprovalOption": "Request of {{date}}",
+    "loanerContact": "Log call for loaner booking"
   },
   "payer": {
     "title": "Payer",
@@ -4794,8 +4811,10 @@
       "agentSupervision": "Agent Supervision",
       "revenue": "Revenue this month",
       "receivables": "Receivables",
-      "workshopSites": "Workshop by site"
-    }
+      "workshopSites": "Workshop by site",
+      "loanerOverdue": "Overdue loaners"
+    },
+    "loanerOverdue": "Overdue loaners"
   },
   "estimateQuote": {
     "title": "New estimate",

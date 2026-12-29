@@ -38,6 +38,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import type { CreateLoanerBookingDto } from './dto/loaner-booking.dto.js';
 import type {
   HandOverLoanerBookingDto,
+  RecordLoanerContactDto,
   ReturnLoanerBookingDto,
   CorrectLoanerReturnDto,
   UpdateLoanerBookingDto,
@@ -107,6 +108,7 @@ import {
   loanerVehicleOverdueException,
   loanerPeriodEndInPastException,
 } from './loaner.errors.js';
+import { recordLoanerContact } from './loaner-contact.helpers.js';
 import { resolveLoanerVehicleStatus } from './loaner-vehicle-status.helpers.js';
 import {
   isWorkshopOrderBilled,
@@ -938,6 +940,28 @@ export class LoanerVehiclesService {
     });
 
     return mapLoanerBooking(updated, await this.canReadCustomer());
+  }
+
+  async recordContact(id: string, dto: RecordLoanerContactDto) {
+    this.authorization.assertWriteAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const recorded = await recordLoanerContact(this.prisma, {
+      tenantId,
+      siteId,
+      bookingId: id,
+      firebaseUid: this.tenantContext.getAuthenticatedUser()?.userId,
+      note: dto.note,
+    });
+    const booking = await this.findBookingOrThrow(tenantId, siteId, id);
+    if (!recorded) {
+      throw loanerInvalidHandoverStateException(
+        'Only reserved or handed-over loans take a contact note.',
+      );
+    }
+    return mapLoanerBooking(booking, await this.canReadCustomer());
   }
 
   async markNoShow(id: string) {

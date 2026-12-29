@@ -1956,6 +1956,46 @@ describe('Loaner vehicles (e2e)', () => {
       .expect(201);
   });
 
+  it('records who was called and when, only for open loans of the own site and not for the mechanic (AUT-3999)', async () => {
+    const booking = await createReservedBooking();
+    const calledAt = new Date('2026-10-10T09:00:00.000Z');
+    setLoanerNowForTests(calledAt);
+    const path = `${booking.id}/contact`;
+
+    await post(path, { note: 'comes at 4 pm' }, mechanicToken).expect(403);
+    await post(path, { note: 'x'.repeat(201) }).expect(400);
+
+    const recorded = await post(path, { note: ' comes at 4 pm ' }).expect(201);
+    expect(recorded.body.contact).toEqual({
+      at: calledAt.toISOString(),
+      by: expect.any(String),
+      note: 'comes at 4 pm',
+    });
+
+    const listed = await request(app.getHttpServer())
+      .get('/api/workshop/loaner-bookings/not-picked-up')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(listed.body.data[0].contact.note).toBe('comes at 4 pm');
+
+    await runWithTenantContext(tenant.tenantId, async () => {
+      await basePrisma.user.update({
+        where: { id: adminUserId },
+        data: { active_site_id: otherSiteId },
+      });
+    });
+    await post(path, {}).expect(404);
+    await runWithTenantContext(tenant.tenantId, async () => {
+      await basePrisma.user.update({
+        where: { id: adminUserId },
+        data: { active_site_id: siteId },
+      });
+    });
+
+    await post(`${booking.id}/cancel`, {}).expect(201);
+    await post(path, {}).expect(400);
+  });
+
   it('serves the not-picked-up and overdue lists to site members, only to authenticated callers and only for the active site', async () => {
     const unpicked = await createReservedBooking({
       plannedFrom: '2026-10-01T08:00:00.000Z',

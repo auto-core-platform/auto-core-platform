@@ -245,6 +245,7 @@ async function clearClosedLoanTexts(
       damage_notes_in: null,
       fee_waived_reason: null,
       daily_rate_reason: null,
+      contact_note: null,
     },
   });
   await tx.loanerVehicleDamage.updateMany({

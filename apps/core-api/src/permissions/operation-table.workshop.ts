@@ -939,6 +939,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  'LoanerBookingsController.recordContact': op(
+    'loaner.booking.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'LoanerBookingsController.markNoShow': op(
     'loaner.booking.no_show',
     BACK_OFFICE,

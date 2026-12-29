@@ -19,6 +19,7 @@ function useAvailableCards(): DashboardFixedCard[] {
   const siteCount = useMySites(readsWorkshopKpi).data?.length ?? 0
   const cards: [DashboardFixedCard, boolean][] = [
     ['bookingRequests', session?.onlineBookingEnabled === true && can(access, 'online_booking.request.read')],
+    ['loanerOverdue', can(access, 'loaner.booking.read') && session?.activeSiteId !== null],
     ['revenue', can(access, 'report.revenue.read')],
     ['receivables', canReadReceivables(access)],
     ['workshopSites', readsWorkshopKpi && siteCount >= 2],
