@@ -10,6 +10,7 @@ import {
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 import { expectNoPageScroll } from "./utils/phone-layout";
 import { trackErrors } from "./utils/track-errors";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 /** AUT-2575: a sent order is cancelled with a reason ("Rest stornieren" once goods arrived), never deleted. */
 const detail = DE_FINANCE.purchaseOrders.detail;
@@ -117,7 +118,8 @@ for (const width of [375, 1280]) {
       const bodies = await mockOrder(page, { status: "SENT" });
       await openOrder(page);
 
-      const trigger = page.getByTestId("po-cancel-order");
+      const recordPage = new RecordPagePOM(page);
+      const trigger = await recordPage.step("purchaseOrder.cancel");
       await expect(trigger).toHaveText(DE_FINANCE.actions.cancelOrder);
       if (width < 768) {
         expect(
@@ -148,10 +150,8 @@ for (const width of [375, 1280]) {
       await expect(page.getByTestId("po-read-only-note")).toHaveText(
         detail.readOnlyCancelled,
       );
-      await expect(page.getByTestId("po-cancel-order")).toHaveCount(0);
-      await expect(
-        page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }),
-      ).toHaveCount(0);
+      await recordPage.expectNotOffered("purchaseOrder.cancel");
+      await recordPage.expectNotOffered("purchaseOrder.receive");
       expect(bodies).toEqual([{ reason: REASON }]);
       await expect(page.getByText(detail.cancel.done)).toBeVisible();
       await expect(page.getByText(detail.cancel.done)).toBeHidden({ timeout: 15000 });
@@ -169,10 +169,9 @@ for (const width of [375, 1280]) {
       await mockOrder(page, { status: "PARTIAL", received: 5 });
       await openOrder(page);
 
-      await expect(page.getByTestId("po-cancel-order")).toHaveText(
-        DE_FINANCE.actions.cancelRest,
-      );
-      await page.getByTestId("po-cancel-order").click();
+      const cancel = await new RecordPagePOM(page).step("purchaseOrder.cancel");
+      await expect(cancel).toHaveText(DE_FINANCE.actions.cancelRest);
+      await cancel.click();
       const dialog = page.getByTestId("po-cancel-dialog");
       await expect(dialog.getByRole("heading")).toContainText(
         "Rest von PO-2026-0042 stornieren",

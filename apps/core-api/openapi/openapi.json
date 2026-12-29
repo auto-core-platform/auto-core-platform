@@ -21439,6 +21439,143 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/task-order": {
+      "patch": {
+        "operationId": "WorkshopController_reorderTasks",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderWorkshopTasksDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-order": {
+      "patch": {
+        "operationId": "WorkshopController_reorderTaskLines",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderWorkshopTaskLinesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/copy": {
+      "post": {
+        "operationId": "WorkshopController_copyTaskLine",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/tasks/{taskId}": {
       "patch": {
         "operationId": "WorkshopController_updateTask",
@@ -70012,6 +70149,11 @@
             "type": "number",
             "nullable": true
           },
+          "targetGross": {
+            "type": "number",
+            "nullable": true,
+            "description": "Final gross price; the server computes the invoice discount. Not with the global discount fields."
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -81724,6 +81866,68 @@
           "transfers"
         ]
       },
+      "PartSupplyOpenTransferDto": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string"
+          },
+          "transferNumber": {
+            "type": "string"
+          },
+          "fromSiteName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "APPROVED",
+              "SHIPPED"
+            ]
+          }
+        },
+        "required": [
+          "transferId",
+          "transferNumber",
+          "fromSiteName",
+          "status"
+        ]
+      },
+      "PartLineStockDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "RESERVED",
+              "PARTIAL",
+              "MISSING"
+            ],
+            "description": "RESERVED: held for the line. PARTIAL: only part is covered. MISSING: nothing is."
+          },
+          "missingQty": {
+            "type": "number",
+            "description": "Quantity neither reservation nor free stock of the site covers."
+          },
+          "openTransfers": {
+            "description": "Open transfers of this work order for the article; empty for a covered line.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartSupplyOpenTransferDto"
+            }
+          }
+        },
+        "required": [
+          "lineId",
+          "state",
+          "missingQty",
+          "openTransfers"
+        ]
+      },
       "PartSupplyDto": {
         "type": "object",
         "properties": {
@@ -81740,11 +81944,19 @@
             "items": {
               "type": "string"
             }
+          },
+          "stock": {
+            "description": "Where open part lines of a work order stand (AUT-4057); empty for sales orders.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartLineStockDto"
+            }
           }
         },
         "required": [
           "lines",
-          "missingLineIds"
+          "missingLineIds",
+          "stock"
         ]
       },
       "PublicEstimateQuestionDto": {
@@ -89372,6 +89584,10 @@
           "quantityOnHand": {
             "type": "number"
           },
+          "quantityFree": {
+            "type": "number",
+            "description": "Unreserved stock in the bins of the active site (AUT-4057)."
+          },
           "binLocation": {
             "type": "string",
             "nullable": true
@@ -89405,6 +89621,7 @@
           "description",
           "brand",
           "quantityOnHand",
+          "quantityFree",
           "binLocation",
           "costPrice",
           "retailPrice"
@@ -89620,6 +89837,36 @@
           "stagingLocationId",
           "transferGroupId",
           "movedLines"
+        ]
+      },
+      "ReorderWorkshopTasksDto": {
+        "type": "object",
+        "properties": {
+          "taskIds": {
+            "description": "All task ids of the order in their new order.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "taskIds"
+        ]
+      },
+      "ReorderWorkshopTaskLinesDto": {
+        "type": "object",
+        "properties": {
+          "lineIds": {
+            "description": "All line ids of the task in their new order; cancelled lines may be left out.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "lineIds"
         ]
       },
       "WorkshopPriceDecisionDto": {
@@ -90052,6 +90299,11 @@
             "type": "string",
             "format": "uuid",
             "description": "Existing line id for in-place update; omit to insert."
+          },
+          "clientKey": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Caller key of a new line: it becomes the line id, so sending the line again updates it instead of adding another."
           },
           "type": {
             "type": "string",

@@ -1033,4 +1033,168 @@ describe('useWorkshopTaskLineItems', () => {
       expect(sent[2]).toMatchObject({ qty: 3, unitPrice: 90 })
     })
   })
+
+  describe('new lines in overlapping saves (AUT-4068)', () => {
+    const KEYS = [1, 2, 3].map((n) => `00000000-0000-4000-8000-00000000000${n}`)
+    const part = (n: number) => ({
+      id: `li-${KEYS[n - 1]}`, type: 'PART' as const, itemNo: `P-${n}`, description: `Part ${n}`, qty: 1, unitPrice: 10,
+    })
+    const stored = (n: number, patch: object = {}) => ({ ...part(n), id: KEYS[n - 1], ...patch })
+    const core = (n: number) => ({
+      id: 'core-1', type: 'FEE' as const, itemNo: `P-${n}`, description: 'Core', qty: 1, unitPrice: 30,
+      lineKind: 'CORE_CHARGE', linkedLineId: KEYS[n - 1],
+    })
+    type Sent = Array<{ id?: string; clientKey?: string; itemNo: string; qty: number; unitPrice: number }>
+    type Edit = (lines: TaskLineItemInput[]) => TaskLineItemInput[]
+    const add =
+      (n: number): Edit =>
+      (lines) => [...lines, part(n)]
+
+    /** Every save waits until it is answered; returns the hook and the lines each save sent. */
+    function slowSaves(start: object[] = []) {
+      const answers: Array<(lines: object[] | null) => void> = []
+      mockMutateAsync.mockImplementation(
+        () =>
+          new Promise((resolve, reject) => {
+            const version = answers.length + 1
+            answers.push((lineItems) =>
+              lineItems
+                ? resolve({ id: 'order-1', tasks: [{ id: 'task-1', lineItemsVersion: version, lineItems }] })
+                : reject(new Error('offline')),
+            )
+          }),
+      )
+      const tasks = [{ id: 'task-1', lineItemsVersion: 0, lineItems: start }] as unknown as WorkshopTask[]
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({ orderId: 'order-1', isLocked: false, getTasks: () => tasks }),
+      )
+      return {
+        edit: (change: Edit) =>
+          act(async () => {
+            void result.current.updateTaskLineItems('task-1', (lines) => change(toTaskLineItems({ id: 'task-1', lineItems: lines })))
+          }),
+        answer: (lines: object[] | null) => act(async () => answers.shift()!(lines)),
+        sent: (save: number) => mockMutateAsync.mock.calls[save]![0].items as Sent,
+      }
+    }
+
+    const ids = (lines: Sent) => lines.map((line) => line.id ?? `new ${line.clientKey}`)
+
+    it('updates the lines the running saves created, so three quick parts stay three lines', async () => {
+      const { edit, answer, sent } = slowSaves()
+      await edit(add(1))
+      await edit(add(2))
+      await edit(add(3))
+      await answer([stored(1)])
+      await answer([stored(1), stored(2)])
+
+      expect(ids(sent(0))).toEqual([`new ${KEYS[0]}`])
+      expect(ids(sent(1))).toEqual([KEYS[0], `new ${KEYS[1]}`])
+      expect(ids(sent(2))).toEqual([KEYS[0], KEYS[1], `new ${KEYS[2]}`])
+    })
+
+    it('keeps a change made during the save and the price the server gave the new line', async () => {
+      const { edit, answer, sent } = slowSaves()
+      await edit(add(1))
+      await edit((lines) => lines.map((line) => ({ ...line, qty: 4 })))
+      await answer([stored(1, { unitPrice: 8, internalCostRate: 40 })])
+
+      expect(sent(1)).toEqual([expect.objectContaining({ id: KEYS[0], qty: 4, unitPrice: 8, internalCostRate: 40 })])
+    })
+
+    it('sends a line again with the same key after its save failed', async () => {
+      const { edit, answer, sent } = slowSaves()
+      await edit(add(1))
+      await edit(add(2))
+      await answer(null)
+
+      expect(ids(sent(1))).toEqual([`new ${KEYS[0]}`, `new ${KEYS[1]}`])
+    })
+
+    it('keeps the core line of a new part, also for an edit made after the first answer', async () => {
+      const { edit, answer, sent } = slowSaves()
+      await edit(add(1))
+      await edit(add(2))
+      await answer([stored(1), core(1)])
+      await edit(add(3))
+      await answer([stored(1), core(1), stored(2)])
+
+      expect(ids(sent(1))).toEqual([KEYS[0], `new ${KEYS[1]}`, 'core-1'])
+      expect(ids(sent(2))).toEqual([KEYS[0], KEYS[1], `new ${KEYS[2]}`, 'core-1'])
+    })
+
+    const fee = {
+      id: 'fee-1', type: 'FEE' as const, itemNo: 'GEB', description: 'Disposal', qty: 1, unitPrice: 1,
+      standardFeeId: 'sf-1', standardFeeAuto: true,
+    }
+
+    it.each([
+      { name: 'a core line, edit before the first answer', line: core(1), editAfterAnswer: false },
+      { name: 'a core line, edit after the first answer', line: core(1), editAfterAnswer: true },
+      { name: 'an automatic fee, edit before the first answer', line: fee, editAfterAnswer: false },
+      { name: 'an automatic fee, edit after the first answer', line: fee, editAfterAnswer: true },
+    ])('keeps a stored line removed when the save of the removal fails: $name', async ({ line, editAfterAnswer }) => {
+      const { edit, answer, sent } = slowSaves([stored(1), line])
+      const setQty =
+        (qty: number): Edit =>
+        (lines) => lines.map((row) => (row.id === KEYS[0] ? { ...row, qty } : row))
+
+      await edit(setQty(2))
+      await edit((lines) => lines.filter((row) => row.id !== line.id))
+      if (editAfterAnswer) await answer([stored(1, { qty: 2 }), line])
+      await edit(setQty(3))
+      if (!editAfterAnswer) await answer([stored(1, { qty: 2 }), line])
+      await answer(null)
+
+      expect(ids(sent(2))).toEqual([KEYS[0]])
+    })
+
+    it.each([
+      { name: 'quantity, edit before the first answer', patch: { qty: 9 }, editAfterAnswer: false, expected: { qty: 9, unitPrice: 1 } },
+      { name: 'quantity, edit after the first answer', patch: { qty: 9 }, editAfterAnswer: true, expected: { qty: 9, unitPrice: 1 } },
+      { name: 'price, edit before the first answer', patch: { unitPrice: 3 }, editAfterAnswer: false, expected: { qty: 5, unitPrice: 3 } },
+      { name: 'price, edit after the first answer', patch: { unitPrice: 3 }, editAfterAnswer: true, expected: { qty: 5, unitPrice: 3 } },
+      { name: 'discount, edit after the first answer', patch: { lineDiscountPercent: 10 }, editAfterAnswer: true, expected: { qty: 5, lineDiscountPercent: 10 } },
+    ])('keeps a changed fee value when the save of the change fails: $name', async ({ patch, editAfterAnswer, expected }) => {
+      const start = { ...fee, qty: 4 }
+      const { edit, answer, sent } = slowSaves([stored(1), start])
+      const set =
+        (id: string, values: object): Edit =>
+        (lines) => lines.map((row) => (row.id === id ? { ...row, ...values } : row))
+      const firstAnswer = [stored(1, { qty: 5 }), { ...start, qty: 5 }]
+
+      await edit(set(KEYS[0], { qty: 5 }))
+      await edit(set(fee.id, patch))
+      if (editAfterAnswer) await answer(firstAnswer)
+      await edit(set(KEYS[0], { qty: 6 }))
+      if (!editAfterAnswer) await answer(firstAnswer)
+      await answer(null)
+
+      expect(sent(2)[1]).toMatchObject({ id: fee.id, ...expected })
+    })
+
+    it('keeps a fee quantity set back during the saves, also when that save fails', async () => {
+      const { edit, answer, sent } = slowSaves([fee])
+      const setQty =
+        (qty: number): Edit =>
+        (lines) => lines.map((row) => ({ ...row, qty }))
+
+      await edit(setQty(9))
+      await edit(setQty(1))
+      await edit(setQty(1))
+      await answer([{ ...fee, qty: 9 }])
+      await answer(null)
+
+      expect(sent(2)).toEqual([expect.objectContaining({ id: fee.id, qty: 1 })])
+    })
+
+    it('removes a part taken off during the save together with its core line', async () => {
+      const { edit, answer, sent } = slowSaves()
+      await edit(add(1))
+      await edit(() => [])
+      await answer([stored(1), core(1)])
+
+      expect(sent(1)).toEqual([])
+    })
+  })
 })

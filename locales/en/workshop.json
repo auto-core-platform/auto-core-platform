@@ -1261,7 +1261,7 @@
       "shortage": "Shortage {{qty}}",
       "scanLabel": "Scan",
       "scanPlaceholder": "Scan part number",
-      "scanCounted": "{{itemNo}}: {{count}} of {{open}}",
+      "scanCounted": "{{itemNo}}: {{counted}} of {{open}}",
       "scanComplete": "{{itemNo}}: already complete",
       "scanUnknown": "{{code}}: not needed, nothing booked",
       "pickAll": "Pick All",
@@ -2413,6 +2413,16 @@
       "missingComplaint": "Enter the complaint to save."
     }
   },
+  "invoiceDiscount": {
+    "label": "Total discount",
+    "mode": "Total discount type",
+    "finalPrice": "Final gross price",
+    "hintLabel": "About total discount and final price",
+    "info": "Applies to the whole invoice, on top of the line discounts. For a final price the system computes the discount; a leftover cent shows as rounding.",
+    "afterDraft": "Total discount and final price after the draft",
+    "invalid": "0–100 % or an amount, max. 2 decimals",
+    "invalidPrice": "Amount above 0, max. 2 decimals"
+  },
   "checkoutSummary": {
     "previewDraft": "Preview",
     "shopSupplies": "Shop supplies",
@@ -3382,6 +3392,11 @@
       "package": "Package",
       "deduction": "Deduction"
     },
+    "moveTaskUp": "Move up",
+    "moveTaskDown": "Move down",
+    "titleAria": "Change title of {{title}}",
+    "moveTaskAction": "Move task",
+    "titleEdit": "Change title",
     "clocked": {
       "line": "Planned {{planned}} · Clocked {{clocked}} · Billed {{billed}}",
       "running": "running"
@@ -3426,7 +3441,7 @@
       "FEE": "Add “{{text}}” as fee"
     },
     "freeText": "Free text, not in stock",
-    "stock": "Stock: {{qty}}",
+    "stockFree": "{{free}} of {{total}} free",
     "searching": "Searching...",
     "qtyPlaceholder": "Qty",
     "hoursPlaceholder": "Hours",
@@ -3522,6 +3537,9 @@
     "hoursUnit": "h",
     "partInStock": "In stock",
     "partMissing": "Not in stock",
+    "partReserved": "Reserved",
+    "partPartial": "Partial · {{qty}} short",
+    "partShort": "{{qty}} short",
     "partOrdered": "Ordered",
     "enterPriceAria": "No price, enter price: {{name}}",
     "colTotal": "Total",
@@ -3543,7 +3561,13 @@
     "discountAmountAria": "Discount in EUR for {{name}}",
     "discountModeAria": "Discount type for {{name}}",
     "discountAmountValue": "Discount {{amount}}",
-    "discountMax": "At most {{max}}"
+    "discountMax": "At most {{max}}",
+    "copy": "Copy",
+    "copyLineAction": "Copy line",
+    "moveLineAction": "Move line",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "descriptionAria": "Change description of {{name}}"
   },
   "estimateCard": {
     "versionMenu": "More for version {{version}}",
@@ -3657,6 +3681,16 @@
     "difference": "Difference"
   },
   "partSupply": {
+    "pendingTransfer": {
+      "REQUESTED": "Transfer requested from {{site}}",
+      "APPROVED": "Transfer approved from {{site}}"
+    },
+    "order": "Order",
+    "transfer": "Transfer",
+    "siteFree": "{{site}} {{qty}} free",
+    "orderAria": "Order missing part {{name}}",
+    "transferAria": "Transfer {{name}} from {{site}}",
+    "otherSitesFailed": "Other sites not loaded.",
     "orderedFrom": "Ordered from {{vendor}}",
     "arrives": "due {{date}}",
     "noDate": "no date",
@@ -5925,6 +5959,9 @@
       "VEHICLE_RECORDS": "Vehicle data recorded – car stays"
     }
   },
+  "sort": {
+    "failed": "Change not saved."
+    },
   "missingWork": {
     "title": "What is missing?",
     "noLine": "{{clocked}} h clocked, no labor",

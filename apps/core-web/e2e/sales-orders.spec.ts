@@ -26,6 +26,7 @@ import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import { mockSalesOrderSurroundings } from './utils/mock-sales-order-surroundings'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 
 test.beforeEach(({ page }) => mockSalesOrderSurroundings(page))
 
@@ -180,7 +181,7 @@ test.describe('Sales orders list after mutations (AUT-1628)', () => {
     await expect(row).toContainText(deEnums.status.DRAFT)
 
     await row.getByText('SO-2026-1301').click()
-    await page.locator('[data-action-id="salesOrder.createInvoice"]').click()
+    await new RecordPagePOM(page).run('salesOrder.createInvoice')
     await page.getByRole('alertdialog').getByRole('button', { name: deSales.orders.detail.createInvoice }).click()
     await expect.poll(() => invoiceCreated).toBe(true)
 
@@ -1210,7 +1211,7 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     )
 
     await page.goto(`/sales-orders/${order.id}`)
-    await page.locator('[data-action-id="salesOrder.createInvoice"]').click()
+    await new RecordPagePOM(page).run('salesOrder.createInvoice')
     await page.getByRole('alertdialog').getByRole('button', { name: deSales.orders.detail.createInvoice }).click()
 
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-disc-1\/edit/)
@@ -1239,7 +1240,7 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
     const health = watchPageHealth(page)
     await page.goto(`/sales-orders/${order.id}`)
 
-    const action = page.locator('[data-action-id="salesOrder.createInvoice"]')
+    const action = await new RecordPagePOM(page).step('salesOrder.createInvoice')
     await expect(action).toHaveText(deSales.orders.detail.openInvoiceDraft)
     const card = page.getByTestId('sales-order-invoice-card')
     await expect(card).toContainText('RE-D-14')
@@ -1281,7 +1282,7 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
       }),
     )
     await page.goto(`/sales-orders/${order.id}`)
-    await page.locator('[data-action-id="salesOrder.createInvoice"]').click()
+    await new RecordPagePOM(page).run('salesOrder.createInvoice')
     await page.getByRole('alertdialog').getByRole('button', { name: deSales.orders.detail.createInvoice }).click()
 
     await expect(page.getByText(deErrors.codes.SALES_ORDER_HAS_INVOICE).first()).toBeVisible()
@@ -1389,7 +1390,7 @@ test.describe('Sales order with an existing invoice draft (AUT-1595)', () => {
       route.fulfill({ json: order }),
     )
     await page.goto(`/sales-orders/${order.id}`)
-    await expect(page.locator('[data-action-id="salesOrder.createInvoice"]')).toHaveText(deSales.orders.detail.createInvoice)
+    await expect(await new RecordPagePOM(page).step('salesOrder.createInvoice')).toHaveText(deSales.orders.detail.createInvoice)
     await expect(page.getByTestId('sales-order-invoice-card')).toHaveCount(0)
   })
 })

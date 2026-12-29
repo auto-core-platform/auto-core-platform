@@ -36,7 +36,8 @@ export function catalogPartSelect(tenantId: string, siteId: string) {
       },
       select: {
         quantity_on_hand: true,
-        location: { select: { code: true } },
+        quantity_reserved: true,
+        location: { select: { code: true, type: true, deletedAt: true } },
       },
       orderBy: [{ location: { code: 'asc' } }],
     },
@@ -56,6 +57,7 @@ export interface CatalogPartResult {
   description: string;
   brand: string | null;
   quantityOnHand: number;
+  quantityFree: number;
   binLocation: string | null;
   costPrice: number | null;
   retailPrice: number | null;
@@ -72,6 +74,23 @@ export function toCatalogPart(item: CatalogPartRow): CatalogPartResult {
     (sum, stock) => sum + Number(stock.quantity_on_hand),
     0,
   );
+  // Free as the reservation counts it: bins only, each at least 0.
+  const quantityFree = item.stocks
+    .filter(
+      ({ location }) =>
+        location.type === LocationType.bin && !location.deletedAt,
+    )
+    .reduce(
+      (sum, stock) =>
+        sum.add(
+          Prisma.Decimal.max(
+            stock.quantity_on_hand.sub(stock.quantity_reserved),
+            0,
+          ),
+        ),
+      new Prisma.Decimal(0),
+    )
+    .toNumber();
   const preferredLocation = item.stocks.find(
     (stock) => Number(stock.quantity_on_hand) > 0,
   );
@@ -84,6 +103,7 @@ export function toCatalogPart(item: CatalogPartRow): CatalogPartResult {
     ...discontinuedMark(item),
     brand: item.brand?.name ?? null,
     quantityOnHand,
+    quantityFree,
     binLocation: preferredLocation?.location.code ?? null,
     costPrice: item.cost_price === null ? null : Number(item.cost_price),
     retailPrice: Number(item.retail_price),

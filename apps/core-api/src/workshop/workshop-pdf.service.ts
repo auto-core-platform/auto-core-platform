@@ -31,7 +31,10 @@ import {
   persistWorkshopCheckInEvidencePdfArchiveRecord,
   uploadWorkshopCheckInEvidencePdfArchiveObject,
 } from './workshop-pdf-check-in-archive.js';
-import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import {
+  WORKSHOP_LINE_ITEM_ORDER,
+  WORKSHOP_TASK_ORDER,
+} from './workshop-line-item-order.js';
 
 export type WorkshopPdfRequestGenerationResponse = {
   mode: 'cached' | 'enqueued' | 'generated';
@@ -295,6 +298,7 @@ export class WorkshopPdfService {
         customer: true,
         vehicle: true,
         tasks: {
+          orderBy: WORKSHOP_TASK_ORDER,
           include: {
             mechanic: { select: { name: true } },
             bay: { select: { name: true } },

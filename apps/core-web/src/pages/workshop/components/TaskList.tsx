@@ -1,6 +1,6 @@
-import { ChevronRight, Plus, Search, StickyNote } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, Pencil, Plus, Search, StickyNote } from 'lucide-react'
 import { NEW_TASK_INPUT_ID } from '@/features/workshop/task-capture-anchor'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
 import { taskPartsState } from '@/features/workshop/task-part-count'
@@ -33,7 +34,7 @@ import { TaskLineItemsSavingStatus } from '@/components/workshop/TaskLineItemsSa
 import { TaskPackagePicker } from '@/components/workshop/TaskPackagePicker'
 import { DeductionDialog } from '@/components/workshop/DeductionDialog'
 import { TASK_FACT_LABEL, TASK_TOOL } from '@/components/workshop/task-detail-look'
-import { DocumentMoreMenu, menuEntry } from '@/components/document/DocumentMoreMenu'
+import { DocumentMoreMenu, menuEntry, type MenuEntry } from '@/components/document/DocumentMoreMenu'
 import { TaskLaborEntries } from '@/components/workshop/TaskLaborEntries'
 import { TaskMandatoryControl } from '@/components/workshop/TaskMandatoryControl'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
@@ -41,6 +42,9 @@ import { TaskRecallPayerNote } from '@/components/workshop/TaskRecallPayerNote'
 import { TaskCostBearerPaletteActions } from '@/components/workshop/TaskCostBearerPaletteActions'
 import { TaskMechanicControl } from '@/components/workshop/TaskMechanicControl'
 import { TaskMechanicPaletteActions } from '@/components/workshop/TaskMechanicPaletteActions'
+import { TaskOrderPaletteActions } from '@/components/workshop/TaskOrderPaletteActions'
+import { TaskTitleEditor } from '@/components/workshop/TaskTitleEditor'
+import { useChangeTaskOrder } from '@/components/workshop/use-change-task-order'
 import { ENTITY_ACTION_IDS, findEntityActionById } from '@/features/actions/entity-action'
 import {
   sanitizeActionIdSegment,
@@ -160,6 +164,7 @@ export function TaskList({
         readOnly={sections.isLocked}
       />
       <TaskMechanicPaletteActions order={sections.order} tasks={sections.tasks} />
+      <TaskOrderPaletteActions order={sections.order} tasks={sections.tasks} readOnly={sections.isLocked} />
       <ReportedIssueLine
         order={sections.order}
         isLocked={sections.isLocked}
@@ -243,6 +248,8 @@ function RepairTasksCard({
       cell: (task, state) => (
         <div className='min-w-0'>
           <TaskTitleCell
+            orderId={order.id}
+            readOnly={isLocked}
             task={task}
             unsafe={unsafeTasks.has(task.id)}
             expanded={state.expanded}
@@ -316,6 +323,7 @@ function RepairTasksCard({
           renderDetail={(task) => (
             <TaskRowDetails
               task={task}
+              taskIds={tasks.map((candidate) => candidate.id)}
               workshopOrderId={order.id}
               laborContext={laborContext}
               lineItems={toTaskLineItems(task)}
@@ -349,12 +357,16 @@ function RepairTasksCard({
 
 /** The expand toggle with the task title: the first column of the task table. */
 function TaskTitleCell({
+  orderId,
+  readOnly,
   task,
   unsafe,
   expanded,
   detailId,
   onToggleExpanded,
 }: {
+  orderId: string
+  readOnly: boolean
   task: WorkshopTask
   /** An open safety defect belongs to this task. */
   unsafe: boolean
@@ -363,6 +375,8 @@ function TaskTitleCell({
   onToggleExpanded: () => void
 }) {
   const { t } = useTranslation('workshop')
+  const [renaming, setRenaming] = useState(false)
+  if (renaming) return <TaskTitleEditor orderId={orderId} task={task} onClose={() => setRenaming(false)} />
   return (
     <div className='flex min-w-0 items-center'>
       <button
@@ -384,6 +398,20 @@ function TaskTitleCell({
         {unsafe ? <Badge variant='destructive' className='ml-1 shrink-0'>{t('taskList.safetyDefect')}</Badge> : null}
         <TaskNoteMark notes={task.mechanicNotes} />
       </button>
+      {expanded && !readOnly ? (
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon'
+          className='size-8 shrink-0 max-md:size-11 pointer-coarse:size-11'
+          aria-label={t('taskList.titleEdit')}
+          title={t('taskList.titleEdit')}
+          data-action-exempt='ui-state'
+          onClick={() => setRenaming(true)}
+        >
+          <Pencil className='size-3.5 text-muted-foreground' aria-hidden='true' />
+        </Button>
+      ) : null}
     </div>
   )
 }
@@ -597,20 +625,37 @@ type TaskRowActionsProps = {
   actionBinding: WorkOrderDetailActionBinding
 }
 
-/** "⋯" of an expanded task: deleting it, the same entry Cmd+K offers per task. */
-function TaskMoreMenu({ task, isLocked, onTaskDelete, canDeleteTask, isDeletingTask, actionBinding }: TaskRowActionsProps) {
+/** AUT-4061: "Nach oben" and "Nach unten" of one task. */
+function useTaskMoveEntries(orderId: string, taskId: string, taskIds: string[]): MenuEntry[] {
+  const { t } = useTranslation('workshop')
+  const { move, isPending } = useChangeTaskOrder(orderId, taskIds)
+  if (taskIds.length < 2) return []
+  const index = taskIds.indexOf(taskId)
+  return (['up', 'down'] as const).map((direction) => ({
+    id: `task-move-${direction}-${taskId}`,
+    label: t(direction === 'up' ? 'taskList.moveTaskUp' : 'taskList.moveTaskDown'),
+    icon: direction === 'up' ? ArrowUp : ArrowDown,
+    disabled: isPending || index === (direction === 'up' ? 0 : taskIds.length - 1),
+    danger: false,
+    run: () => void move(taskId, direction),
+  }))
+}
+
+/** "⋯" of an expanded task: moving and deleting it, the same entries Cmd+K offers per task. */
+function TaskMoreMenu({ task, taskIds, workshopOrderId, isLocked, onTaskDelete, canDeleteTask, isDeletingTask, actionBinding }: TaskRowActionsProps & { taskIds: string[]; workshopOrderId: string }) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
+  const moves = useTaskMoveEntries(workshopOrderId, task.id, taskIds)
   const { definitions, record, access } = actionBinding
   const context = { navigate, page: { requestDeleteTask: onTaskDelete } }
   const remove = findEntityActionById(definitions, `${ENTITY_ACTION_IDS.workOrderDeleteTask}.${sanitizeActionIdSegment(task.id)}`, record, context)
-  if (!remove || isLocked) return null
-  const entries = menuEntry(remove, record, context, access, { disabled: isDeletingTask || !canDeleteTask, danger: true })
+  if (isLocked) return null
+  const entries = remove ? menuEntry(remove, record, context, access, { disabled: isDeletingTask || !canDeleteTask, danger: true }) : []
   // Not locked, so an issued invoice is what keeps the task.
   const note = canDeleteTask ? null : t('taskList.deleteTaskInvoiced')
   return (
     <DocumentMoreMenu
-      entries={entries.map((entry) => ({ ...entry, label: t('taskList.deleteTask'), note }))}
+      entries={[...moves, ...entries.map((entry) => ({ ...entry, label: t('taskList.deleteTask'), note }))]}
       label={t('taskList.taskMenu', { title: task.title })}
       triggerClassName={cn(TASK_TOOL, 'px-2')}
     />
@@ -618,7 +663,7 @@ function TaskMoreMenu({ task, isLocked, onTaskDelete, canDeleteTask, isDeletingT
 }
 
 /** Below the entry line, quiet: parts that fit, a package, a deduction, and what is needed now and then. */
-function TaskTools({ vehicleId, onAddDeduction, ...props }: TaskRowActionsProps & { vehicleId?: string | null; onAddDeduction: (line: TaskLineItem) => void; workshopOrderId: string }) {
+function TaskTools({ vehicleId, onAddDeduction, ...props }: TaskRowActionsProps & { taskIds: string[]; vehicleId?: string | null; onAddDeduction: (line: TaskLineItem) => void; workshopOrderId: string }) {
   const { t } = useTranslation('workshop')
   const { task, isLocked, onOpenFitmentSearch, actionBinding, workshopOrderId } = props
   return (
@@ -734,6 +779,7 @@ export function toTaskLineItems(task: Pick<WorkshopTask, 'id'> & { lineItems?: U
 
 type TaskRowDetailsProps = TaskRowActionsProps & {
   workshopOrderId: string
+  taskIds: string[]
   laborContext: LaborResolveContext
   lineItems: TaskLineItem[]
   onTaskLineItemsChange: (taskId: string, items: TaskLineItem[], options?: { returnLocationId?: string }) => void
@@ -742,6 +788,7 @@ type TaskRowDetailsProps = TaskRowActionsProps & {
 
 function TaskRowDetails({
   task,
+  taskIds,
   workshopOrderId,
   laborContext,
   lineItems,
@@ -778,6 +825,7 @@ function TaskRowDetails({
           tools={
             <TaskTools
               {...rowActions}
+              taskIds={taskIds}
               workshopOrderId={workshopOrderId}
               vehicleId={laborContext.vehicleId}
               onAddDeduction={(line) => onTaskLineItemsChange(task.id, [...lineItems, line])}

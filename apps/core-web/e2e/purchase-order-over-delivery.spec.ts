@@ -11,6 +11,7 @@ import {
   createMockListResponse,
 } from "./utils/mock-factories";
 import { mockDeliveryTargets } from "./utils/mock-delivery-targets";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 test.beforeEach(async ({ page }) => mockDeliveryTargets(page));
 
@@ -75,7 +76,7 @@ async function openReceiveDialog(
     json([createMockStorageLocation({ id: "wh-parts", code: "WH-VIE-01", name: "Teilelager", type: "warehouse" })]),
   );
   await page.goto(`/purchase-orders/${PO_ID}`);
-  await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+  await new RecordPagePOM(page).run("purchaseOrder.receive");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   return {

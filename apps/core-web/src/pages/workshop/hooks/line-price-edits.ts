@@ -1,5 +1,5 @@
 import type { TaskLineItemInput } from './useWorkshopTaskLineItems'
-import type { SavedLines } from './rebaseStandardFeeLines'
+import { editedFeeFields, type SavedLines } from './rebaseStandardFeeLines'
 
 function discountChanged(seen: TaskLineItemInput, next: TaskLineItemInput): boolean {
   return (
@@ -10,7 +10,8 @@ function discountChanged(seen: TaskLineItemInput, next: TaskLineItemInput): bool
 
 /**
  * AUT-4062: marks the lines whose price or discount the user changed, each on its own. The marks stay while
- * saves run, so a typed value is sent again also after the save that carried it has failed.
+ * saves run, so a typed value is sent again also after the save that carried it has failed. Fee lines also mark
+ * their other values.
  */
 export function markPriceEdits(seen: TaskLineItemInput[], next: TaskLineItemInput[]): TaskLineItemInput[] {
   const seenById = new Map(seen.map((line) => [line.id, line]))
@@ -21,6 +22,7 @@ export function markPriceEdits(seen: TaskLineItemInput[], next: TaskLineItemInpu
       ...line,
       priceEdited: before.priceEdited || before.unitPrice !== line.unitPrice,
       discountEdited: before.discountEdited || discountChanged(before, line),
+      feeEdits: editedFeeFields(before, line),
     }
   })
 }

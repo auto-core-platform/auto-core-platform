@@ -9937,6 +9937,9 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "quantityOnHand": {
               "type": "number"
             },
+            "quantityFree": {
+              "type": "number"
+            },
             "binLocation": {
               "type": [
                 "string",
@@ -10002,6 +10005,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "description",
             "brand",
             "quantityOnHand",
+            "quantityFree",
             "binLocation",
             "costPrice",
             "retailPrice",
@@ -22006,6 +22010,9 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "quantityOnHand": {
               "type": "number"
             },
+            "quantityFree": {
+              "type": "number"
+            },
             "binLocation": {
               "type": [
                 "string",
@@ -22071,6 +22078,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "description",
             "brand",
             "quantityOnHand",
+            "quantityFree",
             "binLocation",
             "costPrice",
             "retailPrice",

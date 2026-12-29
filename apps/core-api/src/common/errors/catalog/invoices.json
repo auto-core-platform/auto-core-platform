@@ -106,6 +106,15 @@
     "public": true,
     "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422."
   },
+  "INVOICE_DISCOUNT_TARGET_TOO_HIGH": {
+    "en": "The final price is above the total without a discount.",
+    "de": "Der Endpreis liegt über der Summe ohne Rabatt.",
+    "public": true,
+    "params": [
+      "max"
+    ],
+    "note": "AUT-4064"
+  },
   "INVOICE_DISCOUNT_LINE_NOT_FOUND": {
     "en": "Discount line item does not belong to this invoice.",
     "de": "Die Rabattposition gehört nicht zu dieser Rechnung.",

@@ -42,7 +42,10 @@ import {
 } from './shop-supplies.helpers.js';
 import { assertDocumentTotalsWithinCap } from '../workshop/workshop-document-total-cap.js';
 import { assertWorkshopInvoiceNotBelowZero } from '../workshop/workshop-deduction-line.js';
-import { WORKSHOP_LINE_ITEM_ORDER } from '../workshop/workshop-line-item-order.js';
+import {
+  compareWorkshopSortOrder,
+  WORKSHOP_LINE_ITEM_ORDER,
+} from '../workshop/workshop-line-item-order.js';
 import {
   workshopOrderAlreadyInvoiced,
   workshopOrderNoBillableLines,
@@ -117,6 +120,7 @@ export interface DraftInvoiceLineItemInput {
   /** AUT-4352: LABOR priced with the operation's fixed price. */
   is_fixed_price?: boolean;
   createdAt?: Date;
+  position?: number | null;
   tenant_id?: string;
 }
 
@@ -382,11 +386,13 @@ export function calculateInvoiceTotals(
   lineItems: TotalledDraftLine[],
   globalDiscountType: DiscountType | null = null,
   globalDiscountValue: Prisma.Decimal | null = null,
+  agreedGross: Prisma.Decimal | null = null,
 ): InvoiceTotals {
   const totals = computeStandardInvoiceTotals(
     billedInvoiceLines(lineItems),
     globalDiscountType,
     globalDiscountValue,
+    agreedGross,
   );
   return {
     ...totals,
@@ -574,26 +580,6 @@ export interface DraftInvoiceLinesResult {
   totals: InvoiceTotals;
 }
 
-function compareWorkshopTasksForInvoice(
-  a: { id: string; createdAt?: Date },
-  b: { id: string; createdAt?: Date },
-): number {
-  const aCreated = a.createdAt?.getTime() ?? 0;
-  const bCreated = b.createdAt?.getTime() ?? 0;
-  if (aCreated !== bCreated) return aCreated - bCreated;
-  return a.id.localeCompare(b.id);
-}
-
-function comparePackageLines(
-  a: { id: string; createdAt?: Date },
-  b: { id: string; createdAt?: Date },
-): number {
-  return (
-    (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0) ||
-    a.id.localeCompare(b.id)
-  );
-}
-
 /**
  * Keeps the lines of one package together, in the package's item order, at the position of
  * its first line; every other line keeps its position.
@@ -616,13 +602,19 @@ export function groupPackageLines<
     if (!group) return [line];
     if (emitted.has(group)) return [];
     emitted.add(group);
-    return (byGroup.get(group) ?? []).sort(comparePackageLines);
+    return (byGroup.get(group) ?? []).sort(compareWorkshopSortOrder);
   });
 }
 
 /** Billable (non-cancelled) lines of the tasks in invoice order, package lines kept together. */
 export function sortedBillableLinesOfTask<
-  L extends DraftInvoiceLineItemInput & { id: string },
+  L extends {
+    id: string;
+    linked_line_id?: string | null;
+    part_execution_status?: WorkshopPartLineExecutionStatus | null;
+    package_group_id?: string | null;
+    createdAt?: Date;
+  },
 >(task: { line_items?: L[] }): L[] {
   return groupPackageLines(
     withoutLinesOfCancelledParts(task.line_items ?? [])
@@ -631,14 +623,14 @@ export function sortedBillableLinesOfTask<
           line.part_execution_status !==
           WorkshopPartLineExecutionStatus.CANCELLED,
       )
-      .sort(comparePackageLines),
+      .sort(compareWorkshopSortOrder),
   );
 }
 
 export function sortTasksForInvoice<T extends { id: string; createdAt?: Date }>(
   tasks: T[],
 ): T[] {
-  return [...tasks].sort(compareWorkshopTasksForInvoice);
+  return [...tasks].sort(compareWorkshopSortOrder);
 }
 
 /**

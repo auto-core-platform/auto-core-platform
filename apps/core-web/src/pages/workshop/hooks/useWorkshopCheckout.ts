@@ -116,7 +116,12 @@ export function useWorkshopCheckout({
   const draftBlockReason = getCheckoutBlockReason({ orderStatus: order?.status, activeInvoiceId, invoiceStatus, tasks })
 
   const customerBlock = invoiceBlockOf(order)
-  const invalidDiscount = hasInvalidDiscount(groupedCheckoutTasks, discounts.taskDiscountOverrides, isLocked)
+  const invalidDiscount = hasInvalidDiscount(
+    groupedCheckoutTasks,
+    discounts.taskDiscountOverrides,
+    isLocked,
+    discounts.invalidInvoiceDiscount,
+  )
   const gate = gateInvalidDiscount(invalidDiscount, {
     canCreate: orderAllowsDraft && draftBlockReason?.kind !== 'noLines',
     canIssue: orderAllowsIssue,
@@ -156,6 +161,7 @@ export function useWorkshopCheckout({
     setLineDiscountOverrides: discounts.setLineDiscountOverrides,
     onReopenTask,
     requestDiscountSave: discountSave.requestSave,
+    invoiceDiscountSettled: discountSave.invoiceDiscountSettled,
   })
 
   const { footerProps } = buildWorkshopCheckoutChrome({
@@ -252,7 +258,14 @@ export function useWorkshopCheckout({
     handleLineDiscountTypeChange: handlers.handleLineDiscountTypeChange,
     handleLineDiscountValueChange: handlers.handleLineDiscountValueChange,
     handleReopenTask: handlers.handleReopenTask,
-    footerProps: { ...footerProps, costBearers: billing.costBearers, orderInvoices: order?.invoices, onRetryVatRates: vatRates.onRetry },
+    footerProps: {
+      ...footerProps,
+      costBearers: billing.costBearers,
+      orderInvoices: order?.invoices,
+      onRetryVatRates: vatRates.onRetry,
+      onSaveInvoiceDiscount: discountSave.saveInvoiceDiscount,
+      onInvoiceDiscountInvalid: discounts.setInvalidInvoiceDiscount,
+    },
   }
 }
 
@@ -273,7 +286,10 @@ function useCheckoutDiscountDraft() {
   const [expandedTaskGroups, setExpandedTaskGroups] = useState<Record<string, boolean>>({})
   const [taskDiscountOverrides, setTaskDiscountOverrides] = useState<Record<string, string>>({})
   const [lineDiscountOverrides, setLineDiscountOverrides] = useState<Record<string, DiscountState>>({})
+  const [invalidInvoiceDiscount, setInvalidInvoiceDiscount] = useState(false)
   return {
+    invalidInvoiceDiscount,
+    setInvalidInvoiceDiscount,
     expandedTaskGroups,
     setExpandedTaskGroups,
     taskDiscountOverrides,

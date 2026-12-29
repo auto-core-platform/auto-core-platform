@@ -3,6 +3,7 @@ import { DE_FINANCE } from "./helpers/de-finance";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { trackErrors } from "./utils/track-errors";
 import { mockPurchaseOrder, openPurchaseOrder, PO_MOCK_ID } from "./utils/purchase-order-mocks";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 const SEND = DE_FINANCE.purchaseOrders.detail.send;
 
@@ -108,7 +109,7 @@ for (const width of [375, 1280]) {
       const input = await openQuantityField(page);
       await input.fill("14");
 
-      await page.getByRole("button", { name: DE_FINANCE.actions.send }).click();
+      await new RecordPagePOM(page).run("purchaseOrder.send");
       await page.getByLabel(SEND.recipient).fill("sales@teilehandel.example");
       const submit = page.getByRole("button", { name: SEND.submit, exact: true });
       await submit.click();
@@ -136,7 +137,7 @@ for (const width of [375, 1280]) {
       const input = await openQuantityField(page);
       await input.fill("14");
 
-      await page.getByRole("button", { name: DE_FINANCE.actions.markAsSent }).click();
+      await new RecordPagePOM(page).run("purchaseOrder.markAsSent");
 
       await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.markedSent)).toBeVisible();
       expect(writes).toEqual([{ quantity: 14 }, "mark-as-sent"]);
@@ -157,7 +158,7 @@ for (const width of [375, 1280]) {
       const input = await openQuantityField(page);
       await input.fill("100000");
 
-      await page.getByRole("button", { name: DE_FINANCE.actions.markAsSent }).click();
+      await new RecordPagePOM(page).run("purchaseOrder.markAsSent");
 
       await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.quantityNotSaved)).toBeVisible();
       await page.waitForTimeout(500);
@@ -182,7 +183,7 @@ for (const width of [375, 1280]) {
       const input = await openQuantityField(page);
       await input.fill("100000");
 
-      await page.getByRole("button", { name: DE_FINANCE.actions.send }).click();
+      await new RecordPagePOM(page).run("purchaseOrder.send");
       await page.getByLabel(SEND.recipient).fill("sales@teilehandel.example");
       await page.getByRole("button", { name: SEND.submit, exact: true }).click();
 

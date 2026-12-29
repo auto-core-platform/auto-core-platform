@@ -49,6 +49,46 @@ export class PartSupplyLineDto {
   transfers!: PartSupplyTransferDto[];
 }
 
+/** A stock transfer to the active site that still brings the article of a line. */
+export class PartSupplyOpenTransferDto {
+  @ApiProperty()
+  transferId!: string;
+
+  @ApiProperty()
+  transferNumber!: string;
+
+  @ApiProperty()
+  fromSiteName!: string;
+
+  @ApiProperty({ enum: ['REQUESTED', 'APPROVED', 'SHIPPED'] })
+  status!: 'REQUESTED' | 'APPROVED' | 'SHIPPED';
+}
+
+export class PartLineStockDto {
+  @ApiProperty()
+  lineId!: string;
+
+  @ApiProperty({
+    enum: ['RESERVED', 'PARTIAL', 'MISSING'],
+    description:
+      'RESERVED: held for the line. PARTIAL: only part is covered. MISSING: nothing is.',
+  })
+  state!: 'RESERVED' | 'PARTIAL' | 'MISSING';
+
+  @ApiProperty({
+    description:
+      'Quantity neither reservation nor free stock of the site covers.',
+  })
+  missingQty!: number;
+
+  @ApiProperty({
+    type: [PartSupplyOpenTransferDto],
+    description:
+      'Open transfers of this work order for the article; empty for a covered line.',
+  })
+  openTransfers!: PartSupplyOpenTransferDto[];
+}
+
 export class PartSupplyDto {
   @ApiProperty({
     type: [PartSupplyLineDto],
@@ -62,4 +102,11 @@ export class PartSupplyDto {
       'Open part lines that free stock of the site cannot cover (requested or on order); empty for sales orders.',
   })
   missingLineIds!: string[];
+
+  @ApiProperty({
+    type: [PartLineStockDto],
+    description:
+      'Where open part lines of a work order stand (AUT-4057); empty for sales orders.',
+  })
+  stock!: PartLineStockDto[];
 }

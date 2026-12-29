@@ -10,7 +10,7 @@ interface LineItemUpdatesInput {
   onLineItemsChange: (items: TaskLineItem[]) => void
 }
 
-/** Edits of one existing line (quantity, price, actual hours) and its removal. */
+/** Edits of one existing line (text, quantity, price, actual hours) and its removal. */
 export function useLineItemUpdates({
   lineItems,
   readOnly,
@@ -22,6 +22,13 @@ export function useLineItemUpdates({
     if (!target || target.qty === nextQty) return
 
     onLineItemsChange(patchLineItem(lineItems, lineItemId, { qty: nextQty }))
+  }
+
+  /** AUT-4061: the text on the invoice; an empty one keeps the stored text. */
+  function updateLineItemDescription(lineItemId: string, nextDescription: string) {
+    const description = nextDescription.trim()
+    if (readOnly || !description) return
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, { description }))
   }
 
   function updateLineItemUnitPrice(lineItemId: string, nextUnitPrice: number) {
@@ -66,5 +73,5 @@ export function useLineItemUpdates({
     onLineItemsChange(lineItems.filter((lineItem) => lineItem.id !== lineItemId && lineItem.linkedLineId !== lineItemId))
   }
 
-  return { updateLineItemQuantity, updateLineItemUnitPrice, updateLineItemDiscount, updateLineItemVat, updateLineItemBearer, updateLaborActualHours, removeLineItem }
+  return { updateLineItemDescription, updateLineItemQuantity, updateLineItemUnitPrice, updateLineItemDiscount, updateLineItemVat, updateLineItemBearer, updateLaborActualHours, removeLineItem }
 }

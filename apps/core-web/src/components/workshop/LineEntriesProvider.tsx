@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import type { CatalogPartSearchItem, WorkshopTask } from '@/api/types'
 import { registerLineEntryPage } from '@/features/workshop/settle-line-entries'
 import { formatNumber } from '@/lib/format'
+import { generateId } from '@/lib/id'
 import type { LaborResolveContext } from './labor-resolution'
 import { LineEntriesContext, needsUser, type EntryRow, type LineAmounts, type LineEntries } from './line-entries-context'
 import { draftToLine, partDraft, priceDraft, type TaskLineDraft } from './task-line-draft'
@@ -37,7 +38,6 @@ export function LineEntriesProvider({ children, ...page }: LineEntriesProviderPr
     latest.current = page
   })
   const rows = useRef(new Map<string, EntryRow>())
-  const lineSeq = useRef(0)
 
   const taskOf = (taskId: string) => latest.current.tasks.find((task) => task.id === taskId)
 
@@ -48,8 +48,8 @@ export function LineEntriesProvider({ children, ...page }: LineEntriesProviderPr
   function addLine(taskId: string, draft: TaskLineDraft, amounts: LineAmounts): Promise<boolean> | null {
     const task = taskOf(taskId)
     if (!task || latest.current.isLocked) return null
-    lineSeq.current += 1
-    const next = draftToLine(`li-${taskId}-${lineSeq.current}`, draft, amounts)
+    // AUT-4068: the key stays with the line, so a later save updates it instead of adding it again.
+    const next = draftToLine(`li-${generateId()}`, draft, amounts)
     let merged: { id: string | null; qty?: number } = { id: null }
     const saved = latest.current.updateLines(taskId, (lines) => {
       const { items, mergedId, mergedQty } = mergeLineItem(lines, next, task.cost_bearer)

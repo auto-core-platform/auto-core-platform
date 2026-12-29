@@ -82,6 +82,8 @@ export function createWorkshopCheckoutEventHandlers(params: {
   onReopenTask?: (taskId: string) => void
   /** AUT-4046: stores the discounts after the next render. */
   requestDiscountSave: () => void
+  /** AUT-4064: resolves once a running invoice discount is stored; false when it was refused. */
+  invoiceDiscountSettled?: () => Promise<boolean>
 }) {
   const handleCheckoutAction = () => {
     if (params.isInvoicedWithLinkedInvoice && params.activeInvoiceId) {
@@ -144,7 +146,8 @@ export function createWorkshopCheckoutEventHandlers(params: {
     if (!params.beginIssueRequest()) return
     const activeInvoiceId = params.activeInvoiceId
     await runAfterSave(
-      () =>
+      async () =>
+        ((await params.invoiceDiscountSettled?.()) ?? true) &&
         saveDiscountsBeforeIssueDialog({
           activeInvoiceId,
           fetchedInvoice: params.fetchedInvoice,

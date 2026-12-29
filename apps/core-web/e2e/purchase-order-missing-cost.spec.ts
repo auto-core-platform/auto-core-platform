@@ -9,6 +9,7 @@ import {
   createMockPurchaseOrder,
   createMockVendor,
 } from "./utils/mock-factories";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 const PO_ID = "po-missing-cost-1";
 const VENDOR_ID = "vendor-missing-cost-1";
@@ -100,13 +101,13 @@ for (const viewport of [
     await testInfo.attach(`po-mark-sent-cost-missing-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
     await testInfo.attach(`po-line-cost-missing-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
 
-    await page.getByRole("button", { name: DE_FINANCE.actions.send }).click();
+    await new RecordPagePOM(page).run("purchaseOrder.send");
     await expect(page.getByTestId("po-missing-cost-send")).toContainText("1 Position ohne EK");
     await testInfo.attach(`po-send-dialog-cost-missing-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+    await new RecordPagePOM(page).run("purchaseOrder.receive");
     await expect(page.getByTestId("po-missing-cost-receive")).toContainText("1 Position ohne EK");
     await testInfo.attach(`po-receive-dialog-cost-missing-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
     await page.keyboard.press("Escape");
@@ -121,7 +122,7 @@ for (const viewport of [
     await expect(page.getByTestId("po-missing-cost-markSent")).toHaveCount(0);
     expect(calls.patches).toEqual([{ unitCost: 17.5 }]);
 
-    await page.getByRole("button", { name: DE_FINANCE.actions.send }).click();
+    await new RecordPagePOM(page).run("purchaseOrder.send");
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.getByTestId("po-missing-cost-send")).toHaveCount(0);
     await testInfo.attach(`po-send-dialog-cost-set-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });

@@ -126,12 +126,12 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(screen.queryByText(/Einen Bereitstellungsbehälter für diesen Transfer wählen/)).not.toBeInTheDocument()
 
     const quantityInput = screen.getByLabelText(qtyLabel)
-    expect(quantityInput).toHaveValue(2)
+    expect(quantityInput).toHaveValue('2')
     expect(screen.getByTestId('pick-tote-assigned')).toHaveTextContent('TOTE-01 - Primary Tote')
     expect(screen.queryByRole('combobox')).toBeNull()
 
     fireEvent.change(quantityInput, { target: { value: '1' } })
-    expect(quantityInput).toHaveValue(1)
+    expect(quantityInput).toHaveValue('1')
 
     order = createOrder('tote-2', 5)
 
@@ -141,7 +141,7 @@ describe('WorkshopOrderPickDrawer', () => {
       </QueryClientProvider>,
     )
 
-    expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
+    expect(screen.getByLabelText(qtyLabel)).toHaveValue('1')
     expect(screen.getByTestId('pick-tote-assigned')).toBeInTheDocument()
   })
 
@@ -169,18 +169,71 @@ describe('WorkshopOrderPickDrawer', () => {
 
     scan('PART-001')
     scan('PART-001')
-    expect(airFilter()).toHaveValue(2)
-    expect(oil()).toHaveValue(0)
+    expect(airFilter()).toHaveValue('2')
+    expect(oil()).toHaveValue('0')
 
     fireEvent.change(airFilter(), { target: { value: '1' } })
     scan('4006381333931')
-    expect(airFilter()).toHaveValue(1)
-    expect(oil()).toHaveValue(1)
+    expect(airFilter()).toHaveValue('1')
+    expect(oil()).toHaveValue('1')
 
     fireEvent.change(oil(), { target: { value: '2' } })
     scan('4006381333931')
-    expect(oil()).toHaveValue(2)
+    expect(oil()).toHaveValue('2')
     expect(screen.getByRole('alert')).toHaveTextContent('bereits komplett')
+  })
+
+  // AUT-4080: litres in one scan, typed quantity after a scan, German decimals.
+  it('sets litres with one scan, keeps a comma quantity and takes a number typed after a scan', () => {
+    const order = createOrder('tote-1', 20)
+    order.tasks[0].lineItems.push({
+      id: 'line-2', type: 'PART', catalogItemId: 'catalog-2', itemNo: 'OIL-1', description: 'Oil', qty: 4.5, unit: 'l',
+    } as never)
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false })
+    mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({
+      data: {
+        lines: [{ workshopTaskLineItemId: 'line-2', remaining: '4.5', shortage: '0', reserved: '4.5', available: '10.25', ordered: '0', releasable: '0', purchaseOrder: null, location: null }],
+      },
+    } as never)
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const scan = (code: string) => {
+      const input = screen.getByTestId('pick-scan-input')
+      fireEvent.change(input, { target: { value: code } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+    }
+    const airFilter = () => screen.getByLabelText(qtyLabel)
+    const oil = () => screen.getByLabelText(deWorkshop.pick.drawer.qtyAria.replace('{{description}}', 'Oil').replace('{{itemNo}}', 'OIL-1'))
+    expect(screen.getByTestId('pick-line-stock')).toHaveTextContent('Reserviert: 4,5 · Verfügbar: 10,25')
+
+    scan('OIL-1')
+    expect(oil()).toHaveValue('4,5')
+    expect(screen.getByTestId('pick-scan-feedback')).toHaveTextContent('OIL-1: 4,5 von 4,5')
+
+    fireEvent.change(oil(), { target: { value: '3,5' } })
+    scan('OIL-1')
+    expect(oil()).toHaveValue('3,5')
+
+    scan('PART-001')
+    scan('20')
+    expect(airFilter()).toHaveValue('20')
+    expect(oil()).toHaveValue('3,5')
+    expect(screen.getByTestId('pick-scan-feedback')).toHaveTextContent('PART-001: 20 von 20')
+
+    scan('2,5')
+    expect(screen.getByRole('alert')).toHaveTextContent('ganze Zahl')
+    expect(airFilter()).toHaveValue('20')
+
+    // After a wrong article a number applies to nothing.
+    scan('WRONG-1')
+    scan('7')
+    expect(airFilter()).toHaveValue('20')
+    expect(screen.getByRole('alert')).toHaveTextContent('nicht benötigt')
   })
 
   // The delayed jump to the scan field after a tote choice must not pull the cursor out of a quantity field.
@@ -225,13 +278,13 @@ describe('WorkshopOrderPickDrawer', () => {
     )
 
     const quantityInput = screen.getByLabelText(qtyLabel)
-    expect(quantityInput).toHaveValue(1)
+    expect(quantityInput).toHaveValue('1')
     expect(screen.getByRole('columnheader', { name: deWorkshop.pick.drawer.colPicked })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: deWorkshop.pick.drawer.colOpen })).toBeInTheDocument()
 
     fireEvent.change(quantityInput, { target: { value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.pickAll }))
-    expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
+    expect(screen.getByLabelText(qtyLabel)).toHaveValue('1')
   })
 
   describe('ordered lines (AUT-2762)', () => {
@@ -272,7 +325,7 @@ describe('WorkshopOrderPickDrawer', () => {
         'href',
         '/purchase-orders/po-1',
       )
-      expect(screen.getByLabelText(qtyLabel)).toHaveValue(null)
+      expect(screen.getByLabelText(qtyLabel)).toHaveValue('')
     })
 
     it('shows Offen and the total without the ordered quantity', () => {
@@ -350,7 +403,7 @@ describe('WorkshopOrderPickDrawer', () => {
       renderOrdered(orderedEntry({ ordered: '0', purchaseOrder: null }))
 
       expect(screen.queryByTestId('pick-line-ordered')).toBeNull()
-      expect(screen.getByLabelText(qtyLabel)).toHaveValue(4)
+      expect(screen.getByLabelText(qtyLabel)).toHaveValue('4')
     })
   })
 
@@ -452,7 +505,6 @@ describe('WorkshopOrderPickDrawer', () => {
     )
 
     const input = screen.getByLabelText(qtyLabel)
-    expect(input).toHaveAttribute('max', '2')
     fireEvent.change(input, { target: { value: '5' } })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
@@ -462,7 +514,85 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('alert')).toHaveTextContent('PART-001: 5 eingegeben, max. 2 offen.')
     fireEvent.click(screen.getByRole('button', { name: 'Auf 2 setzen' }))
-    expect(input).toHaveValue(2)
+    expect(input).toHaveValue('2')
+  })
+
+  // AUT-4081: quantity fields read numbers the way the page shows them.
+  describe('thousands dot and decimal comma', () => {
+    function renderLine(unit: string, open: number) {
+      const mutateAsync = vi.fn().mockResolvedValue({})
+      const order = createOrder('tote-1', open)
+      Object.assign(order.tasks[0].lineItems[0], { unit })
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false })
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </QueryClientProvider>,
+      )
+      // By part number, so the same lookup works in both UI languages.
+      return { mutateAsync, input: screen.getByRole('textbox', { name: /PART-001/ }) }
+    }
+    const confirm = () =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+    const booked = (quantity: number) =>
+      expect.objectContaining({ payload: expect.objectContaining({ items: [{ workshopTaskLineItemId: 'line-1', quantity }] }) })
+
+    it('books "1.200" screws as 1200 and shows the read value before booking', async () => {
+      await changeUiLanguage('de')
+      const { mutateAsync, input } = renderLine('pcs', 1500)
+      expect(screen.queryByTestId('pick-quantity-readback')).toBeNull()
+      fireEvent.change(input, { target: { value: '1.200' } })
+      expect(screen.getByTestId('pick-quantity-readback')).toHaveTextContent('= 1.200')
+      await confirm()
+      expect(mutateAsync).toHaveBeenCalledWith(booked(1200))
+    })
+
+    it('reads "1.200" litres as 1200, refuses it above the open quantity and offers no silent 1,2', async () => {
+      await changeUiLanguage('de')
+      const { mutateAsync, input } = renderLine('l', 3)
+      fireEvent.change(input, { target: { value: '1.200' } })
+      expect(screen.getByTestId('pick-quantity-readback')).toHaveTextContent('= 1.200')
+      await confirm()
+      expect(mutateAsync).not.toHaveBeenCalled()
+      expect(screen.getByRole('alert')).toHaveTextContent('PART-001: 1.200 eingegeben, max. 3 offen.')
+    })
+
+    it.each(['4,5', '4.5'])('books "%s" litres as 4.5', async (typed) => {
+      await changeUiLanguage('de')
+      const { mutateAsync, input } = renderLine('l', 10)
+      fireEvent.change(input, { target: { value: typed } })
+      await confirm()
+      expect(mutateAsync).toHaveBeenCalledWith(booked(4.5))
+    })
+
+    it.each(['de', 'en'] as const)('shows open quantity, error and button in one number format (%s)', async (language) => {
+      await changeUiLanguage(language)
+      try {
+        const { mutateAsync, input } = renderLine('pcs', 1500)
+        expect(input).toHaveValue('1500')
+        expect(screen.getByRole('table')).toHaveTextContent('1.500')
+        expect(screen.getByRole('table')).not.toHaveTextContent('1,500')
+        fireEvent.change(input, { target: { value: '2.000' } })
+        expect(screen.getByTestId('pick-quantity-readback')).toHaveTextContent('= 2.000')
+        await act(async () => {
+          fireEvent.submit(input.closest('form') as HTMLFormElement)
+        })
+        expect(mutateAsync).not.toHaveBeenCalled()
+        expect(screen.getByRole('alert')).toHaveTextContent(/2\.000.*max\. 1\.500/)
+        fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: /1\.500/ }))
+        expect(input).toHaveValue('1500')
+        fireEvent.change(input, { target: { value: '1.200' } })
+        await act(async () => {
+          fireEvent.submit(input.closest('form') as HTMLFormElement)
+        })
+        expect(mutateAsync).toHaveBeenCalledWith(booked(1200))
+      } finally {
+        await changeUiLanguage('de')
+      }
+    })
   })
 
   // AUT-2045: one tote per open order; the free tote is preselected and an occupied one is marked.

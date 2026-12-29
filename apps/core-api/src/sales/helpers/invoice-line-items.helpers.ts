@@ -60,6 +60,7 @@ export type BuildFormattedInvoiceItemsOptions = {
   existingItems?: ExistingDraftItemDiscountSource[];
   globalDiscountType?: DiscountType | null;
   globalDiscountValue?: Prisma.Decimal | null;
+  globalDiscountTargetGross?: Prisma.Decimal | null;
   /**
    * AUT-2424: when the key is present, referenced workshop lines must belong
    * to this workshop order. `null` = the invoice has no order, so no workshop
@@ -486,6 +487,7 @@ export async function buildFormattedInvoiceItems(
     billedLines,
     options?.globalDiscountType ?? null,
     options?.globalDiscountValue ?? null,
+    options?.globalDiscountTargetGross ?? null,
   );
 
   return {

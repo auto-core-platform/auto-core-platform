@@ -62,9 +62,10 @@ import { usePickTakeFromStock } from '@/features/workshop/use-pick-take-from-sto
 import { getPickDrawerLines, getPickRowDoneProps, isPickConfirmDisabled, getTotalOpenQuantity, normalizePickItems } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 import { getPickQuantityInputProps } from '@/features/workshop/pick-units'
-import { parseDecimalInput } from '@/lib/decimal-input'
+import { PickQuantityReadback } from '@/features/workshop/components/PickQuantityReadback'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { parseGermanQuantity } from '@/lib/german-quantity'
 import { formatQuantity, formatQuantityInput } from '@/lib/format/display'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
@@ -214,7 +215,7 @@ function PickLineErrorNotice({
           className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'min-h-11 sm:min-h-8')}
           onClick={onUseAvailable}
         >
-          {t('pick.drawer.useAvailable', { available })}
+          {t('pick.drawer.useAvailable', { available: formatQuantity(available) })}
         </button>
       ) : null}
     </div>
@@ -474,7 +475,7 @@ function PickDrawerOrderBadges({ orderNumber, statusLabel }: { orderNumber: stri
 /** Delayed focus moves of the drawer: never out of a quantity field someone is already typing or scanning in. */
 function focusUnlessEditing(target: HTMLElement | null) {
   const active = document.activeElement
-  if (active instanceof HTMLInputElement && active.type === 'number' && active.form === target?.closest('form')) return
+  if (active instanceof HTMLInputElement && active.dataset.pickQuantity && active.form === target?.closest('form')) return
   target?.focus()
 }
 
@@ -558,8 +559,7 @@ function WorkshopOrderPickDrawerBody({
     () =>
       requiredPartLines.some((line) => {
         if (line.openQuantity <= 0) return false
-        const value = parseDecimalInput(quantitiesByLineId[line.workshopTaskLineItemId] ?? '')
-        return value !== null && value > 0
+        return parseGermanQuantity(quantitiesByLineId[line.workshopTaskLineItemId] ?? '') > 0
       }),
     [requiredPartLines, quantitiesByLineId],
   )
@@ -851,7 +851,7 @@ function WorkshopOrderPickDrawerBody({
                       ) : (
                       <>
                       <Input
-                        {...getPickQuantityInputProps(line.unit, line.openQuantity)}
+                        {...getPickQuantityInputProps(line.unit)}
                         value={quantitiesByLineId[line.workshopTaskLineItemId] ?? ''}
                         aria-invalid={lineError?.lineId === line.workshopTaskLineItemId || undefined}
                         onChange={(event) => {
@@ -870,6 +870,7 @@ function WorkshopOrderPickDrawerBody({
                         })}
                         disabled={!isPickEligible || isBusy}
                       />
+                      <PickQuantityReadback raw={quantitiesByLineId[line.workshopTaskLineItemId] ?? ''} unit={line.unit} />
                       {lineError?.lineId === line.workshopTaskLineItemId ? (
                         <PickLineErrorNotice
                           message={lineError.text}

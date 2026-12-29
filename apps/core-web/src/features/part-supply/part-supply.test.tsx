@@ -31,7 +31,7 @@ vi.mock('@/api/workshop-estimates', async () => ({
 
 const fetchMock = vi.mocked(fetchWithAuth)
 const answer = (lines: PartSupplyLine[], missingLineIds = ['line-1']) =>
-  fetchMock.mockImplementation(async () => new Response(JSON.stringify({ lines, missingLineIds })))
+  fetchMock.mockImplementation(async () => new Response(JSON.stringify({ lines, missingLineIds, stock: [] })))
 
 const purchase = (over: Partial<PartSupplyOrder> = {}): PartSupplyOrder => ({
   purchaseOrderId: 'po-1',
@@ -211,7 +211,7 @@ describe('reload after a part line changes (AUT-4742)', () => {
     expect(header().textContent).toBe('1 Teil offen')
     expect(fetchMock).toHaveBeenCalledTimes(2)
 
-    respond(new Response(JSON.stringify({ lines: [], missingLineIds: [] })))
+    respond(new Response(JSON.stringify({ lines: [], missingLineIds: [], stock: [] })))
     await waitFor(() => expect(header().textContent).toBe('1 Teil kommissionieren'))
   })
 })
