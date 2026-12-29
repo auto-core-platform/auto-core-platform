@@ -17,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/utils'
 import { consumePendingPackagePicker, onPackagePickerRequest } from './package-picker-request'
+import { TASK_TOOL } from './task-detail-look'
 
 /** Adds the lines of a labor package (valid today for the order vehicle) to one task. */
 export function TaskPackagePicker({
@@ -57,9 +58,9 @@ export function TaskPackagePicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" className="min-h-11" data-testid={`task-package-trigger-${taskId}`}>
-          <PackagePlus className="mr-2 h-4 w-4" aria-hidden="true" />
-          {t('taskPackage.add')}
+        <Button type="button" variant="ghost" size="sm" className={TASK_TOOL} data-testid={`task-package-trigger-${taskId}`}>
+          <PackagePlus className="max-sm:hidden" aria-hidden="true" />
+          {t('taskList.tools.package')}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(22rem,calc(100vw-2rem))] p-0">

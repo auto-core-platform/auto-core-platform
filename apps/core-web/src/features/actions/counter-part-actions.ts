@@ -32,6 +32,12 @@ const mayPurchase = (access: Access) => can(access, 'parts.requisition.purchase'
 export const createCounterPartOrderAction = (t: TFunction<'sales'>): CounterAction =>
   counterAction(ENTITY_ACTION_IDS.counterPartOrder, t('counterParts.order'), PackagePlus, mayPurchase, 'dialog')
 
+/** The same step for an order that is still a draft: it is confirmed first. */
+export const createCounterPartConfirmAndOrderAction = (t: TFunction<'sales'>): CounterAction => ({
+  ...createCounterPartOrderAction(t),
+  label: t('counterParts.confirmAndOrder'),
+})
+
 export const createCounterPartPickupEmailAction = (t: TFunction<'sales'>): CounterAction =>
   counterAction(ENTITY_ACTION_IDS.counterPartPickupEmail, t('counterParts.sendEmail'), Mail, (access) =>
     can(access, 'sales.order.update'),

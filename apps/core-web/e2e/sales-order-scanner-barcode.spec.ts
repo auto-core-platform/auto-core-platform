@@ -45,7 +45,7 @@ async function mockOrder(
 
 for (const { name, width, height } of SIZES) {
   for (const { language, sales } of LOCALES) {
-    test(`WHEN the sales order is viewed at ${name} px (${language}) THEN the QR code with its S: number is shown and fits`, async ({
+    test(`WHEN "${sales.orders.detail.print.menu}" opens at ${name} px (${language}) THEN the QR code with its S: number is shown and fits`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height })
@@ -54,7 +54,11 @@ for (const { name, width, height } of SIZES) {
 
       await page.goto(`/sales-orders/${ORDER_ID}`)
 
+      // It is needed now and then, so it takes no room on the page (AUT-4741).
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       const card = page.getByTestId('sales-order-barcode')
+      await expect(card).toHaveCount(0)
+      await page.getByRole('button', { name: sales.orders.detail.print.menu, exact: true }).click()
       await expect(card).toBeVisible()
       await expect(card.getByText(sales.orders.detail.scannerCode)).toBeVisible()
       const image = card.getByRole('img', { name: SCANNER_NUMBER })
@@ -70,7 +74,6 @@ for (const { name, width, height } of SIZES) {
       expect(await pageOverflow(page)).toBe(0)
       expect(await elementsPastTheScreen(page)).toEqual([])
 
-      await card.scrollIntoViewIfNeeded()
       await testInfo.attach(`sales-order-scanner-barcode-${language}-${name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

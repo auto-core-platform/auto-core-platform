@@ -1015,5 +1015,11 @@
   "powertrain": {
     "electric": "Electric",
     "hybrid": "Hybrid"
+  },
+  "documentNotices": {
+    "more_one": "Show {{count}} more notice",
+    "more_other": "Show {{count}} more notices",
+    "less": "Show fewer notices",
+    "details": "Details"
   }
 }

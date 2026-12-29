@@ -4,7 +4,7 @@ import { createMockInventoryItem, createMockListResponse, createMockSalesOrder, 
 import { mockPartPrices } from './utils/mock-part-prices'
 import { heightOf } from './utils/height-of'
 import { expectNoPageScroll } from './utils/phone-layout'
-import { openOrderMenu } from './utils/sales-order-more-menu'
+import { openOrderMenu, openStatusMenu, statusButtonName } from './utils/sales-order-more-menu'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
@@ -63,12 +63,12 @@ async function openPage(page: Page, width: number, height: number, order: object
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/invoices/inv-page/credit-notes'), (route) => route.fulfill({ json: { creditNotes: [] } }))
   await new AutoCorePage(page, base.order_number).navigate(`/sales-orders/${ORDER_ID}`)
-  await expect(page.getByTestId('order-total-gross')).toBeVisible()
+  await expect(page.getByTestId('document-totals')).toBeVisible()
 }
 
 const boxOf = async (page: Page, testId: string) => (await page.getByTestId(testId).boundingBox())!
-/** Filled buttons of the page header. */
-const filled = (page: Page) => page.locator('header', { has: page.getByRole('heading', { level: 1 }) }).last().locator('button.bg-primary, a.bg-primary')
+/** Filled buttons of the whole page: the main action in the bar at its end. */
+const filled = (page: Page) => page.locator('main').locator('button.bg-primary, a.bg-primary')
 
 test('WHEN an invoiced order opens at 1440x900 THEN its lines start above 350px and the context stands beside them', async ({ page }, testInfo) => {
   const problems = trackErrors(page)
@@ -82,8 +82,8 @@ test('WHEN an invoiced order opens at 1440x900 THEN its lines start above 350px 
     expect(Math.abs(aside.y - main.y)).toBeLessThanOrEqual(1)
   }).toPass({ timeout: 10_000 })
   await expect(page.getByTestId('document-aside')).toContainText('Abholung Freitag')
-  await expect(page.getByTestId('document-aside')).toContainText('KA-2026-0920')
-  // Nothing left to do: no "⋯", no filled button, and "Verrechnet" only as the status.
+  // Only the payment is left: no "⋯", and "Verrechnet" only as the status.
+  await expect(filled(page)).toHaveText([detail.next.recordPayment])
   await expect(page.getByRole('button', { name: detail.moreActions, exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: detail.partiesChange })).toHaveCount(0)
   await expect(page.getByText(detail.lockedTitle)).toHaveCount(0)
@@ -123,14 +123,13 @@ test('WHEN an open order shows THEN customer, vehicle and payer stand once, comp
   // The payer with its address may take a second row, not more.
   await expect.poll(async () => (await boxOf(page, 'document-facts')).height).toBeLessThan(70)
   await expect(page.getByTestId('sales-order-bill-to-value')).toContainText(`${detail.billTo.self} · Hauptstraße 1, 1010 Wien`)
-  // Notes and scanner code alone get no column: the lines take the full width and both follow below.
+  // The context keeps its column in every state, so nothing jumps between them.
   await expect(async () => {
-    const [lines, below] = [await boxOf(page, 'document-main'), await boxOf(page, 'document-aside')]
-    expect(lines.width).toBeGreaterThan(1100)
-    expect(below.y).toBeGreaterThanOrEqual(lines.y + lines.height)
+    const [lines, aside] = [await boxOf(page, 'document-main'), await boxOf(page, 'document-aside')]
+    expect(lines.width).toBeGreaterThan(800)
+    expect(aside.x).toBeGreaterThanOrEqual(lines.x + lines.width)
   }).toPass({ timeout: 10_000 })
   await expect(page.getByTestId('document-aside')).toContainText('Abholung Freitag')
-  await expect(page.getByTestId('document-aside')).toContainText('KA-2026-0920')
   // One filled button: the next useful step.
   await expect(filled(page)).toHaveText([detail.createInvoice])
   expect(problems).toEqual([])
@@ -159,17 +158,15 @@ test('WHEN only the keyboard is used THEN "Ändern" opens all three fields and c
   expect(problems).toEqual([])
 })
 
-test('WHEN "⋯" opens with the keyboard THEN every other step is there, the ending ones last and red, and Cmd+K has them too', async ({ page }, testInfo) => {
+test('WHEN "⋯" and the status open with the keyboard THEN every other step is there, the ending ones last and red, and Cmd+K has them too', async ({ page }, testInfo) => {
   const problems = trackErrors(page)
   await openPage(page, 1440, 900, { ...base, status: 'DRAFT' })
   const more = page.getByRole('button', { name: detail.moreActions, exact: true })
   await more.focus()
   await page.keyboard.press('Enter')
   const entries = page.getByRole('menu').getByRole('menuitem')
-  const steps = [detail.advance.confirm, detail.releasePicks, detail.cancel.action, deSales.shared.delete]
-  await expect(entries).toHaveText(steps)
-  await expect(entries.nth(2)).toHaveClass(/text-destructive/)
-  await expect(entries.nth(3)).toHaveClass(/text-destructive/)
+  await expect(entries).toHaveText([detail.releasePicks, deSales.shared.delete])
+  await expect(entries.last()).toHaveClass(/text-destructive/)
   await testInfo.attach('sales-order-page-more-menu-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
   await page.keyboard.press('End')
   await expect(entries.last()).toBeFocused()
@@ -178,14 +175,21 @@ test('WHEN "⋯" opens with the keyboard THEN every other step is there, the end
   await page.keyboard.press('Escape')
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await expect(more).toBeFocused()
-  // The same for the two others that ask first.
-  for (const [name, dialog] of [[detail.releasePicks, 'alertdialog'], [detail.cancel.action, 'dialog']] as const) {
+  // The same for the two others that ask first; the status holds what changes the status.
+  const status = page.getByRole('button', { name: statusButtonName() })
+  await status.focus()
+  await page.keyboard.press('Enter')
+  await expect(entries).toHaveText([detail.advance.confirm, detail.cancel.action])
+  await expect(entries.last()).toHaveClass(/text-destructive/)
+  await page.keyboard.press('Escape')
+  for (const [trigger, name, dialog] of [[more, detail.releasePicks, 'alertdialog'], [status, detail.cancel.action, 'dialog']] as const) {
+    await trigger.focus()
     await page.keyboard.press('Enter')
     await page.getByRole('menuitem', { name, exact: true }).press('Enter')
     await expect(page.getByRole(dialog)).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole(dialog)).toHaveCount(0)
-    await expect(more).toBeFocused()
+    await expect(trigger).toBeFocused()
   }
 
   await page.keyboard.press('ControlOrMeta+k')
@@ -216,9 +220,9 @@ test('WHEN sending or rejecting a quote is called off THEN the focus returns to 
 
 test('WHEN the invoice is not possible yet THEN the reason is readable with the menu closed', async ({ page }, testInfo) => {
   await openPage(page, 390, 844, { ...base, items: [], total_amount: '0.00' })
-  await expect(page.getByTestId('create-invoice-no-items-hint')).toBeVisible()
-  const menu = await openOrderMenu(page)
-  await expect(menu).toBeVisible()
+  await expect(page.locator('#sales-order-main-action-reason')).toHaveText(detail.next.reason.noItems)
+  await expect(page.getByRole('button', { name: detail.createInvoice })).toBeDisabled()
+  await openStatusMenu(page)
   await expectNoPageScroll(page)
   await testInfo.attach('sales-order-page-no-items-de-390', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 })
@@ -274,7 +278,7 @@ test('WHEN a new order has no customer yet THEN the page says why gross is empty
   await testInfo.attach('sales-order-page-new-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-for (const width of [1440, 1024]) {
+for (const width of [1440, 768]) {
   test(`WHEN an open order has a follow-up order at ${width}px THEN the link stands with the notes ${width === 1440 ? 'beside' : 'below'} the lines`, async ({ page }, testInfo) => {
     const problems = trackErrors(page)
     await openPage(page, width, 900, { ...base, follow_ups: [{ id: 'so-next', order_number: 'SO-2026-0921' }] })
@@ -292,29 +296,33 @@ for (const width of [1440, 1024]) {
 }
 
 for (const { parts, width } of [{ parts: 1, width: 1440 }, { parts: 2, width: 1440 }, { parts: 1, width: 390 }]) {
-  test(`WHEN ${parts} part(s) are missing at ${width}px THEN the notice stays compact with its button`, async ({ page }, testInfo) => {
+  test(`WHEN ${parts} part(s) are missing at ${width}px THEN one line says so and the rest can be billed`, async ({ page }, testInfo) => {
     const problems = trackErrors(page)
     const items = base.items.map((item, index) => (index < parts ? { ...item, quantity: '20', total: '1340' } : item))
     await openPage(page, width, 900, { ...base, site_id: 'site-1', items })
-    const notice = page.getByTestId('sales-order-shortage')
-    await expect(notice.getByRole('listitem')).toHaveCount(parts)
-    await expect(async () => {
-      const [title, last, button, box] = await Promise.all(
-        [notice.getByRole('heading'), notice.getByRole('listitem').last(), notice.getByRole('button', { name: detail.partial.action }), notice].map(
-          (part) => part.boundingBox(),
-        ),
-      )
-      if (width === 390) {
-        expect(button!.y).toBeGreaterThanOrEqual(last!.y + last!.height)
-        expect(button!.height).toBeGreaterThanOrEqual(44)
-      } else {
-        expect(button!.x).toBeGreaterThan(last!.x + last!.width)
-        if (parts === 1) {
-          expect(Math.abs(title!.y + title!.height / 2 - last!.y - last!.height / 2)).toBeLessThan(5)
-          expect(box!.height).toBeLessThan(60)
-        }
-      }
-    }).toPass({ timeout: 10_000 })
+    const notice = page.getByTestId('document-notices')
+    const missing = notice.getByTestId('sales-order-shortage')
+    await expect(missing).toHaveCount(1)
+    await expect(missing).toContainText(`${detail.shortage.title} · OF-1000-MAH`)
+    if (width === 1440) await expect.poll(async () => (await boxOf(page, 'document-notices')).height).toBeLessThan(45)
+    // The second part stands behind "+1", also with the keyboard.
+    const more = notice.getByRole('button')
+    await expect(more).toHaveCount(parts - 1)
+    if (parts === 2) {
+      await expect(more).toHaveText('+1')
+      await more.press('Enter')
+      await expect(more).toHaveAttribute('aria-expanded', 'true')
+      await expect(missing).toHaveCount(2)
+    }
+    // Billing what is there stands beside the main action, on a phone in "⋯".
+    const partial = page.getByTestId('document-totals').getByRole('button', { name: detail.partial.action })
+    if (width === 1440) await expect(partial).toBeVisible()
+    else {
+      await expect(partial).toBeHidden()
+      await expect((await openOrderMenu(page)).getByRole('menuitem', { name: detail.partial.action })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('menu')).toHaveCount(0)
+    }
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
     await testInfo.attach(`sales-order-page-shortage-${parts}-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -356,7 +364,9 @@ test('WHEN "Kassieren" opens with the keyboard at 390px THEN amount and method f
       },
     }),
   )
-  await openPage(page, 390, 844)
+  await openPage(page, 390, 844, { ...base, customer: { ...base.customer, is_walk_in: true } })
+  // For a walk-in customer it is the one main action, in the bar at the end of the page.
+  await expect(filled(page)).toHaveText([detail.checkout.action])
   const trigger = page.getByRole('button', { name: detail.checkout.action, exact: true })
   await expect.poll(heightOf(trigger)).toBeGreaterThanOrEqual(44)
   await trigger.focus()

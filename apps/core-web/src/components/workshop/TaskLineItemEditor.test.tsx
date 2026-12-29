@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import * as laborApi from '@/api/labor'
@@ -6,9 +6,11 @@ import * as standardFeesApi from '@/api/standard-fees'
 import { changeUiLanguage, initI18n, i18n } from '@/lib/i18n'
 import { formatNumber } from '@/lib/format'
 import { deWorkshop } from '@/test/de-workshop'
+import { chooseFromMoreMenu, openMoreMenu } from '@/test/more-menu'
+import { renderWithQueryClient } from '@/test/render-with-query-client'
 
 const tle = deWorkshop.taskLineEditor
-import { TaskLineItemEditor } from './TaskLineItemEditor'
+import { TaskLineItemEditorOnPage as TaskLineItemEditor } from '@/test/task-line-editor-on-page'
 import { markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
 
 vi.mock('@/api/workshop')
@@ -76,7 +78,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       }
     })
 
-    render(
+    renderWithQueryClient(
       <TaskLineItemEditor
         workshopOrderId='wo-1'
         taskId='task-1'
@@ -86,7 +88,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       />,
     )
 
-    const searchInput = screen.getByPlaceholderText(tle.searchPlaceholder)
+    const searchInput = screen.getByLabelText(tle.searchPlaceholder)
     fireEvent.change(searchInput, { target: { value: 'oil' } })
 
     act(() => {
@@ -104,7 +106,7 @@ describe('TaskLineItemEditor labor metadata', () => {
   })
 
   it('renders Standard AW, Actual Hours, and Efficiency for labor lines', () => {
-    render(
+    renderWithQueryClient(
       <TaskLineItemEditor
         workshopOrderId='wo-1'
         taskId='task-1'
@@ -127,23 +129,17 @@ describe('TaskLineItemEditor labor metadata', () => {
       />,
     )
 
-    const hoursFormatted = formatNumber(1.5, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })
     const ratioFormatted = formatNumber(0.75, {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })
-    expect(
-      screen.getByText(
-        i18n.t('taskLineEditor.standardAw', { ns: 'workshop', hours: hoursFormatted }),
-      ),
-    ).toBeInTheDocument()
-    expect(screen.getByLabelText(tle.actualHoursAria)).toBeInTheDocument()
-    expect(screen.getByLabelText(tle.actualHoursAria)).toHaveAttribute('enterkeyhint', 'done')
-    // AUT-1262: the compact h-7/text-xs call site still gets the 44px floor and 16px text on a coarse pointer.
-    expect(screen.getByLabelText(tle.actualHoursAria)).toHaveClass('pointer-coarse:min-h-11', 'pointer-coarse:text-base')
+    const actualHours = screen.getByLabelText(`${tle.actualHoursAria}: Oil service labor`)
+    expect(actualHours).toHaveValue('2,00')
+    expect(actualHours).toHaveAttribute('enterkeyhint', 'done')
+    // AUT-1262: the compact field still gets the 44px floor and 16px text on a coarse pointer.
+    expect(actualHours).toHaveClass('pointer-coarse:min-h-11', 'pointer-coarse:text-base')
+    const planned = formatNumber(1.5, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    expect(screen.getByText(i18n.t('taskLineEditor.actualOf', { ns: 'workshop', hours: planned }))).toBeInTheDocument()
     expect(
       screen.getByText(
         i18n.t('taskLineEditor.efficiency', { ns: 'workshop', ratio: ratioFormatted }),
@@ -152,7 +148,7 @@ describe('TaskLineItemEditor labor metadata', () => {
   })
 
   it('shows catalog labor lines (12 AW, 1.2 h) as hours, not raw AW', () => {
-    render(
+    renderWithQueryClient(
       <TaskLineItemEditor
         workshopOrderId='wo-1'
         taskId='task-1'
@@ -173,10 +169,11 @@ describe('TaskLineItemEditor labor metadata', () => {
         onLineItemsChange={vi.fn()}
       />,
     )
-    const hours = formatNumber(1.2, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    const twoDecimals = (value: number) => formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     expect(
-      screen.getByText(i18n.t('taskLineEditor.standardAw', { ns: 'workshop', hours })),
+      screen.getByText(i18n.t('taskLineEditor.actualPair', { ns: 'workshop', actual: twoDecimals(0), standard: twoDecimals(1.2) })),
     ).toBeInTheDocument()
+    expect(screen.queryByText(/\b12\b/)).toBeNull()
   })
 
   it('stages a searched part with its stock item and marks lines without one as free text', async () => {
@@ -204,7 +201,7 @@ describe('TaskLineItemEditor labor metadata', () => {
         isFetching: false,
       }),
     )
-    render(
+    renderWithQueryClient(
       <TaskLineItemEditor
         workshopOrderId='wo-1'
         taskId='task-1'
@@ -219,7 +216,7 @@ describe('TaskLineItemEditor labor metadata', () => {
 
     expect(screen.getAllByText(tle.freeText)).toHaveLength(1)
 
-    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), {
+    fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), {
       target: { value: 'BP-1014' },
     })
     await act(async () => {
@@ -251,10 +248,10 @@ describe('TaskLineItemEditor labor metadata', () => {
         isFetching: false,
       }),
     )
-    render(
+    renderWithQueryClient(
       <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={onLineItemsChange} />,
     )
-    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'NB-1' } })
+    fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), { target: { value: 'NB-1' } })
     await act(async () => {
       vi.advanceTimersByTime(400)
     })
@@ -266,7 +263,7 @@ describe('TaskLineItemEditor labor metadata', () => {
   })
 
   it('hides a leading "N/A · " on saved lines without touching other text', () => {
-    render(
+    renderWithQueryClient(
       <TaskLineItemEditor
         workshopOrderId='wo-1'
         taskId='task-1'
@@ -310,7 +307,7 @@ describe('TaskLineItemEditor labor metadata', () => {
         isFetching: false,
       }),
     )
-    render(
+    renderWithQueryClient(
       <TaskLineItemEditor
         workshopOrderId='wo-1'
         taskId='task-1'
@@ -320,7 +317,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       />,
     )
 
-    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), {
+    fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), {
       target: { value: 'MP-77' },
     })
     await act(async () => {
@@ -333,9 +330,9 @@ describe('TaskLineItemEditor labor metadata', () => {
     expect(items[0]).toMatchObject({ itemNo: 'MP-77', catalogItemId: null })
   })
 
-  it('includes FEE lines in the task total footer', async () => {
+  it('sums parts, labor and fees below the lines once a task has more than one kind', async () => {
     await changeUiLanguage('en')
-    render(
+    renderWithQueryClient(
       <TaskLineItemEditor
         workshopOrderId='wo-1'
         taskId='task-1'
@@ -348,19 +345,21 @@ describe('TaskLineItemEditor labor metadata', () => {
             qty: 2,
             unitPrice: 35,
           },
+          { id: 'part-1', type: 'PART', itemNo: 'FI-1', description: 'Filter', qty: 1, unitPrice: 12 },
         ]}
         readOnly={true}
         onLineItemsChange={vi.fn()}
       />,
     )
 
-    expect(screen.getByText('Fees')).toBeInTheDocument()
-    expect(screen.getAllByText(/70[,.]00/).length).toBeGreaterThanOrEqual(2)
+    const subtotals = screen.getByTestId('task-line-subtotals')
+    expect(subtotals).toHaveTextContent(/12[,.]00/)
+    expect(subtotals).toHaveTextContent(new RegExp(`${i18n.t('taskLineEditor.subtotals.fees', { ns: 'workshop' })}.*70[,.]00`))
   })
 
   describe('values above the column cap (AUT-2495)', () => {
     function renderEditor(onLineItemsChange = vi.fn()) {
-      render(
+      renderWithQueryClient(
         <TaskLineItemEditor
           workshopOrderId='wo-1'
           taskId='task-1'
@@ -460,7 +459,7 @@ describe('TaskLineItemEditor labor metadata', () => {
 
     async function stageOperation(onLineItemsChange = vi.fn(), withContext = true) {
       mockSuggestion()
-      render(
+      renderWithQueryClient(
         <TaskLineItemEditor
           workshopOrderId='wo-1'
           laborContext={withContext ? { vehicleId: 'veh-1', customerId: 'cus-1', date: '2027-01-15' } : undefined}
@@ -470,7 +469,7 @@ describe('TaskLineItemEditor labor metadata', () => {
           onLineItemsChange={onLineItemsChange}
         />,
       )
-      fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), {
+      fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), {
         target: { value: 'oil' },
       })
       fireEvent.click(await screen.findByText('ENG-001'))
@@ -603,14 +602,14 @@ describe('TaskLineItemEditor labor metadata', () => {
       expect(await screen.findByText(tle.timeChoice.title.ENGINE_CODE_MISSING)).toBeInTheDocument()
       expect(screen.getByPlaceholderText(tle.qtyPlaceholder)).toHaveValue('')
       expect(screen.getByText(tle.addNeedsTime)).toBeInTheDocument()
-      expect(screen.queryByTestId('staged-not-added')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: tle.add })).toHaveAttribute('aria-disabled', 'true')
       for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
       fireEvent.keyDown(screen.getByPlaceholderText(tle.qtyPlaceholder), { key: 'Enter' })
       expect(onLineItemsChange).not.toHaveBeenCalled()
 
       fireEvent.click(screen.getByRole('radio', { name: /Golf VII · 2012–2019 · CJSA/ }))
       expect(screen.queryByText(tle.addNeedsTime)).not.toBeInTheDocument()
-      expect(screen.getByTestId('staged-not-added')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: tle.add })).toHaveAttribute('aria-disabled', 'false')
       fireEvent.click(screen.getByRole('button', { name: tle.add }))
 
       expect(onLineItemsChange).toHaveBeenCalledWith([
@@ -647,7 +646,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       ['GENERAL', tle.timeSource.GENERAL],
       ['CHOSEN', tle.timeSource.CHOSEN],
     ] as const)('shows the %s source on a saved line (AUT-4329)', (standardTimeSource, label) => {
-      render(
+      renderWithQueryClient(
         <TaskLineItemEditor
           workshopOrderId='wo-1'
           taskId='task-1'
@@ -677,7 +676,7 @@ describe('TaskLineItemEditor labor metadata', () => {
   it('offers the typed text as free-text labor, part or fee without a catalog match and adds a line without stock link', async () => {
     vi.useFakeTimers()
     const onLineItemsChange = vi.fn()
-    render(
+    renderWithQueryClient(
       <TaskLineItemEditor
         workshopOrderId='wo-1'
         taskId='task-1'
@@ -687,7 +686,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       />,
     )
 
-    fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), {
+    fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), {
       target: { value: 'Ölwechsel' },
     })
     act(() => {
@@ -714,7 +713,7 @@ describe('TaskLineItemEditor labor metadata', () => {
   })
 
   it('shows the free-text badge on a free-text labor line but not on a catalog labor line', () => {
-    render(
+    renderWithQueryClient(
       <TaskLineItemEditor
         workshopOrderId='wo-1'
         taskId='task-1'
@@ -741,7 +740,7 @@ describe('TaskLineItemEditor labor metadata', () => {
     const item = { id: 'li-1', type: 'PART' as const, itemNo: 'P-1', description: 'Filter', qty: 2, unitPrice: 10 }
 
     function renderLine(onLineItemsChange = vi.fn()) {
-      render(
+      renderWithQueryClient(
         <TaskLineItemEditor
           workshopOrderId='wo-1'
           taskId='task-1'
@@ -779,15 +778,15 @@ describe('TaskLineItemEditor labor metadata', () => {
       expect(onLineItemsChange).toHaveBeenLastCalledWith([expect.objectContaining({ qty: 1.25 })])
     })
 
-    it('removes a line with its delete button', () => {
+    it('removes a line from its menu', async () => {
       const { onLineItemsChange } = renderLine()
-      fireEvent.click(screen.getByRole('button', { name: tle.deleteLineAria.replace('{{name}}', 'Filter') }))
-      expect(onLineItemsChange).toHaveBeenCalledWith([])
+      await chooseFromMoreMenu(tle.lineMenu.replace('{{name}}', 'Filter'), tle.removeLine)
+      await waitFor(() => expect(onLineItemsChange).toHaveBeenCalledWith([]))
     })
 
     it('saves the actual hours of a labor line', () => {
       const onLineItemsChange = vi.fn()
-      render(
+      renderWithQueryClient(
         <TaskLineItemEditor
           workshopOrderId='wo-1'
           taskId='task-1'
@@ -796,14 +795,14 @@ describe('TaskLineItemEditor labor metadata', () => {
           onLineItemsChange={onLineItemsChange}
         />,
       )
-      const hours = screen.getByRole('textbox', { name: tle.actualHoursAria })
+      const hours = screen.getByRole('textbox', { name: `${tle.actualHoursAria}: Diagnose` })
       fireEvent.change(hours, { target: { value: '2' } })
       fireEvent.blur(hours)
       expect(onLineItemsChange).toHaveBeenCalledWith([expect.objectContaining({ actualHours: 2 })])
     })
 
     it('hides a cancelled line and keeps it out of the total (AUT-2706)', () => {
-      render(
+      renderWithQueryClient(
         <TaskLineItemEditor
           workshopOrderId='wo-1'
           taskId='task-1'
@@ -821,7 +820,7 @@ describe('TaskLineItemEditor labor metadata', () => {
     })
 
     it('shows the quantities read-only', () => {
-      render(
+      renderWithQueryClient(
         <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[item]} readOnly onLineItemsChange={vi.fn()} />,
       )
       expect(screen.queryByRole('textbox', { name: tle.quantityAria.replace('{{name}}', 'Filter') })).toBeNull()
@@ -829,11 +828,12 @@ describe('TaskLineItemEditor labor metadata', () => {
 
     it('gives every input of the line table and the quick-entry row an accessible name', () => {
       renderLine()
-      const textboxes = screen.getAllByRole('textbox')
-      expect(textboxes.length).toBeGreaterThanOrEqual(4)
-      textboxes.forEach((box) => expect(box).toHaveAccessibleName())
+      const inputs = [...screen.getAllByRole('textbox'), screen.getByRole('combobox', { name: tle.searchPlaceholder })]
+      expect(inputs.length).toBeGreaterThanOrEqual(3)
+      inputs.forEach((box) => expect(box).toHaveAccessibleName())
       expect(screen.getByRole('textbox', { name: tle.quantityAria.replace('{{name}}', 'Filter') })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: tle.deleteLineAria.replace('{{name}}', 'Filter') })).toBeInTheDocument()
+      openMoreMenu(tle.lineMenu.replace('{{name}}', 'Filter'))
+      expect(screen.getByRole('menuitem', { name: tle.removeLine })).toBeInTheDocument()
     })
 
     it('keeps -3 in the quantity field with an error and sends nothing', () => {
@@ -888,7 +888,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       expect(onLineItemsChange).not.toHaveBeenCalled()
     })
 
-    it('says why the add button is disabled and that a picked position is not added yet', async () => {
+    it('offers to add only once a position is picked and keeps a wrong quantity with its error', async () => {
       vi.useFakeTimers()
       ;(workshopApi.useCatalogSearch as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
         data: {
@@ -897,20 +897,18 @@ describe('TaskLineItemEditor labor metadata', () => {
         },
         isFetching: false,
       })
-      render(
+      renderWithQueryClient(
         <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={[]} readOnly={false} onLineItemsChange={vi.fn()} />,
       )
-      expect(screen.getByRole('button', { name: tle.add })).toHaveAttribute('aria-disabled', 'true')
-      expect(screen.getByText(tle.addNeedsItem)).toBeVisible()
+      expect(screen.queryByRole('button', { name: tle.add })).not.toBeInTheDocument()
 
-      fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: 'SP' } })
+      fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), { target: { value: 'SP' } })
       await act(async () => {
         vi.advanceTimersByTime(400)
       })
       fireEvent.click(screen.getByText('SP-1'))
 
-      expect(screen.getByText(tle.notAddedYet)).toBeVisible()
-      expect(screen.queryByText(tle.addNeedsItem)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: tle.add })).toHaveAttribute('aria-disabled', 'false')
 
       fireEvent.change(screen.getByRole('textbox', { name: tle.newQtyAria }), { target: { value: '-3' } })
       fireEvent.click(screen.getByRole('button', { name: tle.add }))
@@ -928,7 +926,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       (standardFeesApi.useAvailableStandardFees as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ data })
 
     async function search(text: string) {
-      fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), { target: { value: text } })
+      fireEvent.change(screen.getByLabelText(tle.searchPlaceholder), { target: { value: text } })
       await act(async () => {
         vi.advanceTimersByTime(400)
       })
@@ -938,7 +936,7 @@ describe('TaskLineItemEditor labor metadata', () => {
       vi.useFakeTimers()
       await changeUiLanguage('de')
       const onLineItemsChange = vi.fn()
-      render(
+      renderWithQueryClient(
         <TaskLineItemEditor workshopOrderId='wo-1' taskId='task-1' lineItems={lineItems} readOnly={false} onLineItemsChange={onLineItemsChange} />,
       )
       return onLineItemsChange

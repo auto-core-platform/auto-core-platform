@@ -61,6 +61,18 @@ export class VehicleExpectedValuesDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   @IsOptional()
+  @IsString()
+  @MaxLength(STORED_TEXT_MAX)
+  hsn?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(STORED_TEXT_MAX)
+  tsn?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
   @IsISO8601({ strict: true })
   @MaxLength(STORED_TEXT_MAX)
   first_registration_date?: string | null;

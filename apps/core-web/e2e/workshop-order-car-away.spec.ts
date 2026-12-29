@@ -3,6 +3,7 @@ import { mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-moc
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { openOrderMenu } from './utils/workshop-order-page'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 const ORDER_ID = 'wo-4621'
@@ -22,7 +23,8 @@ test('WHEN the customer takes the car along from an order in work THEN the dialo
   await mockJson(page, '/api/vehicles/veh-123', order.vehicle)
   await page.goto(`/workshop/orders/${ORDER_ID}`)
 
-  await page.getByRole('button', { name: deWorkshop.carAway.take }).click()
+  const menu = await openOrderMenu(page)
+  await menu.getByRole('menuitem', { name: deWorkshop.carAway.take, exact: true }).click()
 
   const dialog = page.getByRole('dialog', { name: deWorkshop.carAway.take })
   await expect(dialog.getByText(deWorkshop.carAway.missing.reason)).toBeVisible()
@@ -72,7 +74,10 @@ test('WHEN the car is with the customer THEN the order says so and offers arriva
     contentType: 'image/png',
   })
 
-  await block.getByRole('button', { name: deWorkshop.carAway.arrive }).click()
+  // The arrival is what comes next, so it is the main action of the page and in reach without scrolling.
+  const arrive = page.getByTestId('workshop-order-main-action').getByRole('button', { name: deWorkshop.carAway.arrive, exact: true })
+  await expect(arrive).toBeInViewport({ ratio: 1 })
+  await arrive.click()
   const arrival = page.getByRole('dialog', { name: deWorkshop.carAway.arrive })
   await expect(arrival.getByText(deWorkshop.carAway.missing.odometer)).toBeVisible()
   await testInfo.attach('workshop-car-away-arrival-dialog-de-375', {
@@ -82,7 +87,8 @@ test('WHEN the car is with the customer THEN the order says so and offers arriva
   await page.keyboard.press('Escape')
   await expect(arrival).toBeHidden()
 
-  await block.getByRole('button', { name: deWorkshop.carAway.plan }).click()
+  const menu = await openOrderMenu(page)
+  await menu.getByRole('menuitem', { name: deWorkshop.carAway.plan, exact: true }).click()
   const plan = page.getByRole('dialog', { name: deWorkshop.carAway.plan })
   await expect(plan.getByText(deWorkshop.carAway.missing.slot)).toBeVisible()
   await testInfo.attach('workshop-car-away-plan-dialog-de-375', {

@@ -26,6 +26,7 @@ export async function mockCheckInPage(page: Page, order: { id: string }, vehicle
     return route.fulfill(json(checkInRecord(order.id, checkInStatus), method === 'POST' ? 201 : 200))
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/check-in/media`), (route) => route.fulfill(json({ data: [] })))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/check-in/addenda`), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/check-in/inspection`), (route) => route.fulfill({ status: 404 }))
   for (const sub of ['estimates', 'mechanic-findings', 'communications']) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/${sub}`), (route) => route.fulfill(json([])))

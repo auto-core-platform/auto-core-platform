@@ -5,6 +5,7 @@ import { mockEstimateSignatureReads, mockJson, mockWorkshopOrderPage } from './u
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import { openMoreDetails } from './utils/workshop-order-page'
 
 /** AUT-2406: ACCOUNTING (workshop.order.read only) sees no write buttons and triggers no 403 reads on the order page. */
 const ORDER_ID = 'wo-2406'
@@ -85,12 +86,12 @@ test.describe('Workshop order detail for a read-only role (AUT-2406, AUT-3896)',
       await expect(page.getByTestId('cost-frame')).toContainText('+€ 288,00')
       await expect(page.getByTestId('checkout-overrun-hint')).toContainText('€ 288,00')
       await expect(page.getByRole('button', { name: deWorkshop.estimateCard.sendToCustomer })).toHaveCount(0)
-      await expect(page.getByRole('button', { name: deWorkshop.estimateCard.newVersion })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: deWorkshop.estimateCard.create })).toHaveCount(0)
       await expect(page.getByRole('button', { name: deWorkshop.checkoutSummary.createDraft })).toHaveCount(0)
       await expect(page.getByRole('button', { name: deWorkshop.checkoutSummary.reopenTask })).toHaveCount(0)
       await expect(page.getByRole('button', { name: deWorkshop.measurementsSection.import })).toHaveCount(0)
       await expect(page.getByTestId('order-pickup-trigger')).toHaveCount(0)
-      await expect(page.getByText(deWorkshop.taskList.internalNotesEmpty)).toHaveCount(0)
+      await expect(page.getByRole('button', { name: deWorkshop.orderPage.side.addNote })).toHaveCount(0)
       if (viewport.width < 600) await expectNoPageScroll(page)
       await page.waitForLoadState('networkidle')
       expect(requested).toEqual([])
@@ -114,7 +115,8 @@ test.describe('Workshop order detail for a read-only role (AUT-2406, AUT-3896)',
   test('WHEN ACCOUNTING opens a scheduled order THEN date and time controls are absent (DE)', async ({ page }, testInfo) => {
     await openOrder(page, 'ACCOUNTING', { scheduled: true })
 
-    await expect(page.getByText(deWorkshop.orderHeader.promisedTime).first()).toBeVisible()
+    const details = await openMoreDetails(page)
+    await expect(details.getByText(deWorkshop.orderHeader.promisedTime)).toBeVisible()
     await expect(page.getByTestId('order-date-picker')).toHaveCount(0)
     await expect(page.getByTestId('order-times-trigger')).toHaveCount(0)
     await testInfo.attach('workshop-order-detail-accounting-scheduled-no-date-de-1280', {
@@ -126,6 +128,7 @@ test.describe('Workshop order detail for a read-only role (AUT-2406, AUT-3896)',
   test('WHEN ADMIN opens a scheduled order THEN date and time controls show (DE)', async ({ page }, testInfo) => {
     await openOrder(page, 'ADMIN', { scheduled: true })
 
+    await openMoreDetails(page)
     await expect(page.getByTestId('order-date-picker')).toBeVisible()
     await expect(page.getByTestId('order-times-trigger')).toBeVisible()
     await testInfo.attach('workshop-order-detail-admin-scheduled-date-de-1280', {

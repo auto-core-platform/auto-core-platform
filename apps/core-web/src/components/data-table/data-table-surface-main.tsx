@@ -15,7 +15,7 @@ import {
 } from './data-table-states'
 import { DataTableGrid } from './data-table-grid'
 import { DataTableList } from './data-table-list'
-import { DataTableInfiniteCount, DataTableInfiniteFooter, DataTableInfiniteRefresh } from './data-table-infinite-footer'
+import { DataTableInfiniteCount, DataTableInfiniteFooter, DataTableInfiniteRefresh, DataTableResultCount } from './data-table-infinite-footer'
 import { ScopeRefreshNotice } from '@/components/list/InfiniteListRefreshNotice'
 import { DataTablePagination } from './data-table-pagination'
 import type { DataTableInfiniteView } from './use-data-table-infinite'
@@ -42,11 +42,12 @@ type DataTableSurfaceBodyProps<TData extends object> = {
   onScopeRefresh?: () => Promise<void>
   openRowContextMenu: (row: TData, x: number, y: number) => boolean
   infiniteView?: DataTableInfiniteView
+  resultCount?: number
 }
 
 type DataTableBannersProps = Pick<
   DataTableSurfaceBodyProps<object>,
-  'presentation' | 'isLoading' | 'isError' | 'resolvedFetchErrorMessage' | 'onRetry' | 'infiniteView' | 'onScopeRefresh'
+  'presentation' | 'isLoading' | 'isError' | 'resolvedFetchErrorMessage' | 'onRetry' | 'infiniteView' | 'onScopeRefresh' | 'resultCount'
 >
 
 /** Status lines above the rows: stale preview, "Liste aktualisieren" and a failed fetch with retry. */
@@ -58,6 +59,7 @@ function DataTableBanners({
   onRetry,
   infiniteView,
   onScopeRefresh,
+  resultCount,
 }: DataTableBannersProps) {
   const showFetchError = shouldShowDataTableFetchError(resolvedFetchErrorMessage, onRetry, presentation, isError)
   return (
@@ -66,6 +68,7 @@ function DataTableBanners({
       <DataTableInfiniteRefresh view={infiniteView} />
       {!infiniteView && onScopeRefresh ? <ScopeRefreshNotice onRefresh={onScopeRefresh} /> : null}
       <DataTableInfiniteCount view={infiniteView} isLoading={isLoading} />
+      {!infiniteView && resultCount !== undefined ? <DataTableResultCount count={resultCount} /> : null}
       {showFetchError && resolvedFetchErrorMessage ? (
         <DataTableFetchError message={resolvedFetchErrorMessage} onRetry={onRetry} />
       ) : null}

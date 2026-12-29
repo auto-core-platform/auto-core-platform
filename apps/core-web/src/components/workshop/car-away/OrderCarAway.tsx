@@ -6,7 +6,6 @@ import { useAccess } from '@/access/use-access'
 import { useCarAwayState, useUndoCarAway, type CarAwayState } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
 import { canUpdateWorkshopOrder } from '@/features/actions/action-role-predicates'
-import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
   createWorkOrderCarAwayActions,
@@ -68,7 +67,7 @@ function useOrderCarAway(order: WorkshopOrder) {
     [navigate, t, undoAway],
   )
   useRegistryActionParam(actions, record, runContext, access)
-  return { access, actions, record, runContext, state, step, since, shown, undoing: undo.isPending, close: () => setStep(null) }
+  return { state, step, since, shown, close: () => setStep(null) }
 }
 
 function CarAwayStatus({ since, callCustomer }: { since: unknown; callCustomer: boolean }) {
@@ -111,33 +110,17 @@ function CarAwayStepDialog({
   return <TakeCarAwayDialog orderId={order.id} customerName={customerName} loanerOut={state.loanerOut} onClose={onClose} />
 }
 
-/** Order header: "Auto beim Kunden", the steps around it and the order's visits (AUT-4621). */
+/** "Auto beim Kunden", the order's visits and the dialogs of the steps (AUT-4621). The steps themselves are in the "⋯" of the order. */
 export function OrderCarAway({ order }: { order: WorkshopOrder }) {
   const view = useOrderCarAway(order)
-  const { state, record, since } = view
+  const { state, since } = view
   if (!view.shown) return null
-  const available = view.actions.filter((action) => action.isEnabled(record))
   const visits = state?.visits ?? []
   const nextVisit = (order.scheduledStartAt ?? order.scheduled_start_at) || null
-  if (available.length === 0 && visits.length === 0) return null
   return (
-    <div className="space-y-2" data-testid="order-car-away">
+    <div className="space-y-2 empty:hidden" data-testid="order-car-away">
       <CarAwayStatus since={since} callCustomer={state?.callCustomer === true} />
-      <div className="flex flex-wrap gap-2">
-        {available.map((action) => (
-          <RegistryActionButton
-            key={action.id}
-            action={action}
-            record={record}
-            runContext={view.runContext}
-            access={view.access}
-            variant="outline"
-            className="min-h-11"
-            loading={action.id.endsWith('carAwayUndo') && view.undoing}
-          />
-        ))}
-      </div>
-      <CarAwayVisitList visits={visits} nextVisit={nextVisit} />
+      {visits.length > 0 ? <CarAwayVisitList visits={visits} nextVisit={nextVisit} /> : null}
       <CarAwayStepDialog order={order} step={view.step} state={state} onClose={view.close} />
     </div>
   )

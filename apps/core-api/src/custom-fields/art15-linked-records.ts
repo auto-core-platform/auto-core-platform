@@ -442,8 +442,29 @@ function fetchLoanerBookings({ prisma, tenantId, customerId }: Scope) {
       damage_notes_out: true,
       damage_notes_in: true,
       driver_licence_checked: true,
+      abroad_allowed: true,
+      abroad_countries: true,
+      // Licence data of the customer only: other drivers are third parties.
+      drivers: {
+        where: { tenant_id: tenantId, is_customer: true },
+        select: {
+          licence_class: true,
+          licence_valid_until: true,
+          licence_no_expiry: true,
+        },
+      },
       notes: true,
+      contacted_at: true,
+      contact_note: true,
+      agreed_daily_rate_cents: true,
+      daily_rate_reason: true,
       createdAt: true,
+      terms_snapshot: true,
+      damage_claim_due_on: true,
+      protocol_signatures: {
+        where: { tenant_id: tenantId },
+        select: { phase: true, signed_by_name: true, signed_at: true },
+      },
       damages: {
         where: { tenant_id: tenantId },
         select: { phase: true, zone: true, note: true, createdAt: true },

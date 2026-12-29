@@ -6,6 +6,7 @@ import { MechanicFindingService } from './mechanic-finding.service.js';
 import { MechanicMediaService } from './mechanic-media.service.js';
 import { MechanicPartHandoverService } from './mechanic-part-handover.service.js';
 import { MechanicPartSuggestionService } from './mechanic-part-suggestion.service.js';
+import { MechanicCheckInService } from './mechanic-check-in.service.js';
 import { MechanicVehicleFileService } from './mechanic-vehicle-file.service.js';
 import { MechanicSiteAccessService } from './mechanic-site-access.service.js';
 import { MechanicVoiceNoteService } from './mechanic-voice-note.service.js';
@@ -174,6 +175,7 @@ function buildController(scenario: Scenario) {
     ),
     new MechanicPartSuggestionService(prisma, tenantContext, siteAccess),
     new MechanicVehicleFileService(prisma, tenantContext, siteAccess),
+    new MechanicCheckInService(prisma, tenantContext, siteAccess, deepFake()),
   );
   return { controller, queueWheres };
 }
@@ -187,6 +189,7 @@ const audio = {
 const CALLS: Record<string, (c: MechanicController) => Promise<unknown>> = {
   getTaskDetail: (c) => c.getTaskDetail(TASK_ID),
   getTaskVehicleFile: (c) => c.getTaskVehicleFile(TASK_ID),
+  getTaskCheckIn: (c) => c.getTaskCheckIn(TASK_ID),
   getTaskChecklist: (c) => c.getTaskChecklist(TASK_ID),
   updateTaskChecklist: (c) => c.updateTaskChecklist(TASK_ID, {} as never),
   addTaskChecklist: (c) => c.addTaskChecklist(TASK_ID),

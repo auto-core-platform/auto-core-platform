@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
@@ -82,6 +82,7 @@ test.describe('Sales order for a blocked customer (AUT-3361)', () => {
   test.use({ viewport: PHONE })
 
   test('WHEN a fully blocked customer is picked THEN block and reason show and no order is saved', async ({ page }, testInfo) => {
+    await page.clock.install()
     const errors = trackErrors(page)
     const server = await setup(page, 'ALL')
     await pickCustomer(page)
@@ -91,13 +92,14 @@ test.describe('Sales order for a blocked customer (AUT-3361)', () => {
     await expect(page.getByText(deCustomers.block.overrideOwnerOnly)).toBeVisible()
     await expect(done(page)).toBeDisabled()
     await expect(page.getByTestId('disabled-reason')).toHaveText(deSales.orders.block.noNewOrder)
-    await page.waitForTimeout(AUTOSAVE_SETTLED_MS)
+    await page.clock.runFor(AUTOSAVE_SETTLED_MS)
     expect(server.posts).toHaveLength(0)
     expect(errors).toEqual([])
     await shot(page, testInfo, 'sales-order-block-all-create-de-375')
   })
 
   test('WHEN an owner overrides a full block with a reason THEN "Fertig" creates the order with it', async ({ page }, testInfo) => {
+    await page.clock.install()
     const errors = trackErrors(page)
     const server = await setup(page, 'ALL', { role: 'OWNER' })
     await pickCustomer(page)
@@ -106,7 +108,7 @@ test.describe('Sales order for a blocked customer (AUT-3361)', () => {
 
     await page.getByLabel(deCustomers.block.overrideCheckbox).check()
     await page.getByLabel(deCustomers.block.overrideReasonLabel).fill('Kulanz')
-    await page.waitForTimeout(AUTOSAVE_SETTLED_MS)
+    await page.clock.runFor(AUTOSAVE_SETTLED_MS)
     expect(server.posts).toHaveLength(0)
     await expect(done(page)).toBeEnabled()
     await shot(page, testInfo, 'sales-order-block-all-owner-override-de-375')
@@ -142,7 +144,7 @@ test.describe('Sales order for a blocked customer (AUT-3361)', () => {
     await page.goto(`/sales-orders/${ORDER_ID}`)
 
     await expect(page.getByTestId('sales-order-customer-block')).toContainText(REASON)
-    await expect(page.getByTestId('create-invoice-block-hint')).toHaveText(deSales.orders.detail.createInvoiceBlocked)
+    await expect(page.locator('#sales-order-main-action-reason')).toHaveText(deSales.orders.detail.createInvoiceBlocked)
     await expect(page.getByRole('button', { name: deSales.orders.detail.createInvoice })).toHaveAccessibleDescription(
       deSales.orders.detail.createInvoiceBlocked,
     )
@@ -163,7 +165,7 @@ test.describe('Sales order for a blocked customer (AUT-3361)', () => {
     await page.goto(`/sales-orders/${ORDER_ID}`)
     await expect(page.getByRole('button', { name: deSales.orders.detail.createInvoice })).toBeVisible()
     await expect(page.getByTestId('sales-order-customer-block')).toHaveCount(0)
-    await expect(page.getByTestId('create-invoice-block-hint')).toHaveCount(0)
+    await expect(page.locator('#sales-order-main-action-reason')).toHaveCount(0)
     expect(errors).toEqual([])
   })
 
@@ -176,7 +178,7 @@ test.describe('Sales order for a blocked customer (AUT-3361)', () => {
     const refusal = page.getByText(deErrors.codes.CUSTOMER_BLOCKED_ORDERS)
     await expect(refusal).toBeVisible()
     // The toast slides in from below the bottom navigation.
-    await page.waitForTimeout(800)
+    await expect(refusal).toBeInViewport({ ratio: 1 })
     expect(errors).toEqual([])
     await testInfo.attach('sales-order-block-server-refusal-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })

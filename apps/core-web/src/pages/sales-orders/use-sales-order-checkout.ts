@@ -39,10 +39,9 @@ function hasSale(order: SalesOrder): boolean {
 }
 
 /** Why an offered "Kassieren" cannot run now. */
-function reasonKeyOf(offer: ReturnType<typeof offerOf>, short: boolean, saving: boolean) {
+function reasonKeyOf(offer: ReturnType<typeof offerOf>, short: boolean) {
   if (!offer) return null
-  if (short) return 'parts'
-  return saving ? 'saving' : offer.blocker
+  return short ? 'parts' : offer.blocker
 }
 
 type Opened = {
@@ -62,18 +61,18 @@ function openedFrom(offer: NonNullable<ReturnType<typeof offerOf>>): Opened {
   }
 }
 
-/** "Kassieren" of a sales order: whether it is offered, why it is disabled, and the open dialog. */
+/** "Kassieren" of a sales order: whether it is offered, why it is disabled, and the open dialog. `saving`: lines are not stored yet. */
 export function useSalesOrderCheckout(order: SalesOrder, saving: boolean) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const relevant = hasSale(order)
   const preview = useSalesOrderCheckoutPreview(order, relevant && mayInvoice(access))
   const offer = relevant ? offerOf(preview.data, access) : null
-  const short = [...useOpenSalesOrderStock(order).values()].some((stock) => missingQuantity(stock) > 0)
+  const short = [...useOpenSalesOrderStock(order).stocks.values()].some((stock) => missingQuantity(stock) > 0)
   // The snapshot the dialog opened with: the order changes while it runs.
   const [opened, setOpened] = useState<Opened | null>(null)
 
-  const reasonKey = reasonKeyOf(offer, short, saving)
+  const reasonKey = reasonKeyOf(offer, short)
   const reason = reasonKey ? t(`orders.detail.checkout.reason.${reasonKey}`) : null
 
   const open = async () => {
@@ -86,13 +85,14 @@ export function useSalesOrderCheckout(order: SalesOrder, saving: boolean) {
   const action = useMemo(() => createSalesOrderCheckoutAction(t), [t])
   const record = useMemo(() => ({ id: order.id }), [order.id])
   const context = { run: () => void open() }
-  const runnable = offer !== null && !reason
+  const runnable = offer !== null && !reason && !saving
   const definitions = useMemo(() => (runnable ? [action] : []), [action, runnable])
   usePublishCurrentRecordActions('sales_order', record, definitions, context, access, order.order_number)
 
   return {
+    loading: preview.isLoading,
     offered: offer !== null,
-    primary: offer !== null && order.customer.is_walk_in === true,
+    walkIn: order.customer.is_walk_in === true,
     reason,
     action,
     record,
@@ -102,3 +102,5 @@ export function useSalesOrderCheckout(order: SalesOrder, saving: boolean) {
     close: () => setOpened(null),
   }
 }
+
+export type SalesOrderCheckoutStep = ReturnType<typeof useSalesOrderCheckout>

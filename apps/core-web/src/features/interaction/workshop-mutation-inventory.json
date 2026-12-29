@@ -216,6 +216,12 @@
       "serverConfirmedReason": "Completing check-in is a signed customer-facing handover with revision checks."
     },
     {
+      "operationId": "workshop.check-in.addendum.create",
+      "owningHook": "useCreateCheckInAddendum",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "An addendum is evidence that cannot be changed: the server stamps time and staff name."
+    },
+    {
       "operationId": "workshop.check-in.protocol.email",
       "owningHook": "useSendCheckInProtocolEmail",
       "classification": "server-confirmed",
@@ -392,7 +398,7 @@
     },
     {
       "operationId": "workshop.order.ready-email.resend",
-      "owningHook": "WorkshopReadyEmailNotice",
+      "owningHook": "useReadyEmailResend",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Customer delivery resend triggers external email delivery."
     }

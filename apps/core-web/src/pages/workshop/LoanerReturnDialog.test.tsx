@@ -18,7 +18,7 @@ const booking = { id: 'b1', loanerVehicleId: 'lv1', odometerOut: 15000, fuelOut:
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
 
-function mockApi(preview: { workshopOrderId: string | null; orderInvoiced: boolean }) {
+function mockApi(preview: { workshopOrderId: string | null; orderInvoiced: boolean; dailyRateCents?: number }) {
   vi.mocked(fetchWithAuth).mockImplementation(async (input) => {
     const url = String(input)
     if (url.includes('/return-cost-preview')) {
@@ -56,6 +56,12 @@ function renderDialog() {
 
 describe('LoanerReturnDialog billing choice (AUT-3985)', () => {
   beforeEach(() => vi.mocked(fetchWithAuth).mockReset())
+
+  it('AUT-3994: shows a free loan as free', async () => {
+    mockApi({ workshopOrderId: null, orderInvoiced: false, dailyRateCents: 0 })
+    renderDialog()
+    expect(await screen.findByTestId('loaner-cost-breakdown')).toHaveTextContent('kostenlos')
+  })
 
   it('offers a completed order, drops the hint once it is chosen and sends it', async () => {
     mockApi({ workshopOrderId: null, orderInvoiced: false })

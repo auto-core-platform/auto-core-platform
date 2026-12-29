@@ -27,6 +27,9 @@ import {
 } from './vehicle-text-limits.js';
 import { VehicleMasterDataFieldsDto } from './vehicle-regulatory-fields.dto.js';
 
+/** HSN and TSN (German key numbers) are a few characters long. */
+const VEHICLE_KEY_NUMBER_MAX_LENGTH = 20;
+
 export class UpdateVehicleDto extends VehicleMasterDataFieldsDto {
   @ApiProperty({ required: false })
   @TrimText()
@@ -54,6 +57,12 @@ export class UpdateVehicleDto extends VehicleMasterDataFieldsDto {
 
   @NullableVehicleText()
   vin?: string | null;
+
+  @NullableVehicleText(VehicleMaxLength(VEHICLE_KEY_NUMBER_MAX_LENGTH))
+  hsn?: string | null;
+
+  @NullableVehicleText(VehicleMaxLength(VEHICLE_KEY_NUMBER_MAX_LENGTH))
+  tsn?: string | null;
 
   @NullableVehicleText(VehiclePlate())
   plate?: string | null;

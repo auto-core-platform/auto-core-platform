@@ -6,9 +6,12 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { LoanerBookingPeriodFields } from './LoanerBookingPeriodFields'
+import { LoanerPickerlNotice } from './LoanerPickerlNotice'
+import { LoanerBookingRateField } from './LoanerBookingRateField'
 import { LoanerBookingVehicleStatus } from './LoanerBookingVehicleStatus'
 import { LoanerBookingOrderField } from './LoanerBookingOrderField'
 import { LoanerOverlapAlert } from './loaner-overlap-conflict'
+import type { LoanerPeriodIssue } from './loaner-datetime'
 import { useLoanerBookingForm, type LoanerBookingFormTarget } from './use-loaner-booking-form'
 import { Textarea } from '@/components/ui/textarea'
 
@@ -27,6 +30,11 @@ export function LoanerBookingFormDialog({
   onClose: () => void
 }) {
   return target ? <LoanerBookingFormContent target={target} fleet={fleet} onClose={onClose} /> : null
+}
+
+function submitLabelKey(editing: boolean, issue: LoanerPeriodIssue | null) {
+  if (editing) return issue === 'tooLong' ? 'loaner.saveAnyway' : 'actions.save'
+  return issue ? 'loaner.createBookingAnyway' : 'loaner.createBooking'
 }
 
 function LoanerBookingFormContent({
@@ -82,6 +90,12 @@ function LoanerBookingFormContent({
             onToChange={form.setTo}
             onQuickRange={form.periodState.applyQuickRange}
           />
+          <LoanerPickerlNotice
+            pickerl={fleet.find((vehicle) => vehicle.id === form.vehicleId)?.pickerl}
+            from={form.range.from}
+            to={form.range.to}
+          />
+          <LoanerBookingRateField rate={form.rate} />
           {form.conflict ? <LoanerOverlapAlert conflict={form.conflict} /> : null}
           <div className='space-y-2'>
             <Label htmlFor='booking-notes'>{t('loaner.note.field')}</Label>
@@ -99,7 +113,7 @@ function LoanerBookingFormContent({
             {t('actions.cancel')}
           </Button>
           <Button className='h-11 px-6' onClick={form.save} disabled={form.pending || form.blocked}>
-            {editing ? t('actions.save') : form.periodState.issue ? t('loaner.createBookingAnyway') : t('loaner.createBooking')}
+            {t(submitLabelKey(Boolean(editing), form.periodState.issue))}
           </Button>
         </DialogFooter>
       </DialogContent>

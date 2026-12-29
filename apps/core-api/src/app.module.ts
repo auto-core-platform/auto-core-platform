@@ -104,6 +104,7 @@ import { MarginRuleModule } from './margin-rule/margin-rule.module.js';
 import { SettlementModule } from './settlement/settlement.module.js';
 import { CashRegisterModule } from './cash-register/cash-register.module.js';
 import { SalesOrderCheckoutModule } from './sales/sales-order/sales-order-checkout.module.js';
+import { WorkshopOrderCheckoutModule } from './invoices/checkout/workshop-order-checkout.module.js';
 import { SearchModule } from './search/search.module.js';
 import { DashboardWidgetsModule } from './dashboard-widgets/dashboard-widgets.module.js';
 import { SavedViewsModule } from './saved-views/saved-views.module.js';
@@ -196,6 +197,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     SettlementModule,
     CashRegisterModule,
     SalesOrderCheckoutModule,
+    WorkshopOrderCheckoutModule,
     SearchModule,
     SavedViewsModule,
     DashboardWidgetsModule,

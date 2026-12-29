@@ -1,9 +1,12 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
 import { heightOf } from './utils/height-of'
+import { mockSalesOrderSurroundings } from './utils/mock-sales-order-surroundings'
+import { settledBoxes } from './utils/settled-boxes'
+import { removeLine } from './utils/sales-order-more-menu'
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -11,9 +14,7 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
 // AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
-test.beforeEach(async ({ page }) => {
-  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
-})
+test.beforeEach(({ page }) => mockSalesOrderSurroundings(page))
 
 const PHONE = { width: 375, height: 812 }
 const ORDER_ID = 'so-detail-edit'
@@ -126,7 +127,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     await expect(page.getByRole('heading', { name: deSales.orders.create.lineItems })).toBeVisible()
     const price = page.locator('input[inputmode="decimal"]').nth(1)
     await expect(price).toHaveValue('80,00')
-    expect((await price.boundingBox())!.width).toBeGreaterThanOrEqual(80)
+    await expect.poll(async () => (await price.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(80)
 
     const added = page.waitForResponse(isPatch)
     await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
@@ -205,7 +206,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     await mockOrder(page, { overrides: { status: 'CONFIRMED' }, lines, patches })
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await page.getByRole('button', { name: /Bremsscheibe.*entfernen/ }).click()
+    await removeLine(page, 'Bremsscheibe')
     await expect.poll(() => patches.at(-1)?.items.map((row) => row.description)).toEqual(['Wischer'])
 
     const undo = page.getByRole('button', { name: deSales.orders.detail.undoRemove })
@@ -246,6 +247,8 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
       net: '1250.00',
       tax: '250.00',
       gross: '1500.00',
+      received: '0.00',
+      paid: '0.00',
       status: 'OPEN',
       deductedOnNumber: null,
     }
@@ -293,6 +296,8 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
       net: '1250.00',
       tax: '250.00',
       gross: '1500.00',
+      received: '0.00',
+      paid: '0.00',
       status: 'OPEN',
       deductedOnNumber: null,
     }
@@ -459,7 +464,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     await onOrder
     await expect(page.locator('textarea[id$="-description"]')).toHaveCount(2)
 
-    await page.getByRole('button', { name: /Bremsbelag.*entfernen/ }).click()
+    await removeLine(page, 'Bremsbelag')
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toContainText('Teile Nord')
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
@@ -494,7 +499,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     expect(patches[0].items[0]).toMatchObject({ id: 'line-1', unit_price: 95 })
 
     const removed = page.waitForResponse(isPatch)
-    await page.getByRole('button', { name: /Bremsbelag.*entfernen/ }).click()
+    await removeLine(page, 'Bremsbelag')
     await removed
     expect(patches[1].items).toHaveLength(1)
     expect(patches[1].items[0]).toMatchObject({ id: 'line-1', unit_price: 95 })
@@ -695,10 +700,11 @@ test.describe('Leaving a sales order with unsaved changes (AUT-3358)', () => {
     await expect(quantity).toBeFocused()
     await expect(quantity).toHaveValue('')
     // Focused is not visible: the field must sit above the bottom navigation that covers the viewport edge.
-    const field = (await quantity.boundingBox())!
-    const nav = (await page.getByRole('navigation', { name: deNav.phoneNav.aria }).boundingBox())!
-    expect(field.y).toBeGreaterThanOrEqual(0)
-    expect(field.y + field.height).toBeLessThanOrEqual(nav.y)
+    await expect(async () => {
+      const { field, nav } = await settledBoxes(page, { field: quantity, nav: page.getByRole('navigation', { name: deNav.phoneNav.aria }) })
+      expect(field.y).toBeGreaterThanOrEqual(0)
+      expect(field.y + field.height).toBeLessThanOrEqual(nav.y)
+    }).toPass({ timeout: 10_000 })
     await expect(page.locator('#line-0-price')).toHaveValue('99,00')
     await expect(page).toHaveURL(new RegExp(`/sales-orders/${ORDER_ID}$`))
     expect(patches).toHaveLength(0)

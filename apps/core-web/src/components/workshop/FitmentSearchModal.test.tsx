@@ -370,6 +370,13 @@ describe('FitmentSearchModal without a 17-character VIN (AUT-3647)', () => {
     expect(screen.queryByRole('button', { name: fm.reResolve })).not.toBeInTheDocument()
   })
 
+  it('keeps the stale notice but offers no lookup without a data provider (AUT-4745)', () => {
+    render(<FitmentSearchModal {...defaultProps} isIdentityStale lookupAvailable={false} />)
+
+    expect(screen.getByText(fm.identityStale)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: fm.reResolve })).not.toBeInTheDocument()
+  })
+
   it('keeps the resolve action for a 17-character VIN', () => {
     render(<FitmentSearchModal {...defaultProps} isIdentityStale />)
 

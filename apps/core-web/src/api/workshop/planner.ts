@@ -30,6 +30,27 @@ export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
   })
 }
 
+export type IntakeDayResponse = components['schemas']['IntakeDayResponseDto']
+export type IntakeDayOrder = components['schemas']['IntakeDayOrderDto']
+
+async function fetchWorkshopIntakeDay(from: string, to: string): Promise<IntakeDayResponse> {
+  const params = new URLSearchParams({ from, to })
+  const response = await fetchWithAuth(`${WORKSHOP_API}/planner/intake-day?${params.toString()}`)
+  if (!response.ok) throw new Error('Failed to fetch the accepted orders')
+  return response.json()
+}
+
+/** AUT-3923: orders accepted within the range. */
+export function useWorkshopIntakeDay(from: string, to: string) {
+  return useQuery<IntakeDayResponse>({
+    queryKey: workshopKeys.intakeDay(from, to),
+    queryFn: () => fetchWorkshopIntakeDay(from, to),
+    // Walk-ins are accepted by colleagues too; look again while the page is open.
+    refetchOnMount: 'always',
+    refetchInterval: 60_000,
+  })
+}
+
 /**
  * Bays x days for one week; `weekStart` is any date in the week. `siteId` is a view
  * filter (the active site stays unchanged); without it the active site is shown.

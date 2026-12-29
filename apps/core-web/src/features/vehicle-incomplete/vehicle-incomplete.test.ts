@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { joinLabelParts } from './vehicle-incomplete'
+import { formatMakeModel, joinLabelParts } from './vehicle-incomplete'
+
+describe('formatMakeModel', () => {
+  it.each([
+    ['Skoda', 'Octavia', 'Skoda Octavia'],
+    ['Skoda', 'SKODA Octavia', 'SKODA Octavia'],
+    ['Skoda', 'Skoda', 'Skoda'],
+    ['MG', 'MGB', 'MG MGB'],
+    ['Skoda', null, 'Skoda'],
+    [null, ' Octavia ', 'Octavia'],
+    [undefined, undefined, ''],
+  ])('%s + %s is "%s"', (make, model, label) => {
+    expect(formatMakeModel(make, model)).toBe(label)
+  })
+})
 
 describe('joinLabelParts', () => {
   it('skips empty parts so no separator dangles', () => {

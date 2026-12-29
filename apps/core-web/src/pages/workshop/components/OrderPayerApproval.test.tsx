@@ -10,9 +10,12 @@ import * as workshopApi from '@/api/workshop'
 import * as approvalApi from '@/api/workshop/payer-approval'
 import { PayerReferenceHint } from '@/features/workshop/check-in/PayerReferenceHint'
 import { estimateRecipientOf } from '@/features/workshop/payer-references'
+import type { WorkshopOrder } from '@/api/types'
+import { DocumentMoreMenu } from '@/components/document/DocumentMoreMenu'
+import { chooseFromMoreMenu } from '@/test/more-menu'
 import { i18n } from '@/lib/i18n'
 import { deWorkshop } from '@/test/de-workshop'
-import { OrderPayerApproval } from './OrderPayerApproval'
+import { OrderPayerApproval, useOrderPayerApproval } from './OrderPayerApproval'
 import { toLimitAmount } from './PayerApprovalDialog'
 import { PayerReferenceIssueControl } from './PayerReferenceIssueControl'
 
@@ -45,6 +48,19 @@ function order(overrides: Record<string, unknown> = {}) {
   } as never
 }
 
+const PAYER_MENU = deWorkshop.orderPage.side.payerChange
+
+/** The approval as the side card shows it: its entry in the payer menu, its fields below. */
+function PayerApproval({ order: value }: { order: WorkshopOrder }) {
+  const approval = useOrderPayerApproval(value)
+  return (
+    <>
+      <DocumentMoreMenu entries={approval.entries} label={PAYER_MENU} />
+      <OrderPayerApproval approval={approval} />
+    </>
+  )
+}
+
 const leased = { bill_to_customer_id: leasing.id, bill_to_customer: leasing }
 const texts = deWorkshop.payerApproval
 
@@ -65,16 +81,18 @@ describe('payer approval on the order (AUT-4588)', () => {
 
   afterEach(cleanup)
 
-  it('shows a private order one button only and no hint', () => {
-    render(<OrderPayerApproval order={order()} />)
+  it('asks for nothing on a private order until the menu does', async () => {
+    render(<PayerApproval order={order()} />)
 
-    expect(screen.getByRole('button', { name: texts.approver })).toBeInTheDocument()
-    expect(screen.queryByLabelText(texts.orderNumber)).not.toBeInTheDocument()
+    expect(screen.queryByTestId('order-payer-approval')).not.toBeInTheDocument()
+    await chooseFromMoreMenu(PAYER_MENU, texts.approver)
+    expect(await screen.findByLabelText(texts.approver)).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: PAYER_MENU })).not.toBeInTheDocument()
   })
 
   it('saves the payer as approver', async () => {
-    render(<OrderPayerApproval order={order(leased)} />)
+    render(<PayerApproval order={order(leased)} />)
 
     fireEvent.change(screen.getByLabelText(texts.approver), { target: { value: 'PAYER' } })
 
@@ -84,7 +102,7 @@ describe('payer approval on the order (AUT-4588)', () => {
   })
 
   it('names the missing numbers and saves the order number', async () => {
-    render(<OrderPayerApproval order={order(leased)} />)
+    render(<PayerApproval order={order(leased)} />)
 
     expect(screen.getByTestId('payer-missing')).toHaveTextContent(texts.missingOrderNumber)
     expect(screen.getByTestId('payer-missing')).toHaveTextContent(texts.missingApproval)
@@ -96,7 +114,7 @@ describe('payer approval on the order (AUT-4588)', () => {
 
   it('shows what the work is above the approved limit', () => {
     render(
-      <OrderPayerApproval
+      <PayerApproval
         order={order({
           ...leased,
           payer_approval_number: 'FR-77',
@@ -112,7 +130,7 @@ describe('payer approval on the order (AUT-4588)', () => {
   })
 
   it('records an approval by phone with number and limit', async () => {
-    render(<OrderPayerApproval order={order(leased)} />)
+    render(<PayerApproval order={order(leased)} />)
     fireEvent.click(screen.getByRole('button', { name: texts.record }))
 
     fireEvent.change(screen.getByLabelText(texts.number), { target: { value: 'FR-77' } })
@@ -130,7 +148,7 @@ describe('payer approval on the order (AUT-4588)', () => {
 
   it('refuses a missing name and keeps the server error in the dialog', async () => {
     record.mockRejectedValue(new Error('boom'))
-    render(<OrderPayerApproval order={order(leased)} />)
+    render(<PayerApproval order={order(leased)} />)
     fireEvent.click(screen.getByRole('button', { name: texts.record }))
     const save = () => fireEvent.click(screen.getAllByRole('button', { name: texts.save }).at(-1)!)
 
@@ -144,7 +162,7 @@ describe('payer approval on the order (AUT-4588)', () => {
   })
 
   it('is read-only once the order is invoiced', () => {
-    render(<OrderPayerApproval order={order({ ...leased, status: 'INVOICED', payer_order_number: 'PO-4588' })} />)
+    render(<PayerApproval order={order({ ...leased, status: 'INVOICED', payer_order_number: 'PO-4588' })} />)
 
     expect(screen.getByText('PO-4588')).toBeInTheDocument()
     expect(screen.queryByLabelText(texts.approver)).not.toBeInTheDocument()

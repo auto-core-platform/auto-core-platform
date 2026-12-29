@@ -22,6 +22,7 @@ import type { WorkshopOrderWithRelations } from './workshop-order.helpers.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { assertAssignableBoardResources } from './workshop-board-assign.helpers.js';
 import {
+  LIVE_ORDER_STATUSES,
   findLiveOrderForVehicle,
   ORDER_WITH_RELATIONS,
 } from './workshop-intake-query.helpers.js';
@@ -32,7 +33,10 @@ import {
   resolveScheduledOrderTarget,
   vehicleHasActiveOrderConflict,
 } from './workshop-intake-scheduled.helpers.js';
-import { createPickerlTaskAndInspection } from './workshop-pickerl.helpers.js';
+import {
+  createPickerlTaskAndInspection,
+  pickerlOrderMatch,
+} from './workshop-pickerl.helpers.js';
 import { assertSplitInvoicingAllowedFor } from './workshop-cost-bearer.helpers.js';
 import { createAppointmentTypeTask } from '../online-booking/online-booking-accept-task.helpers.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
@@ -401,6 +405,28 @@ export async function insertWorkshopOrder(
   });
 }
 
+/** A live order of the vehicle, the new or taken-over one included, that already has §57a work. */
+async function hasOpenPickerlOrder(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  vehicleId: string,
+): Promise<boolean> {
+  // site-scope-exempt: AUT-3922 an open §57a order at any site rules out a second task
+  const found = await tx.workshopOrder.findFirst({
+    where: {
+      tenant_id: tenantId,
+      vehicle_id: vehicleId,
+      status: { in: LIVE_ORDER_STATUSES },
+      OR: [
+        { tasks: { some: { tenant_id: tenantId, is_pickerl: true } } },
+        pickerlOrderMatch(tenantId),
+      ],
+    },
+    select: { id: true },
+  });
+  return found !== null;
+}
+
 /**
  * Creates the §57a inspection task on the order when requested. The order is reloaded afterwards
  * so the caller receives the task graph; otherwise the order is returned as-is.
@@ -411,8 +437,13 @@ export async function attachPickerlTaskIfRequested(
   siteId: string,
   order: WorkshopOrderWithRelations,
   createPickerlTask: boolean | undefined,
+  /** AUT-3922: ticked at intake, so no second §57a task when the vehicle already has an open one. */
+  withIntake?: boolean,
 ): Promise<WorkshopOrderWithRelations> {
-  if (!createPickerlTask) {
+  if (
+    !createPickerlTask ||
+    (withIntake && (await hasOpenPickerlOrder(tx, tenantId, order.vehicle_id)))
+  ) {
     return order;
   }
   await createPickerlTaskAndInspection(tx, tenantId, order.id);
@@ -498,6 +529,7 @@ export async function executeCreateOrder(
         siteId,
         promoted,
         dto.createPickerlTask,
+        dto.pickerlWithIntake,
       );
     }
   }
@@ -569,5 +601,6 @@ export async function executeCreateOrder(
     siteId,
     withTypeTask,
     dto.createPickerlTask,
+    dto.pickerlWithIntake,
   );
 }

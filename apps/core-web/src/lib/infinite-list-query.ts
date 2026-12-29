@@ -4,6 +4,9 @@ import { hashKey, keepPreviousData } from '@tanstack/react-query'
 /** ADR-0035: loaded rows per result list; beyond this the user refines the filter instead of scrolling on. */
 export const INFINITE_LIST_ROW_CAP = 2000
 
+/** A list that opens detail pages keeps its loaded blocks this long, so "back" from a long job finds them (AUT-4026). */
+export const LIST_RETURN_GC_TIME_MS = 30 * 60 * 1000
+
 /** TanStack Query `meta` flag for migrated ADR-0035 infinite lists. */
 export type InfiniteListQueryMeta = {
   listPagination: 'infinite'

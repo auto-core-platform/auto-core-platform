@@ -44,7 +44,6 @@ import {
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
 import { ORDER_ESTIMATE_STATE_INCLUDE } from './workshop-order-estimate-state.js';
-import { customerNameTermWhere } from './workshop-customer-name-search.helpers.js';
 
 describe('workshop-intake.helpers', () => {
   describe('resolveFindAllPagination', () => {
@@ -88,25 +87,20 @@ describe('workshop-intake.helpers', () => {
       expect(where).toEqual({ tenant_id: 'tenant-1', site_id: 'site-1' });
     });
 
-    it('returns tenant and site scope with search filters across order, customer, and vehicle', () => {
+    it('returns tenant and site scope with search filters across order, customer, vehicle and content', () => {
       const where = buildWorkshopOrderFindAllWhere('tenant-1', 'site-1', 'BMW');
-      expect(where).toEqual(
-        expect.objectContaining({
-          tenant_id: 'tenant-1',
-          site_id: 'site-1',
-          OR: expect.arrayContaining([
-            expect.objectContaining({
-              order_number: { contains: 'BMW', mode: 'insensitive' },
-            }),
-            expect.objectContaining({
-              customer: expect.any(Object),
-            }),
-            expect.objectContaining({
-              vehicle: expect.any(Object),
-            }),
-          ]),
-        }),
-      );
+      expect(where).toMatchObject({ tenant_id: 'tenant-1', site_id: 'site-1' });
+      const json = JSON.stringify(where.OR);
+      for (const field of [
+        'order_number',
+        'customer',
+        'vehicle',
+        'reported_issue',
+        'mechanic',
+        'title',
+      ]) {
+        expect(json).toContain(`"${field}"`);
+      }
     });
   });
 
@@ -121,16 +115,8 @@ describe('workshop-intake.helpers', () => {
         );
         expect(where.tenant_id).toBe('tenant-1');
         expect(where.site_id).toBe('site-1');
-        expect(where.OR).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              vehicle: {
-                OR: expect.arrayContaining([
-                  { plate_normalized: { contains: 'W3301UA' } },
-                ]),
-              },
-            }),
-          ]),
+        expect(JSON.stringify(where.OR)).toContain(
+          JSON.stringify({ plate_normalized: { contains: 'W3301UA' } }),
         );
       },
     );
@@ -141,42 +127,73 @@ describe('workshop-intake.helpers', () => {
     });
   });
 
-  describe('buildWorkshopOrderFindAllWhere (AUT-2031)', () => {
-    const customerOr = (search: string) => {
+  describe('buildWorkshopOrderFindAllWhere words (AUT-2031, AUT-4024)', () => {
+    type Words = { AND: Array<{ OR: unknown[] }> };
+    const wordsOf = (search: string) => {
       const where = buildWorkshopOrderFindAllWhere('t', 's', search);
-      const clause = (where.OR as Array<Record<string, unknown>>).find(
-        (c) => 'customer' in c,
-      ) as { customer: { OR: unknown[] } };
-      return { where, or: clause.customer.OR };
+      return { where, words: (where.OR![0] as Words).AND };
     };
 
     it('never searches the order UUID', () => {
-      const { where } = customerOr('4b');
-      expect(JSON.stringify(where)).not.toContain('"id"');
+      expect(JSON.stringify(wordsOf('4b').where)).not.toContain('"id"');
     });
 
-    it('matches multi-word names in any order via AND of terms', () => {
-      for (const q of ['Johanna Huber', 'Huber Johanna']) {
-        const [first, second] = q.split(' ');
-        expect(customerOr(q).or).toContainEqual({
-          AND: [customerNameTermWhere(first), customerNameTermWhere(second)],
-        });
+    it('requires every word, each across all fields', () => {
+      const { words } = wordsOf('Wagner  Audi');
+      expect(words).toHaveLength(2);
+      for (const [index, word] of ['Wagner', 'Audi'].entries()) {
+        const json = JSON.stringify(words[index]);
+        expect(json).toContain(`"contains":"${word}"`);
+        expect(json).toContain('"customer"');
+        expect(json).toContain('"vehicle"');
+        expect(json).toContain('"reported_issue"');
       }
     });
 
+    it('searches the folded name so "Mueller" finds "Müller"', () => {
+      expect(JSON.stringify(wordsOf('Mueller').words)).toContain(
+        JSON.stringify({ search_key: { contains: 'muller' } }),
+      );
+    });
+
+    it.each([
+      ['%', String.raw`\\%`],
+      ['_', String.raw`\\_`],
+    ])('escapes "%s" so it is an ordinary character', (search, escaped) => {
+      const json = JSON.stringify(wordsOf(search).where);
+      expect(json).toContain(`"contains":"${escaped}"`);
+      expect(json).not.toContain(`"contains":"${search}"`);
+    });
+
+    it.each(['wo20260072', 'wo 2026 0072'])(
+      'reads "%s" as the number wo-2026-0072',
+      (search) => {
+        expect(wordsOf(search).where.OR).toContainEqual({
+          order_number: { contains: 'wo-2026-0072', mode: 'insensitive' },
+        });
+      },
+    );
+
+    it('cuts over-long input and ignores words beyond the eighth', () => {
+      expect(wordsOf('a b c d e f g h i j').words).toHaveLength(8);
+      expect(JSON.stringify(wordsOf('x'.repeat(3000)).where)).not.toContain(
+        'x'.repeat(101),
+      );
+    });
+
     it('normalizes 0660 and +43 660 to the same phone_digits key', () => {
-      const a = customerOr('0660 1234567').or;
-      const b = customerOr('+43 660 1234567').or;
-      const key = { phone_digits: { contains: '06601234567' } };
-      expect(a).toContainEqual(key);
-      expect(b).toContainEqual(key);
+      const key = JSON.stringify({
+        phone_digits: { contains: '06601234567' },
+      });
+      expect(JSON.stringify(wordsOf('0660 1234567').where)).toContain(key);
+      expect(JSON.stringify(wordsOf('+43 660 1234567').where)).toContain(key);
     });
 
     it('searches e-mail and keeps tenant and site scope', () => {
-      const { where, or } = customerOr('a@b.at');
-      expect(or).toContainEqual({
-        email: { contains: 'a@b.at', mode: 'insensitive' },
-      });
+      const { where } = wordsOf('a@b.at');
+      expect(JSON.stringify(where)).toContain(
+        JSON.stringify({ email: { contains: 'a@b.at', mode: 'insensitive' } }),
+      );
       expect(where).toMatchObject({ tenant_id: 't', site_id: 's' });
     });
   });
@@ -248,8 +265,29 @@ describe('workshop-intake.helpers', () => {
           { plate_normalized: { contains: 'ABC' } },
           { make: { contains: 'ABC', mode: 'insensitive' } },
           { model: { contains: 'ABC', mode: 'insensitive' } },
+          { AND: [{ search_key: { contains: 'abc' } }] },
         ],
       });
+    });
+
+    it('matches make and model together, word by word and without accents (AUT-3924)', () => {
+      const where = buildVehicleSearchWhere('tenant-1', 'Škoda Octavia');
+      expect(where.OR).toContainEqual({
+        AND: [
+          { search_key: { contains: 'skoda' } },
+          { search_key: { contains: 'octavia' } },
+        ],
+      });
+    });
+
+    it('adds no word branch for a one-letter word', () => {
+      const where = buildVehicleSearchWhere('tenant-1', 'Audi A');
+      expect(JSON.stringify(where.OR)).not.toContain('search_key');
+    });
+
+    it('adds the vehicles of a matching order number', () => {
+      const where = buildVehicleSearchWhere('tenant-1', '0062', ['veh-1']);
+      expect(where.OR).toContainEqual({ id: { in: ['veh-1'] } });
     });
   });
 
@@ -2228,6 +2266,8 @@ describe('workshop-intake.helpers', () => {
             .mockResolvedValue([{ id: 'c-1', vehicles: [{ id: 'v-1' }] }]),
           count: jest.fn().mockResolvedValue(1),
         },
+        inspectionExchangeImport: { findMany: jest.fn().mockResolvedValue([]) },
+        externalInspectionResult: { findMany: jest.fn().mockResolvedValue([]) },
         workshopOrder: {
           findMany: jest.fn(({ where }: any) =>
             Promise.resolve(
@@ -2238,6 +2278,44 @@ describe('workshop-intake.helpers', () => {
           ),
         },
       }) as any;
+
+    it('names the §57a due month of each hit, from tenant records only (AUT-3922)', async () => {
+      const prisma = buildPrisma([]);
+      prisma.vehicle.findMany.mockResolvedValue([
+        {
+          id: 'v-1',
+          inspection_records: [
+            {
+              inspected_on: new Date('2019-06-10T00:00:00.000Z'),
+              plaketten_valid_until_year: 2020,
+              plaketten_valid_until_month: 6,
+            },
+          ],
+        },
+        { id: 'v-2', inspection_records: [] },
+      ]);
+
+      const result = await executeSearchWorkshop(prisma, 't1', 's', 'x');
+
+      expect(result.data.vehicles[0].pickerl_due).toMatchObject({
+        due_month: '2020-06',
+        status: 'OVERDUE',
+      });
+      expect(result.data.vehicles[1].pickerl_due).toMatchObject({
+        due_month: null,
+        status: 'UNKNOWN',
+      });
+      expect(result.data.vehicles[0]).not.toHaveProperty('inspection_records');
+      expect(prisma.vehicle.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            inspection_records: expect.objectContaining({
+              where: { tenant_id: 't1' },
+            }),
+          }),
+        }),
+      );
+    });
 
     it('searches vehicles and customers and returns paginated result', async () => {
       const prisma = buildPrisma([]);

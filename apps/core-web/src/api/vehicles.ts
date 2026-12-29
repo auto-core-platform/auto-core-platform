@@ -1,3 +1,4 @@
+import { loanerKeys } from './loaner-keys'
 import { cardRequestInit, type CardRequestOptions } from '@/api/card-request-timeout'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
@@ -25,6 +26,7 @@ export type OpenPickerlWorkshopOrder = components['schemas']['OpenPickerlOrderDt
 
 type CreateVehicleDto = components['schemas']['CreateVehicleDto']
 type UpdateVehicleDto = components['schemas']['UpdateVehicleDto']
+export type VehicleIdentityDifference = components['schemas']['VehicleIdentityDifferenceDto']
 type VehiclePartiesResponse = components['schemas']['VehiclePartiesResponseDto']
 export type VehiclePartyResponse = components['schemas']['VehiclePartyResponseDto']
 export type VehicleOpenDueDate = components['schemas']['VehicleOpenDueDateDto']
@@ -273,7 +275,7 @@ export function useResolveVehicleIdentity() {
       if (!response.ok) {
         await throwHttpError(response, i18n.t('common:apiErrors.vehicles.resolveIdentityFailed'))
       }
-      return response.json() as Promise<Vehicle>
+      return response.json() as Promise<Vehicle & { differences: VehicleIdentityDifference[] }>
     },
     onSuccess: (vehicle) => {
       queryClient.setQueryData(vehicleKeys.detail(vehicle.id), vehicle)
@@ -318,6 +320,8 @@ export function useUpdateVehicle() {
       return response.json()
     },
     onSuccess: (_data, variables) => {
+      // AUT-3997: first registration and the annual rule change the sticker shown for a loaner.
+      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
       // The helper reconciles the detail and list caches of an optimistic edit; the other projections refetch here.
       if (isVehicleUpdateOptimisticEligible(variables)) {
         queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })

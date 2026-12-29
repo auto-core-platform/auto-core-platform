@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { openLineDetails, setTaskStatus, taskStatusPicker } from './utils/workshop-order-page'
 
 /**
  * AUT-2404 / AUT-2506: a task with open parts cannot be completed. The finish dialog offers no "Fertigmelden" while a
@@ -14,7 +15,6 @@ const TASK_PATCH = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1(\\?
 const ISSUE_POST = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1/line-items/l-1/issue$`)
 const UNDO_POST = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1/line-items/l-1/undo-issue$`)
 const CANCEL_POST = /\/api\/workshop\/part-requests\/l-1\/cancel$/
-const checkboxName = 'Aufgabe „Bremsen vorne“ als erledigt markieren'
 
 type PartState = 'PENDING_PICK' | 'STAGED' | 'REQUESTED' | 'CONSUMED' | 'CANCELLED'
 
@@ -102,8 +102,11 @@ function watchFlowErrors(page: Page) {
 
 async function openOrder(page: Page) {
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
-  await expect(page.getByRole('checkbox', { name: checkboxName })).toBeVisible()
+  await expect(taskStatusPicker(page)).toBeVisible()
 }
+
+/** "Entnehmen" stands in the line itself; the rarer steps of the part stand in its details. */
+const issueInLine = (page: Page) => page.locator('[data-line-item-id="l-1"]').getByRole('button', { name: /^Entnehmen:/ })
 
 for (const viewport of [
   { name: '1280', width: 1280, height: 800 },
@@ -117,7 +120,7 @@ for (const viewport of [
       const problems = watchFlowErrors(page)
       await openOrder(page)
 
-      await page.getByRole('checkbox', { name: checkboxName }).click()
+      await setTaskStatus(page)
 
       const dialog = page.getByRole('alertdialog')
       const confirm = dialog.getByRole('button', { name: 'Fertigmelden' })
@@ -138,7 +141,7 @@ for (const viewport of [
       await mockOrder(page, 'PENDING_PICK', { line: { qty: 3, pickedQty: 2, stagedQty: 2 } })
       const problems = watchFlowErrors(page)
       await openOrder(page)
-      await page.getByRole('checkbox', { name: checkboxName }).click()
+      await setTaskStatus(page)
 
       const dialog = page.getByRole('alertdialog')
       await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('Nicht kommissioniert: BP-1014-ZF Bremsbelag vorne × 3')
@@ -153,7 +156,7 @@ for (const viewport of [
       const calls = await mockOrder(page, 'STAGED')
       const problems = watchFlowErrors(page)
       await openOrder(page)
-      await page.getByRole('checkbox', { name: checkboxName }).click()
+      await setTaskStatus(page)
 
       const dialog = page.getByRole('alertdialog')
       await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('Bereitgelegt, nicht entnommen')
@@ -175,7 +178,7 @@ for (const viewport of [
       const calls = await mockOrder(page, 'REQUESTED')
       const problems = watchFlowErrors(page)
       await openOrder(page)
-      await page.getByRole('checkbox', { name: checkboxName }).click()
+      await setTaskStatus(page)
 
       const dialog = page.getByRole('alertdialog')
       await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('Anforderung offen: Wischerblatt × 2')
@@ -194,7 +197,7 @@ for (const viewport of [
       const problems = watchFlowErrors(page)
       await openOrder(page)
 
-      await page.getByRole('checkbox', { name: checkboxName }).click()
+      await setTaskStatus(page)
 
       const dialog = page.getByTestId('task-parts-blocked-dialog')
       await expect(dialog.getByRole('heading', { name: 'Aufgabe nicht abschließbar' })).toBeVisible()
@@ -217,9 +220,10 @@ test.describe('Workshop order line: part actions (AUT-2404)', () => {
 
     const row = page.getByTestId('part-blocker-l-1')
     await expect(row).toContainText('Bereitgelegt, nicht entnommen')
-    await row.getByRole('button', { name: /^Entnehmen:/ }).click()
+    await issueInLine(page).click()
 
     await expect(row).toHaveCount(0)
+    await expect(issueInLine(page)).toHaveCount(0)
     expect(calls.issues).toBe(1)
     expect(problems).toEqual([])
     await testInfo.attach('aut-2404-order-line-issued-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
@@ -232,6 +236,7 @@ test.describe('Workshop order line: part actions (AUT-2404)', () => {
     await page.getByText('Bremsen vorne', { exact: true }).first().click()
 
     const row = page.getByTestId('part-blocker-l-1')
+    await openLineDetails(page, 'Wischerblatt')
     await expect(row).toContainText('Anforderung offen: Wischerblatt × 2')
     await testInfo.attach('aut-2404-order-line-request-open-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await row.getByRole('button', { name: /^Anforderung stornieren:/ }).click()
@@ -256,7 +261,7 @@ for (const viewport of [
       await page.getByText('Bremsen vorne', { exact: true }).first().click()
 
       const row = page.getByTestId('part-blocker-l-1')
-      await row.getByRole('button', { name: /^Entnehmen:/ }).click()
+      await issueInLine(page).click()
 
       const undo = page.getByRole('button', { name: 'Rückgängig' })
       await expect(undo).toBeVisible()
@@ -267,6 +272,7 @@ for (const viewport of [
       await undo.click()
 
       await expect(page.getByTestId('part-blocker-l-1')).toContainText('Bereitgelegt, nicht entnommen')
+      await expect(issueInLine(page)).toBeVisible()
       expect(calls.undos).toBe(1)
       expect(problems).toEqual([])
       await testInfo.attach(`aut-2708-undo-restored-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -284,6 +290,7 @@ for (const viewport of [
       await openOrder(page)
       await page.getByText('Bremsen vorne', { exact: true }).first().click()
 
+      await openLineDetails(page, 'Bremsbelag vorne')
       await page.getByRole('button', { name: /^Entnahme zurücknehmen:/ }).click()
 
       await expect(page.getByText(deErrors.codes.WORKSHOP_LINE_BILLED_CREDIT_NOTE_REQUIRED).first()).toBeVisible()
@@ -292,7 +299,7 @@ for (const viewport of [
       await testInfo.attach(`aut-4393-undo-refused-billed-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN "+ Hinzufügen" is disabled and Tab leaves the search field THEN focus lands on the add area, not on "Entnehmen"', async ({ page }, testInfo) => {
+    test('WHEN Tab leaves the search field THEN focus moves on below it, not to "Entnehmen"', async ({ page }, testInfo) => {
       await mockOrder(page, 'STAGED')
       await openOrder(page)
       await page.getByText('Bremsen vorne', { exact: true }).first().click()
@@ -300,23 +307,19 @@ for (const viewport of [
       await page.getByRole('combobox', { name: 'Arbeit oder Teilenummer suchen…' }).or(page.getByRole('textbox', { name: 'Arbeit oder Teilenummer suchen…' })).focus()
       await page.keyboard.press('Tab')
 
-      const add = page.getByRole('button', { name: '+ Hinzufügen' })
-      await expect(add).toBeFocused()
-      await expect(add).toHaveAttribute('aria-disabled', 'true')
+      const next = page.locator('button:focus')
+      await expect(next).toBeVisible()
       await expect(page.getByRole('button', { name: /^Entnehmen:/ })).not.toBeFocused()
       // Focus must not end up behind the sticky total bar (WCAG 2.4.11).
-      await expect(add).toBeFocused()
       await expect
         .poll(() =>
-          add.evaluate((el) => {
+          next.evaluate((el) => {
             const bar = document.querySelector('[data-sticky-bottom-chrome]')
             return !bar || el.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top
           }),
         )
         .toBe(true)
-      await add.evaluate((el) => el.scrollIntoView({ block: 'center' }))
-      await expect(add).toBeFocused()
-      await testInfo.attach(`aut-2708-tab-lands-on-add-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`aut-2708-tab-leaves-search-field-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }

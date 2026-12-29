@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 import * as workshopApi from '@/api/workshop'
 import * as vehiclesApi from '@/api/vehicles'
 import { WorkshopOrderIntakeDialog } from './WorkshopOrderIntakeDialog'
@@ -20,8 +21,11 @@ vi.mock('@/api/vehicles')
 // AUT-3911: "Wer zahlt?" is covered in IntakeWhoPays.test.tsx; off here.
 vi.mock('@/api/useFinance', () => ({ useFinanceSettings: () => ({ data: undefined }) }))
 vi.mock('@/api/payer-availability', () => ({ usePayerAvailability: () => ({ data: undefined }) }))
-vi.mock('@/access/use-access', () => ({ useAccess: () => ({ permissions: new Set<string>() }) }))
 vi.mock('./IntakeWhoPays', () => ({ IntakeWhoPays: () => null }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
 vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => ({
   ...(await importActual<typeof import('@/features/workshop/use-intake-notice-tasks')>()),
@@ -52,11 +56,11 @@ vi.mock('@/api/customers', () => ({
   useCustomer: (id: string) => (id ? customer.current : { data: undefined }),
   useUpdateCustomer: () => ({ mutateAsync: updateCustomer, isPending: false }),
 }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }))
 vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/auth-session')>()),
-  useAuthSession: () => ({ data: { activeRole: 'SERVICE_ADVISOR' } }),
+  useAuthSession: () => ({ data: { activeRole: 'SERVICE_ADVISOR', effectiveCapabilities: { pickerl57a: true } } }),
 }))
 
 // What the text recognition returned, already confirmed by the advisor.
@@ -155,6 +159,23 @@ describe('WorkshopOrderIntakeDialog – Zulassungsschein (AUT-3910)', () => {
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-9/check-in'))
   })
 
+  it('sends the ticked §57a with the order and says when it is already in an open one (AUT-3922)', async () => {
+    const overdue = { data: { ...vehicleResult.data, pickerl_due: { due_month: '2020-06', status: 'OVERDUE' } } }
+    vi.mocked(vehiclesApi.useVehicle).mockImplementation(((id: string) => (id === 'veh-doc' ? overdue : noVehicle)) as never)
+    createRegistrationOrder.mockResolvedValue({ workshopOrderId: 'order-9', pickerlTaskSkipped: true })
+    openRegistrationTab()
+    type('order-intake-odometer', '84500')
+    type('order-intake-fuel', '25')
+
+    expect(screen.getByText(oi.pickerlDue.due.replace('{{month}}', '06/2020'))).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: oi.pickerlDue.addTask }))
+    fireEvent.click(createButton())
+
+    await waitFor(() => expect(createRegistrationOrder).toHaveBeenCalledTimes(1))
+    expect(createRegistrationOrder.mock.calls[0][0]).toMatchObject({ createPickerlTask: true, pickerlWithIntake: true, odometer: 84500, fuelLevel: 25 })
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(oi.pickerlDue.alreadyOpen))
+  })
+
   it('has no fuel default: the button is disabled and names the reason', () => {
     openRegistrationTab()
     type('order-intake-odometer', '84500')
@@ -216,5 +237,32 @@ describe('WorkshopOrderIntakeDialog – Zulassungsschein (AUT-3910)', () => {
 
     await waitFor(() => expect(createButton()).toBeEnabled())
     customer.current = complete
+  })
+
+  const pressEscape = () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+  it('asks when only the missing data of the document holder is typed (AUT-3921)', () => {
+    const complete = customer.current
+    customer.current = { data: { ...complete.data, address_street: null } }
+    openRegistrationTab()
+
+    fireEvent.change(screen.getByLabelText(/Straße/), { target: { value: 'Ring 1' } })
+    pressEscape()
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    customer.current = complete
+  })
+
+  it('asks when only a Zulassungsschein file is picked (AUT-3921)', () => {
+    vi.mocked(workshopApi.useRegistrationIntake).mockReturnValue({ data: undefined } as never)
+    vi.mocked(workshopApi.useCreateRegistrationIntake).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    openRegistrationTab()
+
+    fireEvent.change(document.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [new File(['x'], 'front.jpg', { type: 'image/jpeg' })] },
+    })
+    pressEscape()
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
   })
 })

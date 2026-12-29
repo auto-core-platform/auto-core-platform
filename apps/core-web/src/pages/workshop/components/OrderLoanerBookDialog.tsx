@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { useCreateLoanerBooking, useLoanerAvailability } from '@/api/loaner-vehicles'
+import { useCreateLoanerBooking, useLoanerAvailability, type LoanerVehicle } from '@/api/loaner-vehicles'
+import { LoanerPickerlNotice } from '../LoanerPickerlNotice'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -11,7 +12,10 @@ import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { cn } from '@/lib/utils'
 import { availabilityPhase } from '../loaner-availability'
+import { LoanerLongPeriodConfirm } from '../LoanerLongPeriodConfirm'
+import { useLongLoanerPeriod } from '../use-long-period-confirmation'
 import { loanerRangeForOrder } from '../loaner-order-range'
+import { loanerVehicleOptionLabel } from '../loaner-vehicle-label'
 
 export type OrderLoanerBookTarget = {
   orderId: string
@@ -53,9 +57,10 @@ function useOrderLoanerBooking(target: OrderLoanerBookTarget, onDone: () => void
     itemCount: freeVehicles.length,
   })
   const selected = freeVehicles.some((vehicle) => vehicle.id === vehicleId) ? vehicleId : null
+  const longPeriod = useLongLoanerPeriod(range)
 
   async function book() {
-    if (!selected || !fromIso || !toIsoValue) return
+    if (!selected || !fromIso || !toIsoValue || longPeriod.missing) return
     try {
       await createBooking.mutateAsync({
         loanerVehicleId: selected,
@@ -63,6 +68,7 @@ function useOrderLoanerBooking(target: OrderLoanerBookTarget, onDone: () => void
         workshopOrderId: target.orderId,
         plannedFrom: fromIso,
         plannedTo: toIsoValue,
+        confirmLongPeriod: longPeriod.long || undefined,
       })
       toast.success(t('loaner.toast.bookingCreated'))
       onDone()
@@ -83,8 +89,9 @@ function useOrderLoanerBooking(target: OrderLoanerBookTarget, onDone: () => void
     selected,
     select: setVehicleId,
     book,
-    canBook: Boolean(selected) && !createBooking.isPending,
+    canBook: [selected, !longPeriod.missing, !createBooking.isPending].every(Boolean),
     needsVehicle: !selected,
+    longPeriod,
   }
 }
 
@@ -95,7 +102,7 @@ function FreeVehicles({
   onSelect,
 }: {
   phase: ReturnType<typeof availabilityPhase>
-  vehicles: Array<{ id: string; displayName: string }>
+  vehicles: Array<Pick<LoanerVehicle, 'id' | 'displayName' | 'vehicle'>>
   selected: string | null
   onSelect: (id: string) => void
 }) {
@@ -129,7 +136,7 @@ function FreeVehicles({
               vehicle.id === selected ? 'border-primary bg-primary/10' : 'hover:bg-muted',
             )}
           >
-            {vehicle.displayName}
+            {loanerVehicleOptionLabel(vehicle)}
           </button>
         </li>
       ))}
@@ -157,7 +164,8 @@ const BOOK_REASON_ID = 'order-loaner-book-reason'
 function OrderLoanerBookDialogContent({ target, onClose }: { target: OrderLoanerBookTarget; onClose: () => void }) {
   const { t } = useTranslation('workshop')
   const booking = useOrderLoanerBooking(target, onClose)
-  const reasonText = booking.needsVehicle ? t('orderLoaner.reason.select') : null
+  const confirmReason = booking.longPeriod.missing ? t('loaner.longPeriod.required') : null
+  const reasonText = booking.needsVehicle ? t('orderLoaner.reason.select') : confirmReason
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -183,6 +191,9 @@ function OrderLoanerBookDialogContent({ target, onClose }: { target: OrderLoaner
               onChange={(to) => booking.changeRange({ to })}
             />
           </div>
+          {booking.longPeriod.long ? (
+            <LoanerLongPeriodConfirm id='order-loaner-long' checked={booking.longPeriod.confirmed} onChange={booking.longPeriod.setConfirmed} />
+          ) : null}
           <div className='space-y-2'>
             <p className='text-base font-medium md:text-sm'>{t('orderLoaner.freeVehicles')}</p>
             <FreeVehicles
@@ -192,6 +203,11 @@ function OrderLoanerBookDialogContent({ target, onClose }: { target: OrderLoaner
               onSelect={booking.select}
             />
           </div>
+          <LoanerPickerlNotice
+            pickerl={booking.freeVehicles.find((vehicle) => vehicle.id === booking.selected)?.pickerl}
+            from={booking.range.from}
+            to={booking.range.to}
+          />
         </div>
         <DialogFooter className='gap-2 sm:gap-0'>
           <Button variant='outline' className='h-11' onClick={onClose}>

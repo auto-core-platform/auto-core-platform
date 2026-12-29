@@ -41,6 +41,7 @@
   color-scheme: dark;
 
   --background: oklch(12.9% 0.042 264.695);
+  --canvas: oklch(12.9% 0.042 264.695);
   --foreground: oklch(98.4% 0.003 247.858);
   --card: oklch(20.8% 0.042 265.755);
   --card-foreground: oklch(98.4% 0.003 247.858);
@@ -88,6 +89,8 @@
   color-scheme: light;
 
   --background: oklch(100% 0 0);
+  /* Behind the cards of a document, so that they stand out. */
+  --canvas: oklch(97.6% 0.004 247.858);
   --foreground: oklch(12.9% 0.042 264.695);
   --card: oklch(100% 0 0);
   --card-foreground: oklch(12.9% 0.042 264.695);
@@ -156,6 +159,7 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-canvas: var(--canvas);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -192,6 +196,20 @@
     border-color: var(--border);
   }
 
+  /*
+   * Very wide screens: everything grows with the screen (rem), so text stays readable and the page fills more of it.
+   * In percent, so the font size a user has set in the browser still counts.
+   */
+  @media (min-width: 2200px) {
+    html {
+      font-size: 112.5%;
+    }
+  }
+  @media (min-width: 2800px) {
+    html {
+      font-size: 131.25%;
+    }
+  }
   body {
     background-color: var(--background);
     color: var(--foreground);
@@ -206,6 +224,16 @@
   @media (width >= 48rem) {
     html:has([data-sticky-totals]) {
       scroll-padding-bottom: 6rem;
+    }
+    html:has([data-sticky-entry]) {
+      scroll-padding-bottom: 9rem;
+    }
+  }
+
+  /* On a phone the totals bar and the navigation below it cover the entry row of a document. */
+  @media (width < 48rem) {
+    html:has([data-sticky-entry]) {
+      scroll-padding-bottom: calc(var(--sticky-bottom-chrome-h) + var(--phone-nav-h) + 1rem);
     }
   }
 

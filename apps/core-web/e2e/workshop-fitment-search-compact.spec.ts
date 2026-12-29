@@ -39,6 +39,10 @@ async function openFitmentSearch(
   await page.addInitScript((lang) => window.localStorage.setItem('acp:ui-language', lang), language)
   const workshop = new WorkshopPOM(page)
   await workshop.mockOrderDetails('WS-COMPACT-001', { make: 'Skoda', model: 'Octavia' })
+  // The re-resolve action is offered only with a data provider (AUT-4745).
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/identity-lookup'), (route) =>
+    route.fulfill(json({ available: true, suggestion: null })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/VEH-1'), (route) => route.fulfill(json(vehicle)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/catalog/external/assembly-groups'), (route) =>
     route.fulfill(json({ groups: [] })),

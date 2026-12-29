@@ -2,7 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReactNode } from 'react'
 import SalesOrderDetail from './SalesOrderDetail'
+import type { SalesOrderTotals } from './SalesOrderTotalsBar'
 import { deSales } from '@/test/de-sales'
 import * as salesOrdersApi from '@/api/sales-orders'
 import * as inventoryApi from '@/api/inventory'
@@ -11,14 +13,24 @@ import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { takeQueuedInvoiceDraftCreate } from '@/pages/sales/useInvoicePendingCreate'
 
 const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' }))
+vi.mock('@/api/down-payments', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/down-payments')>()),
+  useDownPayments: () => ({ data: [], isLoading: false, error: null }),
+}))
 vi.mock('@/api/sales-orders')
-// The line editor has its own tests; this spec is about the header of the order.
+// The line editor has its own tests; this spec is about the steps of the order, so only its totals stay.
 vi.mock('./SalesOrderLinesEditor', () => ({
   isSalesOrderEditable: () => true,
-  SalesOrderLinesEditor: () => null,
+  SalesOrderLinesEditor: ({ renderTotals }: { renderTotals: (totals: SalesOrderTotals) => ReactNode }) =>
+    renderTotals({ summary: { net: 36, gross: 43.2, buckets: [{ rate: 20, tax: 7.2 }], complete: true } as SalesOrderTotals['summary'], subtotal: 36, discount: 0 }),
   SalesOrderLockedNotice: () => null,
 }))
 vi.mock('@/api/inventory')
+vi.mock('@/api/counter-parts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/counter-parts')>()),
+  useCounterStatus: () => ({ data: { lines: [], cancellations: [], everythingThere: false }, isLoading: false, isError: false }),
+  useCounterDemand: () => ({ data: [], refetch: vi.fn() }),
+}))
 vi.mock('@/api/part-supply', () => ({ usePartSupply: () => ({ data: { lines: [] }, isError: false, refetch: vi.fn() }) }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
 

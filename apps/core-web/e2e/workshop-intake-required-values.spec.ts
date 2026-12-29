@@ -73,6 +73,7 @@ test.describe('AUT-2464: Auftrag anlegen nennt den Grund', () => {
       const fuel = dialog.getByLabel('Tankfüllung (%)', { exact: true })
       await fuel.fill('75')
       await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Verwerfen', exact: true }).click()
       await expect(dialog).toHaveCount(0)
       await page.getByRole('button', { name: 'Annehmen', exact: true }).click()
       await dialog.getByLabel('Kilometerstand (km)', { exact: true }).fill('84500')
@@ -95,6 +96,33 @@ test.describe('AUT-2464: Auftrag anlegen nennt den Grund', () => {
       expect(errors).toEqual([])
     })
   }
+
+  test('WHEN a filled intake is closed THEN it asks and "Weiter bearbeiten" keeps the input (375px)', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await openDialog(page, { width: 375, height: 800 })
+    const dialog = page.getByRole('dialog')
+    const km = dialog.getByLabel('Kilometerstand (km)', { exact: true })
+    await km.fill('84500')
+    const confirm = page.getByRole('alertdialog', { name: 'Eingaben verwerfen?' })
+
+    // The dialog is full screen on a phone, so there is no "outside" to click here.
+    await page.keyboard.press('Escape')
+    await expect(confirm).toBeVisible()
+    await testInfo.attach('intake-discard-question-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await confirm.getByRole('button', { name: 'Weiter bearbeiten' }).click()
+    await expect(km).toHaveValue('84500')
+    await expect(km).toBeFocused()
+    await expect(confirm).toHaveCount(0)
+
+    await page.setViewportSize({ width: 1280, height: 900 })
+    // The dialog glides to the centre after the resize; only then is (5, 5) outside of it.
+    await expect.poll(async () => (await dialog.boundingBox())!.x).toBeGreaterThan(100)
+    await page.mouse.click(5, 5)
+    await expect(confirm).toBeVisible()
+    await confirm.getByRole('button', { name: 'Weiter bearbeiten' }).click()
+    await expect(km).toHaveValue('84500')
+    expect(errors).toEqual([])
+  })
 
   test('WHEN Tankfüllung is 999 or km is negative THEN the field names the problem and nothing is sent', async ({ page }, testInfo) => {
     let sent = 0

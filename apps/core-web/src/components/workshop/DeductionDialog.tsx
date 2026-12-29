@@ -1,3 +1,4 @@
+import { generateId } from '@/lib/id'
 import { useEffect, useState } from 'react'
 import { MinusCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -22,6 +23,7 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { readAmount } from '@/lib/amount-input'
 import { consumePendingDeductionDialog, onDeductionDialogRequest } from './deduction-request'
+import { TASK_TOOL } from './task-detail-look'
 import type { TaskLineItem } from './TaskLineItemEditor'
 
 const REASON_ID = 'deduction-add-reason'
@@ -46,9 +48,9 @@ export function DeductionDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" className="min-h-11" data-testid={`task-deduction-trigger-${taskId}`}>
-          <MinusCircle className="mr-2 h-4 w-4" aria-hidden="true" />
-          {t('deduction.add')}
+        <Button type="button" variant="ghost" size="sm" className={TASK_TOOL} data-testid={`task-deduction-trigger-${taskId}`}>
+          <MinusCircle className="max-sm:hidden" aria-hidden="true" />
+          {t('taskList.tools.deduction')}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
@@ -84,7 +86,7 @@ function toLine(draft: Draft): TaskLineItem {
   const gross = -(readAmount(draft.amount) as number)
   const text = draft.text.trim()
   return {
-    id: `li-${crypto.randomUUID()}`,
+    id: `li-${generateId()}`,
     type: 'FEE',
     itemNo: text,
     description: text,

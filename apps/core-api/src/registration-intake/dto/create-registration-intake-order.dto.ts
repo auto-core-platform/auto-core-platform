@@ -30,5 +30,8 @@ export class CreateRegistrationIntakeOrderDto extends PickType(
     'defaultCostBearer',
     'overrideCustomerBlock',
     'blockOverrideReason',
+    // AUT-3922: the due §57a ticked on this tab too.
+    'createPickerlTask',
+    'pickerlWithIntake',
   ] as const,
 ) {}

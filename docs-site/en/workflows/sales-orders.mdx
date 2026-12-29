@@ -9,13 +9,13 @@ Scrolling loads further rows (at most **2,000**). Sort by customer, status or am
 
 **Delete** is only available in **DRAFT** status (no linked invoice) and needs the **Delete sales order** permission. Use the row context menu, **⋯** in the peek sheet, **⋯** at the top right of the detail page, or **Ctrl+K** (Windows) or **Cmd+K** (Mac) on the open order — each shows the **Delete sales order** confirmation.
 
-Status badges include **DRAFT**, **CONFIRMED**, **IN_PROGRESS**, **COMPLETED**, **INVOICED**. The header action you use every day is **Create Invoice**. It starts a linked invoice draft; it does not issue the tax invoice immediately.
+Status badges include **DRAFT**, **CONFIRMED**, **IN_PROGRESS**, **COMPLETED**, **INVOICED**. Click the status on the open order for the next step (**Confirm**, **Start work**, **Complete**) and **Cancel order**. The action you use every day is at the end of the page, see [Totals and next step](#totals-and-next-step).
 
 From **CONFIRMED** on, the order reserves the free stock of its parts at its site; a draft reserves nothing. Elsewhere you then see, for example, **0 available** and **1 reserved for** with the order number. Cancelling, deleting a line or lowering a quantity frees the stock, and the invoice deducts it once. Missing stock does not block confirmation; goods that arrive later are not reserved automatically, except parts ordered for this order.
 
 ## Parts discount
 
-If the customer has a **Parts discount (%)**, every new stock line gets it and it stays editable per line. **Discount on all lines (%)** with **Apply** puts the same value on all lines. When you change the customer on a new order and that changes a price or discount, **Adjust discounts?** asks you to **Adjust** (the new customer’s prices and discounts) or **Keep**. Lines changed by hand keep their price; only the discount is adjusted. Stored orders do not change when the customer's discount changes. A matching rule of the parts price group applies instead of the customer discount. The parts discount also applies to new part lines on workshop orders and to accessories in vehicle sales. Changing the customer of a stored order keeps its prices and discounts.
+If the customer has a **Parts discount (%)**, every new stock line gets it and it stays editable per line. From two lines on, **Discount on all lines (%)** with **Apply** puts the same value on all of them. When you change the customer on a new order and that changes a price or discount, **Adjust discounts?** asks you to **Adjust** (the new customer’s prices and discounts) or **Keep**. Lines changed by hand keep their price; only the discount is adjusted. Stored orders do not change when the customer's discount changes. A matching rule of the parts price group applies instead of the customer discount. The parts discount also applies to new part lines on workshop orders and to accessories in vehicle sales. Changing the customer of a stored order keeps its prices and discounts.
 
 ## Walk-in sales
 
@@ -46,10 +46,10 @@ A sales order has no mechanic planning and no time tracking. The import of open 
     **+ New order** opens `/sales-orders/new`. Search the customer. Add at least one line from inventory (description, qty, unit price, tax). Save fails with **Please add at least one item** if the grid is empty. **Create order** saves; for a quote the button says **Create quote**. Gross stays empty while the VAT is not settled yet; the reason is shown below it.
   </Step>
   <Step title="Work the draft">
-    Customer, vehicle and **Bill to** with the billing address stand below the title; **Change** opens all three. The lines follow, then notes and scanner code. When there is an invoice or a linked order, a wide screen shows it to the right of the lines, together with notes and scanner code. Auto-save applies on complex documents. The bin icon removes a line at once; **Undo** in the message brings it back for a few seconds. For picked parts the page asks first, because they go back to their bin. You cannot edit after **INVOICED**.
+    Customer, vehicle and **Bill to** with the billing address stand below the title; **Change** opens all three. The lines follow, with **Add line** at their end. Ordered parts, invoice, down payments, notes and tasks stand to the right on a wide screen, otherwise below. Auto-save applies on complex documents. **⋯** on a line changes its VAT rate, puts picked parts back, and **Remove line item** removes the line at once; **Undo** in the message brings it back for a few seconds. For picked parts the page asks first, because they go back to their bin. You cannot edit after **INVOICED**.
   </Step>
   <Step title="Create the invoice draft">
-    Top-right **Create Invoice**, then confirm. If that is not possible yet, the reason is shown there. The other steps, **Cancel order** and **Delete** included, are in the **⋯** menu beside it. From **DRAFT**, this confirms the sales order and creates a linked draft. From later statuses, it creates the linked draft without issuing it. The draft editor opens at `/sales/invoices/:id/edit`.
+    Bottom-right **Create Invoice**, then confirm. If that is not possible yet, the reason is shown there. **Cancel order** is at the status, **Delete** and **Reset picking** are in the **⋯** menu at the top right. From **DRAFT**, this confirms the sales order and creates a linked draft. From later statuses, it creates the linked draft without issuing it. The draft editor opens at `/sales/invoices/:id/edit`.
   </Step>
   <Step title="Review and finalize">
     Review the linked draft and let its changes save. **Finalize** issues the official invoice number. Finalizing does not download a PDF. Open the invoice and use **Download PDF** when you need a copy. Finalization moves the sales order to **INVOICED**, after which the order cannot be edited.
@@ -62,10 +62,10 @@ A locked [fiscal lock date](/en/settings/finance) blocks backdated invoices. Sto
 
 ## Taking payment at the counter
 
-**Take payment** issues the invoice and takes the money in one dialog: recipient, gross amount, deducted down payments, amount to pay and payment method. One confirmation creates the invoice draft, assigns the number and books the payment; with the ACP cash register the receipt follows. It is the main action for walk-in customers and stands beside **Create invoice** for others, also in Ctrl+K.
+**Take payment** issues the invoice and takes the money in one dialog: recipient, gross amount, deducted down payments, amount to pay and payment method. One confirmation creates the invoice draft, assigns the number and books the payment; with the ACP cash register the receipt follows. For a walk-in customer it is the next step in the bar at the end of the page, and **Create Invoice** is in the **⋯** menu. For other customers it stands beside the next step, on a phone in the **⋯** menu, also in Ctrl+K.
 
 - You need the rights to invoice and to take payments. Without the ACP cash register, an external register or signed receipts, the button is not offered.
-- While parts are missing or a down payment is unpaid, the button is disabled and says why.
+- While parts are missing or a down payment is unpaid, the bar shows that step first. When a cash register is missing, for example, **Take payment** is disabled and the reason stands beside it.
 - If the payment fails, the dialog shows what already counts (such as the issued invoice). Confirming again continues from there; no second invoice is created.
 
 ## Price warning on a line
@@ -74,17 +74,45 @@ A line shows **Price below minimum** when its value after discount is under the 
 
 Continue on [Invoices](/en/workflows/invoices) to download the PDF.
 
-A line shows the quantity with its unit, **Unit price**, **Discount**, **Ready**, **VAT** and **Net total**, the same in an open and an invoiced order. With a mouse, the fields of a stored order look like text; the frame appears on hover and while editing.
+A line shows the quantity with its unit, **Unit price**, **Discount**, **State** and **Net total**. The **VAT** column appears only when the lines have different rates; otherwise the rate stands with the totals at the bottom. An invoiced order has no **State**. With a mouse, the fields of a stored order look like text; the frame appears on hover and while editing.
 
-The **Ready** column and **Reset picking** are covered under [Parts pick](/en/workflows/workshop-pick). **Finalize** opens **Finalize invoice?** (*This will lock the invoice, assign an official RE number, and deduct stock for catalog lines.*). The order then shows **Invoiced** and is locked: **This sales order is already marked invoiced. Open the finalized invoice from Sales or refresh this page.** If a draft already exists, creating an invoice opens it instead of failing quietly.
+**Picked** and **Reset picking** are covered under [Parts pick](/en/workflows/workshop-pick). **Finalize** opens **Finalize invoice?** (*This will lock the invoice, assign an official RE number, and deduct stock for catalog lines.*). The order then shows **Invoiced** and is locked: **This sales order is already marked invoiced. Open the finalized invoice from Sales or refresh this page.** If a draft already exists, creating an invoice opens it instead of failing quietly.
+
+## State of a part
+
+The **State** column says exactly one thing about each part:
+
+| State | Meaning |
+| --- | --- |
+| **1 missing** | Neither stock nor a supplier covers the quantity. |
+| **Order prepared** | The supplier order exists but has not been sent yet. |
+| **Ordered, Fri, 02/01** | Ordered and on its way, with the expected delivery day. After that day it says **Ordered, overdue**. |
+| **Not ready yet** | In stock, but not picked yet. |
+| **1 of 2 ready**, **Ready** | Partly or fully picked. |
+| **Collected** | The customer has the part. |
+
+Whatever stands in the way of the order (a block, missing parts, overdue invoices) appears in one line below the customer, the most important first. **+2** beside it opens the other notices. For missing parts it says **Missing** with part number, needed and available quantity.
+
+## Totals and next step
+
+The bar at the end of the page stays visible while you scroll. On the left it shows net, VAT per rate and gross, plus down payments and **Amount to pay**. On the right is the one next step, also with **Ctrl+Enter** (Mac: **Cmd+Enter**):
+
+- **Confirm and order** or **Order from supplier** when parts are missing
+- **Open supplier order** while a prepared order has not been sent
+- **Open down payment** while a down payment is open
+- **Create Invoice** once everything is there. It starts a linked invoice draft; it does not issue the tax invoice immediately.
+- **Open invoice draft**, then **Record payment**
+- **Take payment** for a walk-in customer instead of the last three, see [Taking payment at the counter](#taking-payment-at-the-counter)
+
+While parts are on their way, the delivery day stands there instead of a button. **Create Invoice** is then in the **⋯** menu at the top right. Which steps you see depends on your role. On a phone the bar shows only the amount and the button.
 
 ## Partial delivery
 
-When a part is missing, the **Parts missing** notice offers **Invoice in-stock only** as long as at least one part is in stock. After you confirm, the order keeps only the quantities in stock (plus labor and free-text lines) and gets an invoice draft for them. The rest moves to a confirmed **follow-up order** with the same price and discount. The two orders link to each other (**Partial delivery** card); supplier orders for the missing parts move with them. If the down payment exceeds what is in stock, the order is not split.
+When a part is missing or on its way, the bar offers **Invoice in-stock only** (on a phone in the **⋯** menu) as long as at least one part is in stock and no down payment is open. After you confirm, the order keeps only the quantities in stock (plus labor and free-text lines) and gets an invoice draft for them. The rest moves to a confirmed **follow-up order** with the same price and discount. The two orders link to each other (**Partial delivery** card); supplier orders for the missing parts move with them. If the down payment exceeds what is in stock, the order is not split.
 
 ## Printing documents
 
-On the order, **Print** (also in Ctrl+K) offers three PDFs:
+On the order, **Documents** (also in Ctrl+K) offers three PDFs and, below them, the order's **Scanner code** as a QR code:
 
 - **Pick list**: bin, part, quantity and scanner code, sorted by bin.
 - **Delivery note**: without prices.

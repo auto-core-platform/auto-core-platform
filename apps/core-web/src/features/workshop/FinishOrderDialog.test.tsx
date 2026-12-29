@@ -53,11 +53,12 @@ function renderDialog(
   order: WorkshopOrder,
   onDecision = vi.fn(),
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  openTaskIds?: string[],
 ) {
   render(
     <MemoryRouter>
       <QueryClientProvider client={client}>
-        <FinishOrderDialog order={order} taskId='b' onDecision={onDecision} />
+        <FinishOrderDialog order={order} taskId='b' openTaskIds={openTaskIds} onDecision={onDecision} />
       </QueryClientProvider>
     </MemoryRouter>,
   )
@@ -82,6 +83,15 @@ describe('FinishOrderDialog (AUT-2026)', () => {
     expect(await screen.findByTestId('open-findings-hint')).toHaveTextContent('Batterie erneuern: Hitzeschild lose')
     fireEvent.click(screen.getByRole('button', { name: 'Fertigmelden' }))
     expect(onDecision).toHaveBeenCalledWith({ notifyCustomer: false })
+  })
+
+  it('counts the open tasks it finishes together and names the parts that block any of them', async () => {
+    const open = { ...BLOCKED, tasks: BLOCKED.tasks!.map((task) => ({ ...task, status: 'IN_PROGRESS', done: false })) } as WorkshopOrder
+    fetchWithAuth.mockResolvedValue({ ok: true, json: async () => open })
+    renderDialog(open, vi.fn(), undefined, ['a', 'b'])
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('Mit der Bestätigung gelten 2 offene Aufgaben als erledigt.')
+    expect(screen.getByTestId('part-blocker-l2')).toHaveTextContent('Bremsbelag')
+    expect(screen.getByRole('button', { name: 'Fertigmelden' })).toBeDisabled()
   })
 
   it('shows Ist-Zeit per task and in total', async () => {

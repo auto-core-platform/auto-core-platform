@@ -67,9 +67,10 @@ const visit: CarAwayVisit = {
 const here: CarAwayState = { carWithCustomerSince: null, loanerOut: false, callCustomer: false, visits: [] }
 const away: CarAwayState = { ...here, carWithCustomerSince: new Date().toISOString(), callCustomer: true, visits: [visit] }
 
-const renderControl = (extra: Partial<WorkshopOrder> = {}) =>
+/** `action` is the step the member chose in the "⋯" menu of the order or in Cmd+K. */
+const renderControl = (extra: Partial<WorkshopOrder> = {}, action?: string) =>
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[action ? `/workshop/orders/wo-1?action=${action}` : '/workshop/orders/wo-1']}>
       <OrderCarAway order={{ ...order, ...extra }} />
     </MemoryRouter>,
   )
@@ -92,9 +93,14 @@ describe('OrderCarAway (AUT-4621)', () => {
     expect(api.reads).not.toHaveBeenCalledWith(true)
   })
 
+  it('does not hand the car over a second time', () => {
+    api.state = away
+    renderControl({ car_with_customer_since: away.carWithCustomerSince, has_car_visits: true }, 'workOrder.carAway')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('says why the car cannot be handed over yet', () => {
-    renderControl()
-    fireEvent.click(screen.getByRole('button', { name: 'Kunde nimmt das Auto mit' }))
+    renderControl({}, 'workOrder.carAway')
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('button', { name: 'Auto ausgeben' })).toBeDisabled()
     expect(within(dialog).getByText('Grund wählen')).toBeInTheDocument()
@@ -107,13 +113,11 @@ describe('OrderCarAway (AUT-4621)', () => {
     expect(screen.getByTestId('order-call-customer')).toHaveTextContent('Kunden anrufen und Termin machen')
     expect(screen.getByTestId('order-visits')).toHaveTextContent('Bühne 1')
     expect(screen.getByTestId('order-visits')).toHaveTextContent('noch nicht geplant')
-    expect(screen.queryByRole('button', { name: 'Kunde nimmt das Auto mit' })).toBeNull()
   })
 
   it('wants a reason before it records a lower mileage on arrival', () => {
     api.state = away
-    renderControl({ car_with_customer_since: away.carWithCustomerSince, has_car_visits: true })
-    fireEvent.click(screen.getByRole('button', { name: 'Auto ist wieder da' }))
+    renderControl({ car_with_customer_since: away.carWithCustomerSince, has_car_visits: true }, 'workOrder.carArrival')
     const dialog = screen.getByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('Kilometerstand'), { target: { value: '900' } })
     const save = within(dialog).getByRole('button', { name: 'Ankunft speichern' })
@@ -155,8 +159,7 @@ describe('OrderCarAway (AUT-4621)', () => {
       car_with_customer_since: away.carWithCustomerSince,
       has_car_visits: true,
       customer: { ...order.customer!, email: 'max@example.at', contact_email_ok: true },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Nächsten Besuch planen' }))
+    }, 'workOrder.planNextVisit')
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByRole('checkbox', { name: 'Terminbestätigung per E-Mail senden' })).toBeChecked()
     const tomorrow = format(addDays(new Date(), 1), 'dd.MM.yyyy')
@@ -170,8 +173,7 @@ describe('OrderCarAway (AUT-4621)', () => {
 
   it('undoes the departure', () => {
     api.state = away
-    renderControl({ car_with_customer_since: away.carWithCustomerSince, has_car_visits: true })
-    fireEvent.click(screen.getByRole('button', { name: 'Mitnahme zurücknehmen' }))
+    renderControl({ car_with_customer_since: away.carWithCustomerSince, has_car_visits: true }, 'workOrder.carAwayUndo')
     expect(api.undo).toHaveBeenCalledWith(undefined, expect.objectContaining({ onSuccess: expect.any(Function) }))
   })
 })

@@ -1322,6 +1322,27 @@
       "serverConfirmedReason": "Correcting a return only succeeds for the last return of the vehicle; the server checks the readings and updates the vehicle record."
     },
     {
+      "operationId": "loaner.recordContact",
+      "owningHook": "useRecordLoanerContact",
+      "sourceFile": "api/loaner-booking-contact.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server stamps the time and the person of the call and refuses bookings that are already closed."
+    },
+    {
+      "operationId": "loaner.protocol.sign",
+      "owningHook": "useSignLoanerProtocol",
+      "sourceFile": "api/loaner-protocol.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the booking status, the deductible tick and that the phase is unsigned, then renders and stores the signed PDF."
+    },
+    {
+      "operationId": "loaner.terms.approve",
+      "owningHook": "useApproveLoanerTerms",
+      "sourceFile": "api/loaner-protocol.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Approving creates an immutable numbered version of the loan conditions that the server assigns."
+    },
+    {
       "operationId": "loaner.noShow",
       "owningHook": "useNoShowLoanerBooking",
       "sourceFile": "api/loaner-vehicles.ts",
@@ -1901,6 +1922,13 @@
       "sourceFile": "api/site-admin.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Editing and (de)activating a site is confirmed by the server (deactivation guard on stock, transfers and vehicles); the list is refetched afterwards."
+    },
+    {
+      "operationId": "workshop.kpiPersonReport.update",
+      "owningHook": "useUpdateWorkshopKpiPersonReport",
+      "sourceFile": "api/workshop-kpi-person-report.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A legal opt-in with a recorded confirmation and audit entry; the switch shows only the state the server stored."
     },
     {
       "operationId": "workshop.kpiTargets.update",

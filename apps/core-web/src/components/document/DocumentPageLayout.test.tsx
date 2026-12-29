@@ -43,25 +43,9 @@ describe('DocumentPageLayout', () => {
       </DocumentPageLayout>,
     )
     const grid = screen.getByTestId('document-main').parentElement!
-    expect(grid.className).toContain('@min-[68rem]/doc:grid-cols-[minmax(0,1fr)_16.5rem]')
+    expect(grid.className).toContain('@min-[64rem]/doc:grid-cols-[minmax(0,1fr)_18rem]')
     expect(grid.className).not.toContain('@min-[60rem]/doc:grid-cols-')
     expect(screen.getByTestId('document-aside').className).toContain('@min-[40rem]/doc:grid-cols-2')
-  })
-
-  it('keeps the context element when it moves between beside and below', () => {
-    const page = (asideBelow: boolean) => (
-      <DocumentPageLayout header={<div />} aside={<input />} asideLabel="Kontext" asideBelow={asideBelow} wideMain>
-        <p>main</p>
-      </DocumentPageLayout>
-    )
-    const { rerender } = render(page(true))
-    const field = screen.getByRole('textbox')
-    const grid = screen.getByTestId('document-main').parentElement!
-    expect(grid.className).not.toContain('grid-cols-[')
-
-    rerender(page(false))
-    expect(grid.className).toContain('@min-[68rem]/doc:grid-cols-[')
-    expect(screen.getByRole('textbox')).toBe(field)
   })
 
   it('stays one column without an aside', () => {

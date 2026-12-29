@@ -4,12 +4,12 @@ import { createMockCustomer, createMockCustomerDetailResponse, createMockWorksho
 import { expectNoPageScroll } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
+import { setTaskStatus } from './utils/workshop-order-page'
 
 /** AUT-2834: the advisor sees and changes "E-Mail bestätigt" next to the address in the customer record. */
 
 const CUSTOMER_ID = 'cust-email-confirm'
 const ORDER_ID = 'order-email-confirm'
-const TASK = 'Aufgabe „Bremsen prüfen“ als erledigt markieren'
 const copy = deCustomers.detail.emailConfirmation
 const editEmail = deCommon.contactValue.editContact.replace('{{field}}', deCustomers.detail.aria.email)
 
@@ -100,7 +100,7 @@ for (const viewport of [
       await attach(page, `customer-email-confirmed-de-${width}`, testInfo)
 
       await page.goto(`/workshop/orders/${ORDER_ID}`)
-      await page.getByRole('checkbox', { name: TASK }).click()
+      await setTaskStatus(page)
       const dialog = page.getByRole('alertdialog')
       await expect(dialog.getByRole('checkbox', { name: /Kunde benachrichtigen/ })).toBeEnabled()
       await testInfo.attach(`customer-email-confirmed-finish-order-de-${width}`, {

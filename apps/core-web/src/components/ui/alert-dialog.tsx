@@ -6,6 +6,7 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 import { cn } from "@/lib/utils"
 import { motionDurationClass } from "@/lib/motion-tokens"
 import { buttonVariants } from "@/components/ui/button"
+import { focusDialogTarget } from "@/components/ui/dialog-focus"
 import { FocusReturnRoot, useFocusReturnHandler } from "@/components/ui/focus-return"
 
 const AlertDialog = (props: React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Root>) => (
@@ -32,6 +33,12 @@ const AlertDialogOverlay = React.forwardRef<
 ))
 AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName
 
+/** Radix focuses "Cancel"; a field marked with `data-dialog-autofocus` goes first. */
+function focusMarkedField(event: Event) {
+  const marked = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>("[data-dialog-autofocus]")
+  if (marked && focusDialogTarget(marked)) event.preventDefault()
+}
+
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
@@ -46,6 +53,7 @@ const AlertDialogContent = React.forwardRef<
           `fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg ${motionDurationClass.overlay} data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg motion-reduce:animate-none motion-reduce:duration-0`,
           className
         )}
+        onOpenAutoFocus={focusMarkedField}
         onCloseAutoFocus={handleCloseAutoFocus}
         {...props}
       />

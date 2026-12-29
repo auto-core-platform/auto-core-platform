@@ -1,5 +1,14 @@
-import { canReadCustomerData } from '../permissions/customer-read-access.js';
+import { syncLoanerDamageClaim } from './loaner-claim.helpers.js';
+import { freezeLoanerTerms } from './loaner-terms.helpers.js';
+import {
+  callerHoldsPermission,
+  canReadCustomerData,
+} from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
+import {
+  hasLoanerRateInput,
+  resolveLoanerAgreedRate,
+} from './loaner-booking-rate.helpers.js';
 import {
   buildLoanerBookingListWhere,
   encodeLoanerBookingCursor,
@@ -31,6 +40,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import type { CreateLoanerBookingDto } from './dto/loaner-booking.dto.js';
 import type {
   HandOverLoanerBookingDto,
+  RecordLoanerContactDto,
   ReturnLoanerBookingDto,
   CorrectLoanerReturnDto,
   UpdateLoanerBookingDto,
@@ -50,6 +60,14 @@ import {
 import { getLoanerNow } from './loaner-clock.js';
 import { findOrCreateStorageFeeTask } from '../tyre-storage/tyre-storage-fee.helpers.js';
 import { fleetListHolderFilter } from './loaner-fleet-holder.js';
+import {
+  buildLoanerDriverRows,
+  loanerAbroadColumns,
+} from './loaner-drivers.js';
+import {
+  assertLoanerPickerlValidAt,
+  loanerPickerlVehicleSelect,
+} from './loaner-pickerl.js';
 import { lockVehicleForPartyWrite } from '../vehicle/vehicle-party.writer.js';
 import {
   findLoanerDamagePhoto,
@@ -59,6 +77,10 @@ import {
 } from './loaner-damage.helpers.js';
 import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
 import { isEarlyLoanerHandover } from './loaner-early-handover.helpers.js';
+import {
+  assertLoanerHandOverEndGiven,
+  assertLongLoanerPeriodConfirmed,
+} from './loaner-period.rules.js';
 import {
   assertHandOverOdometerPlausible,
   assertReturnOdometerPlausible,
@@ -79,6 +101,7 @@ import {
   loanerCorrectionReasonRequiredException,
   loanerReturnNotCorrectableException,
   loanerFleetDeleteBlockedException,
+  loanerForbiddenWriteException,
   loanerFleetNotBookableException,
   loanerInvalidHandoverStateException,
   loanerNoShowTooEarlyException,
@@ -95,6 +118,7 @@ import {
   loanerVehicleOverdueException,
   loanerPeriodEndInPastException,
 } from './loaner.errors.js';
+import { recordLoanerContact } from './loaner-contact.helpers.js';
 import { resolveLoanerVehicleStatus } from './loaner-vehicle-status.helpers.js';
 import {
   isWorkshopOrderBilled,
@@ -110,19 +134,22 @@ import {
 } from './loaner.mapper.js';
 import { LoanerVehiclesAuthorization } from './loaner-vehicles.authorization.js';
 
-const LOANER_VEHICLE_INCLUDE = {
-  vehicle: {
-    select: {
-      id: true,
-      make: true,
-      model: true,
-      year: true,
-      plate: true,
-      vin: true,
-      customer_id: true,
+function loanerVehicleInclude(tenantId: string) {
+  return {
+    vehicle: {
+      select: {
+        id: true,
+        make: true,
+        model: true,
+        year: true,
+        plate: true,
+        vin: true,
+        customer_id: true,
+        ...loanerPickerlVehicleSelect(tenantId),
+      },
     },
-  },
-} as const;
+  };
+}
 
 const LOANER_BOOKING_INCLUDE = {
   customer: {
@@ -158,6 +185,9 @@ const LOANER_BOOKING_INCLUDE = {
   },
 } as const;
 
+const toDateColumn = (day: string | null | undefined) =>
+  day ? new Date(`${day}T00:00:00.000Z`) : day;
+
 /**
  * Read variants of the includes: customer contact, rates, insurance note and legal entity are fetched only with
  * `customer.read` (defense in depth next to the mapper projection, AUT-2493). The flag is typed `boolean`.
@@ -174,10 +204,15 @@ function bookingListInclude(canReadCustomer: boolean) {
   };
 }
 
-function bookingDetailInclude(canReadCustomer: boolean) {
+function bookingDetailInclude(
+  tenantId: string,
+  canReadCustomer: boolean,
+  canReadDrivers: boolean,
+) {
   const detail = LOANER_BOOKING_DETAIL_INCLUDE;
   return {
     ...detail,
+    drivers: canReadDrivers ? { orderBy: { position: 'asc' as const } } : false,
     customer: {
       select: {
         ...detail.customer.select,
@@ -193,6 +228,12 @@ function bookingDetailInclude(canReadCustomer: boolean) {
         ...detail.loaner_vehicle.select,
         daily_rate_cents: canReadCustomer,
         insurance_note: canReadCustomer,
+        vehicle: {
+          select: {
+            ...detail.loaner_vehicle.select.vehicle.select,
+            ...loanerPickerlVehicleSelect(tenantId),
+          },
+        },
       },
     },
   };
@@ -263,6 +304,15 @@ export class LoanerVehiclesService {
     private readonly permissionResolver?: PermissionResolver,
   ) {}
 
+  /** Rates are commercial data: setting one needs `customer.read` like seeing it. */
+  private async assertRateInputAllowed(
+    dto: CreateLoanerBookingDto | UpdateLoanerBookingDto,
+  ): Promise<void> {
+    if (hasLoanerRateInput(dto) && !(await this.canReadCustomer())) {
+      throw loanerForbiddenWriteException();
+    }
+  }
+
   private canReadCustomer(): Promise<boolean> {
     return canReadCustomerData(this.tenantContext, this.permissionResolver);
   }
@@ -282,7 +332,7 @@ export class LoanerVehiclesService {
           ? {}
           : { active: true, ...fleetListHolderFilter(tenantId) }),
       },
-      include: LOANER_VEHICLE_INCLUDE,
+      include: loanerVehicleInclude(tenantId),
       orderBy: [{ display_name: 'asc' }],
     });
 
@@ -319,9 +369,10 @@ export class LoanerVehiclesService {
           status: dto.status ?? LoanerVehicleStatus.AVAILABLE,
           daily_rate_cents: dto.dailyRateCents,
           insurance_note: dto.insuranceNote,
+          insurance_valid_until: toDateColumn(dto.insuranceValidUntil),
           active: dto.active ?? true,
         } as Prisma.LoanerVehicleUncheckedCreateInput,
-        include: LOANER_VEHICLE_INCLUDE,
+        include: loanerVehicleInclude(tenantId),
       });
       return mapLoanerVehicle(created, await this.canReadCustomer());
     } catch (error) {
@@ -403,12 +454,15 @@ export class LoanerVehiclesService {
         ...(dto.insuranceNote !== undefined && {
           insurance_note: dto.insuranceNote,
         }),
+        ...(dto.insuranceValidUntil !== undefined && {
+          insurance_valid_until: toDateColumn(dto.insuranceValidUntil),
+        }),
         ...(dto.active !== undefined && { active: dto.active }),
         ...(dto.prepareAfterReturn !== undefined && {
           prepare_after_return: dto.prepareAfterReturn,
         }),
       },
-      include: LOANER_VEHICLE_INCLUDE,
+      include: loanerVehicleInclude(tenantId),
     });
     return mapLoanerVehicle(updated, await this.canReadCustomer());
   }
@@ -460,7 +514,7 @@ export class LoanerVehiclesService {
         status: { not: LoanerVehicleStatus.RETIRED },
         vehicle: { is: { customer_id: null } },
       },
-      include: LOANER_VEHICLE_INCLUDE,
+      include: loanerVehicleInclude(tenantId),
       orderBy: [{ display_name: 'asc' }],
     });
 
@@ -545,13 +599,21 @@ export class LoanerVehiclesService {
       this.siteContext.getSiteId(),
     ]);
     const canReadCustomer = await this.canReadCustomer();
+    // Licence data is only for who may edit loaner bookings (AUT-3990).
+    const canReadDrivers =
+      canReadCustomer &&
+      (await callerHoldsPermission(
+        this.tenantContext,
+        this.permissionResolver,
+        'loaner.booking.update',
+      ));
     const row = await this.findBookingOrThrow(
       tenantId,
       siteId,
       id,
-      bookingDetailInclude(canReadCustomer),
+      bookingDetailInclude(tenantId, canReadCustomer, canReadDrivers),
     );
-    return mapLoanerBooking(row, canReadCustomer);
+    return mapLoanerBooking(row, canReadCustomer, canReadDrivers);
   }
 
   async getBookingDamages(id: string) {
@@ -575,6 +637,11 @@ export class LoanerVehiclesService {
     const plannedTo = this.parseDate(dto.plannedTo, 'plannedTo');
     this.assertPlannedRange(plannedFrom, plannedTo);
     this.assertPlannedEndNotPast(plannedTo);
+    assertLongLoanerPeriodConfirmed(
+      { from: plannedFrom, to: plannedTo },
+      null,
+      dto.confirmLongPeriod,
+    );
 
     const fleetVehicle = await this.findFleetVehicleOrThrow(
       tenantId,
@@ -598,6 +665,12 @@ export class LoanerVehiclesService {
       );
     }
 
+    await this.assertRateInputAllowed(dto);
+    const rate = resolveLoanerAgreedRate(dto, {
+      agreed_daily_rate_cents: fleetVehicle.daily_rate_cents,
+      daily_rate_reason: null,
+    });
+
     const authUser = this.tenantContext.getAuthenticatedUser();
     const createdByUserId = authUser?.userId
       ? await this.resolveInternalUserId(authUser.userId, tenantId)
@@ -612,6 +685,7 @@ export class LoanerVehiclesService {
           planned_from: plannedFrom,
           planned_to: plannedTo,
           notes: dto.notes,
+          ...rate,
           created_by_user_id: createdByUserId,
         } as Prisma.LoanerBookingUncheckedCreateInput,
         include: LOANER_BOOKING_INCLUDE,
@@ -719,6 +793,7 @@ export class LoanerVehiclesService {
           planned_from: plannedFrom,
           planned_to: plannedTo,
           notes: input.notes,
+          agreed_daily_rate_cents: fleetVehicle.daily_rate_cents,
           created_by_user_id: createdByUserId,
         } as Prisma.LoanerBookingUncheckedCreateInput,
         select: { id: true },
@@ -765,6 +840,8 @@ export class LoanerVehiclesService {
       this.siteContext.getSiteId(),
     ]);
 
+    await this.assertRateInputAllowed(dto);
+
     const existing = await this.findBookingOrThrow(tenantId, siteId, id);
     const extendingHandedOver =
       existing.status === LoanerBookingStatus.HANDED_OVER;
@@ -779,6 +856,14 @@ export class LoanerVehiclesService {
       ? this.parseDate(dto.plannedTo, 'plannedTo')
       : existing.planned_to;
     this.assertPlannedRange(plannedFrom, plannedTo);
+    if (dto.plannedFrom !== undefined || dto.plannedTo !== undefined) {
+      this.assertPlannedEndNotPast(plannedTo);
+      assertLongLoanerPeriodConfirmed(
+        { from: plannedFrom, to: plannedTo },
+        { from: existing.planned_from, to: existing.planned_to },
+        dto.confirmLongPeriod,
+      );
+    }
     if (extendingHandedOver) {
       await this.assertExtensionFree(tenantId, siteId, existing, dto);
     }
@@ -796,6 +881,9 @@ export class LoanerVehiclesService {
       await this.assertCustomerInTenant(tenantId, dto.customerId);
     }
     await this.assertUpdatedOrderLink(tenantId, siteId, existing, dto);
+    const rate = hasLoanerRateInput(dto)
+      ? resolveLoanerAgreedRate(dto, existing)
+      : undefined;
 
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
@@ -818,6 +906,7 @@ export class LoanerVehiclesService {
               workshop_order_id: dto.workshopOrderId,
             }),
             ...(dto.notes !== undefined && { notes: dto.notes }),
+            ...rate,
           },
         });
         if (result.count === 0) {
@@ -891,6 +980,28 @@ export class LoanerVehiclesService {
     });
 
     return mapLoanerBooking(updated, await this.canReadCustomer());
+  }
+
+  async recordContact(id: string, dto: RecordLoanerContactDto) {
+    this.authorization.assertWriteAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const recorded = await recordLoanerContact(this.prisma, {
+      tenantId,
+      siteId,
+      bookingId: id,
+      firebaseUid: this.tenantContext.getAuthenticatedUser()?.userId,
+      note: dto.note,
+    });
+    const booking = await this.findBookingOrThrow(tenantId, siteId, id);
+    if (!recorded) {
+      throw loanerInvalidHandoverStateException(
+        'Only reserved or handed-over loans take a contact note.',
+      );
+    }
+    return mapLoanerBooking(booking, await this.canReadCustomer());
   }
 
   async markNoShow(id: string) {
@@ -1009,11 +1120,16 @@ export class LoanerVehiclesService {
     const now = getLoanerNow();
     const handedOverAt = resolveLoanerActualTime(dto.handedOverAt, now);
     assertLoanerTimeReason(handedOverAt, now, dto.timeReason);
+    assertLoanerPickerlValidAt(fleetVehicle.vehicle, handedOverAt);
+    const drivers = buildLoanerDriverRows(dto.drivers, handedOverAt);
+    const abroad = loanerAbroadColumns(dto);
     const enteredById = await this.resolveActorUserId(tenantId);
     const early = isEarlyLoanerHandover(existing.planned_from, now);
     if (early && !dto.confirmEarlyHandover) {
       throw loanerEarlyHandoverConfirmRequiredException(existing.planned_from);
     }
+    const newPlannedTo = this.resolveHandOverEnd(dto, existing, handedOverAt);
+    const plannedTo = newPlannedTo ?? existing.planned_to;
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
         await this.lockAndAssertStillHouseVehicle(
@@ -1030,12 +1146,12 @@ export class LoanerVehiclesService {
               to: null,
             })
           : handedOverAt;
-        if (early) {
+        if (early || newPlannedTo) {
           const conflict = await this.findOverlappingPeriod(tx, {
             tenantId,
             vehicleId: existing.loaner_vehicle_id,
             from: start,
-            to: existing.planned_to,
+            to: plannedTo,
             excludeBookingId: id,
           });
           if (conflict) {
@@ -1056,10 +1172,12 @@ export class LoanerVehiclesService {
             handover_entered_by_user_id: enteredById,
             handover_time_reason: dto.timeReason ?? null,
             ...(early && { planned_from: start }),
+            ...(newPlannedTo && { planned_to: newPlannedTo }),
             odometer_out: dto.odometerOut,
             fuel_out: dto.fuelOut,
             driver_licence_checked: true,
             licence_checked_by_id: licenceCheckedById,
+            ...abroad,
             damage_notes_out: dto.damageNotesOut ?? null,
           },
         });
@@ -1081,6 +1199,15 @@ export class LoanerVehiclesService {
           throw loanerInvalidHandoverStateException();
         }
 
+        await tx.loanerBookingDriver.createMany({
+          data: drivers.map((driver) => ({
+            ...driver,
+            tenant_id: tenantId,
+            booking_id: id,
+          })),
+        });
+
+        await freezeLoanerTerms(tx, tenantId, id);
         const booking = await tx.loanerBooking.findFirstOrThrow({
           where: { tenant_id: tenantId, id },
           include: LOANER_BOOKING_INCLUDE,
@@ -1106,6 +1233,28 @@ export class LoanerVehiclesService {
       this.rethrowLoanerConstraintIfNeeded(error);
       throw error;
     }
+  }
+
+  /** The new planned end entered at hand-over, checked; required once the old one has passed. */
+  private resolveHandOverEnd(
+    dto: HandOverLoanerBookingDto,
+    existing: { planned_from: Date; planned_to: Date },
+    handedOverAt: Date,
+  ): Date | undefined {
+    const next = dto.plannedTo
+      ? this.parseDate(dto.plannedTo, 'plannedTo')
+      : undefined;
+    assertLoanerHandOverEndGiven(handedOverAt, existing.planned_to, next);
+    if (!next) return undefined;
+    this.assertPlannedEndNotPast(next);
+    this.assertPlannedRange(handedOverAt, next);
+    assertLongLoanerPeriodConfirmed(
+      // The car leaves now: a late pickup does not count the days nobody had it.
+      { from: handedOverAt, to: next },
+      { from: existing.planned_from, to: existing.planned_to },
+      dto.confirmLongPeriod,
+    );
+    return next;
   }
 
   async listVehicleDamages(loanerVehicleId: string) {
@@ -1179,13 +1328,7 @@ export class LoanerVehiclesService {
       returnedAt,
       dto.confirmOdometerJump,
     );
-    const fee = await this.resolveReturnFee(
-      tenantId,
-      siteId,
-      existing,
-      dto,
-      returnedAt,
-    );
+    const fee = this.resolveReturnFee(existing, dto, returnedAt);
 
     const updated = await this.prisma.$transaction(async (tx) => {
       await assertSplitInvoicingAllowedFor(tx, tenantId, [fee.costBearer]);
@@ -1241,6 +1384,11 @@ export class LoanerVehiclesService {
         phase: 'RETURN',
         damages: dto.newDamages,
       });
+      await syncLoanerDamageClaim(tx, {
+        tenantId,
+        bookingId: id,
+        actorUserId: enteredById,
+      });
       await advanceVehicleMileage(
         tx,
         tenantId,
@@ -1259,7 +1407,16 @@ export class LoanerVehiclesService {
           data: toLoanerFeeColumns(fee, lineItemId),
         });
       }
-      return { booking, feeOutcome, newDamageCount, vehicleStatus };
+      const claim = await tx.loanerBooking.findFirst({
+        where: { tenant_id: tenantId, id },
+        select: { damage_claim_due_on: true, damage_claim_rule: true },
+      });
+      return {
+        booking: { ...booking, ...claim },
+        feeOutcome,
+        newDamageCount,
+        vehicleStatus,
+      };
     });
 
     return {
@@ -1349,6 +1506,11 @@ export class LoanerVehiclesService {
           reason: dto.reason,
           now,
         });
+        await syncLoanerDamageClaim(tx, {
+          tenantId,
+          bookingId: id,
+          actorUserId: enteredById,
+        });
         const booking = await tx.loanerBooking.findFirstOrThrow({
           where: { tenant_id: tenantId, id },
           include: LOANER_BOOKING_INCLUDE,
@@ -1383,14 +1545,12 @@ export class LoanerVehiclesService {
   }
 
   /** Cost, bearer and reason of a return; a reason is required for changed or not customer-paid cost. */
-  private async resolveReturnFee(
-    tenantId: string,
-    siteId: string,
+  private resolveReturnFee(
     booking: {
       planned_from: Date;
       planned_to: Date;
       handed_over_at: Date | null;
-      loaner_vehicle_id: string;
+      agreed_daily_rate_cents: number | null;
       notes: string | null;
     },
     dto: ReturnLoanerBookingDto,
@@ -1401,11 +1561,7 @@ export class LoanerVehiclesService {
       plannedTo: booking.planned_to,
       handedOverAt: booking.handed_over_at,
       returnedAt: now,
-      dailyRateCents: await this.findDailyRateCents(
-        tenantId,
-        siteId,
-        booking.loaner_vehicle_id,
-      ),
+      dailyRateCents: booking.agreed_daily_rate_cents,
     });
     const costBearer = dto.costBearer ?? CostBearer.CUSTOMER;
     const feeCents = dto.feeCents ?? cost.suggestedCents;
@@ -1436,11 +1592,7 @@ export class LoanerVehiclesService {
       plannedTo: booking.planned_to,
       handedOverAt: booking.handed_over_at,
       returnedAt: resolveLoanerActualTime(returnedAt, getLoanerNow()),
-      dailyRateCents: await this.findDailyRateCents(
-        tenantId,
-        siteId,
-        booking.loaner_vehicle_id,
-      ),
+      dailyRateCents: booking.agreed_daily_rate_cents,
     });
     const order = booking.workshop_order_id
       ? await this.prisma.workshopOrder.findFirst({
@@ -1473,18 +1625,6 @@ export class LoanerVehiclesService {
       customerId: booking.customer_id,
       orderInvoiced,
     };
-  }
-
-  private async findDailyRateCents(
-    tenantId: string,
-    siteId: string,
-    loanerVehicleId: string,
-  ): Promise<number | null> {
-    const vehicle = await this.prisma.loanerVehicle.findFirst({
-      where: { tenant_id: tenantId, site_id: siteId, id: loanerVehicleId },
-      select: { daily_rate_cents: true },
-    });
-    return vehicle?.daily_rate_cents ?? null;
   }
 
   /** Hangs the loaner cost on the linked order as a FEE line (not on an invoiced order). */
@@ -1894,7 +2034,7 @@ export class LoanerVehiclesService {
   ) {
     const row = await this.prisma.loanerVehicle.findFirst({
       where: { tenant_id: tenantId, site_id: siteId, id },
-      include: LOANER_VEHICLE_INCLUDE,
+      include: loanerVehicleInclude(tenantId),
     });
     if (!row) {
       throw new NotFoundException(`Loaner vehicle ${id} not found`);
@@ -1907,7 +2047,8 @@ export class LoanerVehiclesService {
     if (
       dto.plannedFrom !== undefined ||
       dto.customerId !== undefined ||
-      dto.notes !== undefined
+      dto.notes !== undefined ||
+      hasLoanerRateInput(dto)
     ) {
       throw loanerInvalidHandoverStateException(
         'Only the planned return date and the workshop order of a handed-over booking can be changed.',

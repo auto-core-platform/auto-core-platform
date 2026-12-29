@@ -32,7 +32,11 @@ function isPhoneBookedPickerlWithout(
   dto: CreateWorkshopOrderDto,
   value: number | undefined,
 ): boolean {
-  return dto.createPickerlTask === true && value === undefined;
+  return (
+    dto.createPickerlTask === true &&
+    dto.pickerlWithIntake !== true &&
+    value === undefined
+  );
 }
 
 export class CreateWorkshopOrderDto extends BringTimeFieldsDto {
@@ -43,6 +47,14 @@ export class CreateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsOptional()
   @IsBoolean()
   createPickerlTask?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'With createPickerlTask: the car is here (intake). Km and fuel stay required, no existing order is returned instead, and no task is added when an open order of the vehicle already has §57a.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  pickerlWithIntake?: boolean;
 
   @ApiPropertyOptional({
     description:

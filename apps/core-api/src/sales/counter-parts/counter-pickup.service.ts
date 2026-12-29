@@ -12,7 +12,6 @@ import {
   NotificationRecipientKind,
   SalesOrderStatus,
   type Prisma,
-  PurchaseOrderStatus,
 } from '@prisma/client';
 import { assertNotSalesQuote } from '../helpers/sales-quote.helpers.js';
 import { AuditService } from '../../audit/audit.service.js';
@@ -34,6 +33,7 @@ import {
   daysWaiting,
   isAbandonedSupplierLine,
   isEverythingThere,
+  isSentToSupplier,
   NOT_YET_ISSUED,
   lineProgress,
   NO_EMAIL,
@@ -88,6 +88,8 @@ export class CounterPickupService {
         quantity: item.quantity.toString(),
         readyQuantity: progress.ready.toString(),
         missingQuantity: invoiced ? '0' : progress.missing.toString(),
+        onOrderQuantity: progress.onOrder.toString(),
+        preparedOrderId: progress.prepared.gt(0) ? preparedOrderId(item) : null,
         storagePlace: progress.storagePlace,
       };
     });
@@ -301,9 +303,7 @@ export class CounterPickupService {
       partName: `${item.catalog_item.sku} · ${item.catalog_item.name}`,
       quantity: item.quantity.toString(),
       receivedQuantity: item.quantity_received.toString(),
-      sent:
-        item.purchase_order.status !== PurchaseOrderStatus.DRAFT ||
-        item.purchase_order.sent_at !== null,
+      sent: isSentToSupplier(item.purchase_order),
     }));
   }
 
@@ -332,6 +332,16 @@ export class CounterPickupService {
       rows.map((row) => [row.source_entity_id!, toEmailState(row)]),
     );
   }
+}
+
+/** The first supplier order for this line that nobody has sent yet. */
+function preparedOrderId(item: CounterOrder['items'][number]): string | null {
+  const waiting = activeSupplierLines(item.purchase_order_items).find(
+    (line) =>
+      line.catalog_item_id === item.catalog_item_id &&
+      !isSentToSupplier(line.purchase_order),
+  );
+  return waiting?.purchase_order.id ?? null;
 }
 
 function emailUnavailable(): UnprocessableEntityException {

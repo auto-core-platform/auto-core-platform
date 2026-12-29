@@ -2,9 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { accessForRole } from '@/access/test-access'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { describeMeasurementError } from '@/api/measurement-errors'
 import { WorkshopOrderMeasurementsSection } from './WorkshopOrderMeasurementsSection'
+
+const bench = vi.hoisted(() => ({ present: true }))
 
 vi.mock('@/access/use-access', () => ({
   useAccess: () => accessForRole('ADMIN'),
@@ -38,13 +40,9 @@ vi.mock('@/api/workshop-measurements', () => ({
         },
   useInspectionDeviceSources: () => ({
     data: {
-      data: [
-        {
-          id: 'device-1',
-          device_serial: 'SYNTH-BRAKE-SERIAL-1',
-          device_model: 'SYNTH-BRAKE-MODEL',
-        },
-      ],
+      data: bench.present
+        ? [{ id: 'device-1', device_serial: 'SYNTH-BRAKE-SERIAL-1', device_model: 'SYNTH-BRAKE-MODEL' }]
+        : [],
     },
   }),
   usePreviewWorkshopMeasurement: () => ({
@@ -62,6 +60,26 @@ vi.mock('@/api/workshop-measurements', () => ({
 }))
 
 describe('WorkshopOrderMeasurementsSection', () => {
+  afterEach(() => {
+    bench.present = true
+  })
+
+  it.each([
+    ['order-empty', 0],
+    ['order-1', 1],
+  ])('without a test bench the row of %s shows only when there are results', (orderId, rows) => {
+    bench.present = false
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <WorkshopOrderMeasurementsSection orderId={orderId} />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+    expect(screen.queryAllByTestId('order-brakes-row')).toHaveLength(rows)
+    expect(screen.queryByRole('button', { name: 'Messung importieren' })).not.toBeInTheDocument()
+  })
+
   it('renders applied measurement history with German labels and paging', () => {
     const client = new QueryClient()
     render(
@@ -71,7 +89,7 @@ describe('WorkshopOrderMeasurementsSection', () => {
         </QueryClientProvider>
       </MemoryRouter>,
     )
-    expect(screen.getByText('Geräteergebnis Bremsen')).toBeInTheDocument()
+    expect(screen.getByTestId('order-brakes-row')).toHaveTextContent('Bremsen')
     expect(
       screen.queryByText('Externe Bremsmessung prüfen und als Nachweis übernehmen.'),
     ).not.toBeInTheDocument()
@@ -115,7 +133,7 @@ describe('WorkshopOrderMeasurementsSection', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Geräteergebnis Bremsen')).toBeInTheDocument()
+    expect(screen.getByTestId('order-brakes-row')).toHaveTextContent('Bremsen')
     expect(screen.queryByText('Noch keine Bremsmessungen für diesen Auftrag.')).not.toBeInTheDocument()
   })
 })

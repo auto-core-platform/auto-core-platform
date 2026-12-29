@@ -1,9 +1,11 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Ban, CalendarPlus, CarFront, ClipboardPen, FileText, History, Link2, LogIn, LogOut, Pencil, Power, Printer, RotateCcw, Trash2, UserX, Wrench } from 'lucide-react'
+import { Ban, CalendarPlus, CarFront, ClipboardPen, FileText, History, Link2, LogIn, LogOut, Pencil, Phone, Power, Printer, RotateCcw, Trash2, UserX, Wrench } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { fetchLoanerProtocolPdf, type LoanerProtocolPhase } from '@/api/loaner-protocol'
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
+import { triggerBlobDownload } from '@/lib/download'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
@@ -61,6 +63,8 @@ export type LoanerPageHandlers = {
   linkOrder?: (bookingId: string) => void
   /** Opens the booking dialog for a reserved booking. */
   edit?: (bookingId: string) => void
+  /** Opens the dialog that records a call to the customer. */
+  contact?: (bookingId: string) => void
 }
 
 export type LoanerVehicleDialogMode = 'edit' | 'maintenance' | 'retire' | 'remove' | 'correctReturn'
@@ -332,6 +336,18 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
         else openOnLoanerPage(booking, context, childId)
       },
     }),
+    bookingAction(t, {
+      id: ENTITY_ACTION_IDS.loanerBookingContact,
+      permission: 'loaner.booking.update',
+      kind: 'dialog',
+      label: t('registryActions.loanerContact'),
+      icon: Phone,
+      isAvailable: (booking) => booking.status === 'RESERVED' || booking.status === 'HANDED_OVER',
+      runChild: (booking, context, childId) => {
+        if (context.page?.contact) context.page.contact(booking.id)
+        else openOnLoanerPage(booking, context, childId)
+      },
+    }),
   ]
 }
 
@@ -495,4 +511,33 @@ export function createLoanerBookingPrintAction(
     isEnabled: () => true,
     run: () => window.print(),
   }
+}
+
+/** A booking with the phases signed on the device. */
+export type LoanerProtocolPdfRecord = { id: string; signedPhases: LoanerProtocolPhase[] }
+
+/** Downloads of the signed protocols (AUT-3992): the page buttons and Cmd+K run the same actions. */
+export function createLoanerProtocolPdfActions(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<LoanerProtocolPdfRecord, Record<string, never>>[] {
+  const phases = [
+    ['HANDOVER', ENTITY_ACTION_IDS.loanerProtocolPdfHandover],
+    ['RETURN', ENTITY_ACTION_IDS.loanerProtocolPdfReturn],
+  ] as const
+  return phases.map(([phase, id]) => ({
+    id,
+    kind: 'run',
+    label: t(`loanerProtocol.pdfButton.${phase}`),
+    icon: FileText,
+    // The PDF names the drivers (AUT-3990).
+    isAllowed: (access) => can(access, 'loaner.booking.update'),
+    isEnabled: (record) => record.signedPhases.includes(phase),
+    run: async (record) => {
+      try {
+        triggerBlobDownload(await fetchLoanerProtocolPdf(record.id, phase), `loaner-${phase.toLowerCase()}.pdf`)
+      } catch (error) {
+        toast.error(getErrorMessage(error, t('loanerProtocol.pdfFailed')))
+      }
+    },
+  }))
 }

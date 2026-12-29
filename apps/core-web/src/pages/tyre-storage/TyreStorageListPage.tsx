@@ -61,6 +61,7 @@ export default function TyreStorageListPage() {
     pageSizeOptions,
     dueCount,
     access,
+    listRef,
   } = useTyreStorageListPage()
 
   const feeColumn = useTyreFeeColumn(fee, access)
@@ -113,7 +114,7 @@ export default function TyreStorageListPage() {
   useActionParamDispatch(dispatchListAction)
 
   return (
-    <div className="space-y-6">
+    <div ref={listRef} className="space-y-6 [&_[data-returned]]:bg-primary/10">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t('tyreStorage.list.title')}</h1>

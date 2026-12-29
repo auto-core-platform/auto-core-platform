@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockBay, createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { openMoreDetails } from './utils/workshop-order-page'
 
 /** AUT-1962: the order shows the promised pickup, the callback number and the approval limit; pickup is editable. */
 const ORDER_ID = 'wo-pickup-1962'
@@ -57,8 +58,9 @@ test.describe('AUT-1962: order pickup promise', () => {
     await openOrder(page, '2026-12-10T16:00:00.000Z')
     await expect(page.getByTestId('order-pickup-meta')).toContainText('17:00')
     await expect(page.getByTestId('order-pickup-value')).toContainText('10.12.2026')
-    await expect(page.getByText('+43 660 1234567')).toBeVisible()
-    await expect(page.getByText(/200,00/)).toBeVisible()
+    const details = await openMoreDetails(page)
+    await expect(details.getByText('+43 660 1234567')).toBeVisible()
+    await expect(details.getByText(/200,00/)).toBeVisible()
     await page.getByTestId('order-pickup-value').scrollIntoViewIfNeeded()
     await testInfo.attach('aut1962-order-pickup-shown-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -73,10 +75,9 @@ test.describe('AUT-1962: order pickup promise', () => {
     await expect.poll(() => patches[0]).toMatchObject({ pickupPromisedAt: '2026-12-11T08:30:00.000Z' })
   })
 
-  test('WHEN no pickup is set THEN the field shows "not set"', async ({ page }, testInfo) => {
+  test('WHEN no pickup is set THEN the field says it is open', async ({ page }, testInfo) => {
     await openOrder(page, null)
-    await expect(page.getByTestId('order-pickup-value')).toContainText(deWorkshop.orderHeader.notSet)
-    await expect(page.getByTestId('order-pickup-meta')).toHaveCount(0)
+    await expect(page.getByTestId('order-pickup-value')).toHaveText(deWorkshop.orderPage.facts.none)
     await page.getByTestId('order-pickup-value').scrollIntoViewIfNeeded()
     await testInfo.attach('aut1962-order-pickup-empty-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
