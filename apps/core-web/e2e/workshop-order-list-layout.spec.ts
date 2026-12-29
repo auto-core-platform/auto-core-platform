@@ -2,6 +2,7 @@ import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
+import { trackErrors } from './utils/track-errors'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
@@ -35,10 +36,13 @@ async function setup(page: Page) {
 const LIST = deWorkshop.orders.list
 const rows = (page: Page) => page.locator('[data-table-row="true"]')
 
+/** Opens the list at one screen size; returns the console and network errors collected from then on. */
 async function open(page: Page, width: number, height: number) {
+  const errors = trackErrors(page)
   await page.setViewportSize({ width, height })
   await setup(page)
   await expect(rows(page).first()).toBeVisible()
+  return errors
 }
 
 /** How many rows lie completely above `limit` (px from the top of the screen). */
@@ -49,28 +53,31 @@ async function rowsAbove(page: Page, limit: number) {
 
 test.describe('AUT-4033: workshop order list layout', () => {
   test('WHEN the list opens at 1440x900 THEN at least ten orders are on screen', async ({ page }, testInfo) => {
-    await open(page, 1440, 900)
+    const errors = await open(page, 1440, 900)
     await expect.poll(() => rowsAbove(page, 900)).toBeGreaterThanOrEqual(10)
+    expect(errors).toEqual([])
     await testInfo.attach('order-list-layout-ten-rows-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the list opens at 768x1024 THEN status, appointment and mechanic show without sideways scrolling', async ({ page }, testInfo) => {
-    await open(page, 768, 1024)
+    const errors = await open(page, 768, 1024)
     for (const column of ['status', 'scheduledStartAt', 'mechanicId']) {
       await expect(rows(page).first().locator(`[data-column-id="${column}"]`)).toBeInViewport({ ratio: 1 })
     }
+    expect(errors).toEqual([])
     await testInfo.attach('order-list-layout-tablet-de-768', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the list opens at 390x844 THEN two cards are on screen above the bottom bar', async ({ page }, testInfo) => {
-    await open(page, 390, 844)
+    const errors = await open(page, 390, 844)
     const bar = page.getByRole('navigation').last()
     await expect.poll(async () => rowsAbove(page, (await bar.boundingBox())?.y ?? 0)).toBeGreaterThanOrEqual(2)
+    expect(errors).toEqual([])
     await testInfo.attach('order-list-layout-phone-de-390', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the list menu is used with the keyboard THEN save, dashboard, export and columns are reachable', async ({ page }, testInfo) => {
-    await open(page, 1440, 900)
+    const errors = await open(page, 1440, 900)
     const menu = page.getByRole('button', { name: deCommon.peek.moreActions })
     await expect(page.getByRole('button', { name: deCommon.dataTable.exportCsv })).toBeHidden()
     await menu.focus()
@@ -85,6 +92,7 @@ test.describe('AUT-4033: workshop order list layout', () => {
       await page.keyboard.press('Tab')
       await expect(entry).toBeFocused()
     }
+    expect(errors).toEqual([])
     await testInfo.attach('order-list-layout-menu-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
     await page.keyboard.press('Escape')
     await expect(menu).toBeFocused()
