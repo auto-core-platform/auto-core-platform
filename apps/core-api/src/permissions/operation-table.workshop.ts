@@ -341,6 +341,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.getStagedBoxes': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'WorkshopOrderTasksController.getPickShortages': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
