@@ -22,6 +22,8 @@ export function usePlannerPickup(timezone: string, visible: boolean) {
     setTextInvalid,
     setTimePending,
     iso,
+    /** Non-empty once something was typed, so closing the sheet asks first. */
+    typed: value || (blocked ? 'incomplete' : ''),
     payload: iso ? { pickupPromisedAt: iso } : {},
     /** The sheet's other reason to block saving comes first; else a half-typed pickup blocks. */
     gate: (other: PlannerSubmitReason | null): PlannerSubmitReason | null => other ?? (blocked ? 'pickup' : null),

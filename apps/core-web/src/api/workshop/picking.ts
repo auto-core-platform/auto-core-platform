@@ -4,15 +4,18 @@ import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from '../client'
 import { buildDataTableUrl } from '../data-table-query'
+import type { components } from '../generated/openapi'
 import type { WorkshopPickPartsPayload, WorkshopPickPartsResponse } from '../types'
 import { workshopKeys, type PickListWhen } from './keys'
-import { normalizeOrder } from './normalize-order'
 import { WORKSHOP_ORDER_SEARCH_FILTER_FIELDS, type WorkshopOrderResponse } from './orders'
 import { WORKSHOP_API, parseErrorResponse, type WorkshopApiError } from './request'
 
+/** AUT-4116: a queue row carries only what the list shows; the pick window loads the order itself. */
+export type WorkshopPickListRow = components['schemas']['WorkshopPickListRowDto']
+
 /** AUT-2051: one request per page; the API filters (open pick quantity, site), sorts and pages. */
 export function useWorkshopPickList(queryParams?: DataTableQueryParams, when: PickListWhen = 'all') {
-  return useQuery<WorkshopOrderResponse>({
+  return useQuery<{ data: WorkshopPickListRow[]; meta: WorkshopOrderResponse['meta'] }>({
     queryKey: workshopKeys.pickListPage(queryParams, when),
     placeholderData: keepPreviousData,
     queryFn: async () => {
@@ -24,11 +27,7 @@ export function useWorkshopPickList(queryParams?: DataTableQueryParams, when: Pi
       })
       const response = await fetchWithAuth(url)
       if (!response.ok) throw new Error('Failed to fetch workshop pick list')
-      const json = await response.json()
-      return {
-        ...json,
-        data: (json.data ?? []).map(normalizeOrder),
-      }
+      return response.json()
     },
   })
 }

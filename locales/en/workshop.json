@@ -1113,7 +1113,13 @@
       "free_other": "{{hours}} h free · {{count}} orders",
       "unassign": "Remove assignment",
       "informCustomer": "Inform customer",
-      "move": "Move appointment"
+      "move": "Move appointment",
+      "busy": "booked {{from}}–{{to}}",
+      "busyDescription": "Overlaps order {{other}}. Assign {{orderNumber}} anyway?",
+      "assignAnyway": "Assign anyway",
+      "assigned": "{{name}} assigned",
+      "removed": "{{name}} removed",
+      "undo": "Undo"
     },
     "extend": {
       "trigger": "Change end of {{order}}",
@@ -1201,6 +1207,8 @@
     "queue": {
       "progressValue": "{{open}} / {{total}}",
       "title": "Parts pick queue",
+      "loadFailed": "The list could not be loaded",
+      "allStaged": "All parts are staged",
       "openRequests": "Requests ({{count}})",
       "orderShortages": "Parts demand",
       "manageContainers": "Containers",
@@ -1315,6 +1323,7 @@
       "binSuggested": "Suggested",
       "binOption": "{{bin}} · {{qty}} available",
       "locationNone": "No bin",
+      "stockUnavailable": "Stock could not be loaded",
       "reserved": "Reserved",
       "available": "Available",
       "sortByLocation": "By bin",
@@ -1341,8 +1350,7 @@
       "title": "Part requests",
       "assign": "Assign article",
       "requestedText": "Requested: {{text}}",
-      "stockLine": "Stock: {{count}}",
-      "noStock": "Out of stock",
+      "stockLine": "{{onHand}} on shelf, {{free}} free",
       "location": "Location: {{location}}",
       "searchPlaceholder": "Search article…",
       "assigned": "Article assigned.",
@@ -1354,6 +1362,11 @@
         "cancelled": "Cancelled (7 days)"
       },
       "cancelledAt": "cancelled {{date}}",
+      "noMatch": "No matching article. Change the search.",
+      "typeToSearch": "Enter a search term.",
+      "undone": "Request restored.",
+      "undoFailed": "Undo failed.",
+      "searchFailed": "Search failed.",
       "exclude": "Exclude",
       "excluded": "Excluded (external/cost line).",
       "undo": "Undo",
@@ -5730,6 +5743,7 @@
     "closeFailed": "Closing failed"
   },
   "orderPage": {
+    "appointmentSaved": "Appointment saved",
     "back": "Back to the work orders",
     "changeStatus": "Status: {{status}}, change",
     "documents": "Documents",

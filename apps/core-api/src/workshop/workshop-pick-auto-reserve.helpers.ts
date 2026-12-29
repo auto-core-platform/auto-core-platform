@@ -508,6 +508,7 @@ async function sumFreeStock(
 }
 
 export type PickLineCoverage = {
+  orderId: string;
   remaining: Decimal;
   /** Open reservation quantity not yet staged. */
   covered: Decimal;
@@ -519,13 +520,15 @@ export type PickLineCoverage = {
 
 /**
  * AUT-4742: how the lines waiting to be picked are covered, for any number of orders with two queries. Each order starts
- * with the full free stock, as in `calculatePickAvailability`; lines of done tasks take none of it.
+ * with the full free stock, as in `calculatePickAvailability`; lines of done tasks take none of it, unless
+ * `includeDoneTasks` asks to count like the pick window does.
  */
 export async function findPickLineCoverage(
   tx: Prisma.TransactionClient | PrismaService,
   tenantId: string,
   siteId: string,
   orderIds: string[],
+  { includeDoneTasks = false }: { includeDoneTasks?: boolean } = {},
 ): Promise<Map<string, PickLineCoverage>> {
   const lines = await tx.workshopTaskLineItem.findMany({
     where: {
@@ -535,7 +538,9 @@ export async function findPickLineCoverage(
       part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
       workshop_task: {
         tenant_id: tenantId,
-        status: { not: WorkshopTaskStatus.DONE },
+        ...(includeDoneTasks
+          ? {}
+          : { status: { not: WorkshopTaskStatus.DONE } }),
         workshop_order_id: { in: orderIds },
         workshop_order: { site_id: siteId },
       },
@@ -563,6 +568,7 @@ export async function findPickLineCoverage(
     );
     taken.set(key, used.add(fromStock));
     coverage.set(line.id, {
+      orderId: line.workshop_task.workshop_order_id,
       remaining,
       covered,
       shortage,

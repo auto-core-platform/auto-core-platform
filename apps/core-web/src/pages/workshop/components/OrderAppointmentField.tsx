@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
+import { PlannerRescheduleNoticeDialog } from '@/components/workshop/planner/PlannerRescheduleNoticeDialog'
 import type { WorkshopOrderScheduleView } from '../hooks/useWorkshopOrderSchedule'
 import { OrderMoveAppointment } from './OrderMoveAppointment'
 import { OrderTimesEditor } from './OrderTimesEditor'
@@ -26,6 +27,7 @@ export function OrderAppointmentField({ schedule }: { schedule: WorkshopOrderSch
       )}
       <OrderTimesEditor times={schedule.times} />
       {schedule.canEdit && schedule.moveTarget ? <OrderMoveAppointment target={schedule.moveTarget} /> : null}
+      <PlannerRescheduleNoticeDialog target={schedule.notice} onClose={schedule.closeNotice} />
     </div>
   )
 }

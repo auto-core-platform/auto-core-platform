@@ -11,6 +11,12 @@ export class WorkshopPartRequestDto {
   @ApiProperty()
   orderNumber!: string;
 
+  @ApiProperty({ description: 'Make and model, empty when unknown.' })
+  vehicleName!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  plate!: string | null;
+
   @ApiProperty()
   taskId!: string;
 

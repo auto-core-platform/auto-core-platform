@@ -139,14 +139,39 @@ function PickDrawerTotalQtyBadge({
   )
 }
 
-/** Stock facts (bin, reserved, available, Fehlmenge) per line id. */
-function usePickAvailability(orderId: string | null, open: boolean): Map<string, WorkshopPickAvailabilityLine> {
-  const { data } = useWorkshopPickAvailability(orderId, open)
-  return useMemo(() => {
+/** Stock facts (bin, reserved, available, Fehlmenge) per line id; `failed` when there are none to show. */
+function usePickAvailability(orderId: string | null, open: boolean) {
+  const { data, isError, refetch } = useWorkshopPickAvailability(orderId, open)
+  const byLineId = useMemo(() => {
     const map = new Map<string, WorkshopPickAvailabilityLine>()
     for (const entry of data?.lines ?? []) map.set(entry.workshopTaskLineItemId, entry)
     return map
   }, [data])
+  return { byLineId, failed: isError && !data, retry: () => void refetch() }
+}
+
+/** Without stock facts bin, availability and Fehlmenge are missing: say so instead of hiding them (AUT-4103). */
+function PickStockError({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+  const { t } = useTranslation(['workshop', 'common'])
+  if (!failed) return null
+  return (
+    <div
+      role='alert'
+      className='flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive'
+    >
+      <span>{t('workshop:pick.drawer.stockUnavailable')}</span>
+      <Button
+        data-action-exempt='ui-state'
+        type='button'
+        variant='outline'
+        size='sm'
+        className='max-md:min-h-11'
+        onClick={onRetry}
+      >
+        {t('common:dataTable.loading.retry')}
+      </Button>
+    </div>
+  )
 }
 
 /** Occupying order number per tote id (other open orders only) and the free tote to preselect. */
@@ -511,7 +536,8 @@ function WorkshopOrderPickDrawerBody({
   const statusLabel = useStatusLabel(order?.status ?? 'UNKNOWN')
   const queryClient = useQueryClient()
   const pickPartsMutation = usePickWorkshopParts()
-  const availabilityByLineId = usePickAvailability(orderId, open)
+  const availability = usePickAvailability(orderId, open)
+  const availabilityByLineId = availability.byLineId
   const { occupiedBy: occupiedByTote, suggestedId: suggestedToteId } = useToteOccupancy(orderId, open)
   const isBusy = waiting.locks(pickPartsMutation.isPending)
   const toteTriggerRef = useRef<HTMLButtonElement | null>(null)
@@ -824,6 +850,8 @@ function WorkshopOrderPickDrawerBody({
             </Button>
           </div>
         </div>
+
+        <PickStockError failed={availability.failed} onRetry={availability.retry} />
 
         <ScrollArea className='flex-1 min-w-0 sm:pr-2'>
           {isOrderLoading ? (

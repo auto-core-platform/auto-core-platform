@@ -114,6 +114,15 @@ describe('PlannerCreateSheet promised pickup (AUT-4130)', () => {
     expect(screen.getAllByText(copy.reason.pickup).length).toBeGreaterThan(0)
   })
 
+  it('WHEN a pickup is typed and the sheet is closed THEN it asks before dropping it', async () => {
+    renderSheet()
+
+    enter(pickupTime(), '16:00')
+    fireEvent.click(screen.getByRole('button', { name: 'Schließen' }))
+
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument()
+  })
+
   it('WHEN an existing order is scheduled THEN no pickup field shows', () => {
     renderSheet({ orderId: 'order-9' })
 

@@ -34,6 +34,7 @@ import { mockVehicleOrders } from './vehicle-order-mocks'
 import { mockVendorDetailApi } from './vendor-detail-mocks'
 import { mockWorkshopOrderPage } from './workshop-order-page-mocks'
 import { mockSetupStatus } from './tenant-setup-mock'
+import { createMockPickListResponse } from './pick-list-rows'
 
 /** A page of the central phone check: its mocks answer every request, with at least one row in every list. */
 export type PhoneRoute = Pick<A11ySmokeRoute, 'name' | 'path' | 'mock' | 'ready'>
@@ -316,7 +317,7 @@ const MORE_ROUTES: PhoneRoute[] = [
         ['/api/workshop/part-requests', EMPTY],
         [
           '/api/workshop/pick-list',
-          createMockListResponse([
+          createMockPickListResponse([
             {
               ...workshopOrder,
               status: 'IN_PROGRESS',

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_WORKSHOP } from './helpers/de-workshop';
@@ -14,6 +14,7 @@ import {
   createMockStorageLocation,
   createMockWorkshopOrder,
 } from './utils/mock-factories';
+import { createMockPickListResponse } from './utils/pick-list-rows'
 
 /** Failing /api/workshop/ responses and page or console errors of the flow (other bootstrap calls are unmocked). */
 function collectWorkshopFlowErrors(page: Page): string[] {
@@ -121,7 +122,7 @@ async function mockQueueOrders(page: Page, orders: unknown[]) {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(createMockListResponse(orders as never[])),
+      body: JSON.stringify(createMockPickListResponse(orders)),
     });
   });
 }
@@ -477,7 +478,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     // Server order and facet: urgent first, `priority` narrows.
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) => {
       const onlyUrgent = new URL(route.request().url()).searchParams.get('priority') === 'URGENT'
-      return route.fulfill({ json: createMockListResponse(onlyUrgent ? [urgent] : [urgent, normal]) })
+      return route.fulfill({ json: createMockPickListResponse(onlyUrgent ? [urgent] : [urgent, normal]) })
     })
     await page.goto('/workshop/pick-list')
 
@@ -700,7 +701,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       const pickState = new URL(route.request().url()).searchParams.get('pickState');
       pickListFacets.push(pickState);
       const orders = pickState === 'partial' ? progressOrders.filter((order) => order.id === 'ws-open') : progressOrders;
-      return route.fulfill({ json: createMockListResponse(orders as never[]) });
+      return route.fulfill({ json: createMockPickListResponse(orders) });
     });
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
       route.fulfill({
@@ -841,7 +842,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify(
-            createMockListResponse(
+            createMockPickListResponse(
               hit
                 ? [
                     createMockWorkshopOrder({
@@ -907,6 +908,38 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+  });
+
+  test('WHEN list and stock requests fail THEN both say so and reload at 375px (AUT-4103)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockPickQueueBaseRoutes(page);
+    await mockSettingsBootstrap(page);
+    let fail = true;
+    const failWhileBroken = (route: Route) =>
+      fail ? route.fulfill({ status: 500, json: { message: 'boom' } }) : route.fallback();
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), failWhileBroken);
+    await page.route(/.*\/api\/workshop\/orders\/ws-123\/pick-availability(\?.*)?$/, failWhileBroken);
+
+    await page.goto('/workshop/pick-list');
+    const listError = page.getByRole('alert').filter({ hasText: PICK.queue.loadFailed });
+    await expect(listError).toBeVisible();
+    await expect(page.getByText(PICK.queue.allStaged)).toHaveCount(0);
+    fail = false;
+    await listError.getByRole('button', { name: DE_COMMON.dataTable.loading.retry }).click();
+    await expect(listError).toHaveCount(0);
+
+    fail = true;
+    await page.getByText('WO-2026-0099').click();
+    const stockError = page.getByRole('alert').filter({ hasText: PICK.drawer.stockUnavailable });
+    await expect(stockError).toBeVisible();
+    await testInfo.attach('aut-4103-pick-drawer-stock-error-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    fail = false;
+    await stockError.getByRole('button', { name: DE_COMMON.dataTable.loading.retry }).click();
+    await expect(stockError).toHaveCount(0);
+    await expect(page.getByTestId('pick-line-stock')).toBeVisible();
   });
 
   // AUT-2051: one request per list page, none to the order list, search and sort reach the API.
@@ -1696,7 +1729,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(createMockListResponse([twoLineOrder])),
+          body: JSON.stringify(createMockPickListResponse([twoLineOrder])),
         });
       });
       await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), async (route) => {
@@ -2811,7 +2844,7 @@ test.describe('Parts pick queue on a tablet (AUT-4102, mocked)', () => {
       scheduled_start_at: mockedOrder.createdAt,
       vehicle: { ...mockedOrder.vehicle, plate: 'W-12345AB' },
     };
-    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) => route.fulfill({ json: createMockListResponse([order]) }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) => route.fulfill({ json: createMockPickListResponse([order]) }));
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), (route) =>
       route.fulfill({
         json: {
