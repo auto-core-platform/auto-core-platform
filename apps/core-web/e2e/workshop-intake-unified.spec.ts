@@ -50,8 +50,9 @@ test.describe(`AUT-1961: eine Annahme für alle Einstiege (${width}px)`, () => {
 
     // AUT-2480: a private customer needs first AND last name; the missing one is named under the button.
     const oi = deWorkshop.orderIntake
-    // AUT-3932: the reason names the first missing field, a tap on it jumps there.
-    const jump = dialog.getByTestId('disabled-reason').getByRole('button', { name: oi.reason.vehicleId })
+    // AUT-3932/AUT-4044: the reason names the missing fields, a tap on it jumps to the first one.
+    const missingVehicle = `${oi.vinPlaceholder}/${oi.platePlaceholder}, ${oi.makePlaceholder}, ${oi.modelPlaceholder}`
+    const jump = dialog.getByTestId('disabled-reason').getByRole('button', { name: oi.blocked.customerFields.replace('{{fields}}', missingVehicle) })
     await expect(jump).toBeInViewport()
     await expect.poll(async () => Math.round((await jump.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await jump.click()
@@ -98,7 +99,9 @@ test.describe(`AUT-1961: eine Annahme für alle Einstiege (${width}px)`, () => {
     const oi = deWorkshop.orderIntake
     const create = dialog.getByRole('button', { name: oi.createOrder })
     await expect(dialog.getByLabel(oi.fuelPlaceholder)).toHaveAttribute('aria-required', 'true')
-    await expect(dialog.getByTestId('disabled-reason')).toHaveText(oi.reason.odometer)
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText(
+      oi.blocked.customerFields.replace('{{fields}}', `${oi.odometerPlaceholder}, ${oi.fuelPlaceholder}`),
+    )
     await dialog.getByLabel(oi.odometerPlaceholder).fill('12000')
     await expect(dialog.getByTestId('disabled-reason')).toHaveText(oi.reason.fuel)
     await expect(dialog.getByTestId('disabled-reason')).toBeInViewport()
