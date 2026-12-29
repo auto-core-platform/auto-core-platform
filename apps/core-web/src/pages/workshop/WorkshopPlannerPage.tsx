@@ -18,7 +18,7 @@ import { onlineRequestsOutsideGrid } from '@/features/workshop/planner/online-re
 import { findPlannerBookingMatches } from '@/features/workshop/planner/planner-booking-search'
 import { PlannerUnassignedBar, type PlannerUnassignedOrder } from '@/components/workshop/planner/PlannerUnassignedBar'
 import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverlapNotice'
-import { PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
+import { PlannerAffectedFocusContext, PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
 import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { PlannerRescheduleNoticeDialog } from '@/components/workshop/planner/PlannerRescheduleNoticeDialog'
 import { PlannerMoveAppointmentProvider } from '@/components/workshop/planner/PlannerMoveAppointmentProvider'
@@ -164,10 +164,9 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     visibleDatesFor(viewMode, anchorDate, weekDates),
     plannerTimezone,
   )
-  // Search only what the board renders: the "nur betroffene" filter hides bookings.
   const matches = useMemo(
-    () => findPlannerBookingMatches(away.visibleBookings, searchQuery),
-    [away.visibleBookings, searchQuery],
+    () => findPlannerBookingMatches(bookings, searchQuery),
+    [bookings, searchQuery],
   )
   const matchIds = useMemo(() => matches.map((booking) => booking.orderId), [matches])
   const highlighted = useMemo(() => new Set(matchIds), [matchIds])
@@ -334,17 +333,21 @@ function PlannerBoardProviders({
   pendingMoves,
   extendBooking,
   awayOrderIds,
+  focusedOrderIds,
   children,
 }: {
   pendingMoves: ReadonlySet<string>
   extendBooking?: PlannerExtendHandler
   awayOrderIds: ReadonlySet<string>
+  focusedOrderIds: ReadonlySet<string> | null
   children: ReactNode
 }) {
   return (
     <PlannerPendingMovesContext.Provider value={pendingMoves}>
       <PlannerExtendContext.Provider value={extendBooking}>
-        <PlannerAwayOrdersContext.Provider value={awayOrderIds}>{children}</PlannerAwayOrdersContext.Provider>
+        <PlannerAwayOrdersContext.Provider value={awayOrderIds}>
+          <PlannerAffectedFocusContext.Provider value={focusedOrderIds}>{children}</PlannerAffectedFocusContext.Provider>
+        </PlannerAwayOrdersContext.Provider>
       </PlannerExtendContext.Provider>
     </PlannerPendingMovesContext.Provider>
   )
@@ -380,6 +383,7 @@ function WorkshopPlannerBoard({
       pendingMoves={pendingMoves}
       extendBooking={extendBooking}
       awayOrderIds={away.affectedDayKeys}
+      focusedOrderIds={away.focusedIds}
     >
       <PlannerMechanicContext.Provider
         value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}
@@ -419,7 +423,7 @@ function WorkshopPlannerBoard({
           weekDates={weekDates}
           openings={openings}
           holidays={holidays}
-          bookings={away.visibleBookings}
+          bookings={bookings}
           onlineRequests={onlineRequests}
           onDaySlotClick={createSheet.handleDaySlotClick}
           onWeekDayClick={createSheet.handleWeekDayClick}

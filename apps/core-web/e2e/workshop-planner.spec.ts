@@ -498,16 +498,41 @@ test.describe('Blueprint: Workshop Planner', () => {
     }
   }
 
-  test('AUT-2067: the affected filter narrows the week to absent-mechanic orders', async ({ page }, testInfo) => {
+  for (const mode of ['day', 'week'] as const) {
+    test(`AUT-4138: WHEN the affected filter is on THEN ${mode} view keeps other orders visible but faded`, async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      await mockShellRoutes(page)
+      await page.setViewportSize({ width: 375, height: 812 })
+      await openLayout(page, mode, awayBookings, [awayEntry])
+      await page.getByTestId('planner-away-filter').click()
+
+      const affected = page.getByTestId('planner-booking-0021')
+      const other = page.getByTestId('planner-booking-0023')
+      await expect(affected).toHaveAttribute('data-affected-focus', 'affected')
+      await expect(affected).toHaveCSS('border-left-width', '8px')
+      await expect(other).toBeVisible()
+      await expect(other).toHaveCSS('opacity', '0.7')
+      await expect(other).toHaveCSS('border-left-style', 'dashed')
+      await affected.scrollIntoViewIfNeeded()
+      expect(problems, 'console, page and network errors').toEqual([])
+      await testInfo.attach(`aut-4138-${mode}-affected-highlight-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('AUT-4138: WHEN the affected filter is on THEN mechanic rows still show the present mechanic as booked', async ({ page }, testInfo) => {
     const problems = watchForErrors(page)
     await mockShellRoutes(page)
+    await page.setViewportSize({ width: 375, height: 812 })
     await openLayout(page, 'week', awayBookings, [awayEntry])
     await page.getByTestId('planner-away-filter').click()
-    await expect(page.getByTestId('planner-booking-0021')).toBeVisible()
-    await expect(page.getByTestId('planner-booking-0022')).toBeVisible()
-    await expect(page.getByTestId('planner-booking-0023')).toHaveCount(0)
+    await page.getByRole('radio', { name: 'Mechaniker', exact: true }).click()
+
+    const cell = page.getByTestId(`planner-mechanic-cell-emp-present__${monday}`)
+    await expect(cell.getByTestId('planner-booking-0023')).toHaveAttribute('data-affected-focus', 'other')
+    await expect(page.getByTestId(`planner-mechanic-hours-emp-present__${monday}`)).toBeVisible()
+    await cell.scrollIntoViewIfNeeded()
     expect(problems, 'console, page and network errors').toEqual([])
-    await testInfo.attach('aut-2067-week-affected-filter', { body: await page.screenshot(), contentType: 'image/png' })
+    await testInfo.attach('aut-4138-mechanic-rows-affected-highlight-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   for (const mode of ['day', 'week'] as const) {
