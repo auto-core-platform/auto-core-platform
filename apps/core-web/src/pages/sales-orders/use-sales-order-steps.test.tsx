@@ -11,12 +11,14 @@ import { downloadSalesOrderDocument } from '@/api/sales-order-documents'
 import type { SalesOrder } from '@/api/types'
 import { buildPaletteContextSection } from '@/components/global-search/build-palette-context-section'
 import { RecordPage } from '@/components/page/RecordPage'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { createSalesOrderPrintActions } from '@/features/actions/sales-order-print-actions'
 import { useBlockedRecordActions, useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { triggerBlobDownload } from '@/lib/download'
 import { changeUiLanguage, ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { deCommon } from '@/test/de-common'
 import { deSales } from '@/test/de-sales'
+import { SalesOrderPickAllButton } from './SalesOrderPickAllButton'
 import { useSalesOrderSteps } from './use-sales-order-steps'
 
 const mocks = vi.hoisted(() => ({ access: null as unknown as Access }))
@@ -199,9 +201,26 @@ it('while a step of it is running, Cmd+K starts no step of the order', () => {
   show(order(), true)
   const ref = { entity: 'sales_order', id: 'so-1' } as const
   expect(renderHook(() => useCurrentRecordActions(ref)).result.current).toEqual([])
-  expect(renderHook(() => useBlockedRecordActions(ref)).result.current).toEqual(
-    expect.arrayContaining(['salesOrder.createInvoice', 'salesOrder.createPartialInvoice', 'salesOrder.printDeliveryNote']),
-  )
+  const blocked = renderHook(() => useBlockedRecordActions(ref)).result.current
+  const value = order({ items: [{ id: 'line-1', is_labor: false, catalog_item_id: 'part-1', quantity: 2, picked_quantity: 0 }] })
+  const section = (ids: readonly string[]) =>
+    buildPaletteContextSection(
+      ref, accessForRole('OWNER'), '', { salesOrder: value },
+      { nav: i18n.getFixedT('de', 'nav'), sales: i18n.getFixedT('de', 'sales') } as never,
+      { salesOrder: { navigate: vi.fn(), t: i18n.getFixedT('de', 'sales') } } as never, [], ids,
+    )!.items
+  // The search knows steps the title line does not, e.g. "Alles bereitgelegt".
+  expect(section([]).find((item) => item.id === ENTITY_ACTION_IDS.salesOrderPick)?.disabled).toBeFalsy()
+  expect(section(blocked).map((item) => item.id)).toContain(ENTITY_ACTION_IDS.salesOrderPick)
+  expect(section(blocked).every((item) => item.disabled)).toBe(true)
+
+  cleanup()
+  const pickAll = () => screen.getByRole('button', { name: deSales.orders.detail.pickAll })
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Page value={value} busy /><SalesOrderPickAllButton order={value} /></MemoryRouter></QueryClientProvider>)
+  expect(pickAll()).toBeDisabled()
+  cleanup()
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Page value={value} /><SalesOrderPickAllButton order={value} /></MemoryRouter></QueryClientProvider>)
+  expect(pickAll()).toBeEnabled()
 })
 
 it('cancelling stands last at the status, in red', () => {

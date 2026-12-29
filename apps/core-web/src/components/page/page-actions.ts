@@ -4,6 +4,7 @@ import type { Access } from '@/access/access'
 import type { GlobalSearchRecordRef } from '@/components/global-search/global-search-record-route'
 import { menuEntry, type MenuEntry } from '@/components/document/DocumentMoreMenu'
 import { disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { ALL_STEPS_BLOCKED } from '@/features/actions/blocked-steps'
 import type { EntityActionDefinition } from '@/features/actions/entity-action'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 
@@ -69,13 +70,14 @@ export function useRecordActions<TRecord extends { id: string }, TContext>(
     /** Keep it in a `useMemo`: a new list is published to Cmd+K again. */
     steps: readonly PageStep<TRecord, TContext>[]
     /** Number or name of the record in Cmd+K. */ name: string
-    /** One step of the record is running: until it is done, none of these can start, neither on the page nor in Cmd+K. */
+    /** One step of the record is running: until it is done, none of these can start, and no step of the record in Cmd+K. */
     busy?: boolean
   },
 ): PageAction[] {
   const access = useAccess()
   const { runnable, blocked } = useMemo(() => {
-    const isBlocked = (step: PageStep<TRecord, TContext>) => Boolean(busy || step.loading || step.reason)
+    if (busy) return { runnable: [], blocked: ALL_STEPS_BLOCKED }
+    const isBlocked = (step: PageStep<TRecord, TContext>) => Boolean(step.loading || step.reason)
     return {
       runnable: steps.filter((step) => !isBlocked(step)).map((step) => step.action),
       blocked: steps.filter(isBlocked).map((step) => step.action.id),

@@ -56,7 +56,7 @@ describe('useRecordActions', () => {
     expect(result.current.every((entry) => entry.href === undefined)).toBe(true)
     expect(result.current.map((entry) => entry.disabled)).toEqual([true, true])
     expect(published.mock.calls[0]?.[2]).toEqual([])
-    expect(published.mock.calls[0]?.[6]).toEqual(['a.send', 'a.save'])
+    expect(published.mock.calls[0]?.[6]).toEqual(['*'])
   })
 
   it('marks a step red that ends something', () => {

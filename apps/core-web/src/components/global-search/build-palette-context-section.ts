@@ -109,6 +109,7 @@ import {
   type PaletteContextActionSection,
 } from './global-search-context-actions'
 import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
+import { isStepBlocked } from '@/features/actions/blocked-steps'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
 import type { PaletteContextTranslations } from './use-palette-context-translations'
 
@@ -853,7 +854,7 @@ export function buildPaletteContextSection(
 ): PaletteContextActionSection | null {
   // A page built with `useRecordActions` offers its steps itself: the same step is listed once, as the page runs it.
   const items = [...paletteItems({ ref, access, records, translations, runContexts }), ...mountedActions]
-    .map((item) => (blockedIds.includes(item.id) ? { ...item, disabled: true } : item))
+    .map((item) => (isStepBlocked(blockedIds, item.id) ? { ...item, disabled: true } : item))
   const filtered = filterPaletteContextActions(
     [...new Map(items.map((item) => [item.id, item])).values()],
     query,

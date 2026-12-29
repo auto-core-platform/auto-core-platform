@@ -268,7 +268,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
     next,
     checkout,
     pending,
-    busy,
+    busy: busy || confirmAndOrder.running,
     advancing,
     editorBlocked,
     onCreateInvoice: createInvoiceAfterSave,
