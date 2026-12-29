@@ -351,7 +351,7 @@ export function useWorkshopTaskLineItems({
     currentTask: WorkshopTask | undefined,
     taskId: string,
     items: TaskLineItemInput[],
-    options?: { returnLocationId?: string; isAdd?: boolean },
+    options: { returnLocationId?: string; isAdd?: boolean } = {},
   ): Promise<boolean> => {
     if (isLocked || !orderId) return false
 
@@ -366,7 +366,7 @@ export function useWorkshopTaskLineItems({
     setTaskLineItemOverride(taskId, nextItemsForUi)
 
     // An added line stays with the entry field or the scan list; a merged quantity was never typed.
-    const typedValues = options?.isAdd ? [] : changedLineValues(previousItems, items)
+    const typedValues = options.isAdd ? [] : changedLineValues(previousItems, items)
     removeTaskLineConflicts(taskId, typedValues)
     keepUnsavedInputs(taskId, typedValues, saveSeq)
     markTaskLineItemEdit(taskId, detectLineEdit(previousItems, items))
@@ -395,7 +395,7 @@ export function useWorkshopTaskLineItems({
           expectedLineItemsVersion,
           // A save that answered after this edit may have changed the standard fee lines.
           items: buildApiLineItemsPayload(withSavedPrices(saved, running.countAtStart, linesToSend(saved, edit))),
-          returnLocationId: options?.returnLocationId,
+          returnLocationId: options.returnLocationId,
         })
 
         const savedTask = readSavedTask(updatedOrder, taskId)

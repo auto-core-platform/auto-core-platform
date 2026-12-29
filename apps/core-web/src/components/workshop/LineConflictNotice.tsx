@@ -51,7 +51,18 @@ function compare(conflict: LineConflict, line: TaskLineItem | undefined) {
  * AUT-4067: after a refused save the field shows what the other person saved; here stands what the user typed,
  * with the choice to save it over that.
  */
-export function LineConflictNotice({ taskId, lines, updates }: { taskId: string; lines: TaskLineItem[]; updates: ValueUpdates }) {
+export function LineConflictNotice({
+  taskId,
+  lines,
+  updates,
+  readOnly = false,
+}: {
+  taskId: string
+  lines: TaskLineItem[]
+  updates: ValueUpdates
+  /** A locked task offers no choice. */
+  readOnly?: boolean
+}) {
   const { t } = useTranslation('workshop')
   const conflicts = useTaskLineConflicts(taskId)
   const open = conflicts
@@ -60,7 +71,7 @@ export function LineConflictNotice({ taskId, lines, updates }: { taskId: string;
       return { conflict, line, values: compare(conflict, line) }
     })
     .filter(({ line, values }) => !line || values.differs)
-  if (open.length === 0) return null
+  if (readOnly || open.length === 0) return null
 
   const discard = (conflict: LineConflict) => removeTaskLineConflicts(taskId, [conflict])
   const apply = (conflict: LineConflict) => {

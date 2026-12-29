@@ -235,7 +235,7 @@ export function TaskLineItemEditor({
         </div>
       </div>
       <LineItemTableError taskId={taskId} />
-      {!readOnly && <LineConflictNotice taskId={taskId} lines={lines} updates={updates} />}
+      <LineConflictNotice taskId={taskId} lines={lines} updates={updates} readOnly={readOnly} />
       {removeDialogs}
     </div>
   )
