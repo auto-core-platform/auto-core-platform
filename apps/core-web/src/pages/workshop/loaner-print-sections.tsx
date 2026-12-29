@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatCurrency, formatOdometerKm, formatPercent } from '@/lib/format'
+import { formatOdometerKm, formatPercent } from '@/lib/format'
 import type { LoanerBooking } from '@/api/loaner-vehicles'
+import { formatAgreedDailyRate } from './loaner-return-cost'
 
 type Booking = LoanerBooking
 
@@ -87,13 +88,12 @@ export function LoanerPrintCustomer({ booking, name }: { booking: Booking; name:
 export function LoanerPrintTerms({ booking }: { booking: Booking }) {
   const { t } = useTranslation('workshop')
   const loaner = booking.loanerVehicle
-  const rate = loaner?.dailyRateCents
   return (
     <section className='space-y-2' data-testid='loaner-print-terms'>
       <h2 className='text-lg font-medium'>{t('loanerPrint.termsSection')}</h2>
       <dl className='space-y-1 text-sm'>
         <PrintRow label={t('loanerPrint.dailyRate')}>
-          {rate == null ? t('loanerPrint.emDash') : formatCurrency(rate / 100)}
+          {formatAgreedDailyRate(booking.dailyRateCents, { none: t('loanerPrint.emDash'), free: t('loaner.cost.free') })}
         </PrintRow>
       </dl>
       <ul className='list-disc space-y-1 pl-5 text-sm'>

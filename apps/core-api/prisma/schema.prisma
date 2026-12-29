@@ -8651,6 +8651,9 @@ model LoanerBooking {
   notes                  String?
   created_by_user_id     String?
   damages                LoanerVehicleDamage[]
+  /// AUT-3994: daily rate incl. VAT agreed for this loan (0 = free, null = no rate); fixed from handover.
+  agreed_daily_rate_cents Int?
+  daily_rate_reason      String?
   /// AUT-3985: loaner cost fixed at return (days x price incl. VAT); open until on an order line, invoiced or waived.
   fee_quantity_days      Int?
   fee_unit_price_cents   Int?

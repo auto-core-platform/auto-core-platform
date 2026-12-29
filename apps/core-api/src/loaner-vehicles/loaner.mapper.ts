@@ -93,6 +93,8 @@ export type LoanerBookingResponse = {
   driverLicenceChecked?: boolean;
   licenceCheckedById?: string | null;
   notes?: string | null;
+  dailyRateCents?: number | null;
+  dailyRateReason?: string | null;
   createdAt: Date;
   updatedAt: Date;
   feeOutcome?: 'ATTACHED' | 'NOT_CHARGED' | 'NO_ORDER' | 'ORDER_INVOICED';
@@ -197,6 +199,8 @@ type BookingCustomerData = Pick<
   | 'licenceCheckedById'
   | 'licenceCheckedByName'
   | 'notes'
+  | 'dailyRateCents'
+  | 'dailyRateReason'
   | 'customer'
 >;
 
@@ -210,6 +214,8 @@ function mapBookingCustomerData(
     licenceCheckedById: row.licence_checked_by_id,
     licenceCheckedByName: row.licence_checked_by?.name ?? null,
     notes: row.notes,
+    dailyRateCents: row.agreed_daily_rate_cents,
+    dailyRateReason: row.daily_rate_reason,
     ...(row.customer
       ? {
           customer: {

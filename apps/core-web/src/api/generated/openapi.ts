@@ -29621,6 +29621,9 @@ export interface components {
             licenceCheckedById?: string | null;
             licenceCheckedByName?: string | null;
             notes?: string | null;
+            /** @description Agreed daily rate incl. VAT; 0 = free. */
+            dailyRateCents?: number | null;
+            dailyRateReason?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -29678,6 +29681,10 @@ export interface components {
             newAtReturn: components["schemas"]["LoanerDamageResponseDto"][];
         };
         CreateLoanerBookingDto: {
+            /** @description Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover. */
+            dailyRateCents?: number;
+            /** @description Why the rate differs; required to make a loan free (0). */
+            dailyRateReason?: string;
             loanerVehicleId: string;
             customerId: string;
             workshopOrderId?: string;
@@ -29688,6 +29695,10 @@ export interface components {
             notes?: string;
         };
         UpdateLoanerBookingDto: {
+            /** @description Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover. */
+            dailyRateCents?: number;
+            /** @description Why the rate differs; required to make a loan free (0). */
+            dailyRateReason?: string;
             /** Format: date-time */
             plannedFrom?: string;
             /** Format: date-time */

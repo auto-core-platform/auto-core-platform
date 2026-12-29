@@ -93020,6 +93020,15 @@
             "type": "string",
             "nullable": true
           },
+          "dailyRateCents": {
+            "type": "number",
+            "nullable": true,
+            "description": "Agreed daily rate incl. VAT; 0 = free."
+          },
+          "dailyRateReason": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -93222,6 +93231,16 @@
       "CreateLoanerBookingDto": {
         "type": "object",
         "properties": {
+          "dailyRateCents": {
+            "type": "number",
+            "maximum": 100000,
+            "description": "Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover."
+          },
+          "dailyRateReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the rate differs; required to make a loan free (0)."
+          },
           "loanerVehicleId": {
             "type": "string"
           },
@@ -93253,6 +93272,16 @@
       "UpdateLoanerBookingDto": {
         "type": "object",
         "properties": {
+          "dailyRateCents": {
+            "type": "number",
+            "maximum": 100000,
+            "description": "Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover."
+          },
+          "dailyRateReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the rate differs; required to make a loan free (0)."
+          },
           "plannedFrom": {
             "type": "string",
             "format": "date-time"
