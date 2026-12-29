@@ -9,7 +9,6 @@ import {
   createMockSalesOrder,
   createMockVehicleListItem,
   createMockVendor,
-  createMockWorkshopOrder,
 } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -19,11 +18,11 @@ import { expectNoPageScroll } from './utils/phone-layout'
  * secondary actions (save view, dashboard, columns) together in one row, all the same size and height.
  * AUT-767: at 390px the search keeps the full row width after load and after a 390→375→390 resize (it collapsed to a
  * sliver once results and toolbar buttons rendered).
+ * Werkstattaufträge has its actions in a "…" menu next to the search instead (AUT-4033, workshop-order-list-layout.spec.ts).
  */
 const LISTS = [
   ['Kunden', '/customers', '/api/customers', () => createMockCustomer({ id: 'c1', first_name: 'Pilot', last_name: 'Customer' })],
   ['Fahrzeuge', '/vehicles', '/api/vehicles', () => createMockVehicleListItem({ make: 'Skoda', model: 'Octavia', plate: 'SK-1' })],
-  ['Werkstattaufträge', '/workshop/orders', '/api/workshop/orders', () => createMockWorkshopOrder({ id: 'w1', order_number: 'WO-2026-0001' })],
   ['Lager', '/inventory', '/api/inventory', () => createMockInventoryItem({ id: 'i1', sku: 'SKU-1', name: 'Ölfilter' })],
   ['Lieferanten', '/vendors', '/api/vendors', () => createMockVendor({ id: 'v1', name: 'Teile GmbH' })],
   ['Bestellungen', '/purchase-orders', '/api/purchase-orders', () => createMockPurchaseOrder({ id: 'p1' })],
