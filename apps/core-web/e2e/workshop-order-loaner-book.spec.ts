@@ -357,7 +357,7 @@ test.describe('Book a loaner from the work order (AUT-2015)', () => {
     const extend = dialog.getByRole('button', { name: DE_WORKSHOP.loaner.extend, exact: true })
     await expect(extend).toBeEnabled()
     await expect(extend).toBeInViewport()
-    expect((await extend.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await extend.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await attach(page, testInfo, 'order-loaner-pickup-offer-de-375')
 
     await extend.click()

@@ -105,7 +105,7 @@ function LoanerDialogs({
       <OrderLoanerBookDialog target={target} onClose={onClose} />
       <LoanerHandOverDialog booking={dialog?.kind === 'handOver' && order.loanerBooking ? { id: dialog.bookingId, loanerVehicleId: order.loanerBooking.loanerVehicleId, plannedFrom: order.loanerBooking.plannedFrom } : null} onClose={onClose} />
       {dialog?.kind === 'extend' ? <ExtendHost bookingId={dialog.bookingId} onClose={onClose} /> : null}
-      {dialog?.kind === 'matchPickup' ? <OrderLoanerPickupDialog order={order} onClose={onClose} /> : null}
+      <OrderLoanerPickupDialog dialog={dialog} order={order} onClose={onClose} />
     </>
   )
 }

@@ -20,12 +20,10 @@ import type {
 } from '@/features/actions/work-order-loaner-actions'
 import { findFollowUpBooking, loanerShortUntil, pickupDueForOrder } from '@/features/workshop/loaner-pickup'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateShort, formatDateTime } from '@/lib/format'
 import {
   LoanerOverlapAlert,
-  readBookedPeriod,
-  readOverlapConflict,
+  reportExtendFailure,
   type BookedPeriod,
   type OverlapConflict,
 } from '../loaner-overlap-conflict'
@@ -82,10 +80,19 @@ export function OrderLoanerPickupNotice({
 const REASON_ID = 'order-loaner-pickup-reason'
 
 /** "Extend the loaner to the pickup too?": names a follow-up booking before anything is saved. */
-export function OrderLoanerPickupDialog({ order, onClose }: { order: WorkshopOrder; onClose: () => void }) {
+export function OrderLoanerPickupDialog({
+  dialog,
+  order,
+  onClose,
+}: {
+  dialog: { kind: string } | null
+  order: WorkshopOrder
+  onClose: () => void
+}) {
   const loaner = order.loanerBooking
   const until = loanerShortUntil(order)
-  return loaner && until ? <PickupDialogContent loaner={loaner} until={until} onClose={onClose} /> : null
+  const open = dialog?.kind === 'matchPickup'
+  return open && loaner && until ? <PickupDialogContent loaner={loaner} until={until} onClose={onClose} /> : null
 }
 
 type Loaner = NonNullable<WorkshopOrder['loanerBooking']>
@@ -108,9 +115,7 @@ function usePickupMatch(loaner: Loaner, until: string, onDone: () => void) {
       toast.success(t('loaner.toast.extendSuccess'))
       onDone()
     } catch (error) {
-      const overlap = readOverlapConflict(error) ?? readBookedPeriod(error)
-      if (overlap) setConflict(overlap)
-      else toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
+      reportExtendFailure(error, setConflict, t('loaner.toast.saveFailed'))
     }
   }
 
