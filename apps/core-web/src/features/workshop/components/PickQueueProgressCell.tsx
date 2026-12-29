@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@/components/ui/badge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { useLocations } from '@/api/locations'
-import { formatQuantityLocalized } from '@/lib/format/display'
 import type { PickStagingProgress } from '../pick-progress'
+import { PickProgressBadges } from './PickProgressBadges'
 
 interface PickQueueProgressCellProps {
   hasShortage: boolean
@@ -18,7 +17,7 @@ interface PickQueueProgressCellProps {
 
 /** Pick progress ("1/2 bereitgelegt"), Fehlmenge badge and tote code of one pick queue row. */
 export function PickQueueProgressCell({ hasShortage, progress, stagingLocationId, stage, returnButton }: PickQueueProgressCellProps) {
-  const { t, i18n } = useTranslation('workshop')
+  const { t } = useTranslation('workshop')
   const { data: locations } = useLocations({ enabled: !!stagingLocationId })
 
   const toteCode = stagingLocationId
@@ -31,16 +30,7 @@ export function PickQueueProgressCell({ hasShortage, progress, stagingLocationId
         <StatusBadge status='WAITING' label={t('pick.queue.stage.return')} />
       ) : null}
       {stage === 'PLANNED' ? <StatusBadge status='SCHEDULED' label={t('pick.queue.stage.planned')} /> : null}
-      {returnButton ? null : (
-        <Badge variant='outline' className='tabular-nums'>
-          {progress.quantity
-            ? t('pick.queue.progress.quantity', {
-                picked: formatQuantityLocalized(progress.quantity.picked, i18n.language),
-                required: formatQuantityLocalized(progress.quantity.required, i18n.language),
-              })
-            : t('pick.queue.progress.done', { done: progress.done, total: progress.total })}
-        </Badge>
-      )}
+      {returnButton ? null : <PickProgressBadges progress={progress} />}
       {hasShortage ? (
         <span data-testid='pick-queue-shortage'>
           <StatusBadge status='SHORTAGE' label={t('pick.queue.progress.shortage')} />

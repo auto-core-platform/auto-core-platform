@@ -54061,7 +54061,7 @@ export interface operations {
                 page?: number;
                 /** @description Items per page (max 100) */
                 pageSize?: number;
-                /** @description Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged) */
+                /** @description Pick progress facet, comma-separated: open (nothing picked yet), partial (something picked, also part of a line) */
                 pickState?: string;
                 /** @description Priority facet, comma-separated: URGENT, HIGH, NORMAL (includes orders without a priority) */
                 priority?: string;
