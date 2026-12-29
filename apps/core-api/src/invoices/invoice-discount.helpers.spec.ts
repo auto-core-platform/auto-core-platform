@@ -175,6 +175,7 @@ describe('executeUpdateInvoiceDiscounts', () => {
       data: {
         global_discount_type: null,
         global_discount_value: null,
+        global_discount_target_gross: null,
         total_net: expected.totalNet,
         total_tax: expected.totalTax,
         total_gross: expected.totalGross,
@@ -257,6 +258,7 @@ describe('executeUpdateInvoiceDiscounts', () => {
       data: {
         global_discount_type: null,
         global_discount_value: null,
+        global_discount_target_gross: null,
         total_net: d('100.00'),
         total_tax: d('20.00'),
         total_gross: d('120.00'),
@@ -654,5 +656,55 @@ describe('executeUpdateInvoiceDiscounts', () => {
     // Nothing changed on the second line, so it stays the group's.
     expect(written[1]).not.toHaveProperty('price_source');
     expect(written[1]).not.toHaveProperty('discount_overridden');
+  });
+
+  describe('final price (AUT-4064)', () => {
+    const run = (
+      mocks: ReturnType<typeof createMocks>,
+      dto: Parameters<typeof executeUpdateInvoiceDiscounts>[1]['dto'],
+    ) =>
+      executeUpdateInvoiceDiscounts(mocks.tx as never, {
+        tenantId: 'tenant-1',
+        siteId: 'site-1',
+        invoiceId: 'inv-1',
+        dto,
+        auditService: mocks.auditService,
+        tenantContext: mocks.tenantContext,
+      });
+
+    it('stores the discount that leads to exactly that gross, scoped to the tenant', async () => {
+      const mocks = createMocks(buildDraftInvoice());
+
+      await run(mocks, { targetGross: 200 });
+
+      expect(mocks.tx.invoice.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'inv-1',
+          tenant_id: 'tenant-1',
+          site_id: 'site-1',
+          status: InvoiceStatus.DRAFT,
+        },
+        data: {
+          global_discount_type: DiscountType.FLAT_AMOUNT,
+          global_discount_value: d('33.33'),
+          global_discount_target_gross: null,
+          total_net: d('166.67'),
+          total_tax: d('33.33'),
+          total_gross: d('200'),
+        },
+      });
+    });
+
+    it.each([
+      ['together with a discount', {}, { globalDiscountType: null }],
+      ['on a tax-free case', { tax_case: 'IC_SUPPLY' }, {}],
+    ])('is refused %s', async (_name, invoice, extra) => {
+      const mocks = createMocks(buildDraftInvoice(invoice));
+
+      await expect(
+        run(mocks, { targetGross: 200, ...extra }),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+      expect(mocks.tx.invoice.updateMany).not.toHaveBeenCalled();
+    });
   });
 });

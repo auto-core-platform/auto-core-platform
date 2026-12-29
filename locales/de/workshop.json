@@ -1261,7 +1261,7 @@
       "shortage": "Fehlmenge {{qty}}",
       "scanLabel": "Scannen",
       "scanPlaceholder": "Teilenummer scannen",
-      "scanCounted": "{{itemNo}}: {{count}} von {{open}}",
+      "scanCounted": "{{itemNo}}: {{counted}} von {{open}}",
       "scanComplete": "{{itemNo}}: bereits komplett",
       "scanUnknown": "{{code}}: nicht benötigt, nichts gebucht",
       "pickAll": "Alles kommissionieren",
@@ -1366,6 +1366,7 @@
         "waiting": "Wartet (Teile/Kunde)",
         "pickup": "Fertig zur Abholung",
         "ready": "Fertig – nicht abgerechnet",
+        "cancelled": "Storniert",
         "all": "Alle"
       },
       "noAppointment": "Ohne Termin",
@@ -2405,6 +2406,16 @@
       "missingComplaint": "Beanstandung eintragen, um zu speichern."
     }
   },
+  "invoiceDiscount": {
+    "label": "Rabatt gesamt",
+    "mode": "Art des Gesamtrabatts",
+    "finalPrice": "Endpreis brutto",
+    "hintLabel": "Info zu Gesamtrabatt und Endpreis",
+    "info": "Gilt für die ganze Rechnung, zusätzlich zu den Rabatten je Zeile. Beim Endpreis berechnet das System den Rabatt; ein Restcent steht unter Rundung.",
+    "afterDraft": "Gesamtrabatt und Endpreis ab Rechnungsentwurf",
+    "invalid": "0–100 % oder Betrag, max. 2 Nachkommastellen",
+    "invalidPrice": "Betrag über 0, max. 2 Nachkommastellen"
+  },
   "checkoutSummary": {
     "previewDraft": "Vorschau",
     "shopSupplies": "Kleinmaterial",
@@ -3379,7 +3390,17 @@
       "running": "läuft"
     }
   },
+  "partSuccessor": {
+    "supersededBy": "Ersetzt durch {{sku}} · Bestand {{qty}}",
+    "bin": "Fach {{bin}}",
+    "replace": "Durch Nachfolger ersetzen",
+    "replaceAria": "{{name}}: durch Nachfolger ersetzen",
+    "replaced": "Nachfolger {{sku}} übernommen",
+    "failed": "Ersetzen fehlgeschlagen",
+    "paletteHeading": "Nachfolger"
+  },
   "taskLineEditor": {
+    "supersededBy": "Ersetzt durch {{sku}} · Bestand {{qty}}",
     "conflict": {
       "changed": "{{line}} – {{field}} gespeichert: {{saved}}. Ihre Eingabe: {{mine}}",
       "removed": "Position wurde entfernt. Ihre Eingabe ({{field}}): {{mine}}",
@@ -3421,7 +3442,7 @@
       "FEE": "„{{text}}“ als Gebühr hinzufügen"
     },
     "freeText": "Freitext, nicht im Lager",
-    "stock": "Bestand: {{qty}}",
+    "stockFree": "frei {{free}} von {{total}}",
     "searching": "Suche…",
     "qtyPlaceholder": "Menge",
     "hoursPlaceholder": "Stunden",
@@ -3517,6 +3538,9 @@
     "hoursUnit": "Std.",
     "partInStock": "Im Lager",
     "partMissing": "Nicht im Lager",
+    "partReserved": "Reserviert",
+    "partPartial": "Teilweise · fehlt {{qty}}",
+    "partShort": "Fehlt {{qty}}",
     "partOrdered": "Bestellt",
     "enterPriceAria": "Ohne Preis, Preis eingeben: {{name}}",
     "colTotal": "Summe",
@@ -3652,6 +3676,16 @@
     "difference": "Differenz"
   },
   "partSupply": {
+    "pendingTransfer": {
+      "REQUESTED": "Umlagerung angefragt aus {{site}}",
+      "APPROVED": "Umlagerung freigegeben aus {{site}}"
+    },
+    "order": "Bestellen",
+    "transfer": "Umlagern",
+    "siteFree": "{{site}} {{qty}} frei",
+    "orderAria": "Fehlteil {{name}} bestellen",
+    "transferAria": "{{name}} aus {{site}} umlagern",
+    "otherSitesFailed": "Andere Standorte nicht geladen.",
     "orderedFrom": "Bestellt bei {{vendor}}",
     "arrives": "kommt {{date}}",
     "noDate": "kein Termin",
@@ -5830,6 +5864,36 @@
       "NO_REGISTER": "Keine Kasse verfügbar"
     }
   },
+  "cancelUndo": {
+    "action": "Storno aufheben",
+    "undoShort": "Rückgängig",
+    "reason": "Grund",
+    "reasonMissing": "Grund wählen.",
+    "note": "Notiz (optional)",
+    "reasons": {
+      "CUSTOMER_CANCELLED": "Kunde abgesagt",
+      "NO_SHOW": "Nicht erschienen",
+      "DUPLICATE": "Doppelt angelegt",
+      "OTHER": "Anderes"
+    },
+    "losses": "Fällt weg:",
+    "appointment": "Termin {{when}}",
+    "estimate": {
+      "SENT": "KVA v{{version}} (gesendet)",
+      "APPROVED": "KVA v{{version}} (angenommen)"
+    },
+    "reservedPart": "Reserviert: {{quantity}} {{part}}",
+    "cancelledBy": "Storniert am {{date}} von {{name}}",
+    "cancelledOn": "Storniert am {{date}}",
+    "done": "Storno aufgehoben",
+    "doneWithConflicts": "Storno aufgehoben – bitte prüfen",
+    "failed": "Aufheben fehlgeschlagen",
+    "bayTaken": "Platz {{bay}} belegt: neu einplanen",
+    "appointmentPast": "Termin liegt in der Vergangenheit",
+    "partMissing": "Nicht reserviert: {{quantity}} {{part}}",
+    "estimateWithdrawn": "KVA neu senden",
+    "customerNotified": "Kunde hat die Absage erhalten"
+  },
   "orderDocuments": {
     "title": "Dokumente",
     "internal": "Intern",
@@ -5862,7 +5926,10 @@
       "INSURANCE": "Versicherung",
       "PHOTO": "Foto",
       "OTHER": "Sonstiges"
-    }
+    },
+    "previousHolder": "Vorbesitzer",
+    "fromVehicle": "Fahrzeugakte",
+    "order": "Auftrag {{number}}"
   },
   "orderPartyChange": {
     "changeCustomer": "Kunde ändern",

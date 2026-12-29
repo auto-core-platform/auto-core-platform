@@ -29,6 +29,21 @@ describe('useRecordActions', () => {
     expect(stepsOf([{ place: 'main', action: blocked, reason: 'Speichern läuft' }])[0]).toMatchObject({ disabled: true, reason: 'Speichern läuft' })
   })
 
+  it('gives a reason that stands on the page to the page, not to the menu entry', () => {
+    const [entry] = stepsOf([{ place: 'more', action: action('a.send'), reason: 'Keine Adresse', reasonOnPage: true }])
+    expect(entry).toMatchObject({ disabled: true, reason: 'Keine Adresse', note: null, describedBy: 'a.send-reason' })
+  })
+
+  it('locks a step that waits for unsaved input, but keeps it in Ctrl+K', () => {
+    const send = action('a.send')
+    expect(stepsOf([{ place: 'more', action: send, pending: true }])[0]).toMatchObject({ disabled: true, reason: null })
+    expect(published.mock.calls[0]?.[2]).toEqual([send])
+  })
+
+  it('marks a step red that ends something', () => {
+    expect(stepsOf([{ place: 'status', action: action('a.cancel'), danger: true }])[0]).toMatchObject({ danger: true })
+  })
+
   it('gives the link of a step that opens a page and runs any other step with the record', () => {
     const run = vi.fn()
     const [open, print] = stepsOf([{ place: 'new', action: action('a.open', { href: ({ id }) => `/x/${id}` }) }, { place: 'documents', action: action('a.print', { run }) }])

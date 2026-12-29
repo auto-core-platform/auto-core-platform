@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeOptionIndex, lineOptions, partMeant, wasReplaced, type LineHits } from './line-suggestion-options'
+import { activeOptionIndex, lineOptions, partMeant, pickedPart, wasReplaced, type LineHits } from './line-suggestion-options'
 
 const part = (id: string, supplierPartNumber: string) => ({ id, supplierPartNumber }) as LineHits['parts'][number]
 const labor = (id: string) => ({ id }) as LineHits['labor'][number]
@@ -40,5 +40,32 @@ describe('wasReplaced', () => {
     expect(wasReplaced('AB1234', 'AB12345')).toBe(false)
     expect(wasReplaced('AB1234', '')).toBe(false)
     expect(wasReplaced(null, 'C')).toBe(false)
+  })
+})
+
+describe('superseded numbers (AUT-4058)', () => {
+  const current = { id: 'b', catalogItemId: 'b', supplierPartNumber: '06J-115-561-B', quantityOnHand: 25 }
+  const old = (quantityOnHand: number) => ({
+    id: 'c',
+    catalogItemId: 'c',
+    supplierPartNumber: '06J-115-403-C',
+    quantityOnHand,
+    supersededBy: { catalogItemId: 'b', supplierPartNumber: '06J-115-561-B', quantityOnHand: 25 },
+  })
+  const found = (quantityOnHand: number) => hits({ parts: [current, old(quantityOnHand)] as unknown as LineHits['parts'] })
+
+  it('WHEN the old number is entered THEN Enter means the current part', () => {
+    expect(partMeant('06J115403C', found(0))?.id).toBe('b')
+    expect(partMeant('06J-115-403-C', found(3))?.id).toBe('b')
+  })
+
+  it('WHEN an old part without stock is picked THEN the current part is taken', () => {
+    const options = lineOptions(found(0), 'x')
+    expect(pickedPart(found(0).parts[1], options).id).toBe('b')
+  })
+
+  it('WHEN the old part still has stock THEN it stays selectable as itself', () => {
+    const list = found(3)
+    expect(pickedPart(list.parts[1], lineOptions(list, 'x')).id).toBe('c')
   })
 })

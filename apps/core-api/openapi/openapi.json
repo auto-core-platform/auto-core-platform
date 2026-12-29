@@ -20552,6 +20552,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/reopen-cancelled": {
+      "post": {
+        "operationId": "WorkshopController_reopenCancelledOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReopenWorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take the cancellation of a workshop order back; taken bays and missing stock are reported (AUT-4028)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/abort": {
       "post": {
         "operationId": "WorkshopController_abortOrder",
@@ -21231,6 +21262,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkshopPickAvailabilityResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/part-successors": {
+      "get": {
+        "operationId": "WorkshopController_getPartSuccessors",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Last part of the supersession chain for each superseded part on the order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPartSuccessorsResponseDto"
                 }
               }
             }
@@ -38075,6 +38137,278 @@
           }
         },
         "summary": "Mark a notice done or dismissed, linking the workshop order",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/documents": {
+      "get": {
+        "operationId": "VehicleDocumentController_list",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderDocumentsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleDocumentController_upload",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "REPORT",
+                      "INSURANCE",
+                      "PHOTO",
+                      "OTHER"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleDocumentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/documents/{documentId}": {
+      "patch": {
+        "operationId": "VehicleDocumentController_setCategory",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVehicleDocumentCategoryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleDocumentController_remove",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/documents/{documentId}/restore": {
+      "post": {
+        "operationId": "VehicleDocumentController_restore",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/documents/{documentId}/content": {
+      "get": {
+        "operationId": "VehicleDocumentController_content",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/workshop-photos/{mediaId}/content": {
+      "get": {
+        "operationId": "VehicleDocumentController_photoContent",
+        "parameters": [
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
         "tags": [
           "Vehicles"
         ]
@@ -69678,6 +70012,11 @@
             "type": "number",
             "nullable": true
           },
+          "targetGross": {
+            "type": "number",
+            "nullable": true,
+            "description": "Final gross price; the server computes the invoice discount. Not with the global discount fields."
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -81390,6 +81729,68 @@
           "transfers"
         ]
       },
+      "PartSupplyOpenTransferDto": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string"
+          },
+          "transferNumber": {
+            "type": "string"
+          },
+          "fromSiteName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "APPROVED",
+              "SHIPPED"
+            ]
+          }
+        },
+        "required": [
+          "transferId",
+          "transferNumber",
+          "fromSiteName",
+          "status"
+        ]
+      },
+      "PartLineStockDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "RESERVED",
+              "PARTIAL",
+              "MISSING"
+            ],
+            "description": "RESERVED: held for the line. PARTIAL: only part is covered. MISSING: nothing is."
+          },
+          "missingQty": {
+            "type": "number",
+            "description": "Quantity neither reservation nor free stock of the site covers."
+          },
+          "openTransfers": {
+            "description": "Open transfers of this work order for the article; empty for a covered line.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartSupplyOpenTransferDto"
+            }
+          }
+        },
+        "required": [
+          "lineId",
+          "state",
+          "missingQty",
+          "openTransfers"
+        ]
+      },
       "PartSupplyDto": {
         "type": "object",
         "properties": {
@@ -81406,11 +81807,19 @@
             "items": {
               "type": "string"
             }
+          },
+          "stock": {
+            "description": "Where open part lines of a work order stand (AUT-4057); empty for sales orders.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartLineStockDto"
+            }
           }
         },
         "required": [
           "lines",
-          "missingLineIds"
+          "missingLineIds",
+          "stock"
         ]
       },
       "PublicEstimateQuestionDto": {
@@ -87170,6 +87579,32 @@
             "type": "boolean",
             "description": "AUT-3915: the order came from an accepted appointment that can be put back."
           },
+          "cancelReopenOffered": {
+            "type": "boolean",
+            "description": "AUT-4028: the cancellation can be taken back."
+          },
+          "cancelled_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancel_reason": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_CANCELLED",
+              "NO_SHOW",
+              "DUPLICATE",
+              "OTHER"
+            ],
+            "nullable": true
+          },
+          "cancel_note": {
+            "type": "string",
+            "nullable": true
+          },
           "vehicle": {
             "$ref": "#/components/schemas/WorkshopVehicleSummaryDto"
           },
@@ -88061,6 +88496,65 @@
           }
         }
       },
+      "CancelWorkshopOrderPreviewAppointmentDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string"
+          },
+          "bayName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "startAt",
+          "bayName"
+        ]
+      },
+      "CancelWorkshopOrderPreviewEstimateDto": {
+        "type": "object",
+        "properties": {
+          "versionNumber": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "APPROVED"
+            ]
+          }
+        },
+        "required": [
+          "versionNumber",
+          "status"
+        ]
+      },
+      "CancelWorkshopOrderPreviewReservedPartDto": {
+        "type": "object",
+        "properties": {
+          "lineItemId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "lineItemId",
+          "description",
+          "quantity",
+          "unit"
+        ]
+      },
       "CancelWorkshopOrderPreviewLocationDto": {
         "type": "object",
         "properties": {
@@ -88167,6 +88661,27 @@
       "CancelWorkshopOrderPreviewResponseDto": {
         "type": "object",
         "properties": {
+          "appointment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewAppointmentDto"
+              }
+            ]
+          },
+          "estimates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderPreviewEstimateDto"
+            }
+          },
+          "reservedParts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderPreviewReservedPartDto"
+            }
+          },
           "stagedParts": {
             "type": "array",
             "items": {
@@ -88194,6 +88709,9 @@
           }
         },
         "required": [
+          "appointment",
+          "estimates",
+          "reservedParts",
           "stagedParts",
           "customerNotice",
           "trackedMinutes",
@@ -88220,6 +88738,21 @@
       "CancelWorkshopOrderDto": {
         "type": "object",
         "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_CANCELLED",
+              "NO_SHOW",
+              "DUPLICATE",
+              "OTHER"
+            ],
+            "description": "Why the order is cancelled (AUT-4028)."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Free text added to the reason; stays internal."
+          },
           "returnLocationId": {
             "type": "string",
             "format": "uuid",
@@ -88241,7 +88774,76 @@
             "maxLength": 500,
             "description": "Staff message added to the cancellation email."
           }
-        }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ReopenWorkshopOrderPartConflictDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Quantity that could not be reserved again."
+          }
+        },
+        "required": [
+          "description",
+          "quantity"
+        ]
+      },
+      "ReopenWorkshopOrderConflictsDto": {
+        "type": "object",
+        "properties": {
+          "bayName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bay that is taken meanwhile; the order came back without it."
+          },
+          "appointmentPast": {
+            "type": "boolean",
+            "description": "The appointment time has already passed."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReopenWorkshopOrderPartConflictDto"
+            }
+          },
+          "estimateWithdrawn": {
+            "type": "boolean",
+            "description": "Sent estimates stay expired and must be sent again."
+          },
+          "customerNotified": {
+            "type": "boolean",
+            "description": "The customer had been emailed about the cancellation."
+          }
+        },
+        "required": [
+          "bayName",
+          "appointmentPast",
+          "parts",
+          "estimateWithdrawn",
+          "customerNotified"
+        ]
+      },
+      "ReopenWorkshopOrderResponseDto": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+          },
+          "conflicts": {
+            "$ref": "#/components/schemas/ReopenWorkshopOrderConflictsDto"
+          }
+        },
+        "required": [
+          "order",
+          "conflicts"
+        ]
       },
       "AbortWorkshopOrderDto": {
         "type": "object",
@@ -88792,6 +89394,131 @@
         },
         "required": [
           "lines"
+        ]
+      },
+      "CatalogPartSupersededByDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierPartNumber": {
+            "type": "string"
+          },
+          "quantityOnHand": {
+            "type": "number",
+            "description": "Stock of the successor at the active site"
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "supplierPartNumber",
+          "quantityOnHand"
+        ]
+      },
+      "CatalogPartSearchItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Stock item id when the hit is a stock item; null for a master-part hit (free text when added)."
+          },
+          "supplierPartNumber": {
+            "type": "string"
+          },
+          "oemNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantityOnHand": {
+            "type": "number"
+          },
+          "quantityFree": {
+            "type": "number",
+            "description": "Unreserved stock in the bins of the active site (AUT-4057)."
+          },
+          "binLocation": {
+            "type": "string",
+            "nullable": true
+          },
+          "costPrice": {
+            "type": "number",
+            "nullable": true
+          },
+          "retailPrice": {
+            "type": "number",
+            "nullable": true
+          },
+          "discontinued": {
+            "type": "boolean",
+            "description": "Deactivated stock item with stock left (AUT-3143)"
+          },
+          "supersededBy": {
+            "description": "Last part of the supersession chain of a superseded stock item (AUT-4058)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CatalogPartSupersededByDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "catalogItemId",
+          "supplierPartNumber",
+          "oemNumber",
+          "description",
+          "brand",
+          "quantityOnHand",
+          "quantityFree",
+          "binLocation",
+          "costPrice",
+          "retailPrice"
+        ]
+      },
+      "WorkshopPartSuccessorDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The superseded stock item on the order"
+          },
+          "successor": {
+            "$ref": "#/components/schemas/CatalogPartSearchItemDto"
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "successor"
+        ]
+      },
+      "WorkshopPartSuccessorsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopPartSuccessorDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "ReleaseOrderedPickLineResponseDto": {
@@ -89405,6 +90132,11 @@
             "type": "string",
             "format": "uuid",
             "description": "Existing line id for in-place update; omit to insert."
+          },
+          "clientKey": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Caller key of a new line: it becomes the line id, so sending the line again updates it instead of adding another."
           },
           "type": {
             "type": "string",
@@ -93002,6 +93734,19 @@
           "deletedBy": {
             "type": "string",
             "nullable": true
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null for a file added at the vehicle itself."
+          },
+          "workshopOrderNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "previousHolder": {
+            "type": "boolean",
+            "description": "Added while someone else held the vehicle; may name the previous holder."
           }
         },
         "required": [
@@ -93013,7 +93758,10 @@
           "uploadedAt",
           "uploadedBy",
           "deletedAt",
-          "deletedBy"
+          "deletedBy",
+          "workshopOrderId",
+          "workshopOrderNumber",
+          "previousHolder"
         ]
       },
       "WorkshopOrderPhotoDto": {
@@ -93033,6 +93781,12 @@
             "type": "string",
             "nullable": true
           },
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "workshopOrderNumber": {
+            "type": "string"
+          },
           "mimeType": {
             "type": "string"
           },
@@ -93049,6 +93803,8 @@
           "id",
           "source",
           "taskTitle",
+          "workshopOrderId",
+          "workshopOrderNumber",
           "mimeType",
           "uploadedAt",
           "uploadedBy"
@@ -108461,66 +109217,6 @@
           "standardHours",
           "hourlyRate",
           "categoryName"
-        ]
-      },
-      "CatalogPartSearchItemDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "catalogItemId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "Stock item id when the hit is a stock item; null for a master-part hit (free text when added)."
-          },
-          "supplierPartNumber": {
-            "type": "string"
-          },
-          "oemNumber": {
-            "type": "string",
-            "nullable": true
-          },
-          "description": {
-            "type": "string"
-          },
-          "brand": {
-            "type": "string",
-            "nullable": true
-          },
-          "quantityOnHand": {
-            "type": "number"
-          },
-          "binLocation": {
-            "type": "string",
-            "nullable": true
-          },
-          "costPrice": {
-            "type": "number",
-            "nullable": true
-          },
-          "retailPrice": {
-            "type": "number",
-            "nullable": true
-          },
-          "discontinued": {
-            "type": "boolean",
-            "description": "Deactivated stock item with stock left (AUT-3143)"
-          }
-        },
-        "required": [
-          "id",
-          "catalogItemId",
-          "supplierPartNumber",
-          "oemNumber",
-          "description",
-          "brand",
-          "quantityOnHand",
-          "binLocation",
-          "costPrice",
-          "retailPrice"
         ]
       },
       "CatalogSearchMetaDto": {

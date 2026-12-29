@@ -3,7 +3,21 @@ import { useWorkshopBillingPreview } from '@/api/workshop-billing-preview'
 import type { Invoice, WorkshopOrder, WorkshopTask } from '@/api/types'
 import { billingLinesSignature, resolveCheckoutBilling } from '../components/checkout-billing'
 import { useOrderCostBearerView } from './useOrderCostBearerView'
+import { unsavedDiscountUpdates, type CheckoutRows } from './checkout-discount-save'
 import type { DiscountState, useWorkshopCalculations } from './useWorkshopCalculations'
+
+/**
+ * A typed discount the draft does not have yet. With an invoice discount (AUT-4064) only the server's totals
+ * hold it, so a saved line discount must not switch back to adding up the lines.
+ */
+function hasUnsavedDiscounts(
+  invoice: Invoice | null | undefined,
+  overrides: Record<string, DiscountState>,
+  rows: CheckoutRows,
+): boolean {
+  if (!invoice?.global_discount_type) return Object.keys(overrides).length > 0
+  return unsavedDiscountUpdates(overrides, rows, invoice.items).length > 0
+}
 
 /** The checkout's amounts, including what only the server knows: shop supplies (AUT-4048) and cost bearers. */
 export function useCheckoutBilling({
@@ -36,7 +50,7 @@ export function useCheckoutBilling({
       lines: calculations.checkoutLineSummaries,
       invoice,
       preview: preview.data?.shop_supplies,
-      hasUnsavedDiscounts: Object.keys(lineDiscountOverrides).length > 0,
+      hasUnsavedDiscounts: hasUnsavedDiscounts(invoice, lineDiscountOverrides, calculations.checkoutLineRowByRowKey),
     })
   // AUT-3330: the draft of a tax-free case is issued without VAT.
   const shown = useTaxFreeTotals(invoice, billing, billing.net)

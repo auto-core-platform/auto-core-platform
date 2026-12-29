@@ -59,6 +59,12 @@ export type PositionPlanIntakeHooks = {
     siteId: string,
     orderId: string,
   ): Promise<void>;
+  tryReservePartLine?(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    line: { id: string; catalogItemId: string; quantity: Prisma.Decimal },
+  ): Promise<boolean>;
 };
 
 import type { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';

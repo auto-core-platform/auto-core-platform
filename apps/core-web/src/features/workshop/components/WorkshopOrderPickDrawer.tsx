@@ -15,6 +15,8 @@ import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
 import { PickLineStock, PickSortToggle, usePickLineOrder } from '@/features/workshop/components/PickLineStock'
+import { PickLineSuccessor } from '@/features/workshop/components/PickLineSuccessor'
+import { SuccessorPalette } from '@/features/workshop/SuccessorPalette'
 import type { WorkshopOrder } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 import { Badge } from '@/components/ui/badge'
@@ -51,14 +53,15 @@ import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { cn } from '@/lib/utils'
 import { handlePickFailure } from '@/features/workshop/pick-failure'
 import type { PickLineError } from '@/features/workshop/pick-failure'
-import { getPickableQuantity } from '@/features/workshop/pick-availability'
+import { getOrderedQuantity, getPickableQuantity } from '@/features/workshop/pick-availability'
 import { usePickTakeFromStock } from '@/features/workshop/use-pick-take-from-stock'
 import { getPickDrawerLines, getPickRowDoneProps, isPickConfirmDisabled, getTotalOpenQuantity, normalizePickItems } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 import { getPickQuantityInputProps } from '@/features/workshop/pick-units'
-import { parseDecimalInput } from '@/lib/decimal-input'
+import { PickQuantityReadback } from '@/features/workshop/components/PickQuantityReadback'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { parseGermanQuantity } from '@/lib/german-quantity'
 import { formatQuantity, formatQuantityInput } from '@/lib/format/display'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
@@ -72,6 +75,8 @@ interface WorkshopOrderPickDrawerProps {
   onOpenChange: (open: boolean) => void
   /** Shown on the tote slip (the order detail has no mechanic name). */
   mechanicName?: string | null
+  /** The page behind the drawer already offers "Durch Nachfolger ersetzen" in Cmd+K. */
+  successorCommandsOnPage?: boolean
 }
 
 type WorkshopOrderPickDrawerBodyProps = WorkshopOrderPickDrawerProps & {
@@ -205,7 +210,7 @@ function PickLineErrorNotice({
           className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'min-h-11 sm:min-h-8')}
           onClick={onUseAvailable}
         >
-          {t('pick.drawer.useAvailable', { available })}
+          {t('pick.drawer.useAvailable', { available: formatQuantity(available) })}
         </button>
       ) : null}
     </div>
@@ -465,7 +470,7 @@ function PickDrawerOrderBadges({ orderNumber, statusLabel }: { orderNumber: stri
 /** Delayed focus moves of the drawer: never out of a quantity field someone is already typing or scanning in. */
 function focusUnlessEditing(target: HTMLElement | null) {
   const active = document.activeElement
-  if (active instanceof HTMLInputElement && active.type === 'number' && active.form === target?.closest('form')) return
+  if (active instanceof HTMLInputElement && active.dataset.pickQuantity && active.form === target?.closest('form')) return
   target?.focus()
 }
 
@@ -546,8 +551,7 @@ function WorkshopOrderPickDrawerBody({
     () =>
       requiredPartLines.some((line) => {
         if (line.openQuantity <= 0) return false
-        const value = parseDecimalInput(quantitiesByLineId[line.workshopTaskLineItemId] ?? '')
-        return value !== null && value > 0
+        return parseGermanQuantity(quantitiesByLineId[line.workshopTaskLineItemId] ?? '') > 0
       }),
     [requiredPartLines, quantitiesByLineId],
   )
@@ -821,6 +825,7 @@ function WorkshopOrderPickDrawerBody({
                       <RequestedTextNote requestedText={line.requestedText} description={line.description} />
                       <ReplacedPartNote replacesItemNo={line.replacesItemNo} />
                       <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} lineId={line.workshopTaskLineItemId} takeFromStock={takeFromStock} />
+                      <PickLineSuccessor order={order} lineId={line.workshopTaskLineItemId} ordered={getOrderedQuantity(availabilityByLineId.get(line.workshopTaskLineItemId))} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
                         {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.displayOpenQuantity)}
                       </div>
@@ -847,7 +852,7 @@ function WorkshopOrderPickDrawerBody({
                       ) : (
                       <>
                       <Input
-                        {...getPickQuantityInputProps(line.unit, line.openQuantity)}
+                        {...getPickQuantityInputProps(line.unit)}
                         value={quantitiesByLineId[line.workshopTaskLineItemId] ?? ''}
                         aria-invalid={lineError?.lineId === line.workshopTaskLineItemId || undefined}
                         onChange={(event) => {
@@ -866,6 +871,7 @@ function WorkshopOrderPickDrawerBody({
                         })}
                         disabled={!isPickEligible || pickPartsMutation.isPending}
                       />
+                      <PickQuantityReadback raw={quantitiesByLineId[line.workshopTaskLineItemId] ?? ''} unit={line.unit} />
                       {lineError?.lineId === line.workshopTaskLineItemId ? (
                         <PickLineErrorNotice
                           message={lineError.text}
@@ -905,6 +911,7 @@ export function WorkshopOrderPickDrawer({
   open,
   onOpenChange,
   mechanicName,
+  successorCommandsOnPage = false,
 }: WorkshopOrderPickDrawerProps) {
   const { data: order, isLoading: isOrderLoading } = useWorkshopOrder(orderId ?? '')
   const { data: locations, isLoading: areLocationsLoading } = useLocations({ enabled: open })
@@ -917,6 +924,7 @@ export function WorkshopOrderPickDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
+      <SuccessorPalette order={order} enabled={open && !successorCommandsOnPage} paletteKey='successor-pick' />
       <SheetContent side='right' aria-describedby={undefined} className='w-full sm:max-w-3xl p-0 flex h-full flex-col'>
         <WorkshopOrderPickDrawerBody
           key={drawerStateKey}

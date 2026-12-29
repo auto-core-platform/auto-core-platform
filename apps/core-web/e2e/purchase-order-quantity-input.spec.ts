@@ -12,6 +12,7 @@ import {
   createMockStorageLocation,
   createMockVendor,
 } from "./utils/mock-factories";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 const PO_ID = "po-aut-3285";
 const VENDOR_ID = "vendor-aut-3285";
@@ -189,7 +190,7 @@ for (const viewport of [
 
     test("WHEN 1.000 is received THEN 1000 is booked and ordered, received and rest are grouped", async ({ page }, testInfo) => {
       const flow = await openOrder(page, [line({ quantity: 2500 })], "SENT");
-      await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+      await new RecordPagePOM(page).run("purchaseOrder.receive");
       const dialog = page.getByRole("dialog");
       const input = dialog.getByRole("textbox", { name: /^Empfangsmenge/ });
       await expect(dialog.getByText("2.500", { exact: true })).toBeVisible();
@@ -211,7 +212,7 @@ for (const viewport of [
 
     test("WHEN 2,5 is received for a piece part THEN the field says why and confirm stays blocked", async ({ page }, testInfo) => {
       const flow = await openOrder(page, [line()], "SENT");
-      await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+      await new RecordPagePOM(page).run("purchaseOrder.receive");
       const dialog = page.getByRole("dialog");
       const input = dialog.getByRole("textbox", { name: /^Empfangsmenge/ });
       await input.fill("2,5");

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useWorkshopOrderViewCounts } from '@/api/workshop-order-list'
 import { fetchCursorListCount } from '@/api/cursor-list-fetch'
+import { WORKSHOP_ORDER_QUICK_FILTERS } from '@/api/workshop-order-filters'
 import { deWorkshop } from '@/test/de-workshop'
 import { WorkshopOrderQuickFilters } from './WorkshopOrderQuickFilters'
 
@@ -103,7 +104,7 @@ describe('workshop order view tabs with counts (AUT-4033)', () => {
     await waitFor(() => expect(result.current.all?.count).toBe(7))
     expect(result.current.pickup).toBeUndefined()
     const paths = vi.mocked(fetchCursorListCount).mock.calls.map(([path]) => String(path))
-    expect(paths).toHaveLength(6)
+    expect(paths).toHaveLength(WORKSHOP_ORDER_QUICK_FILTERS.length)
     expect(paths.every((path) => path.includes('search=Huber'))).toBe(true)
   })
 })

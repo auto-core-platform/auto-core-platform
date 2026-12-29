@@ -34,7 +34,7 @@ export function resolveWorkshopOrderDays(queryParams: DataTableQueryParams, toda
   }
 }
 
-export const WORKSHOP_ORDER_QUICK_FILTERS = ['open', 'today', 'waiting', 'pickup', 'ready', 'all'] as const
+export const WORKSHOP_ORDER_QUICK_FILTERS = ['open', 'today', 'waiting', 'pickup', 'ready', 'cancelled', 'all'] as const
 export type WorkshopOrderQuickFilter = (typeof WORKSHOP_ORDER_QUICK_FILTERS)[number]
 
 /** The list shows open orders unless the URL says otherwise (`filter_status`). */
@@ -67,6 +67,8 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
       return [{ field: 'pickup_ready', value: 'true' }]
     case 'ready':
       return [{ field: 'statuses', value: 'COMPLETED' }]
+    case 'cancelled':
+      return [{ field: 'statuses', value: 'CANCELLED' }]
     case 'all':
       return []
   }

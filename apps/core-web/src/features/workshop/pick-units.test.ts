@@ -25,9 +25,24 @@ describe('pick-units', () => {
     expect(parsePickQuantity('3', 'pcs')).toBe(3)
   })
 
-  it('uses a decimal text field for litres and a whole-number field for pieces', () => {
-    expect(getPickQuantityInputProps('l')).toEqual({ type: 'text', inputMode: 'decimal' })
-    expect(getPickQuantityInputProps('pcs')).toMatchObject({ type: 'number', step: '1' })
-    expect(getPickQuantityInputProps('pcs', 2)).toMatchObject({ max: '2' })
+  // One reader for both UI languages: the shared German one of the stock transfers (AUT-3541).
+  it.each([
+    ['1.200', 'pcs', 1200],
+    ['1.200', 'l', 1200],
+    ['1.200,5', 'l', 1200.5],
+    ['4,5', 'l', 4.5],
+    ['4.5', 'l', 4.5],
+    // A dot that cannot group thousands stays a decimal point.
+    ['1234.500', 'l', 1234.5],
+    ['1,200', 'l', 1.2],
+    ['1,200', 'pcs', null],
+    ['1.2', 'pcs', null],
+  ])('reads "%s" (%s) the way the drawer shows numbers', (raw, unit, expected) => {
+    expect(parsePickQuantity(raw, unit)).toBe(expected)
+  })
+
+  it('uses a text field for every unit, with a decimal keypad for litres only', () => {
+    expect(getPickQuantityInputProps('l')).toMatchObject({ type: 'text', inputMode: 'decimal' })
+    expect(getPickQuantityInputProps('pcs')).toMatchObject({ type: 'text', inputMode: 'numeric' })
   })
 })

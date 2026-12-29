@@ -172,7 +172,7 @@ export function setupOpenOrderImportSuite(prefix: string) {
     request(suite.app.getHttpServer())
       .post(`/api/workshop/orders/${id}/cancel`)
       .set('Authorization', `Bearer ${suite.token}`)
-      .send({});
+      .send({ reason: 'DUPLICATE' });
 
   beforeEach(async () => {
     const address = {

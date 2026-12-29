@@ -6,6 +6,7 @@ import { trackErrors } from "./utils/track-errors";
 import { createMockPurchaseOrder } from "./utils/mock-factories";
 import { mockCursorList } from "./utils/cursor-list-mock";
 import { mockPurchaseOrder, PO_MOCK_ID } from "./utils/purchase-order-mocks";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 const detail = DE_FINANCE.purchaseOrders.detail;
 const list = DE_FINANCE.purchaseOrders.list;
@@ -44,8 +45,8 @@ test.describe("AUT-1573 delete draft in the detail (375px)", () => {
     const trigger = page.getByTestId("po-more-menu");
     await expect(trigger).toBeVisible();
     expect((await trigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-    await trigger.click();
-    const item = page.getByRole("menuitem", { name: detail.deleteDraft });
+    const item = await new RecordPagePOM(page).step("purchaseOrder.delete");
+    await expect(item).toHaveText(detail.deleteDraft);
     expect((await item.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await item.click();
 
@@ -73,8 +74,7 @@ test.describe("AUT-1573 delete draft in the detail (375px)", () => {
         : route.fallback(),
     );
     await new AutoCorePage(page, list.create).navigate(`/purchase-orders/${PO_MOCK_ID}`);
-    await page.getByTestId("po-more-menu").click();
-    await page.getByRole("menuitem", { name: detail.deleteDraft }).click();
+    await new RecordPagePOM(page).run("purchaseOrder.delete");
     await page.getByRole("alertdialog").getByRole("button", { name: DE_FINANCE.actions.delete }).click();
 
     const toast = page.locator("[data-sonner-toast][data-type=\"error\"]");
@@ -88,10 +88,10 @@ test.describe("AUT-1573 delete draft in the detail (375px)", () => {
     await mockPurchaseOrder(page, { status: "SENT" });
     await new AutoCorePage(page, list.create).navigate(`/purchase-orders/${PO_MOCK_ID}`);
     await expect(page.getByRole("heading", { name: "PO-2026-0004", exact: true })).toBeVisible();
-    // The menu stays for "PDF ansehen" (AUT-2586) but never offers the draft delete.
-    await page.getByTestId("po-more-menu").click();
-    await expect(page.getByRole("menuitem")).toHaveCount(1);
-    await expect(page.getByRole("menuitem", { name: /PDF/ })).toBeVisible();
+    // "PDF ansehen" stays (AUT-2586), the draft delete is gone.
+    const recordPage = new RecordPagePOM(page);
+    await recordPage.expectNotOffered("purchaseOrder.delete");
+    await expect(await recordPage.step("purchaseOrder.viewPdf")).toHaveText(/PDF/);
     await testInfo.attach("delete-draft-sent-de-375", { body: await page.screenshot(), contentType: "image/png" });
   });
 });

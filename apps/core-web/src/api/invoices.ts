@@ -23,6 +23,8 @@ export interface UpdateInvoiceDiscountPayload {
   globalDiscountType?: DiscountType | null
   globalDiscountValue?: number | null
   lineItems?: UpdateInvoiceDiscountLine[]
+  /** AUT-4064: agreed final price; the server computes the invoice discount. */
+  targetGross?: number
 }
 
 /** AUT-2023: the draft call may carry the advisor's reason for invoicing without an approved estimate. */
@@ -235,6 +237,8 @@ export async function generateAndDownloadInvoicePdf(
   options?: {
     onPoll?: (attempt: number) => void
     signal?: AbortSignal
+    /** AUT-3324: only read; generation is requested when the PDF is missing. */
+    readFirst?: boolean
   },
 ): Promise<Blob> {
   return generateAndDownloadPdfBlob({

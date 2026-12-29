@@ -249,6 +249,7 @@ describe('Dashboard realtime for the mechanic tablet (AUT-3186 e2e)', () => {
 
     await request(app.getHttpServer())
       .post(`/api/workshop/orders/${orderId}/cancel`)
+      .send({ reason: 'DUPLICATE' })
       .set('Authorization', `Bearer ${tenant.authToken}`)
       .expect(200);
 

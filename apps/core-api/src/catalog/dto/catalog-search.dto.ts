@@ -59,6 +59,17 @@ export class CatalogLaborSearchItemDto {
   categoryName!: string | null;
 }
 
+export class CatalogPartSupersededByDto {
+  @ApiProperty({ format: 'uuid' })
+  catalogItemId!: string;
+
+  @ApiProperty()
+  supplierPartNumber!: string;
+
+  @ApiProperty({ description: 'Stock of the successor at the active site' })
+  quantityOnHand!: number;
+}
+
 export class CatalogPartSearchItemDto {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -87,6 +98,11 @@ export class CatalogPartSearchItemDto {
   @ApiProperty()
   quantityOnHand!: number;
 
+  @ApiProperty({
+    description: 'Unreserved stock in the bins of the active site (AUT-4057).',
+  })
+  quantityFree!: number;
+
   @ApiProperty({ type: String, nullable: true })
   binLocation!: string | null;
 
@@ -101,6 +117,14 @@ export class CatalogPartSearchItemDto {
     description: 'Deactivated stock item with stock left (AUT-3143)',
   })
   discontinued?: boolean;
+
+  @ApiProperty({
+    type: () => CatalogPartSupersededByDto,
+    required: false,
+    description:
+      'Last part of the supersession chain of a superseded stock item (AUT-4058)',
+  })
+  supersededBy?: CatalogPartSupersededByDto;
 }
 
 export class CatalogSearchMetaDto {

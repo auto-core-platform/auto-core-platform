@@ -8,6 +8,7 @@ import { createMockListResponse, createMockPurchaseOrder, createMockStockTransfe
 import { expectNoPageScroll } from './utils/phone-layout'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 
 /** AUT-1575: parts staff orders open parts requests of workshop orders; lines show the job, goods receipt shows the target. */
 const DESKTOP = { width: 1280, height: 900 }
@@ -156,7 +157,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await expect(job.getByRole('link', { name: 'WO-2026-0003' })).toHaveAttribute('href', '/workshop/orders/wo-3')
     await testInfo.attach('purchase-order-job-link-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
-    await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
+    await new RecordPagePOM(page).run('purchaseOrder.receive')
     await expect(page.getByTestId('receive-target')).toHaveText('→ Auftragskiste TOTE-003')
     await testInfo.attach('receive-target-tote-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -188,7 +189,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     })
     await page.setViewportSize(viewport)
     await page.goto('/purchase-orders/po-shortage')
-    await page.getByRole('button', { name: DE_FINANCE.actions.receiveGoods }).click()
+    await new RecordPagePOM(page).run('purchaseOrder.receive')
   }
 
   test('goods receipt names the target for stock', async ({ page }, testInfo) => {

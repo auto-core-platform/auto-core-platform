@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
-import { useUpdateInvoiceDiscount } from '@/api/invoices'
+import { useUpdateInvoiceDiscount, type UpdateInvoiceDiscountPayload } from '@/api/invoices'
 import { invoiceKeys } from '@/api/sales'
 import type { Invoice } from '@/api/types'
 import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
@@ -24,6 +24,29 @@ export interface CheckoutDiscountState {
   overrides: Record<string, DiscountState>
   rows: CheckoutRows
   groups: GroupedCheckoutTask[]
+}
+
+/** True while an entered discount is not on the draft, or has no draft to go to yet. */
+function hasUnstoredDiscount(current: CheckoutDiscountState, invoice: Invoice | null | undefined): boolean {
+  if (current.isLocked) return false
+  if (!invoice) return hasUnplacedDiscount(current.overrides, current.rows, [])
+  if (invoice.status !== 'DRAFT') return false
+  if (unsavedDiscountUpdates(current.overrides, current.rows, invoice.items).length > 0) return true
+  // Split drafts hold other payers' lines on other invoices; only a stale draft lacks a line of its own.
+  return isDraftStale(current.groups, invoice) && hasUnplacedDiscount(current.overrides, current.rows, invoice.items)
+}
+
+type CreatedDrafts = Invoice & { invoices?: Invoice[] }
+
+async function writeToDrafts(
+  current: CheckoutDiscountState | null,
+  created: CreatedDrafts,
+  send: (invoiceId: string, lineItems: InvoiceLineDiscountUpdate[]) => Promise<boolean>,
+) {
+  if (!current) return
+  for (const draft of created.invoices ?? [created]) {
+    await send(draft.id, unsavedDiscountUpdates(current.overrides, current.rows, draft.items ?? []))
+  }
 }
 
 /** Saves after the next render, so a just changed discount type is part of what is saved. */
@@ -87,26 +110,15 @@ function useCompleteDraftActions(
   return { saveAround, preview }
 }
 
-/**
- * AUT-4046: a discount belongs to the draft as soon as it is entered. Saves run one after another, a discount
- * entered before the draft exists is written right after the draft is created, and leaving with a discount
- * that is not stored asks first.
- */
-export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
-  const { t } = useTranslation('workshop')
-  const queryClient = useQueryClient()
-  const { mutateAsync: saveDiscounts } = useUpdateInvoiceDiscount()
-  const state = useRef<CheckoutDiscountState | null>(null)
-  const queue = useRef<Promise<boolean>>(Promise.resolve(true))
-  useEffect(() => {
-    state.current = latest
-  })
+type SendDiscount = (invoiceId: string, payload: UpdateInvoiceDiscountPayload) => Promise<boolean>
 
-  const send = useCallback(
-    async (invoiceId: string, lineItems: InvoiceLineDiscountUpdate[]) => {
-      if (lineItems.length === 0) return true
+/** Discount requests; a refused one is said in a toast and answers false. `send` skips an empty list of lines. */
+function useDiscountRequest(saveDiscounts: ReturnType<typeof useUpdateInvoiceDiscount>['mutateAsync']) {
+  const { t } = useTranslation('workshop')
+  const sendPayload = useCallback<SendDiscount>(
+    async (invoiceId, payload) => {
       try {
-        await saveDiscounts({ invoiceId, payload: { lineItems } })
+        await saveDiscounts({ invoiceId, payload })
         return true
       } catch (error: unknown) {
         toast.error(getErrorMessage(error, t('checkout.toast.discountSaveFailed')))
@@ -115,6 +127,62 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
     },
     [saveDiscounts, t],
   )
+  const send = useCallback(
+    async (invoiceId: string, lineItems: InvoiceLineDiscountUpdate[]) =>
+      lineItems.length === 0 || sendPayload(invoiceId, { lineItems }),
+    [sendPayload],
+  )
+  return { sendPayload, send }
+}
+
+/** AUT-4064: the discount on the whole invoice and the agreed final price, stored in the same queue. */
+function useInvoiceDiscountSave(
+  save: () => Promise<boolean>,
+  queueRef: RefObject<Promise<boolean>>,
+  stateRef: RefObject<CheckoutDiscountState | null>,
+  sendPayload: SendDiscount,
+) {
+  const running = useRef<Promise<boolean> | null>(null)
+
+  /** Line discounts first, as the server computes the final price from the stored lines. */
+  const saveInvoiceDiscount = useCallback(
+    (payload: UpdateInvoiceDiscountPayload) => {
+      void save()
+      const run = queueRef.current.then((linesSaved) => {
+        const invoiceId = stateRef.current?.invoiceId
+        return linesSaved && invoiceId ? sendPayload(invoiceId, payload) : false
+      })
+      queueRef.current = run
+      running.current = run
+      void run.finally(() => {
+        if (running.current === run) running.current = null
+      })
+      return run
+    },
+    [queueRef, save, sendPayload, stateRef],
+  )
+
+  /** Issuing waits for a running invoice discount; false when it was refused. */
+  const invoiceDiscountSettled = useCallback(() => running.current ?? Promise.resolve(true), [])
+
+  return { saveInvoiceDiscount, invoiceDiscountSettled }
+}
+
+/**
+ * AUT-4046: a discount belongs to the draft as soon as it is entered. Saves run one after another, a discount
+ * entered before the draft exists is written right after the draft is created, and leaving with a discount
+ * that is not stored asks first.
+ */
+export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
+  const queryClient = useQueryClient()
+  const { mutateAsync: saveDiscounts } = useUpdateInvoiceDiscount()
+  const state = useRef<CheckoutDiscountState | null>(null)
+  const queue = useRef<Promise<boolean>>(Promise.resolve(true))
+  useEffect(() => {
+    state.current = latest
+  })
+
+  const { sendPayload, send } = useDiscountRequest(saveDiscounts)
 
   /** The stored draft, read from the cache: a save that just finished is there before the next render. */
   const storedInvoice = useCallback(
@@ -155,28 +223,18 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
 
   const hasUnsaved = useCallback(() => {
     const current = state.current
-    if (!current || current.isLocked) return false
-    const invoice = storedInvoice(current)
-    if (!invoice) return hasUnplacedDiscount(current.overrides, current.rows, [])
-    if (invoice.status !== 'DRAFT') return false
-    if (unsavedDiscountUpdates(current.overrides, current.rows, invoice.items).length > 0) return true
-    // Split drafts hold other payers' lines on other invoices; only a stale draft lacks a line of its own.
-    return isDraftStale(current.groups, invoice) && hasUnplacedDiscount(current.overrides, current.rows, invoice.items)
+    return current ? hasUnstoredDiscount(current, storedInvoice(current)) : false
   }, [storedInvoice])
 
   /** Writes the entered discounts to every draft that was just created. */
   const saveToNewDrafts = useCallback(
-    async (created: Invoice & { invoices?: Invoice[] }) => {
-      const current = state.current
-      if (!current) return
-      for (const draft of created.invoices ?? [created]) {
-        await send(draft.id, unsavedDiscountUpdates(current.overrides, current.rows, draft.items ?? []))
-      }
-    },
+    (created: CreatedDrafts) => writeToDrafts(state.current, created, send),
     [send],
   )
 
   const requestSave = useRequestedSave(save)
+
+  const { saveInvoiceDiscount, invoiceDiscountSettled } = useInvoiceDiscountSave(save, queue, state, sendPayload)
 
   const leaveDialogProps = useDiscountLeaveGuard(save, hasUnsaved)
   const { saveAround, preview } = useCompleteDraftActions(latest.invoiceId, state, save, requestSave)
@@ -185,6 +243,8 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
     save,
     saveForIssue,
     requestSave,
+    saveInvoiceDiscount,
+    invoiceDiscountSettled,
     saveToNewDrafts,
     saveAround,
     leaveDialogProps,

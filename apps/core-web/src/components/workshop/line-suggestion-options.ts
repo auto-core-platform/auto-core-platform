@@ -1,6 +1,6 @@
 import type { AvailableStandardFee } from '@/api/standard-fees'
 import type { CatalogLaborSearchItem, CatalogPartSearchItem, WorkshopLineItemType } from '@/api/types'
-import { decideSearchEnter, looksLikePartNumber } from './line-search-enter'
+import { currentPart, decideSearchEnter, looksLikePartNumber } from './line-search-enter'
 
 export type LineOption = { key: string } & (
   | { kind: 'labor'; operation: CatalogLaborSearchItem }
@@ -34,6 +34,15 @@ export function lineOptions({ labor, parts, fees }: LineHits, text: string): Lin
 export function partMeant(text: string, { labor, parts, fees }: LineHits): CatalogPartSearchItem | null {
   const decision = decideSearchEnter(text, { parts, laborCount: labor.length, feeCount: fees.length })
   return decision.kind === 'add' ? decision.part : null
+}
+
+/**
+ * AUT-4058: what picking a part row adds. A superseded part without stock gives the current part of its chain; with
+ * stock left it stays selectable as itself.
+ */
+export function pickedPart(part: CatalogPartSearchItem, options: readonly LineOption[]): CatalogPartSearchItem {
+  if (!part.supersededBy || part.quantityOnHand > 0) return part
+  return currentPart(part, options.flatMap((option) => (option.kind === 'part' ? [option.part] : [])))
 }
 
 /** The marked choice: what the arrow keys chose, else the part that is meant, else the first one. */

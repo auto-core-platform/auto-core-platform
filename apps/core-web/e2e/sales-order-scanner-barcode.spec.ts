@@ -3,6 +3,9 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockSalesOrder } from './utils/mock-factories'
 import { elementsPastTheScreen, pageOverflow } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { RecordPagePOM } from './pom/RecordPagePOM'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 
@@ -11,8 +14,8 @@ const SIZES = [
   { name: '375', width: 375, height: 812 },
 ] as const
 const LOCALES = [
-  { language: 'de', sales: deSales },
-  { language: 'en', sales: enSales },
+  { language: 'de', sales: deSales, documents: deCommon.recordPage.documents },
+  { language: 'en', sales: enSales, documents: enCommon.recordPage.documents },
 ] as const
 
 const ORDER_ID = 'so-barcode'
@@ -44,8 +47,8 @@ async function mockOrder(
 }
 
 for (const { name, width, height } of SIZES) {
-  for (const { language, sales } of LOCALES) {
-    test(`WHEN "${sales.orders.detail.print.menu}" opens at ${name} px (${language}) THEN the QR code with its S: number is shown and fits`, async ({
+  for (const { language, sales, documents } of LOCALES) {
+    test(`WHEN "${documents}" opens at ${name} px (${language}) THEN the QR code with its S: number is shown and fits`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height })
@@ -58,7 +61,7 @@ for (const { name, width, height } of SIZES) {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       const card = page.getByTestId('sales-order-barcode')
       await expect(card).toHaveCount(0)
-      await page.getByRole('button', { name: sales.orders.detail.print.menu, exact: true }).click()
+      await page.getByRole('button', { name: documents, exact: true }).click()
       await expect(card).toBeVisible()
       await expect(card.getByText(sales.orders.detail.scannerCode)).toBeVisible()
       const image = card.getByRole('img', { name: SCANNER_NUMBER })
@@ -102,7 +105,8 @@ test('WHEN the pick list is chosen in the print menu at 375 px THEN its PDF down
   )
 
   await page.goto(`/sales-orders/${ORDER_ID}`)
-  await page.getByRole('button', { name: deSales.orders.detail.print.menu, exact: true }).click()
+  const recordPage = new RecordPagePOM(page)
+  await page.getByRole('button', { name: deCommon.recordPage.documents, exact: true }).click()
 
   const menu = page.getByRole('menu')
   await expect(menu.getByRole('menuitem')).toHaveText([
@@ -121,7 +125,7 @@ test('WHEN the pick list is chosen in the print menu at 375 px THEN its PDF down
 
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    menu.getByRole('menuitem', { name: deSales.orders.detail.print.pickList }).click(),
+    recordPage.run('salesOrder.printPickList'),
   ])
   expect(download.suggestedFilename()).toBe('pick-list-SO-2026-1001.pdf')
 })

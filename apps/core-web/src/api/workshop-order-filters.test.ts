@@ -90,6 +90,7 @@ describe('resolveWorkshopOrderQuickFilter (AUT-2034)', () => {
     ],
     ['pickup: the shared pickup rule of the API, no status list', [{ field: 'status', value: 'pickup' }], [{ field: 'pickup_ready', value: 'true' }]],
     ['ready: completed orders only', [{ field: 'status', value: 'ready' }], [{ field: 'statuses', value: 'COMPLETED' }]],
+    ['cancelled: cancelled orders only', [{ field: 'status', value: 'cancelled' }], [{ field: 'statuses', value: 'CANCELLED' }]],
     ['all: no restriction', [{ field: 'status', value: 'all' }], []],
     ['an order status (donut drill-down): exactly that status', [{ field: 'status', value: 'INVOICED' }], [{ field: 'statuses', value: 'INVOICED' }]],
     ['explicit statuses (dashboard link): unchanged', [{ field: 'statuses', value: 'COMPLETED' }], [{ field: 'statuses', value: 'COMPLETED' }]],
@@ -125,7 +126,8 @@ describe('activeWorkshopOrderQuickFilter (AUT-2034)', () => {
       ],
       'today',
     ],
-    ['statuses no quick filter has', [{ field: 'statuses', value: 'CANCELLED' }], undefined],
+    ['cancelled orders only', [{ field: 'statuses', value: 'CANCELLED' }], 'cancelled'],
+    ['statuses no quick filter has', [{ field: 'statuses', value: 'INVOICED' }], undefined],
     ['an explicit schedule', [{ field: 'scheduled_before', value: 'today' }], undefined],
   ])('WHEN the URL has %s THEN the pressed toggle is %s', (_name, filters, expected) => {
     expect(activeWorkshopOrderQuickFilter(filters)).toBe(expected)
@@ -142,7 +144,7 @@ describe('unpressedWorkshopOrderFilters (AUT-2869)', () => {
     ['an order status', [{ field: 'status', value: 'INVOICED' }], ['status']],
     ['the overdue link', [{ field: 'statuses', value: 'SCHEDULED,INTAKE,IN_PROGRESS' }, { field: 'scheduled_before', value: 'today' }], ['statuses', 'scheduled_before']],
     ['the orders-by-status link', [{ field: 'statuses', value: 'SCHEDULED,INTAKE,IN_PROGRESS,COMPLETED' }], ['statuses']],
-    ['an ignored status next to explicit statuses', [{ field: 'status', value: 'all' }, { field: 'statuses', value: 'CANCELLED' }], ['statuses']],
+    ['an ignored status next to explicit statuses', [{ field: 'status', value: 'all' }, { field: 'statuses', value: 'INVOICED' }], ['statuses']],
     ['a customer next to the open view', [{ field: 'customer_id', value: 'c-1' }], ['customer_id']],
     ['an unknown filter', [{ field: 'colour', value: 'red' }], ['colour']],
   ])('WHEN the URL has %s THEN exactly its unshown filters are marked', (_name, filters, expected) => {

@@ -79,6 +79,7 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'Vehicle.customer_id': { section: 'vehicles' },
   'Vehicle.reserved_for_customer_id': { section: 'vehicle_reservations' },
   'VehicleDeposit.customer_id': { section: 'vehicle_deposits' },
+  'VehicleDocument.holder_customer_id': { section: 'vehicle_documents' },
   'VehicleOrder.customer_id': { section: 'vehicle_orders' },
   'VehicleOrderCustomerChange.customer_id': { section: 'vehicle_orders' },
   'VehicleOrderDocument.customer_id': { section: 'vehicle_orders' },

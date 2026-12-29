@@ -3679,6 +3679,12 @@
       "public": true,
       "params": []
     },
+    "INVOICE_DISCOUNT_TARGET_TOO_HIGH": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
     "INVOICE_DRAFT_COST_BEARER_MISSING": {
       "public": true,
       "params": []
@@ -9265,6 +9271,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_PARTY_STOCK_PREP": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_REOPEN_UNAVAILABLE": {
       "public": true,
       "params": []
     },

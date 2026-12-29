@@ -55,6 +55,7 @@ type MenuContext = {
   onRequestCancel: () => void
   onRequestAbort: () => void
   onRequestIntakeUndo: () => void
+  onRequestReopenCancelled: () => void
   intakeUndoBlock: 'WORK_STARTED' | 'SIGNED' | null
 }
 
@@ -80,7 +81,19 @@ function isBillingOffered(order: WorkshopOrder, access: Access, t: TFunction<'wo
   return Boolean(action?.isAllowed(access) && action.isEnabled(record))
 }
 
-function actionItems({ order, access, openCheckout, onRequestCancel, onRequestAbort, onRequestIntakeUndo, intakeUndoBlock }: MenuContext, t: TFunction<'workshop'>): ReactNode[] {
+/** The last step of the menu: cancel an open order, or take a cancellation back (AUT-4028). */
+function endItems(context: MenuContext, t: TFunction<'workshop'>): ReactNode[] {
+  const { order, onRequestCancel } = context
+  if (order.status === 'INVOICED') return []
+  if (order.status === 'CANCELLED') {
+    return [<ReasonItem key="reopen" actionId={ENTITY_ACTION_IDS.workOrderReopenCancelled} label={t('cancelUndo.action')} block={null} onSelect={context.onRequestReopenCancelled} />]
+  }
+  const input = { status: order.status, purpose: order.purpose, tasks: order.tasks }
+  return [<ReasonItem key="cancel" actionId={ENTITY_ACTION_IDS.workOrderCancel} label={t('statusMenu.cancel')} block={cancelBlock(input)} onSelect={onRequestCancel} />]
+}
+
+function actionItems(context: MenuContext, t: TFunction<'workshop'>): ReactNode[] {
+  const { order, access, openCheckout, onRequestAbort, onRequestIntakeUndo, intakeUndoBlock } = context
   const input = { status: order.status, purpose: order.purpose, tasks: order.tasks }
   const items: ReactNode[] = []
   if (canManageWorkshopTasks(access) && isIntakeUndoOffered(order)) {
@@ -99,15 +112,11 @@ function actionItems({ order, access, openCheckout, onRequestCancel, onRequestAb
       <ReasonItem key="abort" actionId={ENTITY_ACTION_IDS.workOrderAbort} label={t('statusMenu.abort.action')} block={null} onSelect={onRequestAbort} />,
     )
   }
-  if (order.status !== 'INVOICED' && canManageWorkshopTasks(access)) {
-    items.push(
-      <ReasonItem key="cancel" actionId={ENTITY_ACTION_IDS.workOrderCancel} label={t('statusMenu.cancel')} block={cancelBlock(input)} onSelect={onRequestCancel} />,
-    )
-  }
+  if (canManageWorkshopTasks(access)) items.push(...endItems(context, t))
   return items
 }
 
-type MenuRequests = Pick<MenuContext, 'onRequestCancel' | 'onRequestAbort' | 'onRequestIntakeUndo'>
+type MenuRequests = Pick<MenuContext, 'onRequestCancel' | 'onRequestAbort' | 'onRequestIntakeUndo' | 'onRequestReopenCancelled'>
 
 /** Why the way back is locked; started work is known from the order, a signature only from the server. */
 function useIntakeUndoBlock(order: WorkshopOrder, access: Access): MenuContext['intakeUndoBlock'] {
@@ -137,7 +146,7 @@ export function OrderStatusMenu({ order, ...requests }: { order: WorkshopOrder }
   const { t } = useTranslation(['workshop', 'enums'])
   const items = useMenuItems(order, requests)
   const badge = <StatusBadge className="shrink-0" status={order.status} />
-  if (!hasStatusMenu(order.status) || items.length === 0) return badge
+  if (!hasStatusMenu(order.status, order.cancelReopenOffered) || items.length === 0) return badge
   return (
     <DropdownMenu>
       <DropdownMenuTrigger

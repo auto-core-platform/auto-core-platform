@@ -223,6 +223,14 @@ describe('Part supply on work orders and sales orders (AUT-3297, e2e)', () => {
         },
       ],
       missingLineIds: [workshopLineId],
+      stock: [
+        {
+          lineId: workshopLineId,
+          state: 'MISSING',
+          missingQty: 1,
+          openTransfers: [],
+        },
+      ],
     });
   });
 
@@ -249,10 +257,9 @@ describe('Part supply on work orders and sales orders (AUT-3297, e2e)', () => {
       `/workshop/orders/${workshopOrderId}/part-supply`,
       otherToken,
     ).expect(404);
-    await get(
-      `/sales-orders/${salesOrderId}/part-supply`,
-      otherToken,
-    ).expect(404);
+    await get(`/sales-orders/${salesOrderId}/part-supply`, otherToken).expect(
+      404,
+    );
   });
 
   it.each([
@@ -261,10 +268,9 @@ describe('Part supply on work orders and sales orders (AUT-3297, e2e)', () => {
     [TenantMemberRole.TECH, 403],
   ])('WHEN a %s member asks THEN the answer is %i', async (role, expected) => {
     const bearer = await createRoleBearer(app, prisma, tenant, siteId, role);
-    await get(
-      `/workshop/orders/${workshopOrderId}/part-supply`,
-      bearer,
-    ).expect(expected);
+    await get(`/workshop/orders/${workshopOrderId}/part-supply`, bearer).expect(
+      expected,
+    );
     await get(`/sales-orders/${salesOrderId}/part-supply`, bearer).expect(
       expected,
     );

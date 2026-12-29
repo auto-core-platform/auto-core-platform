@@ -10,6 +10,7 @@ import {
   AuditLogAction,
   DiscountType,
   InvoiceStatus,
+  InvoiceTaxCase,
   InvoiceTaxMode,
   PriceSource,
   Prisma,
@@ -27,6 +28,10 @@ import {
   lineNetBeforeGlobalDiscount,
   type InvoiceBilledLineInput,
 } from './invoice-snapshot-v2.js';
+import {
+  resolveTargetGrossDiscount,
+  type TargetGrossDiscount,
+} from './invoice-target-gross.js';
 
 type ResolvedDiscount = {
   type: DiscountType | null;
@@ -247,6 +252,47 @@ function editedDiscountFields(
   };
 }
 
+/** AUT-4064: the invoice discount as given, or the one that leads to the agreed final price. */
+function resolveGlobalDiscount(
+  dto: UpdateInvoiceDiscountsDto,
+  invoice: {
+    tax_case?: InvoiceTaxCase;
+    global_discount_type: DiscountType | null;
+    global_discount_value: Prisma.Decimal | null;
+    global_discount_target_gross?: Prisma.Decimal | null;
+  },
+  lines: ResolvedLineState[],
+): TargetGrossDiscount {
+  if (dto.targetGross === undefined || dto.targetGross === null) {
+    const patched = resolvePatchedDiscount(
+      'Global',
+      dto.globalDiscountType,
+      dto.globalDiscountValue,
+      invoice.global_discount_type,
+      invoice.global_discount_value,
+      lines.reduce(
+        (sum, line) => sum.add(line.lineTotal),
+        new Prisma.Decimal(0),
+      ),
+    );
+    const agreedGross = patched.changed
+      ? null
+      : (invoice.global_discount_target_gross ?? null);
+    return { type: patched.type, value: patched.value, agreedGross };
+  }
+  if (
+    dto.globalDiscountType !== undefined ||
+    dto.globalDiscountValue !== undefined
+  ) {
+    throw invalidDiscount('Give either a global discount or a final price.');
+  }
+  // A tax-free invoice drops the VAT when issued: a final price with VAT would not hold.
+  if (invoice.tax_case && invoice.tax_case !== InvoiceTaxCase.DOMESTIC) {
+    throw invalidDiscount('A final price needs a domestic invoice.');
+  }
+  return resolveTargetGrossDiscount(lines, dto.targetGross);
+}
+
 export async function executeUpdateInvoiceDiscounts(
   tx: Prisma.TransactionClient,
   params: {
@@ -290,23 +336,13 @@ export async function executeUpdateInvoiceDiscounts(
   }
 
   const resolvedLines = resolveLineStates(invoice.items, dto.lineItems ?? []);
-  const netAfterLineDiscounts = resolvedLines.reduce(
-    (sum, line) => sum.add(line.lineTotal),
-    new Prisma.Decimal(0),
-  );
-  const resolvedGlobal = resolvePatchedDiscount(
-    'Global',
-    dto.globalDiscountType,
-    dto.globalDiscountValue,
-    invoice.global_discount_type,
-    invoice.global_discount_value,
-    netAfterLineDiscounts,
-  );
+  const resolvedGlobal = resolveGlobalDiscount(dto, invoice, resolvedLines);
 
   const totals = computeStandardInvoiceTotals(
     resolvedLines,
     resolvedGlobal.type,
     resolvedGlobal.value,
+    resolvedGlobal.agreedGross,
   );
 
   if (
@@ -327,6 +363,7 @@ export async function executeUpdateInvoiceDiscounts(
     data: {
       global_discount_type: resolvedGlobal.type,
       global_discount_value: resolvedGlobal.value,
+      global_discount_target_gross: resolvedGlobal.agreedGross,
       total_net: totals.totalNet,
       total_tax: totals.totalTax,
       total_gross: totals.totalGross,
@@ -375,6 +412,8 @@ export async function executeUpdateInvoiceDiscounts(
         global_discount_type: invoice.global_discount_type,
         global_discount_value:
           invoice.global_discount_value?.toFixed(2) ?? null,
+        global_discount_target_gross:
+          invoice.global_discount_target_gross?.toFixed(2) ?? null,
         line_items: invoice.items.map((item) => ({
           id: item.id,
           line_discount_type: item.line_discount_type,
@@ -384,6 +423,8 @@ export async function executeUpdateInvoiceDiscounts(
       after: {
         global_discount_type: resolvedGlobal.type,
         global_discount_value: resolvedGlobal.value?.toFixed(2) ?? null,
+        global_discount_target_gross:
+          resolvedGlobal.agreedGross?.toFixed(2) ?? null,
         line_items: resolvedLines.map((line) => ({
           id: line.id,
           line_discount_type: line.lineDiscountType,

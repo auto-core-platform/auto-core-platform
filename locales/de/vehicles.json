@@ -120,7 +120,8 @@
     "tabs": {
       "activeOrders": "Aktive Aufträge",
       "invoiceHistory": "Rechnungsverlauf",
-      "serviceOrders": "Werkstattaufträge"
+      "serviceOrders": "Werkstattaufträge",
+      "documents": "Dokumente"
     },
     "tables": {
       "orderNumber": "Auftrag Nr.",

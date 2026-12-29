@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 
 import {
   ORDER_DOCUMENT_CATEGORIES,
@@ -8,20 +9,22 @@ import {
   type OrderDocumentCategory,
   type OrderPhoto,
 } from '@/api/workshop/order-files'
+import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { createOrderDocumentRowActions, type OrderDocumentRowContext } from '@/features/actions/order-document-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { can } from '@/access/access'
 import { formatDateTime } from '@/lib/format'
-import { attempt, useOrderFileRunners } from '../hooks/useOrderFileRunners'
-import { documentTarget, photoName, photoTarget } from './order-file-targets'
+import type { FileArea } from './file-area'
+import { documentTarget, photoName, photoTarget } from './file-targets'
+import { attempt, useFileRunners } from './useFileRunners'
 
 const BUTTON = 'min-h-11 min-w-11 sm:pointer-fine:min-h-8'
 
-function useRowActions() {
+function useRowActions(area: FileArea) {
   const { t } = useTranslation('workshop')
-  const actions = useMemo(() => createOrderDocumentRowActions(t), [t])
+  const actions = useMemo(() => createOrderDocumentRowActions(t, area.permissions), [t, area.permissions])
   return { actions, access: useActionAccess() }
 }
 
@@ -29,12 +32,38 @@ function meta(person: string | null, at: string) {
   return [person, formatDateTime(at)].filter(Boolean).join(' · ')
 }
 
-export function OrderDocumentRow({ orderId, document }: { orderId: string; document: OrderDocument }) {
+/** Where the file comes from, as seen from this list, and whether it may name a previous holder. */
+function FileOrigin({ area, orderId, orderNumber, previousHolder }: { area: FileArea; orderId: string | null; orderNumber: string | null; previousHolder?: boolean }) {
   const { t } = useTranslation('workshop')
-  const { actions, access } = useRowActions()
+  const access = useActionAccess()
+  const atVehicle = area.entity === 'vehicle'
+  const orderLabel = t('orderDocuments.order', { number: orderNumber })
+  return (
+    <>
+      {previousHolder ? <Badge variant="outline">{t('orderDocuments.previousHolder')}</Badge> : null}
+      {!atVehicle && orderId === null ? <Badge variant="outline">{t('orderDocuments.fromVehicle')}</Badge> : null}
+      {atVehicle && orderId !== null ? (
+        can(access, 'workshop.order.read') ? (
+          <Link to={`/workshop/orders/${orderId}`} className="inline-flex min-h-11 items-center text-xs underline sm:pointer-fine:min-h-6">
+            {orderLabel}
+          </Link>
+        ) : (
+          <span className="text-xs text-muted-foreground">{orderLabel}</span>
+        )
+      ) : null}
+    </>
+  )
+}
+
+export function OrderDocumentRow({ area, document }: { area: FileArea; document: OrderDocument }) {
+  const { t } = useTranslation('workshop')
+  const { actions, access } = useRowActions(area)
   const [open, remove, restore] = actions
-  const { run, deleting, restoring } = useOrderFileRunners(orderId)
-  const { mutateAsync: setCategory } = useSetOrderDocumentCategory(orderId)
+  const { run, deleting, restoring } = useFileRunners(area.store)
+  const { mutateAsync: setCategory } = useSetOrderDocumentCategory(area.store)
+  // An order only reads the files of the vehicle; they are changed there.
+  const owned = area.entity === 'vehicle' || document.workshopOrderId !== null
+  const editable = owned && can(access, area.permissions.write)
   const context: OrderDocumentRowContext = {
     open: () => run.open(documentTarget(document)),
     remove: () => run.remove(document.id),
@@ -59,8 +88,11 @@ export function OrderDocumentRow({ orderId, document }: { orderId: string; docum
       <div className="min-w-0 flex-1 basis-48">
         <div className="break-words font-medium">{document.fileName}</div>
         <div className="text-xs text-muted-foreground">{meta(document.uploadedBy, document.uploadedAt)}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <FileOrigin area={area} orderId={document.workshopOrderId} orderNumber={document.workshopOrderNumber} previousHolder={document.previousHolder} />
+        </div>
       </div>
-      {can(access, 'workshop.order.update') ? (
+      {editable ? (
         <Select
           value={document.category}
           onValueChange={(category) =>
@@ -83,18 +115,18 @@ export function OrderDocumentRow({ orderId, document }: { orderId: string; docum
       )}
       <div className="flex">
         <RegistryActionButton action={open} {...buttonProps} labelClassName="sr-only" iconClassName="mr-0" />
-        <RegistryActionButton action={remove} {...buttonProps} labelClassName="sr-only" iconClassName="mr-0" loading={deleting} />
+        {owned ? <RegistryActionButton action={remove} {...buttonProps} labelClassName="sr-only" iconClassName="mr-0" loading={deleting} /> : null}
       </div>
     </li>
   )
 }
 
 /** A picture from the intake or a task. It belongs there, so it can only be opened here. */
-export function OrderPhotoRow({ orderId, photo }: { orderId: string; photo: OrderPhoto }) {
+export function OrderPhotoRow({ area, photo }: { area: FileArea; photo: OrderPhoto }) {
   const { t } = useTranslation('workshop')
-  const { actions, access } = useRowActions()
+  const { actions, access } = useRowActions(area)
   const [open] = actions
-  const { run } = useOrderFileRunners(orderId)
+  const { run } = useFileRunners(area.store)
   const name = photoName(t, photo)
   const context: OrderDocumentRowContext = {
     open: () => run.open(photoTarget(t, photo)),
@@ -106,6 +138,7 @@ export function OrderPhotoRow({ orderId, photo }: { orderId: string; photo: Orde
       <div className="min-w-0 flex-1">
         <div className="break-words font-medium">{name}</div>
         <div className="text-xs text-muted-foreground">{meta(photo.uploadedBy, photo.uploadedAt)}</div>
+        {area.entity === 'vehicle' ? <FileOrigin area={area} orderId={photo.workshopOrderId} orderNumber={photo.workshopOrderNumber} /> : null}
       </div>
       <RegistryActionButton action={open} record={photo} runContext={context} access={access} variant="ghost" size="sm" className={BUTTON} labelClassName="sr-only" iconClassName="mr-0" />
     </li>

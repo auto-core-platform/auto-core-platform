@@ -1,7 +1,9 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
+import type { TFunction } from 'i18next'
 import { motion } from 'framer-motion'
 import { Package, Receipt, SlidersHorizontal, Trash2, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import type { PartLineStock } from '@/api/part-supply'
 import { useUndoIssueWorkshopPartLine } from '@/api/workshop-part-lines'
 import type { CostBearer, WorkshopLineItemType } from '@/api/types'
 import { DocumentMoreMenu, type MenuEntry } from '@/components/document/DocumentMoreMenu'
@@ -16,6 +18,8 @@ import {
 } from '@/components/document/document-line-layout'
 import { SIDE_ACTION } from '@/components/document/SideCardHeader'
 import { PriceNote } from '@/components/parts/PriceNote'
+import { canReplaceWithSuccessor } from '@/features/workshop/replace-with-successor'
+import { PartSuccessorNotice } from './PartSuccessorNotice'
 import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { changedRowTone, efficiencyTone, missingValueTone, partStateTone } from '@/components/status/tones'
 import { Badge } from '@/components/ui/badge'
@@ -23,6 +27,7 @@ import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
+import { PartShortage } from '@/features/part-supply/PartShortage'
 import { PartBlockerList, PartStepButton } from '@/features/workshop/components/PartBlockerList'
 import { UndoIssueBinDialog } from '@/features/workshop/components/UndoIssueBinDialog'
 import { partBlockerAction, partBlockerLabel } from '@/features/workshop/part-blockers'
@@ -153,6 +158,22 @@ function LineNotes({ item }: { item: TaskLineItem }) {
   )
 }
 
+/** AUT-4058: a superseded part says so, with the successor's stock. */
+function LineSuccessor({ item, readOnly, orderId }: Pick<TaskLineRowProps, 'item' | 'readOnly' | 'orderId'>) {
+  const supply = usePartSupplyState()
+  if (item.type !== 'PART' || !item.catalogItemId) return null
+  const ordered = (supply?.lines.get(item.id)?.orders.length ?? 0) > 0
+  return (
+    <PartSuccessorNotice
+      orderId={orderId}
+      lineId={item.id}
+      catalogItemId={item.catalogItemId}
+      replaceable={!readOnly && !ordered && canReplaceWithSuccessor(item)}
+      lineName={lineName(item)}
+    />
+  )
+}
+
 /** "Std." for labor by time, the unit of the part ("Stk." without one); a fee or a fixed price counts nothing. */
 function useLineUnit(item: TaskLineItem): { unit: string; hours: boolean } {
   const { t } = useTranslation('workshop')
@@ -244,15 +265,26 @@ function LaborState({ item, readOnly, lineError, updates }: CellProps) {
   )
 }
 
+function stockWord({ state, missingQty }: PartLineStock, t: TFunction<['workshop', 'enums']>): { text: string; look: string } {
+  if (state === 'RESERVED') return { text: t('workshop:taskLineEditor.partReserved'), look: 'text-info' }
+  const key = state === 'PARTIAL' ? 'workshop:taskLineEditor.partPartial' : 'workshop:taskLineEditor.partShort'
+  return { text: t(key, { qty: formatNumber(missingQty) }), look: 'text-warning' }
+}
+
+/** What the stock of the site says about a part nobody has ordered. */
+function siteWord(item: TaskLineItem, stock: PartLineStock | undefined, missing: ReadonlySet<string>, t: TFunction<['workshop', 'enums']>): { text: string; look: string } | null {
+  if (stock) return stockWord(stock, t)
+  if (missing.has(item.id)) return { text: t('workshop:taskLineEditor.partMissing'), look: 'text-warning' }
+  return item.catalogItemId ? { text: t('workshop:taskLineEditor.partInStock'), look: 'text-info' } : null
+}
+
 /** An open part says why it is open, as far as the site knows. */
 function usePartSupplyWord(item: TaskLineItem): { text: string; look: string } | null {
-  const { t } = useTranslation('workshop')
+  const { t } = useTranslation(['workshop', 'enums'])
   const supply = usePartSupplyState()
   if (item.partExecutionStatus !== 'REQUESTED' && item.partExecutionStatus !== 'PENDING_PICK') return null
-  if ((supply?.lines.get(item.id)?.orders.length ?? 0) > 0) return { text: t('taskLineEditor.partOrdered'), look: 'text-info' }
-  if (!supply?.missingLineIds) return null
-  if (supply.missingLineIds.has(item.id)) return { text: t('taskLineEditor.partMissing'), look: 'text-warning' }
-  return item.catalogItemId ? { text: t('taskLineEditor.partInStock'), look: 'text-info' } : null
+  if ((supply?.lines.get(item.id)?.orders.length ?? 0) > 0) return { text: t('workshop:taskLineEditor.partOrdered'), look: 'text-info' }
+  return supply?.missingLineIds ? siteWord(item, supply.stock.get(item.id), supply.missingLineIds, t) : null
 }
 
 function StateDot() {
@@ -472,6 +504,8 @@ export function TaskLineRow({ merged, mixedVat, ...line }: TaskLineRowProps) {
         </div>
         <LineMeta item={item} mixedVat={mixedVat} taskCostBearer={line.taskCostBearer} onEnterPrice={cell.readOnly ? undefined : enterPrice} />
         <LineNotes item={item} />
+        {line.readOnly ? null : <PartShortage item={item} orderId={line.orderId} />}
+        <LineSuccessor item={item} readOnly={readOnly} orderId={line.orderId} />
       </div>
       <div role="cell" className="min-w-0">
         <CardLabel>{t('taskLineEditor.colQty')}</CardLabel>

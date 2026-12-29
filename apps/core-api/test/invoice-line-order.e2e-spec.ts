@@ -236,6 +236,40 @@ describe('Invoice line order (e2e, AUT-2540)', () => {
     expect(res.body.message).toContain('Line item 3');
   });
 
+  it.each([
+    { target: 50, rounding: undefined },
+    // No discount gives 50.07 at 20 %: the rounding row carries the cent.
+    { target: 50.07, rounding: expect.stringMatching(/^-?0\.01$/) },
+  ])(
+    'final price $target: the issued invoice states exactly this gross and the discount (AUT-4064)',
+    async ({ target, rounding }) => {
+      const invoiceId = await createDraft();
+
+      await auth(api().patch(`/api/invoices/${invoiceId}/discounts`))
+        .send({ targetGross: 60.01 })
+        .expect(422);
+      await auth(api().patch(`/api/invoices/${invoiceId}/discounts`))
+        .send({ targetGross: target })
+        .expect(200);
+      await auth(api().patch(`/api/invoices/${invoiceId}/issue`)).expect(200);
+
+      const issued = await prisma.invoice.findFirstOrThrow({
+        where: { id: invoiceId },
+        select: { snapshot: true, total_gross: true },
+      });
+      const snapshot = issued.snapshot as {
+        total_gross: string;
+        rounding_amount?: string;
+      };
+      expect(snapshot.total_gross).toBe(target.toFixed(2));
+      expect(snapshot.rounding_amount).toEqual(rounding);
+      expect(issued.total_gross.toFixed(2)).toBe(target.toFixed(2));
+      expect(lettersAndDigits(await renderPdfText(snapshot))).toContain(
+        lettersAndDigits('Rabatt'),
+      );
+    },
+  );
+
   it('legacy issued invoice: detail and MCP follow the frozen snapshot order before and after the backfill', async () => {
     const invoiceId = await createDraft();
     await auth(api().patch(`/api/invoices/${invoiceId}/issue`)).expect(200);

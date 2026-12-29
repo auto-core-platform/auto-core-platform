@@ -148,6 +148,7 @@ export function PurchaseOrderHeader({
 
   return (
     <PageHeader
+      record
       title={po.order_number}
       description={t("shared.vendorLabel", { name: po.vendor?.name ?? "" })}
       actions={

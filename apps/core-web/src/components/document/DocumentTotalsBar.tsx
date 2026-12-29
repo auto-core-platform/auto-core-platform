@@ -38,6 +38,8 @@ export interface DocumentTotalsBarProps {
   disabledReason?: { id: string; text: string | null | undefined }
   /** The reason has a line of its own that is always there, so the bar keeps its height while the page loads. */
   steadyReason?: boolean
+  /** A row of further actions below the totals and the primary action. */
+  secondaryRow?: ReactNode
   /** Content that expands below the bar (e.g. the checkout panel). */
   children?: ReactNode
   /** The expanded content scrolls inside the bar on phones. */
@@ -92,6 +94,7 @@ export function DocumentTotalsBar({
   hint,
   primaryAction,
   disabledReason,
+  secondaryRow,
   children,
   expanded = false,
   label,
@@ -137,14 +140,21 @@ export function DocumentTotalsBar({
             {reasonLine && !steadyReason ? <DisabledReason {...reasonLine} className={cn('text-right max-md:text-left', layout.reason)} /> : null}
           </div>
         </div>
-        {reasonLine && steadyReason ? (
-          <div className="mt-1 h-4 text-right">
-            <DisabledReason {...reasonLine} className="truncate" />
-          </div>
-        ) : null}
+        {steadyReason ? <SteadyReasonLine reasonLine={reasonLine} /> : null}
+        {secondaryRow}
       </div>
       {children}
     </section>
+  )
+}
+
+/** The reason on its own line, which keeps its height while it is empty. */
+function SteadyReasonLine({ reasonLine }: { reasonLine: { id: string; reason: string | null | undefined } | null }) {
+  if (!reasonLine) return null
+  return (
+    <div className="mt-1 h-4 text-right">
+      <DisabledReason {...reasonLine} className="truncate" />
+    </div>
   )
 }
 

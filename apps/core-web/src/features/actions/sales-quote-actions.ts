@@ -23,6 +23,12 @@ export function canSendSalesQuote(order: SalesOrder): boolean {
   return isOpenQuote(order) && !isSalesQuoteExpired(order) && Boolean(order.customer.email)
 }
 
+/** Why an open quote cannot be mailed. */
+function sendBlockReason(order: SalesOrder) {
+  if (!isOpenQuote(order) || canSendSalesQuote(order)) return null
+  return isSalesQuoteExpired(order) ? ('orders.quote.sendExpired' as const) : ('orders.quote.sendNoEmail' as const)
+}
+
 /** PDF, e-mail, convert and reject of a parts quote (AUT-3370). */
 export function createSalesQuoteActions(t: TFunction<'sales'>): SalesQuoteAction[] {
   return [
@@ -43,6 +49,10 @@ export function createSalesQuoteActions(t: TFunction<'sales'>): SalesQuoteAction
       isAllowed: canUpdateSalesOrder,
       isEnabled: canSendSalesQuote,
       whenUnavailable: (order) => (isOpenQuote(order) ? 'disable' : 'hide'),
+      unavailableReason: (order) => {
+        const reason = sendBlockReason(order)
+        return reason ? t(reason) : undefined
+      },
       confirm: (order) => ({
         title: t('orders.quote.sendTitle'),
         description: t('orders.quote.sendConfirm', { email: order.customer.email }),

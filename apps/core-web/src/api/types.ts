@@ -116,6 +116,8 @@ export type WorkshopOrder = Omit<
     scheduledEndAt?: string | null
     /** AUT-3915: set while the order is an accepted appointment whose intake can be taken back. */
     intakeUndoOffered?: boolean
+    /** AUT-4028: the cancellation can be taken back. */
+    cancelReopenOffered?: boolean
     tasks?: WorkshopTask[]
     invoice?: OpenApiSchemas['WorkshopInvoiceSummaryDto'] | null
     updatedAt?: string

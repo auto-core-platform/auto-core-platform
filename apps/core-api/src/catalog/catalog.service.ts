@@ -8,7 +8,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { LocationType, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -33,10 +33,16 @@ import {
 } from '../labor/labor-operation-match.js';
 import { findExactFirst } from './order-part-search.js';
 import { withStandardHours } from '../labor/labor-time-hours.js';
+import { onlyVisibleCatalogItems } from '../inventory/catalog-item-lifecycle.js';
 import {
-  discontinuedMark,
-  onlyVisibleCatalogItems,
-} from '../inventory/catalog-item-lifecycle.js';
+  catalogPartSelect,
+  loadPartSuccessors,
+  successorsFirst,
+  supersededByMark,
+  toCatalogPart,
+  type CatalogPartResult,
+  type CatalogPartRow,
+} from './catalog-part-successors.js';
 
 const SEARCH_LIMIT = 20;
 
@@ -111,7 +117,17 @@ export class CatalogService {
         makeBrandId ?? vehicle.make_brand_id,
       );
 
-    const partResults = this.transformPartResults(catalogItems, masterParts);
+    const successors = await loadPartSuccessors(
+      this.prisma,
+      tenantId,
+      siteId,
+      catalogItems,
+    );
+    const partResults = this.transformPartResults(
+      catalogItems,
+      successors,
+      masterParts,
+    );
     const awMinutes = await resolveAwMinutes(
       this.prisma,
       tenantId,
@@ -312,44 +328,7 @@ export class CatalogService {
           tenant_id: tenantId,
           ...match,
         }),
-        select: {
-          id: true,
-          sku: true,
-          name: true,
-          cost_price: true,
-          deactivated_at: true,
-          retail_price: true,
-          brand: {
-            select: {
-              name: true,
-            },
-          },
-          stocks: {
-            where: {
-              tenant_id: tenantId,
-              location: {
-                tenant_id: tenantId,
-                site_id: siteId,
-                type: {
-                  notIn: [
-                    LocationType.staging_tote,
-                    LocationType.in_transit,
-                    LocationType.blocked,
-                  ],
-                },
-              },
-            },
-            select: {
-              quantity_on_hand: true,
-              location: {
-                select: {
-                  code: true,
-                },
-              },
-            },
-            orderBy: [{ location: { code: 'asc' } }],
-          },
-        },
+        select: catalogPartSelect(tenantId, siteId),
         orderBy: [{ sku: 'asc' }],
         take: SEARCH_LIMIT,
       }),
@@ -393,19 +372,8 @@ export class CatalogService {
   }
 
   private transformPartResults(
-    catalogItems: Array<{
-      id: string;
-      sku: string;
-      name: string;
-      cost_price: Prisma.Decimal | null;
-      deactivated_at?: Date | null;
-      retail_price: Prisma.Decimal;
-      brand: { name: string } | null;
-      stocks: Array<{
-        quantity_on_hand: Prisma.Decimal;
-        location: { code: string };
-      }>;
-    }>,
+    catalogItems: CatalogPartRow[],
+    successors: ReadonlyMap<string, CatalogPartRow>,
     masterParts: Array<{
       id: string;
       supplier_part_number: string;
@@ -414,46 +382,18 @@ export class CatalogService {
       brand: string;
     }>,
   ) {
-    const partResults: Array<{
-      id: string;
-      catalogItemId: string | null;
-      supplierPartNumber: string;
-      oemNumber: string | null;
-      description: string;
-      brand: string | null;
-      quantityOnHand: number;
-      binLocation: string | null;
-      costPrice: number | null;
-      retailPrice: number | null;
-      discontinued?: boolean;
-    }> = [];
+    const partResults: CatalogPartResult[] = [];
     const seenPartNumbers = new Set<string>();
 
-    for (const item of catalogItems) {
+    for (const item of successorsFirst(catalogItems, successors)) {
       const normalizedSku = item.sku.toLowerCase();
       if (seenPartNumbers.has(normalizedSku)) {
         continue;
       }
       seenPartNumbers.add(normalizedSku);
-      const quantityOnHand = item.stocks.reduce(
-        (sum, stock) => sum + Number(stock.quantity_on_hand),
-        0,
-      );
-      const preferredLocation = item.stocks.find(
-        (stock) => Number(stock.quantity_on_hand) > 0,
-      );
       partResults.push({
-        id: item.id,
-        catalogItemId: item.id,
-        supplierPartNumber: item.sku,
-        oemNumber: null,
-        description: item.name,
-        ...discontinuedMark(item),
-        brand: item.brand?.name ?? null,
-        quantityOnHand,
-        binLocation: preferredLocation?.location.code ?? null,
-        costPrice: item.cost_price === null ? null : Number(item.cost_price),
-        retailPrice: Number(item.retail_price),
+        ...toCatalogPart(item),
+        ...supersededByMark(successors.get(item.id)),
       });
       if (partResults.length >= SEARCH_LIMIT) {
         return partResults;
@@ -474,6 +414,7 @@ export class CatalogService {
         description: part.description,
         brand: part.brand,
         quantityOnHand: 0,
+        quantityFree: 0,
         binLocation: null,
         costPrice: null,
         retailPrice: null,

@@ -51,6 +51,7 @@ async function openDialog(page: Page, { language = 'de', viewport = VIEWPORTS[0]
   await page.getByTestId('order-status-item-workOrder.cancel').click()
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toBeVisible()
+  await dialog.getByRole('radio', { name: language === 'de' ? 'Kunde abgesagt' : 'Customer cancelled' }).check()
   const confirm = dialog.getByRole('button', { name: language === 'de' ? 'Stornieren' : 'Cancel order' })
   return { dialog, confirm, cancelBodies }
 }
@@ -91,7 +92,7 @@ test.describe('AUT-3784: cancel an order from an online booking', () => {
 
     await expect(header(page)).toContainText('Storniert')
     await expect(page.getByText('Auftrag storniert, Absage wird gesendet')).toBeVisible()
-    expect(cancelBodies).toEqual([{ notifyCustomer: true, customerMessage: 'Unsere Hebebühne ist defekt.' }])
+    expect(cancelBodies).toEqual([{ reason: 'CUSTOMER_CANCELLED', notifyCustomer: true, customerMessage: 'Unsere Hebebühne ist defekt.' }])
     await testInfo.attach('aut3784-cancel-notice-sent-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
@@ -101,12 +102,12 @@ test.describe('AUT-3784: cancel an order from an online booking', () => {
     const { dialog, confirm, cancelBodies } = await openDialog(page)
 
     await dialog.getByRole('checkbox').click()
-    await expect(dialog.getByRole('textbox')).toHaveCount(0)
+    await expect(dialog.getByRole('textbox', { name: 'Nachricht (optional)' })).toHaveCount(0)
     await testInfo.attach('aut3784-cancel-notice-unticked-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await confirm.click()
 
     await expect(header(page)).toContainText('Storniert')
-    expect(cancelBodies).toEqual([null])
+    expect(cancelBodies).toEqual([{ reason: 'CUSTOMER_CANCELLED' }])
     expect(errors).toEqual([])
   })
 
@@ -120,7 +121,7 @@ test.describe('AUT-3784: cancel an order from an online booking', () => {
     await confirm.click()
 
     await expect(header(page)).toContainText('Storniert')
-    expect(cancelBodies).toEqual([null])
+    expect(cancelBodies).toEqual([{ reason: 'CUSTOMER_CANCELLED' }])
     expect(errors).toEqual([])
   })
 
