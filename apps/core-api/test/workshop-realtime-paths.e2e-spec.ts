@@ -153,6 +153,7 @@ describe('Workshop order realtime paths carry entityId and siteId (AUT-2508 e2e)
 
     await request(app.getHttpServer())
       .post(`/api/workshop/orders/${order.id}/cancel`)
+      .send({ reason: 'DUPLICATE' })
       .set('Authorization', `Bearer ${tenant.authToken}`)
       .expect(200);
 

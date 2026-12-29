@@ -11,6 +11,8 @@ import deCommon from '../../../../../locales/de/common.json' with { type: 'json'
 
 const oi = deWorkshop.orderIntake
 const ss = deWorkshop.startService
+const missingFields = (...labels: string[]) => oi.blocked.customerFields.replace('{{fields}}', labels.join(', '))
+const kmAndFuelMissing = missingFields(oi.odometerPlaceholder, oi.fuelPlaceholder)
 const openWo20260007 = oi.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-0007')
 
 const mockNavigate = vi.fn()
@@ -36,6 +38,10 @@ vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => (
   }),
 }))
 vi.mock('@/api/vehicles')
+// AUT-3911: "Wer zahlt?" is covered in IntakeWhoPays.test.tsx; off here.
+vi.mock('@/api/useFinance', () => ({ useFinanceSettings: () => ({ data: undefined }) }))
+vi.mock('@/api/payer-availability', () => ({ usePayerAvailability: () => ({ data: undefined }) }))
+vi.mock('./IntakeWhoPays', () => ({ IntakeWhoPays: () => null }))
 // The assign dialog needs access and query providers; its own flow is covered in the intake dashboard tests.
 vi.mock('@/pages/workshop/IntakeAssignOwner', () => ({
   useCanAssignIntakeOwner: () => true,
@@ -63,7 +69,7 @@ vi.mock('sonner', () => ({
 }))
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
-  Link: ({ to, children }: { to: string; children: import('react').ReactNode }) => <a href={to}>{children}</a>,
+  Link: ({ to, children, ...props }: { to: string; children: import('react').ReactNode }) => <a href={to} {...props}>{children}</a>,
 }))
 vi.mock('@/api/auth-session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/auth-session')>()
@@ -123,6 +129,7 @@ describe('WorkshopOrderIntakeDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     session.role = 'SERVICE_ADVISOR'
+    vi.mocked(workshopApi.useVehicleOpenOrders).mockReturnValue({ data: { orders: [] }, isError: false } as never)
     vi.mocked(workshopApi.usePayerProposal).mockReturnValue({ data: undefined, isError: false } as never)
     vi.mocked(vehiclesApi.useSetVehiclePayer).mockReturnValue({ mutateAsync: vi.fn() } as never)
     vi.mocked(workshopApi.useRegistrationIntakeOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
@@ -249,6 +256,57 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     await waitFor(() => expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ billToCustomerId: null })))
     await waitFor(() => expect(setPayer).toHaveBeenCalledWith({ vehicleId: 'vehicle-1', customerId: 'customer-1' }))
+  })
+
+  it('names the open order right after the vehicle is picked, before anything is typed (AUT-4029)', async () => {
+    vi.mocked(workshopApi.useVehicleOpenOrders).mockReturnValue({
+      data: { orders: [{ id: 'wo-89', orderNumber: 'WO-2026-0089', status: 'INTAKE', siteName: 'Graz', activeSite: true }] },
+      isError: false,
+    } as never)
+    const createTask = vi.fn().mockResolvedValue({ id: 'task-1' })
+    vi.mocked(workshopApi.useCreateWorkshopTask).mockReturnValue({ mutateAsync: createTask, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    expect(screen.getByTestId('intake-vehicle-orders')).toHaveTextContent('WO-2026-0089')
+
+    fireEvent.change(document.getElementById('order-intake-notes') as HTMLTextAreaElement, { target: { value: 'Bremsen quietschen' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.vehicleOrders.addTask }))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/wo-89'))
+    expect(createTask).toHaveBeenCalledWith({ orderId: 'wo-89', title: 'Bremsen quietschen' })
+  })
+
+  it('asks before "Öffnen" drops typed input and leaves only on "discard" (AUT-4029)', () => {
+    vi.mocked(workshopApi.useVehicleOpenOrders).mockReturnValue({
+      data: { orders: [{ id: 'wo-85', orderNumber: 'WO-2026-0085', status: 'COMPLETED', siteName: 'Graz', activeSite: true }] },
+      isError: false,
+    } as never)
+    const onOpenChange = vi.fn()
+    render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+
+    fireEvent.click(screen.getByRole('link', { name: oi.vehicleOrders.view }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deCommon.discardChanges.keep }))
+    expect(document.getElementById('order-intake-odometer')).toHaveValue('12000')
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('link', { name: oi.vehicleOrders.view }))
+    discardInput()
+    expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/wo-85')
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the other order without asking while nothing is typed (AUT-4029)', () => {
+    vi.mocked(workshopApi.useVehicleOpenOrders).mockReturnValue({
+      data: { orders: [{ id: 'wo-85', orderNumber: 'WO-2026-0085', status: 'COMPLETED', siteName: 'Graz', activeSite: true }] },
+      isError: false,
+    } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fireEvent.click(screen.getByRole('link', { name: oi.vehicleOrders.view }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/wo-85')
   })
 
   it('shows the last reading and submits an odometer with a thousands separator (AUT-1960)', async () => {
@@ -518,7 +576,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(document.getElementById('order-intake-odometer')).toHaveAttribute('aria-required', 'true')
     expect(document.getElementById('order-intake-fuel')).toHaveAttribute('aria-required', 'true')
     expect(screen.getByRole('button', { name: oi.takeOrder })).toBeDisabled()
-    expect(screen.getByText(oi.reason.odometer)).toBeInTheDocument()
+    expect(screen.getByText(kmAndFuelMissing)).toBeInTheDocument()
   })
 
   it('shows the pickup in German date format, empty, whatever the browser locale (AUT-2639)', async () => {
@@ -607,8 +665,8 @@ describe('WorkshopOrderIntakeDialog', () => {
 
     expect(create).toBeDisabled()
     expect(create).not.toHaveAttribute('title')
-    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.odometer)
-    expect(create).toHaveAccessibleDescription(oi.reason.odometer)
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(kmAndFuelMissing)
+    expect(create).toHaveAccessibleDescription(kmAndFuelMissing)
 
     fireEvent.change(odometer, { target: { value: '12000' } })
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.fuel)
@@ -750,10 +808,11 @@ describe('WorkshopOrderIntakeDialog', () => {
     }
     const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
-    jumpsTo(oi.reason.vehicleId, oi.vinPlaceholder)
+    // AUT-4044: every missing vehicle field is named; a single one keeps its own short line.
+    jumpsTo(missingFields(`${oi.vinPlaceholder}/${oi.platePlaceholder}`, oi.makePlaceholder, oi.modelPlaceholder), oi.vinPlaceholder)
     type(oi.platePlaceholder, 'W-1')
     expect(screen.getByLabelText(oi.vinPlaceholder)).not.toHaveAttribute('aria-required')
-    jumpsTo(oi.reason.make, oi.makePlaceholder)
+    jumpsTo(missingFields(oi.makePlaceholder, oi.modelPlaceholder), oi.makePlaceholder)
     type(oi.makePlaceholder, 'VW')
     jumpsTo(oi.reason.model, oi.modelPlaceholder)
     type(oi.modelPlaceholder, 'Golf')
@@ -763,6 +822,35 @@ describe('WorkshopOrderIntakeDialog', () => {
     type(oi.firstName, 'Pilot')
     fireEvent.click(within(screen.getByTestId('disabled-reason')).getByRole('button'))
     expect(screen.getByLabelText(oi.lastName)).toHaveFocus()
+  })
+
+  it('names the only missing vehicle field alone (AUT-4044)', async () => {
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.mouseDown(screen.getByRole('tab', { name: oi.tabNewVehicle }), { button: 0 })
+    fireEvent.change(await screen.findByLabelText(oi.platePlaceholder), { target: { value: 'W-1' } })
+    fireEvent.change(screen.getByLabelText(oi.modelPlaceholder), { target: { value: 'Golf' } })
+
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent(oi.reason.make)
+  })
+
+  it.each(['escape', 'cancel', 'close'] as const)('stays open on %s while the order is being created (AUT-4044)', async (how) => {
+    let finish: (order: { id: string }) => void = () => undefined
+    const createOrder = vi.fn(() => new Promise<{ id: string }>((resolve) => { finish = resolve }))
+    vi.mocked(workshopApi.useCreateWorkshopOrder).mockReturnValue({ mutateAsync: createOrder, isPending: false } as never)
+    const onOpenChange = vi.fn()
+    render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} />)
+    fireEvent.click(await screen.findByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+    fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
+    await waitFor(() => expect(createOrder).toHaveBeenCalled())
+
+    CLOSE_PATHS[how]()
+
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await act(async () => finish({ id: 'order-1' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-1')
   })
 
   it('labels the company fields and jumps to the missing company name (AUT-3932)', async () => {
@@ -1333,7 +1421,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     expect(screen.queryByRole('button', { name: openWo20260007 })).not.toBeInTheDocument()
   })
 
-  it('does not keep a conflict from an attempt the user cancelled', async () => {
+  it('cannot cancel a running create, and shows its refusal in the open dialog (AUT-4044)', async () => {
     let rejectOrder: (reason: unknown) => void = () => undefined
     const pendingOrder = new Promise((_resolve, reject) => {
       rejectOrder = reject
@@ -1348,7 +1436,8 @@ describe('WorkshopOrderIntakeDialog', () => {
     fillIntakeValues()
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     fireEvent.click(screen.getByRole('button', { name: oi.cancel }))
-    discardInput()
+    CLOSE_PATHS.escape()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
     rejectOrder(
       Object.assign(new Error('Vehicle already has active order WO-2026-0007'), {
         status: 409,
@@ -1362,10 +1451,7 @@ describe('WorkshopOrderIntakeDialog', () => {
     )
     await act(() => new Promise((done) => setTimeout(done, 30)))
 
-    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
-
-    expect(screen.queryByRole('button', { name: openWo20260007 })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('intake-create-error')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: openWo20260007 })).toBeInTheDocument()
   })
 
   describe('scheduled appointment (AUT-1955)', () => {

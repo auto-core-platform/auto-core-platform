@@ -1,6 +1,9 @@
 import type { Prisma } from '@prisma/client';
 import { ONLINE_ORDER_FACTS_SELECT } from './workshop-estimate-online-order.js';
-import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import {
+  WORKSHOP_LINE_ITEM_ORDER,
+  WORKSHOP_TASK_ORDER,
+} from './workshop-line-item-order.js';
 
 export const ORDER_FOR_ESTIMATE_SELECT = {
   id: true,
@@ -16,9 +19,11 @@ export const ORDER_FOR_ESTIMATE_SELECT = {
     select: { make: true, model: true, year: true, vin: true, plate: true },
   },
   tasks: {
-    orderBy: { sequence: 'asc' },
+    orderBy: WORKSHOP_TASK_ORDER,
     select: {
       id: true,
+      title: true,
+      is_mandatory: true,
       cost_bearer: true,
       line_items: {
         orderBy: WORKSHOP_LINE_ITEM_ORDER,

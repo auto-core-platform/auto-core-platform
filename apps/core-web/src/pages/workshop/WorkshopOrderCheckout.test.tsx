@@ -123,9 +123,9 @@ function Palette() {
   )
 }
 
-function Page({ current }: { current: WorkshopOrder }) {
+function Page({ current, invalidDiscount }: { current: WorkshopOrder; invalidDiscount?: boolean }) {
   const createDraft = useCreateDraftInvoice()
-  const step = useWorkshopOrderCheckout(current, createDraft)
+  const step = useWorkshopOrderCheckout(current, createDraft, invalidDiscount)
   return (
     <>
       {step.offered ? (
@@ -140,15 +140,18 @@ function Page({ current }: { current: WorkshopOrder }) {
   )
 }
 
-function renderPage(current: object = order) {
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+function renderPage(current: object = order, invalidDiscount?: boolean) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const page = (invalid?: boolean) => (
+    <QueryClientProvider client={client}>
       <MemoryRouter>
-        <Page current={current as WorkshopOrder} />
+        <Page current={current as WorkshopOrder} invalidDiscount={invalid} />
         <Palette />
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const view = render(page(invalidDiscount))
+  return { setInvalidDiscount: (invalid: boolean) => view.rerender(page(invalid)) }
 }
 
 async function openDialog(name: string = text.pay) {
@@ -263,7 +266,38 @@ describe('Abrechnen und kassieren on the workshop order (AUT-4738)', () => {
     renderPage()
     expect(await screen.findByTestId('palette-workOrder.checkoutAndPay')).toBeTruthy()
     fireEvent.click(screen.getByTestId('palette-workOrder.checkoutAndPay'))
-    expect(await screen.findByRole('dialog')).toBeTruthy()
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByTestId('checkout-amount').textContent).toContain('120,00')
+  })
+
+  it('WHEN a discount is invalid THEN "Abrechnen und kassieren" creates and issues nothing, also from Cmd+K (AUT-4063)', async () => {
+    renderPage(order, true)
+    const button = await screen.findByRole<HTMLButtonElement>('button', { name: text.pay })
+
+    expect(button.disabled).toBe(true)
+    expect(button).toHaveAccessibleDescription(deWorkshop.checkoutSummary.disabledInvalidDiscount)
+    fireEvent.click(button)
+    fireEvent.click(screen.getByTestId('palette-workOrder.checkoutAndPay'))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(writes()).toEqual([])
+  })
+
+  it('WHEN a discount turns invalid under an open dialog THEN confirming creates and issues nothing (AUT-4063)', async () => {
+    const page = renderPage()
+    const dialog = await openDialog()
+    page.setInvalidDiscount(true)
+    pay(dialog)
+
+    expect(await within(dialog).findByText(deWorkshop.checkoutSummary.disabledInvalidDiscount)).toBeTruthy()
+    expect(writes()).toEqual([])
+  })
+
+  it('WHEN the invoice is already issued THEN a left-over entry does not block collecting (AUT-4063)', async () => {
+    invoice = { status: 'FINALIZED', invoice_number: 'RE-1', outstanding_amount: '120.00' }
+    renderPage({ ...order, status: 'INVOICED', invoices: [{ id: 'inv-1', status: 'FINALIZED' }] }, true)
+
+    expect((await screen.findByRole<HTMLButtonElement>('button', { name: text.collect })).disabled).toBe(false)
   })
 
   it.each(['invoice.issue', 'invoice.settlement.record'])(

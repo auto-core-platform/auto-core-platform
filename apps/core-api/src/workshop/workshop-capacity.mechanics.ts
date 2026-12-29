@@ -3,6 +3,10 @@ import { combinedDayPart } from '../hr/hr-attendance-leave.js';
 import { expectedMinutesForScheduleDay } from '../hr/hr-work-schedule.time.js';
 import type { WorkshopCapacityMechanicDto } from './dto/workshop-capacity.dto.js';
 import {
+  bookedHoursAhead,
+  hoursAheadUntil,
+} from './workshop-capacity.ahead.js';
+import {
   buildCapacityCell,
   compareOrders,
   openWindowHours,
@@ -40,7 +44,15 @@ export type CapacityMechanicInput = {
   /** AUT-3066: share of the scheduled hours that counts as capacity; absent = 100. */
   sharePercentOn?: (date: string) => number;
   /** Booked leave as inclusive ISO date ranges. */
-  leaves: { startOn: string; endOn: string; dayPart?: LeaveDayPart }[];
+  leaves: CapacityLeave[];
+  /** AUT-3835: requests still awaiting a decision; they never reduce capacity. */
+  pendingLeaves?: CapacityLeave[];
+};
+
+type CapacityLeave = {
+  startOn: string;
+  endOn: string;
+  dayPart?: LeaveDayPart;
 };
 
 /** The version in force on `date`: the latest one that started on or before it. */
@@ -71,6 +83,15 @@ export function worksAtSiteOn(
   );
 }
 
+function scheduledDay(
+  schedule: CapacityScheduleVersion,
+  date: string,
+): CapacityScheduleDay | undefined {
+  const { year, month, day } = parseLocalDate(date);
+  const weekday = isoWeekdayFromUtcDate(year, month, day);
+  return schedule.days.find((entry) => entry.weekday === weekday);
+}
+
 /**
  * Hours a mechanic can work on a day: the work schedule's net hours, capped by
  * the site's open window (zero on closed days and holidays). Without any
@@ -89,9 +110,7 @@ export function mechanicDayCapacity(
   if (schedule.siteId !== null && schedule.siteId !== siteId) {
     return ZERO;
   }
-  const { year, month, day: dayOfMonth } = parseLocalDate(day.date);
-  const weekday = isoWeekdayFromUtcDate(year, month, dayOfMonth);
-  const scheduled = schedule.days.find((entry) => entry.weekday === weekday);
+  const scheduled = scheduledDay(schedule, day.date);
   if (!scheduled) {
     return ZERO;
   }
@@ -104,14 +123,23 @@ export function mechanicDayCapacity(
 function effectiveLeaveDayPart(
   mechanic: CapacityMechanicInput,
   date: string,
+  leaves = mechanic.leaves,
 ): LeaveDayPart | null {
-  const matching = mechanic.leaves
+  const matching = leaves
     .filter((leave) => leave.startOn <= date && date <= leave.endOn)
     .map((leave, index) => ({
       id: `${mechanic.id}-${index}`,
       dayPart: leave.dayPart ?? LeaveDayPart.FULL,
     }));
   return combinedDayPart(matching);
+}
+
+/** AUT-3066: the part of a mechanic's clock hours that counts as capacity. */
+function productiveShare(
+  mechanic: CapacityMechanicInput,
+  date: string,
+): Prisma.Decimal {
+  return new Prisma.Decimal(mechanic.sharePercentOn?.(date) ?? 100).div(100);
 }
 
 function leaveAdjustedCapacity(
@@ -121,10 +149,85 @@ function leaveAdjustedCapacity(
   dayPart: LeaveDayPart | null,
 ): Prisma.Decimal {
   if (dayPart === LeaveDayPart.FULL) return ZERO;
-  const full = mechanicDayCapacity(mechanic, day, siteId)
-    .mul(mechanic.sharePercentOn?.(day.date) ?? 100)
-    .div(100);
+  const full = mechanicDayCapacity(mechanic, day, siteId).mul(
+    productiveShare(mechanic, day.date),
+  );
   return dayPart === null ? full : full.div(2);
+}
+
+/**
+ * AUT-3837: what is left of a mechanic's `capacity` from now: the open time until
+ * the shift ends; with afternoon leave the half day is used up from opening on.
+ * Clock hours count by the productive share, as in `capacity`.
+ * Undefined on other days than today.
+ */
+function mechanicHoursLeft(
+  mechanic: CapacityMechanicInput,
+  day: CapacityDayInput,
+  capacity: Prisma.Decimal,
+  dayPart: LeaveDayPart | null,
+): Prisma.Decimal | undefined {
+  if (!day.ahead) return undefined;
+  const schedule = scheduleOn(mechanic.schedules, day.date);
+  const shift = schedule ? scheduledDay(schedule, day.date) : undefined;
+  const share = productiveShare(mechanic, day.date);
+  const left = Prisma.Decimal.min(
+    capacity,
+    hoursAheadUntil(day.ahead, day.date, shift?.end_time ?? null).mul(share),
+  );
+  if (dayPart !== LeaveDayPart.AFTERNOON) return left;
+  const unused = capacity.minus(day.ahead.elapsedHours.mul(share));
+  return Prisma.Decimal.max(Prisma.Decimal.min(left, unused), ZERO);
+}
+
+/** AUT-3837: the time left without the mechanic's work that is still ahead. */
+function mechanicFreeAhead(
+  mechanic: CapacityMechanicInput,
+  day: CapacityDayInput,
+  capacity: Prisma.Decimal,
+  dayPart: LeaveDayPart | null,
+  orders: CapacityOrderRow[],
+): Prisma.Decimal | undefined {
+  const left = mechanicHoursLeft(mechanic, day, capacity, dayPart);
+  if (!left || !day.ahead) return undefined;
+  const free = left.minus(bookedHoursAhead(day.ahead, orders));
+  return Prisma.Decimal.max(free, ZERO);
+}
+
+/**
+ * What approving the open requests of the day would change: how many of them cost hours, and how many hours.
+ */
+function pendingLeaveEffect(
+  roster: CapacityMechanicInput[],
+  day: CapacityDayInput,
+  siteId: string,
+) {
+  let count = 0;
+  let hours = ZERO;
+  for (const mechanic of roster) {
+    const booked = leaveAdjustedCapacity(
+      mechanic,
+      day,
+      siteId,
+      effectiveLeaveDayPart(mechanic, day.date),
+    );
+    const afterApproval = (requests: CapacityLeave[]) =>
+      leaveAdjustedCapacity(
+        mechanic,
+        day,
+        siteId,
+        effectiveLeaveDayPart(mechanic, day.date, [
+          ...mechanic.leaves,
+          ...requests,
+        ]),
+      );
+    const requests = mechanic.pendingLeaves ?? [];
+    hours = hours.plus(booked.minus(afterApproval(requests)));
+    count += requests.filter((request) =>
+      afterApproval([request]).lessThan(booked),
+    ).length;
+  }
+  return { count, hours };
 }
 
 /**
@@ -143,17 +246,24 @@ export function buildCapacityMechanics(input: {
     name: mechanic.name,
     days: input.days.map((day) => {
       const dayPart = effectiveLeaveDayPart(mechanic, day.date);
+      const capacity = leaveAdjustedCapacity(
+        mechanic,
+        day,
+        input.siteId,
+        dayPart,
+      );
+      const orders = input.orders
+        .filter(
+          (order) =>
+            order.mechanicId === mechanic.id && order.localDate === day.date,
+        )
+        .sort(compareOrders);
       return {
         ...buildCapacityCell({
           date: day.date,
-          capacity: leaveAdjustedCapacity(mechanic, day, input.siteId, dayPart),
-          orders: input.orders
-            .filter(
-              (order) =>
-                order.mechanicId === mechanic.id &&
-                order.localDate === day.date,
-            )
-            .sort(compareOrders),
+          capacity,
+          freeCap: mechanicFreeAhead(mechanic, day, capacity, dayPart, orders),
+          orders,
         }),
         absence: dayPart !== null ? ('LEAVE' as const) : null,
         absenceDayPart: dayPart,
@@ -199,9 +309,16 @@ export function buildCapacityStaffing(input: {
       const hours = rosterWithLeave.map(({ mechanic, dayPart }) =>
         leaveAdjustedCapacity(mechanic, day, input.siteId, dayPart),
       );
+      const hoursLeft =
+        day.ahead &&
+        rosterWithLeave.reduce((sum, { mechanic, dayPart }, index) => {
+          const left = mechanicHoursLeft(mechanic, day, hours[index], dayPart);
+          return sum.plus(left ?? ZERO);
+        }, ZERO);
       return [
         day.date,
         {
+          hoursLeft,
           hours: hours.reduce((sum, value) => sum.plus(value), ZERO),
           mechanicCount: roster.length,
           presentMechanicCount: hours.filter((value) => value.greaterThan(ZERO))
@@ -211,6 +328,7 @@ export function buildCapacityStaffing(input: {
             name: entry.mechanic.name,
             dayPart: entry.dayPart,
           })),
+          pendingLeave: pendingLeaveEffect(roster, day, input.siteId),
         },
       ];
     }),

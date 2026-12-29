@@ -15,7 +15,9 @@ import {
   ORDER_LINES_SELECT,
   readOverrunThresholdPct,
 } from './workshop-estimate-overrun-sync.js';
+import { approvedSnapshot } from './workshop-estimate-selection.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
+import { WORKSHOP_TASK_ORDER } from './workshop-line-item-order.js';
 
 export const EXTRA_WORK_UNCONFIRMED_CODE =
   'WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED';
@@ -25,7 +27,7 @@ export const EXTRA_WORK_AUDIT_SOURCE =
 /** The order lines with their cost bearers, so warranty and internal work never counts as extra work. */
 const EXTRA_WORK_ORDER_SELECT = {
   tasks: {
-    orderBy: { sequence: 'asc' },
+    orderBy: WORKSHOP_TASK_ORDER,
     select: {
       id: true,
       cost_bearer: true,
@@ -126,7 +128,7 @@ export async function loadExtraWorkState(
   if (!approved) return null;
   const baseline = await tx.workshopEstimateVersion.findFirst({
     where: { id: approved.id, tenant_id: tenantId },
-    select: { snapshot: true },
+    select: { snapshot: true, declined_task_ids: true },
   });
   const order = await tx.workshopOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
@@ -134,7 +136,10 @@ export async function loadExtraWorkState(
   });
   if (!baseline?.snapshot || !order) return null;
 
-  const snapshot = baseline.snapshot as unknown as WorkshopEstimateSnapshot;
+  const snapshot = approvedSnapshot(
+    baseline.snapshot as unknown as WorkshopEstimateSnapshot,
+    baseline.declined_task_ids,
+  );
   const current = buildCurrentEstimateForBaseline(
     collectEstimateSourceLines(order.tasks),
     snapshot,

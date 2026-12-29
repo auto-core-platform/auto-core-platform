@@ -13,10 +13,12 @@ export * from './workshop/documents'
 export * from './workshop/keys'
 export * from './workshop/normalize-order'
 export * from './workshop/order-mutations'
+export * from './workshop/payer-change'
 export {
   fetchAllWorkshopOrders,
   fetchLatestWorkshopOrder,
   useLastKnownOdometer,
+  useVehicleOpenOrders,
   usePayerProposal,
   useWorkshopOrder,
   useWorkshopOrders,
@@ -25,7 +27,7 @@ export {
   WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
   workshopOrderDetailQueryOptions,
 } from './workshop/orders'
-export type { LastKnownOdometerResponse } from './workshop/orders'
+export type { LastKnownOdometerResponse, VehicleOpenOrder } from './workshop/orders'
 export * from './workshop/picking'
 export * from './workshop/planner'
 export * from './workshop/registration-intake'

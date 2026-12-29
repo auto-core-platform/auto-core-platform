@@ -2,6 +2,7 @@ import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
 import { PartSupplyProvider } from '@/features/part-supply/PartSupplyProvider';
 import { partLinesRevision } from '@/features/part-supply/part-lines-revision';
 import { PartSupplyLoadError } from '@/features/part-supply/PartSupplyLoadError';
+import { OrderToteSlipLink } from '@/features/workshop/components/OrderToteSlipLink';
 import { revealTaskRow } from "./hooks/revealTaskRow";
 import { useExpandedTaskId } from "./hooks/useRevealLinkedLine";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
@@ -35,7 +36,10 @@ import { useWorkshopOrderCheckout } from "./hooks/useWorkshopOrderCheckout";
 import { WorkshopOrderNotices } from "./components/WorkshopOrderNotices";
 import { WorkshopOrderSide } from "./components/WorkshopOrderSide";
 import { OrderVehicleRows } from "./components/OrderVehicleRows";
+import { OrderHistory } from "./components/OrderHistory";
+import { OrderDocumentsCard } from "./components/OrderDocumentsCard";
 import { OrderBillingNotice } from "./components/OrderBillingNotice";
+import { OrderPayerSummary } from "./components/OrderPayerSummary";
 import { isInvoiceCreditEligible } from "@/features/actions/invoice-actions";
 import { hasInvoiceBalance } from "@/pages/sales/invoice-balance-display";
 import type { Outstanding } from "@/pages/sales-orders/sales-order-main-action";
@@ -44,11 +48,14 @@ import { TaskList, toTaskLineItems } from "./components/TaskList";
 import { OrderDiscountAllLines } from "./components/OrderDiscountAllLines";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
 import { CheckoutFooter } from "./components/CheckoutFooter";
+import { CheckoutMissingWork } from "./components/CheckoutMissingWork";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { AbortOrderDialog } from "./components/AbortOrderDialog";
 import { OrderCancelDialog } from "./components/OrderCancelDialog";
 import { IntakeSlotDialog } from "./components/IntakeSlotDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
+import { IssuePreviewButton } from "./components/IssuePreviewButton";
+import { IssuedInvoiceActions } from "./components/IssuedInvoiceActions";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { InvoicePreviewDialog } from "@/pages/sales/InvoicePreviewDialog";
 import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard";
@@ -152,7 +159,7 @@ function useWorkshopOrderPage(order: WorkshopOrder) {
   });
   const pickerl = useWorkshopPickerlPrompt(order, checkout.tasks);
   const orderActions = useWorkshopOrderActions(order, isLocked);
-  const { cancel, abort, intakeUndo } = useWorkshopOrderEnd(order);
+  const { cancel, abort, intakeUndo, reopenCancelled } = useWorkshopOrderEnd(order);
   const tech = useWorkshopTechAssignment(order);
   const schedule = useWorkshopOrderSchedule(order);
   const fitment = useWorkshopFitmentSearch(order);
@@ -170,7 +177,7 @@ function useWorkshopOrderPage(order: WorkshopOrder) {
   const step = useWorkshopOrderStep(order, checkInHref);
   const finish = useFinishWorkshopOrder({ order, tasks: checkout.tasks, taskActions });
 
-  const { actionBinding, newTaskInputRef, supplementary } = useWorkOrderDetailActionBinding({
+  const { actionBinding, newTaskInputRef, supplementary, internalClose } = useWorkOrderDetailActionBinding({
     order,
     access,
     checkout,
@@ -186,13 +193,14 @@ function useWorkshopOrderPage(order: WorkshopOrder) {
     requestDeleteTask: taskActions.requestDeleteTask,
     requestCancel: cancel.request,
     requestIntakeUndo: () => void intakeUndo.undo(),
+    requestReopenCancelled: reopenCancelled,
     requestAbort: abort.request,
     finishOrder: finish.run,
   });
 
   return {
     isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, checkout, pickerl, orderActions,
-    cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary,
+    cancel, abort, intakeUndo, reopenCancelled, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary, internalClose,
   };
 }
 
@@ -200,9 +208,9 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation("workshop");
   const {
     isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, checkout, pickerl, orderActions,
-    cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary,
+    cancel, abort, intakeUndo, reopenCancelled, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary, internalClose,
   } = useWorkshopOrderPage(order);
-  const payStep = useWorkshopOrderCheckout(order, checkout.createDraftInvoice);
+  const payStep = useWorkshopOrderCheckout(order, checkout.createDraftInvoice, checkout.invalidDiscount);
 
   return (
     <>
@@ -219,6 +227,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             onRequestCancel={cancel.request}
             onRequestAbort={abort.request}
             onRequestIntakeUndo={() => void intakeUndo.undo()}
+            onRequestReopenCancelled={reopenCancelled}
           />
         }
         facts={<WorkshopOrderFacts order={order} tech={tech} />}
@@ -239,7 +248,12 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
                 />
               )
             }
-            billing={<OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />}
+            billing={
+              <>
+                <OrderPayerSummary order={order} actionBinding={actionBinding} close={internalClose} />
+                <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
+              </>
+            }
           />
         }
         footer={
@@ -250,6 +264,13 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             reason={step.text}
             overApprovalInReason={step.step?.kind === "OVER_APPROVAL" && step.text !== null}
             outstanding={invoiceOutstanding(checkout.fetchedInvoice)}
+            issuedActions={
+              <IssuedInvoiceActions
+                orderId={order.id}
+                invoice={checkout.fetchedInvoice}
+                payStep={payStepBesideMain(checkout.isCheckoutOpen, step, payStep)}
+              />
+            }
             netStands={(order.bill_to_customer ?? order.customer)?.type === "COMPANY"}
             isLocked={isLocked}
             invoiceWarning={
@@ -259,6 +280,15 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
                 <ClaimMissingHint order={order} />
                 <BillingOpenFindingsHint order={order} hasIssuedInvoice={checkout.hasIssuedInvoice} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
                 <InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
+                {isLocked ? null : (
+                  <CheckoutMissingWork
+                    orderId={order.id}
+                    tasks={checkout.tasks}
+                    billedLineItemIds={order.billedLineItemIds}
+                    canEdit={!taskWriteBlocked}
+                    onUpdateTaskLines={updateTaskLineItems}
+                  />
+                )}
               </>
             }
           />
@@ -267,6 +297,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         <OrderPartLinePalette order={order} isLocked={isLocked} />
         <WorkshopOrderSaveFailures order={order} actions={orderActions} />
         <PartSupplyLoadError />
+        <OrderToteSlipLink order={order} />
         <TaskList
           order={order}
           tasks={checkout.tasks}
@@ -298,17 +329,35 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           actionBinding={actionBinding}
           newTaskInputRef={newTaskInputRef}
         />
+        <OrderDocumentsCard order={order} />
         <OrderVehicleSection order={order} isLocked={isLocked} />
+        <OrderHistory key={order.id} orderId={order.id} version={order.updatedAt ?? ""} />
       </DocumentPageLayout>
 
       <WorkshopCheckoutDialog step={payStep} />
-      <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} intakeUndo={intakeUndo} />
+      <OrderDialogs order={order} actionBinding={actionBinding} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} intakeUndo={intakeUndo} />
       <AbortOrderDialog abort={abort} />
     </>
   );
 }
 
+/** The payment for the row of the issued invoice; null while the main button already takes it (AUT-4065). */
+function payStepBesideMain(
+  isCheckoutOpen: boolean,
+  step: Parameters<typeof isPayMainButton>[0],
+  payStep: ReturnType<typeof useWorkshopOrderCheckout>,
+) {
+  return isCheckoutOpen || !isPayMainButton(step, payStep) ? payStep : null;
+}
+
 /** Once the order is finished, "Abrechnen und kassieren" takes the place of the billing button (AUT-4738). */
+function isPayMainButton(
+  step: Parameters<typeof workshopOrderMainButton>[0]["step"],
+  payStep: ReturnType<typeof useWorkshopOrderCheckout>,
+) {
+  return payStep.offered && (step.main === "checkout" || step.main === "openInvoice");
+}
+
 function footerMainButton({
   payStep,
   toggleCheckout,
@@ -317,8 +366,7 @@ function footerMainButton({
   payStep: ReturnType<typeof useWorkshopOrderCheckout>;
   toggleCheckout: () => void;
 }) {
-  const billing = main.step.main === "checkout" || main.step.main === "openInvoice";
-  if (!billing || !payStep.offered) return workshopOrderMainButton(main);
+  if (!isPayMainButton(main.step, payStep)) return workshopOrderMainButton(main);
   return <WorkshopCheckoutButtons step={payStep} actionBinding={main.actionBinding} onToggleCheckout={toggleCheckout} />;
 }
 
@@ -349,6 +397,7 @@ function OrderVehicleSection({ order, isLocked }: { order: WorkshopOrder; isLock
 /** Dialogs of the order page: fitment search, Pickerl record, invoice issue confirmation and task deletion. */
 function OrderDialogs({
   order,
+  actionBinding,
   fitment,
   pickerl,
   checkout,
@@ -357,6 +406,7 @@ function OrderDialogs({
   intakeUndo,
 }: {
   order: WorkshopOrder;
+  actionBinding: ReturnType<typeof useWorkOrderDetailActionBinding>["actionBinding"];
   fitment: ReturnType<typeof useWorkshopFitmentSearch>;
   pickerl: ReturnType<typeof useWorkshopPickerlPrompt>;
   checkout: ReturnType<typeof useWorkshopCheckout>;
@@ -371,7 +421,7 @@ function OrderDialogs({
 
         <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
 
-        <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} loanerStatus={order.loanerBooking?.status} orderTasks={order.tasks} readings={order} />
+        <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} loanerStatus={order.loanerBooking?.status} orderTasks={order.tasks} readings={order} previewButton={<IssuePreviewButton binding={actionBinding} disabled={checkout.issueDialogProps.isIssuing} />} />
 
         <InvoicePreviewDialog {...checkout.draftPreviewDialogProps} />
 

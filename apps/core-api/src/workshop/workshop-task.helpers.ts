@@ -5,6 +5,8 @@ import {
 } from './workshop-order-abort.reopen.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { createPickerlInspection } from './workshop-pickerl.helpers.js';
+import { takeBackDeclinedTasks } from './workshop-declined-task.helpers.js';
+import { completesWithoutAsking } from './workshop-completion-without-asking.js';
 import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { assertPickerlChecklistComplete } from './workshop-inspection-completion.gate.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from './workshop-domain-event.helpers.js';
@@ -64,6 +66,7 @@ import { prepareTaskMechanicChange } from './workshop-task-mechanic.js';
 import type { CreateWorkshopTaskDto } from './dto/create-workshop-task.dto.js';
 import {
   assertSplitInvoicingAllowedFor,
+  defaultTaskBearerFields,
   assertTaskPayerChange,
   assertWarrantyClaimBelongsToOrder,
   taskPayerFields,
@@ -97,6 +100,7 @@ import {
 } from './workshop-line-pricing.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { guardBilledLines } from './workshop-billed-lines.js';
+import { changePayerWithPrices } from './workshop-payer-prices.js';
 
 export * from './workshop-task-line-items.helpers.js';
 
@@ -170,6 +174,9 @@ export function buildTaskUpdateFieldData(
   }
   if (dto.mechanicNotes !== undefined) {
     fieldData.mechanic_notes = dto.mechanicNotes;
+  }
+  if (dto.isMandatory !== undefined) {
+    fieldData.is_mandatory = dto.isMandatory;
   }
   if (dto.costBearer !== undefined) {
     fieldData.cost_bearer = dto.costBearer;
@@ -295,6 +302,8 @@ export async function recalculateAndApplyOrderStatus(
       workshop_order_id: orderId,
       tenant_id: tenantId,
       workshop_order: { site_id: siteId },
+      // AUT-3886: declined work is no finished work.
+      customer_declined_at: null,
     },
     select: { status: true },
   });
@@ -427,7 +436,14 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
       sequence:
         order.tasks.reduce((max, t) => Math.max(max, t.sequence), 0) + 1,
       scheduled_date: scheduledDate,
-      ...(dto.isPickerl ? { is_pickerl: true } : {}),
+      // The statutory §57a inspection is the customer's, whatever pays the repair.
+      ...(dto.isPickerl
+        ? { is_pickerl: true }
+        : await defaultTaskBearerFields(
+            tx,
+            tenantId,
+            order.default_cost_bearer,
+          )),
       ...(params.fromRecall ? await recallTaskFields(tx, tenantId) : {}),
     },
     include: {
@@ -439,7 +455,10 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
     await createPickerlInspection(tx, { tenantId, orderId, taskId: task.id });
   }
 
-  const allTaskStatuses = [...order.tasks.map((t) => t.status), task.status];
+  const allTaskStatuses = [
+    ...order.tasks.filter((t) => !t.customer_declined_at).map((t) => t.status),
+    task.status,
+  ];
   const nextOrderStatus = deriveOrderStatus(allTaskStatuses, order.status);
 
   return { order, task, nextOrderStatus };
@@ -636,7 +655,6 @@ export async function executeLineItemReplacement(
   params: ExecuteLineItemReplacementParams,
 ) {
   const { tx, tenantId, siteId, taskId, releaseReservation, atp } = params;
-  const submittedDto = params.dto;
   await lockWorkshopRows({
     tx,
     tableName: 'workshop_tasks',
@@ -649,12 +667,12 @@ export async function executeLineItemReplacement(
     tenantId,
     siteId,
     taskId,
-    dto: submittedDto,
+    dto: params.dto,
   });
   // Cancelled lines are history: a replace neither checks, reactivates nor deletes them.
   const { existingItems, submittedIds, dto } = withoutCancelledLineItems(
     validated.existingItems,
-    submittedDto,
+    validated.dto,
   );
   assertSubmittedQuantitiesPositive(dto);
   assertEmptyItemNoUnchanged(existingItems, dto);
@@ -985,6 +1003,7 @@ async function assertCompletionGatesWhenLastTaskDone(
   tx: Prisma.TransactionClient,
   params: {
     tenantId: string;
+    siteId: string;
     orderId: string;
     taskId: string;
     currentStatus: WorkshopTaskStatus;
@@ -994,8 +1013,13 @@ async function assertCompletionGatesWhenLastTaskDone(
   },
 ): Promise<void> {
   const { tenantId, orderId, taskId, currentStatus } = params;
+  // AUT-3886: a done task is sent as done again to finish an order that is still open.
   if (currentStatus === WorkshopTaskStatus.DONE) {
-    return;
+    const order = await tx.workshopOrder.findFirst({
+      where: { id: orderId, tenant_id: tenantId, site_id: params.siteId },
+      select: { status: true },
+    });
+    if (order?.status !== WorkshopOrderStatus.IN_PROGRESS) return;
   }
   const others = await tx.workshopTask.findMany({
     where: {
@@ -1084,6 +1108,7 @@ export async function executeTaskUpdateTransaction(params: {
     }
     await assertCompletionGatesWhenLastTaskDone(tx, {
       tenantId,
+      siteId,
       orderId,
       taskId,
       currentStatus: task.status,
@@ -1128,16 +1153,38 @@ export async function executeTaskUpdateTransaction(params: {
       dto,
       siteId,
     });
-  // Only the cost bearer of the task can move its lines onto or off an issued invoice.
-  await (dto.costBearer === undefined
-    ? update()
-    : guardBilledLines(tx, tenantId, taskId, update));
+  const repriced = () =>
+    changePayerWithPrices(
+      tx,
+      { tenantId, siteId, orderId, taskId },
+      dto,
+      update,
+    );
+  // Only cost bearer and payer can move lines onto or off an issued invoice, or reprice them.
+  await (dto.costBearer === undefined && dto.payerCustomerId === undefined
+    ? repriced()
+    : guardBilledLines(tx, tenantId, taskId, repriced));
+  if (dto.status !== undefined && dto.status !== WorkshopTaskStatus.DONE) {
+    await takeBackDeclinedTasks(tx, { tenantId, orderId, taskIds: [taskId] });
+  }
 
   await recalculateAndApplyOrderStatus({
     tx,
     tenantId,
     orderId,
-    applyDerivedStatus,
+    // A change to DONE has asked above; any other edit completes the order only if nothing is open to ask.
+    applyDerivedStatus:
+      dto.status === WorkshopTaskStatus.DONE
+        ? applyDerivedStatus
+        : async (client, tenant, order, next) =>
+            next === WorkshopOrderStatus.COMPLETED &&
+            !(await completesWithoutAsking(client, {
+              tenantId: tenant,
+              siteId,
+              orderId: order,
+            }))
+              ? false
+              : applyDerivedStatus(client, tenant, order, next),
     siteId,
     addsWork:
       dto.status !== undefined &&

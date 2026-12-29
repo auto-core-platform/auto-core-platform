@@ -28,6 +28,8 @@ const request = {
   orderNumber: 'WO-2026-0003',
   taskId: 'task-1',
   taskTitle: '§57a',
+  vehicleName: 'VW Golf',
+  plate: 'W-123AB',
   itemNo: 'WB-1009-BOS',
   description: 'Wischerblatt',
   qty: 1,
@@ -55,6 +57,8 @@ describe('WorkshopPartRequestsPanel', () => {
       data: { data: [{ id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch' }] },
     })
     mocked(workshopApi.useAssignWorkshopPartRequest).mockReturnValue({ mutate: vi.fn(), isPending: false })
+    mocked(workshopApi.useUndoWorkshopPartRequestAssignment).mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}) })
+    mocked(workshopApi.useSetWorkshopPartPickExclusion).mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}) })
   })
   afterEach(cleanup)
 
@@ -84,20 +88,91 @@ describe('WorkshopPartRequestsPanel', () => {
     expect(screen.getByText(/Kennzeichenhalter vorne × 1/).textContent).toBe('Kennzeichenhalter vorne × 1')
   })
 
-  it('shows stock and location per hit and marks articles without stock (AUT-2309)', async () => {
-    mocked(inventoryApi.useInventory).mockReturnValue({
-      data: {
-        data: [
-          { id: 'c-1', sku: 'WB-1', name: 'Wischer', quantity_available: 13, default_location: 'A-01-02' },
-          { id: 'c-2', sku: 'WB-2', name: 'Halter', quantity_available: 0, default_location: null, warehouse_location: null },
-        ],
-      },
-    })
+  const openDialog = async () => {
     mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [request], isError: false })
     renderPanel()
     fireEvent.click(screen.getByRole('button', { name: R.assign }))
-    expect((await screen.findByText(/Bestand: 13/)).textContent).toBe('Bestand: 13 · Lagerplatz: A-01-02')
-    expect(screen.getByText(R.noStock).getAttribute('data-stock-state')).toBe('out-of-stock')
+    return (await screen.findByRole('combobox')) as HTMLInputElement
+  }
+
+  /** Assigns the first hit and returns the options of the success toast. */
+  const assignFirstHit = async () => {
+    mocked(workshopApi.useAssignWorkshopPartRequest).mockReturnValue({
+      mutate: vi.fn((_vars, options) => options.onSuccess()),
+      isPending: false,
+    })
+    await openDialog()
+    fireEvent.click(await screen.findByText('WB-1034-BOS'))
+    return mocked(toast.success).mock.calls[0]![1] as {
+      action: { label: string; onClick: () => void }
+      actionButtonStyle: { minHeight: number }
+    }
+  }
+
+  it('searches for the request text right away and selects it (AUT-4110)', async () => {
+    const input = await openDialog()
+    expect(input.value).toBe('Wischerblatt')
+    expect(document.activeElement).toBe(input)
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'Wischerblatt'.length])
+    expect(inventoryApi.useInventory).toHaveBeenLastCalledWith({ search: 'Wischerblatt', pageSize: 10 }, { enabled: true })
+  })
+
+  it('names order, vehicle and plate in the dialog head (AUT-4110)', async () => {
+    await openDialog()
+    expect(screen.getByTestId('assign-context').textContent).toBe('WO-2026-0003 · VW Golf · W-123AB')
+  })
+
+  it('shows a hint instead of articles when nothing matches (AUT-4110)', async () => {
+    mocked(inventoryApi.useInventory).mockReturnValue({ data: { data: [] } })
+    await openDialog()
+    expect(screen.getByText(R.noMatch)).toBeInTheDocument()
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+  })
+
+  it('lists no articles for an emptied search (AUT-4110)', async () => {
+    const input = await openDialog()
+    fireEvent.change(input, { target: { value: '' } })
+    expect(screen.getByText(R.typeToSearch)).toBeInTheDocument()
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(inventoryApi.useInventory).toHaveBeenLastCalledWith({ search: '', pageSize: 10 }, { enabled: false })
+  })
+
+  it('reports a failed article search (AUT-4110)', async () => {
+    mocked(inventoryApi.useInventory).mockReturnValue({ data: undefined, isError: true })
+    await openDialog()
+    expect(screen.getByRole('alert').textContent).toBe(R.searchFailed)
+  })
+
+  it('names shelf and free stock separately and marks articles without free stock (AUT-4110, AUT-2309)', async () => {
+    mocked(inventoryApi.useInventory).mockReturnValue({
+      data: {
+        data: [
+          { id: 'c-1', sku: 'WB-1', name: 'Wischer', quantity_on_hand: 15, quantity_available: 13, default_location: 'A-01-02' },
+          { id: 'c-2', sku: 'WB-2', name: 'Halter', quantity_on_hand: 3, quantity_available: 0, default_location: null, warehouse_location: null },
+        ],
+      },
+    })
+    await openDialog()
+    expect(screen.getByText(/15 im Regal/).textContent).toBe('15 im Regal, 13 frei · Lagerplatz: A-01-02')
+    expect(screen.getByText('3 im Regal, 0 frei').getAttribute('data-stock-state')).toBe('out-of-stock')
+  })
+
+  it('offers "Rückgängig" after assigning, which restores the request (AUT-4110)', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    mocked(workshopApi.useUndoWorkshopPartRequestAssignment).mockReturnValue({ mutateAsync })
+    const options = await assignFirstHit()
+    expect(options.action.label).toBe(R.undo)
+    expect(options.actionButtonStyle.minHeight).toBe(44)
+    options.action.onClick()
+    await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith(R.undone))
+    expect(mutateAsync).toHaveBeenCalledWith({ lineItemId: 'line-1' })
+  })
+
+  it('reports a refused undo (AUT-4110)', async () => {
+    mocked(workshopApi.useUndoWorkshopPartRequestAssignment).mockReturnValue({ mutateAsync: vi.fn().mockRejectedValue(new Error('')) })
+    const options = await assignFirstHit()
+    options.action.onClick()
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(R.undoFailed))
   })
 
   it('links the chosen catalog article to the request', async () => {
@@ -113,7 +188,7 @@ describe('WorkshopPartRequestsPanel', () => {
         expect.any(Object),
       ),
     )
-    expect(toast.success).toHaveBeenCalledWith(R.assigned)
+    expect(toast.success).toHaveBeenCalledWith(R.assigned, expect.any(Object))
   })
 
   it('reports a failed assignment', async () => {
@@ -174,5 +249,45 @@ describe('WorkshopPartRequestsPanel', () => {
     }))
     renderPanel()
     expect(screen.getByText(/ · storniert /)).toBeInTheDocument()
+  })
+
+  // AUT-4089
+  const advisor = { ...request, lineItemId: 'line-7', itemNo: '', description: 'Keilriemen', source: 'SERVICE_ADVISOR' }
+
+  it('names the service advisor as source, without the mechanic name, and offers assign and exclude', () => {
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [advisor], isError: false })
+    renderPanel()
+    expect(screen.getByText(/^WO-2026-0003 · /).textContent).toMatch(new RegExp(`^WO-2026-0003 · ${R.source.SERVICE_ADVISOR} · [0-9.]+, [0-9:]+$`))
+    expect(screen.getByRole('button', { name: R.assign })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: R.exclude }).getAttribute('data-action-id')).toBe('workshopPartRequest.exclude')
+  })
+
+  it('names the mechanic as source and offers no exclude for their request', () => {
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [{ ...request, source: 'MECHANIC' }], isError: false })
+    renderPanel()
+    expect(screen.getByText(/^WO-2026-0003 · /).textContent).toContain(`${R.source.MECHANIC} · Lukas Hofer`)
+    expect(screen.queryByRole('button', { name: R.exclude })).toBeNull()
+  })
+
+  it('excludes the line and offers undo in the toast', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    mocked(workshopApi.useSetWorkshopPartPickExclusion).mockReturnValue({ mutateAsync })
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [advisor], isError: false })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: R.exclude }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(R.excluded, expect.anything()))
+    expect(mutateAsync).toHaveBeenCalledWith({ lineItemId: 'line-7', excluded: true })
+    const [, options] = mocked(toast.success).mock.calls[0]
+    expect(options.action.label).toBe(R.undo)
+    options.action.onClick()
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ lineItemId: 'line-7', excluded: false }))
+  })
+
+  it('reports a failed exclusion', async () => {
+    mocked(workshopApi.useSetWorkshopPartPickExclusion).mockReturnValue({ mutateAsync: vi.fn().mockRejectedValue(new Error('')) })
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [advisor], isError: false })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: R.exclude }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(R.excludeFailed))
   })
 })

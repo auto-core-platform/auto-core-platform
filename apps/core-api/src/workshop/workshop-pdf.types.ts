@@ -29,6 +29,7 @@ export type WorkshopOrderForPdf = {
   fuel_level: number | null;
   reported_issue: string | null;
   workshop_note: string | null;
+  key_tag?: string | null;
   priority?: WorkshopOrderPriority | null;
   scheduled_start_at?: Date | null;
   scheduled_end_at?: Date | null;
@@ -57,6 +58,7 @@ export type WorkshopOrderForPdf = {
   };
   tasks: Array<{
     title: string;
+    customer_declined_at?: Date | null;
     mechanic_notes: string | null;
     /** Own assignment of the task; it goes before the one of the order. */
     mechanic?: { name: string } | null;

@@ -1,4 +1,5 @@
 import {
+  Headers,
   UseGuards,
   Body,
   Controller,
@@ -12,6 +13,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiHeader,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiOkResponse,
@@ -26,10 +28,16 @@ import {
   AddWorkshopTaskLineFromCatalogDto,
   AddWorkshopTaskLineFromCatalogResponseDto,
   AssignWorkshopPartRequestDto,
+  SetWorkshopPartPickExclusionDto,
   CorrectWorkshopLaborEntryDto,
   CreateWorkshopTaskDto,
   WorkshopLaborEntryDto,
   PickWorkshopPartsDto,
+  PreviewWorkshopPayerChangeDto,
+  ReorderWorkshopTaskLinesDto,
+  ReorderWorkshopTasksDto,
+  UndoWorkshopPayerChangeDto,
+  WorkshopPayerChangePreviewDto,
   PickWorkshopPartsResponseDto,
   ReplaceWorkshopTaskLineItemsDto,
   ReturnStagedPartLineDto,
@@ -43,10 +51,16 @@ import {
   WorkshopPickAvailabilityResponseDto,
   WorkshopPickShortagesQueryDto,
   WorkshopPickShortagesResponseDto,
+  WorkshopStagedBoxesResponseDto,
   WorkshopStagingTotesResponseDto,
   WorkshopTaskResponseDto,
 } from './dto/index.js';
+import {
+  WorkshopPickScanCodeQueryDto,
+  WorkshopPickScanCodeResponseDto,
+} from './dto/workshop-pick-scan-lookup.dto.js';
 import { WorkshopDeductionAccountDto } from './dto/workshop-deduction-account.dto.js';
+import { WorkshopPartSuccessorsResponseDto } from './dto/workshop-part-successors.dto.js';
 import * as line from './workshop-catalog-line.service.js';
 import * as pick from './workshop-pick-parts.service.js';
 import * as task from './workshop-task.service.js';
@@ -146,7 +160,7 @@ export class WorkshopOrderTasksController {
   @Get('part-requests')
   @ApiOperation({
     operationId: 'WorkshopController_listPartRequests',
-    summary: 'Open mechanic part requests without a catalog article',
+    summary: 'Open parts without a catalog article (mechanic and advisor)',
   })
   @ApiOkResponse({ type: WorkshopPartRequestListDto })
   listPartRequests(@Query() query: WorkshopPartRequestListQueryDto) {
@@ -167,6 +181,33 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('assignPartRequest');
     return this.partRequests.assign(lineItemId, dto);
+  }
+
+  @Post('part-requests/:lineItemId/assign/undo')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_undoPartRequestAssignment',
+    summary: 'Undo the article assignment of a part request',
+  })
+  @ApiOkResponse({ description: 'The request is open again.' })
+  undoPartRequestAssignment(@Param('lineItemId') lineItemId: string) {
+    this.logAction('undoPartRequestAssignment');
+    return this.partRequests.undoAssign(lineItemId);
+  }
+
+  @Post('part-requests/:lineItemId/pick-exclusion')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_setPartPickExclusion',
+    summary: 'Exclude a free-text part line from picking, or take it back',
+  })
+  @ApiOkResponse({ description: 'The exclusion is stored.' })
+  setPartPickExclusion(
+    @Param('lineItemId') lineItemId: string,
+    @Body() dto: SetWorkshopPartPickExclusionDto,
+  ) {
+    this.logAction('setPartPickExclusion');
+    return this.partRequests.setPickExclusion(lineItemId, dto.excluded);
   }
 
   @Post('part-requests/:lineItemId/cancel')
@@ -279,6 +320,18 @@ export class WorkshopOrderTasksController {
     return this.partLineActions.returnStaged(orderId, taskId, lineId, dto);
   }
 
+  @Get('pick-staged')
+  @ApiOperation({
+    operationId: 'WorkshopController_getStagedBoxes',
+    summary:
+      'Boxes of the active site that still hold staged parts, longest standing first (AUT-4092)',
+  })
+  @ApiOkResponse({ type: WorkshopStagedBoxesResponseDto })
+  getStagedBoxes() {
+    this.logAction('getStagedBoxes');
+    return this.pickPartsService.getStagedBoxes();
+  }
+
   @Get('pick-shortages')
   @ApiOperation({ operationId: 'WorkshopController_getPickShortages' })
   @ApiOkResponse({
@@ -301,6 +354,18 @@ export class WorkshopOrderTasksController {
   getPickAvailability(@Param('id') orderId: string) {
     this.logAction('getPickAvailability');
     return this.pickPartsService.getPickAvailability(orderId);
+  }
+
+  @Get('orders/:id/part-successors')
+  @ApiOperation({ operationId: 'WorkshopController_getPartSuccessors' })
+  @ApiOkResponse({
+    description:
+      'Last part of the supersession chain for each superseded part on the order.',
+    type: WorkshopPartSuccessorsResponseDto,
+  })
+  getPartSuccessors(@Param('id') orderId: string) {
+    this.logAction('getPartSuccessors');
+    return this.pickPartsService.getPartSuccessors(orderId);
   }
 
   @Post('orders/:id/pick-lines/:lineId/release-ordered')
@@ -342,15 +407,75 @@ export class WorkshopOrderTasksController {
     return this.pickPartsService.getStagingTotes(orderId);
   }
 
+  @Get('orders/:id/pick-scan-code')
+  @ApiOperation({ operationId: 'WorkshopController_lookupPickScanCode' })
+  @ApiOkResponse({
+    description: 'Article behind a scanned code, null when unknown.',
+    type: WorkshopPickScanCodeResponseDto,
+  })
+  lookupPickScanCode(
+    @Param('id') orderId: string,
+    @Query() query: WorkshopPickScanCodeQueryDto,
+  ) {
+    this.logAction('lookupPickScanCode');
+    return this.pickPartsService.lookupScanCode(orderId, query.code);
+  }
+
   @Post('orders/:id/pick-parts')
   @ApiOperation({ operationId: 'WorkshopController_pickParts' })
   @ApiCreatedResponse({
     description: 'Workshop parts pick transfer summary.',
     type: PickWorkshopPartsResponseDto,
   })
-  pickParts(@Param('id') orderId: string, @Body() dto: PickWorkshopPartsDto) {
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description:
+      'Key of one booking, chosen by the device. A repeat with the same key and body books nothing and returns the first answer.',
+  })
+  pickParts(
+    @Param('id') orderId: string,
+    @Body() dto: PickWorkshopPartsDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
     this.logAction('pickParts');
-    return this.pickPartsService.pickParts(orderId, dto);
+    return this.pickPartsService.pickParts(orderId, dto, idempotencyKey);
+  }
+
+  @Patch('orders/:orderId/task-order')
+  @ApiOperation({ operationId: 'WorkshopController_reorderTasks' })
+  @ApiWorkshopOrderOkResponse()
+  reorderTasks(
+    @Param('orderId') orderId: string,
+    @Body() dto: ReorderWorkshopTasksDto,
+  ) {
+    this.logAction('reorderTasks');
+    return this.taskService.reorderTasks(orderId, dto.taskIds);
+  }
+
+  @Patch('orders/:orderId/tasks/:taskId/line-order')
+  @ApiOperation({ operationId: 'WorkshopController_reorderTaskLines' })
+  @ApiWorkshopOrderOkResponse()
+  reorderTaskLines(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Body() dto: ReorderWorkshopTaskLinesDto,
+  ) {
+    this.logAction('reorderTaskLines');
+    return this.taskService.reorderTaskLines(orderId, taskId, dto.lineIds);
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/copy')
+  @ApiOperation({ operationId: 'WorkshopController_copyTaskLine' })
+  @ApiWorkshopOrderOkResponse()
+  @HttpCode(200)
+  copyTaskLine(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+  ) {
+    this.logAction('copyTaskLine');
+    return this.taskService.copyTaskLine(orderId, taskId, lineId);
   }
 
   @Patch('orders/:orderId/tasks/:taskId')
@@ -364,6 +489,38 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('updateTask');
     return this.taskService.updateTask(orderId, taskId, dto);
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/price-change/preview')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_previewPayerChange',
+    summary: 'Old and new line prices for another cost bearer or payer',
+  })
+  @ApiOkResponse({ type: WorkshopPayerChangePreviewDto })
+  previewPayerChange(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Body() dto: PreviewWorkshopPayerChangeDto,
+  ) {
+    this.logAction('previewPayerChange');
+    return this.taskService.previewPayerChange(orderId, taskId, dto);
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/price-change/undo')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_undoPayerChange',
+    summary: 'Restore payer, prices and discounts of one payer change',
+  })
+  @ApiWorkshopOrderOkResponse()
+  undoPayerChange(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Body() dto: UndoWorkshopPayerChangeDto,
+  ) {
+    this.logAction('undoPayerChange');
+    return this.taskService.undoPayerChange(orderId, taskId, dto.changeId);
   }
 
   @Get('orders/:orderId/tasks/:taskId/labor-entries')

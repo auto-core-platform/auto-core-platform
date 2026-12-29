@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as locationsApi from '@/api/locations'
@@ -8,6 +8,7 @@ import * as partRequestsApi from '@/api/workshop-part-requests'
 import * as partLinesApi from '@/api/workshop-part-lines'
 import { getSelectionPaletteSections } from '@/features/actions/selection-palette-store'
 import { changeUiLanguage } from '@/lib/i18n'
+import { pickListRow } from '@/test/pick-list-row'
 import WorkshopPickList from './WorkshopPickList'
 
 vi.mock('@/api/locations')
@@ -27,15 +28,14 @@ vi.mock('@/features/workshop/components/PickQueueHeaderActions', () => ({
 
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 
-const cancelledOrder = {
+const cancelledOrder = pickListRow({
   id: 'order-9',
   order_number: 'WO-2026-0102',
   status: 'CANCELLED',
   pick_stage: 'RETURN',
   staging_location_id: 'tote-1',
-  vehicle: { make: 'Skoda', model: 'Octavia', plate: 'W-1' },
-  tasks: [],
-}
+  box_to_return: true,
+})
 const partRequest = {
   lineItemId: 'line-1',
   orderId: 'order-1',
@@ -74,6 +74,7 @@ describe('WorkshopPickList Cmd+K entries (AUT-4079)', () => {
     mocked(workshopApi.useWorkshopPickShortages).mockReturnValue({ data: undefined })
     mocked(workshopApi.useConfirmPickBoxReturned).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     mocked(partLinesApi.useCancelWorkshopPartRequest).mockReturnValue({ mutateAsync: vi.fn() })
+    mocked(partRequestsApi.useSetWorkshopPartPickExclusion).mockReturnValue({ mutateAsync: vi.fn() })
   })
   afterEach(cleanup)
 
@@ -92,5 +93,33 @@ describe('WorkshopPickList Cmd+K entries (AUT-4079)', () => {
         ['workshopPartRequest.assign', 'workshopPartRequest.cancel', 'workshopPickQueue.boxReturned'].sort(),
       ),
     )
+  })
+})
+
+describe('WorkshopPickList views (AUT-4092)', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await changeUiLanguage('de')
+    mocked(locationsApi.useLocations).mockReturnValue({ data: [] })
+    mocked(workshopApi.useWorkshopPickShortages).mockReturnValue({ data: undefined })
+    mocked(workshopApi.useConfirmPickBoxReturned).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    mocked(partLinesApi.useCancelWorkshopPartRequest).mockReturnValue({ mutateAsync: vi.fn() })
+    mocked(workshopApi.useWorkshopStagedBoxes).mockReturnValue({ data: { data: [] } })
+    setData({ requests: [], orders: [] })
+  })
+  afterEach(cleanup)
+
+  it('switches between the open queue and the staged boxes', () => {
+    render(page())
+    expect(screen.queryByText('Keine Kisten bereitgelegt.')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Bereitgelegt' }))
+
+    expect(screen.getByText('Keine Kisten bereitgelegt.')).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Morgen' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Offen' }))
+
+    expect(screen.getByRole('radio', { name: 'Morgen' })).toBeInTheDocument()
   })
 })

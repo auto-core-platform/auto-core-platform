@@ -1605,10 +1605,22 @@ describe('workshop order provider and the TECH restriction', () => {
     ).search(ctx('Max'));
     const { where } = findMany.mock.calls[0][0];
     for (const clause of where.OR) {
-      if (clause.order_number) continue;
+      // Fields of the order itself are covered by the top-level tenant_id.
+      if (clause.order_number || clause.key_tag) continue;
       const nested = clause.customer ?? clause.vehicle;
       expect(nested.tenant_id).toBe('tenant-a');
     }
+  });
+
+  it('WHEN a key tag is typed THEN orders are found by it (AUT-4041)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ workshopOrder: { findMany } } as never),
+      'workshop_order',
+    ).search(ctx('Haken 12'));
+    expect(findMany.mock.calls[0][0].where.OR).toContainEqual({
+      key_tag: { equals: 'Haken 12', mode: 'insensitive' },
+    });
   });
 
   it('WHEN office types "WO" THEN orders starting with WO- match (AUT-2610)', async () => {
@@ -1972,7 +1984,12 @@ describe('invoice and part providers', () => {
             defaultLocations: [],
             vendorArticles: [],
           } as never,
-          { sumAtp: () => ({ quantityAvailable: dec(1) }) } as never,
+          {
+            sumAtp: () => ({
+              quantityOnHand: dec(1),
+              quantityAvailable: dec(1),
+            }),
+          } as never,
           'site-a',
         );
 

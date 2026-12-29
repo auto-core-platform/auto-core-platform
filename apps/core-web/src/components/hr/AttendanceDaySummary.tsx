@@ -1,26 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 
 import type { AttendanceDaySummary as AttendanceDaySummaryData } from '@/api/hr'
+import { useNow } from '@/hooks/use-now'
 import { formatTimeInZone } from '@/lib/format'
-
-const TICK_MS = 30_000
 
 /** Minutes as `h:mm h` (e.g. 550 -> `9:10 h`). */
 export function formatDayMinutes(minutes: number): string {
   const safe = Math.max(0, Math.floor(minutes))
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')} h`
-}
-
-function useNow(active: boolean): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!active) return undefined
-    setNow(Date.now())
-    const timer = window.setInterval(() => setNow(Date.now()), TICK_MS)
-    return () => window.clearInterval(timer)
-  }, [active])
-  return now
 }
 
 export function SummaryTile({ label, minutes, testId }: { label: string; minutes: number; testId: string }) {

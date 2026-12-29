@@ -448,6 +448,56 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
     expect(sheet.status).toBe(201);
   });
 
+  it('undoes an assignment: the request is open again and its stock is free (AUT-4110)', async () => {
+    const { prisma, lineId, stockId, catalogItemId, authToken } = fixture;
+    await prisma.workshopTaskLineItem.update({
+      where: { id: lineId },
+      data: {
+        part_execution_status: 'REQUESTED',
+        catalog_item_id: null,
+        item_no: '',
+        description: 'Verschleisswarnkontakt',
+      },
+    });
+    const reserved = async () =>
+      (
+        await prisma.inventoryStock.findFirstOrThrow({
+          where: { id: stockId, tenant_id: fixture.tenant.tenantId },
+        })
+      ).quantity_reserved.toString();
+    const post = (path: string, body: object = {}) =>
+      request(app.getHttpServer())
+        .post(`/api/workshop/part-requests/${lineId}/${path}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+
+    await post('assign', { catalogItemId }).expect(200);
+    expect(await reserved()).not.toBe('0');
+
+    await post('assign/undo').expect(200);
+
+    expect(await reserved()).toBe('0');
+    await expect(
+      prisma.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: lineId, tenant_id: fixture.tenant.tenantId },
+      }),
+    ).resolves.toMatchObject({
+      catalog_item_id: null,
+      item_no: '',
+      description: 'Verschleisswarnkontakt',
+      requested_text: null,
+      part_execution_status: 'REQUESTED',
+    });
+    const open = await request(app.getHttpServer())
+      .get('/api/workshop/part-requests')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(open.body.data).toEqual([
+      expect.objectContaining({ lineItemId: lineId }),
+    ]);
+    await post('assign/undo').expect(409);
+  });
+
   it('keeps cancelled lines out of the shortages list', async () => {
     await fixture.prisma.workshopTaskLineItem.update({
       where: { id: fixture.lineId },
@@ -1669,6 +1719,19 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(sibling.status).toBe('OPEN');
     });
 
+    it('reports a requisition without purchase order as requested, not ordered (AUT-4112)', async () => {
+      const sheet = await postRequisitionSheet(fixture, [
+        { lineId: fixture.lineId, quantity: 1 },
+      ]);
+      expect(sheet.status).toBe(201);
+
+      await expectPickAvailability(fixture, {
+        ordered: '1',
+        requested: '1',
+        purchaseOrder: null,
+      });
+    });
+
     it('keeps a partially received slice ORDERED until the receipt is complete', async () => {
       // Partial receipts are fractional, so the item must not be counted in whole pieces.
       await fixture.prisma.catalogItem.update({
@@ -1680,7 +1743,20 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       const purchaseOrderId = purchaseOrder.body.id;
       const poItemId = purchaseOrder.body.items[0].id;
 
+      // AUT-4112: a draft order is not ordered yet.
+      await expectPickAvailability(fixture, {
+        ordered: '1',
+        requested: '1',
+        purchaseOrder: null,
+      });
+
       await markPurchaseOrderSent(fixture, purchaseOrderId);
+
+      await expectPickAvailability(fixture, {
+        ordered: '1',
+        requested: '0',
+        purchaseOrder: expect.objectContaining({ id: purchaseOrderId }),
+      });
 
       await request(app.getHttpServer())
         .post(`/api/purchase-orders/${purchaseOrderId}/receive`)
@@ -1694,6 +1770,22 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(partial.status).toBe('ORDERED');
       expect(partial.quantity_received).toEqual(new Prisma.Decimal('0.5'));
       expect(partial.tote_cost_basis).toEqual(new Prisma.Decimal(10));
+
+      // AUT-4112: the delivered half is no longer on order.
+      const deliveryDay = new Date().toISOString().slice(0, 10);
+      await fixture.prisma.purchaseOrder.update({
+        where: { id: purchaseOrderId },
+        data: { expected_delivery_date: new Date(deliveryDay) },
+      });
+      await expectPickAvailability(fixture, {
+        remaining: '0.5',
+        ordered: '0.5',
+        requested: '0',
+        purchaseOrder: expect.objectContaining({
+          id: purchaseOrderId,
+          expectedDeliveryDate: deliveryDay,
+        }),
+      });
 
       await request(app.getHttpServer())
         .post(`/api/purchase-orders/${purchaseOrderId}/receive`)
@@ -2144,6 +2236,21 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       throw new Error(`Requisition response did not include line ${lineId}.`);
     }
     return line.reservationId;
+  }
+
+  async function expectPickAvailability(
+    reservationFixture: ReservationFixture,
+    expected: Record<string, unknown>,
+  ) {
+    const availability = await request(app.getHttpServer())
+      .get(
+        `/api/workshop/orders/${reservationFixture.orderId}/pick-availability`,
+      )
+      .set('Authorization', `Bearer ${reservationFixture.authToken}`)
+      .expect(200);
+    expect(availability.body.lines).toEqual([
+      expect.objectContaining(expected),
+    ]);
   }
 
   async function createAllocatedPurchaseOrder(

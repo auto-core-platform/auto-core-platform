@@ -44,4 +44,14 @@ describe('normalizePickItems', () => {
   it('reports an unparsable quantity', () => {
     expect(normalizePickItems([line(2)], { l1: 'x' }, t).error).toBe('invalid OIL-1')
   })
+
+  it('books 1.200 screws as 1200 pieces', () => {
+    expect(normalizePickItems([line(1500)], { l1: '1.200' }, t).items).toEqual([{ workshopTaskLineItemId: 'l1', quantity: 1200 }])
+  })
+
+  it('never books 1.200 litres as 1.2', () => {
+    const result = normalizePickItems([line(3, 'l')], { l1: '1.200' }, t)
+    expect(result.items).toEqual([])
+    expect(result.overLine?.text).toBe('OIL-1 1.200/3')
+  })
 })

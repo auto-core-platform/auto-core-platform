@@ -6,6 +6,7 @@ import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { fetchWithAuth } from '../client'
 import type { CostBearer, WorkshopLineItemType, WorkshopOrder, WorkshopTaskStatus } from '../types'
 import type { components } from '../generated/openapi'
+import { reloadAfterPayerChange } from './payer-change'
 import { VEHICLE_NOTICES_QUERY_ROOT } from '../vehicle-notice-query-root'
 import { workshopKeys } from './keys'
 import { normalizeOrder } from './normalize-order'
@@ -39,8 +40,12 @@ export type UpdateWorkshopTaskVariables = {
   /** AUT-4382: the notes the edit started from; a save over newer ones is refused. */
   expectedMechanicNotes?: string
   costBearer?: CostBearer
+  /** AUT-3886: true makes the task mandatory on estimates sent from now on. */
+  isMandatory?: boolean
   /** AUT-4587: chosen payer of a warranty or goodwill task; null = the proposal. */
   payerCustomerId?: string | null
+  /** AUT-4749: what happens to the prices when cost bearer or payer change. */
+  priceDecision?: components['schemas']['WorkshopPriceDecisionDto']
   /** AUT-4204: the claim the task is billed for. */
   warrantyClaimId?: string
   /** AUT-2023: reason to complete the order although its estimate was not approved. */
@@ -102,6 +107,10 @@ export const useUpdateWorkshopTask = () => {
           void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
           void queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
         }
+        // AUT-4067: the task is gone; show the order as it is now.
+        if (response.status === 404) void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
+        // AUT-4749: the task moved on since the prices were shown; show its current state.
+        if (response.status === 409 && variables.priceDecision) void reloadAfterPayerChange(queryClient, orderId)
         throw await parseErrorResponse(response, 'Failed to update task')
       }
       const json = await response.json()
@@ -130,7 +139,7 @@ export const useUpdateWorkshopTask = () => {
             ...current,
             tasks: current.tasks?.map((task) =>
               task.id === variables.taskId
-                ? { ...task, mechanicNotes: variables.mechanicNotes ?? task.mechanicNotes }
+                ? { ...task, title: variables.title ?? task.title, mechanicNotes: variables.mechanicNotes ?? task.mechanicNotes }
                 : task,
             ),
           }
@@ -170,6 +179,8 @@ export const useDeleteWorkshopTask = () => {
 
 export type ReplaceWorkshopTaskLineItemPayload = {
   id?: string
+  /** AUT-4068: fixed key of a new line; the server creates the line with it as id. */
+  clientKey?: string
   type: WorkshopLineItemType
   itemNo: string
   description: string

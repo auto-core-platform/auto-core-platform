@@ -60,7 +60,7 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
   const api = () => request(app.getHttpServer());
   const bearer = () => `Bearer ${authToken}`;
 
-  async function createPlannedOrder(start: Date) {
+  async function createPlannedOrder(start: Date, quantity = 1) {
     const stamp = `${Date.now()}-${(sequence += 1)}`;
     const vehicleId = await createWorkshopVehicle(prisma, customerId);
     const order = await prisma.workshopOrder.create({
@@ -98,7 +98,7 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
         part_execution_status: 'PENDING_PICK',
         item_no: catalogItem.sku,
         description: catalogItem.name,
-        quantity: 1,
+        quantity,
         unit_price: 20,
         catalog_item_id: catalogItem.id,
       },
@@ -191,6 +191,78 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
       .expect(400);
   });
 
+  it('WHEN the queue is read THEN a row is under 1 kB without contact data, prices or costs (AUT-4116)', async () => {
+    const fixture = await createPlannedOrder(tomorrow(), 2);
+
+    const row = await listRow(fixture.orderId);
+
+    expect(Object.keys(row ?? {}).sort()).toEqual([
+      'box_to_return',
+      'customer_name',
+      'id',
+      'mechanic_name',
+      'order_number',
+      'pick_approval',
+      'pick_stage',
+      'priority',
+      'progress',
+      'scheduled_start_at',
+      'staging',
+      'staging_location_id',
+      'status',
+      'vehicle',
+    ]);
+    const json = JSON.stringify(row);
+    expect(json).not.toMatch(/email|phone|address|price|cost|tasks/i);
+    expect(Buffer.byteLength(json)).toBeLessThanOrEqual(1024);
+  });
+
+  it('counts a partly filled box as partial, not open (AUT-4093)', async () => {
+    const fixture = await createPlannedOrder(tomorrow(), 2);
+    const inState = (pickState: string) =>
+      listRow(fixture.orderId, undefined, { pickState });
+
+    expect(await inState('open')).toBeDefined();
+    expect(await inState('partial')).toBeUndefined();
+
+    await pick(fixture).expect(201);
+
+    expect(await inState('partial')).toBeDefined();
+    expect(await inState('open')).toBeUndefined();
+  });
+
+  it('WHEN an order is urgent THEN it leads the queue and the priority filter finds it (AUT-4087)', async () => {
+    const sooner = await createPlannedOrder(tomorrow());
+    const later = await createPlannedOrder(
+      new Date(tomorrow().getTime() + HOUR),
+    );
+    await prisma.workshopOrder.updateMany({
+      where: { id: later.orderId, tenant_id: tenantId },
+      data: { priority: 'URGENT' },
+    });
+    const ids = async (query: Record<string, string>) => {
+      const res = await api()
+        .get('/api/workshop/pick-list')
+        .query({ pageSize: 100, ...query })
+        .set('Authorization', bearer())
+        .expect(200);
+      return res.body.data.map((row: { id: string }) => row.id) as string[];
+    };
+
+    const all = await ids({});
+    expect(all[0]).toBe(later.orderId);
+    expect(all).toContain(sooner.orderId);
+    expect(await ids({ priority: 'URGENT' })).toEqual([later.orderId]);
+    const normal = await ids({ priority: 'NORMAL' });
+    expect(normal).toContain(sooner.orderId);
+    expect(normal).not.toContain(later.orderId);
+    await api()
+      .get('/api/workshop/pick-list')
+      .query({ priority: 'SOON' })
+      .set('Authorization', bearer())
+      .expect(400);
+  });
+
   it('keeps orders beyond the next working day out and refuses to pick them', async () => {
     const fixture = await createPlannedOrder(afterWindow());
 
@@ -256,15 +328,169 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
     await pick(fixture, freeTote.id).expect(201);
   });
 
+  const stagedBoxes = async (token = bearer()) =>
+    (
+      await api()
+        .get('/api/workshop/pick-staged')
+        .set('Authorization', token)
+        .expect(200)
+    ).body.data as { orderId: string }[];
+
+  const stagedBox = async (orderId: string) =>
+    (await stagedBoxes()).find((box) => box.orderId === orderId);
+
+  it('lists a staged box until its parts are taken out, only for its tenant (AUT-4092)', async () => {
+    const fixture = await createPlannedOrder(tomorrow());
+    expect(await stagedBox(fixture.orderId)).toBeUndefined();
+
+    await pick(fixture).expect(201);
+    expect(await stagedBox(fixture.orderId)).toMatchObject({
+      toteCode: expect.stringMatching(/^PLAN-TOTE-/),
+      toteName: 'Planned tote',
+      stagedAt: expect.any(String),
+      overdue: false,
+    });
+
+    const tech = await createRoleBearer(
+      app,
+      basePrisma,
+      { tenantId } as Parameters<typeof createRoleBearer>[2],
+      siteId,
+      'TECH',
+    );
+    await api()
+      .get('/api/workshop/pick-staged')
+      .set('Authorization', `Bearer ${tech}`)
+      .expect(403);
+
+    const foreign = await createTestTenant(basePrisma);
+    const foreignToken = createTestAuthToken(app.get(AuthService), foreign);
+    expect(await stagedBoxes(`Bearer ${foreignToken}`)).toEqual([]);
+    await cleanupTestTenantGraph(
+      createTenantAwarePrisma(basePrisma, foreign.tenantId),
+      foreign.tenantId,
+    ).catch(() => undefined);
+
+    // Entnahme: the mechanic takes all parts out of the box.
+    await api()
+      .post(
+        `/api/workshop/orders/${fixture.orderId}/tasks/${fixture.taskId}/line-items/${fixture.lineId}/issue`,
+      )
+      .set('Authorization', bearer())
+      .send({})
+      .expect(200);
+    expect(await stagedBox(fixture.orderId)).toBeUndefined();
+  });
+
+  const cancel = (fixture: Fixture) =>
+    api()
+      .post(`/api/workshop/orders/${fixture.orderId}/cancel`)
+      .set('Authorization', bearer())
+      .send({ reason: 'DUPLICATE' })
+      .expect(200);
+
+  /** Reserves the line, cancels the order and leaves it ready to be reopened (AUT-4028). */
+  async function cancelReservedOrder() {
+    const fixture = await createPlannedOrder(tomorrow());
+    await api()
+      .post('/api/parts-reservations')
+      .set('Authorization', bearer())
+      .send({
+        workshopTaskLineItemId: fixture.lineId,
+        quantity: 1,
+        locationId: binId,
+      })
+      .expect(201);
+    await cancel(fixture);
+    expect(await partState(fixture)).toEqual({
+      quantity: 0,
+      status: 'CANCELLED',
+      reservations: [],
+      reserved: 0,
+    });
+    return fixture;
+  }
+
+  /** The part line, its active reservations and the reserved stock of its catalog item. */
+  async function partState(fixture: Fixture) {
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: fixture.lineId, tenant_id: tenantId },
+    });
+    const reservations = await prisma.partsReservation.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: fixture.lineId,
+        status: 'OPEN',
+      },
+    });
+    const stock = await prisma.inventoryStock.findFirstOrThrow({
+      where: {
+        tenant_id: tenantId,
+        catalog_item_id: line.catalog_item_id!,
+        location_id: binId,
+      },
+    });
+    return {
+      quantity: line.quantity.toNumber(),
+      status: line.part_execution_status,
+      reservations: reservations.map((row) => row.quantity.toNumber()),
+      reserved: stock.quantity_reserved.toNumber(),
+    };
+  }
+
+  const reopen = (fixture: Fixture) =>
+    api()
+      .post(`/api/workshop/orders/${fixture.orderId}/reopen-cancelled`)
+      .set('Authorization', bearer())
+      .expect(200);
+
+  it('reserves the parts again when a cancellation is taken back (AUT-4028)', async () => {
+    const fixture = await cancelReservedOrder();
+
+    const res = await reopen(fixture);
+
+    expect(res.body.conflicts.parts).toEqual([]);
+    expect(await partState(fixture)).toEqual({
+      quantity: 1,
+      status: 'PENDING_PICK',
+      reservations: [1],
+      reserved: 1,
+    });
+  });
+
+  it('brings the order back and names a part whose stock was taken meanwhile (AUT-4028)', async () => {
+    const fixture = await cancelReservedOrder();
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: fixture.lineId, tenant_id: tenantId },
+    });
+    await prisma.inventoryStock.updateMany({
+      where: {
+        tenant_id: tenantId,
+        catalog_item_id: line.catalog_item_id!,
+        location_id: binId,
+      },
+      data: { quantity_on_hand: 0 },
+    });
+
+    const res = await reopen(fixture);
+
+    expect(res.body.order.status).toBe('SCHEDULED');
+    expect(res.body.conflicts.parts).toEqual([
+      { description: 'Brake pad', quantity: 1 },
+    ]);
+    expect(await partState(fixture)).toEqual({
+      quantity: 1,
+      status: 'PENDING_PICK',
+      reservations: [],
+      reserved: 0,
+    });
+  });
+
   it('reports the box of a cancelled order until the desk confirms it', async () => {
     const fixture = await createPlannedOrder(tomorrow());
     await pick(fixture).expect(201);
 
-    await api()
-      .post(`/api/workshop/orders/${fixture.orderId}/cancel`)
-      .set('Authorization', bearer())
-      .send({})
-      .expect(200);
+    await cancel(fixture);
 
     expect(await listRow(fixture.orderId)).toMatchObject({
       pick_stage: 'RETURN',
@@ -411,4 +637,25 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
       pick_approval: 'DECLINED',
     });
   });
+
+  // Last: its 100 orders would push other fixtures off the first queue page.
+  it('WHEN shortages of 100 orders are asked THEN one answer arrives within 400 ms (AUT-4116)', async () => {
+    const orderIds: string[] = [];
+    for (let index = 0; index < 100; index += 1) {
+      orderIds.push((await createPlannedOrder(tomorrow(), 9)).orderId);
+    }
+    const ask = () =>
+      api()
+        .get('/api/workshop/pick-shortages')
+        .query({ orderIds: orderIds.join(',') })
+        .set('Authorization', bearer())
+        .expect(200);
+    await ask();
+
+    const started = performance.now();
+    const res = await ask();
+
+    expect(performance.now() - started).toBeLessThan(400);
+    expect(res.body.shortageOrderIds).toEqual(orderIds);
+  }, 120_000);
 });

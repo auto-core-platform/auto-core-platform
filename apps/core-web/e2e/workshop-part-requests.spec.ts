@@ -4,6 +4,7 @@ import { DE_WORKSHOP } from './helpers/de-workshop'
 import { mockInventoryPageChrome } from './utils/inventory-chrome-mock'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockPickListResponse } from './utils/pick-list-rows'
 
 const R = DE_WORKSHOP.pick.requests
 
@@ -13,6 +14,8 @@ const REQUEST = {
   orderNumber: 'WO-2026-0003',
   taskId: 'task-1',
   taskTitle: '§57a',
+  vehicleName: 'VW Golf',
+  plate: 'W-123AB',
   itemNo: 'WB-1009-BOS',
   description: 'Wischerblatt',
   qty: 1,
@@ -62,8 +65,8 @@ function collectBrowserErrors(page: Page) {
 }
 
 const STOCK_HITS = [
-  { id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5, quantity_available: 13, default_location: 'A-01-02' },
-  { id: 'catalog-2', sku: 'WB-1022-MAN', name: 'Wischerblatt Mann', price: 9, quantity_available: 0, default_location: null },
+  { id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5, quantity_on_hand: 15, quantity_available: 13, default_location: 'A-01-02' },
+  { id: 'catalog-2', sku: 'WB-1022-MAN', name: 'Wischerblatt Mann', price: 9, quantity_on_hand: 3, quantity_available: 0, default_location: null },
 ]
 
 async function mockPickList(page: Page, requests: unknown[], hits: unknown[] = [{ id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch', price: 12.5 }], initialOrders: unknown[] = []) {
@@ -78,6 +81,11 @@ async function mockPickList(page: Page, requests: unknown[], hits: unknown[] = [
     orders = [ASSIGNED_ORDER]
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'line-1', partExecutionStatus: 'PENDING_PICK' }) })
   })
+  await page.route(/\/api\/workshop\/part-requests\/[^/]+\/assign\/undo/, async (route) => {
+    open = requests
+    orders = initialOrders
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'line-1' }) })
+  })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: open }) })
   })
@@ -85,7 +93,7 @@ async function mockPickList(page: Page, requests: unknown[], hits: unknown[] = [
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ shortageOrderIds: [] }) })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse(orders)) })
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockPickListResponse(orders)) })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
     await route.fulfill({
@@ -134,6 +142,34 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     })
   }
 
+  test('WHEN parts staff undo an assignment at 375px THEN the request is open again (AUT-4110)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const errors = collectBrowserErrors(page)
+    await mockPickList(page, [REQUEST], STOCK_HITS)
+
+    await page.goto('/workshop/pick-list')
+    await page.getByRole('button', { name: R.assign }).click()
+    const dialog = page.getByRole('dialog')
+    const search = dialog.getByRole('combobox')
+    await expect(search).toHaveValue('Wischerblatt')
+    await expect(search).toBeFocused()
+    expect(await search.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([0, 12])
+    await expect(dialog.getByTestId('assign-context')).toHaveText('WO-2026-0003 · VW Golf · W-123AB')
+    await expect(dialog.getByText('3 im Regal, 0 frei')).toBeVisible()
+    await testInfo.attach('part-requests-assign-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByText('WB-1034-BOS').click()
+    await expect(page.getByRole('heading', { name: R.title })).toHaveCount(0)
+    const undo = page.getByRole('button', { name: R.undo })
+    await expect.poll(async () => Math.round((await undo.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await undo.click()
+
+    await expect(page.getByText(R.undone)).toBeVisible()
+    await expect(page.getByText(/WB-1009-BOS · Wischerblatt × 1/)).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('part-requests-assign-undone-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('lists the request at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await mockPickList(page, [REQUEST])
@@ -154,8 +190,8 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     await testInfo.attach('part-requests-free-text-no-separator-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.getByRole('button', { name: R.assign }).click()
-    await expect(page.getByText('Bestand: 13 · Lagerplatz: A-01-02')).toBeVisible()
-    await expect(page.getByText(R.noStock)).toBeVisible()
+    await expect(page.getByText('15 im Regal, 13 frei · Lagerplatz: A-01-02')).toBeVisible()
+    await expect(page.getByText('3 im Regal, 0 frei')).toBeVisible()
     await testInfo.attach('part-requests-assign-stock-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
@@ -201,5 +237,39 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     await expect(page.getByRole('button', { name: R.assign })).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('part-requests-cancelled-filter-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the advisor typed a part without article THEN panel, queue and drawer show it at 375px (AUT-4089)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const errors = collectBrowserErrors(page)
+    const advisor = { ...REQUEST, itemNo: '', description: 'Keilriemen', mechanicName: null, source: 'SERVICE_ADVISOR' }
+    const order = createMockWorkshopOrder({
+      ...ASSIGNED_ORDER,
+      tasks: [
+        {
+          ...ASSIGNED_ORDER.tasks[0],
+          lineItems: [
+            { ...ASSIGNED_ORDER.tasks[0].lineItems[0], id: 'line-staged', partExecutionStatus: 'STAGED', pickedQty: 1 },
+            { id: 'line-1', type: 'PART', catalogItemId: null, itemNo: '', description: 'Keilriemen', qty: 1, unitPrice: 20, partExecutionStatus: null },
+          ],
+        },
+      ],
+    })
+    await mockPickList(page, [advisor], undefined, [order])
+    await page.route(/\/api\/workshop\/orders\/order-1\/pick-availability/, (route) => route.fulfill({ json: { lines: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
+    await page.route(/\/api\/workshop\/orders\/order-1\/staging-totes/, (route) => route.fulfill({ json: { totes: [], suggestedLocationId: null } }))
+    await page.route(/\/api\/workshop\/orders\/order-1(\?.*)?$/, (route) => route.fulfill({ json: order }))
+
+    await page.goto('/workshop/pick-list')
+    await expect(page.getByText(new RegExp(`WO-2026-0003 · ${R.source.SERVICE_ADVISOR} · `))).toBeVisible()
+    const exclude = page.getByRole('button', { name: R.exclude })
+    await expect.poll(async () => Math.round((await exclude.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await expect(page.getByTestId('pick-queue-progress')).toContainText('1/2 bereitgelegt')
+
+    await page.getByTestId('pick-queue-progress').click()
+    await expect(page.getByTestId('pick-free-parts')).toContainText('Keilriemen × 1')
+    await testInfo.attach('pick-drawer-free-part-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 })

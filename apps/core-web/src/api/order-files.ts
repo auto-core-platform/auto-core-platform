@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -51,7 +52,7 @@ export function useOrderFiles(orderId: string) {
 /** Loads the files anew, e.g. after a quantity was just saved. */
 export function useFreshOrderFiles(orderId: string) {
   const queryClient = useQueryClient()
-  return () => queryClient.fetchQuery({ ...orderFilesQuery(orderId), staleTime: 0 })
+  return useCallback(() => queryClient.fetchQuery({ ...orderFilesQuery(orderId), staleTime: 0 }), [queryClient, orderId])
 }
 
 export type OrderOptions = { orderType?: string | null; backOrderAllowed?: boolean }

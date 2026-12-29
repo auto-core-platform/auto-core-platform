@@ -331,7 +331,9 @@ export class WorkshopOrderCompletionService {
         site_id: siteId,
       },
       include: {
-        tasks: { select: { id: true, status: true } },
+        tasks: {
+          select: { id: true, status: true, customer_declined_at: true },
+        },
         invoices: { select: { id: true }, take: 1 },
       },
     });
@@ -405,11 +407,13 @@ export class WorkshopOrderCompletionService {
       );
     }
 
-    const simulatedStatuses = order.tasks.map((task) =>
-      taskIdsToComplete.includes(task.id)
-        ? WorkshopTaskStatus.DONE
-        : task.status,
-    );
+    const simulatedStatuses = order.tasks
+      .filter((task) => !task.customer_declined_at)
+      .map((task) =>
+        taskIdsToComplete.includes(task.id)
+          ? WorkshopTaskStatus.DONE
+          : task.status,
+      );
     const derivedNext = deriveOrderStatus(simulatedStatuses, order.status);
     const wouldCompleteAnyTask = taskIdsToComplete.some(
       (id) => tasksById.get(id)?.status !== WorkshopTaskStatus.DONE,

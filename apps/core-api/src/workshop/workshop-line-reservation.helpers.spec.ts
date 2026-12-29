@@ -83,6 +83,66 @@ describe('workshop line reservations (AUT-2038)', () => {
     };
   });
 
+  describe('whole pieces (AUT-4057)', () => {
+    const withUnit = (unit: string, freeStock?: number) => ({
+      ...buildTx({ freeStock }),
+      catalogItem: { findFirst: jest.fn().mockResolvedValue({ unit }) },
+    });
+
+    it.each([
+      ['with no stock', undefined],
+      ['with stock', 10],
+    ])('refuses 1.5 pieces %s', async (_name, freeStock) => {
+      const tx = withUnit('pcs', freeStock);
+
+      await expect(
+        reserveNewPartLines(tx as never, atp as never, lockRows, 't-1', 's-1', [
+          partLine({ quantity: dec(1.5) }),
+        ]),
+      ).rejects.toMatchObject({
+        response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+      });
+      expect(tx.catalogItem.findFirst).toHaveBeenCalledWith({
+        where: { id: 'cat-1', tenant_id: 't-1' },
+        select: { unit: true },
+      });
+      expect(tx.partsReservation.create).not.toHaveBeenCalled();
+    });
+
+    it('takes 1.5 litres', async () => {
+      const tx = withUnit('l', 10);
+
+      await reserveNewPartLines(
+        tx as never,
+        atp as never,
+        lockRows,
+        't-1',
+        's-1',
+        [partLine({ quantity: dec(1.5) })],
+      );
+
+      expect(atp.reserveOnHand).toHaveBeenCalledWith(
+        { stockId: 'stock-a', quantity: dec(1.5), siteId: 's-1' },
+        tx,
+      );
+    });
+
+    it('refuses an edit to 1.5 pieces', async () => {
+      const tx = withUnit('pcs');
+
+      await expect(
+        syncLineReservationQuantity(tx as never, atp as never, lockRows, {
+          tenantId: 't-1',
+          siteId: 's-1',
+          line: partLine(),
+          newQuantity: dec(1.5),
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'STOCK_QUANTITY_NOT_WHOLE' },
+      });
+    });
+  });
+
   describe('reserveNewPartLines', () => {
     it('reserves the full line quantity from free stock at the site', async () => {
       const tx = buildTx({ freeStock: 10 });

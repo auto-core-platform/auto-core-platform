@@ -15,13 +15,16 @@ export type NextStep =
   | { kind: 'PARTS_OPEN'; count: number }
   | { kind: 'CAR_WITH_CUSTOMER'; call: boolean }
   | { kind: 'READY_FOR_BILLING' }
+  | { kind: 'FINISH_PENDING'; taskId: string }
   | { kind: 'WORK_RUNNING'; done: number; total: number }
   | { kind: 'NO_TASKS' }
   | { kind: 'WAITING_FOR_ARRIVAL' }
   | { kind: 'WAITING_TO_START' }
 
 export interface NextStepTask {
+  id?: string
   status: string
+  customer_declined_at?: string | null
   status_changed_at?: string | null
   cost_bearer?: BillingBearer | null
   lineItems?: ReadonlyArray<ShareLine & { id?: string; type?: string | null; partExecutionStatus?: string | null }> | null
@@ -94,8 +97,20 @@ function overApproval(estimate: NextStepInput['estimate']): NextStep | null {
   return { kind: 'OVER_APPROVAL', amount, estimateVersion: versions.at(-1)?.version ?? null }
 }
 
+/**
+ * AUT-3886: declining left only done work, but the order could not be completed without asking the office, e.g.
+ * "Kunde informiert?". No task is left to tick, so the line offers the finish.
+ */
+function finishPending(status: string, tasks: ReadonlyArray<NextStepTask>, done: number): NextStep | null {
+  if (status !== 'IN_PROGRESS' || done !== tasks.length || !tasks.some((task) => task.customer_declined_at)) return null
+  const taskId = tasks.find((task) => !task.customer_declined_at)?.id
+  return taskId ? { kind: 'FINISH_PENDING', taskId } : null
+}
+
 function progressStep(status: string, tasks: ReadonlyArray<NextStepTask>): NextStep {
   const done = tasks.filter((task) => task.status === 'DONE').length
+  const unfinished = finishPending(status, tasks, done)
+  if (unfinished) return unfinished
   if (status === 'COMPLETED' || (tasks.length > 0 && done === tasks.length)) return { kind: 'READY_FOR_BILLING' }
   if (status === 'IN_PROGRESS') {
     return tasks.length === 0 ? { kind: 'NO_TASKS' } : { kind: 'WORK_RUNNING', done, total: tasks.length }

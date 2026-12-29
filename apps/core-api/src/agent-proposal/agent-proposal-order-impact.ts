@@ -27,6 +27,7 @@ import {
   isWorkshopOrderLineAction,
   resolveWorkshopOrderId,
 } from './agent-proposal-payload.js';
+import { approvedSnapshot } from '../workshop/workshop-estimate-selection.js';
 import type { AgentProposalEstimateImpactDto } from './dto/agent-proposal.dto.js';
 
 /** What the order read needs on top of the card summary: the lines and the estimate versions the customer has. */
@@ -44,7 +45,12 @@ export const ORDER_IMPACT_SELECT = {
           },
         },
         orderBy: { version: 'desc' },
-        select: { status: true, valid_until: true, snapshot: true },
+        select: {
+          status: true,
+          valid_until: true,
+          snapshot: true,
+          declined_task_ids: true,
+        },
       },
     },
   },
@@ -199,7 +205,11 @@ function estimateImpact(
   pricing: EstimatePricing,
   thresholdPct: string | null,
 ): AgentProposalEstimateImpactDto {
-  const snapshot = version.snapshot as unknown as WorkshopEstimateSnapshot;
+  // AUT-3886: measured against what the customer approved, not against what was sent.
+  const snapshot = approvedSnapshot(
+    version.snapshot as unknown as WorkshopEstimateSnapshot,
+    version.declined_task_ids,
+  );
   const current = buildCurrentEstimateForBaseline(
     collectEstimateSourceLines(tasksWithProposedLines(order, lines)),
     snapshot,

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
+import { heightOf } from './utils/height-of'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { openLineDetails, setTaskStatus, taskStatusPicker } from './utils/workshop-order-page'
 
@@ -137,19 +138,21 @@ for (const viewport of [
       await testInfo.attach(`aut-2404-finish-blocked-pending-pick-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN the quantity was raised after staging THEN the order offers picking the rest, not issuing', async ({ page }, testInfo) => {
+    test('WHEN the quantity was raised after staging THEN the order offers issuing the ready pieces and picking the rest', async ({ page }, testInfo) => {
       await mockOrder(page, 'PENDING_PICK', { line: { qty: 3, pickedQty: 2, stagedQty: 2 } })
       const problems = watchFlowErrors(page)
       await openOrder(page)
       await setTaskStatus(page)
 
       const dialog = page.getByRole('alertdialog')
-      await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('Nicht kommissioniert: BP-1014-ZF Bremsbelag vorne × 3')
+      await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('Teilweise bereit: BP-1014-ZF Bremsbelag vorne × 3')
+      await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('2 von 3 bereit')
       await expect(dialog.getByRole('link', { name: 'Kommissionieren' })).toBeVisible()
-      await expect(dialog.getByRole('button', { name: /^Entnehmen:/ })).toHaveCount(0)
+      const issue = dialog.getByRole('button', { name: /^2 Stk\. entnehmen:/ })
+      await expect.poll(heightOf(issue)).toBeGreaterThanOrEqual(44)
       await expect(dialog.getByRole('button', { name: 'Fertigmelden' })).toBeDisabled()
       expect(problems).toEqual([])
-      await testInfo.attach(`aut-4076-order-raised-pick-rest-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`aut-4106-order-partly-ready-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('WHEN a staged part is issued from the dialog THEN "Fertigmelden" becomes possible and DONE is sent without a 409', async ({ page }, testInfo) => {
@@ -323,3 +326,57 @@ for (const viewport of [
     })
   })
 }
+
+test.describe('Workshop order: stock of a part line (AUT-4057, 375px)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN parts are in stock, reserved and missing THEN each line says which and the missing one offers order and transfer', async ({ page }, testInfo) => {
+    const lines = [
+      { id: 'l-in', itemNo: 'OF-1025-VAL', description: 'Ölfilter' },
+      { id: 'l-res', itemNo: 'WB-1034-BOS', description: 'Wischerblatt' },
+      { id: 'l-miss', itemNo: 'AF-1012-HEL', description: 'Luftfilter' },
+    ].map((line) => ({ ...partLine('PENDING_PICK'), ...line, qty: 1, catalogItemId: `cat-${line.id}` }))
+    const order = buildOrder('PENDING_PICK')
+    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    await mockOrder(page, 'PENDING_PICK')
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+      route.fulfill(json({ ...order, tasks: [{ ...order.tasks[0], lineItems: lines }] })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/part-supply`), (route) =>
+      route.fulfill(
+        json({
+          lines: [],
+          missingLineIds: ['l-miss'],
+          stock: [
+            { lineId: 'l-res', state: 'RESERVED', missingQty: 0 },
+            { lineId: 'l-miss', state: 'MISSING', missingQty: 1 },
+          ],
+        }),
+      ),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/cat-l-miss/stock-other-sites'), (route) =>
+      route.fulfill(json([{ site_id: 'site-grz', site_code: 'GRZ', site_name: 'Graz', quantity_available: 6 }])),
+    )
+    const problems = watchFlowErrors(page)
+    await openOrder(page)
+    const toggle = page.locator('[data-workshop-task-row]').filter({ hasText: 'Bremsen vorne' }).locator('button[aria-expanded]').first()
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+
+    const row = (id: string) => page.locator(`[data-line-item-id="${id}"]`)
+    await expect(row('l-in')).toContainText('Im Lager')
+    await expect(row('l-res')).toContainText('Reserviert')
+    await expect(row('l-miss')).toContainText('Fehlt 1')
+    await expect(row('l-miss')).toContainText('Graz 6 frei')
+    await expect(page.getByTestId('line-shortage')).toHaveCount(1)
+    const orderLink = row('l-miss').getByRole('link', { name: 'Fehlteil Luftfilter bestellen' })
+    const transfer = row('l-miss').getByRole('button', { name: 'Luftfilter aus Graz umlagern' })
+    for (const target of [orderLink, transfer]) {
+      await expect.poll(async () => Math.round((await target.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    await expect(orderLink).toHaveAttribute('href', '/purchase-orders/shortages')
+    expect(problems).toEqual([])
+    await row('l-miss').scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-4057-line-stock-states-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

@@ -7,6 +7,7 @@ import type { components } from './generated/openapi'
 export type PartSupply = components['schemas']['PartSupplyDto']
 export type PartSupplyLine = components['schemas']['PartSupplyLineDto']
 export type PartSupplyOrder = components['schemas']['PartSupplyOrderDto']
+export type PartLineStock = components['schemas']['PartLineStockDto']
 export type PartSupplyKind = 'workshop' | 'sales'
 
 export const partSupplyKeys = {

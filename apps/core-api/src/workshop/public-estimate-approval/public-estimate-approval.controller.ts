@@ -29,6 +29,7 @@ import { Public } from '../../common/decorators/public.decorator.js';
 import { ESTIMATE_APPROVAL_IP_THROTTLER } from './public-estimate-approval.constants.js';
 import {
   PublicEstimateDecisionDto,
+  PublicEstimateSelectionDto,
   PublicEstimateQuestionDto,
 } from './public-estimate-approval.dto.js';
 import {
@@ -178,6 +179,29 @@ export class PublicEstimateApprovalController {
       'Cache-Control': 'no-store',
     });
     await pipeline(pdf.stream, response);
+  }
+
+  @Public()
+  @Post(':token/selection')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ [ESTIMATE_APPROVAL_IP_THROTTLER]: { limit: 120, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Price a selection of tasks of a sent estimate',
+    description:
+      'Read-only: returns net, VAT and gross without the declined optional tasks. It never consumes the token.',
+  })
+  @ApiOkResponse({ description: 'The totals of the selection.' })
+  @ApiNotFoundResponse({ description: 'The link is not valid.' })
+  @ApiGoneResponse({ description: 'The link has expired or was used.' })
+  @ApiUnprocessableEntityResponse({
+    description: 'The selection is not possible.',
+  })
+  @ApiTooManyRequestsResponse({ description: 'Too many requests.' })
+  quote(
+    @Param('token') token: string,
+    @Body() body: PublicEstimateSelectionDto,
+  ) {
+    return this.approvals.quote(token, body.declined_task_keys);
   }
 
   @Public()

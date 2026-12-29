@@ -1,4 +1,5 @@
 import type { WorkshopOrder } from '@/api/types'
+import { SuccessorPalette } from './SuccessorPalette'
 import { ReturnStagedLineDialog } from './components/ReturnStagedLineDialog'
 import { UndoIssueBinDialog } from './components/UndoIssueBinDialog'
 import { useOrderPartLinePalette } from './use-order-part-line-palette'
@@ -9,23 +10,24 @@ import { useOrderPartLinePalette } from './use-order-part-line-palette'
  */
 export function OrderPartLinePalette({ order, isLocked }: { order: Pick<WorkshopOrder, 'id' | 'tasks'>; isLocked: boolean }) {
   const { returnTarget, closeReturn, undoBinTarget, closeUndoBin } = useOrderPartLinePalette(order, isLocked)
-  if (undoBinTarget) {
-    return (
-      <UndoIssueBinDialog
-        orderId={order.id}
-        taskId={undoBinTarget.taskId}
-        line={undoBinTarget.line}
-        onClose={closeUndoBin}
-      />
-    )
-  }
-  if (!returnTarget) return null
   return (
-    <ReturnStagedLineDialog
-      orderId={order.id}
-      taskId={returnTarget.taskId}
-      line={returnTarget.line}
-      onClose={closeReturn}
-    />
+    <>
+      <SuccessorPalette order={order} enabled={!isLocked} paletteKey="successor-order" />
+      {undoBinTarget ? (
+        <UndoIssueBinDialog
+          orderId={order.id}
+          taskId={undoBinTarget.taskId}
+          line={undoBinTarget.line}
+          onClose={closeUndoBin}
+        />
+      ) : returnTarget ? (
+        <ReturnStagedLineDialog
+          orderId={order.id}
+          taskId={returnTarget.taskId}
+          line={returnTarget.line}
+          onClose={closeReturn}
+        />
+      ) : null}
+    </>
   )
 }

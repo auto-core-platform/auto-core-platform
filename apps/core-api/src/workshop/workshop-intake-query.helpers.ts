@@ -66,7 +66,10 @@ import {
   type WorkshopDayWindow,
 } from './workshop-order-day-filter.js';
 import { boardPickupWhere } from './workshop-board-pickup.helpers.js';
-import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import {
+  WORKSHOP_LINE_ITEM_ORDER,
+  WORKSHOP_TASK_ORDER,
+} from './workshop-line-item-order.js';
 import { workshopOrderNotFound } from './workshop-order-other-site.helpers.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 import { toViennaDayString } from '../vehicle/pickerl/pickerl-date.util.js';
@@ -215,7 +218,7 @@ export const ORDER_WITH_INVOICE_RELATIONS = {
     },
   },
   tasks: {
-    orderBy: { createdAt: 'asc' },
+    orderBy: WORKSHOP_TASK_ORDER,
     include: {
       line_items: { orderBy: WORKSHOP_LINE_ITEM_ORDER },
     },
@@ -249,8 +252,9 @@ export function buildLineReservationsInclude(tenantId: string) {
 export function buildOrderDetailInclude(tenantId: string) {
   return {
     ...ORDER_WITH_INVOICE_RELATIONS,
+    stagingLocation: { select: { code: true } },
     tasks: {
-      orderBy: { createdAt: 'asc' },
+      orderBy: WORKSHOP_TASK_ORDER,
       include: {
         line_items: {
           orderBy: WORKSHOP_LINE_ITEM_ORDER,
@@ -259,6 +263,7 @@ export function buildOrderDetailInclude(tenantId: string) {
               select: {
                 unit: true,
                 ean: true,
+                oem_normalized: true,
                 cost_price: true,
                 is_starter_battery: true,
               },

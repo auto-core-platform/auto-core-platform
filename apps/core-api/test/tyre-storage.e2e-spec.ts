@@ -3177,7 +3177,7 @@ describe('Tyre storage (e2e)', () => {
         await request(app.getHttpServer())
           .post(`/api/workshop/orders/${order.id}/cancel`)
           .set('Authorization', bearer())
-          .send({})
+          .send({ reason: 'DUPLICATE' })
           .expect(200);
 
         expect(await isFeeOpen(setId)).toBe(true);

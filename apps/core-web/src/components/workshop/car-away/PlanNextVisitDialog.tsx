@@ -63,6 +63,7 @@ export function PlanNextVisitDialog({ orderId, customer, onClose }: PlanNextVisi
   // Noon UTC is the same calendar day in the workshop time zone.
   const window = date && start && end ? scheduleFromLocalTimes(`${date}T12:00:00Z`, start, end, DEFAULT_TIME_ZONE) : null
   const missing = missingSlotKey(date, bayId, window)
+  const startAt = window?.scheduledStartAt ?? ''
 
   const submit = () => {
     if (!window) return
@@ -123,8 +124,9 @@ export function PlanNextVisitDialog({ orderId, customer, onClose }: PlanNextVisi
         contact={confirmation.contact}
         checked={confirmation.checked}
         onCheckedChange={confirmation.setWanted}
-        startAt={window?.scheduledStartAt ?? ''}
+        startAt={startAt}
         timezone={DEFAULT_TIME_ZONE}
+        mail={{ orderId, startAt }}
       />
     </CarAwayDialog>
   )

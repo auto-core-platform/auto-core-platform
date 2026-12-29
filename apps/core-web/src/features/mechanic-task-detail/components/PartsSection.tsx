@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MechanicTaskDetail } from "@/api/mechanic";
+import { partReadyQuantity } from "@/features/workshop/part-ready-quantity";
 import { formatQuantityLocalized } from "@/lib/format";
+import { useUnitLabel } from "@/lib/inventory-unit";
 import { stripLeadingNoBrand } from "@/lib/part-line-text";
 import { cn } from "@/lib/utils";
 
@@ -36,16 +38,43 @@ type PartLineRowProps = {
   cancelingLineId: string | null;
 };
 
-function PartLineName({
-  description,
-  requestedText,
+/** AUT-4106: how much lies ready and in which tote while the rest is open; a fully staged line only names the tote. */
+function PartLinePlace({
+  lineItem,
   toteCode,
 }: {
-  description: string;
-  requestedText?: string | null;
+  lineItem: PartLine;
   toteCode?: string | null;
 }) {
-  const { t } = useTranslation("workshop");
+  const { t, i18n } = useTranslation("workshop");
+  const quantity = partReadyQuantity(lineItem);
+  const staged = lineItem.partExecutionStatus === "STAGED";
+  let text: string | null = null;
+  if (quantity?.partial) {
+    const counts = {
+      ready: formatQuantityLocalized(quantity.ready, i18n.language),
+      open: formatQuantityLocalized(quantity.open, i18n.language),
+      code: toteCode,
+    };
+    text = toteCode
+      ? t("mechanic.taskDetail.parts.partReadyTote", counts)
+      : t("mechanic.taskDetail.parts.partReady", counts);
+  } else if (staged && toteCode) {
+    text = t("mechanic.taskDetail.parts.tote", { code: toteCode });
+  }
+  return text ? (
+    <span className="text-sm font-medium text-success">{text}</span>
+  ) : null;
+}
+
+function PartLineName({
+  lineItem,
+  toteCode,
+}: {
+  lineItem: PartLine;
+  toteCode?: string | null;
+}) {
+  const { description, requestedText } = lineItem;
   return (
     <div className="flex min-w-0 flex-col">
       <span className="text-sm font-medium">{stripLeadingNoBrand(description)}</span>
@@ -53,12 +82,56 @@ function PartLineName({
         requestedText={requestedText}
         description={description}
       />
-      {toteCode ? (
-        <span className="text-sm font-medium text-success">
-          {t("mechanic.taskDetail.parts.tote", { code: toteCode })}
-        </span>
-      ) : null}
+      <PartLinePlace lineItem={lineItem} toteCode={toteCode} />
     </div>
+  );
+}
+
+/** Something of the line lies ready and the task still waits for it. */
+function isReceivable(lineItem: PartLine) {
+  return (
+    lineItem.blocksCompletion &&
+    (lineItem.partExecutionStatus === "STAGED" ||
+      partReadyQuantity(lineItem) !== null)
+  );
+}
+
+/** "Teile erhalten", or "1 Stk. erhalten" while only a part of the quantity lies ready (AUT-4106). */
+function ReceivePartButton({
+  lineItem,
+  disabled,
+  onReceivePart,
+}: {
+  lineItem: PartLine;
+  disabled: boolean;
+  onReceivePart: (lineItemId: string) => void;
+}) {
+  const { t, i18n } = useTranslation("workshop");
+  const unitLabel = useUnitLabel();
+  const quantity = partReadyQuantity(lineItem);
+  const amount = quantity?.partial
+    ? `${formatQuantityLocalized(quantity.ready, i18n.language)} ${unitLabel(lineItem.unit)}`.trim()
+    : null;
+  return (
+    <Button
+      className="min-h-11"
+      disabled={disabled}
+      aria-label={
+        amount
+          ? t("mechanic.taskDetail.parts.receiveQtyAria", {
+              qty: amount,
+              description: lineItem.description,
+            })
+          : t("mechanic.taskDetail.parts.receiveAria", {
+              description: lineItem.description,
+            })
+      }
+      onClick={() => onReceivePart(lineItem.id)}
+    >
+      {amount
+        ? t("mechanic.taskDetail.parts.receiveQty", { qty: amount })
+        : t("mechanic.taskDetail.parts.receive")}
+    </Button>
   );
 }
 
@@ -83,10 +156,7 @@ function PartLineButtons({
   const { t } = useTranslation("workshop");
   // An open free-text request can be withdrawn by the assigned mechanic; the parts desk would otherwise have to act.
   const canCancel = lineItem.partExecutionStatus === "REQUESTED" && !isDone;
-  const canReceive =
-    lineItem.partExecutionStatus === "STAGED" &&
-    lineItem.blocksCompletion &&
-    !isDone;
+  const canReceive = !isDone && isReceivable(lineItem);
   return (
     <>
       {canCancel ? (
@@ -103,16 +173,11 @@ function PartLineButtons({
         </Button>
       ) : null}
       {canReceive ? (
-        <Button
-          className="min-h-11"
+        <ReceivePartButton
+          lineItem={lineItem}
           disabled={receivingLineId !== null}
-          aria-label={t("mechanic.taskDetail.parts.receiveAria", {
-            description: lineItem.description,
-          })}
-          onClick={() => onReceivePart(lineItem.id)}
-        >
-          {t("mechanic.taskDetail.parts.receive")}
-        </Button>
+          onReceivePart={onReceivePart}
+        />
       ) : null}
     </>
   );
@@ -156,10 +221,8 @@ function ReceiveAllButton({
   disabled: boolean;
 }) {
   const { t } = useTranslation("workshop");
-  const count = partItems.filter(
-    (lineItem) =>
-      lineItem.blocksCompletion && lineItem.partExecutionStatus === "STAGED",
-  ).length;
+  // The server books every line with something staged, partly staged ones included.
+  const count = partItems.filter(isReceivable).length;
   if (!onReceiveAll || isDone || count < 2) {
     return null;
   }
@@ -182,14 +245,9 @@ function PartLineRow({
   isDone,
   ...actions
 }: PartLineRowProps) {
-  const isStaged = lineItem.partExecutionStatus === "STAGED";
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-3">
-      <PartLineName
-        description={lineItem.description}
-        requestedText={lineItem.requestedText}
-        toteCode={isStaged ? stagingToteCode : null}
-      />
+      <PartLineName lineItem={lineItem} toteCode={stagingToteCode} />
       <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
         <PartLineStatus lineItem={lineItem} isDone={isDone} />
         <PartLineButtons lineItem={lineItem} isDone={isDone} {...actions} />

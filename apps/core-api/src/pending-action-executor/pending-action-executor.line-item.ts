@@ -18,6 +18,7 @@ import {
   resolveWorkshopLineItemType,
 } from '../workshop/workshop-line-item-type.helpers.js';
 import { assertOrderLineSumWithinCapAfterAdd } from '../workshop/workshop-line-total-cap.js';
+import { defaultTaskBearerFields } from '../workshop/workshop-cost-bearer.helpers.js';
 import { assertOrderEditable } from '../workshop/workshop-order.helpers.js';
 import { proposeLineItemInputSchema } from '../mcp/mcp-tool-schemas.js';
 import type { AgentPolicyEvaluateContext } from '../agent-policy/agent-policy.types.js';
@@ -207,6 +208,11 @@ export async function addLineItemWithoutSync(
         tenant_id: tenantId,
         workshop_order_id: order.id,
         title: 'General Service',
+        ...(await defaultTaskBearerFields(
+          prisma,
+          tenantId,
+          order.default_cost_bearer,
+        )),
       },
     });
   }

@@ -111,6 +111,8 @@
       "preview": "Preview",
       "previewLoading": "Loading preview…",
       "previewError": "Preview could not be created.",
+      "print": "Print",
+      "mail": "Email",
       "previewTitle": "Invoice preview",
       "downloadPdf": "Download PDF",
       "pdfSuccess": "Invoice PDF downloaded successfully",
@@ -333,9 +335,9 @@
       },
       "loading": "Loading order...",
       "notFound": "Order not found",
+      "loadFailed": "Order could not be loaded",
       "breadcrumbFallback": "Sales order",
       "print": {
-        "menu": "Documents",
         "pickList": "Print pick list",
         "deliveryNote": "Print delivery note",
         "orderConfirmation": "Print order confirmation",
@@ -482,6 +484,11 @@
         "reason": {
           "noItems": "Add lines first",
           "partsMissing": "Parts are missing",
+          "lines": {
+            "conflict": "Resolve the conflict in the lines first",
+            "failed": "The lines are not saved",
+            "invalid": "Correct the lines first"
+          },
           "supplyUnknown": "Parts status not loaded",
           "amountUnknown": "Open amount not loaded",
           "notSent": "The supplier order has not been sent yet",

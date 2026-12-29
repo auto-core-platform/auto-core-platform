@@ -15,6 +15,8 @@ export interface DocumentTotalLine {
   testId?: string
   /** Short state behind the amount, e.g. "Offen". */
   badge?: ReactNode
+  /** Stays visible on a phone with one row, e.g. the open value of an order. Only for lines before net. */
+  onPhone?: boolean
 }
 
 export interface DocumentTotalsBarProps {
@@ -22,8 +24,9 @@ export interface DocumentTotalsBarProps {
   id?: string
   net: DocumentTotalLine
   /** One line per VAT rate, or a single line. */
-  vat: readonly DocumentTotalLine[]
-  gross: DocumentTotalLine
+  vat?: readonly DocumentTotalLine[]
+  /** Left out for a document that knows only net (a purchase order): then net is the large amount. */
+  gross?: DocumentTotalLine
   /** Before net, e.g. the discount of all lines. */
   leading?: readonly DocumentTotalLine[]
   /** What was already paid and what is left; then the amount to pay is the large one, not gross. */
@@ -38,6 +41,8 @@ export interface DocumentTotalsBarProps {
   disabledReason?: { id: string; text: string | null | undefined }
   /** The reason has a line of its own that is always there, so the bar keeps its height while the page loads. */
   steadyReason?: boolean
+  /** A row of further actions below the totals and the primary action. */
+  secondaryRow?: ReactNode
   /** Content that expands below the bar (e.g. the checkout panel). */
   children?: ReactNode
   /** The expanded content scrolls inside the bar on phones. */
@@ -56,8 +61,9 @@ const LAYOUT = {
     inner: 'max-md:py-1',
     row: 'flex-nowrap max-md:items-center max-md:gap-x-3',
     lines: 'max-md:hidden',
-    summary: 'max-md:flex-1',
-    action: 'shrink-0 max-md:w-auto',
+    // The amount keeps its width; a long button text breaks into a second line instead of covering it.
+    summary: 'max-md:min-w-min max-md:flex-1',
+    action: 'max-md:w-auto md:shrink-0 max-md:[&_:is(a,button)]:h-auto max-md:[&_:is(a,button)]:min-h-11 max-md:[&_:is(a,button)]:whitespace-normal',
     // A long reason must not push the amount aside.
     reason: 'max-md:max-w-48',
     // The label above the amount: beside a button there is no width for both.
@@ -68,17 +74,19 @@ type Layout = (typeof LAYOUT)[keyof typeof LAYOUT]
 
 type Amounts = Pick<DocumentTotalsBarProps, 'net' | 'vat' | 'gross' | 'leading' | 'due' | 'netStands'>
 
-/** The amounts in reading order; exactly one is large: what is left to pay, else gross. */
-function AmountList({ net, vat, gross, leading = [], due, netStands, layout }: Amounts & { layout: Layout }) {
-  const quiet = [...leading.map((line) => ({ line, className: layout.lines })),
+/** The amounts in reading order; exactly one is large: what is left to pay, else gross, else net. */
+function AmountList({ net, vat = [], gross, leading = [], due, netStands, layout }: Amounts & { layout: Layout }) {
+  const large = due?.total ?? gross ?? net
+  const quiet = [...leading.map((line) => ({ line, className: line.onPhone ? '' : layout.lines })),
     { line: net, className: cn(layout.lines, netStands && '[&>dd]:font-semibold') },
-    ...[...vat, ...(due ? [gross, ...due.lines] : [])].map((line) => ({ line, className: layout.lines }))]
+    ...[...vat, ...(due && gross ? [gross] : []), ...(due?.lines ?? [])].map((line) => ({ line, className: layout.lines }))]
+    .filter(({ line }) => line !== large)
   return (
     <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
       {quiet.map(({ line, className }) => (
         <Line key={line.id} line={line} className={className} />
       ))}
-      <Line line={due?.total ?? gross} strong className={layout.total} />
+      <Line line={large} strong className={layout.total} />
     </dl>
   )
 }
@@ -92,6 +100,7 @@ export function DocumentTotalsBar({
   hint,
   primaryAction,
   disabledReason,
+  secondaryRow,
   children,
   expanded = false,
   label,
@@ -137,14 +146,21 @@ export function DocumentTotalsBar({
             {reasonLine && !steadyReason ? <DisabledReason {...reasonLine} className={cn('text-right max-md:text-left', layout.reason)} /> : null}
           </div>
         </div>
-        {reasonLine && steadyReason ? (
-          <div className="mt-1 h-4 text-right">
-            <DisabledReason {...reasonLine} className="truncate" />
-          </div>
-        ) : null}
+        {steadyReason ? <SteadyReasonLine reasonLine={reasonLine} /> : null}
+        {secondaryRow}
       </div>
       {children}
     </section>
+  )
+}
+
+/** The reason on its own line, which keeps its height while it is empty. */
+function SteadyReasonLine({ reasonLine }: { reasonLine: { id: string; reason: string | null | undefined } | null }) {
+  if (!reasonLine) return null
+  return (
+    <div className="mt-1 h-4 text-right">
+      <DisabledReason {...reasonLine} className="truncate" />
+    </div>
   )
 }
 

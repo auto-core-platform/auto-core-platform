@@ -142,7 +142,10 @@ function taskBlocks(
   copy: WorkshopPdfCopy,
   documentLocale: DisplayLanguage,
 ): TypstBlock[] {
-  const tasks = order.tasks ?? [];
+  // AUT-3886: the job card holds approved work only.
+  const tasks = (order.tasks ?? []).filter(
+    (task) => !task.customer_declined_at,
+  );
   return [
     { type: 'section', text: copy.tasksSectionTitle },
     ...(tasks.length
@@ -198,6 +201,17 @@ function barcode(orderNumber: string): TypstBlock[] {
       ? { ...block, value: orderNumber, align: 'left' }
       : block,
   );
+}
+
+/** AUT-4041: where the key hangs, above everything the mechanic reads. */
+function keyTagBlocks(
+  keyTag: string | null | undefined,
+  copy: WorkshopPdfCopy,
+): TypstBlock[] {
+  if (!keyTag) return [];
+  return [
+    { type: 'text', text: `${copy.keyTagLabel}: ${keyTag}`, style: 'strong' },
+  ];
 }
 
 /** The job card with its check-in evidence as a document. */
@@ -273,6 +287,7 @@ export async function buildWorkshopOrderDocument(
           style: 'muted',
         },
         ...barcode(orderNumber),
+        ...keyTagBlocks(order.key_tag, copy),
         ...workshopPlanningBlocks(order, copy, documentLocale),
         {
           type: 'columns',

@@ -1,4 +1,34 @@
 {
+  "orderHistory": {
+    "title": "History",
+    "loading": "Loading …",
+    "loadFailed": "History not loaded",
+    "retry": "Reload",
+    "empty": "No entries yet",
+    "unknown": "Unknown",
+    "system": "System",
+    "created": "Order created",
+    "previous": "(before: {{value}})",
+    "cancelled": "Order cancelled",
+    "set": {
+      "status": "Status: {{value}}",
+      "appointmentStart": "Appointment set to {{value}}",
+      "appointmentEnd": "Appointment end set to {{value}}",
+      "pickupTime": "Pickup set to {{value}}",
+      "mechanic": "Mechanic: {{value}}",
+      "reportedIssue": "Problem: “{{value}}”",
+      "handover": "Vehicle handed over"
+    },
+    "removed": {
+      "status": "Status removed",
+      "appointmentStart": "Appointment removed",
+      "appointmentEnd": "Appointment end removed",
+      "pickupTime": "Pickup time removed",
+      "mechanic": "Mechanic removed",
+      "reportedIssue": "Problem removed",
+      "handover": "Handover taken back"
+    }
+  },
   "noShow": {
     "menuAria": "Resolve appointment of {{orderNumber}}",
     "newAppointment": "New appointment",
@@ -9,6 +39,22 @@
   "orderPriorityBadge": {
     "URGENT": "Urgent",
     "HIGH": "High"
+  },
+  "payerPrices": {
+    "title": "Payer: {{from}} → {{to}}",
+    "question": "Take over the prices for {{to}}?",
+    "manualTitle": "Entered by hand, stays",
+    "unresolvedTitle": "No customer rate, stays",
+    "recalculate": "Recalculate these too",
+    "discount": "−{{percent}}%",
+    "total": "Net total",
+    "take": "Use new prices",
+    "keep": "Keep prices",
+    "changed": "Payer changed",
+    "undo": "Undo",
+    "undone": "Restored",
+    "previewFailed": "Could not load the prices",
+    "undoFailed": "Undo is not possible"
   },
   "taskPayer": {
     "change": "Change payer",
@@ -373,6 +419,13 @@
     }
   },
   "mechanic": {
+    "orderView": {
+      "title": "Order {{orderNumber}}",
+      "fallbackTitle": "Order",
+      "noTask": "This order is not in your queue.",
+      "planned": "Planned, not in your queue yet.",
+      "loadError": "Tasks not loaded."
+    },
     "accessDenied": {
       "title": "Office access restricted",
       "description": "You don't have access to office tools from a mechanic account.",
@@ -541,7 +594,11 @@
           "STAGED": "Staged",
           "CONSUMED": "Issued",
           "CANCELLED": "Cancelled"
-        }
+        },
+        "partReady": "{{ready}} of {{open}} ready",
+        "partReadyTote": "{{ready}} of {{open}} ready in {{code}}",
+        "receiveQty": "{{qty}} received",
+        "receiveQtyAria": "{{qty}} received: {{description}}"
       },
       "media": {
         "title": "Media",
@@ -975,6 +1032,11 @@
       "end": "End",
       "startTime": "Start time",
       "endTime": "End time",
+      "pickup": {
+        "label": "Pickup promised",
+        "useEnd": "Use end time",
+        "beforeEnd": "Pickup is before the appointment ends."
+      },
       "reportedIssue": "Reported issue",
       "optional": "Optional",
       "outsideHoursTitle": "Outside workshop hours",
@@ -985,6 +1047,7 @@
       "bayOccupiedDescription": "This bay overlaps with {{orderNumber}}. Choose another time.",
       "vehicleNoCustomer": "No customer.",
       "reason": {
+        "pickup": "Complete the pickup time",
         "vehicle": "Choose a vehicle",
         "noCustomer": "Customer missing",
         "bay": "Choose a bay",
@@ -1017,8 +1080,14 @@
       "duration": "Duration",
       "durationHours": "{{hours}} h",
       "durationDay": "Full day",
-      "durationNeedsStart": "Choose a start time first.",
       "durationMinutes": "{{minutes}} min",
+      "suggestions": {
+        "title": "Next free times",
+        "loading": "Searching free times …",
+        "error": "Free times not loaded.",
+        "retry": "Search again",
+        "empty": "No free time found."
+      },
       "pickerlType": "§57a inspection",
       "pickerlOrderExists": "§57a order {{orderNumber}} already exists. Not saved.",
       "unknownBayTitle": "Bay not available",
@@ -1050,14 +1119,44 @@
       "free_other": "{{hours}} h free · {{count}} orders",
       "unassign": "Remove assignment",
       "informCustomer": "Inform customer",
-      "move": "Move appointment"
+      "move": "Move appointment",
+      "busy": "booked {{from}}–{{to}}",
+      "busyDescription": "Overlaps order {{other}}. Assign {{orderNumber}} anyway?",
+      "assignAnyway": "Assign anyway",
+      "assigned": "{{name}} assigned",
+      "removed": "{{name}} removed",
+      "undo": "Undo"
     },
     "extend": {
-      "trigger": "Change end of {{order}}",
+      "trigger": "Change duration of {{order}}",
       "plus30": "+30 min",
       "plus60": "+1 h",
       "untilClose": "Until closing",
-      "plusDay": "+1 day"
+      "plusDay": "+1 day",
+      "title": "Change duration",
+      "minus30": "−30 min",
+      "minus30_running": "−30 min (running)",
+      "minus30_overdue": "−30 min (overdue)",
+      "minus30_minimum": "−30 min (30 min minimum)",
+      "chooseEnd": "Choose end",
+      "endDate": "End date",
+      "endTime": "End time",
+      "save": "Save end",
+      "until": "until {{time}}",
+      "afterPickup": "End is after the promised pickup ({{time}}).",
+      "endReason": {
+        "missing": "Enter date and time",
+        "unchanged": "Pick a new end",
+        "tooShort": "At least 30 minutes",
+        "running": "Order is running: later end only"
+      }
+    },
+    "mailPreview": {
+      "show": "Show email",
+      "hide": "Hide email",
+      "loading": "Loading…",
+      "error": "Preview unavailable.",
+      "empty": "No email possible."
     },
     "rescheduleNotice": {
       "title": "Inform customer",
@@ -1100,7 +1199,10 @@
       "change": "Change mechanic",
       "without": "Without mechanic",
       "anyway": "Move anyway",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "awayDescriptionDuration": "Change the duration of {{orderNumber}} anyway?",
+      "overlapDescriptionDuration": "Overlaps order {{other}}. Change the duration of {{orderNumber}} anyway?",
+      "anywayDuration": "Change anyway"
     },
     "rows": {
       "label": "Rows",
@@ -1138,6 +1240,8 @@
     "queue": {
       "progressValue": "{{open}} / {{total}}",
       "title": "Parts pick queue",
+      "loadFailed": "The list could not be loaded",
+      "allStaged": "All parts are staged",
       "openRequests": "Requests ({{count}})",
       "orderShortages": "Parts demand",
       "manageContainers": "Containers",
@@ -1152,11 +1256,13 @@
         "mechanic": "Mechanic",
         "progress": "Open / lines",
         "staging": "Picking",
-        "approval": "Approval"
+        "approval": "Approval",
+        "priority": "Priority"
       },
       "progress": {
         "quantity": "{{picked}} of {{required}} staged",
         "done": "{{done}}/{{total}} staged",
+        "started": "{{done}} of {{total}} lines done, {{started}} started",
         "shortage": "Shortage",
         "tote": "Tote {{code}}",
         "state": {
@@ -1181,6 +1287,11 @@
       "approval": {
         "waiting": "Awaiting approval",
         "declined": "Estimate declined"
+      },
+      "view": {
+        "label": "View",
+        "open": "Open",
+        "staged": "Staged"
       }
     },
     "drawer": {
@@ -1198,7 +1309,6 @@
       "noToteHint": "Create totes in Settings → Storage locations.",
       "createTote": "Create tote",
       "noToteNoAccess": "Ask an admin to create totes.",
-      "selectedTote": "Selected tote {{code}}",
       "assignedTote": "Assigned: {{tote}}",
       "toteOccupied": "in use: {{order}}",
       "toteOccupiedError": "Tote is in use by {{order}}. Pick another.",
@@ -1207,10 +1317,16 @@
       "totalQty": "Total Qty {{qty}}",
       "shortage": "Shortage {{qty}}",
       "scanLabel": "Scan",
-      "scanPlaceholder": "Scan part number",
-      "scanCounted": "{{itemNo}}: {{count}} of {{open}}",
+      "scanPlaceholder": "Scan part or tote",
+      "scanCounted": "{{itemNo}}: {{counted}} of {{open}}",
       "scanComplete": "{{itemNo}}: already complete",
-      "scanUnknown": "{{code}}: not needed, nothing booked",
+      "scanUnknown": "{{code}}: unknown code",
+      "scanForeign": "{{part}} is not part of this order",
+      "scanLookupFailed": "{{code}}: not checked, nothing booked",
+      "scanAmbiguous": "{{code}}: which part?",
+      "scanToteSelected": "Tote {{code}} selected",
+      "scanToteOccupied": "Tote {{code}}: used by {{order}}",
+      "scanToteAssigned": "This order is in tote {{code}}",
       "pickAll": "Pick All",
       "colPart": "Part",
       "colTask": "Task",
@@ -1231,32 +1347,51 @@
       "qtyRequired": "Enter at least one pick quantity greater than zero.",
       "success": "Parts picked and staged successfully.",
       "printSlip": "Print slip",
+      "leaveTitle": "Discard booking?",
+      "leaveBody": "The pick is not booked yet.",
+      "keepWaiting": "Keep waiting",
+      "leaveDiscard": "Discard",
+      "waitingForNetwork": "No network. Will be booked once you are online.",
+      "bookedLater": "{{order}} booked late into tote {{tote}}.",
+      "noAnswer": "No answer. Check whether it was booked.",
       "conflict": "This order was updated by another user. Data was refreshed.",
       "notFound": "Order data was not found. The drawer was closed.",
       "failed": "Failed to pick parts",
+      "chooseBin": "Choose bin",
+      "binSuggested": "Suggested",
+      "binOption": "{{bin}} · {{qty}} available",
       "locationNone": "No bin",
+      "stockUnavailable": "Stock could not be loaded",
       "reserved": "Reserved",
       "available": "Available",
       "sortByLocation": "By bin",
       "ordered": "Ordered {{qty}}",
+      "requested": "Requested {{qty}}",
+      "expected": "due {{date}}",
+      "consumed": "Issued",
       "takeFromStock": "Take from stock",
       "takeFromStockDone": "Released from the order",
       "takeFromStockFailed": "Release failed",
       "takeFromStockNothing": "Nothing to release: parts already received",
       "paletteHeading": "Picking",
+      "draftSaved": "Draft saved",
+      "discard": "Discard",
+      "draftChanged": "Order changed. Check quantities.",
+      "counted": "Counted",
+      "prefilled": "Prefilled",
       "reason": {
         "noStock": "no stock",
         "partialStock": "not enough stock"
       },
       "waitingApproval": "Estimate not approved yet.",
-      "declined": "Estimate declined: do not pick."
+      "declined": "Estimate declined: do not pick.",
+      "noArticle": "Without part number"
     },
     "requests": {
       "title": "Part requests",
       "assign": "Assign article",
       "requestedText": "Requested: {{text}}",
-      "stockLine": "Stock: {{count}}",
-      "noStock": "Out of stock",
+      "stockLine": "{{onHand}} on shelf, {{free}} free",
       "location": "Location: {{location}}",
       "searchPlaceholder": "Search article…",
       "assigned": "Article assigned.",
@@ -1267,7 +1402,29 @@
         "open": "Open",
         "cancelled": "Cancelled (7 days)"
       },
-      "cancelledAt": "cancelled {{date}}"
+      "cancelledAt": "cancelled {{date}}",
+      "noMatch": "No matching article. Change the search.",
+      "typeToSearch": "Enter a search term.",
+      "undone": "Request restored.",
+      "undoFailed": "Undo failed.",
+      "searchFailed": "Search failed.",
+      "exclude": "Exclude",
+      "excluded": "Excluded (external/cost line).",
+      "undo": "Undo",
+      "excludeFailed": "Excluding failed.",
+      "source": {
+        "SERVICE_ADVISOR": "Service advisor",
+        "MECHANIC": "Mechanic"
+      }
+    },
+    "staged": {
+      "search": "Box, order, mechanic",
+      "empty": "No staged boxes.",
+      "noMatch": "No matches.",
+      "loadFailed": "Could not load the boxes.",
+      "overdue": "Over 2 days",
+      "stagedAt": "Staged at",
+      "stagedBy": "Staged by"
     }
   },
   "orders": {
@@ -1313,6 +1470,7 @@
         "waiting": "Waiting (parts/customer)",
         "pickup": "Ready for pickup",
         "ready": "Done – not invoiced",
+        "cancelled": "Cancelled",
         "all": "All"
       },
       "noAppointment": "No appointment",
@@ -1352,7 +1510,8 @@
         "vehicle": "One vehicle",
         "other": "Filter: {{value}}"
       },
-      "approvalExpired": "Approval expired"
+      "approvalExpired": "Approval expired",
+      "keyTag": "Tag {{keyTag}}"
     },
     "peek": {
       "mechanic": "Mechanic",
@@ -1645,6 +1804,7 @@
     "promisedTime": "Promised time",
     "vin": "VIN",
     "mileage": "Mileage",
+    "keyTag": "Key tag",
     "fuel": "Fuel",
     "pickup": {
       "label": "Pickup promised",
@@ -1737,7 +1897,9 @@
       "noBillable": "No billable items (€ 0.00).",
       "notifyAddress": "To {{email}}",
       "notifyNoAddress": "No confirmed email address",
-      "notifyUnconfirmed": "{{email}} (not confirmed)"
+      "notifyUnconfirmed": "{{email}} (not confirmed)",
+      "running": "running",
+      "billed": "Billed {{value}} h"
     },
     "deleteTaskTitle": "Delete task?",
     "deleteTaskDescription": "Delete \"{{title}}\" from this workshop order? This also removes its parts and labor lines.",
@@ -2086,6 +2248,8 @@
       "staffingNone": "No mechanics",
       "staffingHours": "{{hours}} available",
       "staffingAway": "Away: {{names}}",
+      "pendingLeave_one": "{{count}} request open",
+      "pendingLeave_other": "{{count}} requests open",
       "total": "Total",
       "totalBooked": "{{booked}} / {{available}}",
       "totalFree": "{{hours}} free · {{percent}}",
@@ -2109,6 +2273,7 @@
       "closedWithOrdersMany": "Closed, {{count}} orders scheduled",
       "overbooked": "Overbooked by {{hours}}",
       "fullyBooked": "Fully booked",
+      "noneLeft": "No time left",
       "free": "{{hours}} free",
       "dayOccupied": "{{hours}} occupied",
       "meterLabel": "{{bay}} occupied hours",
@@ -2157,7 +2322,7 @@
       "nextWeek": "Next week",
       "thisWeek": "This week",
       "weekTotal": "Week total",
-      "weekTotalValue": "{{booked}} / {{available}} · {{free}} free · {{percent}}",
+      "weekTotalValue": "{{booked}} / {{available}} · {{free}} still free · {{percent}}",
       "jumpToDate": "Jump to date",
       "overbookedHint": "Red cells are overbooked: the labour does not fit the appointment or opening time.",
       "loadError": "Could not load the capacity week.",
@@ -2345,6 +2510,16 @@
       "missingComplaint": "Enter the complaint to save."
     }
   },
+  "invoiceDiscount": {
+    "label": "Total discount",
+    "mode": "Total discount type",
+    "finalPrice": "Final gross price",
+    "hintLabel": "About total discount and final price",
+    "info": "Applies to the whole invoice, on top of the line discounts. For a final price the system computes the discount; a leftover cent shows as rounding.",
+    "afterDraft": "Total discount and final price after the draft",
+    "invalid": "0–100 % or an amount, max. 2 decimals",
+    "invalidPrice": "Amount above 0, max. 2 decimals"
+  },
   "checkoutSummary": {
     "previewDraft": "Preview",
     "shopSupplies": "Shop supplies",
@@ -2387,6 +2562,8 @@
     "expand": "Expand {{task}}",
     "collapse": "Collapse {{task}}",
     "reopenTask": "Go to items",
+    "discountRange": "0 to {{max}}",
+    "disabledInvalidDiscount": "Correct the invalid discount",
     "taskDiscountCaption": "Discount % per task",
     "taskDiscountFor": "Discount % for {{task}}",
     "noDiscount": "No discount",
@@ -2469,7 +2646,11 @@
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
         "ESTIMATE_NOTE_REQUIRED": "Please add a note.",
         "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": "Customer name and confirmation belong together.",
-        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Confirmation on the device is only possible in person."
+        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Confirmation on the device is only possible in person.",
+        "ESTIMATE_TASK_ALREADY_STARTED": "Work on a declined task has started. It can no longer be declined.",
+        "ESTIMATE_TASK_MANDATORY": "Required work cannot be deselected on its own.",
+        "ESTIMATE_SELECTION_EMPTY": "Nothing is selected. Please decline the whole estimate instead.",
+        "ESTIMATE_SELECTION_INVALID": "The selection does not match the estimate. Please reload."
       },
       "overrun": {
         "OVERRUN_NOT_DETECTED": "The job does not currently exceed the estimate.",
@@ -2484,6 +2665,7 @@
         "ESTIMATE_DECISION_CHANGED": "Someone else just changed this decision. Reload the order.",
         "ESTIMATE_DECISION_NOT_LATEST": "There is a newer version of this estimate. The old decision can no longer be changed.",
         "ESTIMATE_DECISION_ORDER_COMPLETED": "The order is completed. The decision can no longer be changed.",
+        "ESTIMATE_DECISION_PARTIAL": "Declined work was already removed from the order. Send a new version instead.",
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
       }
     },
@@ -2494,7 +2676,8 @@
       "counter": "Add name and confirmation",
       "noteMissing": "Add a note (min. 3 characters)",
       "noteTooLong": "Note: 500 characters at most",
-      "decision": "Choose a decision"
+      "decision": "Choose a decision",
+      "tasks": "Choose at least one job or “Declined”."
     },
     "record": {
       "title": "Record the customer's decision · Version {{version}} · {{total}}",
@@ -2519,7 +2702,9 @@
       "noteOptional": "Note (optional)",
       "counterConfirmApproved": "Customer agrees to the amount and confirms here",
       "counterConfirmDeclined": "Customer declines the estimate and confirms here",
-      "decisionPlaceholder": "Please choose"
+      "decisionPlaceholder": "Please choose",
+      "tasks": "Approved work",
+      "taskMandatory": "Required"
     },
     "overrun": {
       "title": "Customer notified about overrun",
@@ -3281,6 +3466,12 @@
       "hours": "{{hours}} h"
     },
     "hasMechanicNote": "Mechanic note",
+    "mandatoryLabel": "Required: customer cannot deselect",
+    "mandatoryAction": "Set required task",
+    "mandatoryRequire": "{{title}}: make required",
+    "mandatoryRelease": "{{title}}: make optional",
+    "mandatorySaveFailed": "Could not save the required setting.",
+    "customerDeclined": "Declined by the customer on {{date}}",
     "hoursOver": "Planned time reached: {{actual}} of {{standard}} h",
     "deleteTaskInvoiced": "The order has an invoice",
     "partsState": {
@@ -3297,9 +3488,53 @@
       "parts": "Matching parts",
       "package": "Package",
       "deduction": "Deduction"
+    },
+    "moveTaskUp": "Move up",
+    "moveTaskDown": "Move down",
+    "titleAria": "Change title of {{title}}",
+    "moveTaskAction": "Move task",
+    "titleEdit": "Change title",
+    "clocked": {
+      "line": "Planned {{planned}} · Clocked {{clocked}} · Billed {{billed}}",
+      "running": "running"
     }
   },
+  "partSuccessor": {
+    "supersededBy": "Superseded by {{sku}} · Stock {{qty}}",
+    "bin": "Bin {{bin}}",
+    "replace": "Replace with successor",
+    "replaceAria": "{{name}}: replace with successor",
+    "replaced": "Successor {{sku}} applied",
+    "failed": "Replacing failed",
+    "paletteHeading": "Successor"
+  },
   "taskLineEditor": {
+    "supersededBy": "Superseded by {{sku}} · Stock {{qty}}",
+    "conflict": {
+      "changed": "{{line}} – saved {{field}}: {{saved}}. Your entry: {{mine}}",
+      "removed": "The line was removed. Your entry ({{field}}): {{mine}}",
+      "apply": "Apply",
+      "discard": "Discard",
+      "fields": {
+        "qty": "quantity",
+        "unitPrice": "price",
+        "actualHours": "actual hours",
+        "discount": "discount"
+      }
+    },
+    "bearer": {
+      "label": "Cost bearer",
+      "aria": "Cost bearer {{name}}",
+      "share": "Customer pays %",
+      "shareAria": "Customer pays % {{name}}",
+      "shareError": "Number from 0 to 100",
+      "split": "Customer {{customer}} · {{bearer}} {{other}} net",
+      "asGoodwill": "A share counts as goodwill.",
+      "mark": "Customer {{percent}} %",
+      "off": "Cost split is off.",
+      "settings": "Open setting",
+      "ownerOnly": "Only an owner can switch it on."
+    },
     "mergedQty": "Quantity raised to {{qty}}",
     "feeGroup": "Standard fees",
     "feeAuto": "automatic",
@@ -3315,7 +3550,7 @@
       "FEE": "Add “{{text}}” as fee"
     },
     "freeText": "Free text, not in stock",
-    "stock": "Stock: {{qty}}",
+    "stockFree": "{{free}} of {{total}} free",
     "searching": "Searching...",
     "qtyPlaceholder": "Qty",
     "hoursPlaceholder": "Hours",
@@ -3411,6 +3646,9 @@
     "hoursUnit": "h",
     "partInStock": "In stock",
     "partMissing": "Not in stock",
+    "partReserved": "Reserved",
+    "partPartial": "Partial · {{qty}} short",
+    "partShort": "{{qty}} short",
     "partOrdered": "Ordered",
     "enterPriceAria": "No price, enter price: {{name}}",
     "colTotal": "Total",
@@ -3432,7 +3670,13 @@
     "discountAmountAria": "Discount in EUR for {{name}}",
     "discountModeAria": "Discount type for {{name}}",
     "discountAmountValue": "Discount {{amount}}",
-    "discountMax": "At most {{max}}"
+    "discountMax": "At most {{max}}",
+    "copy": "Copy",
+    "copyLineAction": "Copy line",
+    "moveLineAction": "Move line",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "descriptionAria": "Change description of {{name}}"
   },
   "estimateCard": {
     "versionMenu": "More for version {{version}}",
@@ -3512,8 +3756,11 @@
       "decisionRevokedUnsent": "Decision on version {{version}} withdrawn, new draft created",
       "decisionRevoked": "Decision withdrawn, version {{version}} awaits approval"
     },
-    "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
-    "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines).",
+    "sendBlocked": "Not ready to send",
+    "blockerZeroPrice": "Price missing: {{name}}",
+    "blockerFitment": "Check fitment: {{name}}",
+    "blockerMore_one": "{{count}} more",
+    "blockerMore_other": "{{count}} more",
     "nextSteps": {
       "label": "Next steps",
       "planAppointment": "Plan appointment",
@@ -3524,7 +3771,8 @@
       "completed": "Order completed – estimate can no longer be sent"
     },
     "declineReason": "Decline reason: {{reason}}",
-    "changeDecision": "Change decision"
+    "changeDecision": "Change decision",
+    "approvedPart": "· approved {{amount}}"
   },
   "invoiceOverrun": {
     "title": "Invoice exceeds approved estimate",
@@ -3545,6 +3793,16 @@
     "difference": "Difference"
   },
   "partSupply": {
+    "pendingTransfer": {
+      "REQUESTED": "Transfer requested from {{site}}",
+      "APPROVED": "Transfer approved from {{site}}"
+    },
+    "order": "Order",
+    "transfer": "Transfer",
+    "siteFree": "{{site}} {{qty}} free",
+    "orderAria": "Order missing part {{name}}",
+    "transferAria": "Transfer {{name}} from {{site}}",
+    "otherSitesFailed": "Other sites not loaded.",
     "orderedFrom": "Ordered from {{vendor}}",
     "arrives": "due {{date}}",
     "noDate": "no date",
@@ -3570,6 +3828,7 @@
     "partsOpen_one": "{{count}} part open",
     "partsOpen_other": "{{count}} parts open",
     "readyForBilling": "All tasks done",
+    "finishPending": "All tasks done, order not finished yet",
     "workRunning": "In progress: {{done}} of {{total}} tasks done",
     "noTasks": "No tasks yet",
     "waitingForArrival": "Waiting for the vehicle",
@@ -3736,6 +3995,18 @@
     "toastPickerlOpened": "§57a workshop order opened",
     "toastOrderCreated": "Workshop order created",
     "toastOrderTaken": "Appointment {{orderNumber}} accepted",
+    "vehicleOrders": {
+      "open": "Open order {{orderNumber}} ({{status}})",
+      "done": "Completed, not invoiced: {{orderNumber}}",
+      "openAt": "Open at {{site}}: {{orderNumber}} ({{status}})",
+      "doneAt": "Not invoiced at {{site}}: {{orderNumber}}",
+      "view": "Open",
+      "addTask": "Add as task",
+      "addTaskReason": "Describe the problem first",
+      "taskAdded": "Task added to {{orderNumber}}",
+      "taskFailed": "Task not added",
+      "checkFailed": "Open orders not checked"
+    },
     "scheduled": {
       "title": "Scheduled: {{orderNumber}}, {{when}}",
       "take": "Take appointment",
@@ -3860,6 +4131,16 @@
     "partName": "Description",
     "qty": "Qty",
     "noParts": "No staged parts.",
+    "vehicle": "Vehicle",
+    "appointment": "Appointment",
+    "stagedBy": "Staged by",
+    "printedAt": "Printed",
+    "ofRequired": "{{picked}} of {{required}}",
+    "open": "Still open: {{parts}}",
+    "openItem": "{{qty}} {{part}}",
+    "qrAlt": "QR code to the order",
+    "qrHint": "Open order",
+    "page": "Page {{page}} of {{total}}",
     "emDash": "–"
   },
   "loanerPrint": {
@@ -3975,6 +4256,7 @@
       "fuelLevel": "Fuel level (%)",
       "itemsLeft": "Items in vehicle",
       "keyCount": "Number of keys",
+      "keyTag": "Key tag",
       "warningLights": "Warning lights",
       "warningLightsPlaceholder": "e.g. ABS, oil (comma-separated)",
       "tyreSeason": "Tyres",
@@ -4247,6 +4529,10 @@
         "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired. Please contact the workshop.",
         "ESTIMATE_ORDER_CLOSED": "This estimate is no longer valid. Please contact the workshop.",
         "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email.",
+        "ESTIMATE_TASK_ALREADY_STARTED": "Work on a deselected job has already started. Please call the workshop.",
+        "ESTIMATE_TASK_MANDATORY": "Required work cannot be deselected on its own.",
+        "ESTIMATE_SELECTION_EMPTY": "Nothing is selected. Please decline the whole estimate instead.",
+        "ESTIMATE_SELECTION_INVALID": "The selection does not match the estimate. Please reload.",
         "ESTIMATE_ORDER_REMOTE_ONLY": "This work cannot be ordered online.",
         "ESTIMATE_QUESTION_EMPTY": "Please write your question.",
         "ESTIMATE_QUESTION_LIMIT_REACHED": "Many questions already. Please call the workshop."
@@ -4292,6 +4578,13 @@
     "uid": "VAT ID {{vatId}}",
     "decidedApproved": "You ordered the work on {{date}}.",
     "decidedDeclined": "You did not order the work on {{date}}.",
+    "tasksAria": "Work and positions",
+    "taskMandatory": "Required",
+    "taskDeclined": "Deselected",
+    "chooseHint": "Untick anything you do not want done.",
+    "declinedTasks": "Not carried out: {{tasks}}",
+    "missingSelection": "choose a job",
+    "missingQuote": "wait for the total",
     "firstName": "First name",
     "lastName": "Last name",
     "orderStatement": "You are ordering {{business}} to carry out the work listed above on vehicle {{plate}}.",
@@ -4921,7 +5214,8 @@
     "state": {
       "CANCEL_REQUEST": "Request open: {{label}}",
       "PICK": "Not picked: {{label}}",
-      "ISSUE": "Staged, not issued: {{label}}"
+      "ISSUE": "Staged, not issued: {{label}}",
+      "PARTIAL": "Partly ready: {{label}}"
     },
     "pick": "Pick",
     "issue": "Issue",
@@ -4967,7 +5261,11 @@
     "blockedTitle": "Task cannot be completed",
     "blockedBody": "Open parts on “{{title}}”.",
     "resolvedBody": "All parts done. “{{title}}” can be checked off now.",
-    "close": "Close"
+    "close": "Close",
+    "partReady": "{{ready}} of {{open}} ready",
+    "partReadyTote": "{{ready}} of {{open}} ready in {{code}}",
+    "issueQty": "Issue {{qty}}",
+    "issueQtyAria": "Issue {{qty}}: {{label}}"
   },
   "intakeUndo": {
     "action": "Undo check-in",
@@ -5464,7 +5762,41 @@
       "RETURNING": "Going back to {{site}}"
     }
   },
+  "declinedWork": {
+    "title": "Recommended, declined",
+    "declinedOn": "declined on {{date}}",
+    "loadFailed": "Could not load declined work."
+  },
+  "whoPays": {
+    "title": "Who pays?",
+    "info": "Applies to new tasks of the order. Changeable per task. For insurance claims, choose the insurer as invoice recipient.",
+    "missing": "No payer on file.",
+    "ambiguous": "Several payers on file. Choose on the task.",
+    "settingsLink": "Add in settings",
+    "askAdmin": "An admin adds it.",
+    "recipient": "Other invoice recipient (e.g. insurer)",
+    "recipientNone": "As stored for the customer",
+    "recipientClear": "Remove invoice recipient"
+  },
+  "orderPayers": {
+    "label": "Payers",
+    "customer": "Customer: {{name}}",
+    "bearer": "{{bearer}}: {{name}}",
+    "unknown": "Payer open",
+    "open": "Open points",
+    "noClaim": "Warranty lines without claim: {{count}}",
+    "missingFor": "Payer missing for {{bearer}}",
+    "onlyInternal": "Only internal work: no invoice.",
+    "close": "Close without invoice",
+    "confirmTitle": "Close without invoice?",
+    "confirmBody": "The order then counts as billed and is locked.",
+    "confirm": "Close order",
+    "cancel": "Cancel",
+    "closed": "Order closed without invoice",
+    "closeFailed": "Closing failed"
+  },
   "orderPage": {
+    "appointmentSaved": "Appointment saved",
     "back": "Back to the work orders",
     "changeStatus": "Status: {{status}}, change",
     "documents": "Documents",
@@ -5665,6 +5997,73 @@
       "NO_REGISTER": "No register available"
     }
   },
+  "cancelUndo": {
+    "action": "Undo cancellation",
+    "undoShort": "Undo",
+    "reason": "Reason",
+    "reasonMissing": "Choose a reason.",
+    "note": "Note (optional)",
+    "reasons": {
+      "CUSTOMER_CANCELLED": "Customer cancelled",
+      "NO_SHOW": "No-show",
+      "DUPLICATE": "Duplicate",
+      "OTHER": "Other"
+    },
+    "losses": "Will be dropped:",
+    "appointment": "Appointment {{when}}",
+    "estimate": {
+      "SENT": "Estimate v{{version}} (sent)",
+      "APPROVED": "Estimate v{{version}} (approved)"
+    },
+    "reservedPart": "Reserved: {{quantity}} {{part}}",
+    "cancelledBy": "Cancelled on {{date}} by {{name}}",
+    "cancelledOn": "Cancelled on {{date}}",
+    "done": "Cancellation undone",
+    "doneWithConflicts": "Cancellation undone – please check",
+    "failed": "Undo failed",
+    "bayTaken": "Bay {{bay}} taken: plan again",
+    "appointmentPast": "Appointment is in the past",
+    "partMissing": "Not reserved: {{quantity}} {{part}}",
+    "estimateWithdrawn": "Send the estimate again",
+    "customerNotified": "Customer got the cancellation"
+  },
+  "orderDocuments": {
+    "title": "Documents",
+    "internal": "Internal",
+    "add": "Add file",
+    "camera": "Take photo",
+    "dropHint": "Drop files here",
+    "uploading": "Uploading…",
+    "uploadFailed": "Upload failed",
+    "tooLarge": "Larger than 20 MB",
+    "empty": "No documents yet",
+    "loading": "Loading…",
+    "loadFailed": "Documents not loaded",
+    "retry": "Try again",
+    "downloadFile": "Download file",
+    "deleteFile": "Delete file",
+    "restoreFile": "Restore file",
+    "download": "Download",
+    "delete": "Delete",
+    "undo": "Undo",
+    "deletedBy": "Deleted: {{meta}}",
+    "kind": "Kind: {{name}}",
+    "openFailed": "File not loaded",
+    "deleteFailed": "Delete failed",
+    "restoreFailed": "Restore failed",
+    "categoryFailed": "Kind not changed",
+    "fromCheckIn": "Intake",
+    "fromTask": "Task",
+    "category": {
+      "REPORT": "Expert report",
+      "INSURANCE": "Insurance",
+      "PHOTO": "Photo",
+      "OTHER": "Other"
+    },
+    "previousHolder": "Previous holder",
+    "fromVehicle": "Vehicle file",
+    "order": "Order {{number}}"
+  },
   "orderPartyChange": {
     "changeCustomer": "Change customer",
     "changeVehicle": "Change vehicle",
@@ -5687,5 +6086,16 @@
       "INVOICE": "Invoice exists – can no longer be changed",
       "VEHICLE_RECORDS": "Vehicle data recorded – car stays"
     }
+  },
+  "sort": {
+    "failed": "Change not saved."
+  },
+  "missingWork": {
+    "title": "What is missing?",
+    "noLine": "{{clocked}} h clocked, no labor",
+    "overBilled": "{{clocked}} h clocked, {{billed}} h billed",
+    "running": "running",
+    "apply": "Apply",
+    "applyFor": "Apply clocked time: {{task}}"
   }
 }

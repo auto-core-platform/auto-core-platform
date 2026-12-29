@@ -161,6 +161,7 @@ export const AUDITED_MODELS = new Set([
   'VehicleLedgerEntry',
   'VehicleNovaEntry',
   'VehicleMedia',
+  'VehicleDocument',
   'VehicleInspectionRecord',
   'PickerlContactLog',
   'VehicleMileageEntry',
@@ -198,6 +199,8 @@ export const AUDITED_CREATE_MODELS: ReadonlySet<string> = new Set([
   'MarginRule',
   'RevenueGroup',
   'LaborCategory',
+  // AUT-4037: the order history starts with who created the order.
+  'WorkshopOrder',
 ]);
 
 function extractEntityId(value: unknown): string | undefined {

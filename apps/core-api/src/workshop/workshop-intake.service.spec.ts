@@ -1063,12 +1063,19 @@ describe('WorkshopIntakeService', () => {
     mockPrisma.laborEntry.findMany.mockResolvedValue([
       { workshop_task_id: 't-clocked', started_at: at(0), ended_at: at(30) },
       { workshop_task_id: 't-manual', started_at: at(0), ended_at: at(45) },
+      { workshop_task_id: 't-none', started_at: at(50), ended_at: null },
     ]);
 
     const result = await service.findOne('wo-1');
 
     expect(result.tasks.map((task) => task.trackedHours)).toEqual([
       0.5, 0.75, 0,
+    ]);
+    // AUT-4060: a running entry is reported with its start, not summed.
+    expect(result.tasks.map((task) => task.runningStartedAt)).toEqual([
+      [],
+      [],
+      [at(50).toISOString()],
     ]);
     // 0.5 clocked + 2 manual (manual wins over the 0.75 clocked) + 0 untouched.
     expect(result.labor_summary.totals.actual_hours).toBe(2.5);

@@ -9,8 +9,10 @@ import { formatCurrency } from '@/lib/utils'
 import type { LaborResolveContext, LaborStandardTimeSource } from './labor-resolution'
 import { PartScanList } from './PartScanList'
 import { StagedLineRemoveDialog } from './StagedLineRemoveDialog'
+import { LineConflictNotice } from './LineConflictNotice'
 import { sumLineItems } from './task-line-item-edits'
 import { TaskLineEntry } from './TaskLineEntry'
+import { useLineArrangement } from './use-line-arrangement'
 import { TaskLineHeader, TaskLineRow, type TaskLineUpdates } from './TaskLineRow'
 import { LineItemTableError, useLineItemFieldError } from './useLineItemFieldError'
 import { useLineItemUpdates } from './useLineItemUpdates'
@@ -48,6 +50,10 @@ export interface TaskLineItem {
   catalogItemId?: string | null
   /** AUT-640: cost bearer of a saved line; null takes the task's. */
   costBearer?: CostBearer | null
+  /** AUT-4062: percent the customer pays of a goodwill line. */
+  customerSharePct?: number | null
+  /** AUT-4062: payer or share changed here, so the next save sends them. */
+  bearerEdited?: boolean
   /** AUT-4070: the standard fee behind a fee line. */
   standardFeeId?: string | null
   /** AUT-4070: added by a trigger and not changed by hand since. */
@@ -141,11 +147,13 @@ function useLineUpdates({ lineItems, readOnly, onLineItemsChange }: Pick<TaskLin
   const onOrder = useOnOrderPartLineRemoval(lineItems, !readOnly)
   const updates: TaskLineUpdates = {
     onRemove: (id) => onOrder.remove(id, () => staged.handleRemoveLineItem(id)),
+    onDescription: edits.updateLineItemDescription,
     onQuantity: edits.updateLineItemQuantity,
     onUnitPrice: edits.updateLineItemUnitPrice,
     onDiscount: edits.updateLineItemDiscount,
     onVat: edits.updateLineItemVat,
     onActualHours: edits.updateLaborActualHours,
+    onBearer: edits.updateLineItemBearer,
   }
   const removeDialogs = (
     <>
@@ -183,6 +191,7 @@ export function TaskLineItemEditor({
   const { updates, removeDialogs } = useLineUpdates({ lineItems, readOnly, onLineItemsChange })
   const lines = withoutCancelledLineItems(lineItems)
   const mixedVat = hasMixedVat(lines)
+  const arrangementOf = useLineArrangement(workshopOrderId, taskId, lines)
 
   return (
     <div className="space-y-2" data-workshop-task-editor={taskId}>
@@ -196,8 +205,10 @@ export function TaskLineItemEditor({
               readOnly={readOnly}
               orderId={workshopOrderId}
               taskId={taskId}
+              taskCostBearer={taskCostBearer ?? 'CUSTOMER'}
               lineError={lineError}
               updates={updates}
+              arrangement={arrangementOf(item)}
               merged={mergedId === item.id}
               mixedVat={mixedVat}
               taskDone={taskDone}
@@ -224,6 +235,7 @@ export function TaskLineItemEditor({
         </div>
       </div>
       <LineItemTableError taskId={taskId} />
+      <LineConflictNotice taskId={taskId} lines={lines} updates={updates} readOnly={readOnly} />
       {removeDialogs}
     </div>
   )

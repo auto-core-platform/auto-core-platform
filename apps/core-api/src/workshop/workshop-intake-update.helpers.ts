@@ -1,3 +1,4 @@
+import type { VehicleDocumentService } from '../vehicle-document/vehicle-document.service.js';
 import { checkPayerBlock } from './workshop-payer-block.helpers.js';
 import type { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import {
@@ -58,6 +59,12 @@ export type PositionPlanIntakeHooks = {
     siteId: string,
     orderId: string,
   ): Promise<void>;
+  tryReservePartLine?(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    line: { id: string; catalogItemId: string; quantity: Prisma.Decimal },
+  ): Promise<boolean>;
 };
 
 import type { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
@@ -75,6 +82,7 @@ export interface WorkshopIntakeServices {
   requestContext: RequestContextService;
   positionPlan?: PositionPlanIntakeHooks;
   auditService?: AuditService;
+  vehicleDocuments?: Pick<VehicleDocumentService, 'withFilesMoved'>;
   defaultLocations?: DefaultLocationsLookup;
   estimateSignatures?: Pick<
     WorkshopEstimateSignatureService,

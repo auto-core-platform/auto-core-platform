@@ -426,6 +426,18 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     );
   });
 
+  describe('POST /api/workshop/part-requests/:lineItemId/pick-exclusion', () => {
+    it('refuses TECH with 403 (AUT-4089)', async () => {
+      await api()
+        .post(
+          '/api/workshop/part-requests/00000000-0000-0000-0000-000000000000/pick-exclusion',
+        )
+        .set('Authorization', `Bearer ${techToken}`)
+        .send({ excluded: true })
+        .expect(403);
+    });
+  });
+
   describe('POST /api/workshop/orders/:id/pick-parts', () => {
     it('lets the DEMO session past the role check on pick-parts (unknown destination reaches location validation)', async () => {
       const { orderId } = await createTestOrder();
@@ -786,7 +798,8 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         return (
           res.body.data as {
             id: string;
-            tasks: { lineItems: { id: string }[] }[];
+            staging: { quantity?: { picked: number; required: number } };
+            progress: { open: number; total: number };
           }[]
         ).find((order) => order.id === line.orderId);
       };
@@ -841,11 +854,10 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         bin: [3, 1],
         tote: [2, 0],
       });
-      expect(
-        (await pickListRow())?.tasks.flatMap((task) => task.lineItems),
-      ).toEqual([
-        expect.objectContaining({ id: line.lineId, qty: 3, pickedQty: 2 }),
-      ]);
+      expect(await pickListRow()).toMatchObject({
+        staging: { quantity: { picked: 2, required: 3 } },
+        progress: { open: 1, total: 1 },
+      });
       expect(await availabilityOf(line.orderId, line.lineId)).toMatchObject({
         reserved: '1',
         shortage: '0',
@@ -893,11 +905,14 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     });
   });
 
-  describe('GET /api/workshop/orders/:id/staging-totes (AUT-2045)', () => {
+  describe.each([
+    ['staging-totes', 'AUT-2045', { totes: expect.any(Array) }],
+    ['pick-scan-code?code=W-1234', 'AUT-4097', { part: null }],
+  ])('GET /api/workshop/orders/:id/%s (%s)', (path, _ticket, body) => {
     it('refuses TECH with 403', async () => {
       const { orderId } = await createTestOrder();
       await api()
-        .get(`/api/workshop/orders/${orderId}/staging-totes`)
+        .get(`/api/workshop/orders/${orderId}/${path}`)
         .set('Authorization', `Bearer ${techToken}`)
         .expect(403);
     });
@@ -905,10 +920,10 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     it.each(backOfficeTokens)('allows %s', async (_role, getToken) => {
       const { orderId } = await createTestOrder();
       const res = await api()
-        .get(`/api/workshop/orders/${orderId}/staging-totes`)
+        .get(`/api/workshop/orders/${orderId}/${path}`)
         .set('Authorization', `Bearer ${getToken()}`)
         .expect(200);
-      expect(Array.isArray(res.body.totes)).toBe(true);
+      expect(res.body).toMatchObject(body);
     });
   });
 
@@ -940,8 +955,10 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
             available: '0',
             ordered: '0',
             releasable: '0',
+            requested: '0',
             purchaseOrder: null,
             location: null,
+            bins: [],
           },
         ]);
       },
@@ -964,8 +981,10 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
           available: '3',
           ordered: '0',
           releasable: '0',
+          requested: '0',
           purchaseOrder: null,
           location: expect.objectContaining({ id: expect.any(String) }),
+          bins: [expect.objectContaining({ planned: '1', available: '3' })],
         },
       ]);
     });
@@ -1174,6 +1193,115 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
           },
         }),
       ).toBe(0);
+    });
+  });
+
+  describe('POST /api/workshop/orders/:id/pick-parts with an Idempotency-Key (AUT-4085)', () => {
+    type Fixture = Awaited<ReturnType<typeof createPickFixture>>;
+
+    async function createThreePieceFixture() {
+      const fixture = await createPickFixture({ reserve: false, onHand: 3 });
+      await prisma.workshopTaskLineItem.update({
+        where: { id: fixture.lineId },
+        data: { quantity: 3 },
+      });
+      return fixture;
+    }
+
+    const pick = (fixture: Fixture, key: string, quantity = 1) =>
+      api()
+        .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
+        .set('Authorization', `Bearer ${backOfficeTokens[0][1]()}`)
+        .set('Idempotency-Key', key)
+        .send({
+          destinationLocationId: fixture.toteId,
+          items: [{ workshopTaskLineItemId: fixture.lineId, quantity }],
+        });
+
+    async function stagedQuantity(fixture: Fixture) {
+      const reservations = await prisma.partsReservation.findMany({
+        where: {
+          tenant_id: tenantId,
+          workshop_task_line_item_id: fixture.lineId,
+        },
+      });
+      return reservations.reduce(
+        (sum, reservation) => sum + Number(reservation.quantity_staged),
+        0,
+      );
+    }
+
+    const transferCount = (fixture: Fixture) =>
+      prisma.inventoryTransaction.count({
+        where: { tenant_id: tenantId, item_id: fixture.catalogItemId },
+      });
+
+    it('books three parallel requests with one key once and answers all three alike', async () => {
+      const fixture = await createThreePieceFixture();
+      const key = randomUUID();
+
+      const responses = await Promise.all([
+        pick(fixture, key),
+        pick(fixture, key),
+        pick(fixture, key),
+      ]);
+
+      expect(responses.map((res) => res.status)).toEqual([201, 201, 201]);
+      expect(responses[0].body.movedLines).toHaveLength(1);
+      expect(responses[1].body).toEqual(responses[0].body);
+      expect(responses[2].body).toEqual(responses[0].body);
+      expect(await stagedQuantity(fixture)).toBe(1);
+      // One TRANSFER_OUT and one TRANSFER_IN.
+      expect(await transferCount(fixture)).toBe(2);
+    });
+
+    it('books two deliberate part picks with two keys', async () => {
+      const fixture = await createThreePieceFixture();
+
+      await pick(fixture, randomUUID()).expect(201);
+      await pick(fixture, randomUUID()).expect(201);
+
+      expect(await stagedQuantity(fixture)).toBe(2);
+    });
+
+    it('refuses a used key with another quantity and books nothing more', async () => {
+      const fixture = await createThreePieceFixture();
+      const key = randomUUID();
+      await pick(fixture, key).expect(201);
+
+      const res = await pick(fixture, key, 2).expect(422);
+
+      expect(res.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+      expect(await stagedQuantity(fixture)).toBe(1);
+    });
+
+    it('keeps the key free after a refused booking', async () => {
+      const fixture = await createThreePieceFixture();
+      const key = randomUUID();
+
+      await pick(fixture, key, 4).expect(422);
+      await pick(fixture, key).expect(201);
+
+      expect(await stagedQuantity(fixture)).toBe(1);
+    });
+
+    it('scopes the key to the tenant', async () => {
+      const fixture = await createThreePieceFixture();
+      const key = randomUUID();
+      await foreignPrisma.httpIdempotencyKey.create({
+        data: {
+          tenant_id: foreignTenantId,
+          scope: 'workshop-orders.pick-parts',
+          key,
+          request_hash: 'other-tenant',
+          resource_id: 'other-booking',
+          expires_at: new Date(Date.now() + 60_000),
+        },
+      });
+
+      await pick(fixture, key).expect(201);
+
+      expect(await stagedQuantity(fixture)).toBe(1);
     });
   });
 

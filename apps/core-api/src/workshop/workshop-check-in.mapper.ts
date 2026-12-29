@@ -21,6 +21,7 @@ export function toWorkshopCheckInResponse(
     damage_markers_json: row.damage_markers_json as unknown[],
     items_left: row.items_left,
     key_count: row.key_count,
+    key_tag: row.key_tag,
     warning_lights: row.warning_lights,
     odometer: row.odometer,
     fuel_level: row.fuel_level,

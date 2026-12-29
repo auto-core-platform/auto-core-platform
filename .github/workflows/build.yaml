@@ -604,10 +604,12 @@ jobs:
 
       - name: Run unit tests in parallel
         # No Postgres service: no unit spec opens a database connection.
+        # A worker keeps memory of every file it ran. With two shards four of them outgrew the 16 GB runner, which then died
+        # or froze without a failing test. Above the limit Jest starts a fresh worker before the next file (AUT-4754).
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/auto_core_test
           NODE_OPTIONS: --max-old-space-size=8192
-        run: npm test --workspace=core-api -- --ci --maxWorkers=4 --cacheDirectory .jest-cache --shard=${{ matrix.shard }}/${{ strategy.job-total }} --testPathIgnorePatterns='document-branding-(pdf-parser|extraction-image-processor)\.spec\.ts$'
+        run: npm test --workspace=core-api -- --ci --maxWorkers=4 --workerIdleMemoryLimit=2GB --cacheDirectory .jest-cache --shard=${{ matrix.shard }}/${{ strategy.job-total }} --testPathIgnorePatterns='document-branding-(pdf-parser|extraction-image-processor)\.spec\.ts$'
 
       - name: Run timing-sensitive unit tests serially
         if: matrix.shard == 1

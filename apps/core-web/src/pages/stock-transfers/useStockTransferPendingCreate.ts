@@ -71,6 +71,19 @@ export function useStockTransferSubmit() {
   }
 }
 
+/** Create from a dialog that stays open: resolves to null once the transfer is open, else to the failure text. */
+export function useCreateAndOpenTransfer() {
+  const submit = useStockTransferSubmit()
+  return async (request: StockTransferCreateRequest) => {
+    try {
+      submit.onCreated(await submit.create(request))
+      return null
+    } catch (failure: unknown) {
+      return submit.describeError(failure)
+    }
+  }
+}
+
 /** Transfer create stays server-confirmed behind a pending list row (ADR-0036 R1). */
 export function useStockTransferPendingCreate(serverRows: StockTransfer[], dataUpdatedAt: number) {
   const pending = useListPendingCreate<StockTransferCreateRequest, StockTransfer>({

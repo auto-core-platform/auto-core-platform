@@ -200,6 +200,29 @@ describe('WorkshopEstimateSendProposeService preview amounts (AUT-2528)', () => 
     });
   });
 
+  it.each([
+    ['ZERO_UNIT_PRICE', line('free', 'PART', 1, '0')],
+    [
+      'CLAIMED_FITMENT',
+      { ...line('fit', 'PART', 1, '10'), fitment_notes: 'Passt laut Kunde' },
+    ],
+  ])(
+    'refuses an agent send proposal for %s (AUT-4774)',
+    async (code, blocked) => {
+      await expect(
+        build([blocked as ReturnType<typeof line>]).enrichInput({
+          workshop_order_id: ORDER_ID,
+          channel: 'email',
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'ESTIMATE_CUSTOMER_SEND_BLOCKED',
+          blockers: [{ code }],
+        },
+      });
+    },
+  );
+
   it('changes the lines digest when only the VAT rate changes', async () => {
     const digestOf = async (rate: number): Promise<unknown> => {
       const enriched = await build([

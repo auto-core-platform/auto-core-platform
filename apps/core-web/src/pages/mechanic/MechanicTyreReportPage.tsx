@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { TyreMeasurementSection } from '@/features/tyre-report/TyreMeasurementSection'
+import { TyreReportSubject } from './TyreReportSubject'
 
 export default function MechanicTyreReportPage() {
   const { t } = useTranslation('workshop')
@@ -22,6 +23,7 @@ export default function MechanicTyreReportPage() {
           </Link>
         </Button>
       ) : null}
+      <TyreReportSubject orderId={id} taskId={taskId} />
       <TyreMeasurementSection parent={{ kind: 'order', id }} orderId={id} />
     </div>
   )

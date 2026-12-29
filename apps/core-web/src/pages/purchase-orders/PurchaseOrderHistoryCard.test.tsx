@@ -5,6 +5,7 @@ import deFinance from "../../../../../locales/de/finance.json";
 import { registerGermanUiForTests } from "@/test/german-ui";
 import type { PurchaseOrderHistoryEvent } from "@/api/purchase-order-history";
 import * as historyApi from "@/api/purchase-order-history";
+import { CardPlaceContext } from "@/lib/utils";
 import { PurchaseOrderHistoryCard } from "./PurchaseOrderHistoryCard";
 
 registerGermanUiForTests();
@@ -138,10 +139,10 @@ describe("PurchaseOrderHistoryCard", () => {
     expect(fetchNextPage).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the empty state", () => {
+  it("shows no card in the side panel without entries", () => {
     mockHistory({ data: pages([]) });
-    render(<PurchaseOrderHistoryCard orderId="po-1" />);
-    expect(screen.getByText(history.empty)).toBeInTheDocument();
+    const { container } = render(<CardPlaceContext value="side"><PurchaseOrderHistoryCard orderId="po-1" /></CardPlaceContext>);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("shows an error with a retry that refetches", () => {

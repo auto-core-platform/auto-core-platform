@@ -33,6 +33,7 @@ import {
 import { triggerBlobDownload } from '@/lib/download'
 import { i18n } from '@/lib/i18n'
 import { toast } from 'sonner'
+import type { PaletteContextAction } from './global-search-context-actions'
 import { buildPaletteContextSection } from './build-palette-context-section'
 
 vi.mock('@/features/actions/action-confirm-host', () => ({ requestEntityActionConfirm: vi.fn() }))
@@ -94,7 +95,7 @@ function buildSection(role: TestRole, record: TyreSet = tyreSet, query = '') {
 afterEach(cleanup)
 
 describe('vendor palette context (AUT-1836)', () => {
-  function vendorSection(linkedRecordsCount: number) {
+  function vendorSection(linkedRecordsCount: number, mounted: PaletteContextAction[] = [], blocked: string[] = []) {
     const navigate = vi.fn()
     const vendor = { id: 'vendor-1', name: 'Hella', linked_records_count: linkedRecordsCount } as never
     return buildPaletteContextSection(
@@ -104,8 +105,23 @@ describe('vendor palette context (AUT-1836)', () => {
       { vendor },
       translations,
       { vendor: { navigate, onDelete: vi.fn() } } as never,
+      mounted,
+      blocked,
     )
   }
+
+  it('greys out a step of its own that the open page has blocked', () => {
+    const items = vendorSection(0, [], [ENTITY_ACTION_IDS.vendorDelete])?.items ?? []
+    expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual([ENTITY_ACTION_IDS.vendorDelete])
+    expect(items.length).toBeGreaterThan(1)
+  })
+
+  it('lists a step once that the open page offers too, and adds what only the page has', () => {
+    const own = vendorSection(0)!.items
+    const ids = (items: PaletteContextAction[] = []) => items.map((item) => item.id)
+    const pageOnly = { ...own[0]!, id: 'vendor.onlyOnPage' }
+    expect(ids(vendorSection(0, [...own, pageOnly])?.items)).toEqual([...ids(own), 'vendor.onlyOnPage'])
+  })
 
   it.each([
     [0, true],
@@ -1616,4 +1632,23 @@ describe('vehicle data fetch in Cmd+K (AUT-3644)', () => {
   it('offers nothing without a provider', () => {
     expect(items(false).map((item) => item.id)).not.toContain('vehicle.fetchData')
   })
+})
+
+it('WHEN the open page offers a step itself THEN Cmd+K lists it once, as the page runs it', () => {
+  const vehicle = { id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2024, vin: 'WVWZZZSYNTH000001' }
+  const fromPalette = vi.fn()
+  const fromPage = vi.fn()
+  const build = (mounted: Parameters<typeof buildPaletteContextSection>[6]) =>
+    buildPaletteContextSection(
+      { entity: 'vehicle', id: vehicle.id }, accessForRole('ADMIN'), '',
+      { vehicle, vehicleIdentityAvailable: true } as never, translations,
+      { vehicle: { navigate: fromPalette, t: translations.vehicles } } as never, mounted,
+    )?.items ?? []
+  const before = build([])
+  const step = before.find((item) => item.id === 'vehicle.fetchData')!
+  const after = build([{ ...step, onSelect: fromPage }])
+  expect(after).toHaveLength(before.length)
+  after.find((item) => item.id === step.id)!.onSelect()
+  expect(fromPage).toHaveBeenCalledTimes(1)
+  expect(fromPalette).not.toHaveBeenCalled()
 })

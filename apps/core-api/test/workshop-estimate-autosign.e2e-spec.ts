@@ -402,6 +402,69 @@ describe('Workshop estimate via autosign (e2e, AUT-2733)', () => {
     expect(link.body.filename).toEqual(expect.any(String));
   });
 
+  it('WHEN declined work is offered again and signed THEN it is open work again (AUT-3886)', async () => {
+    const orderId = await createOrder();
+    const added = await api()
+      .post(`/api/workshop/orders/${orderId}/tasks`)
+      .set(as('OWNER'))
+      .send({ title: 'Ölwechsel' })
+      .expect(201);
+    const oilId = added.body.id as string;
+    const priceOil = async (expectedLineItemsVersion: number) =>
+      api()
+        .patch(`/api/workshop/orders/${orderId}/tasks/${oilId}/line-items`)
+        .set(as('OWNER'))
+        .send({
+          expectedLineItemsVersion,
+          items: [
+            {
+              type: 'LABOR',
+              itemNo: 'LAB-OIL',
+              description: 'Ölwechsel',
+              qty: 1,
+              unitPrice: 80,
+            },
+          ],
+        })
+        .expect(200);
+    await priceOil(0);
+    const first = await draftVersion(orderId);
+    await sendWith(first, {}).expect(200);
+    await api()
+      .post(`/api/workshop/estimates/${first}/approve-advisor`)
+      .set(as('OWNER'))
+      .send({
+        decision: 'APPROVED',
+        channel: 'PHONE',
+        // The inspection alone: 2 x 80.00 plus 20 % VAT.
+        amount_quoted_gross: '192.00',
+        note: 'Ohne Ölwechsel',
+        declined_task_keys: ['2'],
+      })
+      .expect(201);
+    const declined = await prisma.workshopTask.findFirstOrThrow({
+      where: { id: oilId },
+    });
+    expect(declined.customer_declined_at).not.toBeNull();
+
+    await priceOil(declined.line_items_version);
+    const revised = await api()
+      .post(`/api/workshop/orders/${orderId}/estimates/revisions`)
+      .set(as('OWNER'))
+      .expect(201);
+    const versionId = revised.body.id as string;
+    await sendWith(versionId, tabletSend).expect(200);
+    const request = await dispatch(
+      (await openRequest(versionId)).id,
+      versionId,
+    );
+    await sync([observation(request.external_folder_id, 'SIGNED', new Date())]);
+
+    expect(
+      await prisma.workshopTask.findFirstOrThrow({ where: { id: oilId } }),
+    ).toMatchObject({ status: 'NOT_STARTED', customer_declined_at: null });
+  });
+
   it('WHEN a new version is sent during an open request THEN the old request is CANCELLED and a later signature is stored but not applied', async () => {
     const { orderId, versionId, requestId, folderId } =
       await sentTabletVersion();
@@ -669,6 +732,7 @@ describe('Workshop estimate via autosign (e2e, AUT-2733)', () => {
 
     await api()
       .post(`/api/workshop/orders/${orderId}/cancel`)
+      .send({ reason: 'DUPLICATE' })
       .set(as('OWNER'))
       .expect(200);
 

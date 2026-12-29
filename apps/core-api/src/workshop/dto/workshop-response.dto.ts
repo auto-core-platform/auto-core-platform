@@ -9,10 +9,12 @@ import { ApiProperty } from '@nestjs/swagger';
 import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
 import {
   WorkshopAbortCharge,
+  WorkshopCancelReason,
   WorkshopOrderPriority,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
   WorkshopApproverKind,
+  CostBearer,
 } from '@prisma/client';
 import {
   WORKSHOP_ORDER_ESTIMATE_STATES,
@@ -131,6 +133,13 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ enum: WorkshopOrderPurpose })
   purpose!: WorkshopOrderPurpose;
+
+  @ApiProperty({
+    enum: CostBearer,
+    required: false,
+    description: 'AUT-3911: who pays the new tasks of the order.',
+  })
+  default_cost_bearer?: CostBearer;
 
   @ApiProperty({
     enum: WORKSHOP_ORDER_ESTIMATE_STATES,
@@ -327,6 +336,9 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   callback_phone?: string | null;
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  key_tag?: string | null;
+
   @ApiProperty({ type: Number, required: false, nullable: true })
   approval_limit_cents?: number | null;
 
@@ -341,6 +353,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   staging_location_id?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Code of the job tote (order detail).',
+  })
+  stagingToteCode?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   stagingLocationId?: string | null;
@@ -407,6 +427,29 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
       'AUT-3915: the order came from an accepted appointment that can be put back.',
   })
   intakeUndoOffered?: boolean;
+
+  @ApiProperty({
+    type: Boolean,
+    required: false,
+    description: 'AUT-4028: the cancellation can be taken back.',
+  })
+  cancelReopenOffered?: boolean;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancelled_at?: string | Date | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancelledByName?: string | null;
+
+  @ApiProperty({
+    enum: WorkshopCancelReason,
+    required: false,
+    nullable: true,
+  })
+  cancel_reason?: WorkshopCancelReason | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  cancel_note?: string | null;
 
   @ApiProperty({ type: () => WorkshopVehicleSummaryDto })
   vehicle!: WorkshopVehicleSummaryDto;

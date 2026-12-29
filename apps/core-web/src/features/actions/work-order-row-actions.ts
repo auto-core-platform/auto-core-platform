@@ -61,6 +61,8 @@ export type WorkshopOrderListRow = {
   customer: string
   vehicle: string
   plate?: string | null
+  /** AUT-4041 */
+  keyTag?: string | null
   openedAt: string
   total?: number | null
   status: WorkshopOrder['status']
@@ -148,6 +150,8 @@ export interface AssignMechanicNames {
   to: string | null
   /** Warning for a mechanic who is on leave or not clocked in today; shown instead of the plain success toast. */
   absentHint?: string | null
+  /** Replaces the plain success toast, e.g. with one that offers undo (planner card menu, AUT-4124). */
+  announce?: () => void
 }
 
 type AssignMechanicPayload = {
@@ -195,6 +199,10 @@ export async function runAssignWorkshopOrderMechanic(
     }
     if (mechanicId && names.absentHint) {
       toast.warning(names.absentHint)
+      return
+    }
+    if (names.announce) {
+      names.announce()
       return
     }
     toast.success(

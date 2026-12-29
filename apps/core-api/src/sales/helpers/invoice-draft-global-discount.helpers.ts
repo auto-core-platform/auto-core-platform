@@ -9,6 +9,7 @@ type StoredDraft = {
   tax_mode: InvoiceTaxMode;
   global_discount_type: DiscountType | null;
   global_discount_value: Prisma.Decimal | null;
+  global_discount_target_gross?: Prisma.Decimal | null;
 };
 
 type SentGlobalDiscount = Pick<
@@ -50,6 +51,7 @@ export function draftGlobalDiscount(
       amounts: {
         globalDiscountType: draft.global_discount_type,
         globalDiscountValue: draft.global_discount_value,
+        globalDiscountTargetGross: draft.global_discount_target_gross,
       },
       headerFor: () => ({}),
     };
@@ -80,6 +82,8 @@ export function draftGlobalDiscount(
       return {
         global_discount_type: checked.type,
         global_discount_value: checked.value,
+        // A discount from the editor replaces an agreed final price.
+        global_discount_target_gross: null,
       };
     },
   };

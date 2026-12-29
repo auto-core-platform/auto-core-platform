@@ -32,7 +32,8 @@ function overdueLabel(day: Date, end: Date | null, now: Date, t: Translate, zone
   return t('mechanic.queue.schedule.overdueSince', { date: formatDateShort(day.toISOString(), { timeZone: zone }) })
 }
 
-function relativeLabel(day: Date, time: string | null, now: Date, t: Translate, zone: string): string {
+/** "Heute 10:00", "Morgen 08:00", else date and time. */
+export function relativeDayLabel(day: Date, time: string | null, now: Date, t: Translate, zone: string): string {
   const diff = dayDiff(day, now)
   if (diff === 0) return time ? t('mechanic.queue.schedule.todayAt', { time }) : t('mechanic.queue.schedule.today')
   if (diff === 1) return time ? t('mechanic.queue.schedule.tomorrowAt', { time }) : t('mechanic.queue.schedule.tomorrow')
@@ -54,7 +55,7 @@ export function formatQueueSchedule(item: ScheduleFields, t: Translate, now: Dat
   const overdue = overdueLabel(day, end, now, t, zone)
   if (overdue) return overdue
   const sameDay = start !== null && dayDiff(start, now) === dayDiff(day, now)
-  return relativeLabel(day, sameDay ? formatTimeInZone(item.orderScheduledStartAt, zone) : null, now, t, zone)
+  return relativeDayLabel(day, sameDay ? formatTimeInZone(item.orderScheduledStartAt, zone) : null, now, t, zone)
 }
 
 /**

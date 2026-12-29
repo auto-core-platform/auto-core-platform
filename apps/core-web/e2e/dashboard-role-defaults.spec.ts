@@ -628,7 +628,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(page).toHaveURL(/\/workshop\/orders\?filter_status=pickup/)
       const chip = page.getByTestId('workshop-order-quick-filter-pickup')
       await expect(chip).toHaveAttribute('aria-pressed', 'true')
-      await expect(chip).toHaveText(workshopDe.orders.list.quickFilters.pickup)
+      await expect(chip).toContainText(workshopDe.orders.list.quickFilters.pickup)
       if (width < 768) await expectTouchTarget(chip)
       await expect(page.getByText('WA-5').first()).toBeVisible()
       for (const number of ['WA-3', 'WA-6', 'WA-1']) await expect(page.getByText(number)).toHaveCount(0)
@@ -1412,7 +1412,8 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
 
     test('a mark stays next to the empty state and next to the list error', async ({ page }, testInfo) => {
       const requests = await mockDashboard(page, { orders: [] })
-      await page.goto('/workshop/orders?filter_status=CANCELLED')
+      // A status without its own view tab: CANCELLED presses "Storniert" (AUT-4028).
+      await page.goto('/workshop/orders?filter_status=INVOICED')
       await expect(mark(page, 'status')).toBeVisible()
       await expect(page.getByText(DE_COMMON.dataTable.noResults)).toBeVisible()
       await attach(page, testInfo, 'aut-2869-mark-empty-list-de-1280')

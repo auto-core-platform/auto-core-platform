@@ -11,12 +11,16 @@ export const workshopKeys = {
   orderCursorList: (params: Record<string, string | undefined>) =>
     [...workshopKeys.orderCursorLists(), params] as const,
   orderCappedCounts: () => [...workshopKeys.all, 'orders-capped-count'] as const,
-  /** AUT-4021: under the capped counts, so a create resets it with them (AUT-2497). */
-  orderAllViewCount: (search: string, digest: string | undefined) =>
-    [...workshopKeys.orderCappedCounts(), 'all-view', search, digest] as const,
+  /** AUT-4021, AUT-4033: count of one view tab; under the capped counts, so a create resets it with them (AUT-2497). */
+  orderViewCount: (search: string, digest: string | undefined) =>
+    [...workshopKeys.orderCappedCounts(), 'view', search, digest] as const,
   orderCappedCount: (filters: Record<string, string | undefined>) =>
     [...workshopKeys.orderCappedCounts(), filters] as const,
+  /** AUT-4132: the mail text of a visit, by what it is built from. */
+  appointmentMailPreview: (request: object) => [...workshopKeys.all, 'appointment-mail-preview', request] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
+  /** Under `pickList()`: a pick refreshes the staged boxes too (AUT-4092). */
+  stagedBoxes: () => [...workshopKeys.pickList(), 'staged'] as const,
   partRequests: () => [...workshopKeys.all, 'part-requests'] as const,
   pickListPage: (queryParams?: DataTableQueryParams, when?: PickListWhen) =>
     [...workshopKeys.pickList(), queryParams, when] as const,
@@ -39,11 +43,16 @@ export const workshopKeys = {
   /** AUT-4682: fee lines of a preparation order that still need a cost. */
   feeCosts: (id: string) => [...workshopKeys.order(id), 'fee-costs'] as const,
   intakeChanges: (id: string) => [...workshopKeys.order(id), 'intake-changes'] as const,
+  /** `version` is the order's `updatedAt`, so a change of the order reads the history again. */
+  history: (id: string, version: string) => [...workshopKeys.order(id), 'history', version] as const,
   partyChange: (id: string) => [...workshopKeys.order(id), 'party-change'] as const,
   extraWorkIssued: (id: string) => [...workshopKeys.order(id), 'extra-work-issued'] as const,
   taskLaborEntries: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskLaborEntries', orderId, taskId] as const,
   taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,
+  /** AUT-3911 */
+  payerAvailability: (bearer: string | null, vehicleId: string | undefined) =>
+    [...workshopKeys.all, 'payer-availability', bearer, vehicleId ?? null] as const,
   payerProposal: (vehicleId: string, customerId: string) =>
     [...workshopKeys.all, 'payer-proposal', vehicleId, customerId] as const,
   search: (query: string) => [...workshopKeys.all, 'search', query] as const,
@@ -67,6 +76,7 @@ export const workshopKeys = {
   boardResources: () => [...workshopKeys.all, 'board', 'resources'] as const,
   boardActive: () => [...workshopKeys.all, 'board', 'active'] as const,
   lastOdometer: (vehicleId: string) => [...workshopKeys.all, 'last-odometer', vehicleId] as const,
+  vehicleOpenOrders: (vehicleId: string) => [...workshopKeys.all, 'vehicle-open-orders', vehicleId] as const,
 }
 
 /** AUT-4079 day filter of the pick queue; `tomorrow` is the next working day. */

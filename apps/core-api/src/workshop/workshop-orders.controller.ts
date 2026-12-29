@@ -25,7 +25,6 @@ import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.consta
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { WorkshopAppointmentTypeAccessGuard } from './workshop-appointment-type-access.guard.js';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
-import { WorkshopOrderResponseDto } from './dto/workshop-response.dto.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { DryRunSupported } from '../dry-run/dry-run.decorators.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
@@ -41,6 +40,8 @@ import {
   WorkshopOrdersCappedCountQueryDto,
   WorkshopPickListQueryDto,
 } from './dto/index.js';
+import { WorkshopPickListRowDto } from './dto/pick-list-response.dto.js';
+import { ReopenWorkshopOrderResponseDto } from './dto/reopen-cancelled-workshop-order.dto.js';
 import { WorkshopBillingPreviewDto } from './dto/workshop-billing-preview.dto.js';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
 import {
@@ -58,6 +59,11 @@ import {
 } from './dto/workshop-payer-proposal.dto.js';
 import { WorkshopOrderPartyChangeStatusDto } from './dto/workshop-order-party-change.dto.js';
 import { WorkshopOrderIntakeChangesResponseDto } from './dto/workshop-order-intake-changes.dto.js';
+import { WorkshopOrderHistoryResponseDto } from './dto/workshop-order-history.dto.js';
+import {
+  VehicleOpenOrdersQueryDto,
+  VehicleOpenOrdersResponseDto,
+} from './dto/workshop-vehicle-open-orders.dto.js';
 import { WorkshopOrderVatRatesResponseDto } from './dto/workshop-order-vat-rates.dto.js';
 import * as invoice from './workshop-invoice.service.js';
 import {
@@ -163,7 +169,7 @@ export class WorkshopOrdersController {
       'Orders with open pick quantity at the active site, filtered, sorted and paged server-side (AUT-2051)',
   })
   @ApiWorkshopPaginationQueries()
-  @ApiPaginatedResponse(WorkshopOrderResponseDto)
+  @ApiPaginatedResponse(WorkshopPickListRowDto)
   pickList(@Query() query: WorkshopPickListQueryDto) {
     return this.intakeService.pickList({
       search: query.search,
@@ -173,6 +179,7 @@ export class WorkshopOrdersController {
       pickState: query.pickState,
       when: query.when,
       approval: query.approval,
+      priority: query.priority,
     });
   }
 
@@ -185,6 +192,17 @@ export class WorkshopOrdersController {
   @ApiOkResponse({ type: LastOdometerResponseDto })
   lastOdometer(@Query() query: LastOdometerQueryDto) {
     return this.intakeService.lastOdometer(query.vehicleId);
+  }
+
+  @Get('orders/vehicle-open')
+  @ApiOperation({
+    operationId: 'WorkshopController_vehicleOpenOrders',
+    summary:
+      'Open and completed, not invoiced orders of a vehicle at the sites of the caller',
+  })
+  @ApiOkResponse({ type: VehicleOpenOrdersResponseDto })
+  vehicleOpenOrders(@Query() query: VehicleOpenOrdersQueryDto) {
+    return this.intakeService.vehicleOpenOrders(query.vehicleId);
   }
 
   @Get('orders/:id')
@@ -203,6 +221,17 @@ export class WorkshopOrdersController {
   @ApiOkResponse({ type: WorkshopOrderIntakeChangesResponseDto })
   intakeChanges(@Param('id') id: string) {
     return this.intakeService.intakeChanges(id);
+  }
+
+  @Get('orders/:id/history')
+  @ApiOperation({
+    operationId: 'WorkshopController_history',
+    summary:
+      'Who created the order and changed status, appointment, pickup time, mechanic, problem and handover',
+  })
+  @ApiOkResponse({ type: WorkshopOrderHistoryResponseDto })
+  history(@Param('id') id: string) {
+    return this.intakeService.history(id);
   }
 
   @Get('orders/:id/vat-rates')
@@ -299,6 +328,18 @@ export class WorkshopOrdersController {
   @ApiWorkshopOrderOkResponse()
   cancelOrder(@Param('id') id: string, @Body() dto?: CancelWorkshopOrderDto) {
     return this.intakeService.cancelOrder(id, dto);
+  }
+
+  @Post('orders/:id/reopen-cancelled')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    operationId: 'WorkshopController_reopenCancelledOrder',
+    summary:
+      'Take the cancellation of a workshop order back; taken bays and missing stock are reported (AUT-4028)',
+  })
+  @ApiOkResponse({ type: ReopenWorkshopOrderResponseDto })
+  reopenCancelledOrder(@Param('id') id: string) {
+    return this.intakeService.reopenCancelledOrder(id);
   }
 
   @Post('orders/:id/abort')

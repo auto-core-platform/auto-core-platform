@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type Page, type Route } from "./fixtures/test";
 import { DE_FINANCE } from "./helpers/de-finance";
 import { trackFlowErrors } from "./helpers/flow-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
@@ -9,6 +9,8 @@ import {
   createMockPurchaseOrder,
   createMockVendor,
 } from "./utils/mock-factories";
+import { mockDeliveryTargets } from "./utils/mock-delivery-targets";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 const PO_ID = "po-missing-cost-1";
 const VENDOR_ID = "vendor-missing-cost-1";
@@ -52,6 +54,8 @@ async function mockOrderWithoutCostPart(page: Page) {
     route.fulfill({ json: createMockListResponse(route.request().url().includes("notVendorId") ? [] : [part]) }),
   );
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), ok(() => []));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/articles`), ok(() => []));
+  await mockDeliveryTargets(page);
   await page.route(AutoCorePage.apiRouteMatcher("/api/inventory/locations"), ok(() => []));
   await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), ok(() => []));
   await page.route(AutoCorePage.apiRouteMatcher("/api/saved-views"), ok(() => []));
@@ -81,7 +85,6 @@ for (const viewport of [
     const toast = page.locator('[data-sonner-toast][data-type="success"]').filter({ hasText: detail.toast.itemAdded });
     await expect(toast).toBeVisible();
     await expect(toast).toHaveAttribute("data-mounted", "true");
-    await page.waitForTimeout(400);
     expect(calls.posts).toHaveLength(1);
     expect(calls.posts[0].items[0]).not.toHaveProperty("unitCost");
     const costButton = page.getByRole("button", { name: new RegExp(`^${detail.editCost}: ${detail.unitCostMissing}`) });
@@ -89,8 +92,9 @@ for (const viewport of [
     await costButton.scrollIntoViewIfNeeded();
     await expect(page.getByTestId("po-line-total").first()).toHaveText("—");
     await expect(page.getByTestId("po-line-total").first()).not.toContainText("0,00");
-    await expect(page.getByTestId("po-total-net")).toHaveText("unvollständig (1 Position ohne EK)");
-    await expect(page.getByTestId("po-open-value")).toHaveText("unvollständig (1 Position ohne EK)");
+    await expect(page.getByTestId("po-total-net")).toContainText("unvollständig");
+    await expect(page.getByTestId("po-open-value")).toContainText("unvollständig");
+    await expect(page.getByTestId("po-lines-without-cost")).toHaveText("1 Position ohne EK");
     await expect(page.getByTestId("po-total-net")).not.toContainText("0,00");
     await page.getByTestId("po-total-net").scrollIntoViewIfNeeded();
     await testInfo.attach(`po-totals-incomplete-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
@@ -100,13 +104,13 @@ for (const viewport of [
     await testInfo.attach(`po-mark-sent-cost-missing-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
     await testInfo.attach(`po-line-cost-missing-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
 
-    await page.getByRole("button", { name: DE_FINANCE.actions.send }).click();
+    await new RecordPagePOM(page).run("purchaseOrder.send");
     await expect(page.getByTestId("po-missing-cost-send")).toContainText("1 Position ohne EK");
     await testInfo.attach(`po-send-dialog-cost-missing-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+    await new RecordPagePOM(page).run("purchaseOrder.receive");
     await expect(page.getByTestId("po-missing-cost-receive")).toContainText("1 Position ohne EK");
     await testInfo.attach(`po-receive-dialog-cost-missing-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });
     await page.keyboard.press("Escape");
@@ -121,7 +125,7 @@ for (const viewport of [
     await expect(page.getByTestId("po-missing-cost-markSent")).toHaveCount(0);
     expect(calls.patches).toEqual([{ unitCost: 17.5 }]);
 
-    await page.getByRole("button", { name: DE_FINANCE.actions.send }).click();
+    await new RecordPagePOM(page).run("purchaseOrder.send");
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.getByTestId("po-missing-cost-send")).toHaveCount(0);
     await testInfo.attach(`po-send-dialog-cost-set-de-${viewport.name}`, { body: await page.screenshot(), contentType: "image/png" });

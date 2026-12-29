@@ -40,6 +40,10 @@ import { VehicleListService } from './vehicle-list.service.js';
 import { VehicleMileageController } from './vehicle-mileage.controller.js';
 import { VehicleMileageService } from './vehicle-mileage.service.js';
 import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js';
+import { VehicleDocumentController } from '../vehicle-document/vehicle-document.controller.js';
+import { VehicleDocumentService } from '../vehicle-document/vehicle-document.service.js';
+import { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.storage.js';
+import { VehicleFileService } from '../vehicle-document/vehicle-file.service.js';
 
 @Module({
   imports: [
@@ -63,6 +67,7 @@ import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js'
     VehiclePartyController,
     VehicleOldPayerController,
     VehicleNoticeController,
+    VehicleDocumentController,
   ],
   providers: [
     VehicleService,
@@ -82,6 +87,9 @@ import { InvoiceReadScopeService } from '../sales/invoice-read-scope.service.js'
     VehicleNoticeContactService,
     VehicleIdentityService,
     VehicleValuationService,
+    VehicleDocumentStorage,
+    VehicleDocumentService,
+    VehicleFileService,
     SandboxVehicleIdentityProvider,
     {
       provide: VEHICLE_IDENTITY_PROVIDER,

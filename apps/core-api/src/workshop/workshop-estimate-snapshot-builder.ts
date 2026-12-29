@@ -25,6 +25,7 @@ import {
   buildWorkshopEstimateValidityWindow,
   type WorkshopEstimateSnapshot,
 } from './workshop-estimate-snapshot.js';
+import { buildEstimateSnapshotSelection } from './workshop-estimate-selection.js';
 import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 import { loadLatestWorkshopEstimateTyreReport } from './workshop-estimate-tyre-report.js';
 import {
@@ -50,7 +51,7 @@ export type BuiltEstimateSnapshot = {
 /**
  * Builds the customer-facing snapshot of a draft version. Send freezes it, and the draft preview renders it
  * without storing anything, so both show the same document, except that the preview marks incomplete customer data with placeholders
- * while send refuses it. `mode: 'send'` locks the order rows and
+ * and shows lines without a price or with a fitment note, while send refuses both. `mode: 'send'` locks the order rows and
  * the logo; `mode: 'preview'` only reads.
  */
 export async function buildEstimateSnapshotInTx(
@@ -77,17 +78,19 @@ export async function buildEstimateSnapshotInTx(
     : await findOrderInScope(tx, scope, version.estimate.workshop_order_id);
   const sourceLines = collectEstimateSourceLines(order.tasks);
   const sendBlockers = collectEstimateCustomerSendBlockers(sourceLines);
-  if (sendBlockers.length > 0) {
+  // AUT-4774: the internal preview opens with these lines; only sending refuses them.
+  if (sendBlockers.length > 0 && mode === 'send') {
     throw new UnprocessableEntityException({
       code: 'ESTIMATE_CUSTOMER_SEND_BLOCKED',
       message:
-        'The estimate cannot be sent to the customer until zero-price and claimed-fitment lines are resolved.',
+        'The estimate cannot be sent until every line has a price and fitment is checked.',
       blockers: sendBlockers,
     });
   }
-  const lines = buildWorkshopEstimateLines(
-    sourceLines,
-    await loadEstimatePricing(tx, scope.tenantId, scope.siteId),
+  const pricing = await loadEstimatePricing(tx, scope.tenantId, scope.siteId);
+  const lines = withTaskIds(
+    buildWorkshopEstimateLines(sourceLines, pricing),
+    order.tasks,
   );
   if (lines.length === 0) {
     throw new UnprocessableEntityException({
@@ -187,6 +190,11 @@ export async function buildEstimateSnapshotInTx(
       odometer: order.odometer,
     },
     lines,
+    selection: buildEstimateSnapshotSelection(
+      order.tasks,
+      lines,
+      pricing.shopSupplies,
+    ),
     totals,
     hidePartsDiscount:
       (orderPayerRecordOf(order) ?? recipient).show_parts_discount === false,
@@ -210,6 +218,22 @@ export async function buildEstimateSnapshotInTx(
     validFrom,
     validUntil,
   };
+}
+
+/** Source line id to the task it belongs to, for the per-task choice (AUT-3886). */
+function withTaskIds(
+  lines: ReturnType<typeof buildWorkshopEstimateLines>,
+  tasks: OrderForEstimate['tasks'],
+) {
+  const taskOfLine = new Map(
+    tasks.flatMap((task) =>
+      task.line_items.map((line) => [line.id, task.id] as const),
+    ),
+  );
+  return lines.map((line) => {
+    const taskId = taskOfLine.get(line.source_line_id);
+    return taskId ? { ...line, task_id: taskId } : line;
+  });
 }
 
 const PLACEHOLDER_FIELDS = [

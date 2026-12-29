@@ -11,6 +11,7 @@ import {
   isActiveSlice,
   sliceStatusAfterIssueChange,
 } from '../parts-requisition/parts-requisition.helpers.js';
+import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import { findLineReservations } from '../parts-requisition/parts-requisition-lifecycle.queries.js';
 import { tryReserveLineQuantity } from './workshop-pick-auto-reserve.helpers.js';
 import type { LockRowsFn } from './workshop-pick-allocation.helpers.js';
@@ -26,6 +27,24 @@ export type NewPartLine = {
 };
 
 /**
+ * AUT-4057: a piece article takes whole quantities only, also when there is no stock to reserve (the stock
+ * check alone would then never run).
+ */
+async function assertWholeLineQuantity(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  catalogItemId: string,
+  quantity: Decimal,
+): Promise<void> {
+  if (quantity.isInteger()) return;
+  const item = await tx.catalogItem.findFirst({
+    where: { id: catalogItemId, tenant_id: tenantId },
+    select: { unit: true },
+  });
+  assertStockQuantityValid({ unit: item?.unit, quantity });
+}
+
+/**
  * Reserves free stock at the active site for each catalog part line that was just created and waits for picking,
  * so the line carries an OPEN ON_HAND reservation from the start. Partial per line: only the free stock is
  * reserved, the rest stays a Fehlmenge.
@@ -39,11 +58,18 @@ export async function reserveNewPartLines(
   lines: readonly NewPartLine[],
 ): Promise<void> {
   for (const line of lines) {
+    if (line.type !== WorkshopLineItemType.PART || !line.catalog_item_id) {
+      continue;
+    }
+    await assertWholeLineQuantity(
+      tx,
+      tenantId,
+      line.catalog_item_id,
+      line.quantity,
+    );
     if (
-      line.type !== WorkshopLineItemType.PART ||
-      !line.catalog_item_id ||
       line.part_execution_status !==
-        WorkshopPartLineExecutionStatus.PENDING_PICK
+      WorkshopPartLineExecutionStatus.PENDING_PICK
     ) {
       continue;
     }
@@ -102,7 +128,7 @@ type ShrinkableReservation = {
 };
 
 /** Gives back up to `excess` of one OPEN reservation's unstaged quantity; returns what was released. */
-async function shrinkOpenReservation(
+export async function shrinkOpenReservation(
   tx: Prisma.TransactionClient,
   atp: AtpService,
   lockRows: LockRowsFn,
@@ -191,6 +217,12 @@ export async function syncLineReservationQuantity(
   if (!line.catalog_item_id) {
     return;
   }
+  await assertWholeLineQuantity(
+    tx,
+    tenantId,
+    line.catalog_item_id,
+    newQuantity,
+  );
   const all = await findLineReservations(tx, tenantId, line.id);
   const onHand = all.filter(
     (reservation) =>

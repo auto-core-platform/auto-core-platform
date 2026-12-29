@@ -142,6 +142,7 @@ async function invoiceRowCreatedFromOrder(
     currency: 'EUR',
     global_discount_type: null,
     global_discount_value: null,
+    global_discount_target_gross: null,
     total_net: new Prisma.Decimal('100.00'),
     total_tax: new Prisma.Decimal('20.00'),
     total_gross: new Prisma.Decimal('120.00'),

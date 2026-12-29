@@ -91,3 +91,56 @@ test('WHEN scans run and the user opens another task THEN each stays with its ta
   })
   expect(errors).toEqual([])
 })
+
+/** AUT-4068: the save answers only on `release`; a line is stored under its id, else under the key of the browser. */
+async function holdSaves(page: Page) {
+  const sent: Line[][] = []
+  let release = () => {}
+  const released = new Promise<void>((resolve) => (release = resolve))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/catalog/search'), async (route) => {
+    const number = new URL(route.request().url()).searchParams.get('q')!.toUpperCase()
+    const found = { ...part, id: `p-${number}`, catalogItemId: `c-${number}`, supplierPartNumber: number, description: `Teil ${number}` }
+    await route.fulfill({ json: { labor: [], parts: [found], meta: { laborCount: 0, partCount: 1, limit: 20 } } })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/parts-prices/resolve'), (route) => route.fulfill({ json: { items: [] } }))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1/line-items`), async (route) => {
+    const { items } = route.request().postDataJSON() as { items: Line[] }
+    sent.push(items)
+    const version = sent.length
+    await released
+    const lines = items.map((item) => ({ ...item, id: item.id ?? item.clientKey }))
+    const saved = { ...task('TASK-1', 'Bremsen', 'IN_PROGRESS', lines), lineItemsVersion: version }
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-4056', status: 'IN_PROGRESS', tasks: [saved] } as Parameters<typeof createMockWorkshopOrder>[0])
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (read) => read.fulfill({ json: order }))
+    await route.fulfill({ json: order })
+  })
+  return { sent, release: () => release() }
+}
+
+test('WHEN three parts are added while the save is slow THEN later saves update the earlier lines instead of adding them again', async ({ page }, testInfo) => {
+  const errors = trackErrors(page)
+  await page.setViewportSize({ width: 375, height: 812 })
+  await openOrder(page)
+  const { sent, release } = await holdSaves(page)
+  await toggle(page, 'Bremsen')
+
+  const field = page.getByRole('combobox', { name: copy.searchPlaceholder })
+  const rows = page.locator('[data-line-item-id]')
+  for (const [index, number] of ['AB-2001', 'AB-2002', 'AB-2003'].entries()) {
+    await field.fill(number)
+    await field.press('Enter')
+    await expect(rows).toHaveCount(index + 1)
+  }
+  release()
+
+  await expect.poll(() => sent.length).toBe(3)
+  await expect(page.getByRole('status', { name: deWorkshop.taskLineItems.saving })).toHaveCount(0)
+  const [first, second, third] = sent
+  const keys = third.map((line) => line.id ?? line.clientKey)
+  expect(new Set(keys).size).toBe(3)
+  expect(second.map((line) => line.id)).toEqual([first[0].clientKey, undefined])
+  expect(third.map((line) => line.id)).toEqual([keys[0], keys[1], undefined])
+  await expect(rows).toHaveCount(3)
+  await testInfo.attach('aut-4068-three-parts-slow-save-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+  expect(errors).toEqual([])
+})

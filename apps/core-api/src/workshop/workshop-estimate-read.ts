@@ -44,6 +44,7 @@ import {
   toWorkshopEstimateDraftPreviewDto,
   toWorkshopEstimateVersionDetailDto,
 } from './workshop-estimate-response.mapper.js';
+import { approvedSnapshot } from './workshop-estimate-selection.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import {
   expireDueEstimateVersions,
@@ -121,7 +122,7 @@ export async function readWorkshopEstimate(
         status: WorkshopEstimateStatus.APPROVED,
       },
       orderBy: { version: 'desc' },
-      select: { id: true, snapshot: true },
+      select: { id: true, snapshot: true, declined_task_ids: true },
     }),
     prisma.financeSettings.findFirst({
       where: { tenant_id: scope.tenantId },
@@ -133,21 +134,25 @@ export async function readWorkshopEstimate(
   const thresholdPct =
     settings?.estimate_overrun_threshold_pct.toFixed(2) ??
     DEFAULT_OVERRUN_THRESHOLD_PCT;
-  const approvedSnapshot = approved?.snapshot as unknown as
-    WorkshopEstimateSnapshot | null | undefined;
-  const current = approvedSnapshot
+  const baseline = approved?.snapshot
+    ? approvedSnapshot(
+        approved.snapshot as unknown as WorkshopEstimateSnapshot,
+        approved.declined_task_ids,
+      )
+    : null;
+  const current = baseline
     ? buildCurrentEstimateForBaseline(
         collectEstimateSourceLines(order.tasks),
-        approvedSnapshot,
+        baseline,
         pricing,
       )
     : null;
   const warning: WorkshopEstimateOverrunWarning | null =
-    approvedSnapshot && current
+    baseline && current
       ? computeWorkshopEstimateOverrun({
           approved: {
-            total_gross: approvedSnapshot.totals.total_gross,
-            lines: approvedSnapshot.lines,
+            total_gross: baseline.totals.total_gross,
+            lines: baseline.lines,
           },
           currentLines: current.lines,
           currentTotalGross: current.totalGross,
@@ -166,9 +171,9 @@ export async function readWorkshopEstimate(
 
   // The same computation as the estimates list, so the order page and the list never disagree (AUT-2719).
   const deviation =
-    approvedSnapshot && current
+    baseline && current
       ? estimateDeviationOf(
-          approvedSnapshot.totals.total_gross,
+          baseline.totals.total_gross,
           current.totalGross,
           thresholdPct,
           overrun,

@@ -125,6 +125,8 @@ export const useUpdateWorkshopOrder = () => {
       approvalLimitCents?: number | null
       odometer?: number
       fuelLevel?: number
+      /** AUT-4041: null removes the key tag. */
+      keyTag?: string | null
       confirmLowerOdometer?: boolean
       bringAt?: string | null
       customerWaits?: boolean
@@ -269,7 +271,16 @@ export interface CancelWorkshopOrderPreviewItem {
   resolutionSource: 'origin' | 'default' | 'none'
 }
 
-export interface CancelWorkshopOrderPreviewResponse {
+export type CancelReason = components['schemas']['CancelWorkshopOrderDto']['reason']
+
+export type CancelWorkshopOrderLosses = Pick<
+  components['schemas']['CancelWorkshopOrderPreviewResponseDto'],
+  'appointment' | 'estimates' | 'reservedParts'
+>
+
+export type ReopenConflicts = components['schemas']['ReopenWorkshopOrderConflictsDto']
+
+export interface CancelWorkshopOrderPreviewResponse extends Partial<CancelWorkshopOrderLosses> {
   stagedParts: CancelWorkshopOrderPreviewItem[]
   customerNotice?: { email: string } | null
   trackedMinutes?: number
@@ -278,15 +289,15 @@ export interface CancelWorkshopOrderPreviewResponse {
 
 export type AbortWorkshopOrderInput = components['schemas']['AbortWorkshopOrderDto'] & { id: string }
 
-export type CancelWorkshopOrderInput =
-  | string
-  | {
-      id: string
-      returnLocationId?: string
-      returnLocations?: Array<{ reservationId: string; locationId: string }>
-      notifyCustomer?: boolean
-      customerMessage?: string
-    }
+export type CancelWorkshopOrderInput = {
+  id: string
+  reason: CancelReason
+  note?: string
+  returnLocationId?: string
+  returnLocations?: Array<{ reservationId: string; locationId: string }>
+  notifyCustomer?: boolean
+  customerMessage?: string
+}
 
 export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean) =>
   useQuery<CancelWorkshopOrderPreviewResponse>({
@@ -315,25 +326,37 @@ export const useCancelWorkshopOrder = () => {
   return useMutation({
     mutationKey: ['workshop', 'order', 'cancel'],
     mutationFn: async (input: CancelWorkshopOrderInput) => {
-      const id = typeof input === 'string' ? input : input.id
-      const body =
-        typeof input === 'string'
-          ? undefined
-          : JSON.stringify({
-              ...(input.returnLocationId ? { returnLocationId: input.returnLocationId } : {}),
-              ...(input.returnLocations?.length ? { returnLocations: input.returnLocations } : {}),
-              ...(input.notifyCustomer
-                ? { notifyCustomer: true, customerMessage: input.customerMessage }
-                : {}),
-            })
-      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/cancel`, {
+      const body = JSON.stringify({
+        reason: input.reason,
+        ...(input.note ? { note: input.note } : {}),
+        ...(input.returnLocationId ? { returnLocationId: input.returnLocationId } : {}),
+        ...(input.returnLocations?.length ? { returnLocations: input.returnLocations } : {}),
+        ...(input.notifyCustomer ? { notifyCustomer: true, customerMessage: input.customerMessage } : {}),
+      })
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${input.id}/cancel`, {
         method: 'POST',
-        ...(body ? { headers: { 'Content-Type': 'application/json' }, body } : {}),
+        headers: { 'Content-Type': 'application/json' },
+        body,
       })
       if (!response.ok) throw await parseErrorResponse(response, 'Failed to cancel workshop order')
       return normalizeOrder(await response.json())
     },
     onSuccess: (order) => applyClosedOrder(queryClient, order),
+  })
+}
+
+/** AUT-4028 "Storno aufheben": the answer names what could not be restored. */
+export const useReopenCancelledOrder = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'reopen-cancelled'],
+    mutationFn: async (id: string) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/reopen-cancelled`, { method: 'POST' })
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to reopen workshop order')
+      const json = (await response.json()) as { order: unknown; conflicts: ReopenConflicts }
+      return { order: normalizeOrder(json.order as Parameters<typeof normalizeOrder>[0]), conflicts: json.conflicts }
+    },
+    onSuccess: ({ order }) => applyClosedOrder(queryClient, order),
   })
 }
 

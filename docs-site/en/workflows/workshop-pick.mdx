@@ -3,26 +3,38 @@ title: "Parts pick"
 description: "Pick open workshop orders, reserve stock, and confirm staged parts."
 ---
 
-On **Workshop Orders**, top right, choose **Parts pick queue**. Tooltip: *Parts to pick for open workshop orders*. The queue lists only open orders that still have catalog parts to pick. Fully staged orders leave the list. Free-text parts (for example a mechanic’s **Request Part**) are not in the table but above it under **Open requests**. **Assign article** links a catalog item; after that the part can be picked. Top right, depending on rights: **Requests (…)**, **Shortages**, and **Containers**.
+On **Workshop Orders**, top right, choose **Parts pick queue**. Tooltip: *Parts to pick for open workshop orders*. The queue lists only open orders that still have catalog parts to pick. Fully staged orders leave the list. Parts without an article (typed by the service advisor or a mechanic’s **Request Part**) are listed above the table under **Part requests**, with their source. **Assign article** links a catalog item; after that the part can be picked. Remove external parts and pure cost lines of the service advisor with **Exclude** (**Undo** in the message). While such a part is open, the order stays in the queue and does not count as fully staged; the drawer lists it under **Without part number**. Top right, depending on rights: **Requests (…)**, **Shortages**, and **Containers**.
 
 Search: **Search parts pick queue...** Columns: **Order No.**, **Picking**, **Needed from**, **Plate**, **Mechanic**, **Open / lines**, **Approval**, **Customer**, **Vehicle**.
+
+As soon as part of a quantity is in the tote, the order counts as **Partial** under **Picking**. With several lines the row names finished and started ones, for example **0 of 3 lines done, 1 started**.
+
+Orders with priority **Urgent** come first, marked in the list and in the drawer; after that the appointment and the creation time count. The **Priority** filter narrows the list.
 
 While the estimate is not approved yet, **Approval** shows **Awaiting approval** (also as a filter). Picking stays possible; **Today** and **Tomorrow** leave these orders out unless you use the filter. After a decline the order leaves the list and cannot be picked. If parts were already staged, it stays with **Estimate declined** and **Return to stock**.
 
 <Steps>
   <Step title="Open the drawer">
-    Click a row to open **Pick Parts**. If the order is not in intake or in progress: **This workshop order is not in a pick-eligible state.**
+    Click a row to open **Pick Parts**. If the order is not in intake or in progress: **This workshop order is not in a pick-eligible state.** The head names plate, vehicle, mechanic and appointment; the order number opens the order.
   </Step>
   <Step title="Tote and quantity">
-    The **Destination Tote** is preselected: the tote already assigned, or a free one. Totes in use show **in use: …**. Field **Scan** (**Scan part number**), sort **By bin**. The columns show **Required**, **Staged** and **Open**. **Shortage** names the quantity that is not covered. **Pick All** fills the open quantities. **Confirm Pick**. Toast: **Parts picked and staged successfully.** with **Print slip**.
+    The **Destination Tote** is preselected: the tote already assigned, or a free one. Totes in use show **in use: …**. Field **Scan** (**Scan part or tote**), sort **By bin**. The columns show **Required**, **Staged** and **Open**. **Staged** counts only what is in the tote; parts the mechanic has taken show below it as **Issued**. The line shows **Requested** (not ordered from the supplier yet, also with a draft purchase order) or **Ordered** with the quantity still to arrive, the purchase order and the delivery day (**due …**). **Shortage** names the quantity that is not covered. **Pick All** fills the open quantities. **Confirm Pick**. Toast: **Parts picked and staged successfully.** with **Print slip**. The tote label selects the tote. Parts count by part number, EAN, carton code or OE number; a code that fits several parts asks **which part?**. Foreign parts report **is not part of this order**, anything else **unknown code**.
+
+    Scanned or typed quantities are saved on the device per order, also after closing or reloading, and are marked **Counted**; the others show **Prefilled**. **Discard** or confirming deletes the draft. If the order has changed, it says **Order changed. Check quantities.**
   </Step>
 </Steps>
 
 Picking reserves stock. When stock is short, the message is **Shortage …, available …**
 
+When a part number has been replaced, the line shows **Superseded by … · Stock …** (with **Bin** if known); the order and the part search show it too. **Replace with successor** swaps the line as long as nothing is picked, consumed or ordered. Lines from a service package only name the successor. The quantity and a price set by hand stay, otherwise the successor’s price applies. In the search the successor comes before the old number; the old one can still be selected while it is in stock.
+
 With no tote: **No staging tote found.** and **Create totes in Settings → Storage locations.** **Create tote** opens [Storage locations](/en/settings/storage-locations). Without access to storage locations: **Ask an admin to create totes.** Create type **Staging tote** under a warehouse.
 
 The mechanic confirms staged parts with **Parts received**. See [Mechanic queue](/en/workflows/mechanic).
+
+## Staged boxes
+
+With the **Open / Staged** switch, **Staged** shows every tote that still holds parts: tote, order, **Mechanic**, **Staged at**, **Staged by**. The search finds box, order and mechanic. **Over 2 days** marks boxes that nothing was added to for more than two days. **Print slip** is there and on the workshop order. Once all parts are taken out, the entry disappears.
 
 ## Parts request
 

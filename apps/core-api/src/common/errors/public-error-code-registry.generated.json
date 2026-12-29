@@ -1833,6 +1833,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_DECISION_PARTIAL": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_DECISION_TIME_INVALID": {
       "public": true,
       "params": []
@@ -1917,6 +1921,14 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_SELECTION_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_SELECTION_INVALID": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_SEND_CHANNEL_CONFLICT": {
       "public": true,
       "params": []
@@ -1926,6 +1938,14 @@
       "params": []
     },
     "ESTIMATE_SEND_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_TASK_ALREADY_STARTED": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_TASK_MANDATORY": {
       "public": true,
       "params": []
     },
@@ -3658,6 +3678,12 @@
     "INVOICE_DISCOUNT_LINE_NOT_FOUND": {
       "public": true,
       "params": []
+    },
+    "INVOICE_DISCOUNT_TARGET_TOO_HIGH": {
+      "public": true,
+      "params": [
+        "max"
+      ]
     },
     "INVOICE_DRAFT_COST_BEARER_MISSING": {
       "public": true,
@@ -7412,6 +7438,26 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_DOCUMENT_FILE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_MOVE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_EQUIPMENT_OPTION_INVALID": {
       "public": false,
       "params": []
@@ -9080,6 +9126,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_LINE_COPY_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_LINE_DISCOUNT_AMBIGUOUS": {
       "public": true,
       "params": []
@@ -9178,6 +9228,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_NOT_ONLY_INTERNAL_WORK": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_NOT_OPEN": {
       "public": true,
       "params": []
@@ -9191,6 +9245,10 @@
       "params": [
         "lastOdometer"
       ]
+    },
+    "WORKSHOP_ORDER_ONLY_INTERNAL_WORK": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
       "public": true,
@@ -9220,6 +9278,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_REOPEN_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_VEHICLE_HAS_RECORDS": {
       "public": true,
       "params": []
@@ -9233,6 +9295,10 @@
       "params": []
     },
     "WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PART_ASSIGNMENT_NOT_UNDOABLE": {
       "public": true,
       "params": []
     },
@@ -9257,6 +9323,10 @@
       "params": []
     },
     "WORKSHOP_PAYER_APPROVAL_PDF_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_CHANGE_STALE": {
       "public": true,
       "params": []
     },
@@ -9419,6 +9489,10 @@
       "structuredParams": [
         "field_issues"
       ]
+    },
+    "WORKSHOP_SORT_STALE": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_STOCK_PREP_FEE_COST_MISSING": {
       "public": true,

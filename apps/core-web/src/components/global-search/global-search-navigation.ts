@@ -32,8 +32,17 @@ function navItemKeywords(id: string): string | undefined {
   return undefined
 }
 
-/** Direct links to one tab of a sidebar page (AUT-1730): the report tabs are searched by their own names. */
+/** Direct links to one view of a sidebar page (AUT-1730, AUT-4092): each is searched by its own name. */
 function navItemDirectLinks(item: { id: string; to: string; icon: QuickAction['icon'] }, description: string): QuickAction[] {
+  if (item.id === 'workshop-pick') {
+    return [{
+      href: `${item.to}?view=staged`,
+      icon: item.icon,
+      label: i18n.t('nav:navReportActions.stagedBoxes'),
+      description,
+      keywords: i18n.t('nav:navKeywords.stagedBoxes'),
+    }]
+  }
   if (item.id !== 'vehicle-stock-reports') return []
   return (['age', 'margin'] as const).map((tab) => ({
     href: `${item.to}?tab=${tab}`,

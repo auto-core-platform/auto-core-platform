@@ -12,6 +12,7 @@ import {
   HttpException,
   Logger,
   Param,
+  Query,
   Patch,
   Post,
   StreamableFile,
@@ -39,6 +40,12 @@ import {
 import { InvoicePreviewService } from './invoice-preview.service.js';
 import { InvoicePreviewThrottlerGuard } from './invoice-preview.throttling.js';
 import { InvoicePdfService } from './invoice-pdf.service.js';
+import { InternalOrderCloseService } from './internal-order-close.service.js';
+import { InternalOrderCloseDto } from './dto/internal-order-close.dto.js';
+import {
+  PayerAvailabilityDto,
+  PayerAvailabilityQueryDto,
+} from './dto/warranty-payer-options.dto.js';
 import { OrderCostBearerSummaryService } from './order-cost-bearer-summary.service.js';
 import { WarrantyPayerOptionsService } from './warranty-payer-options.service.js';
 import { WarrantyPayerOptionsDto } from './dto/warranty-payer-options.dto.js';
@@ -97,6 +104,7 @@ export class InvoicesController {
     private readonly payerOptionsService: WarrantyPayerOptionsService,
     private readonly eInvoiceArchive: EInvoiceArchiveReader,
     private readonly taxCases: InvoiceTaxCaseService,
+    private readonly internalCloseService: InternalOrderCloseService,
   ) {}
 
   @Get('workshop-orders/:orderId/cost-bearers')
@@ -109,6 +117,21 @@ export class InvoicesController {
   @ApiOkResponse({ type: WarrantyPayerOptionsDto })
   getWarrantyPayerOptions(@Param('orderId', ResourceIdPipe) orderId: string) {
     return this.payerOptionsService.getOptions(orderId);
+  }
+
+  @Get('payer-availability')
+  @ApiOkResponse({ type: PayerAvailabilityDto })
+  getPayerAvailability(@Query() query: PayerAvailabilityQueryDto) {
+    return this.payerOptionsService.getAvailability(
+      query.cost_bearer,
+      query.vehicle_id,
+    );
+  }
+
+  @Post('workshop-orders/:orderId/close-internal')
+  @ApiCreatedResponse({ type: InternalOrderCloseDto })
+  closeInternalOrder(@Param('orderId', ResourceIdPipe) orderId: string) {
+    return this.internalCloseService.close(orderId);
   }
 
   @Post('drafts')

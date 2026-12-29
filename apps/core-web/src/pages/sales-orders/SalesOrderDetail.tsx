@@ -1,20 +1,18 @@
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { can, canAny } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useDownPayments } from '@/api/down-payments'
 import { useInvoice } from '@/api/sales'
 import { useSalesOrder } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
-import { DocumentPageLayout } from '@/components/document/DocumentPageLayout'
 import { DownPaymentsCard } from '@/components/down-payments/DownPaymentsCard'
-import { PageHeader } from '@/components/layout/PageHeader'
+import { RecordPage } from '@/components/page/RecordPage'
+import { RecordState } from '@/components/page/RecordState'
+import { StatusBadge } from '@/components/status/StatusBadge'
 import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
-import { Button } from '@/components/ui/button'
-import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { canInvoiceSalesOrder, canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { isInvoiceCreditEligible } from '@/features/actions/invoice-actions'
@@ -25,7 +23,9 @@ import { PartSupplyProvider } from '@/features/part-supply/PartSupplyProvider'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { usePageBreadcrumbs } from '@/hooks/usePageBreadcrumbs'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { getErrorStatus } from '@/lib/error-utils'
 import { formatDate } from '@/lib/format'
+import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
 import { hasInvoiceBalance } from '@/pages/sales/invoice-balance-display'
 import {
@@ -35,19 +35,18 @@ import {
 } from './sales-order-detail-sections'
 import { salesOrderMainAction, withCheckout, type Outstanding, type SalesOrderMainAction } from './sales-order-main-action'
 import { SalesOrderSupplyContext } from './sales-order-supply-context'
-import { salesQuoteValidUntil } from './sales-quote'
+import { salesOrderDisplayStatus, salesQuoteValidUntil } from './sales-quote'
 import { SalesOrderCheckoutDialog } from './SalesOrderCheckoutDialog'
-import { SalesOrderHeaderActions, SalesOrderStatusMenu } from './SalesOrderHeaderActions'
 import { SalesOrderInvoiceCard } from './SalesOrderInvoiceCard'
-import { isSalesOrderEditable, SalesOrderLinesEditor, SalesOrderLockedNotice } from './SalesOrderLinesEditor'
-import { SalesOrderNotices } from './SalesOrderNotices'
+import { isSalesOrderEditable, SalesOrderLinesEditor, SalesOrderLockedNotice, type LinesBlock } from './SalesOrderLinesEditor'
+import { useSalesOrderNotices } from './use-sales-order-notices'
 import { SalesOrderParties } from './SalesOrderParties'
 import { SalesOrderPickAllButton } from './SalesOrderPickAllButton'
 import { SalesOrderSiteBadge } from './SalesOrderSiteBadge'
 import { SalesOrderTotalsBar, type SalesOrderTotals } from './SalesOrderTotalsBar'
-import { SalesQuoteActions } from './SalesQuoteActions'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 import { useSalesOrderCheckout } from './use-sales-order-checkout'
+import { useSalesOrderSteps } from './use-sales-order-steps'
 import { useSalesOrderLinePickHandlers } from './use-sales-order-line-pick-handlers'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
 import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
@@ -68,7 +67,7 @@ function useSalesOrderDescription(order: SalesOrder): string {
 
 type LinesProps = {
   order: SalesOrder
-  onBlockedChange: (blocked: boolean) => void
+  onBlockedChange: (blocked: LinesBlock | null) => void
   saveSlot: HTMLElement | null
   renderTotals: (totals: SalesOrderTotals) => ReactNode
 }
@@ -180,69 +179,62 @@ function useNextStep(
   return { next, checkout, confirmAndOrder, outstanding, openDownPaymentId: openDownPayment.invoiceId }
 }
 
-function SalesOrderHeader({ order, actions }: { order: SalesOrder; actions: ReactNode }) {
+/** Number, status and dates of the order in the title line. */
+function useSalesOrderTitle(order: SalesOrder) {
   const { t } = useTranslation('sales')
+  const displayStatus = salesOrderDisplayStatus(order)
+  const status = useStatusLabel(displayStatus)
   const description = useSalesOrderDescription(order)
-  return (
-    <PageHeader
-      className="mb-0"
-      leading={
-        <Button variant="ghost" size="icon" className="max-sm:min-h-11 max-sm:min-w-11" asChild>
-          <Link to="/sales-orders" aria-label={t('orders.detail.backAria')}>
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        </Button>
-      }
-      title={order.order_number}
-      badge={
-        <>
-          <SalesOrderStatusMenu order={order} />
-          <SalesOrderSiteBadge siteId={order.site_id} />
-          <span className="text-sm text-muted-foreground">{description}</span>
-        </>
-      }
-      actions={actions}
-    />
-  )
+  return {
+    back: { to: APP_ROUTE_PATHS.salesOrders, label: t('orders.detail.backAria') },
+    title: order.order_number,
+    status: <StatusBadge status={displayStatus} />,
+    statusLabel: t('orders.detail.changeStatus', { status }),
+    badges: (
+      <>
+        <SalesOrderSiteBadge siteId={order.site_id} />
+        <span className="text-sm text-muted-foreground">{description}</span>
+      </>
+    ),
+  }
 }
 
-/** Beside the lines: parts, payment, notes, tasks. What is empty takes one line at most. */
-function SalesOrderAside({ order, ordering, orderIsMain }: { order: SalesOrder; ordering: CounterOrdering; orderIsMain: boolean }) {
+/** Beside the lines: parts, payment, notes, tasks, a card each. What is empty takes one line at most. */
+function useSalesOrderSide(order: SalesOrder, ordering: CounterOrdering, orderIsMain: boolean): ReactNode[] {
   const access = useAccess()
   const { saveNotes } = useSalesOrderActions()
   const isQuote = isSalesQuoteStatus(order.status)
-  return (
-    <>
-      {isQuote ? null : <SalesOrderCounterParts orderId={order.id} ordering={ordering} orderIsMainAction={orderIsMain} />}
-      {order.invoice ? <SalesOrderInvoiceCard orderId={order.id} invoice={order.invoice} /> : null}
-      {isQuote ? null : (
-        <DownPaymentsCard
-          compact
-          source={{ salesOrderId: order.id }}
-          canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
-        />
-      )}
-      <SalesOrderLinkedOrdersCard order={order} />
-      <SalesOrderNotesCard
-        notes={order.notes}
-        readOnly={order.status === 'INVOICED' || !canUpdateSalesOrder(access)}
-        onSave={(next) => saveNotes(order, next)}
+  return [
+    isQuote ? null : <SalesOrderCounterParts orderId={order.id} ordering={ordering} orderIsMainAction={orderIsMain} />,
+    order.invoice ? <SalesOrderInvoiceCard orderId={order.id} invoice={order.invoice} /> : null,
+    isQuote ? null : (
+      <DownPaymentsCard
+        compact
+        source={{ salesOrderId: order.id }}
+        canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
       />
-      <RecordTasksCard compact type="sales_order" id={order.id} />
-    </>
-  )
+    ),
+    <SalesOrderLinkedOrdersCard order={order} />,
+    <SalesOrderNotesCard
+      notes={order.notes}
+      readOnly={order.status === 'INVOICED' || !canUpdateSalesOrder(access)}
+      onSave={(next) => saveNotes(order, next)}
+    />,
+    <RecordTasksCard compact type="sales_order" id={order.id} />,
+  ]
 }
 
 function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
-  const { createInvoice, handingOffInvoice } = useSalesOrderActions()
-  const { editorBlocked, setEditorBlocked, createInvoiceAfterSave, createPartialInvoiceAfterSave } =
+  const { createInvoice, advancing, busy } = useSalesOrderActions()
+  const { linesBlock, setLinesBlock, createInvoiceAfterSave, createPartialInvoiceAfterSave } =
     useSalesOrderInvoiceAfterSave(createInvoice)
   // The line editor knows the live totals and the save state; it draws them at their place on the page.
   const [saveSlot, setSaveSlot] = useState<HTMLElement | null>(null)
   const [totalsSlot, setTotalsSlot] = useState<HTMLElement | null>(null)
   const isQuote = isSalesQuoteStatus(order.status)
-  const pending = handingOffInvoice || editorBlocked
+  const editorBlocked = linesBlock !== null
+  const pending = busy || editorBlocked
   const supply = useSalesOrderSupply(order)
   const ordering = useCounterOrdering(order.id, !isQuote)
   const { next, checkout, confirmAndOrder, outstanding, openDownPaymentId } = useNextStep(order, { supply, ordering, pending })
@@ -261,6 +253,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
               preparedOrderId: supply.preparedOrderId,
               openDownPaymentId,
               pending,
+              linesBlock,
               confirming: confirmAndOrder.running,
               onCreateInvoice: createInvoiceAfterSave,
               onCreatePartialInvoice: createPartialInvoiceAfterSave,
@@ -272,65 +265,57 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         )
       : null
 
+  const { dialog, ...steps } = useSalesOrderSteps(order, {
+    next,
+    checkout,
+    pending,
+    busy: busy || confirmAndOrder.running,
+    advancing,
+    editorBlocked,
+    onCreateInvoice: createInvoiceAfterSave,
+    onCreatePartialInvoice: createPartialInvoiceAfterSave,
+  })
+  const title = useSalesOrderTitle(order)
+  const notices = useSalesOrderNotices(order, supply)
+  const side = useSalesOrderSide(order, ordering, next.main === 'orderParts' || next.main === 'confirmAndOrder')
+
   return (
     <SalesOrderSupplyContext.Provider value={supply.lines}>
-      <DocumentPageLayout
-        wideMain
-        // Flush with the end of the window, so the bar stays at the same place with one line and with twenty.
-        className="-mb-4 md:-mb-6 md:gap-3 md:min-h-[calc(100svh-6.75rem)]"
-        header={
-          <SalesOrderHeader
-            order={order}
-            actions={
-              <>
-                <div ref={setSaveSlot} className="contents" />
-                {isQuote ? (
-                  <SalesQuoteActions order={order} editorBlocked={editorBlocked} />
-                ) : (
-                  <SalesOrderHeaderActions
-                    order={order}
-                    next={next}
-                    checkout={checkout}
-                    pending={pending}
-                    onCreateInvoice={createInvoiceAfterSave}
-                    onCreatePartialInvoice={createPartialInvoiceAfterSave}
-                  />
-                )}
-              </>
-            }
-          />
-        }
-        facts={<SalesOrderParties order={order} />}
-        notices={<SalesOrderNotices order={order} supply={supply} />}
-        asideLabel={t('orders.detail.asideAria')}
-        aside={
-          <SalesOrderAside
-            order={order}
-            ordering={ordering}
-            orderIsMain={next.main === 'orderParts' || next.main === 'confirmAndOrder'}
-          />
-        }
+      <RecordPage
+        {...title}
+        {...steps}
+        saveState={<div ref={setSaveSlot} className="contents" />}
+        factsBar={<SalesOrderParties order={order} />}
+        notices={notices}
+        sideLabel={t('orders.detail.asideAria')}
+        side={side}
         // `contents`: the bar sticks to the page, not to this element.
         footer={<div ref={setTotalsSlot} className="contents" />}
       >
         <SalesOrderItemsWithPicking
           order={order}
-          onBlockedChange={setEditorBlocked}
+          onBlockedChange={setLinesBlock}
           saveSlot={saveSlot}
           renderTotals={renderTotals}
         />
-      </DocumentPageLayout>
+      </RecordPage>
       <CounterOrderDialog lines={ordering.lines} open={ordering.open} onOpenChange={ordering.setOpen} />
       <SalesOrderCheckoutDialog order={order} checkout={checkout} />
+      {dialog}
     </SalesOrderSupplyContext.Provider>
   )
+}
+
+/** A server error carries only a generic reason: the page says instead that the order could not be loaded. */
+function loadError(error: unknown): unknown {
+  return (getErrorStatus(error) ?? 0) >= 500 ? new Error() : error
 }
 
 export default function SalesOrderDetail() {
   const { t } = useTranslation('sales')
   const salesLocaleReady = useSalesLocaleReady()
   const { id } = useParams<{ id: string }>()
-  const { data: order, isLoading } = useSalesOrder(id!, { live: true })
+  const { data: order, isLoading, isPending, error, refetch, isFetching } = useSalesOrder(id!, { live: true })
   useDocumentTitle(order?.order_number)
   usePageBreadcrumbs({
     listPath: APP_ROUTE_PATHS.salesOrders,
@@ -343,16 +328,18 @@ export default function SalesOrderDetail() {
   if (isLoading) {
     return <DetailSkeleton label={t('orders.detail.loading')} />
   }
-  if (!order) {
-    return (
-      <Empty>
-        <EmptyDescription>{t('orders.detail.notFound')}</EmptyDescription>
-      </Empty>
-    )
-  }
   return (
-    <PartSupplyProvider kind="sales" orderId={order.id}>
-      <SalesOrderDetailBody key={order.id} order={order} />
-    </PartSupplyProvider>
+    <RecordState
+      query={{ data: order, isPending, isFetching, error: loadError(error), refetch }}
+      back={{ to: APP_ROUTE_PATHS.salesOrders, label: t('orders.detail.backAria') }}
+      notFound={t('orders.detail.notFound')}
+      failed={t('orders.detail.loadFailed')}
+    >
+      {(loaded) => (
+        <PartSupplyProvider kind="sales" orderId={loaded.id}>
+          <SalesOrderDetailBody key={loaded.id} order={loaded} />
+        </PartSupplyProvider>
+      )}
+    </RecordState>
   )
 }

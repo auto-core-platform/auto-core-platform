@@ -16,6 +16,7 @@ import {
 import { useVehicleHistory } from './useVehicleHistory'
 import { HistoryCount, HistoryLoadMore } from './VehicleHistoryControls'
 import { MobileOrderCard, NavigableRow, RecordTable } from './vehicle-record-table'
+import { VehicleDocumentsTab } from './VehicleDocumentsTab'
 import { VehicleServiceOrders } from './VehicleServiceOrders'
 import { customerMarkOf, hasHiddenAmounts, type CustomerMark } from './vehicle-customer-mark'
 import { AmountRevealToggle, CustomerAmount, CustomerMarkLine } from './VehicleCustomerMark'
@@ -82,6 +83,7 @@ export function VehicleOrderTabs({ vehicle }: { vehicle: VehicleDetailResponse }
         <TabsTrigger value='invoices'>{t('detail.tabs.invoiceHistory')}</TabsTrigger>
         <TabsTrigger value='service'>{t('detail.tabs.serviceOrders')}</TabsTrigger>
         <TabsTrigger value='history'>{t('legacyHistory.tab', { ns: 'common' })}</TabsTrigger>
+        <TabsTrigger value='documents'>{t('detail.tabs.documents')}</TabsTrigger>
       </TabsList>
       {hasHiddenAmounts(vehicle) && <AmountRevealToggle revealed={revealed} onToggle={() => setRevealed((value) => !value)} />}
 
@@ -160,6 +162,10 @@ export function VehicleOrderTabs({ vehicle }: { vehicle: VehicleDetailResponse }
 
       <TabsContent value='service' className='mt-4'>
         <VehicleServiceOrders history={history.workshopOrders} markOf={markOf} revealed={revealed} />
+      </TabsContent>
+
+      <TabsContent value='documents' className='mt-4'>
+        <VehicleDocumentsTab vehicle={vehicle} />
       </TabsContent>
 
       <LegacyHistoryTabContent

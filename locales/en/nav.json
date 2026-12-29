@@ -131,7 +131,8 @@
     "age": "Open stock age report",
     "margin": "Open gross margin report",
     "timeClockMonth": "Monthly attendance",
-    "timeClockRules": "Working time limits"
+    "timeClockRules": "Working time limits",
+    "stagedBoxes": "Staged boxes"
   },
   "navKeywords": {
     "partsDemand": "missing parts shortage",
@@ -144,7 +145,8 @@
     "vehicleStockReportMargin": "gross margin profit report Rohertrag Marge",
     "timeClock": "attendance punch clock in out break Zeiterfassung Stempeluhr stempeln Anwesenheit Kommen Gehen Pause",
     "timeClockMonth": "payroll month Lohn Monatsauswertung",
-    "timeClockRules": "maximum hours rest period youth"
+    "timeClockRules": "maximum hours rest period youth",
+    "stagedBoxes": "staged box tote slip print pickup container"
   },
   "search": {
     "label": "Search",

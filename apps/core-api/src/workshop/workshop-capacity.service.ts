@@ -18,12 +18,14 @@ import {
   buildCapacityTotals,
   buildOpenFromThisWeek,
   buildUnassignedCells,
+  capDayFree,
   CAPACITY_DAY_COUNT,
   holdToCapacitySource,
   needsEarlierStarts,
   splitRowsByMechanic,
   toCapacityOrderRows,
 } from './workshop-capacity.helpers.js';
+import { dayAhead } from './workshop-capacity.ahead.js';
 import { loadCompletionDays } from './workshop-capacity.finished.js';
 import {
   buildCapacityMechanics,
@@ -49,6 +51,7 @@ import {
 } from './workshop-planner.time.js';
 import { WORKSHOP_DATE_OUT_OF_RANGE } from './workshop-board-handover.helpers.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
+import { WORKSHOP_TASK_ORDER } from './workshop-line-item-order.js';
 
 /**
  * Read-only capacity grid for the active site: bays x days with planned labor
@@ -170,7 +173,7 @@ export class WorkshopCapacityService {
           mechanic: { select: { name: true } },
           tasks: {
             where: { tenant_id: tenantId },
-            orderBy: { createdAt: 'asc' },
+            orderBy: WORKSHOP_TASK_ORDER,
             select: {
               title: true,
               mechanic_id: true,
@@ -199,10 +202,12 @@ export class WorkshopCapacityService {
       }),
     ]);
 
-    const dayInputs = dates.map((date) => ({
-      date,
-      hours: effectiveHours(date, holidays, settings.openingHours),
-    }));
+    const dayInputs = dates.map((date) => {
+      const hours = effectiveHours(date, holidays, settings.openingHours);
+      const ahead =
+        date === today ? dayAhead({ timezone, date, hours, now }) : undefined;
+      return { date, hours, ahead };
+    });
     const week = {
       timezone,
       today,
@@ -282,31 +287,33 @@ export class WorkshopCapacityService {
       days: dayInputs,
       siteId,
     });
+    const bayRows = buildCapacityBays({
+      bays: allBays.map((bay) => ({
+        id: bay.id,
+        name: bay.name,
+        kind: bay.kind,
+        sortOrder: bay.sort_order,
+        isActive: bay.is_active,
+      })),
+      days: dayInputs,
+      orders: orderRows,
+    });
+    const poolDays = capDayFree(dayInputs, bayRows, totalRows, staffing);
 
     return {
       timezone,
       today,
       weekStart,
       openFromThisWeek,
-      days: buildCapacityDays(dayInputs, totalRows, bays.length, staffing),
+      days: buildCapacityDays(poolDays, totalRows, bays.length, staffing),
       totals: buildCapacityTotals(
-        dayInputs,
+        poolDays,
         totalRows,
         bays.length,
         today,
         staffing,
       ),
-      bays: buildCapacityBays({
-        bays: allBays.map((bay) => ({
-          id: bay.id,
-          name: bay.name,
-          kind: bay.kind,
-          sortOrder: bay.sort_order,
-          isActive: bay.is_active,
-        })),
-        days: dayInputs,
-        orders: orderRows,
-      }),
+      bays: bayRows,
       unassigned: buildUnassignedCells({ days: dayInputs, orders: orderRows }),
       mechanics: buildCapacityMechanics({
         mechanics,
