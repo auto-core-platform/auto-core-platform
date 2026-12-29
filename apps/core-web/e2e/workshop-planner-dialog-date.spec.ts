@@ -117,3 +117,39 @@ test('AUT-4119: WHEN the chosen day cannot be loaded THEN the sheet says it is u
   await expect(unchecked).toHaveCount(0)
   await expect(dialog.getByText('Arbeitsplatz belegt', { exact: true })).toBeVisible()
 })
+
+test('AUT-4131: WHEN 3 h is picked in a new order from the 14.01. view THEN the first free time fills bay, date and time at 375px', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const problems: string[] = []
+  page.on('console', (msg) => msg.type() === 'error' && problems.push(`console: ${msg.text()}`))
+  page.on('response', (res) => res.status() >= 400 && problems.push(`http ${res.status()}: ${res.url()}`))
+  await page.clock.setFixedTime(new Date('2026-12-01T08:00:00.000Z'))
+  await mockPlannerApi(page, { planner: emptyDay, bays: [BAY], mechanics: [MECHANIC], viewMode: 'day' })
+  let asked = new URLSearchParams()
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner/slots'), (route) => {
+    asked = new URL(route.request().url()).searchParams
+    const slots = ['14', '15', '18'].map((day) => ({
+      bayId: BAY.id, bayName: BAY.name, startAt: `2027-01-${day}T07:00:00.000Z`, endAt: `2027-01-${day}T10:00:00.000Z`,
+    }))
+    return route.fulfill({ json: { timezone: 'Europe/Vienna', durationMinutes: 180, workdayMinutes: 480, slots, hasMore: true } })
+  })
+  await new AutoCorePage(page, 'Werkstattplaner').navigate('/workshop/planner?date=2027-01-14')
+  await page.getByRole('button', { name: 'Werkstattauftrag' }).first().click()
+  const dialog = page.getByRole('dialog')
+
+  await dialog.getByRole('button', { name: '3 h', exact: true }).click()
+  const offered = dialog.getByTestId('planner-slot-suggestions').getByRole('button')
+  await expect(offered).toHaveCount(3)
+  await offered.first().click()
+
+  await expect(dialog.locator('#planner-start')).toHaveValue('14.01.2027')
+  await expect(dialog.locator('#planner-start-time')).toHaveValue('08:00')
+  await expect(dialog.locator('#planner-end-time')).toHaveValue('11:00')
+  await expect(dialog.getByRole('combobox').filter({ hasText: BAY.name })).toBeVisible()
+  expect(asked.get('fromDate')).toBe('2027-01-14')
+  expect((await offered.first().boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  await offered.first().scrollIntoViewIfNeeded()
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+  expect(problems).toEqual([])
+  await testInfo.attach('aut-4131-planner-free-times-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+})

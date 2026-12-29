@@ -11,6 +11,8 @@ type PlannerTimeFieldsProps = {
   endAt: string
   /** A running order keeps its window (AUT-2521). */
   disabled: boolean
+  /** Day shown while a side is still empty, so only the time is left to type. */
+  defaultDate?: string
   onStartChange: (iso: string) => void
   onEndChange: (iso: string) => void
 }
@@ -24,12 +26,14 @@ type WindowFieldProps = {
   iso: string
   timezone: string
   disabled: boolean
+  defaultDate: string
   onChange: (iso: string) => void
 }
 
 /** One date + 24-hour time pair in the site timezone; both always show German format, whatever the browser locale. */
-function WindowField({ id, label, timeLabel, iso, timezone, disabled, onChange }: WindowFieldProps) {
-  const [date, time] = splitLocal(iso, timezone)
+function WindowField({ id, label, timeLabel, iso, timezone, disabled, defaultDate, onChange }: WindowFieldProps) {
+  const [isoDate, time] = splitLocal(iso, timezone)
+  const date = isoDate || defaultDate
   return (
     <div className="space-y-2">
       <Label htmlFor={id} className={REQUIRED_LABEL_CLASS}>{label}</Label>
@@ -57,14 +61,15 @@ function WindowField({ id, label, timeLabel, iso, timezone, disabled, onChange }
 }
 
 /** Start and end of the planner sheet as date and time fields in the site timezone. */
-export function PlannerTimeFields({ timezone, startAt, endAt, disabled, onStartChange, onEndChange }: PlannerTimeFieldsProps) {
+export function PlannerTimeFields({ timezone, startAt, endAt, disabled, defaultDate = '', onStartChange, onEndChange }: PlannerTimeFieldsProps) {
   const { t } = useTranslation('workshop')
   return (
     <div className="grid grid-cols-1 gap-3">
       <WindowField id="planner-start" label={t('planner.createSheet.start')} timeLabel={t('planner.createSheet.startTime')}
-        iso={startAt} timezone={timezone} disabled={disabled} onChange={onStartChange} />
+        iso={startAt} timezone={timezone} disabled={disabled} defaultDate={defaultDate} onChange={onStartChange} />
       <WindowField id="planner-end" label={t('planner.createSheet.end')} timeLabel={t('planner.createSheet.endTime')}
-        iso={endAt} timezone={timezone} disabled={disabled} onChange={onEndChange} />
+        iso={endAt} timezone={timezone} disabled={disabled}
+        defaultDate={splitLocal(startAt, timezone)[0] || defaultDate} onChange={onEndChange} />
     </div>
   )
 }
