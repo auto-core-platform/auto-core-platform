@@ -2,7 +2,6 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 import { useRef } from 'react'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { i18n } from '@/lib/i18n'
-import { generateId } from '@/lib/id'
 import { fetchWithAuth } from '../client'
 import { buildDataTableUrl } from '../data-table-query'
 import type { WorkshopPickPartsPayload, WorkshopPickPartsResponse } from '../types'
@@ -141,6 +140,9 @@ function invalidatePickQueries(queryClient: QueryClient, orderId: string) {
   queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
 }
 
+/** Not `@/lib/id`: this file loads at startup and the import would add a chunk there. Also works over plain HTTP. */
+const randomKey = () => crypto.getRandomValues(new Uint32Array(4)).join('-')
+
 /**
  * One idempotency key per booking (AUT-4085): sending the same booking again after a lost answer books nothing.
  * `clear` after a success, so the next booking of the same quantity is a new one.
@@ -150,7 +152,7 @@ function useBookingKeys() {
   return {
     keyFor: (booking: unknown) => {
       const signature = JSON.stringify(booking)
-      const key = keys.current.get(signature) ?? generateId()
+      const key = keys.current.get(signature) ?? randomKey()
       keys.current.set(signature, key)
       return key
     },
