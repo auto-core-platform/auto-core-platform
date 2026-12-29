@@ -179,6 +179,7 @@ export class WorkshopOrdersController {
       pickState: query.pickState,
       when: query.when,
       approval: query.approval,
+      priority: query.priority,
     });
   }
 

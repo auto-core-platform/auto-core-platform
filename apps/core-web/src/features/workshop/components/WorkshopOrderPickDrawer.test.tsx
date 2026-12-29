@@ -70,6 +70,7 @@ describe('WorkshopOrderPickDrawer', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.clearAllMocks()
+    window.localStorage.clear()
     accessState.withoutLocationManage = false
 
     mocked(authSessionApi.useAuthSession).mockReturnValue({ data: { activeRole: 'SALES' } })
@@ -402,6 +403,20 @@ describe('WorkshopOrderPickDrawer', () => {
       expect(screen.queryByTestId('pick-line-ordered')).toBeNull()
       expect(screen.getByLabelText(qtyLabel)).toHaveValue('4')
     })
+  })
+
+  it.each([
+    ['URGENT', 1],
+    [null, 0],
+  ])('shows the Dringend badge in the drawer for priority %s (AUT-4087)', (priority, expected) => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: { ...createOrder('tote-1'), priority }, isLoading: false })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.queryAllByText(deWorkshop.orderPriorityBadge.URGENT)).toHaveLength(expected)
   })
 
   it('shows fully picked lines greyed with a check, without an input, and blocks confirm', () => {
@@ -811,3 +826,159 @@ describe('WorkshopOrderPickDrawer', () => {
   })
 })
 
+
+describe('WorkshopOrderPickDrawer saved draft (AUT-4082)', () => {
+  const draftKey = 'acp:pick-draft:order-1'
+  const mutateAsync = vi.fn()
+  let order = createOrder('tote-1')
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.localStorage.clear()
+    order = createOrder('tote-1')
+    mutateAsync.mockResolvedValue({})
+    mocked(authSessionApi.useAuthSession).mockReturnValue({ data: { activeRole: 'SALES' } })
+    mocked(locationsApi.useLocations).mockReturnValue({
+      data: [{ id: 'tote-1', code: 'TOTE-01', name: 'Primary Tote', type: 'staging_tote' }],
+      isLoading: false,
+    })
+    mocked(workshopApi.useWorkshopOrder).mockImplementation(() => ({ data: order, isLoading: false }))
+    mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: { lines: [] } } as never)
+    mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({ data: undefined } as never)
+    mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
+    mocked(workshopApi.useReleaseOrderedPickLine).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+      variables: undefined,
+    } as never)
+  })
+
+  afterEach(cleanup)
+
+  const openDrawer = () =>
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  const quantity = () => screen.getByLabelText(qtyLabel)
+  const scan = () => {
+    const field = screen.getByTestId('pick-scan-input')
+    fireEvent.change(field, { target: { value: 'PART-001' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+  }
+  const discardButton = () => screen.queryByRole('button', { name: deWorkshop.pick.drawer.discard })
+
+  it('marks an untouched quantity as prefilled and saves nothing', () => {
+    openDrawer()
+
+    expect(screen.getByText(deWorkshop.pick.drawer.prefilled)).toBeInTheDocument()
+    expect(screen.queryByTestId('pick-line-counted')).not.toBeInTheDocument()
+    expect(discardButton()).not.toBeInTheDocument()
+    expect(window.localStorage.getItem(draftKey)).toBeNull()
+  })
+
+  it('shows the same scanned quantity with its check mark after closing and reopening', () => {
+    const first = openDrawer()
+    scan()
+    first.unmount()
+
+    openDrawer()
+
+    expect(quantity()).toHaveValue('1')
+    expect(screen.getByTestId('pick-line-counted')).toHaveTextContent(deWorkshop.pick.drawer.counted)
+    expect(screen.queryByText(deWorkshop.pick.drawer.prefilled)).not.toBeInTheDocument()
+    // The next scan builds on the saved count instead of starting over.
+    scan()
+    expect(quantity()).toHaveValue('2')
+  })
+
+  it('keeps a typed quantity and marks it as counted', () => {
+    const first = openDrawer()
+    fireEvent.change(quantity(), { target: { value: '1' } })
+    first.unmount()
+
+    openDrawer()
+
+    expect(quantity()).toHaveValue('1')
+    expect(screen.getByTestId('pick-line-counted')).toBeInTheDocument()
+    expect(screen.queryByTestId('pick-draft-changed')).not.toBeInTheDocument()
+  })
+
+  it('warns when the order changed since the parts were counted', () => {
+    const first = openDrawer()
+    scan()
+    first.unmount()
+    order = createOrder('tote-1', 5)
+
+    openDrawer()
+
+    expect(screen.getByTestId('pick-draft-changed')).toHaveTextContent(deWorkshop.pick.drawer.draftChanged)
+    expect(quantity()).toHaveValue('1')
+  })
+
+  it('deletes the saved counts on discard and shows the prefill again', () => {
+    openDrawer()
+    scan()
+
+    fireEvent.click(discardButton()!)
+
+    expect(window.localStorage.getItem(draftKey)).toBeNull()
+    expect(quantity()).toHaveValue('2')
+    expect(screen.queryByTestId('pick-scan-feedback')).not.toBeInTheDocument()
+    expect(screen.getByText(deWorkshop.pick.drawer.prefilled)).toBeInTheDocument()
+  })
+
+  it('deletes the saved counts after booking', async () => {
+    openDrawer()
+    scan()
+    expect(window.localStorage.getItem(draftKey)).not.toBeNull()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+    })
+
+    expect(mutateAsync).toHaveBeenCalledWith({
+      orderId: 'order-1',
+      payload: { destinationLocationId: 'tote-1', items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }] },
+    })
+    expect(window.localStorage.getItem(draftKey)).toBeNull()
+  })
+
+  it('keeps the saved counts when booking fails', async () => {
+    mutateAsync.mockRejectedValue(new Error('offline'))
+    openDrawer()
+    scan()
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+    })
+
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
+    expect(window.localStorage.getItem(draftKey)).not.toBeNull()
+  })
+
+  it('keeps the focus on the scan field and drops a rejected scan message on discard', () => {
+    openDrawer()
+    scan()
+    scan()
+    scan()
+    expect(screen.getByTestId('pick-scan-feedback')).toHaveTextContent('bereits komplett')
+
+    fireEvent.click(discardButton()!)
+
+    expect(screen.queryByTestId('pick-scan-feedback')).not.toBeInTheDocument()
+    expect(screen.getByTestId('pick-scan-input')).toHaveFocus()
+  })
+
+  it.each(['{broken', '{"edits":null,"counted":[]}'])('opens with the prefill when the saved entry is %s', (entry) => {
+    window.localStorage.setItem(draftKey, entry)
+
+    openDrawer()
+
+    expect(quantity()).toHaveValue('2')
+    expect(discardButton()).not.toBeInTheDocument()
+  })
+})

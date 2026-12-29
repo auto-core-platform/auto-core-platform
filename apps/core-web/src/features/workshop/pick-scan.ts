@@ -101,6 +101,9 @@ export interface PickScanTexts {
   invalid: (line: WorkshopPickDrawerLine) => string
 }
 
+/** Receives the new field state and the line that was counted. */
+type SetScannedQuantities = (quantities: Record<string, string>, lineId: string) => void
+
 /**
  * Scan mode: the first scan sets every untouched line to 0 (only scanned or typed parts count); afterwards the visible
  * quantity fields are the single source of truth, so manual edits survive and later scans build on them. A number
@@ -110,10 +113,11 @@ export function usePickScan(
   lines: WorkshopPickDrawerLine[],
   defaults: Record<string, string>,
   edits: Record<string, string>,
-  setEdits: (update: Record<string, string>) => void,
+  setEdits: SetScannedQuantities,
   texts: PickScanTexts,
+  /** A line was already scanned (saved with the draft, so it survives a reload). */
+  started: boolean,
 ) {
-  const [started, setStarted] = useState(false)
   const [lastLineId, setLastLineId] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<PickScanFeedback>(null)
 
@@ -126,9 +130,9 @@ export function usePickScan(
       const result = resolveTypedQuantity(lines, lastLineId, code) ?? resolveScan(lines, base, code)
       setLastLineId(result.kind === 'unknown' ? null : result.line.workshopTaskLineItemId)
       if (result.kind === 'counted') {
-        setStarted(true)
         // Litre fields are text fields in German notation; piece fields are number inputs.
-        setEdits({ ...base, [result.line.workshopTaskLineItemId]: formatQuantityInput(result.count) })
+        const lineId = result.line.workshopTaskLineItemId
+        setEdits({ ...base, [lineId]: formatQuantityInput(result.count) }, lineId)
         setFeedback({ ok: true, text: texts.counted(result) })
         return
       }
@@ -141,7 +145,13 @@ export function usePickScan(
     [started, lastLineId, defaults, edits, lines, setEdits, texts],
   )
 
-  return { scan, feedback }
+  /** Forgets the message and the last scanned line, after the counts were discarded. */
+  const reset = useCallback(() => {
+    setLastLineId(null)
+    setFeedback(null)
+  }, [])
+
+  return { scan, feedback, reset }
 }
 
 /** Scan mode wired to the drawer's quantity state. */
@@ -149,7 +159,8 @@ export function usePickScanMode(
   lines: WorkshopPickDrawerLine[],
   defaults: Record<string, string>,
   edits: Record<string, string>,
-  onQuantities: (quantities: Record<string, string>) => void,
+  started: boolean,
+  onQuantities: SetScannedQuantities,
 ) {
   const { t } = useTranslation('workshop')
   const texts = useMemo<PickScanTexts>(
@@ -169,5 +180,5 @@ export function usePickScanMode(
     }),
     [t],
   )
-  return usePickScan(lines, defaults, edits, onQuantities, texts)
+  return usePickScan(lines, defaults, edits, onQuantities, texts, started)
 }

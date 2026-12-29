@@ -1205,7 +1205,8 @@
         "mechanic": "Mechaniker",
         "progress": "Offen / Positionen",
         "staging": "Kommissionierung",
-        "approval": "Freigabe"
+        "approval": "Freigabe",
+        "priority": "Priorität"
       },
       "progress": {
         "quantity": "{{picked}} von {{required}} bereitgelegt",
@@ -1298,6 +1299,11 @@
       "takeFromStockFailed": "Lösen fehlgeschlagen",
       "takeFromStockNothing": "Nichts zu lösen: Teile schon geliefert",
       "paletteHeading": "Kommissionierung",
+      "draftSaved": "Zwischenstand gespeichert",
+      "discard": "Verwerfen",
+      "draftChanged": "Auftrag geändert. Mengen prüfen.",
+      "counted": "Gezählt",
+      "prefilled": "Vorbelegt",
       "reason": {
         "noStock": "kein Bestand",
         "partialStock": "Bestand reicht nicht"
