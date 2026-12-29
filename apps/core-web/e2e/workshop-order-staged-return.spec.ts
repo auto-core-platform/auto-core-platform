@@ -290,8 +290,8 @@ test.describe('Workshop order: price saved by two sessions (AUT-4067)', () => {
     await price.fill('120')
     await price.blur()
 
-    const notice = page.getByRole('alert').filter({ hasText: 'Deine Eingabe' })
-    await expect(notice).toContainText(/gespeichert: .*150,00.*Deine Eingabe: .*120,00/)
+    const notice = page.getByRole('alert').filter({ hasText: 'Ihre Eingabe' })
+    await expect(notice).toContainText(/gespeichert: .*150,00.*Ihre Eingabe: .*120,00/)
     await expect(price).toHaveValue('150,00')
     await notice.evaluate((element) => element.scrollIntoView({ block: 'center' }))
     await testInfo.attach('line-price-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })

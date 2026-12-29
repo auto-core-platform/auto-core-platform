@@ -32,7 +32,7 @@ describe('LineConflictNotice (AUT-4067)', () => {
     const updates = renderNotice([{ lineId: 'li-1', field: 'unitPrice', mine: 120 }])
 
     expect(screen.getByRole('alert').textContent).toContain(
-      `Bremsbelag – Preis gespeichert: ${formatCurrency(150)}. Deine Eingabe: ${formatCurrency(120)}`,
+      `Bremsbelag – Preis gespeichert: ${formatCurrency(150)}. Ihre Eingabe: ${formatCurrency(120)}`,
     )
     fireEvent.click(screen.getByRole('button', { name: texts.apply }))
 
@@ -52,7 +52,7 @@ describe('LineConflictNotice (AUT-4067)', () => {
   it('keeps the entry of a removed line, without Übernehmen', () => {
     renderNotice([{ lineId: 'li-gone', field: 'qty', mine: 3 }])
 
-    expect(screen.getByRole('alert').textContent).toContain('Position wurde entfernt. Deine Eingabe (Menge): 3')
+    expect(screen.getByRole('alert').textContent).toContain('Position wurde entfernt. Ihre Eingabe (Menge): 3')
     expect(screen.queryByRole('button', { name: texts.apply })).toBeNull()
   })
 

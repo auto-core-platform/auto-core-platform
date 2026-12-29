@@ -3381,8 +3381,8 @@
   },
   "taskLineEditor": {
     "conflict": {
-      "changed": "{{line}} – {{field}} gespeichert: {{saved}}. Deine Eingabe: {{mine}}",
-      "removed": "Position wurde entfernt. Deine Eingabe ({{field}}): {{mine}}",
+      "changed": "{{line}} – {{field}} gespeichert: {{saved}}. Ihre Eingabe: {{mine}}",
+      "removed": "Position wurde entfernt. Ihre Eingabe ({{field}}): {{mine}}",
       "apply": "Übernehmen",
       "discard": "Verwerfen",
       "fields": {
