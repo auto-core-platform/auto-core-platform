@@ -5505,6 +5505,34 @@
       "RETURNING": "Going back to {{site}}"
     }
   },
+  "whoPays": {
+    "title": "Who pays?",
+    "info": "Applies to new tasks of the order. Changeable per task. For insurance claims, choose the insurer as invoice recipient.",
+    "missing": "No payer on file.",
+    "ambiguous": "Several payers on file. Choose on the task.",
+    "settingsLink": "Add in settings",
+    "askAdmin": "An admin adds it.",
+    "recipient": "Other invoice recipient (e.g. insurer)",
+    "recipientNone": "As stored for the customer",
+    "recipientClear": "Remove invoice recipient"
+  },
+  "orderPayers": {
+    "label": "Payers",
+    "customer": "Customer: {{name}}",
+    "bearer": "{{bearer}}: {{name}}",
+    "unknown": "Payer open",
+    "open": "Open points",
+    "noClaim": "Warranty lines without claim: {{count}}",
+    "missingFor": "Payer missing for {{bearer}}",
+    "onlyInternal": "Only internal work: no invoice.",
+    "close": "Close without invoice",
+    "confirmTitle": "Close without invoice?",
+    "confirmBody": "The order then counts as billed and is locked.",
+    "confirm": "Close order",
+    "cancel": "Cancel",
+    "closed": "Order closed without invoice",
+    "closeFailed": "Closing failed"
+  },
   "orderPage": {
     "back": "Back to the work orders",
     "changeStatus": "Status: {{status}}, change",

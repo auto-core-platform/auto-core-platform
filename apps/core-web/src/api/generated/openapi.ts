@@ -2935,6 +2935,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/payer-availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvoicesController_getPayerAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/workshop-orders/{orderId}/close-internal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["InvoicesController_closeInternalOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/drafts": {
         parameters: {
             query?: never;
@@ -22331,6 +22363,8 @@ export interface components {
             total_gross: string;
             /** @description No payer is configured for a draft yet. */
             payer_missing: boolean;
+            /** @description Who is billed for this cost bearer, as far as known. */
+            payer_names: string[];
         };
         OrderCostBearerSummaryDto: {
             split_invoicing: boolean;
@@ -22366,6 +22400,16 @@ export interface components {
             task_payers: components["schemas"]["TaskPayerDto"][];
             /** @description Customers marked as possible payers, offered first. */
             possible_payers: components["schemas"]["PossiblePayerDto"][];
+        };
+        PayerAvailabilityDto: {
+            /** @enum {string} */
+            status: "OK" | "MISSING" | "AMBIGUOUS";
+        };
+        InternalOrderCloseDto: {
+            /** Format: uuid */
+            orderId: string;
+            /** @enum {string} */
+            status: "INVOICED";
         };
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
@@ -27307,6 +27351,8 @@ export interface components {
              * @description Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to.
              */
             billToCustomerId?: string | null;
+            /** @description Who pays new tasks of the order. Other than CUSTOMER needs split invoicing. */
+            defaultCostBearer?: components["schemas"]["CostBearer"];
             /** Format: uuid */
             vehicleId: string;
             purpose?: components["schemas"]["WorkshopOrderPurpose"];
@@ -27662,6 +27708,11 @@ export interface components {
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             /** @enum {string} */
             purpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
+            /**
+             * @description AUT-3911: who pays the new tasks of the order.
+             * @enum {string}
+             */
+            default_cost_bearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
             /**
              * @description KVA state of the newest estimate version; set on list rows and the order detail (AUT-1927, AUT-2035).
              * @enum {string|null}
@@ -31917,6 +31968,8 @@ export interface components {
              * @description Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to.
              */
             billToCustomerId?: string | null;
+            /** @description Who pays new tasks of the order. Other than CUSTOMER needs split invoicing. */
+            defaultCostBearer?: components["schemas"]["CostBearer"];
             scheduledStartAt?: string;
             scheduledEndAt?: string;
             /** @description Pickup time promised to the customer (ISO 8601). */
@@ -47155,6 +47208,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WarrantyPayerOptionsDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_getPayerAvailability: {
+        parameters: {
+            query: {
+                cost_bearer: "WARRANTY" | "GOODWILL";
+                vehicle_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayerAvailabilityDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_closeInternalOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalOrderCloseDto"];
                 };
             };
         };

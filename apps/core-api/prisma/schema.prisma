@@ -7932,6 +7932,8 @@ model WorkshopOrder {
   billing_round Int                 @default(0)
   /// AUT-4590: when billing recall work to the customer was confirmed; asked once per order.
   recall_billing_confirmed_at DateTime?
+  /// AUT-3911: "Wer zahlt?" at intake; new tasks of the order start with it.
+  default_cost_bearer CostBearer @default(CUSTOMER)
   /// AUT-3885: asked once at send ("was the customer in the shop?"); REMOTE_ONLY blocks online ordering.
   intake_channel              WorkshopIntakeChannel?
 

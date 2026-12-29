@@ -36,6 +36,7 @@ import { WorkshopOrderNotices } from "./components/WorkshopOrderNotices";
 import { WorkshopOrderSide } from "./components/WorkshopOrderSide";
 import { OrderVehicleRows } from "./components/OrderVehicleRows";
 import { OrderBillingNotice } from "./components/OrderBillingNotice";
+import { OrderPayerSummary } from "./components/OrderPayerSummary";
 import { isInvoiceCreditEligible } from "@/features/actions/invoice-actions";
 import { hasInvoiceBalance } from "@/pages/sales/invoice-balance-display";
 import type { Outstanding } from "@/pages/sales-orders/sales-order-main-action";
@@ -170,7 +171,7 @@ function useWorkshopOrderPage(order: WorkshopOrder) {
   const step = useWorkshopOrderStep(order, checkInHref);
   const finish = useFinishWorkshopOrder({ order, tasks: checkout.tasks, taskActions });
 
-  const { actionBinding, newTaskInputRef, supplementary } = useWorkOrderDetailActionBinding({
+  const { actionBinding, newTaskInputRef, supplementary, internalClose } = useWorkOrderDetailActionBinding({
     order,
     access,
     checkout,
@@ -192,7 +193,7 @@ function useWorkshopOrderPage(order: WorkshopOrder) {
 
   return {
     isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, checkout, pickerl, orderActions,
-    cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary,
+    cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary, internalClose,
   };
 }
 
@@ -200,7 +201,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation("workshop");
   const {
     isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, checkout, pickerl, orderActions,
-    cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary,
+    cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary, internalClose,
   } = useWorkshopOrderPage(order);
   const payStep = useWorkshopOrderCheckout(order, checkout.createDraftInvoice);
 
@@ -239,7 +240,12 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
                 />
               )
             }
-            billing={<OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />}
+            billing={
+              <>
+                <OrderPayerSummary order={order} actionBinding={actionBinding} close={internalClose} />
+                <OrderBillingNotice order={order} actionBinding={actionBinding} supplementary={supplementary} />
+              </>
+            }
           />
         }
         footer={
