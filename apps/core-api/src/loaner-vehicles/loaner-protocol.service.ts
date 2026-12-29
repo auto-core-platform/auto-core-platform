@@ -8,7 +8,10 @@ import {
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
-import { canReadCustomerData } from '../permissions/customer-read-access.js';
+import {
+  callerHoldsPermission,
+  canReadCustomerData,
+} from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { reencodeCheckInSignaturePng } from '../workshop/workshop-check-in-signature-upload.js';
@@ -23,8 +26,10 @@ import {
   buildTermsSnapshot,
   findCurrentTerms,
   LOANER_TERMS_BOOKING_SELECT,
+  namedDrivers,
   readTermsSnapshot,
   termsLanguage,
+  withNamedDrivers,
   type LoanerTermsSnapshot,
 } from './loaner-terms.helpers.js';
 import { LoanerVehiclesAuthorization } from './loaner-vehicles.authorization.js';
@@ -55,7 +60,6 @@ const PROTOCOL_SELECT = {
   terms_snapshot: true,
   loaner_vehicle_id: true,
   customer: LOANER_TERMS_BOOKING_SELECT.customer,
-  additional_drivers: true,
   agreed_daily_rate_cents: true,
   id: true,
   loaner_vehicle: {
@@ -81,6 +85,18 @@ const PROTOCOL_SELECT = {
         },
       },
     },
+  },
+  abroad_allowed: true,
+  abroad_countries: true,
+  drivers: {
+    select: {
+      is_customer: true,
+      name: true,
+      address_street: true,
+      address_zip: true,
+      address_city: true,
+    },
+    orderBy: { position: 'asc' },
   },
   protocol_signatures: {
     select: { phase: true, signed_by_name: true, signed_at: true },
@@ -144,8 +160,11 @@ export class LoanerProtocolService {
   async getProtocol(bookingId: string) {
     this.authorization.assertReadAccess();
     const { tenantId, booking } = await this.load(bookingId);
-    const terms = await this.resolveTerms(tenantId, booking);
+    const snapshot = await this.resolveTerms(tenantId, booking);
     const canReadCustomer = await this.canReadCustomer();
+    // Who drives is only for who may edit loaner bookings (AUT-3990).
+    const drivers = (await this.canReadDrivers()) ? namedDrivers(booking) : '—';
+    const terms = withNamedDrivers(snapshot, drivers);
     return {
       // The drivers named in the text are customer data.
       terms: canReadCustomer ? terms : null,
@@ -169,7 +188,8 @@ export class LoanerProtocolService {
     assertMaySign(booking, dto.phase, terms, acknowledged);
     const signaturePng = await this.decodeSignature(dto.signature);
     const signedAt = new Date();
-    const pdf = await this.render(tenantId, booking, terms, {
+    const printed = withNamedDrivers(terms, namedDrivers(booking));
+    const pdf = await this.render(tenantId, booking, printed, {
       phase: dto.phase,
       signedByName: dto.signedByName,
       signedAt,
@@ -207,7 +227,8 @@ export class LoanerProtocolService {
 
   async getSignedPdf(bookingId: string, phase: LoanerProtocolPhase) {
     this.authorization.assertReadAccess();
-    if (!(await this.canReadCustomer())) throw loanerForbiddenWriteException();
+    // The PDF names the drivers.
+    if (!(await this.canReadDrivers())) throw loanerForbiddenWriteException();
     const { tenantId, booking } = await this.load(bookingId);
     const row = await this.prisma.loanerProtocolSignature.findFirst({
       where: { tenant_id: tenantId, booking_id: bookingId, phase },
@@ -326,6 +347,17 @@ export class LoanerProtocolService {
       select: { default_locale: true },
     });
     return termsLanguage(tenant?.default_locale ?? 'de');
+  }
+
+  private async canReadDrivers(): Promise<boolean> {
+    return (
+      (await this.canReadCustomer()) &&
+      callerHoldsPermission(
+        this.tenantContext,
+        this.permissionResolver,
+        'loaner.booking.update',
+      )
+    );
   }
 
   private canReadCustomer(): Promise<boolean> {

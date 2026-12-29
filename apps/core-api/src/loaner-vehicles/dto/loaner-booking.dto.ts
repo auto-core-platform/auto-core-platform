@@ -1,5 +1,8 @@
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -10,6 +13,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -20,6 +24,11 @@ import {
   LoanerVehicleStatus,
 } from '@prisma/client';
 import { LoanerDamageListInputDto } from './loaner-damage.dto.js';
+import {
+  LoanerDriverResponseDto,
+  LoanerHandOverDriverDto,
+} from './loaner-driver.dto.js';
+import { MAX_LOANER_DRIVERS } from '../loaner.constants.js';
 import {
   MAX_LOANER_DAILY_RATE_CENTS,
   MAX_LOANER_FEE_CENTS,
@@ -179,15 +188,28 @@ export class HandOverLoanerBookingDto extends LoanerDamageListInputDto {
   @IsString()
   damageNotesOut?: string;
 
-  @ApiPropertyOptional({
-    maxLength: 500,
-    description: 'Further drivers ("name, address") printed in the terms.',
+  @ApiProperty({
+    type: () => [LoanerHandOverDriverDto],
+    description: 'The first entry takes the car, further ones may drive it.',
   })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_LOANER_DRIVERS)
+  @ValidateNested({ each: true })
+  @Type(() => LoanerHandOverDriverDto)
+  drivers!: LoanerHandOverDriverDto[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  abroadAllowed?: boolean;
+
+  @ApiPropertyOptional({ maxLength: 200 })
   @IsOptional()
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
-  @MaxLength(500)
-  additionalDrivers?: string;
+  @MaxLength(200)
+  abroadCountries?: string;
 }
 
 export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
@@ -588,9 +610,6 @@ export class LoanerBookingResponseDto {
   @ApiProperty({ enum: LoanerClaimRule, nullable: true })
   damageClaimRule!: LoanerClaimRule | null;
 
-  @ApiPropertyOptional({ type: String, nullable: true })
-  additionalDrivers?: string | null;
-
   @ApiPropertyOptional()
   driverLicenceChecked?: boolean;
 
@@ -602,6 +621,18 @@ export class LoanerBookingResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   notes?: string | null;
+
+  @ApiPropertyOptional()
+  abroadAllowed?: boolean;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  abroadCountries?: string | null;
+
+  @ApiPropertyOptional({
+    type: () => [LoanerDriverResponseDto],
+    description: 'Only on the detail, with loaner.booking.update.',
+  })
+  drivers?: LoanerDriverResponseDto[];
 
   @ApiPropertyOptional({
     type: Number,

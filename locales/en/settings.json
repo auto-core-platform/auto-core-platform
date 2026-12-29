@@ -2666,7 +2666,6 @@
       "pricePerKm": "Price per km (€)",
       "accidentPhone": "Phone in case of accident",
       "returnPlace": "Return location",
-      "countries": "Allowed countries",
       "vignette": "Vignette present",
       "casco": "Own-damage cover",
       "amountInvalid": "Please enter a valid value",

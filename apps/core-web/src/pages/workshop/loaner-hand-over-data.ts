@@ -14,7 +14,7 @@ export function buildLoanerHandOverData(input: {
   licenceChecked: boolean
   early: boolean
   damageNotes: string
-  additionalDrivers: string
+  drivers: Pick<HandOverLoanerBookingPayload, 'drivers' | 'abroadAllowed' | 'abroadCountries'>
   newDamages: HandOverLoanerBookingPayload['newDamages']
 }): HandOverLoanerBookingPayload {
   return {
@@ -26,7 +26,7 @@ export function buildLoanerHandOverData(input: {
     driverLicenceChecked: input.licenceChecked,
     confirmEarlyHandover: input.early || undefined,
     damageNotesOut: input.damageNotes.trim() || undefined,
-    additionalDrivers: input.additionalDrivers.trim() || undefined,
+    ...input.drivers,
     newDamages: input.newDamages,
   }
 }

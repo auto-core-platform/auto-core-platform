@@ -54,6 +54,7 @@ function fillProtocol() {
   fireEvent.change(document.getElementById('handover-odometer') as HTMLInputElement, { target: { value: '12000' } })
   fireEvent.click(screen.getAllByRole('radio')[0])
   fireEvent.click(screen.getByRole('checkbox', { name: 'Führerschein geprüft' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Ohne Ablaufdatum' }))
 }
 
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
@@ -164,16 +165,14 @@ describe('LoanerHandOverDialog loan conditions (AUT-3992)', () => {
     protocol.data = undefined
   })
 
-  it('offers to sign right after saving when terms are approved, and sends the further drivers', async () => {
+  it('offers to sign right after saving when terms are approved', async () => {
     protocol.data = { terms: { deductibleCents: 50000 } }
     const onClose = vi.fn()
     renderDialog(onClose)
     expect(screen.queryByText(warning, { exact: false })).toBeNull()
     fillProtocol()
-    fireEvent.change(document.getElementById('handover-drivers') as HTMLInputElement, { target: { value: 'Max Muster' } })
     save()
     expect(await screen.findByTestId('sign-dialog')).toHaveTextContent('HANDOVER')
-    expect(handOver.mock.calls[0][0].data.additionalDrivers).toBe('Max Muster')
     expect(onClose).not.toHaveBeenCalled()
     protocol.data = undefined
   })

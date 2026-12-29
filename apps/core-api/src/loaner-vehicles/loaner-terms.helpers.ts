@@ -5,7 +5,7 @@ import { LOANER_RETENTION_SELECT } from './loaner-driver-retention.js';
 export type LoanerTermsSnapshot = {
   version: number;
   language: 'de' | 'en';
-  /** The approved text with every placeholder filled in. */
+  /** The approved text, filled in except `{drivers}`: names follow the driver retention (AUT-3990). */
   text: string;
   returnPlace: string | null;
   deductibleCents: number | null;
@@ -52,15 +52,14 @@ export function formatTermsMoney(cents: number, language: 'de' | 'en'): string {
 /** Fills `{name}` placeholders of the approved text; unknown ones stay visible so the operator sees them. */
 export function resolveTermsText(
   version: LoanerTermsVersion,
-  input: { drivers: string[]; retentionMonths: number },
+  input: { countries: string | null; retentionMonths: number },
 ): string {
   const language = termsLanguage(version.language);
   const copy = FRAGMENTS[language];
   const money = (cents: number | null, wrap: (amount: string) => string) =>
     cents ? wrap(formatTermsMoney(cents, language)) : '';
   const values: Record<string, string> = {
-    drivers: input.drivers.join('; '),
-    countries: version.countries_abroad || copy.none,
+    countries: input.countries || copy.none,
     accidentPhone: version.accident_phone || copy.accidentPhone,
     fuelSurcharge: money(version.fuel_surcharge_cents, copy.fuelSurcharge),
     processingFee: money(version.fine_processing_cents, copy.processingFee),
@@ -76,8 +75,9 @@ export function resolveTermsText(
 
 export const LOANER_TERMS_BOOKING_SELECT = {
   id: true,
-  additional_drivers: true,
   agreed_daily_rate_cents: true,
+  abroad_allowed: true,
+  abroad_countries: true,
   customer: {
     select: {
       first_name: true,
@@ -105,20 +105,54 @@ export type LoanerTermsBooking = Prisma.LoanerBookingGetPayload<{
   select: typeof LOANER_TERMS_BOOKING_SELECT;
 }>;
 
-/** "Name, address" of the borrower, then the additionally named drivers. */
-export function namedDrivers(booking: LoanerTermsBooking): string[] {
-  const { customer } = booking;
-  const name =
-    [customer.first_name, customer.last_name].filter(Boolean).join(' ') ||
-    customer.company_name ||
-    '';
-  const city = [customer.address_zip, customer.address_city]
+type Address = {
+  address_street: string | null;
+  address_zip: string | null;
+  address_city: string | null;
+};
+
+/** "Name, address", leaving out what is not (or no longer) stored. */
+function nameAndAddress(name: string | null, address: Address): string {
+  const city = [address.address_zip, address.address_city]
     .filter(Boolean)
     .join(' ');
-  const borrower = [name, customer.address_street, city]
+  return [name, address.address_street, city].filter(Boolean).join(', ');
+}
+
+/**
+ * Who may drive, read when the protocol is shown or signed: the drivers of the hand-over (AUT-3990), so a
+ * purged driver does not live on in the frozen text. Before the hand-over only the customer is known.
+ */
+export function namedDrivers(booking: {
+  customer: Address & {
+    first_name: string | null;
+    last_name: string | null;
+    company_name: string | null;
+  };
+  drivers: (Address & { is_customer: boolean; name: string | null })[];
+}): string {
+  const { customer, drivers } = booking;
+  const borrower = nameAndAddress(
+    [customer.first_name, customer.last_name].filter(Boolean).join(' ') ||
+      customer.company_name,
+    customer,
+  );
+  if (drivers.length === 0) return borrower;
+  return drivers
+    .map((driver) =>
+      driver.is_customer ? borrower : nameAndAddress(driver.name, driver),
+    )
     .filter(Boolean)
-    .join(', ');
-  return [borrower, booking.additional_drivers ?? ''].filter(Boolean);
+    .join('; ');
+}
+
+export function withNamedDrivers(
+  terms: LoanerTermsSnapshot | null,
+  drivers: string,
+): LoanerTermsSnapshot | null {
+  return (
+    terms && { ...terms, text: terms.text.replace(/\{drivers\}/g, drivers) }
+  );
 }
 
 export function buildTermsSnapshot(
@@ -130,7 +164,7 @@ export function buildTermsSnapshot(
     version: version.version,
     language: termsLanguage(version.language),
     text: resolveTermsText(version, {
-      drivers: namedDrivers(booking),
+      countries: booking.abroad_allowed ? booking.abroad_countries : null,
       retentionMonths:
         entity.loaner_driver_retention_months ??
         DEFAULT_RETENTION_MONTHS[entity.country_iso],

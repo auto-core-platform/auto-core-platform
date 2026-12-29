@@ -3111,7 +3111,27 @@
         "reason": "Grund wählen"
       }
     },
-    "rateHint": "Bitte prüfen, ob Versicherung, Zulassung und Gewerbe die Vermietung erlauben."
+    "rateHint": "Bitte prüfen, ob Versicherung, Zulassung und Gewerbe die Vermietung erlauben.",
+    "drivers": {
+      "driver": "Fahrer",
+      "additional": "Weiterer Fahrer {{number}}",
+      "customerDrives": "Fahrer ist der Kunde",
+      "name": "Name",
+      "street": "Straße",
+      "zip": "PLZ",
+      "city": "Ort",
+      "country": "Land",
+      "validUntil": "Gültig bis",
+      "noExpiry": "Ohne Ablaufdatum",
+      "licenceClass": "Klasse",
+      "add": "Weiteren Fahrer hinzufügen",
+      "remove": "Fahrer entfernen",
+      "abroad": "Auslandsfahrt erlaubt",
+      "countries": "Länder",
+      "missing": "Angabe fehlt",
+      "expired": "Führerschein abgelaufen",
+      "expiredReason": "Führerschein abgelaufen"
+    }
   },
   "taskList": {
     "reportedIssue": "Kundenwunsch",
@@ -3811,7 +3831,15 @@
     "newAtReturn": "Neu bei Rückgabe",
     "noNewDamages": "Keine neuen Schäden",
     "photos": "Schadensfotos",
-    "photoLoading": "Foto wird geladen …"
+    "photoLoading": "Foto wird geladen …",
+    "driversSection": "Fahrer",
+    "additionalDriver": "Weiterer Fahrer: {{name}}",
+    "licenceClass": "Klasse {{value}}",
+    "validUntil": "gültig bis {{date}}",
+    "noExpiry": "ohne Ablaufdatum",
+    "licenceDeleted": "Führerscheindaten gelöscht",
+    "driverDeleted": "Name gelöscht",
+    "abroad": "Auslandsfahrt erlaubt"
   },
   "checkIn": {
     "absent": {
@@ -5522,7 +5550,6 @@
     "free": "Kostenlose Leihe",
     "kmIncluded": "{{km}} km frei, danach {{price}} je km",
     "returnPlace": "Rückgabeort",
-    "additionalDrivers": "Weitere Fahrer (Name, Anschrift)",
     "claim": {
       "AT_NOTIFY_30_DAYS": "Schaden dem Kunden schriftlich melden bis {{date}}",
       "AT_COURT_1_YEAR": "Anspruch gerichtlich geltend machen bis {{date}}",

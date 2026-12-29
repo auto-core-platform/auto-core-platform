@@ -465,6 +465,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByLabel('Kilometerstand').fill('15000')
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Ohne Ablaufdatum').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
     await expect(page.getByText('Bekannte Schäden bestätigen')).toBeVisible()
     expect(handOverBody).toBeUndefined()
@@ -476,6 +477,44 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByLabel('Bekannte Schäden geprüft').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
     await expect.poll(() => handOverBody?.odometerOut).toBe(15000)
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-3990: WHEN another driver takes the car abroad THEN name, address and "no expiry" are sent (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page)
+    let handOverBody: Record<string, unknown> | undefined
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/hand-over'), async (route) => {
+      handOverBody = route.request().postDataJSON() as Record<string, unknown>
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...mockBookings.data[0], status: 'HANDED_OVER' }) })
+    })
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Übergabe' }).click()
+    const dialog = page.getByRole('dialog')
+    await page.getByLabel('Kilometerstand').fill('15000')
+    await page.getByRole('radio', { name: '¾' }).click()
+    await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Fahrer ist der Kunde').uncheck()
+    await dialog.getByLabel('Name', { exact: true }).fill('Anna Beispiel')
+    await dialog.getByLabel('Straße').fill('Ringstraße 1')
+    await dialog.getByLabel('PLZ').fill('1010')
+    await dialog.getByLabel('Ort', { exact: true }).fill('Wien')
+    await page.getByLabel('Ohne Ablaufdatum').check()
+    await page.getByLabel('Auslandsfahrt erlaubt').check()
+    await page.getByLabel('Länder').fill('Kroatien')
+    await page.getByRole('group', { name: 'Fahrer' }).scrollIntoViewIfNeeded()
+    const overflow = await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+    await testInfo.attach('loaner-handover-drivers-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+    await expect.poll(() => handOverBody?.abroadCountries).toBe('Kroatien')
+    expect(handOverBody?.drivers).toEqual([
+      { name: 'Anna Beispiel', addressStreet: 'Ringstraße 1', addressZip: '1010', addressCity: 'Wien', licenceNoExpiry: true },
+    ])
     expect(problems).toEqual([])
   })
 
@@ -526,6 +565,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.getByLabel('Kilometerstand').fill('15000')
       await page.getByRole('radio', { name: '¾' }).click()
       await page.getByLabel('Führerschein geprüft').check()
+      await page.getByLabel('Ohne Ablaufdatum').check()
       return bodies
     }
 
@@ -590,6 +630,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       contentType: 'image/png',
     })
     await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Ohne Ablaufdatum').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).tap()
     await expect.poll(() => handOverBody?.fuelOut).toBe(75)
     expect(problems).toEqual([])
@@ -763,6 +804,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByLabel('Kilometerstand').fill('15000')
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Ohne Ablaufdatum').check()
     return sent
   }
 
@@ -1785,6 +1827,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByLabel('Kilometerstand').fill('15000')
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Ohne Ablaufdatum').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
 
     const toast = await expectMountedToast(page, 'noch auf einer anderen Buchung verliehen')
@@ -1827,6 +1870,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
       await page.getByRole('radio', { name: '¾' }).click()
       await page.getByLabel('Führerschein geprüft').check()
+      await page.getByLabel('Ohne Ablaufdatum').check()
       await odometer.fill('1871')
       await page.getByRole('button', { name: 'Übergabe speichern' }).click()
       await expect(page.getByText('Kleiner als der letzte Stand')).toBeVisible()
@@ -1883,6 +1927,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(odometer).toHaveAttribute('inputmode', 'numeric')
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Ohne Ablaufdatum').check()
 
     const error = page.locator('#handover-odometer-error')
     for (const [raw, shot] of [['125,5', 'decimal'], ['abc', 'letters']]) {
@@ -1926,6 +1971,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await page.getByLabel('Kilometerstand').fill('15000')
     await page.getByRole('radio', { name: '¾' }).click()
     await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Ohne Ablaufdatum').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
     const toast = await expectMountedToast(page, 'mindestens 18.712 sein')
     await attachToastShots(page, testInfo, toast, 'loaner-handover-km-below-last-server-de')
@@ -3702,6 +3748,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await page.getByLabel('Kilometerstand').fill('10150')
       await page.getByRole('radio', { name: '¾' }).click()
       await page.getByLabel('Führerschein geprüft').check()
+      await page.getByLabel('Ohne Ablaufdatum').check()
       await shot(page, testInfo, 'loaner-correction-next-handover-de-375')
       await page.getByRole('button', { name: 'Übergabe speichern' }).click()
       await expect.poll(() => handOverBody).toMatchObject({ odometerOut: 10150 })

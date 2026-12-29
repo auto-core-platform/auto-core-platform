@@ -19,6 +19,7 @@ import {
   formatOdometer,
   LoanerLicenceText,
   LoanerPrintCustomer,
+  LoanerPrintDrivers,
   LoanerPrintLetterhead,
   LoanerPrintTerms,
   LoanerPrintVehicle,
@@ -110,6 +111,7 @@ export default function LoanerBookingPrintPage() {
         <LoanerPrintVehicle booking={booking} />
 
         <LoanerPrintCustomer booking={booking} name={getLoanerBookingCustomerLabel(booking)} />
+        <LoanerPrintDrivers booking={booking} customerName={getLoanerBookingCustomerLabel(booking)} />
         {booking.workshopOrderId ? (
           <p className='text-sm text-muted-foreground'>
             {t('loanerPrint.workshopOrderLabel')}{' '}

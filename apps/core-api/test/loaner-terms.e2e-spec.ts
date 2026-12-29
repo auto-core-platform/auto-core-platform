@@ -67,13 +67,24 @@ describe('Loaner terms and signed protocol (e2e)', () => {
 
   it('keeps the text of the version that applied at hand-over', async () => {
     await approve().expect(201);
-    const id = await handOver({ additionalDrivers: 'Max Muster, Graz' });
+    const id = await handOver({
+      drivers: [
+        { isCustomer: true, licenceNoExpiry: true },
+        {
+          name: 'Max Muster',
+          addressStreet: 'Ring 2',
+          addressZip: '8010',
+          addressCity: 'Graz',
+          licenceNoExpiry: true,
+        },
+      ],
+    });
     await approve({ body: 'Neuer Text' }).expect(201);
 
     const { body } = await protocol(id).expect(200);
     expect(body.terms).toMatchObject({ version: 1, deductibleCents: 80_000 });
     expect(body.terms.text).toContain('demo customer, Teststraße 1, 1010 Wien');
-    expect(body.terms.text).toContain('Max Muster, Graz');
+    expect(body.terms.text).toContain('Max Muster, Ring 2, 8010 Graz');
     expect(body.terms.text).toContain('Speicherung 13 Monate');
     const current = await api(
       'get',

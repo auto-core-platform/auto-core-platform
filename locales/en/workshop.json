@@ -3111,7 +3111,27 @@
         "reason": "Choose a reason"
       }
     },
-    "rateHint": "Please check that insurance, registration and trade licence allow renting out."
+    "rateHint": "Please check that insurance, registration and trade licence allow renting out.",
+    "drivers": {
+      "driver": "Driver",
+      "additional": "Additional driver {{number}}",
+      "customerDrives": "Customer drives",
+      "name": "Name",
+      "street": "Street",
+      "zip": "Postcode",
+      "city": "City",
+      "country": "Country",
+      "validUntil": "Valid until",
+      "noExpiry": "No expiry date",
+      "licenceClass": "Class",
+      "add": "Add another driver",
+      "remove": "Remove driver",
+      "abroad": "Trip abroad allowed",
+      "countries": "Countries",
+      "missing": "Entry missing",
+      "expired": "Licence expired",
+      "expiredReason": "Driving licence expired"
+    }
   },
   "taskList": {
     "reportedIssue": "Customer request",
@@ -3811,7 +3831,15 @@
     "newAtReturn": "New at return",
     "noNewDamages": "No new damage",
     "photos": "Damage photos",
-    "photoLoading": "Loading photo …"
+    "photoLoading": "Loading photo …",
+    "driversSection": "Drivers",
+    "additionalDriver": "Additional driver: {{name}}",
+    "licenceClass": "Class {{value}}",
+    "validUntil": "valid until {{date}}",
+    "noExpiry": "no expiry date",
+    "licenceDeleted": "Licence data deleted",
+    "driverDeleted": "Name deleted",
+    "abroad": "Trip abroad allowed"
   },
   "checkIn": {
     "absent": {
@@ -5522,7 +5550,6 @@
     "free": "Free loan",
     "kmIncluded": "{{km}} km included, then {{price}} per km",
     "returnPlace": "Return location",
-    "additionalDrivers": "More drivers (name, address)",
     "claim": {
       "AT_NOTIFY_30_DAYS": "Notify the customer of the damage in writing by {{date}}",
       "AT_COURT_1_YEAR": "File the claim in court by {{date}}",

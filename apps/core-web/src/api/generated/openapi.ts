@@ -29602,6 +29602,18 @@ export interface components {
             /** @description When the last return recorded this reading; null if it comes from the vehicle record only. */
             recordedAt: string | null;
         };
+        LoanerDriverResponseDto: {
+            isCustomer: boolean;
+            name: string | null;
+            addressStreet: string | null;
+            addressZip: string | null;
+            addressCity: string | null;
+            addressCountry: string | null;
+            licenceClass: string | null;
+            /** Format: date */
+            licenceValidUntil: string | null;
+            licenceNoExpiry: boolean;
+        };
         LoanerFeeCorrectionDto: {
             /** @enum {string} */
             outcome: "UPDATED" | "BILLED" | "MANUAL";
@@ -29688,11 +29700,14 @@ export interface components {
             damageClaimDueOn: string | null;
             /** @enum {string|null} */
             damageClaimRule: "AT_NOTIFY_30_DAYS" | "AT_COURT_1_YEAR" | "DE_6_MONTHS" | null;
-            additionalDrivers?: string | null;
             driverLicenceChecked?: boolean;
             licenceCheckedById?: string | null;
             licenceCheckedByName?: string | null;
             notes?: string | null;
+            abroadAllowed?: boolean;
+            abroadCountries?: string | null;
+            /** @description Only on the detail, with loaner.booking.update. */
+            drivers?: components["schemas"]["LoanerDriverResponseDto"][];
             /** @description Agreed daily rate incl. VAT; 0 = free. */
             dailyRateCents?: number | null;
             dailyRateReason?: string | null;
@@ -29786,6 +29801,20 @@ export interface components {
             /** @description Downscaled camera photo as image data URL (jpeg, png or webp). */
             photoDataUrl?: string;
         };
+        LoanerHandOverDriverDto: {
+            /** @description The booking customer takes the car; only allowed for the first entry, name and address are then known. */
+            isCustomer?: boolean;
+            name?: string;
+            addressStreet?: string;
+            addressZip?: string;
+            addressCity?: string;
+            addressCountry?: string;
+            licenceClass?: string;
+            /** Format: date */
+            licenceValidUntil?: string;
+            /** @description Old licences without an expiry date. */
+            licenceNoExpiry?: boolean;
+        };
         HandOverLoanerBookingDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
             /**
@@ -29807,8 +29836,10 @@ export interface components {
             driverLicenceChecked: boolean;
             licenceCheckedById?: string;
             damageNotesOut?: string;
-            /** @description Further drivers ("name, address") printed in the terms. */
-            additionalDrivers?: string;
+            /** @description The first entry takes the car, further ones may drive it. */
+            drivers: components["schemas"]["LoanerHandOverDriverDto"][];
+            abroadAllowed?: boolean;
+            abroadCountries?: string;
         };
         LoanerReturnCostPreviewDto: {
             /** @description Incl. VAT. */
@@ -29954,7 +29985,6 @@ export interface components {
             freeKm: number | null;
             pricePerKmCents: number | null;
             accidentPhone: string | null;
-            countriesAbroad: string | null;
             vignette: boolean;
             casco: boolean;
             /** Format: date-time */
@@ -29976,7 +30006,6 @@ export interface components {
             freeKm?: number | null;
             pricePerKmCents?: number | null;
             accidentPhone?: string | null;
-            countriesAbroad?: string | null;
             vignette: boolean;
             casco: boolean;
         };

@@ -1,4 +1,10 @@
 {
+  "LOANER_ABROAD_COUNTRIES_REQUIRED": {
+    "en": "Enter the countries for the trip abroad.",
+    "de": "Bitte die Länder für die Auslandsfahrt angeben.",
+    "public": true,
+    "note": "Loaner hand-over drivers and licence (AUT-3990). The hand-over dialog shows the message."
+  },
   "LOANER_ALREADY_RETURNED": {
     "en": "This booking is already returned or closed.",
     "de": "Diese Buchung ist bereits zurückgegeben oder abgeschlossen.",
@@ -46,6 +52,12 @@
     "en": "Please confirm the note on the deductible first.",
     "de": "Bitte zuerst den Hinweis zum Selbstbehalt bestätigen.",
     "public": true
+  },
+  "LOANER_DRIVER_DETAILS_REQUIRED": {
+    "en": "Every driver other than the customer needs name and address.",
+    "de": "Jeder Fahrer außer dem Kunden braucht Name und Anschrift.",
+    "public": true,
+    "note": "Loaner hand-over drivers and licence (AUT-3990). The hand-over dialog shows the message."
   },
   "LOANER_EARLY_HANDOVER_CONFIRM_REQUIRED": {
     "en": "The reservation only starts on {{plannedFrom}}. Please confirm that the start is moved to now.",
@@ -107,6 +119,21 @@
     "de": "Nur reservierte Buchungen können übergeben oder geändert werden.",
     "public": true,
     "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_LICENCE_EXPIRED": {
+    "en": "A driving licence has expired (valid until {{validUntil}}).",
+    "de": "Ein Führerschein ist abgelaufen (gültig bis {{validUntil}}).",
+    "public": true,
+    "params": [
+      "validUntil"
+    ],
+    "note": "Loaner hand-over drivers and licence (AUT-3990). The hand-over dialog shows the message."
+  },
+  "LOANER_LICENCE_VALIDITY_REQUIRED": {
+    "en": "Enter \"valid until\" or \"no expiry date\" for every driver.",
+    "de": "Für jeden Fahrer „gültig bis“ oder „ohne Ablaufdatum“ angeben.",
+    "public": true,
+    "note": "Loaner hand-over drivers and licence (AUT-3990). The hand-over dialog shows the message."
   },
   "LOANER_NO_SHOW_TOO_EARLY": {
     "en": "No-show is only possible after the planned pickup time. Cancel the booking before that.",

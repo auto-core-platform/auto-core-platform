@@ -8,6 +8,10 @@ import {
   LOANER_PROTOCOL_NOT_SIGNABLE,
   LOANER_DEDUCTIBLE_ACK_REQUIRED,
   LOANER_SIGNATURE_INVALID,
+  LOANER_ABROAD_COUNTRIES_REQUIRED,
+  LOANER_DRIVER_DETAILS_REQUIRED,
+  LOANER_LICENCE_EXPIRED,
+  LOANER_LICENCE_VALIDITY_REQUIRED,
   LOANER_ALREADY_RETURNED,
   LOANER_BOOKING_OVERLAP,
   LOANER_FEE_NOT_CUSTOMER_BORNE,
@@ -388,6 +392,39 @@ export function loanerSignatureInvalidException(): BadRequestException {
   return new BadRequestException({
     code: LOANER_SIGNATURE_INVALID,
     message: 'The signature image is not a valid PNG.',
+  });
+}
+
+export function loanerLicenceExpiredException(
+  validUntil: string,
+): BadRequestException {
+  const [year, month, day] = validUntil.split('-');
+  return new BadRequestException({
+    code: LOANER_LICENCE_EXPIRED,
+    message: 'A driving licence has expired.',
+    validUntil: `${day}.${month}.${year}`,
+  });
+}
+
+export function loanerLicenceValidityRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_LICENCE_VALIDITY_REQUIRED,
+    message:
+      'Every driver needs a licence expiry date or the choice "no expiry".',
+  });
+}
+
+export function loanerDriverDetailsRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_DRIVER_DETAILS_REQUIRED,
+    message: 'Every driver other than the customer needs name and address.',
+  });
+}
+
+export function loanerAbroadCountriesRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_ABROAD_COUNTRIES_REQUIRED,
+    message: 'A trip abroad needs the countries.',
   });
 }
 

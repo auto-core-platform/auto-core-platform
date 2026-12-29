@@ -244,7 +244,6 @@ async function clearClosedLoanTexts(
       damage_notes_out: null,
       damage_notes_in: null,
       fee_waived_reason: null,
-      additional_drivers: null,
       terms_snapshot: Prisma.DbNull,
       daily_rate_reason: null,
     },

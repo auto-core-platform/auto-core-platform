@@ -565,6 +565,8 @@ describe('LoanerVehiclesPage', () => {
     expect(handOverMutate).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+
+    fireEvent.click(screen.getByLabelText('Ohne Ablaufdatum'))
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
 
     await waitFor(() => {
@@ -592,6 +594,7 @@ describe('LoanerVehiclesPage', () => {
       fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
       fireEvent.click(screen.getByRole('radio', { name: '¾' }))
       fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+      fireEvent.click(screen.getByLabelText('Ohne Ablaufdatum'))
     }
 
     it('WHEN the reservation starts tomorrow THEN saving needs the confirmation and then sends it', async () => {
@@ -633,6 +636,7 @@ describe('LoanerVehiclesPage', () => {
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
     fireEvent.click(screen.getByRole('radio', { name: '¾' }))
     fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+    fireEvent.click(screen.getByLabelText('Ohne Ablaufdatum'))
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
 
     expect(screen.getByText('Bekannte Schäden bestätigen')).toBeInTheDocument()
@@ -696,6 +700,7 @@ describe('LoanerVehiclesPage', () => {
     fireEvent.change(screen.getByLabelText('Kilometerstand'), { target: { value: '12000' } })
     fireEvent.click(screen.getByRole('radio', { name: '¾' }))
     fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+    fireEvent.click(screen.getByLabelText('Ohne Ablaufdatum'))
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
     expect(screen.getByText('Schäden konnten nicht geladen werden')).toBeInTheDocument()
     expect(handOverMutate).not.toHaveBeenCalled()
@@ -745,6 +750,7 @@ describe('LoanerVehiclesPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
       fireEvent.click(screen.getByRole('radio', { name: '¾' }))
       fireEvent.click(screen.getByLabelText('Führerschein geprüft'))
+      fireEvent.click(screen.getByLabelText('Ohne Ablaufdatum'))
     }
 
     it('WHEN the hand-over opens THEN the last reading is shown and prefilled', () => {
@@ -833,11 +839,11 @@ describe('LoanerVehiclesPage', () => {
     })
   })
 
-  it('WHEN hand-over is empty THEN km, fuel and licence errors are reported together', () => {
+  it('WHEN hand-over is empty THEN km, fuel, licence and validity errors are reported together', () => {
     renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe' }))
     fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))
-    expect(screen.getAllByRole('alert')).toHaveLength(3)
+    expect(screen.getAllByRole('alert')).toHaveLength(4)
   })
 
   it('WHEN the return dialog opens THEN the hand-over fuel is preselected and sent unchanged', async () => {

@@ -88,6 +88,7 @@ export function useLoanerSuite(options: {
         odometerOut: 1000,
         fuelOut: 80,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
         ...protocol,
       })
       .expect(201);

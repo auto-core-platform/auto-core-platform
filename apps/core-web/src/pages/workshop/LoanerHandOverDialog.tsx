@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 import { useHandOverLoanerBooking } from '@/api/loaner-vehicles'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -23,6 +22,9 @@ import { useLoanerActualTime } from './use-loaner-actual-time'
 import { LoanerEarlyHandoverConfirm } from './LoanerEarlyHandoverConfirm'
 import { useLoanerEarlyHandover } from './use-loaner-early-handover'
 import { usePhotoPendingReason } from './use-photo-pending-reason'
+import { LoanerDriverSection } from './LoanerDriverSection'
+import { loanerDriversPayload } from './loaner-drivers'
+import { useLoanerDrivers } from './use-loaner-drivers'
 import { Textarea } from '@/components/ui/textarea'
 import { LoanerSignDialog } from './LoanerSignDialog'
 import { buildLoanerHandOverData, isOdometerTouched } from './loaner-hand-over-data'
@@ -61,15 +63,14 @@ function LoanerHandOverDialogContent({
   const handOver = useHandOverLoanerBooking()
   const odometer = useLoanerHandOverOdometer(booking)
   const [fuel, setFuel] = useState('')
-  const [licenceChecked, setLicenceChecked] = useState(false)
   const [damageNotes, setDamageNotes] = useState('')
   const earlyHandover = useLoanerEarlyHandover(booking)
   const time = useLoanerActualTime()
+  const drivers = useLoanerDrivers(time.iso)
   const [earlyError, setEarlyError] = useState(false)
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const clearError = (field: keyof LoanerProtocolErrors) => setErrors((prev) => ({ ...prev, [field]: undefined }))
   const damage = useLoanerHandoverDamage(booking.loanerVehicleId)
-  const [additionalDrivers, setAdditionalDrivers] = useState('')
 
   const odometerField = {
     ...odometer,
@@ -86,16 +87,16 @@ function LoanerHandOverDialogContent({
   const dirty = [
     isOdometerTouched(odometer.value, odometer.last?.odometer),
     fuel,
-    licenceChecked,
     damageNotes,
-    additionalDrivers,
     odometer.jumpConfirmed,
     earlyHandover.confirmed,
     damage.dirty,
     time.dirty,
+    drivers.dirty,
   ].some(Boolean)
   const discard = useLoanerDiscardGuard(dirty, onClose)
   const photoReason = usePhotoPendingReason(damage.capture.photoPending)
+  const blockedReason = drivers.blockedReason(photoReason)
 
   async function save() {
     const next = validateLoanerProtocol({
@@ -103,13 +104,13 @@ function LoanerHandOverDialogContent({
       lastOdometer: odometer.last?.odometer,
       jumpConfirmed: odometer.jumpConfirmed,
       fuel,
-      licenceChecked,
+      licenceChecked: drivers.licenceChecked,
     })
     setErrors(next)
     const damageOk = damage.validate()
     const earlyUnconfirmed = earlyHandover.early && !earlyHandover.confirmed
     setEarlyError(earlyUnconfirmed)
-    const fieldsOk = [!hasLoanerProtocolErrors(next), damageOk, !earlyUnconfirmed, time.validate()].every(Boolean)
+    const fieldsOk = [!hasLoanerProtocolErrors(next), drivers.validate(), damageOk, !earlyUnconfirmed, time.validate()].every(Boolean)
     const newDamages = damage.capture.collect({ focus: fieldsOk })
     if (!fieldsOk || !newDamages) return
     try {
@@ -119,10 +120,10 @@ function LoanerHandOverDialogContent({
           time,
           odometer,
           fuel,
-          licenceChecked,
+          licenceChecked: drivers.licenceChecked,
+          drivers: loanerDriversPayload(drivers.form),
           early: earlyHandover.early,
           damageNotes,
-          additionalDrivers,
           newDamages: toDamagePayload(newDamages),
         }),
       })
@@ -152,25 +153,16 @@ function LoanerHandOverDialogContent({
               setFuel(next)
             }}
           />
+          <LoanerDriverSection drivers={drivers} />
           <LoanerLicenceField
-            checked={licenceChecked}
+            checked={drivers.licenceChecked}
             label={t('loaner.licenceChecked')}
             error={errors.licence}
             onChange={(next) => {
               clearError('licence')
-              setLicenceChecked(next)
+              drivers.setLicenceChecked(next)
             }}
           />
-          <div className='space-y-2'>
-            <Label htmlFor='handover-drivers'>{t('loanerProtocol.additionalDrivers')}</Label>
-            <Input
-              id='handover-drivers'
-              className='min-h-11'
-              maxLength={500}
-              value={additionalDrivers}
-              onChange={(event) => setAdditionalDrivers(event.target.value)}
-            />
-          </div>
           <LoanerNoDeductibleWarning bookingId={booking.id} />
           <LoanerDamageSection
             vehicleId={booking.loanerVehicleId}
@@ -196,12 +188,12 @@ function LoanerHandOverDialogContent({
             <Button
               className='h-11 px-6 text-base'
               onClick={save}
-              disabled={[handOver.isPending, damage.capture.photoPending].some(Boolean)}
-              aria-describedby={disabledReasonDescribedBy('handover-save-reason', photoReason)}
+              disabled={[handOver.isPending, blockedReason].some(Boolean)}
+              aria-describedby={disabledReasonDescribedBy('handover-save-reason', blockedReason)}
             >
               {t('loaner.saveHandOver')}
             </Button>
-            <DisabledReason id='handover-save-reason' reason={photoReason} />
+            <DisabledReason id='handover-save-reason' reason={blockedReason} />
           </div>
         </DialogFooter>
         <LoanerDiscardPrompt guard={discard} />

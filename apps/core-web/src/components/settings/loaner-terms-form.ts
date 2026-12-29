@@ -8,7 +8,7 @@ export const LOANER_TERMS_AMOUNT_FIELDS = [
   'fuelSurcharge',
   'pricePerKm',
 ] as const
-export const LOANER_TERMS_TEXT_FIELDS = ['freeKm', 'accidentPhone', 'returnPlace', 'countries'] as const
+export const LOANER_TERMS_TEXT_FIELDS = ['freeKm', 'accidentPhone', 'returnPlace'] as const
 
 export type LoanerTermsForm = Record<
   (typeof LOANER_TERMS_AMOUNT_FIELDS)[number] | (typeof LOANER_TERMS_TEXT_FIELDS)[number] | 'body',
@@ -26,7 +26,6 @@ export function loanerTermsForm(current: LoanerTerms | null): LoanerTermsForm {
     freeKm: current?.freeKm == null ? '' : String(current.freeKm),
     accidentPhone: current?.accidentPhone ?? '',
     returnPlace: current?.returnPlace ?? '',
-    countries: current?.countriesAbroad ?? '',
     vignette: current?.vignette ?? false,
     casco: current?.casco ?? false,
   }
@@ -61,7 +60,6 @@ export function loanerTermsPayload(
       freeKm,
       accidentPhone: form.accidentPhone.trim() || null,
       returnPlace: form.returnPlace.trim() || null,
-      countriesAbroad: form.countries.trim() || null,
       vignette: form.vignette,
       casco: form.casco,
     },

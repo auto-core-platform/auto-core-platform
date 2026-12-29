@@ -6,7 +6,7 @@ CREATE TYPE "LoanerClaimRule" AS ENUM ('AT_NOTIFY_30_DAYS', 'AT_COURT_1_YEAR', '
 CREATE TYPE "LoanerProtocolPhase" AS ENUM ('HANDOVER', 'RETURN');
 
 -- AlterTable
-ALTER TABLE "loaner_bookings" ADD COLUMN     "additional_drivers" VARCHAR(500),
+ALTER TABLE "loaner_bookings"
 ADD COLUMN     "damage_claim_due_on" DATE,
 ADD COLUMN     "damage_claim_rule" "LoanerClaimRule",
 ADD COLUMN     "terms_snapshot" JSONB;
@@ -26,7 +26,6 @@ CREATE TABLE "loaner_terms_versions" (
     "free_km" INTEGER,
     "price_per_km_cents" INTEGER,
     "accident_phone" VARCHAR(50),
-    "countries_abroad" VARCHAR(200),
     "vignette" BOOLEAN NOT NULL DEFAULT true,
     "casco" BOOLEAN NOT NULL DEFAULT false,
     "approved_by_user_id" TEXT,

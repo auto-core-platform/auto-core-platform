@@ -189,6 +189,7 @@ model Tenant {
   workshopOrders                   WorkshopOrder[]
   loanerVehicles                   LoanerVehicle[]
   loanerBookings                   LoanerBooking[]
+  loaner_booking_drivers          LoanerBookingDriver[]
   loanerVehicleDamages             LoanerVehicleDamage[]
   warrantyClaims                   WarrantyClaim[]
   warrantyApprovalRequests         WarrantyApprovalRequest[]
@@ -8668,14 +8669,16 @@ model LoanerBooking {
   fee_waived_at          DateTime?
   fee_waived_reason      String?
   driver_records         LoanerDriverRecord[]
-  /// AUT-3992: drivers named besides the customer ("name, address"), printed in the terms.
-  additional_drivers     String?               @db.VarChar(500)
   /// AUT-3992: the terms as they applied at hand-over; a later version never changes this protocol.
   terms_snapshot         Json?
   /// AUT-3992: legal deadline for a damage claim after the return, and which rule set it.
   damage_claim_due_on    DateTime?             @db.Date
   damage_claim_rule      LoanerClaimRule?
   protocol_signatures    LoanerProtocolSignature[]
+  /// AUT-3990: who drives, and whether the loaner may leave the country.
+  drivers                LoanerBookingDriver[]
+  abroad_allowed         Boolean               @default(false)
+  abroad_countries       String?               @db.VarChar(200)
   createdAt              DateTime              @default(now())
   updatedAt              DateTime              @updatedAt
 
@@ -8720,7 +8723,6 @@ model LoanerTermsVersion {
   free_km               Int?
   price_per_km_cents    Int?
   accident_phone        String?     @db.VarChar(50)
-  countries_abroad      String?     @db.VarChar(200)
   vignette              Boolean     @default(true)
   casco                 Boolean     @default(false)
   approved_by_user_id   String?
@@ -8749,6 +8751,32 @@ model LoanerProtocolSignature {
   @@unique([tenant_id, id])
   @@unique([tenant_id, booking_id, phase])
   @@map("loaner_protocol_signatures")
+}
+
+/// AUT-3990: drivers of a hand-over, position 0 is the one who takes the car. Name and address only for a driver
+/// who is not the booking customer. Of the licence only class and validity: no number, no copy.
+model LoanerBookingDriver {
+  id                  String        @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant        @relation(fields: [tenant_id], references: [id])
+  booking_id          String
+  booking             LoanerBooking @relation(fields: [tenant_id, booking_id], references: [tenant_id, id], onDelete: Cascade)
+  position            Int
+  is_customer         Boolean       @default(false)
+  name                String?       @db.VarChar(200)
+  address_street      String?       @db.VarChar(200)
+  address_zip         String?       @db.VarChar(20)
+  address_city        String?       @db.VarChar(100)
+  address_country     String?       @db.VarChar(100)
+  licence_class       String?       @db.VarChar(20)
+  licence_valid_until DateTime?     @db.Date
+  licence_no_expiry   Boolean       @default(false)
+  createdAt           DateTime      @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, booking_id, position])
+  @@index([tenant_id])
+  @@map("loaner_booking_drivers")
 }
 
 enum LoanerTimeReason {

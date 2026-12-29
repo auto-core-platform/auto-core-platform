@@ -84,13 +84,6 @@ export class LoanerTermsInputDto {
   @MaxLength(50)
   accidentPhone?: string | null;
 
-  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 200 })
-  @IsOptional()
-  @TrimTextToNull()
-  @IsString()
-  @MaxLength(200)
-  countriesAbroad?: string | null;
-
   @ApiProperty()
   @IsBoolean()
   vignette!: boolean;
@@ -130,9 +123,6 @@ export class LoanerTermsVersionDto {
 
   @ApiProperty({ type: String, nullable: true })
   accidentPhone!: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  countriesAbroad!: string | null;
 
   @ApiProperty()
   vignette!: boolean;
