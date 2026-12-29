@@ -726,6 +726,36 @@
     ],
     "note": "AUT-3909: intake values are changed on the order; the field shows both."
   },
+  "WORKSHOP_ORDER_PARTY_ESTIMATE_SENT": {
+    "en": "An estimate was sent or approved. Customer and vehicle are fixed.",
+    "de": "KVA gesendet oder freigegeben. Kunde und Fahrzeug sind fix.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_PARTY_INVOICE": {
+    "en": "An invoice exists. Customer and vehicle are fixed.",
+    "de": "Rechnung angelegt. Kunde und Fahrzeug sind fix.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_PARTY_SEPARATE": {
+    "en": "Change customer and vehicle separately.",
+    "de": "Kunde und Fahrzeug bitte getrennt von anderen Werten ändern.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_PARTY_SIGNED": {
+    "en": "Already signed. Customer and vehicle are fixed.",
+    "de": "Bereits unterschrieben. Kunde und Fahrzeug sind fix.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_PARTY_STOCK_PREP": {
+    "en": "A stock preparation order keeps its vehicle.",
+    "de": "Beim Aufbereitungsauftrag bleibt das Fahrzeug.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_VEHICLE_HAS_RECORDS": {
+    "en": "This order already has records of the vehicle. It stays.",
+    "de": "Zum Fahrzeug gibt es schon Aufzeichnungen aus diesem Auftrag. Es bleibt.",
+    "public": true
+  },
   "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
     "en": "An invoice needs all part work to be finished.",
     "de": "Rechnung erst möglich, wenn alle Teile-Arbeiten abgeschlossen sind.",

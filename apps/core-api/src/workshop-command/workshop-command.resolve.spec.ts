@@ -171,9 +171,13 @@ function createPrisma(world: World, vehicleCalls?: Json[]) {
     },
     workshopOrder: {
       findMany: async ({ where }: Json) =>
-        orders.filter(
-          (order) =>
-            order.tenant_id === where.tenant_id &&
+        orders.filter((order) =>
+          // The loaner check (AUT-3996) asks by vehicle, the bay check below by bay.
+          where.vehicle_id
+            ? order.tenant_id === where.tenant_id &&
+              (where.vehicle_id.in as string[]).includes(order.vehicle_id) &&
+              where.status.in.includes(order.status)
+            : order.tenant_id === where.tenant_id &&
             order.site_id === where.site_id &&
             (where.bay_id.in as string[]).includes(order.bay_id) &&
             where.status.in.includes(order.status) &&
@@ -287,6 +291,27 @@ describe('WorkshopCommandResolver fixtures', () => {
     const document = fixture('canonical-huber-golf.json');
     const result = await runFixture('canonical-huber-golf.json');
     expect(result).toEqual(document.expect.body);
+  });
+
+  it('offers only "without loaner" when an open order occupies the only loaner (AUT-3996)', async () => {
+    const world = fixture('world.json');
+    world.loaners[0].vehicle_id = 'loaner-car';
+    world.orders = [
+      {
+        tenant_id: 'tenant-1',
+        vehicle_id: 'loaner-car',
+        order_number: 'WA-9',
+        status: 'SCHEDULED',
+        scheduled_start_at: new Date('2026-10-16T05:00:00.000Z'),
+        scheduled_end_at: new Date('2026-10-16T12:00:00.000Z'),
+      },
+    ];
+    const { text } = fixture('canonical-huber-golf.json').input;
+    await expect(resolveIn(world, { text })).resolves.toMatchObject({
+      status: 'clarification',
+      code: 'RESOURCE_MISSING',
+      choices: [{ value: 'continue_without_loaner' }],
+    });
   });
 
   it('returns TIME_CONTRADICTORY for two start clocks', async () => {

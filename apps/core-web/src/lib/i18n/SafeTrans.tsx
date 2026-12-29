@@ -2,8 +2,6 @@ import type { Namespace, ParseKeys, TOptions } from 'i18next'
 import type { ReactElement } from 'react'
 import { Trans, type TransProps } from 'react-i18next'
 
-type SafeTOptions = TOptions & { context?: undefined }
-
 /**
  * Safe wrapper around react-i18next <Trans>.
  *
@@ -16,19 +14,18 @@ type SafeTOptions = TOptions & { context?: undefined }
  * values are parsed as plain text nodes; <Trans> decodes the entities again after parsing, so
  * special characters (like ampersands, slashes, quotes) still render as written.
  */
-export function SafeTrans<Key extends ParseKeys<Ns>, Ns extends Namespace = 'common'>({
+export function SafeTrans<Key extends ParseKeys<Ns>, Ns extends Namespace>({
   tOptions,
   ...props
-}: TransProps<Key, Ns, undefined, undefined, SafeTOptions>): ReactElement {
-  // Typed by the caller's namespace: `ComponentProps<typeof Trans>` expands every key of every namespace, which
-  // the compiler gives up on (TS2589).
+}: TransProps<Key, Ns>): ReactElement {
+  // The options are typed by the key's placeholders; reading them needs only the plain shape.
+  const options = tOptions as TOptions | undefined
   const safeTOptions = {
-    ...tOptions,
-    interpolation: {
-      ...tOptions?.interpolation,
-      escapeValue: true,
-    },
-  }
+    ...options,
+    interpolation: { ...options?.interpolation, escapeValue: true },
+  } as typeof tOptions
 
-  return <Trans<Key, Ns, undefined, undefined, SafeTOptions> tOptions={safeTOptions} {...props} />
+  // Same component, same props: re-inferring the key types from the spread exceeds the compiler's depth.
+  const TypedTrans = Trans as unknown as (transProps: TransProps<Key, Ns>) => ReactElement
+  return <TypedTrans tOptions={safeTOptions} {...props} />
 }

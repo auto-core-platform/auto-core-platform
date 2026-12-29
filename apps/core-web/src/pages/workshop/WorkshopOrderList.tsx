@@ -139,7 +139,7 @@ export default function WorkshopOrderList() {
         toolbarFilters={
           <>
             <WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />
-            <WorkshopOrderFilterMarks filters={queryParams.filters} onRemove={quick.remove} />
+            <WorkshopOrderFilterMarks filters={queryParams.filters} onRemove={quick.remove} mechanicNames={mechanicNameById} />
           </>
         }
         emptyState={quick.emptyState(list.isError, <WorkshopOrderListEmptyAction openCreate={openCreate} />)}

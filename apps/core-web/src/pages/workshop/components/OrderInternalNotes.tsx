@@ -28,6 +28,7 @@ export function OrderInternalNotes({
         value={order.notes || ''}
         readOnly={isLocked}
         startEditing={startEditing}
+        saveOnLeave
         onEditStart={(value) => (knownNotes.current = value)}
         onSave={(value) => onSave(value, knownNotes.current)}
         emptyText={t('taskList.internalNotesEmpty')}

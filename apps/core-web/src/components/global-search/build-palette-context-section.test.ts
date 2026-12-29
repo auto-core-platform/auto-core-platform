@@ -1,3 +1,4 @@
+import { loanerDamageRepairedActionId } from '@/features/actions/loaner-damage-actions'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { TFunction } from 'i18next'
 import { createElement } from 'react'
@@ -6,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { WHO_HAD_ANSWER_ATTRIBUTE } from '@/features/actions/loaner-history-actions'
 import type { FixtureRole } from '@/access/role-permissions'
-import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
+import type { LoanerBooking, LoanerDamage, LoanerVehicle } from '@/api/loaner-vehicles'
 import type { CustomerErasureStatus } from '@/api/customer-gdpr'
 import type { TyreSet } from '@/api/tyre-storage'
 import type { Invoice, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
@@ -933,16 +934,21 @@ describe('loaner fleet vehicle maintenance in Cmd+K', () => {
     { id: 'loaner-2', displayName: 'Golf', status: 'MAINTENANCE', active: true },
   ] as unknown as LoanerVehicle[]
 
-  function fleetSection(role: FixtureRole, id: string, loanerBookings: LoanerBooking[] = []) {
+  function fleetSection(
+    role: FixtureRole,
+    id: string,
+    loanerBookings: LoanerBooking[] = [],
+    damage: { loanerDamages?: LoanerDamage[]; repairLoanerDamages?: () => void } = {},
+  ) {
     const navigate = vi.fn()
     const section = buildPaletteContextSection(
       { entity: 'loaner_vehicle', id },
       accessForRole(role),
       '',
-      { loanerFleet: fleet, loanerBookings },
+      { loanerFleet: fleet, loanerBookings, loanerDamages: damage.loanerDamages },
       translations,
       {
-        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop, repairLoanerDamages: damage.repairLoanerDamages },
         customer: { navigate, onDelete: vi.fn(), t: translations.customers },
         vehicle: { navigate, t: translations.vehicles },
         estimate: { navigate },
@@ -988,6 +994,16 @@ describe('loaner fleet vehicle maintenance in Cmd+K', () => {
     expect(ids).not.toContain(ENTITY_ACTION_IDS.loanerVehicleAvailable)
     items.find((item) => item.id === ENTITY_ACTION_IDS.loanerVehicleMaintenance)?.onSelect()
     expect(navigate).toHaveBeenCalledWith('/workshop/loaner-vehicles?vehicle=loaner-1&action=loanerVehicle.maintenance')
+  })
+
+  // AUT-3996: "Repariert" is in Cmd+K, one entry per known damage of the focused car.
+  it('offers "repaired" per known damage of the focused loaner', () => {
+    const loanerDamages = [{ id: 'damage-1', zone: 'REAR', note: 'Delle' }] as unknown as LoanerDamage[]
+    const repaired = (role: FixtureRole, damage: { loanerDamages?: LoanerDamage[] }) =>
+      fleetSection(role, 'loaner-1', [], damage).items.find((item) => item.id === ENTITY_ACTION_IDS.loanerDamageRepaired)
+    expect(repaired('SALES', { loanerDamages })?.children?.map((child) => child.id)).toEqual([loanerDamageRepairedActionId('damage-1')])
+    expect(repaired('TECH', { loanerDamages })).toBeUndefined()
+    expect(repaired('SALES', {})).toBeUndefined()
   })
 
   it('offers "available again" instead of "in workshop" for a vehicle in the workshop', () => {

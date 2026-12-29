@@ -41,7 +41,7 @@ export function availabilityPhase(state: {
   return state.itemCount === 0 ? 'empty' : 'list'
 }
 
-type AvailabilityItemLike = { vehicle: { id: string; status?: string }; available: boolean }
+type AvailabilityItemLike = { vehicle: { id: string; status?: string }; available: boolean; openOrderNumber?: string }
 type AvailabilityData<T extends AvailabilityItemLike> = {
   from?: string
   to?: string
@@ -68,11 +68,11 @@ export function buildAvailabilityRows<T extends AvailabilityItemLike>(
   })
 }
 
-export type AvailabilityKind = 'free' | 'reserved' | 'overdue' | 'maintenance' | 'busy'
+export type AvailabilityKind = 'free' | 'reserved' | 'overdue' | 'order' | 'maintenance' | 'busy'
 
 /** Why a row is free or booked: an overdue loan has no known end, so it is told apart from a reservation. */
 export function availabilityKind(
-  item: { available: boolean; vehicle: { status?: string } },
+  item: { available: boolean; openOrderNumber?: string; vehicle: { status?: string } },
   blocker: Pick<LoanerBooking, 'status' | 'plannedTo'> | undefined,
   asOf: Date,
 ): AvailabilityKind {
@@ -80,5 +80,6 @@ export function availabilityKind(
   if (blocker) {
     return blocker.status === 'HANDED_OVER' && new Date(blocker.plannedTo) <= asOf ? 'overdue' : 'reserved'
   }
+  if (item.openOrderNumber) return 'order'
   return item.vehicle.status === 'MAINTENANCE' ? 'maintenance' : 'busy'
 }
