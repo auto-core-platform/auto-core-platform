@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { toast } from 'sonner'
 import LoanerVehiclesPage from './LoanerVehiclesPage'
+import { loanerDay } from './loaner-due-dates'
+import { LoanerVehicleEditDialog } from './LoanerVehicleEditDialog'
 import { toLocalDateTimeInput as toLocalInput } from './loaner-datetime'
 import * as extendApi from '@/api/loaner-booking-extend'
 import * as updateApi from '@/api/loaner-booking-update'
@@ -247,6 +249,9 @@ describe('LoanerVehiclesPage', () => {
     } as unknown as ReturnType<typeof loanerApi.useReturnLoanerBooking>)
 
     mockKnownDamages([])
+    vi.mocked(loanerApi.useLoanerBooking).mockReturnValue({
+      data: undefined,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBooking>)
     vi.mocked(loanerApi.useLoanerDamagePhoto).mockReturnValue({
       data: undefined,
       isError: false,
@@ -1387,5 +1392,48 @@ describe('LoanerVehiclesPage', () => {
     renderPage()
 
     expect(screen.getByRole('alert')).toHaveTextContent('Ältere Buchungen konnten nicht geladen werden.')
+  })
+
+  describe('due dates (AUT-3997)', () => {
+    const day = (offset: number) => loanerDay(new Date(Date.now() + offset * 86_400_000)) as string
+    const expired = { dueMonth: '2024-01', latestValidUntil: '2024-05-31' }
+
+    function mockFleet(extra: Record<string, unknown>) {
+      const vehicle = { ...mockFleetVehicle, ...extra }
+      vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+        data: { data: [vehicle] },
+        isLoading: false,
+      } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+    }
+
+    it('WHEN the Pickerl expired and the insurance ends soon THEN the list and the reminder show both', async () => {
+      mockFleet({ pickerl: expired, insuranceValidUntil: day(10) })
+      renderPage('/workshop/loaner-vehicles')
+      expect((await screen.findAllByText('Pickerl abgelaufen 01/2024')).length).toBeGreaterThan(0)
+      const card = screen.getByTestId('loaner-insurance-card')
+      expect(card).toHaveTextContent('Versicherung fällig')
+      expect(card).toHaveTextContent('Versicherung bis')
+    })
+
+    it('WHEN the insurance has ended THEN the reminder says so', () => {
+      mockFleet({ insuranceValidUntil: day(-1) })
+      renderPage('/workshop/loaner-vehicles')
+      expect(screen.getByTestId('loaner-insurance-card')).toHaveTextContent('Versicherung abgelaufen')
+    })
+
+    it('WHEN nothing is due THEN there is no hint and no reminder', () => {
+      mockFleet({ pickerl: { dueMonth: day(400).slice(0, 7), latestValidUntil: day(500) }, insuranceValidUntil: day(200) })
+      renderPage('/workshop/loaner-vehicles')
+      expect(screen.queryByTestId('loaner-insurance-card')).toBeNull()
+      expect(screen.queryByText(/Pickerl (fällig|abgelaufen)/)).toBeNull()
+    })
+
+    it('saves the insurance end date from the edit dialog', async () => {
+      render(<LoanerVehicleEditDialog vehicle={mockFleetVehicle as never} onClose={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText('Versicherung gültig bis'), { target: { value: day(90) } })
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+      await waitFor(() => expect(updateVehicleMutate).toHaveBeenCalled())
+      expect(updateVehicleMutate.mock.calls[0][0].data.insuranceValidUntil).toBe(day(90))
+    })
   })
 })

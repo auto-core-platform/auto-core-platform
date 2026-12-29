@@ -4384,6 +4384,12 @@
       "public": true,
       "params": []
     },
+    "LOANER_PICKERL_EXPIRED": {
+      "public": true,
+      "params": [
+        "validUntil"
+      ]
+    },
     "LOANER_RATE_REASON_REQUIRED": {
       "public": true,
       "params": []

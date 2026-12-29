@@ -96,6 +96,10 @@ async function openOrder(
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => route.fulfill(json(createMockListResponse([]))))
   // The return dialog reads the booking list to name the next reservation of the car (AUT-2018).
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), (route) => route.fulfill(json({ data: [] })))
+  // The hand-over dialog reads the Pickerl of the booked car from the booking detail (AUT-3997).
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}`), (route) =>
+    route.fulfill(json({ id: BOOKING_ID })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/return-cost-preview`), (route) =>
     route.fulfill(json(costPreview)),
   )

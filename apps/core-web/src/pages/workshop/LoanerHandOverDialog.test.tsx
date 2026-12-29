@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LoanerHandOverDialog } from './LoanerHandOverDialog'
+import { loanerDay } from './loaner-due-dates'
 
 const handOver = vi.fn()
 const lastOdometer = vi.hoisted(() => ({ data: undefined as { odometer: number } | undefined }))
+const sticker = vi.hoisted(() => ({ pickerl: undefined as { dueMonth: string; latestValidUntil: string } | undefined }))
 const downscale = vi.hoisted(() => vi.fn<(file: File) => Promise<string>>())
 
 vi.mock('./loaner-damage', async (importOriginal) => ({
@@ -15,6 +17,7 @@ vi.mock('./loaner-damage', async (importOriginal) => ({
 vi.mock('@/api/loaner-vehicles', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/loaner-vehicles')>()),
   useLoanerLastOdometer: () => lastOdometer,
+  useLoanerBooking: () => ({ data: { loanerVehicle: { pickerl: sticker.pickerl } } }),
   useLoanerVehicleDamages: () => ({ data: { data: [] } }),
   useHandOverLoanerBooking: () => ({ mutateAsync: handOver, isPending: false }),
 }))
@@ -143,5 +146,35 @@ describe('LoanerHandOverDialog begun damage (AUT-3980)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('LoanerHandOverDialog Pickerl (AUT-3997)', () => {
+  // Days relative to today, so the fixtures never age.
+  const day = (offset: number) => loanerDay(new Date(Date.now() + offset * 86_400_000)) as string
+
+  afterEach(() => {
+    sticker.pickerl = undefined
+  })
+
+  it('WHEN the tolerance period is over THEN the hand-over is blocked with a reason', () => {
+    sticker.pickerl = { dueMonth: '2024-01', latestValidUntil: '2024-05-31' }
+    renderDialog()
+    const button = screen.getByRole('button', { name: 'Übergabe speichern' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription('Pickerl abgelaufen: Übergabe gesperrt')
+    expect(screen.getByRole('alert')).toHaveTextContent('Pickerl abgelaufen 01/2024 · Übergabe nur bis 31.05.2024')
+  })
+
+  it('WHEN the Pickerl expired inside the tolerance period THEN it warns and allows the hand-over', () => {
+    sticker.pickerl = { dueMonth: day(-40).slice(0, 7), latestValidUntil: day(40) }
+    renderDialog()
+    expect(screen.getByTestId('loaner-handover-pickerl')).toHaveTextContent('Pickerl abgelaufen')
+    expect(screen.getByRole('button', { name: 'Übergabe speichern' })).toBeEnabled()
+  })
+
+  it('WHEN no due date is known THEN nothing is shown', () => {
+    renderDialog()
+    expect(screen.queryByTestId('loaner-handover-pickerl')).toBeNull()
   })
 })

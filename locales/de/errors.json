@@ -1018,6 +1018,7 @@
     "LOANER_ORDER_CUSTOMER_MISMATCH": "Dieser Werkstattauftrag gehört zu einem anderen Kunden.",
     "LOANER_ORDER_NOT_OPEN": "Dieser Werkstattauftrag ist bereits abgeschlossen, abgerechnet oder storniert.",
     "LOANER_PERIOD_END_IN_PAST": "Das Ende der Buchung liegt in der Vergangenheit. Bitte Zeitraum prüfen.",
+    "LOANER_PICKERL_EXPIRED": "Pickerl abgelaufen: Übergabe war nur bis {{validUntil}} möglich.",
     "LOANER_RATE_REASON_REQUIRED": "Bitte einen Grund für die kostenlose Leihe angeben.",
     "LOANER_RETURN_BEFORE_HANDOVER": "Der Wagen muss erst übergeben werden, bevor er zurückgegeben wird.",
     "LOANER_RETURN_NOT_CORRECTABLE": "Nur die letzte Rückgabe ist korrigierbar. Bitte neu laden.",

@@ -196,6 +196,15 @@
     "public": true,
     "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
   },
+  "LOANER_PICKERL_EXPIRED": {
+    "en": "The Pickerl expired; hand-over was possible until {{validUntil}}.",
+    "de": "Pickerl abgelaufen: Übergabe war nur bis {{validUntil}} möglich.",
+    "public": true,
+    "params": [
+      "validUntil"
+    ],
+    "note": "Loaner hand-over after the §57a tolerance period (AUT-3997). validUntil is dd.MM.yyyy."
+  },
   "LOANER_RETURN_BEFORE_HANDOVER": {
     "en": "Hand the vehicle over before returning it.",
     "de": "Der Wagen muss erst übergeben werden, bevor er zurückgegeben wird.",

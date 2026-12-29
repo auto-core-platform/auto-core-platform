@@ -20,6 +20,7 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
   const [name, setName] = useState('')
   const [rate, setRate] = useState('')
   const [insurance, setInsurance] = useState('')
+  const [insuranceValidUntil, setInsuranceValidUntil] = useState('')
   const [prepare, setPrepare] = useState(false)
   const [rateError, setRateError] = useState<string | undefined>()
 
@@ -32,6 +33,7 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
       setName(fields.name)
       setRate(fields.rate)
       setInsurance(fields.insurance)
+      setInsuranceValidUntil(fields.insuranceValidUntil)
       setPrepare(fields.prepare)
     }
   }
@@ -39,7 +41,7 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
   async function save() {
     if (!vehicle) return
     setRateError(undefined)
-    const edit = buildLoanerVehicleEdit({ name, rate, insurance, prepare })
+    const edit = buildLoanerVehicleEdit({ name, rate, insurance, insuranceValidUntil, prepare })
     if (!edit.ok) {
       toast.error(t(`loaner.toast.${edit.error}`))
       return
@@ -97,6 +99,16 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
               className='h-11'
               value={insurance}
               onChange={(event) => setInsurance(event.target.value)}
+            />
+          </div>
+          <div className='space-y-2'>
+            <Label htmlFor='loaner-edit-insurance-until'>{t('loaner.manage.insuranceValidUntil')}</Label>
+            <Input
+              id='loaner-edit-insurance-until'
+              type='date'
+              className='h-11'
+              value={insuranceValidUntil}
+              onChange={(event) => setInsuranceValidUntil(event.target.value)}
             />
           </div>
           <LoanerPrepareField checked={prepare} onChange={setPrepare} />
