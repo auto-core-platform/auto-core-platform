@@ -7,6 +7,7 @@ import {
   buildApiLineItemsPayload,
   type TaskLineItemInput,
 } from './useWorkshopTaskLineItems'
+import { toTaskLineItems } from '../components/TaskList'
 import * as workshopApi from '@/api/workshop'
 import { toast } from 'sonner'
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
@@ -875,6 +876,58 @@ describe('useWorkshopTaskLineItems', () => {
       mockMutateAsync.mockClear()
       const removed = await secondSaveItems([oil(4), fee(4)], [oil(5), fee(4)], [oil(5), fee(5)], [oil(5)])
       expect(removed.map((line) => line.itemNo)).toEqual(['OIL'])
+    })
+  })
+
+  describe('payer of a line in overlapping saves (AUT-4062)', () => {
+    const saved = { id: 'line-1', type: 'PART', itemNo: 'OIL', description: 'Oil', qty: 1, unitPrice: 100 }
+    const half = { costBearer: 'GOODWILL' as const, customerSharePct: 50, bearerEdited: true }
+
+    /** Sets the payer, then raises the quantity as the editor does, while the first save still runs. */
+    async function quantityAfterPayer(line: object, firstSaveFails: boolean) {
+      let answer: () => void = () => undefined
+      mockMutateAsync
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve, reject) => {
+              answer = () => (firstSaveFails ? reject(new Error('offline')) : resolve(createUpdatedOrder(1)))
+            }),
+        )
+        .mockResolvedValueOnce(createUpdatedOrder(2))
+      const tasks = [{ id: 'task-1', lineItemsVersion: 0, lineItems: [] }] as unknown as WorkshopTask[]
+      const { result } = renderHook(() =>
+        useWorkshopTaskLineItems({ orderId: 'order-1', isLocked: false, getTasks: () => tasks }),
+      )
+
+      let saves: Promise<unknown>[] = []
+      await act(async () => {
+        saves = [result.current.handleTaskLineItemsChange('task-1', [{ ...line, ...half } as TaskLineItemInput])]
+      })
+      await act(async () => {
+        saves.push(
+          result.current.updateTaskLineItems('task-1', (lineItems) =>
+            toTaskLineItems({ id: 'task-1', lineItems }).map((row) => ({ ...row, qty: 2 })),
+          ),
+        )
+      })
+      await act(async () => {
+        answer()
+        await Promise.all(saves)
+      })
+      return mockMutateAsync.mock.calls[1]![0].items[0]
+    }
+
+    it.each([false, true])('sends payer and share again for a saved line (first save fails: %s)', async (fails) => {
+      const sent = await quantityAfterPayer(saved, fails)
+
+      expect(sent).toMatchObject({ id: 'line-1', qty: 2, costBearer: 'GOODWILL', customerSharePct: 50 })
+    })
+
+    it('sends payer and share for a new line that has no id yet', async () => {
+      const sent = await quantityAfterPayer({ ...saved, id: 'li-task-1-1' }, false)
+
+      expect(sent).not.toHaveProperty('id')
+      expect(sent).toMatchObject({ qty: 2, costBearer: 'GOODWILL', customerSharePct: 50 })
     })
   })
 })

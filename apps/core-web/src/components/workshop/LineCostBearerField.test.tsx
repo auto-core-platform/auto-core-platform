@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { accessForRole } from '@/access/test-access'
-import type { FixtureRole } from '@/access/role-permissions'
+import * as authApi from '@/api/auth-session'
 import * as financeApi from '@/api/useFinance'
 import * as workshopApi from '@/api/workshop'
 import * as laborApi from '@/api/labor'
@@ -16,8 +15,7 @@ import { TaskLineItemEditorOnPage } from '@/test/task-line-editor-on-page'
 import { mergeLineItem } from './task-line-item-edits'
 import type { TaskLineItem } from './TaskLineItemEditor'
 
-const authRole = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(authRole.role) }))
+vi.mock('@/api/auth-session')
 vi.mock('@/api/useFinance')
 vi.mock('@/api/workshop')
 vi.mock('@/api/labor')
@@ -57,6 +55,10 @@ const type = (field: HTMLElement, value: string) => {
   fireEvent.blur(field)
 }
 
+function signedInAs(activeRole: string) {
+  vi.mocked(authApi.useAuthSession).mockReturnValue({ data: { activeRole } } as ReturnType<typeof authApi.useAuthSession>)
+}
+
 function splitInvoicing(enabled: boolean) {
   vi.mocked(financeApi.useFinanceSettings).mockReturnValue({
     data: { split_invoicing_enabled: enabled },
@@ -67,7 +69,7 @@ describe('cost bearer per line (AUT-4062)', () => {
   beforeEach(async () => {
     await initI18n()
     vi.clearAllMocks()
-    authRole.role = 'ADMIN'
+    signedInAs('OWNER')
     splitInvoicing(true)
     vi.mocked(workshopApi.useCatalogSearch).mockReturnValue({ data: { labor: [], parts: [] }, isFetching: false } as never)
     vi.mocked(laborApi.useLaborOperation).mockReturnValue({ data: null, isFetching: false } as never)
@@ -163,9 +165,9 @@ describe('cost bearer per line (AUT-4062)', () => {
     expect(screen.queryByRole('combobox', { name: named(tle.bearer.aria) })).not.toBeInTheDocument()
   })
 
-  it('says who can switch the split on to a role that may not', async () => {
+  it.each(['ADMIN', 'SALES'])('says who can switch the split on to %s, without a link', async (role) => {
     splitInvoicing(false)
-    authRole.role = 'SALES'
+    signedInAs(role)
     await openDetails()
 
     expect(await screen.findByText(tle.bearer.ownerOnly)).toBeInTheDocument()

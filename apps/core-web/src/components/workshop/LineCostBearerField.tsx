@@ -2,8 +2,8 @@ import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
-import { can } from '@/access/access'
-import { useAccess } from '@/access/use-access'
+import { isLegacyOwner } from '@/access/legacy-roles'
+import { useAuthSession } from '@/api/auth-session'
 import type { CostBearer } from '@/api/types'
 import { useFinanceSettings } from '@/api/useFinance'
 import { Input } from '@/components/ui/input'
@@ -31,7 +31,8 @@ export function LineCostBearerField(props: LineCostBearerProps) {
 
 function SplitOffNote() {
   const { t } = useTranslation('workshop')
-  const canSwitchOn = can(useAccess(), 'finance.settings.update')
+  // Only an owner can switch it on, as the settings page says.
+  const canSwitchOn = isLegacyOwner(useAuthSession().data?.activeRole)
   return (
     <p className="flex min-h-11 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
       <span>{t('taskLineEditor.bearer.off')}</span>

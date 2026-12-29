@@ -24,6 +24,7 @@ import { LineEntriesProvider } from '@/components/workshop/LineEntriesProvider'
 import { OpenScansMark } from '@/components/workshop/PartScanList'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
+import type { UiTaskLineItem } from '../hooks/useWorkshopTaskLineItems'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
 import { TaskLineItemsSavingStatus } from '@/components/workshop/TaskLineItemsSavingStatus'
 import { TaskPackagePicker } from '@/components/workshop/TaskPackagePicker'
@@ -678,7 +679,7 @@ const EMPTY_TASK_TOTALS = {
   hasLaborCostData: false,
 }
 
-export function toTaskLineItems(task: Pick<WorkshopTask, 'id' | 'lineItems'>): TaskLineItem[] {
+export function toTaskLineItems(task: Pick<WorkshopTask, 'id'> & { lineItems?: UiTaskLineItem[] }): TaskLineItem[] {
   return (task.lineItems ?? []).map((item, index) => ({
     id: item.id ?? `tmp-${task.id}-${index}`,
     type: item.type,
@@ -707,6 +708,7 @@ export function toTaskLineItems(task: Pick<WorkshopTask, 'id' | 'lineItems'>): T
     catalogItemId: item.catalogItemId ?? null,
     costBearer: item.costBearer,
     customerSharePct: item.customerSharePct,
+    bearerEdited: item.bearerEdited,
     lineDiscountPercent: item.lineDiscountPercent,
     lineDiscountAmount: item.lineDiscountAmount,
     standardFeeId: item.standardFeeId,

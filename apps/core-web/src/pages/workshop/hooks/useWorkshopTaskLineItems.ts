@@ -60,10 +60,16 @@ function deductionUiFields({ deductionReason, revenueAccountName }: TaskLineItem
   return { deductionReason: deductionReason ?? undefined, revenueAccountName }
 }
 
+/** A saved line, or the optimistic row of one that is being saved. */
+export type UiTaskLineItem = WorkshopTaskLineItem & {
+  /** AUT-4062: kept until the save answers, so a following edit sends the payer again. */
+  bearerEdited?: boolean
+}
+
 export function buildUiLineItems(
   taskId: string,
   items: TaskLineItemInput[],
-): WorkshopTaskLineItem[] {
+): UiTaskLineItem[] {
   return items.map((item, index) => ({
     id: item.id ?? `tmp-${taskId}-${index}`,
     type: item.type,
@@ -80,7 +86,7 @@ export function buildUiLineItems(
     packageVersionId: item.packageVersionId,
     costBearer: item.costBearer,
     customerSharePct: item.customerSharePct,
-    ...(item.bearerEdited ? { bearerEdited: true } : {}),
+    bearerEdited: item.bearerEdited,
     taxRate: item.taxRate,
     taxReason: item.taxReason,
     standardFeeId: item.standardFeeId ?? undefined,
@@ -181,34 +187,34 @@ export function buildApiLineItemsPayload(
       revenueGroupId,
       isFixedPrice,
     } = item
-      const payload: ReplaceWorkshopTaskLineItemPayload = {
-        type,
-        itemNo,
-        description,
-        qty,
-        unitPrice,
-        laborOperationId,
-        standardAw: standardAw ?? null,
-        actualHours: actualHours ?? null,
-        internalCostRate: internalCostRate ?? null,
-        ...lineVatFields({ taxRate, taxReason }),
-        ...(lineDiscountPercent === undefined ? {} : { lineDiscountPercent }),
-        ...(lineDiscountAmount === undefined ? {} : { lineDiscountAmount }),
-        ...lineBearerFields(item),
-      }
+    const payload: ReplaceWorkshopTaskLineItemPayload = {
+      type,
+      itemNo,
+      description,
+      qty,
+      unitPrice,
+      laborOperationId,
+      standardAw: standardAw ?? null,
+      actualHours: actualHours ?? null,
+      internalCostRate: internalCostRate ?? null,
+      ...lineVatFields({ taxRate, taxReason }),
+      ...(lineDiscountPercent === undefined ? {} : { lineDiscountPercent }),
+      ...(lineDiscountAmount === undefined ? {} : { lineDiscountAmount }),
+      ...lineBearerFields(item),
+    }
 
-      if (id && !isClientTempLineItemId(id)) {
-        payload.id = id
-      } else {
-        // Only new lines send these; saved lines keep theirs on the server.
-        Object.assign(
-          payload,
-          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, priceSource, standardFeeId, isFixedPrice }),
-          newDeductionFields({ grossUnitPrice, deductionReason, revenueGroupId }),
-        )
-      }
+    if (id && !isClientTempLineItemId(id)) {
+      payload.id = id
+    } else {
+      // Only new lines send these; saved lines keep theirs on the server.
+      Object.assign(
+        payload,
+        newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, priceSource, standardFeeId, isFixedPrice }),
+        newDeductionFields({ grossUnitPrice, deductionReason, revenueGroupId }),
+      )
+    }
 
-      return payload
+    return payload
   })
 }
 
