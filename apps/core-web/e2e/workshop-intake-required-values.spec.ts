@@ -209,7 +209,8 @@ test('AUT-3911: WHEN an order is taken in with Garantie THEN new work inherits i
     )
   // Background reads of the order page that this flow does not look at.
   await json('/api/workshop/settings', () => ({ timezone: 'Europe/Vienna' }))
-  await json('/api/workshop/planner', () => ({ timezone: 'Europe/Vienna', bookings: [] }))
+  await json('/api/workshop/planner', () => ({ timezone: 'Europe/Vienna', bookings: [], unassignedOrders: [], unassignedTotal: 0 }))
+  await json('/api/workshop/planner/intake-day', () => ({ timezone: 'Europe/Vienna', orders: [] }))
   await json('/api/workshop/orders/wo-3911/tasks/task-3911/labor-entries', () => [])
   await json('/api/vehicles/veh-123', () => createMockWorkshopOrder({}).vehicle)
   await json('/api/vehicles/veh-123/inspection-records', () => [])
@@ -302,6 +303,6 @@ test('AUT-3911: WHEN an order is taken in with Garantie THEN new work inherits i
   await testInfo.attach('order-close-without-invoice-confirm-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
   // Creating the order reloads the intake page's day list and open orders, which cancels the reads still under way.
-  const cancelledByTheApp = /^requestfailed: .*\/api\/workshop\/(planner|orders)\?/
+  const cancelledByTheApp = /^requestfailed: .*\/api\/workshop\/(planner|planner\/intake-day|orders)\?/
   expect(errors.filter((error) => !cancelledByTheApp.test(error))).toEqual([])
 })
