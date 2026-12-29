@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockPurchaseOrder, createMockVendor } from './utils/mock-factories'
@@ -54,7 +54,8 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
     test('ACCOUNTING detail by link shows no-access and no action', { tag: ['@golden-auth'] }, async ({ page }, testInfo) => {
       const result = await openAs(page, 'ACCOUNTING', '/purchase-orders/po-1')
       await expect(page.getByRole('status')).toBeVisible()
-      // No record page here: any step of an order anywhere would be one too many.
+      // No record page here, so no menu that could hide a step; any step of an order anywhere would be one too many.
+      await expect(new RecordPagePOM(page).header).toHaveCount(0)
       await expect(page.locator('[data-action-id^="purchaseOrder."]')).toHaveCount(0)
       expect(result.purchaseOrderRequests).toBe(0)
       expect(result.consoleErrors).toEqual([])
@@ -82,15 +83,16 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
           items: [{ id: 'item-1', catalog_item_id: 'cat-1', quantity: 12, quantity_received: 0, unit_cost: 15, catalog_item: { sku: 'OF-1043', name: 'Oelfilter' } }],
         })
         await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders/po-demo-1'), (route) => route.fulfill({ json: order }))
-        await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), (route) => route.fulfill({ json: [] }))
+        for (const path of [`/api/vendors/${vendor.id}/unbilled-receipts`, '/api/purchase-orders/po-demo-1/receipts']) {
+          await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
+        }
         const result = await openAs(page, 'DEMO', '/purchase-orders/po-demo-1')
         await expect(page.getByRole('heading', { name: 'PO-2026-0101', exact: true })).toBeVisible()
         await expect(page.getByText('OF-1043').first()).toBeVisible()
         const recordPage = new RecordPagePOM(page)
         await expect(recordPage.header).toContainText('PO-2026-0101')
-        for (const id of ['send', 'markAsSent', 'receive', 'createBill', 'cancel', 'delete']) {
-          await recordPage.expectNotOffered(`purchaseOrder.${id}`)
-        }
+        // Looking at the paper is all that is left.
+        await recordPage.expectOnlyOffered(['purchaseOrder.viewPdf'])
         await expect(page.getByRole('button', { name: 'Bestellung ändern' })).toHaveCount(0)
         await expect(page.getByTestId('po-edit-order')).toHaveCount(0)
         await expect(page.getByPlaceholder('Teilenummer oder Bezeichnung suchen…')).toHaveCount(0)

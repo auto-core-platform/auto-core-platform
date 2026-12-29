@@ -129,7 +129,7 @@ function PartSuggestions({
   const { t } = useTranslation("finance");
 
   return (
-    <div className="absolute left-0 top-full z-20 mt-1 w-[calc(100vw-4rem)] rounded-md sm:w-full border bg-popover shadow-md">
+    <div className="absolute left-0 top-full z-20 mt-1 w-full rounded-md border bg-popover shadow-md">
       {!hasVendorBrands && <NoVendorBrandsHint vendorName={vendorName} vendorId={vendorId} />}
       <Command shouldFilter={false}>
         <CommandList className="max-h-64">
@@ -205,9 +205,9 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
   } = quickAdd;
 
   return (
-    <div className="border rounded-xl bg-muted/40 px-3 py-2">
-      <div className="grid grid-cols-[1fr_70px_auto] gap-2">
-        <div className="relative">
+    <div className="border-t bg-muted/40 px-4 py-2">
+      <div className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_70px_auto]">
+        <div className="relative max-sm:col-span-2">
           <Input
             ref={itemInputRef}
             value={searchQuery}

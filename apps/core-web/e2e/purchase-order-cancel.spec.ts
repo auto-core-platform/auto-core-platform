@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures/test";
 import { DE_FINANCE } from "./helpers/de-finance";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { mockCursorList } from "./utils/cursor-list-mock";
@@ -9,6 +9,7 @@ import {
 } from "./utils/mock-factories";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 import { expectNoPageScroll } from "./utils/phone-layout";
+import { heightOf } from "./utils/height-of";
 import { trackErrors } from "./utils/track-errors";
 import { RecordPagePOM } from "./pom/RecordPagePOM";
 
@@ -122,9 +123,7 @@ for (const width of [375, 1280]) {
       const trigger = await recordPage.step("purchaseOrder.cancel");
       await expect(trigger).toHaveText(DE_FINANCE.actions.cancelOrder);
       if (width < 768) {
-        expect(
-          (await trigger.boundingBox())?.height ?? 0,
-        ).toBeGreaterThanOrEqual(44);
+        await expect.poll(heightOf(trigger)).toBeGreaterThanOrEqual(44);
       }
       await trigger.click();
 
@@ -150,8 +149,8 @@ for (const width of [375, 1280]) {
       await expect(page.getByTestId("po-read-only-note")).toHaveText(
         detail.readOnlyCancelled,
       );
-      await recordPage.expectNotOffered("purchaseOrder.cancel");
-      await recordPage.expectNotOffered("purchaseOrder.receive");
+      // Neither cancelling again nor receiving: only looking at the paper is left.
+      await recordPage.expectOnlyOffered(["purchaseOrder.viewPdf"]);
       expect(bodies).toEqual([{ reason: REASON }]);
       await expect(page.getByText(detail.cancel.done)).toBeVisible();
       await expect(page.getByText(detail.cancel.done)).toBeHidden({ timeout: 15000 });
