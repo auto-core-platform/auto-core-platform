@@ -46,7 +46,7 @@ Adopt Microsoft’s side-by-side layout at the workspace root:
 **Build commands**
 
 * `apps/core-api`: `tsc -p tsconfig.build.json` (TS 7)
-* `apps/core-web`: `tsc -b && vite build` (TS 7 typecheck)
+* `apps/core-web`: `npm run typecheck && vite build`; `typecheck` is `tsc -b --checkers 1` (TS 7). One checker takes as long as the default four and needs about a third less memory; `incremental` stays off, because a changed locale file does not recheck the `t()` calls.
 
 **Script runners**
 
