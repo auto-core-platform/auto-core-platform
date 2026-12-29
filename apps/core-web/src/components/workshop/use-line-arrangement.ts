@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { useCopyWorkshopTaskLine, useReorderWorkshopTaskLines } from '@/api/workshop/sorting'
 import { movedIds, type MoveDirection } from '@/features/workshop/move-item'
@@ -17,7 +18,7 @@ export interface LineArrangement {
 /** A line the server has not stored yet has a client id. */
 const isUnsaved = (line: TaskLineItem) => line.id.startsWith('li-') || line.id.startsWith('tmp-')
 
-async function attempt(run: () => Promise<unknown>) {
+export async function attemptArrangement(run: () => Promise<unknown>) {
   try {
     await run()
   } catch (error) {
@@ -37,10 +38,23 @@ export function useLineArrangement(orderId: string, taskId: string, lines: TaskL
     canCopy: !blocked && !line.linkedLineId,
     canMoveUp: !blocked && movedIds(ids, line.id, 'up') !== null,
     canMoveDown: !blocked && movedIds(ids, line.id, 'down') !== null,
-    copy: () => void attempt(() => copyLine.mutateAsync({ orderId, taskId, lineId: line.id })),
+    copy: () => void attemptArrangement(() => copyLine.mutateAsync({ orderId, taskId, lineId: line.id })),
     move: (direction) => {
       const lineIds = movedIds(ids, line.id, direction)
-      if (lineIds) void attempt(() => reorder.mutateAsync({ orderId, taskId, lineIds }))
+      if (lineIds) void attemptArrangement(() => reorder.mutateAsync({ orderId, taskId, lineIds }))
     },
   })
+}
+
+/** The same two steps for Cmd+K, which names task and line itself. */
+export function useLineOrderSteps(orderId: string) {
+  const copyLine = useCopyWorkshopTaskLine()
+  const reorder = useReorderWorkshopTaskLines()
+  const { mutateAsync: copy } = copyLine
+  const { mutateAsync: move } = reorder
+  return {
+    pending: copyLine.isPending || reorder.isPending,
+    copyLine: useCallback((taskId: string, lineId: string) => attemptArrangement(() => copy({ orderId, taskId, lineId })), [copy, orderId]),
+    moveLine: useCallback((taskId: string, lineIds: string[]) => attemptArrangement(() => move({ orderId, taskId, lineIds })), [move, orderId]),
+  }
 }

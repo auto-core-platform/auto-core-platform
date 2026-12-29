@@ -110,6 +110,8 @@ export const ENTITY_ACTION_IDS = {
   workOrderTaskCostBearer: 'workOrder.taskCostBearer',
   workOrderTaskMechanic: 'workOrder.taskMechanic',
   workOrderTaskMove: 'workOrder.taskMove',
+  workOrderLineCopy: 'workOrder.lineCopy',
+  workOrderLineMove: 'workOrder.lineMove',
   workOrderTaskPayer: 'workOrder.taskPayer',
   workOrderTaskMandatory: 'workOrder.taskMandatory',
   workOrderTaskLaborCorrect: 'workOrder.taskLaborCorrect',

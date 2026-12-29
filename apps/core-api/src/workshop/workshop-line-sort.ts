@@ -5,15 +5,16 @@ import {
   Prisma,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
+import {
+  sortedBillableLinesOfTask,
+  sortTasksForInvoice,
+} from '../invoices/invoice-creation.helpers.js';
 import { INVOICE_ITEM_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import { syncStandardFees } from '../standard-fee/standard-fee.sync.js';
 import type { AtpService } from '../inventory/atp.service.js';
 import { proposeCoreLines } from './workshop-core-lines.js';
 import { guardBilledLines } from './workshop-billed-lines.js';
-import {
-  WORKSHOP_LINE_ITEM_ORDER,
-  WORKSHOP_TASK_ORDER,
-} from './workshop-line-item-order.js';
+import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { partExecutionStatusForNewLine } from './workshop-line-item-type.helpers.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import {
@@ -139,10 +140,43 @@ export async function reorderWorkshopTaskLines(
   ]);
 }
 
+type DraftItem = {
+  id: string;
+  position: number;
+  linked_line_id: string | null;
+  workshop_task_line_item_id: string | null;
+};
+
 /**
- * A draft keeps the positions it was created with; its workshop lines take the new order within them.
- * Lines without a workshop source (shop supplies) stay where they are.
+ * The items of a draft in the order a new draft would have, within the positions the draft already uses.
+ * A linked item without a workshop line (the DE Altteil VAT line) stays behind the item it belongs to;
+ * other items without one (shop supplies) keep their place.
  */
+function resortedPositions(
+  items: readonly DraftItem[],
+  rank: ReadonlyMap<string, number>,
+): Array<{ id: string; position: number }> {
+  const rankOf = (item: DraftItem) =>
+    rank.get(item.workshop_task_line_item_id ?? '');
+  const sourced = items
+    .filter((item) => rankOf(item) !== undefined)
+    .sort((a, b) => rankOf(a)! - rankOf(b)!);
+  const moved = sourced.flatMap((item) => [
+    item,
+    ...items.filter(
+      (other) =>
+        other.linked_line_id === item.id && rankOf(other) === undefined,
+    ),
+  ]);
+  const slots = moved.map((item) => item.position).sort((a, b) => a - b);
+  return moved.flatMap((item, index) =>
+    item.position === slots[index]
+      ? []
+      : [{ id: item.id, position: slots[index] }],
+  );
+}
+
+/** A draft keeps its items; its workshop lines take the new order. */
 async function resortDraftInvoiceItems(
   tx: Prisma.TransactionClient,
   { tenantId, orderId }: OrderScope,
@@ -159,6 +193,7 @@ async function resortDraftInvoiceItems(
         select: {
           id: true,
           position: true,
+          linked_line_id: true,
           workshop_task_line_item_id: true,
         },
       },
@@ -167,34 +202,34 @@ async function resortDraftInvoiceItems(
   if (drafts.length === 0) return;
   const tasks = await tx.workshopTask.findMany({
     where: { tenant_id: tenantId, workshop_order_id: orderId },
-    orderBy: WORKSHOP_TASK_ORDER,
     select: {
+      id: true,
+      position: true,
+      sequence: true,
+      createdAt: true,
       line_items: {
-        orderBy: WORKSHOP_LINE_ITEM_ORDER,
-        select: { id: true },
+        select: {
+          id: true,
+          position: true,
+          createdAt: true,
+          package_group_id: true,
+          linked_line_id: true,
+          part_execution_status: true,
+        },
       },
     },
   });
+  // The same functions as draft creation, so package lines stay together.
   const rank = new Map(
-    tasks
-      .flatMap((task) => task.line_items)
+    sortTasksForInvoice(tasks)
+      .flatMap(sortedBillableLinesOfTask)
       .map((line, index) => [line.id, index]),
   );
   for (const { items } of drafts) {
-    const sourced = items.filter((item) =>
-      rank.has(item.workshop_task_line_item_id ?? ''),
-    );
-    const slots = sourced.map((item) => item.position).sort((a, b) => a - b);
-    const sorted = [...sourced].sort(
-      (a, b) =>
-        rank.get(a.workshop_task_line_item_id!)! -
-        rank.get(b.workshop_task_line_item_id!)!,
-    );
-    for (const [index, item] of sorted.entries()) {
-      if (item.position === slots[index]) continue;
+    for (const { id, position } of resortedPositions(items, rank)) {
       await tx.invoiceItem.updateMany({
-        where: { id: item.id, tenant_id: tenantId },
-        data: { position: slots[index] },
+        where: { id, tenant_id: tenantId },
+        data: { position },
       });
     }
   }
@@ -236,7 +271,28 @@ function copiedLineRecord(
   };
 }
 
-/** AUT-4061: a second line with the same terms, placed right after its source; stock is reserved anew. */
+/** Source, its core and deposit lines, the copy, then the copy's linked lines. */
+function withCopyAfterSource(
+  lines: ReadonlyArray<{ id: string; linked_line_id: string | null }>,
+  sourceId: string,
+  copyId: string,
+): string[] {
+  const block = (parentId: string) => [
+    parentId,
+    ...lines
+      .filter((line) => line.linked_line_id === parentId)
+      .map((line) => line.id),
+  ];
+  const source = block(sourceId);
+  const copy = block(copyId);
+  const moved = new Set([...source.slice(1), ...copy]);
+  return lines
+    .map((line) => line.id)
+    .filter((id) => !moved.has(id))
+    .flatMap((id) => (id === sourceId ? [...source, ...copy] : [id]));
+}
+
+/** AUT-4061: a second line with the same terms, placed after its source; stock is reserved anew. */
 export async function copyWorkshopTaskLine(
   tx: Prisma.TransactionClient,
   atp: AtpService,
@@ -286,10 +342,9 @@ export async function copyWorkshopTaskLine(
   const lines = await tx.workshopTaskLineItem.findMany({
     where: { tenant_id: tenantId, workshop_task_id: taskId },
     orderBy: WORKSHOP_LINE_ITEM_ORDER,
-    select: { id: true },
+    select: { id: true, linked_line_id: true },
   });
-  const ids = lines.map((line) => line.id).filter((id) => id !== record.id);
-  ids.splice(ids.indexOf(lineId) + 1, 0, record.id);
+  const ids = withCopyAfterSource(lines, lineId, record.id);
   await writeLinePositions(tx, scope, ids);
   await tx.workshopTask.updateMany({
     where: { id: taskId, tenant_id: tenantId },

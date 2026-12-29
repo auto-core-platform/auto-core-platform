@@ -3532,6 +3532,8 @@
     "discountAmountValue": "Discount {{amount}}",
     "discountMax": "At most {{max}}",
     "copy": "Copy",
+    "copyLineAction": "Copy line",
+    "moveLineAction": "Move line",
     "moveUp": "Move up",
     "moveDown": "Move down",
     "descriptionAria": "Change description of {{name}}"

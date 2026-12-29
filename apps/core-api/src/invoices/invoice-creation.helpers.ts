@@ -606,7 +606,13 @@ export function groupPackageLines<
 
 /** Billable (non-cancelled) lines of the tasks in invoice order, package lines kept together. */
 export function sortedBillableLinesOfTask<
-  L extends DraftInvoiceLineItemInput & { id: string },
+  L extends {
+    id: string;
+    linked_line_id?: string | null;
+    part_execution_status?: WorkshopPartLineExecutionStatus | null;
+    package_group_id?: string | null;
+    createdAt?: Date;
+  },
 >(task: { line_items?: L[] }): L[] {
   return groupPackageLines(
     withoutLinesOfCancelledParts(task.line_items ?? [])

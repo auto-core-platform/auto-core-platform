@@ -3532,6 +3532,8 @@
     "discountAmountValue": "Rabatt {{amount}}",
     "discountMax": "Höchstens {{max}}",
     "copy": "Kopieren",
+    "copyLineAction": "Position kopieren",
+    "moveLineAction": "Position verschieben",
     "moveUp": "Nach oben",
     "moveDown": "Nach unten",
     "descriptionAria": "Beschreibung von {{name}} ändern"

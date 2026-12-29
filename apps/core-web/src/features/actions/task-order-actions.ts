@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, Copy } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { WorkshopTask } from '@/api/types'
@@ -42,6 +42,82 @@ export function createTaskOrderActions(
             isEnabled: () => movedIds(ids, task.id, direction) !== null,
             run: async (_record: { id: string }, context: TaskOrderRunContext) => {
               await context.moveTask(task.id, direction)
+            },
+          })),
+        }
+      }),
+      run: () => {},
+    },
+  ]
+}
+
+export type LineOrderLabels = Record<MoveDirection | 'copy' | 'move', string>
+
+export type LineOrderRunContext = {
+  copyLine: (taskId: string, lineId: string) => Promise<void>
+  moveLine: (taskId: string, lineIds: string[]) => Promise<void>
+}
+
+export type LineOrderTask = {
+  id: string
+  title: string
+  lines: ReadonlyArray<{ id: string; description: string; linkedLineId?: string | null }>
+}
+
+/** AUT-4061: Cmd+K "copy line" and "move line up/down": pick the line, named with its task. */
+export function createLineOrderActions(
+  tasks: ReadonlyArray<LineOrderTask>,
+  locked: boolean,
+  labels: LineOrderLabels,
+): EntityActionDefinition<{ id: string }, LineOrderRunContext>[] {
+  const rows = tasks.flatMap((task) => {
+    const ids = task.lines.map((line) => line.id)
+    return task.lines.map((line) => ({ line, taskId: task.id, ids, label: `${line.description} · ${task.title}` }))
+  })
+  const copyId = ENTITY_ACTION_IDS.workOrderLineCopy
+  const moveId = ENTITY_ACTION_IDS.workOrderLineMove
+  return [
+    {
+      id: copyId,
+      kind: 'run',
+      label: labels.copy,
+      icon: Copy,
+      isAllowed: (access) => can(access, 'workshop.task.lines.edit'),
+      isEnabled: () => !locked && rows.length > 0,
+      children: rows.map((row) => ({
+        id: `${copyId}.${sanitizeActionIdSegment(row.line.id)}`,
+        label: row.label,
+        icon: Copy,
+        // Core and deposit lines come with their part.
+        isEnabled: () => !row.line.linkedLineId,
+        run: async (_record: { id: string }, context: LineOrderRunContext) => {
+          await context.copyLine(row.taskId, row.line.id)
+        },
+      })),
+      run: () => {},
+    },
+    {
+      id: moveId,
+      kind: 'run',
+      label: labels.move,
+      icon: ArrowUpDown,
+      isAllowed: (access) => can(access, 'workshop.task.lines.edit'),
+      isEnabled: () => !locked && tasks.some((task) => task.lines.length > 1),
+      children: (['up', 'down'] as const).map((direction) => {
+        const directionId = `${moveId}.${direction}`
+        const Icon = direction === 'up' ? ArrowUp : ArrowDown
+        return {
+          id: directionId,
+          label: labels[direction],
+          icon: Icon,
+          children: rows.map((row) => ({
+            id: `${directionId}.${sanitizeActionIdSegment(row.line.id)}`,
+            label: row.label,
+            icon: Icon,
+            isEnabled: () => movedIds(row.ids, row.line.id, direction) !== null,
+            run: async (_record: { id: string }, context: LineOrderRunContext) => {
+              const lineIds = movedIds(row.ids, row.line.id, direction)
+              if (lineIds) await context.moveLine(row.taskId, lineIds)
             },
           })),
         }
