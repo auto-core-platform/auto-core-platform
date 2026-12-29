@@ -52,7 +52,7 @@ describe('superseded numbers (AUT-4058)', () => {
     quantityOnHand,
     supersededBy: { catalogItemId: 'b', supplierPartNumber: '06J-115-561-B', quantityOnHand: 25 },
   })
-  const found = (quantityOnHand: number) => hits({ parts: [current, old(quantityOnHand)] as LineHits['parts'] })
+  const found = (quantityOnHand: number) => hits({ parts: [current, old(quantityOnHand)] as unknown as LineHits['parts'] })
 
   it('WHEN the old number is entered THEN Enter means the current part', () => {
     expect(partMeant('06J115403C', found(0))?.id).toBe('b')

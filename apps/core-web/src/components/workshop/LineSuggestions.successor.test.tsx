@@ -13,7 +13,7 @@ const parts = [
     quantityOnHand: 0,
     supersededBy: { catalogItemId: 'b', supplierPartNumber: '06J-115-561-B', quantityOnHand: 25 },
   },
-] as LineHits['parts']
+] as unknown as LineHits['parts']
 
 describe('LineSuggestions with a superseded part (AUT-4058)', () => {
   afterEach(cleanup)
@@ -28,6 +28,7 @@ describe('LineSuggestions with a superseded part (AUT-4058)', () => {
         activeIndex={0}
         onPick={() => {}}
         onRetry={() => {}}
+        onSearch={() => {}}
       />,
     )
     const [first, second] = screen.getAllByRole('option')
