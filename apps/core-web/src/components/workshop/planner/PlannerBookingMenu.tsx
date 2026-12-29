@@ -90,94 +90,93 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
       )
     : []
   const stop = (event: React.SyntheticEvent) => event.stopPropagation()
+
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <span
-            role="button"
-            tabIndex={0}
-            data-testid={`planner-booking-menu-${booking.orderId}`}
-            aria-label={t('planner.bookingMenu.open', { orderNumber: booking.orderNumber })}
-            aria-disabled={assignment.isPending || undefined}
-            className="relative inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent before:absolute before:-inset-3 before:content-['']"
-            onPointerDown={stop}
-            onClick={stop}
-            onKeyDown={stop}
-          >
-            <MoreHorizontal className="size-4" aria-hidden />
-          </span>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          className="max-h-80 w-64 overflow-y-auto"
-          // The portal bubbles through React to the card, which would open the order.
-          onClick={stop}
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <span
+          role="button"
+          tabIndex={0}
+          data-testid={`planner-booking-menu-${booking.orderId}`}
+          aria-label={t('planner.bookingMenu.open', { orderNumber: booking.orderNumber })}
+          aria-disabled={assignment.isPending || undefined}
+          className="relative inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent before:absolute before:-inset-3 before:content-['']"
           onPointerDown={stop}
+          onClick={stop}
           onKeyDown={stop}
         >
+          <MoreHorizontal className="size-4" aria-hidden />
+        </span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="max-h-80 w-64 overflow-y-auto"
+        // The portal bubbles through React to the card, which would open the order.
+        onClick={stop}
+        onPointerDown={stop}
+        onKeyDown={stop}
+      >
+        <DropdownMenuItem
+          className="min-h-11 md:min-h-0 pointer-coarse:min-h-11"
+          onSelect={() => navigate(`/workshop/orders/${booking.orderId}`)}
+        >
+          {t('planner.bookingMenu.openOrder')}
+        </DropdownMenuItem>
+        {openMove && isMovableBooking(booking) && can(access, 'workshop.order.update') && (
           <DropdownMenuItem
             className="min-h-11 md:min-h-0 pointer-coarse:min-h-11"
-            onSelect={() => navigate(`/workshop/orders/${booking.orderId}`)}
+            data-testid={`planner-move-appointment-${booking.orderId}`}
+            onSelect={() => openMove(booking, context.timezone)}
           >
-            {t('planner.bookingMenu.openOrder')}
+            <MoveEntryLabel booking={booking} />
           </DropdownMenuItem>
-          {openMove && isMovableBooking(booking) && can(access, 'workshop.order.update') && (
-            <DropdownMenuItem
-              className="min-h-11 md:min-h-0 pointer-coarse:min-h-11"
-              data-testid={`planner-move-appointment-${booking.orderId}`}
-              onSelect={() => openMove(booking, context.timezone)}
-            >
-              <MoveEntryLabel booking={booking} />
-            </DropdownMenuItem>
-          )}
-          {canInformCustomer && (
-            <DropdownMenuItem
-              className="min-h-11 md:min-h-0 pointer-coarse:min-h-11"
-              data-testid={`planner-inform-customer-${booking.orderId}`}
-              onSelect={() => openRescheduleNotice?.(rescheduleNoticeTarget(booking))}
-            >
-              {t('planner.bookingMenu.informCustomer')}
-            </DropdownMenuItem>
-          )}
-          {canAssign && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>{t('planner.bookingMenu.changeMechanic')}</DropdownMenuLabel>
-              {options.length === 0 && (
-                <p className="px-2 py-1.5 text-sm text-muted-foreground">{t('planner.bookingMenu.noMechanics')}</p>
-              )}
-              {options.map((option) => (
-                <DropdownMenuItem
-                  key={option.id}
-                  disabled={option.away || assignment.isPending}
-                  data-testid={`planner-mechanic-option-${option.id}`}
-                  className="min-h-11 flex-col items-start gap-0 md:min-h-0 pointer-coarse:min-h-11"
-                  onSelect={() => assignment.pick(option)}
-                >
-                  <span className="font-medium">
-                    {option.name}
-                    {option.id === booking.mechanicId && ` ✓`}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    <MechanicLoad option={option} timezone={context.timezone} />
-                  </span>
-                </DropdownMenuItem>
-              ))}
-              {booking.mechanicId && (
-                <DropdownMenuItem
-                  disabled={assignment.isPending}
-                  className="min-h-11 md:min-h-0 pointer-coarse:min-h-11"
-                  onSelect={assignment.unassign}
-                >
-                  {t('planner.bookingMenu.unassign')}
-                </DropdownMenuItem>
-              )}
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        )}
+        {canInformCustomer && (
+          <DropdownMenuItem
+            className="min-h-11 md:min-h-0 pointer-coarse:min-h-11"
+            data-testid={`planner-inform-customer-${booking.orderId}`}
+            onSelect={() => openRescheduleNotice?.(rescheduleNoticeTarget(booking))}
+          >
+            {t('planner.bookingMenu.informCustomer')}
+          </DropdownMenuItem>
+        )}
+        {canAssign && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>{t('planner.bookingMenu.changeMechanic')}</DropdownMenuLabel>
+            {options.length === 0 && (
+              <p className="px-2 py-1.5 text-sm text-muted-foreground">{t('planner.bookingMenu.noMechanics')}</p>
+            )}
+            {options.map((option) => (
+              <DropdownMenuItem
+                key={option.id}
+                disabled={option.away || assignment.isPending}
+                data-testid={`planner-mechanic-option-${option.id}`}
+                className="min-h-11 flex-col items-start gap-0 md:min-h-0 pointer-coarse:min-h-11"
+                onSelect={() => assignment.pick(option)}
+              >
+                <span className="font-medium">
+                  {option.name}
+                  {option.id === booking.mechanicId && ` ✓`}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  <MechanicLoad option={option} timezone={context.timezone} />
+                </span>
+              </DropdownMenuItem>
+            ))}
+            {booking.mechanicId && (
+              <DropdownMenuItem
+                disabled={assignment.isPending}
+                className="min-h-11 md:min-h-0 pointer-coarse:min-h-11"
+                onSelect={assignment.unassign}
+              >
+                {t('planner.bookingMenu.unassign')}
+              </DropdownMenuItem>
+            )}
+          </>
+        )}
+      </DropdownMenuContent>
       <PlannerBusyMechanicDialog booking={booking} timezone={context.timezone} state={assignment} />
-    </>
+    </DropdownMenu>
   )
 }
