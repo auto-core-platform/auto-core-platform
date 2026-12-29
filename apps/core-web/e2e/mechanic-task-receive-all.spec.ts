@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { heightOf } from './utils/height-of'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 /**
@@ -178,7 +179,7 @@ test.describe('Receive a partly staged line at the tablet (AUT-4106)', () => {
 
     await expect(page.getByText('1 von 3 bereit in VIE-TOTE-12')).toBeVisible()
     const button = page.getByRole('button', { name: `1 Stk. erhalten: ${line.description}` })
-    expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(heightOf(button)).toBeGreaterThanOrEqual(44)
     await testInfo.attach('aut-4106-mechanic-partly-ready-de-768', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
     await button.tap()

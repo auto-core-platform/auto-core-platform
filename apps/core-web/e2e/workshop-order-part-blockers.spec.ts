@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
+import { heightOf } from './utils/height-of'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { openLineDetails, setTaskStatus, taskStatusPicker } from './utils/workshop-order-page'
 
@@ -148,7 +149,7 @@ for (const viewport of [
       await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('2 von 3 bereit')
       await expect(dialog.getByRole('link', { name: 'Kommissionieren' })).toBeVisible()
       const issue = dialog.getByRole('button', { name: /^2 Stk\. entnehmen:/ })
-      expect((await issue.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(issue)).toBeGreaterThanOrEqual(44)
       await expect(dialog.getByRole('button', { name: 'Fertigmelden' })).toBeDisabled()
       expect(problems).toEqual([])
       await testInfo.attach(`aut-4106-order-partly-ready-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
