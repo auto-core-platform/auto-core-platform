@@ -209,6 +209,8 @@ export const ENTITY_ACTION_IDS = {
   loanerProtocolPdfHandover: 'loanerBooking.protocolPdfHandover',
   loanerProtocolPdfReturn: 'loanerBooking.protocolPdfReturn',
   loanerVehicleWhoHad: 'loanerVehicle.whoHad',
+  loanerDamageRepaired: 'loanerDamage.repaired',
+  loanerDamageRelease: 'loanerDamage.release',
   loanerHistoryPrint: 'loanerHistory.print',
   loanerHistoryExport: 'loanerHistory.export',
   pickToteSlipPrint: 'pickToteSlip.print',

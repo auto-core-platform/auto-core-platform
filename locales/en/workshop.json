@@ -2887,7 +2887,8 @@
       "invalidRange": "End must be after start.",
       "loadFailed": "Could not load availability.",
       "loading": "Loading…",
-      "overdueAt": "Overdue at {{customer}} since {{date}}"
+      "overdueAt": "Overdue at {{customer}} since {{date}}",
+      "openOrder": "Order {{orderNumber}}"
     },
     "extend": "Extend",
     "extendDialog": {
@@ -2992,7 +2993,24 @@
       },
       "photoShow": "Show photo",
       "photoLoadFailed": "Photo not available",
-      "orderFailed": "Order could not be created"
+      "orderFailed": "Order could not be created",
+      "costBearer": "Cost bearer *",
+      "bearer": {
+        "CUSTOMER": "Customer",
+        "INSURANCE": "Insurance",
+        "COMPANY": "Company"
+      },
+      "costBearerRequired": "Choose a cost bearer",
+      "costBearerLine": "Cost bearer: {{value}}",
+      "linkFailed": "Cost bearer not saved",
+      "repaired": "Repaired",
+      "repairedConfirmTitle": "Mark damage as repaired?",
+      "repairFailed": "Damage not saved",
+      "releaseQuestion": "Damage repaired? Car available again?",
+      "releaseOpen": "Check",
+      "releaseConfirm": "Yes, release",
+      "released": "Car released",
+      "repairSaved": "Damage repaired"
     },
     "fees": {
       "title": "Still to be billed",

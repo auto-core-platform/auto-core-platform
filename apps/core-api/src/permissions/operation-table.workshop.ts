@@ -879,6 +879,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'LoanerVehiclesController.damageOrder': op(
+    'loaner.vehicle.update',
+    BACK_OFFICE,
+    'site',
+  ),
+  'LoanerVehiclesController.damageRepairs': op(
+    'loaner.vehicle.update',
+    BACK_OFFICE,
+    'site',
+  ),
   'LoanerVehiclesController.remove': op(
     'loaner.vehicle.delete',
     BACK_OFFICE,

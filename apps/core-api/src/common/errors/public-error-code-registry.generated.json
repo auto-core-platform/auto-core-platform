@@ -4464,6 +4464,12 @@
       "public": true,
       "params": []
     },
+    "LOANER_VEHICLE_OPEN_ORDER": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
+    },
     "LOANER_VEHICLE_OVERDUE": {
       "public": true,
       "params": []

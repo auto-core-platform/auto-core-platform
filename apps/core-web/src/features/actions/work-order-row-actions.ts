@@ -126,6 +126,8 @@ export type WorkshopOrderRowActionContext = {
   cancelLoanerBooking?: (bookingId: string) => void | Promise<void>
   /** Marks the order's reserved loaner as no-show (same mutation as the loaner page). */
   markLoanerNoShow?: (bookingId: string) => void | Promise<void>
+  /** AUT-3996: marks loaner damages repaired, from the order page and Cmd+K. */
+  repairLoanerDamages?: (vehicleId: string, damageIds: string[], release: boolean) => void | Promise<void>
 }
 
 function workshopOrderDetailPath(orderId: string) {
