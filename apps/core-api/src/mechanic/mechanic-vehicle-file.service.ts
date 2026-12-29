@@ -111,7 +111,11 @@ export class MechanicVehicleFileService {
           scheduled_start_at: true,
           odometer: true,
           tasks: {
-            where: { tenant_id: tenantId, status: WorkshopTaskStatus.DONE },
+            where: {
+              tenant_id: tenantId,
+              status: WorkshopTaskStatus.DONE,
+              customer_declined_at: null,
+            },
             orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }],
             select: {
               title: true,

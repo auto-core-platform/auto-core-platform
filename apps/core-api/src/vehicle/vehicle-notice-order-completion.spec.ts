@@ -63,6 +63,16 @@ describe('completeNoticesForOrder', () => {
     expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
   });
 
+  it('AUT-3886: counts no task the customer declined as carried out', async () => {
+    const tx = buildTx([notice('n-1')], []);
+
+    await completeNoticesForOrder(tx as never, 'tenant-1', 'order-1');
+
+    expect(tx.workshopTask.findMany.mock.calls[0][0].where).toMatchObject({
+      customer_declined_at: null,
+    });
+  });
+
   it('does not close a planned notice whose campaign task was deleted, and releases it', async () => {
     const tx = buildTx([notice('n-1')], [{ title: 'Oil change' }]);
 

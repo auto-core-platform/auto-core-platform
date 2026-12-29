@@ -54,6 +54,53 @@ test('approval confirmations are 44px tap rows and the hint lists what is missin
   expect(errors).toEqual([])
 })
 
+/** AUT-3886: one task is left out; the total follows and the choice is sent with the approval. */
+test('a deselected task lowers the total and is sent with the approval (390px)', async ({ page }, testInfo) => {
+  const errors = trackErrors(page)
+  const [line] = createMockPublicEstimateView().lines
+  const lines = [
+    { ...line, task_key: '1', description: 'Bremsbeläge vorne', net: '133.40', tax: '26.68', gross: '160.08' },
+    { ...line, task_key: '2', description: 'Motoröl 5W-30', net: '99.99', tax: '20.00', gross: '119.99' },
+  ]
+  const view = createMockPublicEstimateView({
+    tasks: [
+      { key: '1', title: 'Bremsen erneuern', mandatory: false },
+      { key: '2', title: 'Ölwechsel', mandatory: false },
+    ],
+    lines,
+    totals: { total_net: '233.39', total_tax: '46.68', total_gross: '280.07', tax_breakdown: [] },
+  })
+  let decisionBody: unknown
+  await page.route('**/api/public/estimate-approvals/**', (route) => {
+    const request = route.request()
+    const body = request.url().endsWith('/selection')
+      ? { lines, totals: { total_net: '133.40', total_tax: '26.68', total_gross: '160.08', tax_breakdown: [] } }
+      : request.method() === 'POST'
+        ? { decision: 'APPROVED', decided_at: new Date().toISOString() }
+        : view
+    if (request.method() === 'POST' && !request.url().endsWith('/selection')) decisionBody = request.postDataJSON()
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  })
+  await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
+  await page.goto(`/approve/${TOKEN}`)
+
+  const oilRow = page.locator('label[for="estimate-task-2"]')
+  await expect(oilRow).toBeVisible()
+  await expect.poll(async () => Math.round((await oilRow.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  await oilRow.locator('span').first().tap()
+  await expect(page.getByRole('checkbox', { name: /Ölwechsel/ })).not.toBeChecked()
+  await expect(page.getByText(/160,08/).last()).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await testInfo.attach('approval-task-deselected-de-390', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+  await page.locator('label[for="approval-legal"] span').tap()
+  await page.locator('label[for="approval-b2c"] span').tap()
+  await page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' }).tap()
+  await expect(page.getByText('Nicht ausgeführt: Ölwechsel')).toBeVisible()
+  expect(decisionBody).toMatchObject({ declined_task_keys: ['2'] })
+  expect(errors).toEqual([])
+})
+
 /** AUT-3887: WHEN a customer wants to call, ask or decline, THEN each is a 44px target that fits the phone. */
 test('call button, question and decline reason work on the approval page (390px)', async ({ page }, testInfo) => {
   const errors = trackErrors(page)

@@ -58,6 +58,7 @@ export type WorkshopOrderForPdf = {
   };
   tasks: Array<{
     title: string;
+    customer_declined_at?: Date | null;
     mechanic_notes: string | null;
     /** Own assignment of the task; it goes before the one of the order. */
     mechanic?: { name: string } | null;

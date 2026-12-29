@@ -2529,7 +2529,11 @@
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action.",
         "ESTIMATE_NOTE_REQUIRED": "Please add a note.",
         "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": "Customer name and confirmation belong together.",
-        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Confirmation on the device is only possible in person."
+        "ESTIMATE_CUSTOMER_PROOF_CHANNEL": "Confirmation on the device is only possible in person.",
+        "ESTIMATE_TASK_ALREADY_STARTED": "Work on a declined task has started. It can no longer be declined.",
+        "ESTIMATE_TASK_MANDATORY": "Required work cannot be deselected on its own.",
+        "ESTIMATE_SELECTION_EMPTY": "Nothing is selected. Please decline the whole estimate instead.",
+        "ESTIMATE_SELECTION_INVALID": "The selection does not match the estimate. Please reload."
       },
       "overrun": {
         "OVERRUN_NOT_DETECTED": "The job does not currently exceed the estimate.",
@@ -2544,6 +2548,7 @@
         "ESTIMATE_DECISION_CHANGED": "Someone else just changed this decision. Reload the order.",
         "ESTIMATE_DECISION_NOT_LATEST": "There is a newer version of this estimate. The old decision can no longer be changed.",
         "ESTIMATE_DECISION_ORDER_COMPLETED": "The order is completed. The decision can no longer be changed.",
+        "ESTIMATE_DECISION_PARTIAL": "Declined work was already removed from the order. Send a new version instead.",
         "ESTIMATE_ROLE_FORBIDDEN": "You do not have permission for this action."
       }
     },
@@ -2554,7 +2559,8 @@
       "counter": "Add name and confirmation",
       "noteMissing": "Add a note (min. 3 characters)",
       "noteTooLong": "Note: 500 characters at most",
-      "decision": "Choose a decision"
+      "decision": "Choose a decision",
+      "tasks": "Choose at least one job or “Declined”."
     },
     "record": {
       "title": "Record the customer's decision · Version {{version}} · {{total}}",
@@ -2579,7 +2585,9 @@
       "noteOptional": "Note (optional)",
       "counterConfirmApproved": "Customer agrees to the amount and confirms here",
       "counterConfirmDeclined": "Customer declines the estimate and confirms here",
-      "decisionPlaceholder": "Please choose"
+      "decisionPlaceholder": "Please choose",
+      "tasks": "Approved work",
+      "taskMandatory": "Required"
     },
     "overrun": {
       "title": "Customer notified about overrun",
@@ -3341,6 +3349,12 @@
       "hours": "{{hours}} h"
     },
     "hasMechanicNote": "Mechanic note",
+    "mandatoryLabel": "Required: customer cannot deselect",
+    "mandatoryAction": "Set required task",
+    "mandatoryRequire": "{{title}}: make required",
+    "mandatoryRelease": "{{title}}: make optional",
+    "mandatorySaveFailed": "Could not save the required setting.",
+    "customerDeclined": "Declined by the customer on {{date}}",
     "hoursOver": "Planned time reached: {{actual}} of {{standard}} h",
     "deleteTaskInvoiced": "The order has an invoice",
     "partsState": {
@@ -3588,7 +3602,8 @@
       "completed": "Order completed – estimate can no longer be sent"
     },
     "declineReason": "Decline reason: {{reason}}",
-    "changeDecision": "Change decision"
+    "changeDecision": "Change decision",
+    "approvedPart": "· approved {{amount}}"
   },
   "invoiceOverrun": {
     "title": "Invoice exceeds approved estimate",
@@ -3634,6 +3649,7 @@
     "partsOpen_one": "{{count}} part open",
     "partsOpen_other": "{{count}} parts open",
     "readyForBilling": "All tasks done",
+    "finishPending": "All tasks done, order not finished yet",
     "workRunning": "In progress: {{done}} of {{total}} tasks done",
     "noTasks": "No tasks yet",
     "waitingForArrival": "Waiting for the vehicle",
@@ -4324,6 +4340,10 @@
         "ESTIMATE_APPROVAL_EXPIRED": "This estimate has expired. Please contact the workshop.",
         "ESTIMATE_ORDER_CLOSED": "This estimate is no longer valid. Please contact the workshop.",
         "ESTIMATE_APPROVAL_SUPERSEDED": "A newer version of this estimate exists. Please use the link in the new email.",
+        "ESTIMATE_TASK_ALREADY_STARTED": "Work on a deselected job has already started. Please call the workshop.",
+        "ESTIMATE_TASK_MANDATORY": "Required work cannot be deselected on its own.",
+        "ESTIMATE_SELECTION_EMPTY": "Nothing is selected. Please decline the whole estimate instead.",
+        "ESTIMATE_SELECTION_INVALID": "The selection does not match the estimate. Please reload.",
         "ESTIMATE_ORDER_REMOTE_ONLY": "This work cannot be ordered online.",
         "ESTIMATE_QUESTION_EMPTY": "Please write your question.",
         "ESTIMATE_QUESTION_LIMIT_REACHED": "Many questions already. Please call the workshop."
@@ -4369,6 +4389,13 @@
     "uid": "VAT ID {{vatId}}",
     "decidedApproved": "You ordered the work on {{date}}.",
     "decidedDeclined": "You did not order the work on {{date}}.",
+    "tasksAria": "Work and positions",
+    "taskMandatory": "Required",
+    "taskDeclined": "Deselected",
+    "chooseHint": "Untick anything you do not want done.",
+    "declinedTasks": "Not carried out: {{tasks}}",
+    "missingSelection": "choose a job",
+    "missingQuote": "wait for the total",
     "firstName": "First name",
     "lastName": "Last name",
     "orderStatement": "You are ordering {{business}} to carry out the work listed above on vehicle {{plate}}.",
@@ -5541,6 +5568,11 @@
       "RETURNING": "Going back to {{site}}"
     }
   },
+  "declinedWork": {
+    "title": "Recommended, declined",
+    "declinedOn": "declined on {{date}}",
+    "loadFailed": "Could not load declined work."
+  },
   "whoPays": {
     "title": "Who pays?",
     "info": "Applies to new tasks of the order. Changeable per task. For insurance claims, choose the insurer as invoice recipient.",
@@ -5802,8 +5834,8 @@
       "INSURANCE": "Insurance",
       "PHOTO": "Photo",
       "OTHER": "Other"
-      }
-    },
+    }
+  },
   "orderPartyChange": {
     "changeCustomer": "Change customer",
     "changeVehicle": "Change vehicle",

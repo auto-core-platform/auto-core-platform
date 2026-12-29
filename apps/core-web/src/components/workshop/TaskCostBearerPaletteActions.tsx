@@ -1,11 +1,15 @@
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
+import { getErrorMessage } from "@/lib/error-utils";
 import type { CostBearer, WorkshopTask } from "@/api/types";
 import { useWarrantyPayerOptions } from "@/api/warranty-payer-options";
 import { hasThirdPartyWork } from "@/features/actions/third-party-work";
+import { useUpdateWorkshopTask } from "@/api/workshop";
 import { useFinanceSettings } from "@/api/useFinance";
 import { createTaskCostBearerAction } from "@/features/actions/task-cost-bearer-actions";
+import { createTaskMandatoryAction } from "@/features/actions/task-mandatory-actions";
 import { createTaskPayerAction } from "@/features/actions/task-payer-actions";
 import { useActionAccess } from "@/features/actions/use-action-access";
 import { usePublishCurrentRecordActions } from "@/features/actions/use-current-record-actions";
@@ -19,7 +23,7 @@ type Props = {
   readOnly: boolean;
 };
 
-/** Publishes "change cost bearer" and "change payer" to Cmd+K; renders only their price question. */
+/** Publishes "required task", "change cost bearer" and "change payer" to Cmd+K; renders only their price question. */
 export function TaskCostBearerPaletteActions({
   workshopOrderId,
   orderLabel,
@@ -31,6 +35,7 @@ export function TaskCostBearerPaletteActions({
   const payerChange = usePayerChange(workshopOrderId);
   const access = useActionAccess();
   const enabled = settings?.split_invoicing_enabled === true;
+  const updateTask = useUpdateWorkshopTask();
 
   const { change } = payerChange;
   const updateCostBearer = useCallback(
@@ -44,6 +49,20 @@ export function TaskCostBearerPaletteActions({
       });
     },
     [change, t, tasks],
+  );
+  const updateMandatory = useCallback(
+    async (taskId: string, isMandatory: boolean) => {
+      try {
+        await updateTask.mutateAsync({
+          orderId: workshopOrderId,
+          taskId,
+          isMandatory,
+        });
+      } catch (error: unknown) {
+        toast.error(getErrorMessage(error, t("workshop:taskList.mandatorySaveFailed")));
+      }
+    },
+    [t, updateTask, workshopOrderId],
   );
   const hasPaidTask = tasks.some(hasThirdPartyWork);
   const { data: payerOptions } = useWarrantyPayerOptions(
@@ -70,12 +89,17 @@ export function TaskCostBearerPaletteActions({
   );
   const record = useMemo(() => ({ id: workshopOrderId }), [workshopOrderId]);
   const runContext = useMemo(
-    () => ({ updateCostBearer, updatePayer }),
-    [updateCostBearer, updatePayer],
+    () => ({ updateCostBearer, updateMandatory, updatePayer }),
+    [updateCostBearer, updateMandatory, updatePayer],
   );
   const definitions = useMemo(
-    () =>
-      enabled
+    () => [
+      createTaskMandatoryAction(tasks, readOnly, {
+        action: t("workshop:taskList.mandatoryAction"),
+        require: (title) => t("workshop:taskList.mandatoryRequire", { title }),
+        release: (title) => t("workshop:taskList.mandatoryRelease", { title }),
+      }),
+      ...(enabled
         ? [
             createTaskCostBearerAction(tasks, readOnly, {
               action: t("workshop:taskList.costBearer"),
@@ -91,7 +115,8 @@ export function TaskCostBearerPaletteActions({
               reset: t("workshop:taskPayer.reset"),
             }),
           ]
-        : [],
+        : []),
+    ],
     [enabled, payerOptions, readOnly, t, tasks],
   );
   usePublishCurrentRecordActions(

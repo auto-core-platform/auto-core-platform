@@ -155,6 +155,7 @@ function build() {
   const estimateRealtime = {
     emitVersion: jest.fn().mockResolvedValue(undefined),
   };
+  const partialApprovals = { applyInTx: jest.fn().mockResolvedValue(undefined) };
   const confirmations = {
     queueInTx: jest
       .fn()
@@ -174,6 +175,7 @@ function build() {
     estimateDecidedConsumerWakeUps as never,
     mediaStorage as never,
     estimateRealtime as never,
+    partialApprovals as never,
     confirmations as never,
     pdfs as never,
   );

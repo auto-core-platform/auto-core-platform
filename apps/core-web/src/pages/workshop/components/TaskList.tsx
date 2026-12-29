@@ -34,6 +34,7 @@ import { DeductionDialog } from '@/components/workshop/DeductionDialog'
 import { TASK_FACT_LABEL, TASK_TOOL } from '@/components/workshop/task-detail-look'
 import { DocumentMoreMenu, menuEntry } from '@/components/document/DocumentMoreMenu'
 import { TaskLaborEntries } from '@/components/workshop/TaskLaborEntries'
+import { TaskMandatoryControl } from '@/components/workshop/TaskMandatoryControl'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
 import { TaskRecallPayerNote } from '@/components/workshop/TaskRecallPayerNote'
 import { TaskCostBearerPaletteActions } from '@/components/workshop/TaskCostBearerPaletteActions'
@@ -783,6 +784,7 @@ function TaskRowDetails({
       </TaskCoreLinesContext.Provider>
 
       <div className='flex flex-wrap items-start gap-x-6 gap-y-1 text-sm empty:hidden'>
+        <TaskMandatoryControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
         <TaskCostBearerControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
         <TaskLaborEntries orderId={workshopOrderId} taskId={task.id} taskTitle={task.title} />
         <MechanicNotes task={task} isLocked={isLocked} onSave={onTaskMechanicNotesChange} />

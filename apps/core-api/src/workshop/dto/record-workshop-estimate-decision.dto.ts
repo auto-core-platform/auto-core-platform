@@ -2,6 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { EstimateCustomerReaction } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsISO8601,
@@ -9,6 +11,7 @@ import {
   IsString,
   Length,
   Matches,
+  MaxLength,
 } from 'class-validator';
 
 export const WORKSHOP_ESTIMATE_DECISIONS = ['APPROVED', 'DECLINED'] as const;
@@ -38,10 +41,22 @@ export class RecordWorkshopEstimateDecisionDto {
   @IsIn(WORKSHOP_ADVISOR_DECISION_CHANNELS)
   channel!: (typeof WORKSHOP_ADVISOR_DECISION_CHANNELS)[number];
 
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Keys of the optional tasks the customer declined while approving the rest. Only with APPROVED.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  @MaxLength(10, { each: true })
+  declined_task_keys?: string[];
+
   @ApiProperty({
     example: '192.00',
     description:
-      'Gross amount the customer was quoted. It must equal the gross total of the sent version.',
+      'Gross amount the customer was quoted. It must equal the gross total of the sent version, or of the selection when tasks are declined.',
   })
   @Matches(WORKSHOP_AMOUNT_PATTERN)
   amount_quoted_gross!: string;
@@ -95,4 +110,25 @@ export class RecordWorkshopEstimateDecisionDto {
   @IsOptional()
   @IsISO8601()
   decided_at?: string;
+}
+
+/** A selection to price before the advisor records it; it changes nothing. */
+export class WorkshopEstimateSelectionDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsString({ each: true })
+  @MaxLength(10, { each: true })
+  declined_task_keys!: string[];
+}
+
+export class WorkshopEstimateSelectionQuoteDto {
+  @ApiProperty({ example: '100.00' })
+  total_net!: string;
+
+  @ApiProperty({ example: '20.00' })
+  total_tax!: string;
+
+  @ApiProperty({ example: '120.00' })
+  total_gross!: string;
 }

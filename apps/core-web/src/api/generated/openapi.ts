@@ -5960,6 +5960,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/estimate-approvals/{token}/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Price a selection of tasks of a sent estimate
+         * @description Read-only: returns net, VAT and gross without the declined optional tasks. It never consumes the token.
+         */
+        post: operations["PublicEstimateApprovalController_quote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/holidays": {
         parameters: {
             query?: never;
@@ -7294,6 +7314,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/estimates/{versionId}/selection-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopEstimateController_quoteSelection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/estimates/{versionId}/approve-advisor": {
         parameters: {
             query?: never;
@@ -7382,6 +7418,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["WorkshopEstimateController_getPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/vehicles/{vehicleId}/declined-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopDeclinedWorkController_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -26088,6 +26140,9 @@ export interface components {
         PublicEstimateQuestionDto: {
             question: string;
         };
+        PublicEstimateSelectionDto: {
+            declined_task_keys: string[];
+        };
         /** @enum {string} */
         PublicEstimateDecision: "APPROVE" | "DECLINE";
         /**
@@ -26098,6 +26153,8 @@ export interface components {
         PublicEstimateDecisionDto: {
             decision: components["schemas"]["PublicEstimateDecision"];
             typed_full_name?: string;
+            /** @description Keys of the optional tasks the customer declines while approving the rest. */
+            declined_task_keys?: string[];
             /** @description The customer has read the legal blocks shown above the button. Must be true to approve. */
             legal_blocks_accepted: boolean;
             /** @description The customer has accepted the B2C non-binding declaration (KSchG § 5 Abs 2). Must be true to approve. */
@@ -27689,6 +27746,13 @@ export interface components {
             from_recall?: boolean;
             /** @description AUT-3204: §57a inspection task, independent of the title. */
             is_pickerl?: boolean;
+            /** @description AUT-3886: the customer cannot decline this task on its own in an estimate. */
+            is_mandatory?: boolean;
+            /**
+             * Format: date-time
+             * @description AUT-3886: the customer declined this task in a partial approval.
+             */
+            customer_declined_at?: string | null;
             /** @description Order detail and order-edit responses: the task carries the §57a preparation checklist. */
             has_pickerl_checklist?: boolean;
             line_items?: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
@@ -28505,6 +28569,8 @@ export interface components {
         UpdateWorkshopTaskDto: {
             /** @description The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite. */
             expectedMechanicNotes?: string | null;
+            /** @description AUT-3886: true makes the task mandatory on estimates sent from now on: the customer cannot decline it on its own. */
+            isMandatory?: boolean;
             /**
              * Format: uuid
              * @description AUT-4739: own mechanic of the task; null = the mechanic of the order. Needs workshop.board.assign. Running time of another mechanic is refused with 409 WORKSHOP_TASK_LABOR_RUNNING unless endOpenLabor is true.
@@ -29132,6 +29198,8 @@ export interface components {
             total_net: string | null;
             total_tax: string | null;
             total_gross: string | null;
+            /** @description Gross of the approved part when tasks were declined. */
+            approved_total_gross?: string | null;
             snapshot_sha256: string | null;
             legal_text_version: string | null;
             retain_until: string | null;
@@ -29234,6 +29302,15 @@ export interface components {
         WorkshopOrderCommunicationsResponseDto: {
             data: components["schemas"]["WorkshopOrderCommunicationDto"][];
         };
+        WorkshopEstimateTaskChoiceDto: {
+            /** @description Position of the task in the sent estimate. */
+            key: string;
+            title: string;
+            /** @description The customer cannot decline the task on its own. */
+            mandatory: boolean;
+            /** @description Declined in a partial approval. */
+            declined: boolean;
+        };
         WorkshopEstimateDocumentDto: {
             /** @enum {string} */
             kind: "WORKSHOP_ESTIMATE";
@@ -29319,6 +29396,8 @@ export interface components {
             total_net: string | null;
             total_tax: string | null;
             total_gross: string | null;
+            /** @description Gross of the approved part when tasks were declined. */
+            approved_total_gross?: string | null;
             snapshot_sha256: string | null;
             legal_text_version: string | null;
             retain_until: string | null;
@@ -29330,6 +29409,8 @@ export interface components {
             /** @description Withdrawn decisions, newest first. */
             revoked_approvals: components["schemas"]["WorkshopEstimateRevokedApprovalDto"][];
             changed_since_send?: components["schemas"]["WorkshopEstimateSentChangeDto"] | null;
+            /** @description Tasks of the sent version; empty for drafts. */
+            tasks: components["schemas"]["WorkshopEstimateTaskChoiceDto"][];
             estimate_id: string;
             estimate_number: string;
             workshop_order_id: string;
@@ -29473,6 +29554,17 @@ export interface components {
              */
             legalEntityId?: string | null;
         };
+        WorkshopEstimateSelectionDto: {
+            declined_task_keys: string[];
+        };
+        WorkshopEstimateSelectionQuoteDto: {
+            /** @example 100.00 */
+            total_net: string;
+            /** @example 20.00 */
+            total_tax: string;
+            /** @example 120.00 */
+            total_gross: string;
+        };
         RecordWorkshopEstimateDecisionDto: {
             /** @enum {string} */
             decision: "APPROVED" | "DECLINED";
@@ -29481,8 +29573,10 @@ export interface components {
              * @enum {string}
              */
             channel: "PHONE" | "IN_PERSON" | "EMAIL";
+            /** @description Keys of the optional tasks the customer declined while approving the rest. Only with APPROVED. */
+            declined_task_keys?: string[];
             /**
-             * @description Gross amount the customer was quoted. It must equal the gross total of the sent version.
+             * @description Gross amount the customer was quoted. It must equal the gross total of the sent version, or of the selection when tasks are declined.
              * @example 192.00
              */
             amount_quoted_gross: string;
@@ -29577,6 +29671,19 @@ export interface components {
             mode: "LIMIT_TO_APPROVED" | "CUSTOMER_AGREED";
             /** @description Gross total of the order after the resolution. */
             total_gross: string;
+        };
+        WorkshopDeclinedWorkDto: {
+            title: string;
+            /** Format: date-time */
+            declined_at: string;
+            /**
+             * @description Gross as recommended.
+             * @example 240.00
+             */
+            gross: string;
+            estimate_number: string;
+            workshop_order_id: string;
+            order_number: string;
         };
         WorkshopResumeWaitingTasksResponseDto: {
             resumed_task_ids: string[];
@@ -52919,6 +53026,58 @@ export interface operations {
             };
         };
     };
+    PublicEstimateApprovalController_quote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicEstimateSelectionDto"];
+            };
+        };
+        responses: {
+            /** @description The totals of the selection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link is not valid. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The link has expired or was used. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The selection is not possible. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopController_listHolidays: {
         parameters: {
             query?: {
@@ -55385,6 +55544,31 @@ export interface operations {
             };
         };
     };
+    WorkshopEstimateController_quoteSelection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkshopEstimateSelectionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopEstimateSelectionQuoteDto"];
+                };
+            };
+        };
+    };
     WorkshopEstimateController_recordAdvisorDecision: {
         parameters: {
             query?: never;
@@ -55563,6 +55747,27 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+        };
+    };
+    WorkshopDeclinedWorkController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopDeclinedWorkDto"][];
                 };
             };
         };
