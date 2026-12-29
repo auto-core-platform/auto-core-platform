@@ -28832,6 +28832,12 @@ export interface components {
             id: string;
             /** @example PO-2026-0007 */
             number: string;
+            /**
+             * Format: date
+             * @description Expected delivery day of the purchase order.
+             * @example 2026-12-22
+             */
+            expectedDeliveryDate: string | null;
         };
         WorkshopPickAvailabilityLocationDto: {
             /** Format: uuid */
@@ -28887,16 +28893,21 @@ export interface components {
              */
             available: string;
             /**
-             * @description Quantity bound to an open requisition or purchase order. Not pickable until released (AUT-2762).
+             * @description Quantity bound to an open requisition or purchase order, without delivered pieces. Not pickable until released (AUT-2762).
              * @example 4
              */
             ordered: string;
+            /**
+             * @description Part of `ordered` not ordered yet: only requisitioned or on a draft purchase order.
+             * @example 1
+             */
+            requested: string;
             /**
              * @description Part of the ordered quantity that "Aus Lager nehmen" can release (not yet received or staged).
              * @example 4
              */
             releasable: string;
-            /** @description Purchase order carrying the ordered quantity; null while only requisitioned. */
+            /** @description Sent purchase order carrying the ordered quantity; null while nothing has been sent. */
             purchaseOrder: components["schemas"]["WorkshopPickAvailabilityPurchaseOrderDto"] | null;
             /** @description Source bin: the reservation bin, else the bin with the most free stock. Null without stock. */
             location: components["schemas"]["WorkshopPickAvailabilityLocationDto"] | null;

@@ -16,6 +16,7 @@ import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
 import { PickLineStock, PickSortToggle, usePickLineOrder } from '@/features/workshop/components/PickLineStock'
+import { PickLineBoxQuantity, PickLineBoxSummary } from '@/features/workshop/components/PickLineBoxQuantity'
 import { PickDrawerOrderBadges, PickDrawerVehicleLine } from '@/features/workshop/components/PickDrawerOrderHeader'
 import { usePickBinChoices } from '@/features/workshop/components/PickLineBins'
 import { applyPickBins } from '@/features/workshop/pick-bins'
@@ -902,7 +903,7 @@ function WorkshopOrderPickDrawerBody({
                       }} />
                       <PickLineSuccessor order={order} lineId={line.workshopTaskLineItemId} ordered={getOrderedQuantity(availabilityByLineId.get(line.workshopTaskLineItemId))} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
-                        {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.displayOpenQuantity)}
+                        {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · <PickLineBoxSummary line={line} format={fmt} /> · {t('pick.drawer.colOpen')}: {fmt(line.displayOpenQuantity)}
                       </div>
                     </TableCell>
                     <TableCell className='hidden sm:table-cell text-sm text-muted-foreground'>{line.taskTitle}</TableCell>
@@ -910,7 +911,7 @@ function WorkshopOrderPickDrawerBody({
                       {fmt(line.requiredQuantity)}
                     </TableCell>
                     <TableCell className='hidden sm:table-cell text-right tabular-nums'>
-                      {fmt(line.pickedQuantity)}
+                      <PickLineBoxQuantity line={line} format={fmt} />
                     </TableCell>
                     <TableCell className='hidden sm:table-cell text-right font-medium tabular-nums'>
                       {fmt(line.displayOpenQuantity)}
