@@ -82,6 +82,7 @@ function booked(from: string, to: string, labor: number): CapacityOrderRow {
     dayIndex: 1,
     dayCount: 1,
     scheduledStartAt: at(from),
+    scheduledEndAt: at(to),
     carriedOverFrom: null,
     occupiedWindows: [{ start: at(from), end: at(to) }],
   };
