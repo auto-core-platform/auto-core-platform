@@ -14,7 +14,7 @@ import { useActionAccess } from '@/features/actions/use-action-access'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { formatDateTime, formatQuantity } from '@/lib/format/display'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { getPickDrawerLines, type WorkshopPickDrawerLine } from '@/features/workshop/pick-quantities'
+import type { WorkshopPickDrawerLine } from '@/features/workshop/pick-quantities'
 import {
   createToteSlipPrintAction,
   TOTE_SLIP_MECHANIC_PARAM,
@@ -22,6 +22,7 @@ import {
   TOTE_SLIP_TOTE_PARAM,
   toteSlipPages,
 } from '@/features/workshop/tote-slip'
+import { getToteSlipLines } from '@/features/workshop/tote-slip-lines'
 
 const SLIP_PRINT_CSS = `
 /* CSS has no A6 keyword: an invalid size falls back to the A4 of the route wrapper. */
@@ -137,7 +138,8 @@ function SlipPageHeader({ order, page, total }: { order: WorkshopOrder; page: nu
   )
 }
 
-function SlipParts({ lines }: { lines: WorkshopPickDrawerLine[] }) {
+/** `nothingStaged` is about the whole order: one page without staged lines says nothing about the others. */
+function SlipParts({ lines, nothingStaged }: { lines: WorkshopPickDrawerLine[]; nothingStaged: boolean }) {
   const { t } = useTranslation('workshop')
   const withUnit = useQuantityWithUnit()
   const stagedLines = lines.filter((line) => line.pickedQuantity > 0)
@@ -152,9 +154,8 @@ function SlipParts({ lines }: { lines: WorkshopPickDrawerLine[] }) {
   return (
     <section className='space-y-2 print:space-y-1'>
       <h2 className='text-base font-medium print:text-[9pt]'>{t('toteSlip.parts')}</h2>
-      {stagedLines.length === 0 ? (
-        <p className='text-sm text-muted-foreground print:text-[8pt]'>{t('toteSlip.noParts')}</p>
-      ) : (
+      {nothingStaged ? <p className='text-sm text-muted-foreground print:text-[8pt]'>{t('toteSlip.noParts')}</p> : null}
+      {stagedLines.length > 0 ? (
         <table className='w-full text-sm print:table-fixed print:text-[8pt] print:leading-tight'>
           <thead>
             <tr className='border-b border-border text-left text-muted-foreground'>
@@ -178,7 +179,7 @@ function SlipParts({ lines }: { lines: WorkshopPickDrawerLine[] }) {
             ))}
           </tbody>
         </table>
-      )}
+      ) : null}
       {openParts.length > 0 ? (
         <p className='text-sm font-medium print:text-[7.5pt] print:leading-tight'>
           {t('toteSlip.open', { parts: openParts.join(', ') })}
@@ -193,7 +194,9 @@ function SlipSheets({ order }: { order: WorkshopOrder }) {
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
   }, [])
-  const pages = toteSlipPages(getPickDrawerLines(order))
+  const slipLines = getToteSlipLines(order)
+  const nothingStaged = slipLines.every((line) => line.pickedQuantity <= 0)
+  const pages = toteSlipPages(slipLines)
   return pages.map((lines, index) => (
     <div
       key={index}
@@ -205,7 +208,7 @@ function SlipSheets({ order }: { order: WorkshopOrder }) {
       ) : (
         <SlipPageHeader order={order} page={index + 1} total={pages.length} />
       )}
-      <SlipParts lines={lines} />
+      <SlipParts lines={lines} nothingStaged={nothingStaged} />
     </div>
   ))
 }

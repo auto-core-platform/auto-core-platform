@@ -40,7 +40,11 @@ function renderSlip(query = '?mechanic=Max&tote=ZZ-TOTE-W1') {
 }
 
 describe('WorkshopPickToteSlipPage', () => {
-  afterEach(cleanup)
+  afterEach(async () => {
+    cleanup()
+    vi.useRealTimers()
+    await changeUiLanguage('de')
+  })
 
   it('hides a leading "N/A · " of a stored line text', () => {
     const legacy = {
@@ -121,7 +125,6 @@ describe('WorkshopPickToteSlipPage', () => {
       'data-qr-value',
       `${window.location.origin}/workshop/orders/order-1`,
     )
-    vi.useRealTimers()
   })
 
   it.each([
@@ -140,6 +143,36 @@ describe('WorkshopPickToteSlipPage', () => {
     expect(screen.queryAllByText('Seite 2 von 2')).toHaveLength(pageCount - 1)
   })
 
+  // AUT-4100: a replaced part is cancelled, not missing.
+  it('never lists a cancelled line as open and keeps it only while it is in the box', () => {
+    const line = (id: string, description: string, pickedQty: number) => ({
+      id, type: 'PART', catalogItemId: 'c', itemNo: id, description, qty: 3, pickedQty, partExecutionStatus: 'CANCELLED',
+    })
+    const lineItems = [line('A', 'Scheibe alt', 0), line('B', 'Belag alt', 1)]
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: { ...order, tasks: [{ ...order.tasks[0], lineItems }] }, isLoading: false, isError: false,
+    } as never)
+    renderSlip()
+    expect(screen.queryByText(/Scheibe alt/)).not.toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Belag alt' })).toBeInTheDocument()
+    expect(screen.queryByText(/Noch offen/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['the first page', (index: number) => (index < 12 ? 0 : 1)],
+    ['the second page', (index: number) => (index < 12 ? 1 : 0)],
+  ])('does not claim an empty box when %s has no staged line', (_page, pickedQty) => {
+    const lineItems = Array.from({ length: 15 }, (_, index) => ({
+      id: `l${index}`, type: 'PART', catalogItemId: 'c', itemNo: `P-${index}`, description: `Teil ${index}`, qty: 3, pickedQty: pickedQty(index),
+    }))
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: { ...order, tasks: [{ ...order.tasks[0], lineItems }] }, isLoading: false, isError: false,
+    } as never)
+    renderSlip()
+    expect(screen.getAllByTestId('tote-slip-page')).toHaveLength(2)
+    expect(screen.queryByText('Keine bereitgestellten Teile.')).not.toBeInTheDocument()
+  })
+
   it('shows the English labels', async () => {
     await changeUiLanguage('en')
     vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false, isError: false } as never)
@@ -147,7 +180,6 @@ describe('WorkshopPickToteSlipPage', () => {
     expect(screen.getByText('Staged by')).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: /^2 of 2/ })).toBeInTheDocument()
     expect(screen.getByText(/^Still open: /)).toBeInTheDocument()
-    await changeUiLanguage('de')
   })
 
   it('shows the not-found state on error', () => {
