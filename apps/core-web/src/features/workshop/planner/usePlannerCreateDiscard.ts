@@ -4,7 +4,7 @@ import type { PlannerCreatePrefill } from '@/components/workshop/planner/Planner
 
 type Input = {
   search: string
-  vehicleId: string | undefined
+  vehicle: { id: string } | null
   reportedIssue: string
   appointmentTypeId: string
   payerChanged: boolean
@@ -36,7 +36,7 @@ export function usePlannerCreateDiscard({ open, prefill, input, onOpenChange }: 
     extras: () => [
       {
         ...input,
-        vehicleId: input.vehicleId === prefill?.vehicleId ? '' : input.vehicleId,
+        vehicle: input.vehicle?.id === prefill?.vehicleId ? '' : input.vehicle?.id,
         edited: edited.current,
       },
       { reportedIssue: prefill?.reportedProblem },

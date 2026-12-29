@@ -167,7 +167,7 @@ export function PlannerCreateSheet({
     prefill,
     input: {
       search,
-      vehicleId: selectedVehicle?.id,
+      vehicle: selectedVehicle,
       reportedIssue,
       appointmentTypeId: typeSelection.typeId,
       payerChanged: payerChoice.changed,
