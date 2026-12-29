@@ -29,7 +29,7 @@ export const WORKSHOP_ORDER_SEARCH_FILTER_FIELDS = ['order_number', 'id', 'custo
 export function useWorkshopOrders(
   queryParams?: DataTableQueryParams,
   /** Order list only: offset fallback under the scope gate (`scopeDigest`) and the offset-latch handoff (ADR-0038). */
-  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string; exactFilterMap?: Record<string, string> },
+  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string; exactFilterMap?: Record<string, string>; gcTime?: number },
 ) {
   const scopeDigest = options?.scopeDigest
   return useQuery<WorkshopOrderResponse>({
@@ -37,6 +37,7 @@ export function useWorkshopOrders(
     enabled: options?.enabled ?? true,
     ...(options?.fresh ? { staleTime: 0 } : {}),
     placeholderData: keepPreviousData,
+    ...(options?.gcTime ? { gcTime: options.gcTime } : {}),
     queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, () =>
       fetchWorkshopOrdersPage(queryParams, options?.exactFilterMap),
     )),

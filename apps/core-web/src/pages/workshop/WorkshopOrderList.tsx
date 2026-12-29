@@ -13,6 +13,9 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { useWorkshopOrderListState } from '@/api/workshop-order-list'
+import { CURSOR_PAGE_LIMIT } from '@/api/cursor-list'
+import { useLastPageRedirect } from '@/hooks/useLastPageRedirect'
+import { useListReturnPosition } from '@/hooks/useListReturnPosition'
 import { finalizeBookingSlug } from '@/lib/booking-slug'
 import { formatLocalIsoDate } from '@/lib/period-presets'
 import { workshopKeys } from '@/api/workshop'
@@ -100,11 +103,15 @@ export default function WorkshopOrderList() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const presentationLatencyRef = useRef<number | null>(null)
-  const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
+  // AUT-4026: a sorted (paged) view shows as many rows at a time as the unsorted one loads.
+  const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: CURSOR_PAGE_LIMIT })
   const list = useWorkshopOrderListState(queryParams)
+  useLastPageRedirect(list.lastPageIfBeyond)
   const quick = useWorkshopOrderQuickFilter(queryParams, tableState.setColumnFilters, t, list)
   const peek = usePeekSearchParam()
   const rows = useWorkshopOrderListRows(list.orders, list.isError)
+  const listRef = useRef<HTMLDivElement | null>(null)
+  useListReturnPosition(listRef, rows.loadedRows.length > 0)
   const mechanicNameById = useWorkshopMechanicNames()
   const { openCreate, dialogProps } = useOrderCreateDialog()
   const columns = useWorkshopOrderListColumns(t, tCommon, mechanicNameById)
@@ -117,7 +124,7 @@ export default function WorkshopOrderList() {
   )
 
   return (
-    <div className='space-y-6'>
+    <div ref={listRef} className='space-y-6 [&_[data-returned]]:bg-primary/10'>
       <PageHeader
         title={t('orders.list.title')}
         actions={<WorkshopOrderListActions openCreate={openCreate} />}

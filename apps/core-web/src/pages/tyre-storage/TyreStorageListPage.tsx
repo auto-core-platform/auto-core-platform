@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { EXPORT_REQUEST_TIMEOUT_MS } from '@/api/request-timeout'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -23,6 +23,7 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { TyreStorageListResults } from '@/features/tyre-storage/TyreStorageListResults'
 import { TyreStorageListFilters } from '@/features/tyre-storage/TyreStorageListFilters'
 import { useTyreStorageListPage } from './useTyreStorageListPage'
+import { useListReturnPosition } from '@/hooks/useListReturnPosition'
 
 export default function TyreStorageListPage() {
   const { t } = useTranslation('inventory')
@@ -63,6 +64,8 @@ export default function TyreStorageListPage() {
     access,
   } = useTyreStorageListPage()
 
+  const listRef = useRef<HTMLDivElement | null>(null)
+  useListReturnPosition(listRef, rows.length > 0)
   const feeColumn = useTyreFeeColumn(fee, access)
   const columns = useMemo(
     () => createTyreStorageListColumns({ t, emDash, viewMode, feeCell: feeColumn.feeCell }),
@@ -113,7 +116,7 @@ export default function TyreStorageListPage() {
   useActionParamDispatch(dispatchListAction)
 
   return (
-    <div className="space-y-6">
+    <div ref={listRef} className="space-y-6 [&_[data-returned]]:bg-primary/10">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{t('tyreStorage.list.title')}</h1>
