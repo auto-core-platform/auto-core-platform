@@ -92,7 +92,7 @@ describe('LoanerTodayCard (AUT-3999)', () => {
 
   it('says that nothing is open (empty state)', () => {
     renderCard()
-    expect(screen.getByText('Heute nichts offen.')).toBeTruthy()
+    expect(screen.getByTestId('loaner-today').textContent).toBe('Heute zu tunHeute nichts offen.')
   })
 
   it('says that the list is incomplete when a request fails (error state)', () => {

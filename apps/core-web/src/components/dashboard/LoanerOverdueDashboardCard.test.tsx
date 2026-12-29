@@ -37,6 +37,6 @@ describe('LoanerOverdueDashboardCard (AUT-3999)', () => {
     const refetch = vi.fn()
     renderCard({ data: undefined, isError: true, refetch })
     fireEvent.click(screen.getByRole('button'))
-    expect(refetch).toHaveBeenCalled()
+    expect(refetch).toHaveBeenCalledTimes(1)
   })
 })
