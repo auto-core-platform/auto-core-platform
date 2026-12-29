@@ -6,6 +6,7 @@ import {
   setupAccountingInvoiceSuite,
   type AccountingInvoiceSuite,
 } from './helpers/accounting-invoice-suite.js';
+import { payCashTwice } from './helpers/settle-twice.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 /** AUT-4731: "Kassieren" on a sales order — the preview and the repeated steps behind the dialog. */
@@ -90,17 +91,7 @@ describe('Sales order checkout (e2e)', () => {
       invoice: { id: draft.body.id, status: 'FINALIZED' },
     });
 
-    const payment = {
-      idempotencyKey: randomUUID(),
-      method: 'CASH',
-      amount: '120.00',
-      externalReceiptNumber: 'K-1',
-      externalReceiptDate: viennaToday(),
-    };
-    const settle = () =>
-      post(`/invoices/${draft.body.id}/settlement`, payment).expect(201);
-    await settle();
-    await settle();
+    await payCashTwice(post, draft.body.id, '120.00');
 
     expect(await invoicesOf(orderId)).toHaveLength(1);
     expect(

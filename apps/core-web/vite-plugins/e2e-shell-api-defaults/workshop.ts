@@ -1,4 +1,19 @@
 export const workshopDefaults: Readonly<Record<string, unknown>> = {
+  // AUT-4738: an open amount and no payment way, so "Abrechnen und kassieren" is not offered.
+  '/api/invoices/workshop-orders/:id/checkout': {
+    siteId: '',
+    recipientName: '',
+    recipientEmail: null,
+    gross: '1.00',
+    downPayments: '0.00',
+    amountToPay: '1.00',
+    paymentWay: null,
+    registers: [],
+    blockers: [],
+    invoice: null,
+    createsDrafts: false,
+    openDrafts: [],
+  },
   // The order page asks for the invoice surcharge (AUT-4048).
   '/api/workshop/orders/:id/billing-preview': { shop_supplies: null },
 

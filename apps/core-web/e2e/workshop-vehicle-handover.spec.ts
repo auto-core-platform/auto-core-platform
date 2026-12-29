@@ -7,6 +7,7 @@ import { trackErrors } from './utils/track-errors'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import { heightOf } from './utils/height-of'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import { openOrderMenu } from './utils/workshop-order-page'
 
 /**
@@ -135,6 +136,7 @@ async function mockInvoicedOrder(page: Page, { draft = false, paid = false, hand
     total_net: '100.00',
     total_tax: '20.00',
     total_gross: '120.00',
+    outstanding_amount: state.paid ? '0.00' : '120.00',
     tax_mode: 'STANDARD',
     workshop_order_id: ORDER_ID,
     customer_id: customer.id,
@@ -508,5 +510,80 @@ test.describe('AUT-3197 handover of a car with a safety defect', () => {
     expect(bodies).toEqual([{ safetyDefectAnswer: { customerInformed: true, informedName: 'Max Muster' } }])
     // The order page shell calls many endpoints this spec does not mock; only the tested flow counts.
     expect(errors.filter((error) => error.endsWith('/handover') || error.startsWith('pageerror'))).toEqual([])
+  })
+})
+
+/** Presses Tab until the control has the focus. */
+async function tabTo(page: Page, target: ReturnType<Page['getByRole']>) {
+  await expect(async () => {
+    await page.keyboard.press('Tab')
+    await expect(target).toBeFocused({ timeout: 100 })
+  }).toPass()
+}
+
+test.describe('AUT-4738 invoice, payment and handover in one dialog', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('WHEN only the keyboard is used THEN a finished order is invoiced, paid and handed over on the order page', async ({ page }, testInfo) => {
+    const crashes: string[] = []
+    page.on('pageerror', (error) => crashes.push(error.message))
+    const state = await mockInvoicedOrder(page, { draft: true })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/workshop-orders/${ORDER_ID}/checkout`), (route) =>
+      route.fulfill(
+        json({
+          siteId: 'site-1',
+          recipientName: 'Erika Muster',
+          recipientEmail: null,
+          gross: '120.00',
+          downPayments: '0.00',
+          amountToPay: state.paid ? '0.00' : '120.00',
+          paymentWay: 'EXTERNAL_KASSE',
+          registers: [],
+          blockers: [],
+          invoice: { id: INVOICE_ID, number: null, status: state.issued ? 'ISSUED' : 'DRAFT' },
+          createsDrafts: false,
+          openDrafts: [{ costBearer: 'WARRANTY', gross: '312.00' }],
+        }),
+      ),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/settlement`), (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      state.paid = true
+      return route.fulfill(json({ payment: { status: 'SETTLED_EXTERNAL' } }, 201))
+    })
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+    await expect(page.getByRole('button', { name: deWorkshop.checkoutPay.pay })).toBeVisible()
+
+    const input = await openPalette(page)
+    await input.fill(deWorkshop.checkoutPay.pay)
+    await expect(page.getByRole('option', { name: deWorkshop.checkoutPay.pay })).toBeVisible()
+    await page.keyboard.press('Enter')
+
+    const dialog = page.getByRole('dialog').filter({ has: page.getByTestId('checkout-amount') })
+    await expect(dialog.getByTestId('checkout-open-drafts')).toContainText('bleibt als Entwurf')
+    await expectNoPageScroll(page)
+    const take = dialog.getByRole('button', { name: deFinance.register.take })
+    await expect.poll(heightOf(take)).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('aut-4738-checkout-dialog-de-390', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+    await tabTo(page, dialog.getByLabel(deFinance.settlement.externalReceiptNo))
+    await page.keyboard.type('K-100')
+    await page.keyboard.press('Enter')
+
+    const done = page.getByRole('dialog')
+    const handover = done.getByRole('checkbox', { name: ACTION })
+    await expect(handover).not.toBeChecked()
+    await tabTo(page, handover)
+    await page.keyboard.press('Space')
+    await expect(handover).toBeChecked()
+    await testInfo.attach('aut-4738-paid-handover-step-de-390', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+    await tabTo(page, done.getByRole('button', { name: deFinance.register.receipt.done }))
+    await page.keyboard.press('Enter')
+
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByTestId('order-handed-over')).toContainText('Übergeben')
+    await expect.poll(() => state.handovers).toBe(1)
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+    expect(crashes).toEqual([])
   })
 })
