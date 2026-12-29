@@ -30,7 +30,7 @@ import {
 
 /** Asks once the promised pickup or the appointment of the open order changes past the end of the loaner. */
 export function useOfferLoanerPickupMatch(order: WorkshopOrder, offer: () => void) {
-  const due = pickupDueForOrder(order)?.toISOString() ?? null
+  const due = pickupDueForOrder(order, new Date())?.toISOString() ?? null
   const short = loanerShortUntil(order) !== null
   const seen = useRef({ orderId: order.id, due })
   const offerRef = useRef(offer)

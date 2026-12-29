@@ -82,6 +82,35 @@ describe('loaner and promised pickup', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
+  it('shows no hint when the loaner reaches the promised pickup, although the appointment ends on a later day', () => {
+    renderWithQueryClient(view(order({ pickup_promised_at: LOANER_END, scheduledEndAt: inDays(3) })))
+    expect(notice()).toBeNull()
+  })
+
+  it('offers the promised day, not the later end of the appointment', async () => {
+    const later = { scheduledEndAt: inDays(6) }
+    const { rerender } = renderWithQueryClient(view(order({ ...later, pickup_promised_at: LOANER_END })))
+    rerender(view(order(later)))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Verlängern' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'lb1', data: { plannedTo: PICKUP } }))
+  })
+
+  it('keeps the promise when only the appointment end moves past it', () => {
+    const { rerender } = renderWithQueryClient(view(order({ pickup_promised_at: LOANER_END })))
+    rerender(view(order({ pickup_promised_at: LOANER_END, scheduledEndAt: PICKUP })))
+    expect(notice()).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('offers the appointment end when the whole appointment moves past the promise', async () => {
+    const { rerender } = renderWithQueryClient(view(order({ pickup_promised_at: LOANER_END })))
+    rerender(view(order({ pickup_promised_at: LOANER_END, scheduledStartAt: inDays(3), scheduledEndAt: PICKUP })))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Verlängern' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'lb1', data: { plannedTo: PICKUP } }))
+  })
+
   it('keeps the hint after "Nicht ändern" and offers the dialog again from it', async () => {
     renderWithQueryClient(view(order()))
     expect(screen.queryByRole('dialog')).toBeNull()

@@ -1,11 +1,5 @@
 import type { LoanerBooking } from '@/api/loaner-vehicles'
 import type { WorkshopOrder } from '@/api/types'
-import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
-import { formatLocalDateInZone } from '@/lib/format/timezone'
-
-export type LoanerPickupOrder = Pick<WorkshopOrder, 'status' | 'loanerBooking' | 'scheduledEndAt' | 'scheduled_end_at'> & {
-  pickup_promised_at?: unknown
-}
 
 function parse(iso: unknown): Date | null {
   if (typeof iso !== 'string' || !iso) return null
@@ -13,26 +7,35 @@ function parse(iso: unknown): Date | null {
   return Number.isNaN(date.getTime()) ? null : date
 }
 
-const day = (date: Date) => formatLocalDateInZone(date, DEFAULT_TIME_ZONE)
+export type LoanerOrderSchedule = Pick<WorkshopOrder, 'scheduledStartAt' | 'scheduled_start_at' | 'scheduledEndAt' | 'scheduled_end_at'> & {
+  pickup_promised_at?: unknown
+}
+
+/** A loan of the order starts with the appointment; a start in the past becomes now. */
+export function loanerStartForOrder(order: LoanerOrderSchedule, now: Date): Date {
+  const start = parse(order.scheduledStartAt ?? order.scheduled_start_at)
+  return start && start > now ? start : now
+}
 
 /**
- * When the customer gets the own car back: the promised pickup, else the planned end of the appointment.
- * An appointment that now ends on a later day than the promise wins (the appointment was moved).
+ * When the customer gets the own car back: the promised pickup, else the planned end of the appointment,
+ * whichever still lies after the start. The booking proposal and the "ends before pickup" hint share this rule.
  */
-export function pickupDueForOrder(order: Omit<LoanerPickupOrder, 'status' | 'loanerBooking'>): Date | null {
-  const promised = parse(order.pickup_promised_at)
-  const end = parse(order.scheduledEndAt ?? order.scheduled_end_at)
-  if (!promised) return end
-  return end && day(end) > day(promised) ? end : promised
+export function pickupDueForOrder(order: LoanerOrderSchedule, now: Date): Date | null {
+  const from = loanerStartForOrder(order, now)
+  const ends = [order.pickup_promised_at, order.scheduledEndAt ?? order.scheduled_end_at]
+  return ends.map(parse).find((date): date is Date => date !== null && date > from) ?? null
 }
+
+export type LoanerPickupOrder = LoanerOrderSchedule & Pick<WorkshopOrder, 'status' | 'loanerBooking'>
 
 /** The pickup the open loaner of the order does not reach (ISO), or null when there is nothing to adjust. */
 export function loanerShortUntil(order: LoanerPickupOrder, now: Date = new Date()): string | null {
   const loaner = order.loanerBooking
   if (loaner?.status !== 'RESERVED' && loaner?.status !== 'HANDED_OVER') return null
   if (order.status === 'INVOICED' || order.status === 'CANCELLED') return null
-  const due = pickupDueForOrder(order)
-  if (!due || due <= now || new Date(loaner.plannedTo) >= due) return null
+  const due = pickupDueForOrder(order, now)
+  if (!due || new Date(loaner.plannedTo) >= due) return null
   return due.toISOString()
 }
 
