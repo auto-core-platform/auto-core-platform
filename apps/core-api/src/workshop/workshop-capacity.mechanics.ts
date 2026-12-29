@@ -134,6 +134,14 @@ function effectiveLeaveDayPart(
   return combinedDayPart(matching);
 }
 
+/** AUT-3066: the part of a mechanic's clock hours that counts as capacity. */
+function productiveShare(
+  mechanic: CapacityMechanicInput,
+  date: string,
+): Prisma.Decimal {
+  return new Prisma.Decimal(mechanic.sharePercentOn?.(date) ?? 100).div(100);
+}
+
 function leaveAdjustedCapacity(
   mechanic: CapacityMechanicInput,
   day: CapacityDayInput,
@@ -141,15 +149,16 @@ function leaveAdjustedCapacity(
   dayPart: LeaveDayPart | null,
 ): Prisma.Decimal {
   if (dayPart === LeaveDayPart.FULL) return ZERO;
-  const full = mechanicDayCapacity(mechanic, day, siteId)
-    .mul(mechanic.sharePercentOn?.(day.date) ?? 100)
-    .div(100);
+  const full = mechanicDayCapacity(mechanic, day, siteId).mul(
+    productiveShare(mechanic, day.date),
+  );
   return dayPart === null ? full : full.div(2);
 }
 
 /**
  * AUT-3837: what is left of a mechanic's `capacity` from now: the open time until
  * the shift ends; with afternoon leave the half day is used up from opening on.
+ * Clock hours count by the productive share, as in `capacity`.
  * Undefined on other days than today.
  */
 function mechanicHoursLeft(
@@ -161,12 +170,13 @@ function mechanicHoursLeft(
   if (!day.ahead) return undefined;
   const schedule = scheduleOn(mechanic.schedules, day.date);
   const shift = schedule ? scheduledDay(schedule, day.date) : undefined;
+  const share = productiveShare(mechanic, day.date);
   const left = Prisma.Decimal.min(
     capacity,
-    hoursAheadUntil(day.ahead, day.date, shift?.end_time ?? null),
+    hoursAheadUntil(day.ahead, day.date, shift?.end_time ?? null).mul(share),
   );
   if (dayPart !== LeaveDayPart.AFTERNOON) return left;
-  const unused = capacity.minus(day.ahead.elapsedHours);
+  const unused = capacity.minus(day.ahead.elapsedHours.mul(share));
   return Prisma.Decimal.max(Prisma.Decimal.min(left, unused), ZERO);
 }
 

@@ -250,6 +250,56 @@ describe("AUT-3837: today's free hours start now", () => {
     expect(free('MORNING')).toBe(4);
   });
 
+  const apprentice = (overrides: Partial<CapacityMechanicInput> = {}) =>
+    mechanic({ id: 'm-2', sharePercentOn: () => 50, ...overrides });
+
+  it.each([
+    ['07:30', 4.75],
+    ['12:00', 2.5],
+    ['16:00', 0.5],
+  ])(
+    'WHEN it is %s THEN a mechanic with a 50 %% share has %s h free',
+    (time, free) => {
+      const result = figures(week(at(time)), [], [apprentice()]);
+
+      expect(result.mechanics[0].days[1].freeHours).toBe(free);
+      expect(result.days[1].freeHours).toBe(free);
+    },
+  );
+
+  it('counts only the productive share of the time left in day and week', () => {
+    const bays = [bay, { ...bay, id: 'bay-2' }];
+
+    const result = figures(
+      week(at('12:00')),
+      [],
+      [mechanic(), apprentice()],
+      bays,
+    );
+
+    // 5 h at 100 % and 2.5 h at 50 %; the next day adds 9.5 h and 4.75 h.
+    expect(result.days[1].freeHours).toBe(7.5);
+    expect(result.totals.freeHours).toBe(21.75);
+  });
+
+  it.each([
+    ['07:30', 2.38],
+    ['09:30', 1.38],
+    ['12:15', 0],
+  ])(
+    'WHEN it is %s THEN a 50 %% share with afternoon leave has %s h free',
+    (time, free) => {
+      const onLeave = apprentice({
+        leaves: [{ startOn: TODAY, endOn: TODAY, dayPart: 'AFTERNOON' }],
+      });
+
+      const result = figures(week(at(time)), [], [onLeave]);
+
+      expect(result.mechanics[0].days[1].freeHours).toBe(free);
+      expect(result.days[1].freeHours).toBe(free);
+    },
+  );
+
   it('WHEN the site is closed today THEN nothing is free', () => {
     const closed = { isClosed: true, openTime: null, closeTime: null };
     const result = figures(week(at('09:00'), closed));
