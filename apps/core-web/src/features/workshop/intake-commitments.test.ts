@@ -4,8 +4,7 @@ import {
   eurosToCents,
   fromLocalDateTimeValue,
   pickupQuickValues,
-  toLocalDateTimeValue,
-} from './intake-commitments'
+  toLocalDateTimeValue, newCustomerCallbackDefault } from './intake-commitments'
 
 const ZONE = 'Europe/Vienna'
 
@@ -46,5 +45,13 @@ describe('intake commitments', () => {
     })
     expect(appointmentWindow(start, null).scheduledEndAt).toBe('2026-12-10T09:00:00.000Z')
     expect(appointmentWindow(start, '2026-12-10T07:00:00.000Z').scheduledEndAt).toBe('2026-12-10T09:00:00.000Z')
+  })
+})
+
+describe('newCustomerCallbackDefault (AUT-3928)', () => {
+  it('takes the typed phone only for a new customer on the new-vehicle tab', () => {
+    expect(newCustomerCallbackDefault('new-vehicle', 'new', '+43 660 1')).toBe('+43 660 1')
+    expect(newCustomerCallbackDefault('new-vehicle', 'existing', '+43 660 1')).toBe('')
+    expect(newCustomerCallbackDefault('existing', 'new', '+43 660 1')).toBe('')
   })
 })

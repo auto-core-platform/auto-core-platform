@@ -5,6 +5,7 @@ import { discountableNet, discountAllLines, type DiscountTask } from '@/componen
 import { isDiscountAllowed, parseDiscount, type DiscountMode } from '@/components/workshop/line-discount'
 import { DiscountModeSelect } from '@/components/workshop/LineDiscountField'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
+import { SIDE_ACTION, SideDetails } from '@/components/document/SideCardHeader'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { createWorkshopDiscountAllAction } from '@/features/actions/page-control-actions'
@@ -64,18 +65,13 @@ function DiscountForm({
   })
 
   return (
-    <div className="rounded-xl border bg-card px-4 py-3">
-      <div className="mb-1 flex items-center gap-1.5">
-        <label htmlFor="order-discount-all" className="text-xs font-medium text-muted-foreground">
-          {t('orderDiscount.label')}
-        </label>
-        <InfoHint label={t('orderDiscount.hintLabel')}>{t('orderDiscount.info')}</InfoHint>
-      </div>
+    <SideDetails title={t('orderDiscount.label')} testId="order-discount-all-lines">
       <div className="flex flex-wrap items-center gap-2">
         <Input
           id="order-discount-all"
           inputMode="decimal"
-          className="h-11 w-24"
+          className="h-11 w-16 sm:h-8"
+          aria-label={t('orderDiscount.label')}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
@@ -84,13 +80,14 @@ function DiscountForm({
           aria-invalid={refused || undefined}
         />
         <DiscountModeSelect mode={mode} label={t('orderDiscount.mode')} onChange={setMode} />
-        <RegistryActionButton {...actionProps} variant="outline" className="min-h-11" />
+        <RegistryActionButton {...actionProps} variant="outline" size="sm" showIcon={false} className={SIDE_ACTION} />
+        <InfoHint label={t('orderDiscount.hintLabel')}>{t('orderDiscount.info')}</InfoHint>
       </div>
       {refused && (
-        <p role="alert" className="mt-1 text-xs text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           {t('taskLineEditor.discountMax', { max })}
         </p>
       )}
-    </div>
+    </SideDetails>
   )
 }

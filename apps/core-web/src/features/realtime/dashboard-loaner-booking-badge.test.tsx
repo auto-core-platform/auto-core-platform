@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import { useWorkshopOrder } from '@/api/workshop'
-import { OrderFactsBar } from '@/pages/workshop/components/OrderHeader'
+import { LoanerCard } from '@/pages/workshop/components/WorkshopOrderSide'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { RealtimeDashboardSyncProvider } from './RealtimeDashboardSyncProvider'
 import { ENTITY_UPDATED_EVENT } from './types'
@@ -49,9 +49,9 @@ function order(status: 'RESERVED' | 'HANDED_OVER') {
   )
 }
 
-function OrderFacts() {
+function OrderLoaner() {
   const { data } = useWorkshopOrder('o1')
-  return data ? <OrderFactsBar order={data} /> : null
+  return data ? <LoanerCard order={data} /> : null
 }
 
 function handler(eventName: string) {
@@ -69,7 +69,7 @@ afterEach(() => {
 
 describe('order loaner badge via realtime (AUT-2524, AUT-2508)', () => {
   // Mocked e2e runs with realtime off, so this is the cross-user check: no local mutation, only the socket event.
-  it('WHEN a second user hands the loaner over THEN the facts bar badge flips from Reserviert to Übergeben', async () => {
+  it('WHEN a second user hands the loaner over THEN the badge of the loaner card flips from Reserviert to Übergeben', async () => {
     let handedOver = false
     mocks.fetchWithAuth.mockImplementation(async (url: string) =>
       String(url).endsWith('/orders/o1') ? order(handedOver ? 'HANDED_OVER' : 'RESERVED') : new Response('{}', { status: 404 }),
@@ -79,13 +79,13 @@ describe('order loaner badge via realtime (AUT-2524, AUT-2508)', () => {
       <QueryClientProvider client={queryClient}>
         <RealtimeDashboardSyncProvider>
           <MemoryRouter>
-            <OrderFacts />
+            <OrderLoaner />
           </MemoryRouter>
         </RealtimeDashboardSyncProvider>
       </QueryClientProvider>,
     )
-    const fact = await screen.findByTestId('order-loaner-fact')
-    expect(fact).toHaveTextContent('Reserviert')
+    expect(await screen.findByText('Reserviert')).toBeInTheDocument()
+    expect(screen.getByTestId('order-loaner-fact')).toHaveTextContent('VW Polo')
     await waitFor(() => expect(handler(ENTITY_UPDATED_EVENT)).toBeDefined())
 
     handedOver = true
@@ -93,7 +93,7 @@ describe('order loaner badge via realtime (AUT-2524, AUT-2508)', () => {
       handler(ENTITY_UPDATED_EVENT)?.({ type: 'LOANER_BOOKING', action: 'UPDATED', entityId: 'lb1', timestamp: '2026-12-16T10:00:00.000Z' })
     })
 
-    await waitFor(() => expect(screen.getByTestId('order-loaner-fact')).toHaveTextContent('Übergeben'))
-    expect(screen.getByTestId('order-loaner-fact')).not.toHaveTextContent('Reserviert')
+    expect(await screen.findByText('Übergeben')).toBeInTheDocument()
+    expect(screen.queryByText('Reserviert')).not.toBeInTheDocument()
   })
 })

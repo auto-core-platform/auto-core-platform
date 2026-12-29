@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { WorkshopPOM } from './pom/WorkshopPOM';
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
+import { settledBoxes } from './utils/settled-boxes'
 
 /** AUT-2495: a line value above the column cap is explained at the field, kept in the field and never sent. */
 const ORDER_ID = 'WS-AUT-2495';
@@ -106,15 +107,15 @@ for (const width of [375, 1280]) {
       expect(patches[0].items).toEqual([expect.objectContaining({ unitPrice: Number(MAX_PRICE) })]);
       await price.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
       // On a phone the price cell (label and field) must not run over the quantity field.
-      const qtyBox = await page.getByLabel(`Menge für Position ${part.description}`).boundingBox();
-      const priceCellBox = await price.locator('xpath=ancestor::td[1]').boundingBox();
-      expect(qtyBox).not.toBeNull();
-      expect(priceCellBox).not.toBeNull();
+      const { qtyBox, priceCellBox } = await settledBoxes(page, {
+        qtyBox: page.getByLabel(`Menge für Position ${part.description}`),
+        priceCellBox: price.locator('xpath=ancestor::*[@role="cell"][1]'),
+      });
       const overlaps =
-        qtyBox!.x < priceCellBox!.x + priceCellBox!.width &&
-        priceCellBox!.x < qtyBox!.x + qtyBox!.width &&
-        qtyBox!.y < priceCellBox!.y + priceCellBox!.height &&
-        priceCellBox!.y < qtyBox!.y + qtyBox!.height;
+        qtyBox.x < priceCellBox.x + priceCellBox.width &&
+        priceCellBox.x < qtyBox.x + qtyBox.width &&
+        qtyBox.y < priceCellBox.y + priceCellBox.height &&
+        priceCellBox.y < qtyBox.y + qtyBox.height;
       expect(overlaps, JSON.stringify({ width, qtyBox, priceCellBox })).toBe(false);
       // The largest price must fit the field without clipping the digits.
       expect(await price.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);

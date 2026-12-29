@@ -4,7 +4,10 @@ import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
+import { heightOf } from './utils/height-of'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import { openOrderMenu } from './utils/workshop-order-page'
 
 /**
  * AUT-2650, AUT-3325: "Fahrzeug übergeben" on the completed or invoiced order, the paid invoice, the pickup card of the board and in Strg+K. The handover is a
@@ -16,6 +19,7 @@ const ORDER_ID = 'order-handover'
 const HANDED_OVER_AT = '2026-12-14T18:22:00.000Z'
 const PLACEHOLDER = 'Teile, Kunden, Fahrzeuge, Aufträge…'
 const ACTION = 'Fahrzeug übergeben'
+const REVERT = 'Übergabe zurücknehmen'
 const VIEWPORTS = [
   { width: 375, height: 812 },
   { width: 1280, height: 800 },
@@ -183,6 +187,11 @@ async function openPalette(page: Page) {
   return input
 }
 
+/** "Fahrzeug übergeben" stands in the "⋯" of the order header; an unpaid invoice is a note below it. */
+async function openHandoverEntry(page: Page) {
+  return (await openOrderMenu(page)).getByRole('menuitem', { name: ACTION })
+}
+
 for (const viewport of VIEWPORTS) {
   test.describe(`AUT-2650, AUT-3325 vehicle handover at ${viewport.width}px`, () => {
     test.use({ viewport })
@@ -191,14 +200,15 @@ for (const viewport of VIEWPORTS) {
       const state = await mockOrder(page, { status: 'PAID' })
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
-      const button = page.getByRole('button', { name: ACTION })
-      await expect(button).toBeVisible()
-      await expect(page.getByTestId('order-handover-invoice-open')).toHaveCount(0)
-      await button.click()
+      const entry = await openHandoverEntry(page)
+      await expect(entry).toBeVisible()
+      await expect(entry).not.toContainText('Rechnung offen')
+      await entry.click()
 
-      await expect(page.getByTestId('order-handed-over')).toContainText(/Übergeben 14\.12\.2026, \d{2}:\d{2}/)
-      await expect(page.getByRole('button', { name: ACTION })).toHaveCount(0)
-      expect(state.handovers).toBe(1)
+      await expect(page.getByTestId('order-handed-over')).toContainText(/Übergeben\s*14\.12\.2026, \d{2}:\d{2}/)
+      await expect(await openHandoverEntry(page)).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect.poll(() => state.handovers).toBe(1)
       await page.getByTestId('order-handed-over').scrollIntoViewIfNeeded()
       await testInfo.attach(`vehicle-handover-done-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
@@ -207,11 +217,10 @@ for (const viewport of VIEWPORTS) {
       const state = await mockOrder(page, null)
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
-      const button = page.getByRole('button', { name: ACTION })
+      const button = await openHandoverEntry(page)
       await expect(button).toBeEnabled()
-      await expect(page.getByTestId('order-handover-invoice-open')).toHaveText('Rechnung offen')
+      await expect(button).toContainText('Rechnung offen')
       if (viewport.width === 375) await expectNoPageScroll(page)
-      await button.scrollIntoViewIfNeeded()
       await testInfo.attach(`vehicle-handover-invoice-open-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await button.click()
@@ -223,15 +232,14 @@ for (const viewport of VIEWPORTS) {
       const state = await mockOrder(page, { status: 'DRAFT' })
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
-      const button = page.getByRole('button', { name: ACTION })
+      const button = await openHandoverEntry(page)
       await expect(button).toBeEnabled()
-      await expect(page.getByTestId('order-handover-invoice-open')).toHaveText('Rechnung offen')
-      await button.scrollIntoViewIfNeeded()
+      await expect(button).toContainText('Rechnung offen')
       await testInfo.attach(`vehicle-handover-invoice-unpaid-open-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await button.click()
       await expect(page.getByTestId('order-handed-over')).toBeVisible()
-      expect(state.handovers).toBe(1)
+      await expect.poll(() => state.handovers).toBe(1)
       await page.getByTestId('order-handed-over').scrollIntoViewIfNeeded()
       await testInfo.attach(`vehicle-handover-invoice-unpaid-done-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
@@ -256,19 +264,20 @@ for (const viewport of VIEWPORTS) {
       const state = await mockInvoicedOrder(page)
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
-      const button = page.getByRole('button', { name: ACTION })
-      await expect(page.getByTestId('order-handover-invoice-open')).toHaveText('Rechnung offen')
-      await button.scrollIntoViewIfNeeded()
+      const button = await openHandoverEntry(page)
+      await expect(button).toBeEnabled()
+      await expect(button).toContainText('Rechnung offen')
       await testInfo.attach(`vehicle-handover-invoiced-order-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await button.click()
       await expect(page.getByTestId('order-handed-over')).toContainText('Übergeben')
       expect(state.handovers).toBe(1)
-      // An invoiced order refuses the undo (AUT-3750): neither the toast nor the header offers it.
+      // An invoiced order refuses the undo (AUT-3750): neither the toast nor the menu offers it.
       const toast = page.locator('[data-sonner-toast]')
       await expect(toast).toBeVisible()
       await expect(toast.getByRole('button', { name: 'Rückgängig' })).toHaveCount(0)
-      await expect(page.getByRole('button', { name: 'Übergabe zurücknehmen' })).toHaveCount(0)
+      await expect((await openOrderMenu(page)).getByRole('menuitem', { name: REVERT })).toHaveCount(0)
+      await page.keyboard.press('Escape')
       await page.getByTestId('order-handed-over').scrollIntoViewIfNeeded()
       await testInfo.attach(`vehicle-handover-invoiced-no-undo-de-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
     })
@@ -281,7 +290,6 @@ for (const viewport of VIEWPORTS) {
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
       // Abgeschlossen: issue the invoice on the order.
-      await expect(page.getByRole('button', { name: ACTION })).toBeVisible()
       await page.getByRole('button', { name: deWorkshop.checkout.primaryAction, exact: true }).click()
       await page.getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true }).click()
       await page.getByRole('alertdialog').getByRole('button', { name: deWorkshop.checkoutSummary.issue, exact: true }).click()
@@ -289,11 +297,9 @@ for (const viewport of VIEWPORTS) {
       // Verrechnet: the action must still be there.
       await expect(page.getByRole('alertdialog')).toHaveCount(0)
       await expect(page.getByText('Verrechnet').filter({ visible: true }).first()).toBeVisible()
-      // The billing panel covers the header: close it to see the action.
-      await page.getByRole('button', { name: deWorkshop.checkout.close, exact: true }).click()
-      const afterIssue = page.getByRole('button', { name: ACTION })
-      await expect(afterIssue).toBeVisible()
-      await afterIssue.scrollIntoViewIfNeeded()
+      // Issuing closes the billing panel, which covered the header.
+      await expect(page.getByRole('button', { name: deWorkshop.checkout.close, exact: true })).toHaveCount(0)
+      await expect(await openHandoverEntry(page)).toBeVisible()
       await testInfo.attach(`vehicle-handover-after-issue-de-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
       await new AutoCorePage(page, 'Invoice').navigate(`/sales/invoices/${INVOICE_ID}`)
@@ -317,9 +323,10 @@ for (const viewport of VIEWPORTS) {
 
       await button.click()
       await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
-      await expect(page.getByTestId('order-handed-over')).toContainText(/Übergeben 14\.12\.2026, \d{2}:\d{2}/)
-      await expect(page.getByRole('button', { name: ACTION })).toHaveCount(0)
-      expect(state.handovers).toBe(1)
+      await expect(page.getByTestId('order-handed-over')).toContainText(/Übergeben\s*14\.12\.2026, \d{2}:\d{2}/)
+      await expect(await openHandoverEntry(page)).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect.poll(() => state.handovers).toBe(1)
       await page.getByTestId('order-handed-over').scrollIntoViewIfNeeded()
       await testInfo.attach(`vehicle-handover-after-payment-done-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       expect(crashes).toEqual([])
@@ -329,10 +336,10 @@ for (const viewport of VIEWPORTS) {
       await mockInvoicedOrder(page, { paid: true, handoverFails: true })
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
-      await page.getByRole('button', { name: ACTION }).click()
+      await (await openHandoverEntry(page)).click()
       await expect(page.locator('[data-sonner-toast][data-type="error"]')).toContainText('verrechneten Auftrag')
       await expect(page.getByTestId('order-handed-over')).toHaveCount(0)
-      await expect(page.getByRole('button', { name: ACTION })).toBeVisible()
+      await expect(await openHandoverEntry(page)).toBeVisible()
       await testInfo.attach(`vehicle-handover-invoiced-error-de-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
     })
 
@@ -421,20 +428,19 @@ for (const viewport of VIEWPORTS) {
       await page.route(/\/api\/tenant-members(\?.*)?$/, (route) => route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, totalPages: 1 } })))
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
-      const revert = page.getByRole('button', { name: 'Übergabe zurücknehmen' })
+      const revert = (await openOrderMenu(page)).getByRole('menuitem', { name: REVERT })
       await expect(revert).toBeVisible()
-      expect((await revert.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(revert)).toBeGreaterThanOrEqual(44)
       if (viewport.width === 375) await expectNoPageScroll(page)
-      await revert.scrollIntoViewIfNeeded()
       await testInfo.attach(`vehicle-handover-revert-action-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await revert.click()
-      await expect(page.getByRole('button', { name: ACTION })).toBeVisible()
       await expect(page.getByTestId('order-handed-over')).toHaveCount(0)
+      await expect(await openHandoverEntry(page)).toBeVisible()
       expect(state.reverts).toBe(1)
       await testInfo.attach(`vehicle-handover-reverted-order-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-      await page.getByTestId('audit-history-link').click()
+      await page.getByRole('menuitem', { name: deCommon.actions.auditHistory }).click()
       await page.getByRole('button', { name: /Details zu UPDATE Werkstattauftrag/ }).filter({ visible: true }).click()
       await expect(page.getByText('Fahrzeug übergeben am').filter({ visible: true }).first()).toBeVisible()
       await testInfo.attach(`vehicle-handover-revert-history-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -450,7 +456,7 @@ for (const viewport of VIEWPORTS) {
       )
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
-      await page.getByRole('button', { name: 'Übergabe zurücknehmen' }).click()
+      await (await openOrderMenu(page)).getByRole('menuitem', { name: REVERT }).click()
       await expect(page.getByText('Die Übergabe eines verrechneten Auftrags lässt sich nicht zurücknehmen.')).toBeVisible()
       await expect(page.getByTestId('order-handed-over')).toBeVisible()
       await testInfo.attach(`vehicle-handover-revert-refused-de-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
@@ -489,7 +495,7 @@ test.describe('AUT-3197 handover of a car with a safety defect', () => {
     await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 
     await expect(page.getByTestId('safety-defect-warning')).toContainText('Traggelenk links ausgeschlagen')
-    await page.getByRole('button', { name: ACTION }).click()
+    await (await openHandoverEntry(page)).click()
     const dialog = page.getByRole('alertdialog')
     await dialog.getByRole('radio', { name: 'Ja' }).check()
     await dialog.getByRole('textbox', { name: /Informierte Person/ }).fill('Max Muster')

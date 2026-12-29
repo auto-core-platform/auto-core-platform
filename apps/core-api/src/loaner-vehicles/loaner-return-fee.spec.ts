@@ -31,6 +31,8 @@ function bookingRow(orderId: string | null) {
     driver_licence_checked: true,
     licence_checked_by_id: null,
     notes: null,
+    agreed_daily_rate_cents: 3900,
+    daily_rate_reason: null,
     createdAt: NOW,
     updatedAt: NOW,
   };
@@ -105,9 +107,6 @@ function setup(options: {
   const prisma = {
     loanerBooking: {
       findFirst: jest.fn().mockResolvedValue(bookingRow(options.orderId)),
-    },
-    loanerVehicle: {
-      findFirst: jest.fn().mockResolvedValue({ daily_rate_cents: 3900 }),
     },
     workshopOrder: tx.workshopOrder,
     financeSettings: tx.financeSettings,

@@ -59,6 +59,8 @@ export interface FitmentSearchModalProps {
   isIdentityStale: boolean
   /** False for a VIN that is not 17 characters: no data provider can resolve it (AUT-3647). */
   canResolveIdentity?: boolean
+  /** False without a data provider: the stale notice then offers no lookup (AUT-4745). */
+  lookupAvailable?: boolean
   onSearchSessionUpdate: (metadata: CatalogSourceMetadata) => void
   onRequestResolveIdentity: () => void
 }
@@ -86,7 +88,9 @@ function isPartsItem(
 }
 
 /** Why the external search is blocked; the resolve action only where it can succeed. */
-function IdentityNotice({ canResolve, onRequestResolve }: { canResolve: boolean; onRequestResolve: () => void }) {
+type IdentityNoticeProps = { canResolve: boolean; lookupAvailable: boolean; onRequestResolve: () => void }
+
+function IdentityNotice({ canResolve, lookupAvailable, onRequestResolve }: IdentityNoticeProps) {
   const { t } = useTranslation('workshop')
   if (!canResolve) {
     return <div className='border-b px-6 py-3 text-sm text-muted-foreground'>{t('vehicleIdentity.vinNot17')}</div>
@@ -94,9 +98,11 @@ function IdentityNotice({ canResolve, onRequestResolve }: { canResolve: boolean;
   return (
     <div className='border-b bg-warning/10 px-6 py-3 text-sm text-warning'>
       {t('catalog.fitmentModal.identityStale')}
-      <Button type='button' variant='link' className='h-auto px-2 text-warning' onClick={onRequestResolve}>
-        {t('catalog.fitmentModal.reResolve')}
-      </Button>
+      {lookupAvailable && (
+        <Button type='button' variant='link' className='h-auto px-2 text-warning' onClick={onRequestResolve}>
+          {t('catalog.fitmentModal.reResolve')}
+        </Button>
+      )}
     </div>
   )
 }
@@ -109,6 +115,7 @@ export function FitmentSearchModal({
   oemConcernCode,
   isIdentityStale,
   canResolveIdentity = true,
+  lookupAvailable = true,
   onSearchSessionUpdate,
   onRequestResolveIdentity,
 }: FitmentSearchModalProps) {
@@ -316,7 +323,11 @@ export function FitmentSearchModal({
           </DialogHeader>
 
           {(isIdentityStale || identityConflict) && (
-            <IdentityNotice canResolve={canResolveIdentity} onRequestResolve={onRequestResolveIdentity} />
+            <IdentityNotice
+              canResolve={canResolveIdentity}
+              lookupAvailable={lookupAvailable}
+              onRequestResolve={onRequestResolveIdentity}
+            />
           )}
 
           <Tabs

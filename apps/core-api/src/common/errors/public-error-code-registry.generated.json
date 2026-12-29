@@ -941,6 +941,26 @@
       "public": true,
       "params": []
     },
+    "CHECK_IN_ADDENDUM_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_ADDENDUM_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_ADDENDUM_LIMIT": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_ADDENDUM_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_ADDENDUM_ORDER_CANCELLED": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_CHECKLIST_INCOMPLETE": {
       "public": true,
       "params": []
@@ -4346,6 +4366,10 @@
       "public": true,
       "params": []
     },
+    "LOANER_RATE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "LOANER_RETURN_BEFORE_HANDOVER": {
       "public": true,
       "params": []
@@ -7366,6 +7390,10 @@
       ]
     },
     "VEHICLE_IDENTITY_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_IDENTITY_PROVIDER_UNAVAILABLE": {
       "public": true,
       "params": []
     },

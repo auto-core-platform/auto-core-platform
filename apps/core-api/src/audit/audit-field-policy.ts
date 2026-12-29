@@ -74,6 +74,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'fuel_out',
     'fuel_in',
     'driver_licence_checked',
+    'agreed_daily_rate_cents',
     ...TIMESTAMPS,
   ],
   /** AUT-2665: ids, enums, flags, numbers and timestamps only; name, contact, address, VAT id, notes and custom fields stay out. */

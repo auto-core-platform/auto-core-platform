@@ -184,7 +184,7 @@
     },
     "fetchData": "Fahrzeugdaten abrufen",
     "fetchDataTitle": "Fahrzeugdaten abrufen?",
-    "fetchDataText": "Marke, Modell, Baujahr und Motordaten werden durch die Anbieterdaten ersetzt.",
+    "fetchDataText": "Leere Felder werden ergänzt. Abweichungen wählen Sie selbst.",
     "fetchDataConfirm": "Abrufen",
     "fetchDataDone": "Fahrzeugdaten abgerufen",
     "fetchDataFailed": "Abruf fehlgeschlagen",
@@ -928,5 +928,17 @@
     "color": "Farbe",
     "nationalCode": "Nationaler Code",
     "powerRange": "Ganze Zahl von 0 bis 2000"
+  },
+  "dataDifferences": {
+    "title": "Abweichende Fahrzeugdaten",
+    "current": "Bisher: {{value}}",
+    "suggested": "Neu: {{value}}",
+    "apply": "Übernehmen",
+    "keep": "Alles behalten",
+    "selectFirst": "Mindestens einen Wert auswählen",
+    "saved": "Fahrzeugdaten übernommen",
+    "saveFailed": "Speichern fehlgeschlagen",
+    "hsn": "HSN",
+    "tsn": "TSN"
   }
 }

@@ -57,10 +57,15 @@ export function unassignedPhotoIds(
 export function checkInPhotoState(
   queued: CheckInQueuedPhotoRecord[],
   mediaQuery: { isError: boolean; isLoading: boolean; refetch: () => unknown },
+  /** Picked photos that are not in the queue yet: completing waits for them too. */
+  preparingIds: string[] = [],
 ) {
   const pending = pendingCheckInPhotos(queued)
   return {
-    block: checkInPhotoBlock({ pending, mediaUnavailable: mediaQuery.isError || mediaQuery.isLoading }),
+    block: checkInPhotoBlock({
+      pending: { ...pending, ...Object.fromEntries(preparingIds.map((id) => [id, 'waiting' as const])) },
+      mediaUnavailable: mediaQuery.isError || mediaQuery.isLoading,
+    }),
     givenUp: Object.keys(pending).filter((id) => pending[id] === 'missing'),
     summary: {
       pendingPhotos: pending,

@@ -13,6 +13,8 @@ export interface DocumentTotalLine {
   /** Formatted amount. */
   text: string
   testId?: string
+  /** Short state behind the amount, e.g. "Offen". */
+  badge?: ReactNode
 }
 
 export interface DocumentTotalsBarProps {
@@ -34,6 +36,8 @@ export interface DocumentTotalsBarProps {
   primaryAction: ReactNode
   /** Why the primary action is disabled: one short visible line under it, linked by the caller with `aria-describedby`. */
   disabledReason?: { id: string; text: string | null | undefined }
+  /** The reason has a line of its own that is always there, so the bar keeps its height while the page loads. */
+  steadyReason?: boolean
   /** Content that expands below the bar (e.g. the checkout panel). */
   children?: ReactNode
   /** The expanded content scrolls inside the bar on phones. */
@@ -93,10 +97,12 @@ export function DocumentTotalsBar({
   label,
   className,
   compactOnPhone = false,
+  steadyReason = false,
   ...amounts
 }: DocumentTotalsBarProps) {
   const layout = LAYOUT[compactOnPhone ? 'compact' : 'full']
   const stickyChromeRef = useStickyBottomChromeHeight<HTMLDivElement>()
+  const reasonLine = disabledReason ? { id: disabledReason.id, reason: disabledReason.text } : null
   return (
     <section
       id={id}
@@ -104,7 +110,10 @@ export function DocumentTotalsBar({
       data-sticky-bottom-chrome=""
       data-testid="document-totals"
       className={cn(
-        'sticky bottom-[var(--phone-nav-h)] z-20 -mx-4 bg-background/95 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] backdrop-blur md:-mx-6',
+        'sticky bottom-[var(--phone-nav-h)] z-20 -mx-4 md:-mx-6',
+        // On a wide screen the bar runs to both edges; its content stays in line with the columns. A border image is
+        // painted outside the box without making the page wider: 12px shadow, 1px line, then the surface.
+        '[border-image:linear-gradient(to_bottom,transparent,rgb(15_23_42/0.08)_12px,var(--border)_12px,var(--border)_13px,var(--card)_13px)_fill_0//12px_100vw_0]',
         expanded && 'max-md:max-h-[calc(100dvh-var(--phone-nav-h))] max-md:overflow-y-auto',
         className,
       )}
@@ -113,8 +122,9 @@ export function DocumentTotalsBar({
         ref={stickyChromeRef}
         data-sticky-bottom-chrome-measure=""
         className={cn(
-          'border-t px-4 pt-3 pb-4 md:px-6 md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))]',
+          'px-4 pt-3 pb-4 md:px-6 md:pb-[calc(1rem+env(safe-area-inset-bottom,0px))]',
           layout.inner,
+          steadyReason && 'pb-2 md:pb-2',
         )}
       >
         <div className={cn('flex items-end justify-between gap-x-6 gap-y-3', layout.row)}>
@@ -124,9 +134,14 @@ export function DocumentTotalsBar({
           </div>
           <div className={cn('flex min-w-0 flex-col items-end gap-1 max-md:w-full max-md:items-stretch', layout.action)}>
             {primaryAction}
-            {disabledReason ? <DisabledReason id={disabledReason.id} reason={disabledReason.text} className={cn('text-right max-md:text-left', layout.reason)} /> : null}
+            {reasonLine && !steadyReason ? <DisabledReason {...reasonLine} className={cn('text-right max-md:text-left', layout.reason)} /> : null}
           </div>
         </div>
+        {reasonLine && steadyReason ? (
+          <div className="mt-1 h-4 text-right">
+            <DisabledReason {...reasonLine} className="truncate" />
+          </div>
+        ) : null}
       </div>
       {children}
     </section>
@@ -142,6 +157,7 @@ function Line({ line, strong = false, className }: { line: DocumentTotalLine; st
       <dd className={cn('whitespace-nowrap tabular-nums', strong ? 'text-xl font-semibold tracking-tight' : 'text-sm')}>
         {line.text}
       </dd>
+      {line.badge ? <dd className="self-center">{line.badge}</dd> : null}
     </div>
   )
 }

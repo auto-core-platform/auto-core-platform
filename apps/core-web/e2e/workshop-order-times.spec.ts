@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { expectReasonUnderButton } from './utils/reason-under-button'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockBay, createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { openMoreDetails } from './utils/workshop-order-page'
 
 const ORDER_ID = 'wo-times-2073'
 
@@ -85,6 +86,7 @@ test.describe('AUT-2073: order detail times', () => {
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
     await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+    await openMoreDetails(page)
     return () => patchBody
   }
 

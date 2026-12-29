@@ -51,12 +51,12 @@ describe('TaskMechanicControl (AUT-4739)', () => {
   })
   afterEach(cleanup)
 
-  it('shows the mechanic of the order in grey without an own one', () => {
+  it('shows the mechanic of the order without an own one, named for screen readers', () => {
     render(<TaskMechanicControl order={order()} task={task()} />)
     const picker = screen.getByTestId('task-mechanic-picker-task-1')
     expect(picker).toHaveTextContent('Anna Elektrik')
-    expect(picker).toHaveClass('text-muted-foreground')
-    expect(screen.getByText('Wer')).toBeInTheDocument()
+    expect(picker).toHaveClass('text-foreground')
+    expect(picker).toHaveAccessibleName('Mechaniker: Anna Elektrik')
   })
 
   it('shows an own mechanic in normal colour, also an inactive one', () => {
@@ -117,8 +117,17 @@ describe('TaskMechanicControl (AUT-4739)', () => {
     expect(screen.queryByTestId('task-mechanic-picker-task-1')).toBeNull()
   })
 
+  it('offers "Zuweisen" in grey when nobody is set', () => {
+    render(<TaskMechanicControl order={order({ mechanicId: null })} task={task()} />)
+    const picker = screen.getByTestId('task-mechanic-picker-task-1')
+    expect(picker).toHaveTextContent('Zuweisen')
+    expect(picker).toHaveClass('text-muted-foreground')
+    expect(picker).toHaveAccessibleName('Mechaniker: Nicht zugewiesen')
+  })
+
   it('says unassigned only when nobody is set, not when names are unknown', () => {
     state.loaded = false
+    state.role = 'TECH'
     const { rerender } = render(<TaskMechanicControl order={order()} task={task()} />)
     expect(screen.getByTestId('task-mechanic-task-1')).not.toHaveTextContent('Nicht zugewiesen')
     rerender(<TaskMechanicControl order={order({ mechanicId: null })} task={task()} />)
@@ -128,7 +137,7 @@ describe('TaskMechanicControl (AUT-4739)', () => {
   it('has English texts', async () => {
     await changeUiLanguage('en')
     render(<TaskMechanicControl order={order()} task={task()} />)
-    expect(screen.getByText('Who')).toBeInTheDocument()
+    expect(screen.getByTestId('task-mechanic-picker-task-1')).toHaveAccessibleName('Mechanic: Anna Elektrik')
   })
 })
 

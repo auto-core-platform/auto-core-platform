@@ -762,7 +762,7 @@ OWNER/ADMIN only.
 
 | Component | Location | Purpose |
 |-----------|----------|---------|
-| `VehicleIdentityBanner` | workshop order header | Brand/concern, keys, re-resolve |
+| `VehicleIdentityBanner` | workshop order, vehicle rows below the tasks | Brand/concern, keys, re-resolve |
 | `FitmentSearchModal` | workshop task lines | Per-concern external search + ask/fallback |
 | `CatalogSourceBanner` | search modal + order | Copy from `fallbackReason` / `sourceUsed` |
 | `PartsShortageQueue` | `/workshop/parts-demand` | Clerk: one order / all orders |

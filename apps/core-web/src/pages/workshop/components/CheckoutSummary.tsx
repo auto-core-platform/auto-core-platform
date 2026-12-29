@@ -10,8 +10,7 @@ import { UnpricedLinesNote } from './UnpricedLinesNote'
 import { unpricedCheckoutLines } from './unpriced-lines'
 import type { CostBearerView } from './cost-bearer-view'
 import type { TFunction } from 'i18next'
-import { ChevronDown, ChevronRight } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { ChevronDown, ChevronRight, X } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -86,7 +85,6 @@ type CheckoutInvoiceActionsProps = Pick<
   CheckoutSummaryProps,
   | 'activeInvoiceId'
   | 'fetchedInvoice'
-  | 'isInvoiceLoading'
   | 'canCreateDraftInCheckout'
   | 'canIssueInvoiceInCheckout'
   | 'createDraftPending'
@@ -194,16 +192,16 @@ function CheckoutPrimaryInvoiceButton({
   if (!creating && fetchedInvoice?.status !== 'DRAFT') return null
   const pending = creating ? createPending : issuePending
   return (
-    <div className='flex flex-col items-start gap-1'>
+    <div className='flex flex-col items-end gap-1'>
       <WorkOrderDetailActionButton
         binding={binding}
         actionId={creating ? ENTITY_ACTION_IDS.workOrderCreateDraftInvoice : ENTITY_ACTION_IDS.workOrderIssueInvoice}
         page={page}
         whenUnavailable='disable'
         variant='default'
-        size='sm'
+        size='lg'
         showIcon={false}
-        className='max-md:min-h-11'
+        className='max-md:min-h-11 max-md:px-4'
         disabled={creating ? createDisabled : issueDisabled}
         aria-describedby={disabledReasonDescribedBy(ISSUE_REASON_ID, reason)}
         aria-busy={pending}
@@ -214,23 +212,15 @@ function CheckoutPrimaryInvoiceButton({
   )
 }
 
-function CheckoutInvoiceNote({
-  activeInvoiceId,
-  isInvoiceLoading,
-}: Pick<CheckoutInvoiceActionsProps, 'activeInvoiceId' | 'isInvoiceLoading'>) {
-  const { t } = useTranslation('workshop')
-  if (!activeInvoiceId) return null
-  return (
-    <>
-      {isInvoiceLoading && <span className='text-xs text-muted-foreground'>{t('checkoutSummary.loadingInvoice')}</span>}
-    </>
-  )
+/** The invoice is still to be created or issued, so the main action of the open billing is that step. */
+export function hasOpenInvoiceStep({ activeInvoiceId, fetchedInvoice }: Pick<CheckoutSummaryProps, 'activeInvoiceId' | 'fetchedInvoice'>): boolean {
+  return !activeInvoiceId || fetchedInvoice?.status === 'DRAFT'
 }
 
-function CheckoutInvoiceActions({
+/** The main action of the page while the billing is open: create the draft, then issue it. */
+export function CheckoutInvoiceMainAction({
   activeInvoiceId,
   fetchedInvoice,
-  isInvoiceLoading,
   canCreateDraftInCheckout,
   canIssueInvoiceInCheckout,
   createDraftPending,
@@ -248,7 +238,7 @@ function CheckoutInvoiceActions({
   })
 
   return (
-    <div ref={containerRef} className='flex flex-wrap items-center gap-2'>
+    <div ref={containerRef}>
       <CheckoutInvoiceProgress creatingDraft={createDraftPending} issuing={issuePending} />
       <CheckoutPrimaryInvoiceButton
         activeInvoiceId={activeInvoiceId}
@@ -261,13 +251,6 @@ function CheckoutInvoiceActions({
         issuePending={issuePending}
         issueBlocked={issueBlocked}
       />
-      <DraftMaintenanceButtons
-        actionBinding={actionBinding}
-        activeInvoiceId={activeInvoiceId}
-        fetchedInvoice={fetchedInvoice}
-        canChange={canIssueInvoiceInCheckout}
-      />
-      <CheckoutInvoiceNote activeInvoiceId={activeInvoiceId} isInvoiceLoading={isInvoiceLoading} />
     </div>
   )
 }
@@ -320,11 +303,11 @@ type CheckoutTotalsProps = Pick<
 
 /** AUT-4368: one VAT line per rate; the footer of a phone shows only the gross. */
 function CheckoutVatRows({ groups, totals }: { groups: GroupedCheckoutTask[]; totals: CheckoutBilling }) {
-  const { t } = useTranslation('workshop')
+  const { t } = useTranslation(['workshop', 'sales'])
   const buckets = checkoutVatBuckets(groups, totals.tax, totals.shopSupplies)
   const rows =
     buckets && buckets.length > 1
-      ? buckets.map(({ rate, tax }) => ({ key: rate, label: t('checkout.totals.vatRate', { rate }), tax }))
+      ? buckets.map(({ rate, tax }) => ({ key: rate, label: t('sales:orders.totals.tax', { rate }), tax }))
       : [{ key: 0, label: t('checkoutSummary.vat'), tax: totals.tax }]
   return rows.map((row) => (
     <div key={row.key} className='flex items-center justify-between text-sm' data-testid='checkout-summary-vat'>
@@ -334,7 +317,10 @@ function CheckoutVatRows({ groups, totals }: { groups: GroupedCheckoutTask[]; to
   ))
 }
 
-/** The order's totals; with several payers the amounts per cost bearer instead, so no order total reads as the price. */
+/**
+ * With several payers the amounts per cost bearer. Else the footer already shows the totals: only what it cannot show
+ * stands here, the discounts, and on a phone net and VAT.
+ */
 function CheckoutTotals({
   costBearers,
   orderInvoices = [],
@@ -350,16 +336,20 @@ function CheckoutTotals({
     )
   }
   return (
-    <div className='flex justify-end'>
-      <div className='w-full max-w-md rounded-xl border bg-muted/20 p-4 space-y-2'>
-        <div className='flex items-center justify-between text-sm'>
-          <span className='text-muted-foreground'>{t('checkoutSummary.subtotal')}</span>
-          <span>{formatCurrency(totals.subtotal)}</span>
-        </div>
-        <div className='flex items-center justify-between text-sm'>
-          <span className='text-muted-foreground'>{t('checkoutSummary.totalDiscounts')}</span>
-          <span>-{formatCurrency(totals.discountTotal)}</span>
-        </div>
+    <div className={cn('flex justify-end', totals.discountTotal === 0 && 'md:hidden')}>
+      <div className='w-full max-w-sm space-y-1.5 md:pr-4'>
+        {totals.discountTotal !== 0 && (
+          <>
+            <div className='flex items-center justify-between text-sm'>
+              <span className='text-muted-foreground'>{t('checkoutSummary.subtotal')}</span>
+              <span>{formatCurrency(totals.subtotal)}</span>
+            </div>
+            <div className='flex items-center justify-between text-sm'>
+              <span className='text-muted-foreground'>{t('checkoutSummary.totalDiscounts')}</span>
+              <span>-{formatCurrency(totals.discountTotal)}</span>
+            </div>
+          </>
+        )}
         <div className='flex items-center justify-between text-sm'>
           <span className='text-muted-foreground'>{t('checkoutSummary.net')}</span>
           <span>{formatCurrency(totals.net)}</span>
@@ -375,8 +365,19 @@ function CheckoutTotals({
   )
 }
 
-export function CheckoutSummary(props: CheckoutSummaryProps & CheckoutActionBindingProps) {
+export function CheckoutSummary(
+  props: CheckoutSummaryProps &
+    CheckoutActionBindingProps & {
+      onClose: () => void
+      /** Below the title: why a draft is blocked, missing references. */
+      notices?: ReactNode
+    },
+) {
   const {
+    onClose,
+    notices,
+    isInvoiceLoading,
+    canIssueInvoiceInCheckout,
     activeInvoiceId,
     fetchedInvoice,
     isLocked,
@@ -396,19 +397,40 @@ export function CheckoutSummary(props: CheckoutSummaryProps & CheckoutActionBind
   const page = { reopenTask: onReopenTask }
 
   return (
-    <Card className='border-primary/20'>
-      <CardHeader className='pb-3'>
-        <div className='flex flex-wrap items-center justify-between gap-3'>
-          <div className='flex items-center gap-2'>
-            <CardTitle as='h3' className='text-base font-semibold'>{checkoutTitle(t, activeInvoiceId, fetchedInvoice)}</CardTitle>
-            <InfoHint label={t('checkoutSummary.infoLabel')} data-testid='checkout-summary-hint'>
-              {t('checkoutSummary.infoText')}
-            </InfoHint>
-          </div>
-          <CheckoutInvoiceActions {...props} />
+    <section className='space-y-4'>
+      <div className='flex flex-wrap items-center gap-2'>
+        <div className='mr-auto flex items-center gap-2'>
+          <h2 className='text-lg font-semibold tracking-tight'>{checkoutTitle(t, activeInvoiceId, fetchedInvoice)}</h2>
+          <InfoHint label={t('checkoutSummary.infoLabel')} data-testid='checkout-summary-hint'>
+            {t('checkoutSummary.infoText')}
+          </InfoHint>
+          {isInvoiceLoading && activeInvoiceId ? (
+            <span className='text-xs text-muted-foreground'>{t('checkoutSummary.loadingInvoice')}</span>
+          ) : null}
         </div>
-      </CardHeader>
-      <CardContent className='space-y-4'>
+        <div className='flex flex-wrap items-center gap-2 empty:hidden max-md:order-last max-md:w-full'>
+          <DraftMaintenanceButtons
+            actionBinding={actionBinding}
+            activeInvoiceId={activeInvoiceId}
+            fetchedInvoice={fetchedInvoice}
+            canChange={canIssueInvoiceInCheckout}
+          />
+        </div>
+        <WorkOrderDetailActionButton
+          binding={actionBinding}
+          actionId={ENTITY_ACTION_IDS.workOrderCheckout}
+          page={{ toggleCheckout: onClose }}
+          variant='ghost'
+          size='icon'
+          icon={X}
+          iconClassName='size-4'
+          label=''
+          aria-label={t('checkout.close')}
+          title={t('checkout.close')}
+          className='size-9 max-md:size-11'
+        />
+      </div>
+      {notices}
         <DraftStaleNote groups={groupedCheckoutTasks} invoice={fetchedInvoice} />
         {invoiceWarning}
         {!isLocked && <UnpricedLinesNote lines={unpricedCheckoutLines(groupedCheckoutTasks)} testId='checkout-unpriced-lines' />}
@@ -467,7 +489,7 @@ export function CheckoutSummary(props: CheckoutSummaryProps & CheckoutActionBind
                             <button
                               type='button'
                               className='font-semibold text-left max-md:min-h-11'
-                              onClick={() => onReopenTask(task.id)}
+                              onClick={() => onToggleGroup(task.id)}
                             >
                               {task.title}
                             </button>
@@ -494,6 +516,7 @@ export function CheckoutSummary(props: CheckoutSummaryProps & CheckoutActionBind
                               value={taskDiscountPercent}
                               onChange={(e) => onTaskDiscountValueChange(task.id, e.target.value)}
                               className='h-8 w-full min-w-0 pr-6 text-right max-md:h-11 md:w-[110px]'
+                              data-checkout-discount=''
                               inputMode='decimal'
                               placeholder='0'
                               aria-label={t('checkoutSummary.taskDiscountFor', { task: task.title })}
@@ -545,6 +568,7 @@ export function CheckoutSummary(props: CheckoutSummaryProps & CheckoutActionBind
                             value={line.discount.value}
                             onChange={(e) => onLineDiscountValueChange(line.rowKey, e.target.value)}
                             className='h-8 w-full min-w-0 text-right max-md:h-11 md:w-[110px]'
+                            data-checkout-discount=''
                             inputMode='decimal'
                             placeholder='0'
                             disabled={isLocked || !takesDiscount(line)}
@@ -565,7 +589,6 @@ export function CheckoutSummary(props: CheckoutSummaryProps & CheckoutActionBind
         </div>
 
         <CheckoutTotals {...props} />
-      </CardContent>
-    </Card>
+    </section>
   )
 }

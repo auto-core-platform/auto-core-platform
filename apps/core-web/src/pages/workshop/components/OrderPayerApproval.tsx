@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { useUpdateWorkshopOrder } from '@/api/workshop'
 import { fetchPayerApprovalPdf } from '@/api/workshop/payer-approval'
 import type { WorkshopOrder } from '@/api/types'
+import { menuEntry } from '@/components/document/DocumentMoreMenu'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -123,11 +124,8 @@ function usePayerActions(order: WorkshopOrder, context: PayerApprovalContext, ed
   return { editApprover, recordApproval, openDocument, record, access }
 }
 
-/**
- * AUT-4588: who approves, the payer's order number and approval. A private order shows one button only; an invoiced or
- * cancelled order is read-only.
- */
-export function OrderPayerApproval({ order }: { order: WorkshopOrder }) {
+/** Approver, order number and approval of the payer; `entries` asks for them from the payer menu while none is there. */
+export function useOrderPayerApproval(order: WorkshopOrder) {
   const { t } = useTranslation('workshop')
   const [asked, setAsked] = useState(false)
   const [recording, setRecording] = useState(false)
@@ -145,11 +143,16 @@ export function OrderPayerApproval({ order }: { order: WorkshopOrder }) {
     [order, t],
   )
   const actions = usePayerActions(order, context, editable, expanded)
-  const buttonProps = { record: actions.record, runContext: context, access: actions.access, size: 'sm', showIcon: false, className: 'min-h-11 sm:min-h-8' } as const
+  const entries = editable && !expanded ? menuEntry(actions.editApprover, actions.record, context, actions.access) : []
+  return { order, editable, expanded, context, actions, entries, recording, setRecording }
+}
 
-  if (!expanded) {
-    return editable ? <RegistryActionButton action={actions.editApprover} {...buttonProps} label={t('payerApproval.approver')} /> : null
-  }
+/** AUT-4588: who approves, the payer's order number and approval. An invoiced or cancelled order is read-only. */
+export function OrderPayerApproval({ approval }: { approval: ReturnType<typeof useOrderPayerApproval> }) {
+  const { t } = useTranslation('workshop')
+  const { order, editable, expanded, context, actions, recording, setRecording } = approval
+  if (!expanded) return null
+  const buttonProps = { record: actions.record, runContext: context, access: actions.access, size: 'sm', showIcon: false, className: 'min-h-11 sm:min-h-8' } as const
 
   return (
     <div className='space-y-3' data-testid='order-payer-approval'>

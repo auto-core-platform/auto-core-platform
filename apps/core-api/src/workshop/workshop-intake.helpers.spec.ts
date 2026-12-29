@@ -248,8 +248,29 @@ describe('workshop-intake.helpers', () => {
           { plate_normalized: { contains: 'ABC' } },
           { make: { contains: 'ABC', mode: 'insensitive' } },
           { model: { contains: 'ABC', mode: 'insensitive' } },
+          { AND: [{ search_key: { contains: 'abc' } }] },
         ],
       });
+    });
+
+    it('matches make and model together, word by word and without accents (AUT-3924)', () => {
+      const where = buildVehicleSearchWhere('tenant-1', 'Škoda Octavia');
+      expect(where.OR).toContainEqual({
+        AND: [
+          { search_key: { contains: 'skoda' } },
+          { search_key: { contains: 'octavia' } },
+        ],
+      });
+    });
+
+    it('adds no word branch for a one-letter word', () => {
+      const where = buildVehicleSearchWhere('tenant-1', 'Audi A');
+      expect(JSON.stringify(where.OR)).not.toContain('search_key');
+    });
+
+    it('adds the vehicles of a matching order number', () => {
+      const where = buildVehicleSearchWhere('tenant-1', '0062', ['veh-1']);
+      expect(where.OR).toContainEqual({ id: { in: ['veh-1'] } });
     });
   });
 
@@ -2228,6 +2249,8 @@ describe('workshop-intake.helpers', () => {
             .mockResolvedValue([{ id: 'c-1', vehicles: [{ id: 'v-1' }] }]),
           count: jest.fn().mockResolvedValue(1),
         },
+        inspectionExchangeImport: { findMany: jest.fn().mockResolvedValue([]) },
+        externalInspectionResult: { findMany: jest.fn().mockResolvedValue([]) },
         workshopOrder: {
           findMany: jest.fn(({ where }: any) =>
             Promise.resolve(
@@ -2238,6 +2261,44 @@ describe('workshop-intake.helpers', () => {
           ),
         },
       }) as any;
+
+    it('names the §57a due month of each hit, from tenant records only (AUT-3922)', async () => {
+      const prisma = buildPrisma([]);
+      prisma.vehicle.findMany.mockResolvedValue([
+        {
+          id: 'v-1',
+          inspection_records: [
+            {
+              inspected_on: new Date('2019-06-10T00:00:00.000Z'),
+              plaketten_valid_until_year: 2020,
+              plaketten_valid_until_month: 6,
+            },
+          ],
+        },
+        { id: 'v-2', inspection_records: [] },
+      ]);
+
+      const result = await executeSearchWorkshop(prisma, 't1', 's', 'x');
+
+      expect(result.data.vehicles[0].pickerl_due).toMatchObject({
+        due_month: '2020-06',
+        status: 'OVERDUE',
+      });
+      expect(result.data.vehicles[1].pickerl_due).toMatchObject({
+        due_month: null,
+        status: 'UNKNOWN',
+      });
+      expect(result.data.vehicles[0]).not.toHaveProperty('inspection_records');
+      expect(prisma.vehicle.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            inspection_records: expect.objectContaining({
+              where: { tenant_id: 't1' },
+            }),
+          }),
+        }),
+      );
+    });
 
     it('searches vehicles and customers and returns paginated result', async () => {
       const prisma = buildPrisma([]);

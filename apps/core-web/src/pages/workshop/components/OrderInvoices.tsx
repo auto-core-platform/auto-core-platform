@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useAccess } from '@/access/use-access'
 import type { WorkshopInvoiceSummary, WorkshopOrder } from '@/api/types'
+import { SideCardContent, SideCardHeader } from '@/components/document/SideCardHeader'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
@@ -15,7 +16,7 @@ export function InvoiceLinks({ invoices, showBearer }: { invoices: WorkshopInvoi
     <ul className="space-y-1">
       {invoices.map((invoice) => (
         <li key={invoice.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Button asChild variant="link" size="sm" className="min-h-11 px-0">
+          <Button asChild variant="link" size="sm" className="min-h-11 px-0 sm:pointer-fine:min-h-8">
             <Link to={`/sales/invoices/${invoice.id}`} data-testid={`order-invoice-${invoice.id}`}>
               {t('workshop:costBearers.invoice', { number: formatInvoiceNumber(invoice) })}
             </Link>
@@ -39,11 +40,11 @@ export function OrderInvoices({ order }: { order: WorkshopOrder }) {
   const invoices = (order.invoices ?? []).filter((invoice) => !noticed.has(invoice.id))
   if (invoices.length === 0 || !canOpenBackOfficeDetail(access)) return null
   return (
-    <section aria-labelledby="order-invoices-title" className="rounded-xl border p-4" data-testid="order-invoices">
-      <h2 id="order-invoices-title" className="text-base font-semibold">
-        {t('costBearers.invoicesTitle')}
-      </h2>
-      <InvoiceLinks invoices={invoices} showBearer />
+    <section aria-label={t('costBearers.invoicesTitle')} className="rounded-xl border bg-card" data-testid="order-invoices">
+      <SideCardHeader title={t(noticed.size > 0 ? 'costBearers.moreInvoicesTitle' : 'costBearers.invoicesTitle')} compact />
+      <SideCardContent compact empty={false}>
+        <InvoiceLinks invoices={invoices} showBearer />
+      </SideCardContent>
     </section>
   )
 }

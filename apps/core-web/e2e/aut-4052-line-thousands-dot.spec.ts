@@ -54,7 +54,7 @@ for (const width of [375, 1280]) {
     const fields = [
       { slug: 'qty', label: qtyName, itemNo: part.itemNo, key: 'qty', shown: '1200' },
       { slug: 'price', label: priceName, itemNo: part.itemNo, key: 'unitPrice', shown: '1200,00' },
-      { slug: 'hours', label: tle.actualHoursAria, itemNo: labor.itemNo, key: 'actualHours', shown: '1200' },
+      { slug: 'hours', label: `${tle.actualHoursAria}: ${labor.description}`, itemNo: labor.itemNo, key: 'actualHours', shown: '1200,00' },
     ];
     for (const field of fields) {
       test(`WHEN 1.200 is typed into ${field.slug} THEN 1200 is saved (de ${width})`, async ({ page }, testInfo) => {

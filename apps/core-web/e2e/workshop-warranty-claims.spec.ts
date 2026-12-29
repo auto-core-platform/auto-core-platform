@@ -3,6 +3,7 @@ import { expectNoCriticalA11yViolations } from './utils/a11y'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { DE_SHELL } from './helpers/de-shell'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import { createMockWorkshopOrder } from './utils/mock-factories'
 
@@ -159,7 +160,7 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     )
 
     await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
-    await page.getByRole('link', { name: W.claimsPage.title }).click()
+    await page.getByRole('link', { name: deWorkshop.orderPage.warranty }).click()
 
     await page.waitForURL(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
     await expect(page.getByRole('heading', { name: W.claimsPage.title })).toBeVisible()

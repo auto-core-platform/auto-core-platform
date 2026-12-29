@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, queryOptions, useQueryClient } from '@tanstack/react-query'
 import { fetchJsonWithAuth } from './api-error'
 
 export type StandardFeeChargeBasis = 'PER_ORDER' | 'PER_PIECE' | 'PER_UNIT'
@@ -45,13 +45,12 @@ export function useStandardFees(legalEntityId: string) {
 }
 
 /** Fees of the active site, offered in the line search of an order. */
-export function useAvailableStandardFees(enabled = true) {
-  return useQuery<AvailableStandardFee[]>({
-    queryKey: standardFeeKeys.available(),
-    enabled,
-    queryFn: () => fetchJsonWithAuth('/api/standard-fees/available', 'Failed to load standard fees'),
-  })
-}
+export const availableStandardFeesQueryOptions = queryOptions<AvailableStandardFee[]>({
+  queryKey: standardFeeKeys.available(),
+  queryFn: () => fetchJsonWithAuth('/api/standard-fees/available', 'Failed to load standard fees'),
+})
+
+export const useAvailableStandardFees = (enabled = true) => useQuery({ ...availableStandardFeesQueryOptions, enabled })
 
 function sendStandardFee(url: string, method: 'POST' | 'PATCH', body: Omit<SaveStandardFeePayload, 'id'>) {
   return fetchJsonWithAuth<StandardFee>(url, 'Failed to save standard fee', {

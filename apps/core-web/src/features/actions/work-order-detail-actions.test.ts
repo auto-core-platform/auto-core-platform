@@ -93,6 +93,16 @@ describe('work order detail registry actions', () => {
     if (offered.length === 0) expect(ids).toEqual([])
   })
 
+  it.each<[string, FixtureRole, Partial<WorkOrderDetailRecord>, boolean]>([
+    ['with an open task', 'SALES', {}, true],
+    ['with all tasks done', 'SALES', { tasks: [{ ...task, status: 'DONE' }] }, false],
+    ['without a task', 'SALES', { tasks: [] }, false],
+    ['that is completed', 'SALES', { status: 'COMPLETED' }, false],
+    ['with an open task', 'ACCOUNTING', {}, false],
+  ])('offers "Fertigmelden" on an order %s to %s accordingly', (_case, role, state, offered) => {
+    expect(visibleIds(role, order(state)).includes(ENTITY_ACTION_IDS.workOrderFinish)).toBe(offered)
+  })
+
   it('withholds invoice draft and task reopen from ACCOUNTING on a completed order, and offers them to SALES (AUT-2406)', () => {
     const record = order({ status: 'COMPLETED' })
     const accounting = visibleIds('ACCOUNTING', record)

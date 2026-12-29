@@ -60,18 +60,16 @@ for (const viewport of viewports) {
       await testInfo.attach(`${name}-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
     }
 
-    test(`WHEN the task title is empty THEN the reason shows under the disabled button at ${viewport.name}px`, async ({ page }, testInfo) => {
+    test(`WHEN the task title is empty THEN there is no button, only a required field at ${viewport.name}px`, async ({ page }, testInfo) => {
       await setup(page);
       const addTask = page.getByRole('button', { name: deWorkshop.taskList.addTask, exact: true });
       const titleInput = page.getByPlaceholder(deWorkshop.taskList.newTaskPlaceholder);
-      await expect(addTask).toBeDisabled();
-      await expect(page.getByText(deWorkshop.taskList.addTaskNeedsTitle)).toBeVisible();
       await expect(titleInput).toHaveAttribute('aria-required', 'true');
-      await attachInView(page, testInfo, 'aut-2500-empty-task-reason-de', titleInput);
+      await expect(addTask).toHaveCount(0);
+      await attachInView(page, testInfo, 'aut-2500-empty-task-no-button-de', titleInput);
 
       await titleInput.fill('Bremsen prüfen');
       await expect(addTask).toBeEnabled();
-      await expect(page.getByText(deWorkshop.taskList.addTaskNeedsTitle)).toHaveCount(0);
     });
 
     for (const [slug, value] of [['zero', '0'], ['abc', 'abc'], ['minus3', '-3']] as const) {
@@ -120,7 +118,7 @@ for (const viewport of viewports) {
       await expect(qty).not.toHaveAttribute('aria-invalid', 'true');
       await attachInView(page, testInfo, 'aut-2500-qty-half-row-de', qty);
 
-      await page.getByPlaceholder(tle.searchPlaceholder).fill('brems');
+      await page.getByRole('combobox', { name: tle.searchPlaceholder }).fill('brems');
       await page.getByRole('option', { name: /SP-1/ }).click();
       const newQty = page.getByRole('textbox', { name: tle.newQtyAria });
       await newQty.fill('0,5');
@@ -156,7 +154,7 @@ for (const viewport of viewports) {
       await attachInView(page, testInfo, 'aut-2500-price-saved-de', price);
     });
 
-    test(`WHEN the line table is shown THEN every input and the remove button have a row-related name at ${viewport.name}px`, async ({ page }, testInfo) => {
+    test(`WHEN the line table is shown THEN every input and the menu have a row-related name at ${viewport.name}px`, async ({ page }, testInfo) => {
       const { workshop } = await setup(page);
       await workshop.openTask('General Inspection');
       const names = await page.locator('[data-workshop-task-editor] input, [data-workshop-task-editor] textarea').evaluateAll((els) =>
@@ -166,22 +164,21 @@ for (const viewport of viewports) {
       names.forEach((name) => expect(name).not.toBe(''));
       await expect(page.getByRole('textbox', { name: qtyName })).toBeVisible();
       await expect(page.getByRole('textbox', { name: priceName })).toBeVisible();
-      await expect(page.getByRole('button', { name: tle.deleteLineAria.replace('{{name}}', 'Ölfilter') })).toBeVisible();
+      await expect(page.getByRole('button', { name: tle.lineMenu.replace('{{name}}', 'Ölfilter') })).toBeVisible();
       await attachInView(page, testInfo, 'aut-2500-line-table-names-de', page.getByRole('textbox', { name: qtyName }));
     });
 
-    test(`WHEN a position is picked THEN the next step is visible and a bad quantity is not changed at ${viewport.name}px`, async ({ page }, testInfo) => {
+    test(`WHEN a position is picked THEN it can be added and a bad quantity is not changed at ${viewport.name}px`, async ({ page }, testInfo) => {
       const { workshop, saves } = await setup(page);
       await workshop.openTask('General Inspection');
       const addButton = page.getByRole('button', { name: tle.add });
-      await expect(addButton).toBeDisabled();
-      await expect(page.getByText(tle.addNeedsItem)).toBeVisible();
+      await expect(page.getByRole('combobox', { name: tle.searchPlaceholder })).toBeVisible();
+      await expect(addButton).toHaveCount(0);
 
-      await page.getByPlaceholder(tle.searchPlaceholder).fill('brems');
+      await page.getByRole('combobox', { name: tle.searchPlaceholder }).fill('brems');
       await page.getByRole('option', { name: /SP-1/ }).click();
-      await expect(page.getByText(tle.notAddedYet)).toBeVisible();
       await expect(addButton).toBeEnabled();
-      await attachInView(page, testInfo, 'aut-2500-position-not-added-de', page.getByText(tle.notAddedYet));
+      await attachInView(page, testInfo, 'aut-2500-position-picked-de', addButton);
 
       const newQty = page.getByRole('textbox', { name: tle.newQtyAria });
       await newQty.fill('-3');

@@ -60,19 +60,14 @@ for (const width of [375, 1280]) {
       await testInfo.attach(`aut2695-task-row-no-zero-values-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('Szenario 4: Mechaniker und Arbeitsplatz stehen nur einmal, in „Auftragsinfo“', async ({ page }, testInfo) => {
+    test('Szenario 4: Mechaniker und Bühne des Auftrags stehen nur einmal, in den Eckdaten', async ({ page }, testInfo) => {
       await mockOrder(page, [])
-      const info = page
-        .locator('div')
-        .filter({ has: page.getByText(deWorkshop.orderHeader.orderInfo, { exact: true }) })
-        .filter({ has: page.getByText(deWorkshop.orderHeader.assignedTech, { exact: true }) })
-        .last()
-      await expect(page.getByText(deWorkshop.orderHeader.orderInfo, { exact: true })).toHaveCount(1)
-      await expect(page.getByText(deWorkshop.orderHeader.assignedTech, { exact: true })).toHaveCount(1)
-      await expect(page.getByText(deWorkshop.orderHeader.bayLocation, { exact: true })).toHaveCount(1)
-      await expect(info.getByText(deWorkshop.orderHeader.assignedTech, { exact: true })).toBeVisible()
-      await expect(info.getByText(deWorkshop.orderHeader.bayLocation, { exact: true })).toBeVisible()
-      await page.getByText(deWorkshop.orderHeader.orderInfo, { exact: true }).evaluate((el) => el.scrollIntoView({ block: 'start' }))
+      const facts = page.getByRole('group', { name: deWorkshop.orderHeader.facts.label })
+      await expect(facts).toBeVisible()
+      await expect(facts.getByText(deWorkshop.orderPage.facts.mechanic, { exact: true })).toHaveCount(1)
+      await expect(page.getByText(deWorkshop.orderPage.facts.bay, { exact: true })).toHaveCount(1)
+      await expect(facts.getByText(deWorkshop.orderPage.facts.bay, { exact: true })).toBeVisible()
+      await facts.evaluate((el) => el.scrollIntoView({ block: 'center' }))
       await testInfo.attach(`aut2695-order-info-single-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 

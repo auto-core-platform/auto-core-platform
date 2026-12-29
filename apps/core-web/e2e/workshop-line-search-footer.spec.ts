@@ -29,7 +29,7 @@ for (const { width, height } of viewports) {
   test(`WHEN the line search is near the bottom and the user types THEN field and suggestions stay above the sticky totals (${width}x${height})`, async ({ page }, testInfo) => {
     const copy = deWorkshop.taskLineEditor
     await openTaskLineEditor(page, order, { width, height, lang: 'de', taskTitle: 'Bremsen prüfen' })
-    const search = page.getByPlaceholder(copy.searchPlaceholder)
+    const search = page.getByRole('combobox', { name: copy.searchPlaceholder })
     // Put the search field at the very bottom of the scroll area, where the footer overlaps it.
     await search.evaluate((el) => el.scrollIntoView({ block: 'end' }))
     await search.fill('Brems')

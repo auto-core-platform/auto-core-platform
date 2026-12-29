@@ -75,6 +75,15 @@ describe('SalesOrderTotalsBar (AUT-4741)', () => {
     expect(screen.queryByTestId('order-total-due')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['open', 120, 'Offen'],
+    ['paid', 0, 'Bezahlt'],
+  ] as const)('WHEN the invoice is %s as a whole THEN its state stands beside gross instead of a second sum', (_name, outstanding, state) => {
+    show({ outstanding }, order({ status: 'INVOICED', invoice: { id: 'inv-1', status: 'ISSUED' } }))
+    expect(screen.getByText(state)).toBeInTheDocument()
+    expect(screen.queryByTestId('order-total-due')).not.toBeInTheDocument()
+  })
+
   it('WHEN one down payment is paid and one is open THEN the money received lowers the amount to pay', () => {
     payments.rows = [{ status: 'PAID', gross: '50.00', paid: '50.00' }, { status: 'OPEN', gross: '30.00', paid: '10.00' }]
     show()
@@ -113,6 +122,7 @@ describe('SalesOrderTotalsBar (AUT-4741)', () => {
     [{ kind: 'ordered', expected: '2026-10-20', overdueSince: '2026-10-08' }, /^Lieferung überfällig seit Do\.?, 08\.10\.?$/],
     [{ kind: 'ordered', expected: null, overdueSince: '2026-10-08' }, /^Lieferung überfällig seit Do\.?, 08\.10\.?$/],
     [{ kind: 'ordered', expected: null, overdueSince: null }, /^Teile sind bestellt, kein Termin$/],
+    [{ kind: 'ordered', expected: undefined, overdueSince: null }, /^Teile sind bestellt$/],
   ] as const)('WHEN the parts are on the way (%o) THEN the bar says when they arrive, without a button', (supply, text) => {
     show({ next: { main: null, beside: null, reason: 'onTheWay' }, supply })
     expect(screen.getByText(text)).toBeInTheDocument()
