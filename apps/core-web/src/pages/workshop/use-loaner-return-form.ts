@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { LoanerReturnCostPreview } from '@/api/loaner-vehicles'
@@ -9,6 +10,28 @@ import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-retur
 import { findLoanerReturnJump } from './loaner-return-jump'
 import { useLoanerReturnJump } from './use-loaner-return-jump'
 import { blockedLoanerKinds, useLoanerChargeDrafts } from './use-loaner-charge-drafts'
+
+function handOverState(booking: LoanerReturnTarget | null) {
+  return {
+    odometerOut: booking?.odometerOut ?? null,
+    fuelOut: booking?.fuelOut ?? null,
+    damageNotesOut: booking?.damageNotesOut ?? null,
+  }
+}
+
+function nextCostForm(preview: LoanerReturnCostPreview | undefined, previous: LoanerReturnCostForm | null) {
+  if (!preview) return null
+  return { ...initialReturnCostForm(preview), ...(previous && { bearer: previous.bearer, reason: previous.reason }) }
+}
+
+/** False when the cost block cannot be saved; says why, unless the field itself already does. */
+function acceptCost(costForm: LoanerReturnCostForm | null, preview: LoanerReturnCostPreview | undefined, t: TFunction<'workshop'>) {
+  const check = preview && costForm ? checkLoanerReturnCost(costForm, preview) : 'ok'
+  if (check === 'ok') return true
+  // A malformed amount is flagged inline at the field; an empty one is not, so it keeps the toast.
+  if (check !== 'amountInvalid' || costForm?.amount.trim() === '') toast.error(t(`loaner.toast.cost.${check}`))
+  return false
+}
 
 /** Form state, live hand-over diff and validation of the return dialog. */
 export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview: LoanerReturnCostPreview | undefined) {
@@ -44,17 +67,11 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
 
   useEffect(() => {
     // Another return time brings another proposal; the chosen payer and reason stay.
-    setCostFormValue((previous) =>
-      preview
-        ? { ...initialReturnCostForm(preview), ...(previous && { bearer: previous.bearer, reason: previous.reason }) }
-        : null,
-    )
+    setCostFormValue((previous) => nextCostForm(preview, previous))
   }, [preview])
 
   const diff = computeLoanerReturnDiff({
-    odometerOut: booking?.odometerOut ?? null,
-    fuelOut: booking?.fuelOut ?? null,
-    damageNotesOut: booking?.damageNotesOut ?? null,
+    ...handOverState(booking),
     odometer,
     fuel,
     damageNotes,
@@ -67,15 +84,7 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
     setErrors(fieldErrors)
     if (hasLoanerProtocolErrors(fieldErrors)) return false
     if (!jump.validate()) return false
-    return checkCost()
-  }
-
-  function checkCost() {
-    const check = preview && costForm ? checkLoanerReturnCost(costForm, preview) : 'ok'
-    if (check === 'ok') return true
-    // A malformed amount is flagged inline at the field; an empty one is not, so it keeps the toast.
-    if (check !== 'amountInvalid' || costForm?.amount.trim() === '') toast.error(t(`loaner.toast.cost.${check}`))
-    return false
+    return acceptCost(costForm, preview, t)
   }
 
   /** The damages to save when the whole form is complete, else null. */
