@@ -72,7 +72,6 @@ function LoanerHandOverDialogContent({
   const time = useLoanerActualTime()
   const newEnd = useLoanerHandOverEnd(booking, time.iso)
   const drivers = useLoanerDrivers(time.iso)
-  const [earlyError, setEarlyError] = useState(false)
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const clearError = (field: keyof LoanerProtocolErrors) => setErrors((prev) => ({ ...prev, [field]: undefined }))
   const damage = useLoanerHandoverDamage(booking.loanerVehicleId)
@@ -115,9 +114,7 @@ function LoanerHandOverDialogContent({
     })
     setErrors(next)
     const damageOk = damage.validate()
-    const earlyUnconfirmed = earlyHandover.early && !earlyHandover.confirmed
-    setEarlyError(earlyUnconfirmed)
-    const fieldsOk = [!hasLoanerProtocolErrors(next), drivers.validate(), damageOk, !earlyUnconfirmed, time.validate(), newEnd.validate()].every(Boolean)
+    const fieldsOk = [!hasLoanerProtocolErrors(next), drivers.validate(), damageOk, earlyHandover.validate(), time.validate(), newEnd.validate()].every(Boolean)
     const newDamages = damage.capture.collect({ focus: fieldsOk })
     if (!fieldsOk || !newDamages) return
     try {
@@ -150,7 +147,7 @@ function LoanerHandOverDialogContent({
         </DialogHeader>
         <div className='space-y-4'>
           <LoanerHandOverPickerlHint sticker={sticker} />
-          <LoanerEarlyHandoverConfirm earlyHandover={earlyHandover} error={earlyError && !earlyHandover.confirmed} />
+          <LoanerEarlyHandoverConfirm earlyHandover={earlyHandover} error={earlyHandover.error} />
           <LoanerTimeField id='handover-time' label={t('loaner.time.handedOver')} time={time} />
           <LoanerHandOverEndField end={newEnd} />
           <LoanerHandOverOdometerField odometer={odometerField} error={errors.odometer} />
