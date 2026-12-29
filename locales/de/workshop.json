@@ -1103,7 +1103,13 @@
       "free_other": "{{hours}} h frei · {{count}} Aufträge",
       "unassign": "Zuweisung entfernen",
       "informCustomer": "Kunde informieren",
-      "move": "Termin verschieben"
+      "move": "Termin verschieben",
+      "busy": "belegt {{from}}–{{to}}",
+      "busyDescription": "Überschneidung mit Auftrag {{other}}. {{orderNumber}} trotzdem zuweisen?",
+      "assignAnyway": "Trotzdem zuweisen",
+      "assigned": "{{name}} zugewiesen",
+      "removed": "{{name}} entfernt",
+      "undo": "Rückgängig"
     },
     "extend": {
       "trigger": "Ende von {{order}} ändern",
