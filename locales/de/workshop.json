@@ -3576,6 +3576,10 @@
     "difference": "Differenz"
   },
   "partSupply": {
+    "pendingTransfer": {
+      "REQUESTED": "Umlagerung angefragt aus {{site}}",
+      "APPROVED": "Umlagerung freigegeben aus {{site}}"
+    },
     "order": "Bestellen",
     "transfer": "Umlagern",
     "siteFree": "{{site}} {{qty}} frei",

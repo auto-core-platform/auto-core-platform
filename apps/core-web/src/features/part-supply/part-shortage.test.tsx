@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,23 +17,22 @@ registerGermanUiForTests()
 const authRole = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(authRole.role) }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
-vi.mock('@/pages/stock-transfers/StockTransferCreateDialog', () => ({
-  StockTransferCreateDialog: ({ prefill }: { prefill: unknown }) => <div data-testid="transfer-dialog">{JSON.stringify(prefill)}</div>,
-}))
 
 const fetchMock = vi.mocked(fetchWithAuth)
 const GRAZ = [{ site_id: 'site-grz', site_code: 'GRZ', site_name: 'Graz', quantity_available: 6 }]
 
 function answer(stock: PartLineStock[], lines: PartSupplyLine[] = [], otherSites: Response | null = null) {
   const missingLineIds = stock.filter((line) => line.state !== 'RESERVED').map((line) => line.lineId)
-  fetchMock.mockImplementation(async (url) =>
-    String(url).includes('stock-other-sites')
-      ? (otherSites?.clone() ?? new Response(JSON.stringify(GRAZ)))
-      : new Response(JSON.stringify({ lines, missingLineIds, stock })),
-  )
+  fetchMock.mockImplementation(async (url) => {
+    const path = String(url)
+    if (path.includes('stock-other-sites')) return otherSites?.clone() ?? new Response(JSON.stringify(GRAZ))
+    if (path.endsWith('/part-supply')) return new Response(JSON.stringify({ lines, missingLineIds, stock }))
+    if (path.endsWith('/api/workshop/orders/o1')) return new Response(JSON.stringify({ id: 'o1', order_number: 'WO-2026-0059', tasks: [] }))
+    return new Response('[]')
+  })
 }
 
-const item = {
+const baseItem = {
   id: 'line-1',
   type: 'PART',
   itemNo: 'AF-1012-HEL',
@@ -49,7 +48,7 @@ const item = {
 const noError = { fieldError: () => undefined, refusedValue: () => undefined, dismiss: () => {} } as never
 const updates = { onRemove() {}, onQuantity() {}, onUnitPrice() {}, onDiscount() {}, onVat() {}, onActualHours() {} }
 
-function renderRow(readOnly = false) {
+function renderRow(readOnly = false, item: TaskLineItem = baseItem) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -62,7 +61,18 @@ function renderRow(readOnly = false) {
   )
 }
 
-const stock = (state: PartLineStock['state'], missingQty: number): PartLineStock => ({ lineId: 'line-1', state, missingQty })
+const stock = (state: PartLineStock['state'], missingQty: number, openTransfers: PartLineStock['openTransfers'] = []): PartLineStock => ({
+  lineId: 'line-1',
+  state,
+  missingQty,
+  openTransfers,
+})
+
+/** Opens the real transfer dialog from the line. */
+async function openTransfer() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Luftfilter aus Graz umlagern' }))
+  return within(await screen.findByRole('dialog'))
+}
 
 beforeEach(() => {
   authRole.role = 'SALES'
@@ -78,13 +88,19 @@ describe('part without free stock on the order line (AUT-4057)', () => {
     expect(await screen.findByText('Graz 6 frei')).toBeInTheDocument()
     expect(screen.getByText('Fehlt 1')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Fehlteil Luftfilter bestellen' })).toHaveAttribute('href', '/purchase-orders/shortages')
-    fireEvent.click(screen.getByRole('button', { name: 'Luftfilter aus Graz umlagern' }))
-    expect(JSON.parse(screen.getByTestId('transfer-dialog').textContent ?? '')).toEqual({
-      fromSiteId: 'site-grz',
-      part: { id: 'cat-1', sku: 'AF-1012-HEL', name: 'Luftfilter', unit: 'pcs' },
-      quantity: '1',
-      context: { note: '', neededBy: '', workshopOrderId: 'o1' },
-    })
+    const dialog = await openTransfer()
+    expect(await dialog.findByText('WO-2026-0059')).toBeInTheDocument()
+    expect(dialog.queryByText('o1')).toBeNull()
+    expect(dialog.getByDisplayValue('1')).toBeInTheDocument()
+  })
+
+  it('WHEN a litre part is short by three decimals THEN the dialog is prefilled with a comma, not read as thousands', async () => {
+    answer([stock('MISSING', 4.625)])
+    renderRow(false, { ...baseItem, unit: 'l' })
+
+    const dialog = await openTransfer()
+
+    expect(dialog.getByDisplayValue('4,625')).toBeInTheDocument()
   })
 
   it('WHEN only part of the quantity is covered THEN the line says "Teilweise" with the missing quantity', async () => {
@@ -109,6 +125,31 @@ describe('part without free stock on the order line (AUT-4057)', () => {
     renderRow()
 
     expect(await screen.findByText('Bestellt')).toBeInTheDocument()
+    expect(screen.queryByTestId('line-shortage')).toBeNull()
+  })
+
+  it.each([
+    ['REQUESTED', 'Umlagerung angefragt aus Graz'],
+    ['APPROVED', 'Umlagerung freigegeben aus Graz'],
+  ] as const)('WHEN a transfer is %s THEN the line names it and offers no second request', async (status, words) => {
+    answer([stock('MISSING', 1, [{ transferId: 'tr-1', transferNumber: 'TR-0007', fromSiteName: 'Graz', status }])])
+    renderRow()
+
+    expect(await screen.findByText(words)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'TR-0007' })).toHaveAttribute('href', '/stock-transfers/tr-1')
+    expect(screen.queryByTestId('line-shortage')).toBeNull()
+  })
+
+  it('WHEN a transfer is shipped THEN the line says it is on the way and offers no second request', async () => {
+    const shipped = { transferId: 'tr-1', transferNumber: 'TR-0007', fromSiteName: 'Graz', neededBy: null }
+    answer(
+      [stock('MISSING', 1, [{ transferId: 'tr-1', transferNumber: 'TR-0007', fromSiteName: 'Graz', status: 'SHIPPED' }])],
+      [{ lineId: 'line-1', orders: [], transfers: [shipped] }],
+    )
+    renderRow()
+
+    expect(await screen.findByText('Unterwegs aus Graz')).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'TR-0007' })).toHaveLength(1)
     expect(screen.queryByTestId('line-shortage')).toBeNull()
   })
 

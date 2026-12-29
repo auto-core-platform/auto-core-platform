@@ -80845,6 +80845,34 @@
           "transfers"
         ]
       },
+      "PartSupplyOpenTransferDto": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string"
+          },
+          "transferNumber": {
+            "type": "string"
+          },
+          "fromSiteName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "APPROVED",
+              "SHIPPED"
+            ]
+          }
+        },
+        "required": [
+          "transferId",
+          "transferNumber",
+          "fromSiteName",
+          "status"
+        ]
+      },
       "PartLineStockDto": {
         "type": "object",
         "properties": {
@@ -80863,12 +80891,20 @@
           "missingQty": {
             "type": "number",
             "description": "Quantity neither reservation nor free stock of the site covers."
+          },
+          "openTransfers": {
+            "description": "Open transfers of this work order for the article; empty for a covered line.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartSupplyOpenTransferDto"
+            }
           }
         },
         "required": [
           "lineId",
           "state",
-          "missingQty"
+          "missingQty",
+          "openTransfers"
         ]
       },
       "PartSupplyDto": {

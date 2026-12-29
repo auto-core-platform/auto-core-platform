@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { unreceivedQty } from '../stock-transfer/stock-transfer-outstanding.js';
 import type {
+  PartLineStockDto,
   PartSupplyDto,
   PartSupplyTransferDto,
 } from './dto/part-supply.dto.js';
@@ -21,7 +22,14 @@ import {
   toSupplyOrders,
 } from './part-supply.mapper.js';
 import { isSalesQuote } from '../sales/helpers/sales-quote.helpers.js';
-import { findOpenPartStock } from '../workshop/workshop-missing-parts.js';
+import {
+  loadOpenTransfers,
+  transferKey,
+} from '../parts-requisition/parts-requisition-lifecycle.transfer-coverage.js';
+import {
+  findOpenPartStock,
+  type OpenPartStock,
+} from '../workshop/workshop-missing-parts.js';
 
 function workshopSelect(tenantId: string) {
   return {
@@ -150,7 +158,52 @@ export class PartSupplyService {
     const missingLineIds = stock.flatMap((line) =>
       line.state === 'RESERVED' ? [] : [line.lineId],
     );
-    return { lines, missingLineIds, stock };
+    return {
+      lines,
+      missingLineIds,
+      stock: await this.withOpenTransfers(
+        { tenantId, siteId, orderId },
+        order.tasks,
+        stock,
+      ),
+    };
+  }
+
+  /** Requested or on the way already: nobody should ask for the same part twice (AUT-4057). */
+  private async withOpenTransfers(
+    scope: { tenantId: string; siteId: string; orderId: string },
+    tasks: SupplyWorkshopOrder['tasks'],
+    stock: OpenPartStock[],
+  ): Promise<PartLineStockDto[]> {
+    const itemByLine = new Map(
+      tasks.flatMap((task) =>
+        task.line_items.map((line) => [line.id, line.catalog_item_id] as const),
+      ),
+    );
+    const itemOf = (line: OpenPartStock) =>
+      line.state === 'RESERVED' ? null : itemByLine.get(line.lineId);
+    const itemIds = [
+      ...new Set(stock.map(itemOf).filter((id): id is string => Boolean(id))),
+    ];
+    const transfers = itemIds.length
+      ? await loadOpenTransfers(this.prisma, {
+          tenantId: scope.tenantId,
+          siteId: scope.siteId,
+          itemIds,
+          workshopOrderIds: [scope.orderId],
+        })
+      : new Map<string, never[]>();
+    return stock.map((line) => ({
+      ...line,
+      openTransfers: (
+        transfers.get(transferKey(scope.orderId, itemOf(line) ?? '')) ?? []
+      ).map(({ transferId, transferNumber, fromSiteName, status }) => ({
+        transferId,
+        transferNumber,
+        fromSiteName,
+        status,
+      })),
+    }));
   }
 
   async forSalesOrder(

@@ -25938,6 +25938,13 @@ export interface components {
             orders: components["schemas"]["PartSupplyOrderDto"][];
             transfers: components["schemas"]["PartSupplyTransferDto"][];
         };
+        PartSupplyOpenTransferDto: {
+            transferId: string;
+            transferNumber: string;
+            fromSiteName: string;
+            /** @enum {string} */
+            status: "REQUESTED" | "APPROVED" | "SHIPPED";
+        };
         PartLineStockDto: {
             lineId: string;
             /**
@@ -25947,6 +25954,8 @@ export interface components {
             state: "RESERVED" | "PARTIAL" | "MISSING";
             /** @description Quantity neither reservation nor free stock of the site covers. */
             missingQty: number;
+            /** @description Open transfers of this work order for the article; empty for a covered line. */
+            openTransfers: components["schemas"]["PartSupplyOpenTransferDto"][];
         };
         PartSupplyDto: {
             /** @description Only lines with something on the way. */

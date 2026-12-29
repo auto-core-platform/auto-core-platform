@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import type { PartLineStock } from '@/api/part-supply'
 import { formatIsoDatePartsLocalized } from '@/lib/format/display'
 import { cn } from '@/lib/utils'
 import { usePartSupplyState, type SupplyLine, type SupplyOrder } from './part-supply-context'
@@ -92,8 +93,39 @@ function SupplyRows({ line }: { line: SupplyLine }) {
   )
 }
 
+type OpenTransfer = PartLineStock['openTransfers'][number]
+type PendingTransfer = OpenTransfer & { status: Exclude<OpenTransfer['status'], 'SHIPPED'> }
+
+const isPending = (transfer: OpenTransfer): transfer is PendingTransfer => transfer.status !== 'SHIPPED'
+
+/** A transfer that is asked for but not shipped yet; a shipped one is "Unterwegs" above (AUT-4057). */
+function PendingTransferRow({ transfer }: { transfer: PendingTransfer }) {
+  const { t } = useTranslation('workshop')
+  const access = useAccess()
+  return (
+    <Row
+      late={false}
+      parts={[
+        <span key="state">{t(`partSupply.pendingTransfer.${transfer.status}`, { site: transfer.fromSiteName })}</span>,
+        <SupplyNumber key="number" to={`/stock-transfers/${transfer.transferId}`} allowed={can(access, 'stock.transfer.read')}>
+          {transfer.transferNumber}
+        </SupplyNumber>,
+      ]}
+    />
+  )
+}
+
 /** Where the part of this line is coming from and when (AUT-3297). */
 export function LineSupplyInfo({ lineId }: { lineId: string | null | undefined }) {
-  const line = usePartSupplyState()?.lines.get(lineId ?? '')
-  return line ? <SupplyRows line={line} /> : null
+  const supply = usePartSupplyState()
+  const line = supply?.lines.get(lineId ?? '')
+  const pending = supply?.stock.get(lineId ?? '')?.openTransfers?.filter(isPending)
+  return (
+    <>
+      {line ? <SupplyRows line={line} /> : null}
+      {pending?.map((transfer) => (
+        <PendingTransferRow key={transfer.transferId} transfer={transfer} />
+      ))}
+    </>
+  )
 }

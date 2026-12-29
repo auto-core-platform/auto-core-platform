@@ -3576,6 +3576,10 @@
     "difference": "Difference"
   },
   "partSupply": {
+    "pendingTransfer": {
+      "REQUESTED": "Transfer requested from {{site}}",
+      "APPROVED": "Transfer approved from {{site}}"
+    },
     "order": "Order",
     "transfer": "Transfer",
     "siteFree": "{{site}} {{qty}} free",

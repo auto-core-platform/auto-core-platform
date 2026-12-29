@@ -49,6 +49,21 @@ export class PartSupplyLineDto {
   transfers!: PartSupplyTransferDto[];
 }
 
+/** A stock transfer to the active site that still brings the article of a line. */
+export class PartSupplyOpenTransferDto {
+  @ApiProperty()
+  transferId!: string;
+
+  @ApiProperty()
+  transferNumber!: string;
+
+  @ApiProperty()
+  fromSiteName!: string;
+
+  @ApiProperty({ enum: ['REQUESTED', 'APPROVED', 'SHIPPED'] })
+  status!: 'REQUESTED' | 'APPROVED' | 'SHIPPED';
+}
+
 export class PartLineStockDto {
   @ApiProperty()
   lineId!: string;
@@ -65,6 +80,13 @@ export class PartLineStockDto {
       'Quantity neither reservation nor free stock of the site covers.',
   })
   missingQty!: number;
+
+  @ApiProperty({
+    type: [PartSupplyOpenTransferDto],
+    description:
+      'Open transfers of this work order for the article; empty for a covered line.',
+  })
+  openTransfers!: PartSupplyOpenTransferDto[];
 }
 
 export class PartSupplyDto {
