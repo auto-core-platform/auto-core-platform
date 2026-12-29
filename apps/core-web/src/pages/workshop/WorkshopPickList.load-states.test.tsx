@@ -7,6 +7,7 @@ import { changeUiLanguage } from '@/lib/i18n'
 import WorkshopPickList from './WorkshopPickList'
 
 vi.mock('@/api/workshop')
+vi.mock('@/features/saved-views/SaveCurrentViewButton', () => ({ SaveCurrentViewButton: () => null }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
   return { useAccess: () => accessForRole('SALES') }
