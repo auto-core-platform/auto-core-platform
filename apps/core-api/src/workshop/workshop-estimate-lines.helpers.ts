@@ -30,6 +30,8 @@ import {
 /** One priced line as it appears on the estimate. Money fields are strings with two decimals. */
 export type WorkshopEstimateLine = {
   source_line_id: string;
+  /** AUT-3886: the task of the line; absent on the surcharge line and on older versions. */
+  task_id?: string;
   type: WorkshopLineItemType;
   item_no: string;
   description: string;
@@ -388,7 +390,7 @@ export function collectEstimateCustomerSendBlockers(
   return blockers;
 }
 
-function estimateLineDiscount(line: WorkshopEstimateLine) {
+export function estimateLineDiscount(line: WorkshopEstimateLine) {
   if (line.discount_percent) {
     return {
       lineDiscountType: DiscountType.PERCENTAGE,

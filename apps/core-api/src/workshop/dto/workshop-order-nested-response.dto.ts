@@ -489,6 +489,23 @@ export class WorkshopTaskResponseDto {
   @ApiProperty({
     required: false,
     description:
+      'AUT-3886: the customer cannot decline this task on its own in an estimate.',
+  })
+  is_mandatory?: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    nullable: true,
+    description:
+      'AUT-3886: the customer declined this task in a partial approval.',
+  })
+  customer_declined_at?: Date | null;
+
+  @ApiProperty({
+    required: false,
+    description:
       'Order detail and order-edit responses: the task carries the §57a preparation checklist.',
   })
   has_pickerl_checklist?: boolean;
@@ -505,6 +522,13 @@ export class WorkshopTaskResponseDto {
       'Closed clocked time of the task in hours (AUT-2468). Order and order-edit responses; display, never billed. Feeds labor_summary.totals.actual_hours when no actual hours were entered; efficiency and cost use manual hours only.',
   })
   trackedHours?: number;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Start times of the running clocked entries of the task (AUT-4060). Not part of trackedHours; clients count them up to now.',
+  })
+  runningStartedAt?: string[];
 
   @ApiProperty()
   createdAt!: Date;

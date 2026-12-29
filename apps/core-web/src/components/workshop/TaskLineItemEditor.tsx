@@ -49,6 +49,10 @@ export interface TaskLineItem {
   catalogItemId?: string | null
   /** AUT-640: cost bearer of a saved line; null takes the task's. */
   costBearer?: CostBearer | null
+  /** AUT-4062: percent the customer pays of a goodwill line. */
+  customerSharePct?: number | null
+  /** AUT-4062: payer or share changed here, so the next save sends them. */
+  bearerEdited?: boolean
   /** AUT-4070: the standard fee behind a fee line. */
   standardFeeId?: string | null
   /** AUT-4070: added by a trigger and not changed by hand since. */
@@ -148,6 +152,7 @@ function useLineUpdates({ lineItems, readOnly, onLineItemsChange }: Pick<TaskLin
     onDiscount: edits.updateLineItemDiscount,
     onVat: edits.updateLineItemVat,
     onActualHours: edits.updateLaborActualHours,
+    onBearer: edits.updateLineItemBearer,
   }
   const removeDialogs = (
     <>
@@ -199,6 +204,7 @@ export function TaskLineItemEditor({
               readOnly={readOnly}
               orderId={workshopOrderId}
               taskId={taskId}
+              taskCostBearer={taskCostBearer ?? 'CUSTOMER'}
               lineError={lineError}
               updates={updates}
               arrangement={arrangementOf(item)}

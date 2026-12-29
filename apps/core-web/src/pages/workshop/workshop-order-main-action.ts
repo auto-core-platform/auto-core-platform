@@ -37,8 +37,14 @@ function invoiced({ invoiceOpenable, rights }: WorkshopMainActionInput): Worksho
   return invoiceOpenable ? 'openInvoice' : 'checkout'
 }
 
+/** AUT-3886: with declined work, an unfinished order can have every task done; it is finished all the same. */
+function hasWorkToFinish({ step, openTaskCount }: WorkshopMainActionInput): boolean {
+  return openTaskCount > 0 || step?.kind === 'FINISH_PENDING'
+}
+
 /** Annahme and work: the step the order waits for, else finishing it. */
-function inWorkshop({ status, step, openTaskCount, rights }: WorkshopMainActionInput): WorkshopMainActionKind | null {
+function inWorkshop(input: WorkshopMainActionInput): WorkshopMainActionKind | null {
+  const { status, step, rights } = input
   switch (step?.kind) {
     case 'CHECK_IN_OPEN':
       if (status === 'INTAKE' && rights.checkIn) return 'checkIn'
@@ -52,7 +58,7 @@ function inWorkshop({ status, step, openTaskCount, rights }: WorkshopMainActionI
     default:
       break
   }
-  if (openTaskCount > 0 && rights.tasks) return 'finish'
+  if (rights.tasks && hasWorkToFinish(input)) return 'finish'
   if (step?.kind === 'READY_FOR_BILLING' || !rights.tasks) return rights.billing ? 'checkout' : null
   return 'addTask'
 }

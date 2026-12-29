@@ -20,6 +20,7 @@ vi.mock('@/components/online-booking/OpenBookingRequestsHint', () => ({ OpenBook
 vi.mock('./VehicleInfoCard', () => ({ VehicleInfoCard: () => null }))
 vi.mock('./VehicleOrderTabs', () => ({ VehicleOrderTabs: () => null }))
 vi.mock('./VehiclePartiesSection', () => ({ VehiclePartiesSection: () => null }))
+vi.mock('./VehicleDeclinedWork', () => ({ VehicleDeclinedWork: () => null }))
 vi.mock('./VehicleNoticesSection', () => ({ VehicleNoticesSection: () => null }))
 vi.mock('./VehicleMoreMenu', () => ({ VehicleMoreMenu: () => null }))
 vi.mock('./ChangeCustomerDialog', () => ({ ChangeCustomerDialog: () => null }))

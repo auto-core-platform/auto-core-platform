@@ -127,6 +127,7 @@ async function loadChunk(
     select: {
       id: true,
       snapshot: true,
+      declined_task_ids: true,
       estimate: { select: { workshop_order_id: true } },
     },
   });

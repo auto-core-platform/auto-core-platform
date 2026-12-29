@@ -1,14 +1,34 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import * as estimateApi from '@/api/workshop-estimates'
+import type { WorkshopEstimateVersionDetail, WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { RecordEstimateDecisionDialog } from './RecordEstimateDecisionDialog'
+
+vi.mock('@/api/workshop-estimates', async () => {
+  const actual = await vi.importActual<typeof import('@/api/workshop-estimates')>('@/api/workshop-estimates')
+  return { ...actual, useWorkshopEstimateVersion: vi.fn(), fetchWorkshopEstimateSelectionQuote: vi.fn() }
+})
+
+const TASKS = [
+  { key: '1', title: 'Bremsen', mandatory: true, declined: false },
+  { key: '2', title: 'Ölwechsel', mandatory: false, declined: false },
+]
+
+function mockTasks(tasks: typeof TASKS) {
+  vi.mocked(estimateApi.useWorkshopEstimateVersion).mockReturnValue({
+    data: { tasks } as WorkshopEstimateVersionDetail,
+  } as ReturnType<typeof estimateApi.useWorkshopEstimateVersion>)
+}
 
 const version = { id: 'v1', version: 1, total_gross: '216.00' } as WorkshopEstimateVersionSummary
 
 beforeAll(async () => {
   await ensureNamespaceLoaded('workshop')
 })
+
+beforeEach(() => mockTasks([]))
 
 afterEach(cleanup)
 
@@ -24,7 +44,11 @@ async function chooseDecision(label: string) {
 }
 
 function renderDialog(onSubmit = vi.fn().mockResolvedValue(undefined)) {
-  render(<RecordEstimateDecisionDialog version={version} onSubmit={onSubmit} onClose={vi.fn()} />)
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RecordEstimateDecisionDialog version={version} onSubmit={onSubmit} onClose={vi.fn()} />
+    </QueryClientProvider>,
+  )
   return onSubmit
 }
 
@@ -151,5 +175,57 @@ describe('RecordEstimateDecisionDialog counter confirmation (AUT-1931)', () => {
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toContain('Die Bestätigung am Gerät gibt es nur persönlich.'),
     )
+  })
+})
+
+describe('RecordEstimateDecisionDialog task selection (AUT-3886)', () => {
+  beforeAll(() => {
+    Element.prototype.hasPointerCapture = () => false
+    Element.prototype.scrollIntoView = () => {}
+  })
+
+  const amountField = () => screen.getByLabelText('Betrag brutto (EUR)') as HTMLInputElement
+
+  it('quotes the amount of the ticked tasks and sends the declined ones', async () => {
+    mockTasks(TASKS)
+    vi.mocked(estimateApi.fetchWorkshopEstimateSelectionQuote).mockResolvedValue({
+      total_net: '80.00',
+      total_tax: '16.00',
+      total_gross: '96.00',
+    })
+    const onSubmit = renderDialog()
+    await chooseDecision('Angenommen')
+    expect(screen.getByRole('checkbox', { name: /Bremsen/ })).toHaveProperty('disabled', true)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ölwechsel' }))
+    await waitFor(() => expect(amountField().value).toBe('96,00'))
+    await chooseChannel('Telefon')
+    fireEvent.change(screen.getByLabelText('Notiz (Pflicht)'), { target: { value: 'Nur die Bremsen' } })
+    fireEvent.click(saveButton())
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ amount_quoted_gross: '96.00', declined_task_keys: ['2'] })
+  })
+
+  it('says why it cannot save when no task is ticked', async () => {
+    mockTasks(TASKS.map((task) => ({ ...task, mandatory: false })))
+    vi.mocked(estimateApi.fetchWorkshopEstimateSelectionQuote).mockReturnValue(new Promise(() => {}))
+    renderDialog()
+    await chooseDecision('Angenommen')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ölwechsel' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bremsen' }))
+    await chooseChannel('Telefon')
+    expect(screen.getByTestId('disabled-reason').textContent).toContain('Mindestens eine Arbeit wählen')
+    expect(saveButton()).toHaveProperty('disabled', true)
+  })
+
+  it('goes back to the sent amount when the quote fails', async () => {
+    mockTasks(TASKS)
+    vi.mocked(estimateApi.fetchWorkshopEstimateSelectionQuote).mockRejectedValue(new Error('offline'))
+    renderDialog()
+    await chooseDecision('Angenommen')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ölwechsel' }))
+    await waitFor(() => expect(amountField().value).toBe('216,00'))
+    expect(screen.getByRole('checkbox', { name: 'Ölwechsel' }).getAttribute('aria-checked')).toBe('true')
   })
 })

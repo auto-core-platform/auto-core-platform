@@ -11,6 +11,11 @@ import type {
   WorkshopCapacityOrderStatus,
   WorkshopCapacityTotalsDto,
 } from './dto/workshop-capacity.dto.js';
+import {
+  bookedHoursAhead,
+  unoccupiedHoursAhead,
+  type DayAhead,
+} from './workshop-capacity.ahead.js';
 import { isFinishedCapacityStatus } from './workshop-capacity.finished.js';
 import {
   laborByMechanic,
@@ -82,7 +87,14 @@ export type CapacityBayInput = {
   sortOrder: number;
   isActive: boolean;
 };
-export type CapacityDayInput = { date: string; hours: EffectiveHours };
+export type CapacityDayInput = {
+  date: string;
+  hours: EffectiveHours;
+  /** AUT-3837: set on today only. */
+  ahead?: DayAhead;
+  /** AUT-3837: upper bound of the site's free hours that day (today only). */
+  freeCap?: Prisma.Decimal;
+};
 
 /** A capacity-relevant workshop order as read by the service (tenant- and site-filtered). */
 export type CapacitySourceOrder = {
@@ -135,6 +147,8 @@ export type CapacityDayStaffing = {
   absentMechanicNames: string[];
   /** Mechanics on booked leave that day with their day part. */
   absentMechanics?: WorkshopCapacityAbsentMechanicDto[];
+  /** AUT-3837: hours the mechanics have left (today only). */
+  hoursLeft?: Prisma.Decimal;
   /** AUT-3835: open leave requests that would cost hours, and how many. */
   pendingLeave?: { count: number; hours: Prisma.Decimal };
 };
@@ -155,6 +169,38 @@ function dayAvailable(
   return staffing
     ? Prisma.Decimal.min(staffing.hours, windowHours)
     : windowHours;
+}
+
+/**
+ * AUT-3837: caps today's site-wide free hours by what the active bays have left
+ * from now, and by the mechanics' time left minus the booked work still ahead
+ * (also work without a bay or mechanic).
+ */
+export function capDayFree(
+  days: CapacityDayInput[],
+  bays: WorkshopCapacityBayDto[],
+  orders: CapacityOrderRow[],
+  staffing?: CapacityStaffing,
+): CapacityDayInput[] {
+  return days.map((day) => {
+    const { ahead } = day;
+    if (!ahead) return day;
+    const bayHours = bays
+      .filter((bay) => bay.isActive)
+      .flatMap((bay) => bay.days.filter((cell) => cell.date === day.date))
+      .reduce((sum, cell) => sum.plus(cell.freeHours), ZERO);
+    const hoursLeft = staffing?.get(day.date)?.hoursLeft;
+    if (!hoursLeft) return { ...day, freeCap: bayHours };
+    const stillBooked = bookedHoursAhead(
+      ahead,
+      orders.filter((order) => order.localDate === day.date),
+    );
+    const mechanicHours = Prisma.Decimal.max(
+      hoursLeft.minus(stillBooked),
+      ZERO,
+    );
+    return { ...day, freeCap: Prisma.Decimal.min(bayHours, mechanicHours) };
+  });
 }
 
 /**
@@ -217,7 +263,7 @@ export function buildCapacityDays(
   activeBayCount: number,
   staffing?: CapacityStaffing,
 ): WorkshopCapacityDayDto[] {
-  return days.map(({ date, hours }) => {
+  return days.map(({ date, hours, freeCap }) => {
     const window = openWindowHours(hours);
     const dayStaffing = staffing?.get(date);
     const available = dayAvailable(hours, activeBayCount, dayStaffing);
@@ -229,7 +275,7 @@ export function buildCapacityDays(
       closeTime: hours.isClosed ? null : hours.closeTime,
       capacityHours: roundHours(window),
       bookedHours: roundHours(booked),
-      ...poolFigures(available, booked),
+      ...poolFigures(available, booked, freeCap),
       holidayName: hours.holidayName ?? null,
       isOverbooked: !hours.isClosed && booked.greaterThan(available),
       ...staffingFigures(dayStaffing),
@@ -243,7 +289,8 @@ export function buildCapacityDays(
  * Booked, available and utilization cover the whole week; free hours only count
  * days from `today` on, because past capacity can no longer be booked. Hours
  * booked on closed days and overbooking are netted against the remaining days,
- * so free can differ from the sum of the day rows.
+ * so free can differ from the sum of the day rows. The part of today that has
+ * passed is not free either (AUT-3837).
  */
 export function buildCapacityTotals(
   days: CapacityDayInput[],
@@ -263,9 +310,11 @@ export function buildCapacityTotals(
     );
   const available = capacityOf(days);
   const booked = sumHours(orders.filter((order) => dates.has(order.localDate)));
-  const upcomingFree = capacityOf(upcoming).minus(
-    sumHours(orders.filter((order) => upcomingDates.has(order.localDate))),
-  );
+  const upcomingFree = capacityOf(upcoming)
+    .minus(
+      sumHours(orders.filter((order) => upcomingDates.has(order.localDate))),
+    )
+    .minus(passedFreeHours(upcoming, orders, activeBayCount, staffing));
   return {
     bookedHours: roundHours(booked),
     ...poolFigures(available, booked),
@@ -273,16 +322,36 @@ export function buildCapacityTotals(
   };
 }
 
+/** Unbooked hours of a capped day that the cap takes away: they have passed. */
+function passedFreeHours(
+  days: CapacityDayInput[],
+  orders: CapacityOrderRow[],
+  activeBayCount: number,
+  staffing: CapacityStaffing | undefined,
+): Prisma.Decimal {
+  return days.reduce((sum, { date, hours, freeCap }) => {
+    if (!freeCap) return sum;
+    const unbooked = dayAvailable(
+      hours,
+      activeBayCount,
+      staffing?.get(date),
+    ).minus(sumHours(orders.filter((order) => order.localDate === date)));
+    return sum.plus(Prisma.Decimal.max(unbooked.minus(freeCap), ZERO));
+  }, ZERO);
+}
+
 /** Pooled free hours (never negative) and utilization %, null without capacity. */
 function poolFigures(
   available: Prisma.Decimal,
   booked: Prisma.Decimal,
+  freeCap?: Prisma.Decimal,
 ): {
   availableHours: number;
   freeHours: number;
   utilizationPercent: number | null;
 } {
-  const free = available.minus(booked);
+  const unbooked = available.minus(booked);
+  const free = freeCap ? Prisma.Decimal.min(unbooked, freeCap) : unbooked;
   return {
     availableHours: roundHours(available),
     freeHours: roundHours(free.isNegative() ? ZERO : free),
@@ -319,9 +388,10 @@ export function buildCapacityBays(input: {
     kind: bay.kind,
     sortOrder: bay.sortOrder,
     isActive: bay.isActive,
-    days: input.days.map(({ date }) => {
+    days: input.days.map(({ date, ahead }) => {
       const cell = buildBayCell({
         date,
+        ahead,
         // A deactivated bay has no bookable capacity: it only keeps its orders visible.
         capacity: bay.isActive ? (capacityByDate.get(date) ?? ZERO) : ZERO,
         orders: [...(ordersByCell.get(cellKey(bay.id, date)) ?? [])].sort(
@@ -373,6 +443,10 @@ type CapacityCellInput = {
   date: string;
   capacity: Prisma.Decimal;
   orders: CapacityOrderRow[];
+  /** AUT-3837: today's time ahead of a bay cell. */
+  ahead?: DayAhead;
+  /** AUT-3837: upper bound of the free hours (today only). */
+  freeCap?: Prisma.Decimal;
 };
 
 /** A cell counted in labor hours (mechanics and the unassigned rows). */
@@ -388,9 +462,8 @@ export function buildCapacityCell(
  * when the labor hours do not fit the appointment time or the opening hours.
  */
 function buildBayCell(input: CapacityCellInput): WorkshopCapacityCellDto {
-  const occupied = occupiedHours(
-    input.orders.flatMap((order) => order.occupiedWindows ?? []),
-  );
+  const windows = input.orders.flatMap((order) => order.occupiedWindows ?? []);
+  const occupied = occupiedHours(windows);
   const excess = input.orders.reduce(
     (sum, order) => sum.plus(order.excessLaborHours ?? ZERO),
     ZERO,
@@ -399,7 +472,8 @@ function buildBayCell(input: CapacityCellInput): WorkshopCapacityCellDto {
     excess,
     sumHours(input.orders).minus(input.capacity),
   );
-  return cellFigures(input, occupied, overload);
+  const freeCap = input.ahead && unoccupiedHoursAhead(input.ahead, windows);
+  return cellFigures({ ...input, freeCap }, occupied, overload);
 }
 
 function cellFigures(
@@ -407,7 +481,10 @@ function cellFigures(
   booked: Prisma.Decimal,
   overload: Prisma.Decimal,
 ): WorkshopCapacityCellDto {
-  const remaining = input.capacity.minus(booked);
+  const unbooked = input.capacity.minus(booked);
+  const remaining = input.freeCap
+    ? Prisma.Decimal.min(unbooked, input.freeCap)
+    : unbooked;
   const overloadHours = Math.max(0, roundHours(overload));
   return {
     date: input.date,

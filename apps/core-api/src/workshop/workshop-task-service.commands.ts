@@ -50,6 +50,7 @@ import {
   reorderWorkshopTaskLines,
   reorderWorkshopTasks,
 } from './workshop-line-sort.js';
+import { replaceRepricingMovedLines } from './workshop-line-payer-reprice.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 export type WorkshopTaskServiceDeps = {
@@ -318,20 +319,26 @@ export async function runWorkshopTaskLineItemReplacement(
         taskId,
         items: dto.items,
       });
-      await executeLineItemReplacement({
+      await replaceRepricingMovedLines(
         tx,
-        tenantId,
-        siteId,
-        taskId,
-        dto,
-        atp: deps.atp,
-        releaseReservation: (reservationId, options, client) =>
-          deps.partsReservations.releaseReservation(
-            reservationId,
-            options,
-            client,
-          ),
-      });
+        { tenantId, siteId, orderId, taskId },
+        dto.items,
+        () =>
+          executeLineItemReplacement({
+            tx,
+            tenantId,
+            siteId,
+            taskId,
+            dto,
+            atp: deps.atp,
+            releaseReservation: (reservationId, options, client) =>
+              deps.partsReservations.releaseReservation(
+                reservationId,
+                options,
+                client,
+              ),
+          }),
+      );
       await syncPayerLaborRates(tx, { tenantId, siteId, orderId });
       await assertDiscountsWithinLines(tx, tenantId, taskId);
       await syncStandardFees(tx, { tenantId, siteId, orderId });

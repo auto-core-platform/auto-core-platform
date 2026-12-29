@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { WarrantyPayerOptions, WorkshopTask } from '@/api/types'
 import { useWarrantyPayerOptions } from '@/api/warranty-payer-options'
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
+import { PayerSettingsHint } from '@/components/workshop/PayerSettingsHint'
 import { usePayerChange } from '@/components/workshop/usePayerChange'
 
 type TaskPayerControlProps = {
@@ -97,9 +98,12 @@ export function TaskPayerControl({ workshopOrderId, task, readOnly }: TaskPayerC
       />
       {source ? <p className="text-xs text-muted-foreground">{t(`taskPayer.source.${source}`)}</p> : null}
       {missing ? (
-        <p className="text-xs text-destructive" role="alert">
-          {t('taskPayer.missing')}
-        </p>
+        <>
+          <p className="text-xs text-destructive" role="alert">
+            {t('taskPayer.missing')}
+          </p>
+          <PayerSettingsHint />
+        </>
       ) : null}
       {payerChange.dialog}
     </div>

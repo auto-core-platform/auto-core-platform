@@ -18,6 +18,9 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
 import { taskPartsState } from '@/features/workshop/task-part-count'
 import { formatNumber } from '@/lib/format'
+import { useNow } from '@/hooks/use-now'
+import { actualHoursNow, HOURS_FORMAT, isClockRunning } from '@/features/workshop/clocked-time'
+import { TaskClockedLine } from './TaskClockedLine'
 import { formatCurrency } from '@/lib/utils'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { CoreLineSettingsContext, LineTaxRatesContext, TaskCoreLinesContext } from '@/components/workshop/line-tax-rates-context'
@@ -25,6 +28,7 @@ import { LineEntriesProvider } from '@/components/workshop/LineEntriesProvider'
 import { OpenScansMark } from '@/components/workshop/PartScanList'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
+import type { UiTaskLineItem } from '../hooks/useWorkshopTaskLineItems'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
 import { TaskLineItemsSavingStatus } from '@/components/workshop/TaskLineItemsSavingStatus'
 import { TaskPackagePicker } from '@/components/workshop/TaskPackagePicker'
@@ -32,6 +36,7 @@ import { DeductionDialog } from '@/components/workshop/DeductionDialog'
 import { TASK_FACT_LABEL, TASK_TOOL } from '@/components/workshop/task-detail-look'
 import { DocumentMoreMenu, menuEntry, type MenuEntry } from '@/components/document/DocumentMoreMenu'
 import { TaskLaborEntries } from '@/components/workshop/TaskLaborEntries'
+import { TaskMandatoryControl } from '@/components/workshop/TaskMandatoryControl'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
 import { TaskRecallPayerNote } from '@/components/workshop/TaskRecallPayerNote'
 import { TaskCostBearerPaletteActions } from '@/components/workshop/TaskCostBearerPaletteActions'
@@ -241,15 +246,18 @@ function RepairTasksCard({
       header: t('taskList.columns.task'),
       mobileArea: 'title',
       cell: (task, state) => (
-        <TaskTitleCell
-          orderId={order.id}
-          readOnly={isLocked}
-          task={task}
-          unsafe={unsafeTasks.has(task.id)}
-          expanded={state.expanded}
-          detailId={state.detailId}
-          onToggleExpanded={state.toggle}
-        />
+        <div className='min-w-0'>
+          <TaskTitleCell
+            orderId={order.id}
+            readOnly={isLocked}
+            task={task}
+            unsafe={unsafeTasks.has(task.id)}
+            expanded={state.expanded}
+            detailId={state.detailId}
+            onToggleExpanded={state.toggle}
+          />
+          <TaskClockedLine task={task} />
+        </div>
       ),
     },
     {
@@ -263,7 +271,7 @@ function RepairTasksCard({
       header: t('taskList.columns.hoursShort'),
       align: 'end',
       className: 'w-26',
-      cell: (task) => <TaskHoursCell totals={totalsOf(task)} />,
+      cell: (task) => <TaskHoursCell task={task} totals={totalsOf(task)} />,
     },
     {
       id: 'parts',
@@ -420,11 +428,10 @@ function TaskNoteMark({ notes }: { notes: string | null | undefined }) {
   )
 }
 
-const HOURS_FORMAT = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
-
 /** Worked and planned hours; from the planned time on in yellow. */
-function TaskHoursCell({ totals: { laborActualHours: actual, laborStandardHours: standard } }: { totals: TaskTotals }) {
+function TaskHoursCell({ task, totals: { laborStandardHours: standard } }: { task: WorkshopTask; totals: TaskTotals }) {
   const { t } = useTranslation('workshop')
+  const actual = actualHoursNow(task, useNow(isClockRunning(task)))
   if (!(standard > 0) && !(actual > 0)) return <span data-nothing='' aria-label={t('taskList.noHours')}>–</span>
   const hours = { actual: formatNumber(actual, HOURS_FORMAT), standard: formatNumber(standard, HOURS_FORMAT) }
   const over = standard > 0 && actual >= standard
@@ -723,7 +730,7 @@ const EMPTY_TASK_TOTALS = {
   hasLaborCostData: false,
 }
 
-export function toTaskLineItems(task: Pick<WorkshopTask, 'id' | 'lineItems'>): TaskLineItem[] {
+export function toTaskLineItems(task: Pick<WorkshopTask, 'id'> & { lineItems?: UiTaskLineItem[] }): TaskLineItem[] {
   return (task.lineItems ?? []).map((item, index) => ({
     id: item.id ?? `tmp-${task.id}-${index}`,
     type: item.type,
@@ -751,6 +758,8 @@ export function toTaskLineItems(task: Pick<WorkshopTask, 'id' | 'lineItems'>): T
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
     costBearer: item.costBearer,
+    customerSharePct: item.customerSharePct,
+    bearerEdited: item.bearerEdited,
     lineDiscountPercent: item.lineDiscountPercent,
     lineDiscountAmount: item.lineDiscountAmount,
     standardFeeId: item.standardFeeId,
@@ -826,6 +835,7 @@ function TaskRowDetails({
       </TaskCoreLinesContext.Provider>
 
       <div className='flex flex-wrap items-start gap-x-6 gap-y-1 text-sm empty:hidden'>
+        <TaskMandatoryControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
         <TaskCostBearerControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
         <TaskLaborEntries orderId={workshopOrderId} taskId={task.id} taskTitle={task.title} />
         <MechanicNotes task={task} isLocked={isLocked} onSave={onTaskMechanicNotesChange} />

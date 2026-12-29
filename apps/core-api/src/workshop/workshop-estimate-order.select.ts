@@ -22,6 +22,8 @@ export const ORDER_FOR_ESTIMATE_SELECT = {
     orderBy: WORKSHOP_TASK_ORDER,
     select: {
       id: true,
+      title: true,
+      is_mandatory: true,
       cost_bearer: true,
       line_items: {
         orderBy: WORKSHOP_LINE_ITEM_ORDER,

@@ -3,6 +3,7 @@ import {
   computeWorkshopLaborSummary,
   resolveTaskActualHours,
   summarizeWorkshopLaborLine,
+  runningStartsByTask,
   sumTrackedHoursByTask,
   type WorkshopLaborLineInput,
 } from './workshop-labor-summary.helpers.js';
@@ -272,6 +273,17 @@ describe('workshop labor summary helpers', () => {
         { workshop_task_id: 'a', started_at: at(50), ended_at: null },
       ]);
       expect(hours.get('a')).toBe(0.5);
+    });
+
+    it('lists the start of every running entry per task (AUT-4060)', () => {
+      const starts = runningStartsByTask([
+        { workshop_task_id: 'a', started_at: at(0), ended_at: at(20) },
+        { workshop_task_id: 'a', started_at: at(30), ended_at: null },
+        { workshop_task_id: 'a', started_at: at(40), ended_at: null },
+      ]);
+      expect([...starts]).toEqual([
+        ['a', [at(30).toISOString(), at(40).toISOString()]],
+      ]);
     });
 
     it('uses clocked time when no actual hours were entered', () => {

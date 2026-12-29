@@ -43,6 +43,7 @@ export const workshopEstimateKeys = {
     [...workshopEstimateKeys.all, 'capped-count', filters] as const,
   order: (orderId: string) => [...workshopEstimateKeys.all, 'order', orderId] as const,
   version: (versionId: string) => [...workshopEstimateKeys.all, 'version', versionId] as const,
+  declinedWork: (vehicleId: string) => [...workshopEstimateKeys.all, 'declined-work', vehicleId] as const,
   discardPreview: (versionId: string) => [...workshopEstimateKeys.all, 'discard-preview', versionId] as const,
   quoteTarget: (customerId: string, vehicleId: string) =>
     [...workshopEstimateKeys.all, 'quote-target', customerId, vehicleId] as const,
@@ -65,6 +66,18 @@ export async function fetchWorkshopOrderEstimate(orderId: string): Promise<Works
 export async function fetchWorkshopEstimateVersion(versionId: string): Promise<WorkshopEstimateVersionDetail> {
   const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/${versionId}`)
   return readJson<WorkshopEstimateVersionDetail>(response, 'Version konnte nicht geladen werden.')
+}
+
+/** Work of this vehicle the customer declined on an estimate (AUT-3886). */
+export function useVehicleDeclinedWork(vehicleId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: workshopEstimateKeys.declinedWork(vehicleId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/vehicles/${vehicleId}/declined-work`)
+      return readJson<components['schemas']['WorkshopDeclinedWorkDto'][]>(response, 'Abgelehnte Arbeiten konnten nicht geladen werden.')
+    },
+    enabled,
+  })
 }
 
 export async function fetchWorkshopEstimateListPage(
@@ -287,6 +300,21 @@ export function useSendWorkshopEstimateVersion() {
 }
 
 export type RecordWorkshopEstimateDecisionBody = components['schemas']['RecordWorkshopEstimateDecisionDto']
+export type WorkshopEstimateSelectionQuote = components['schemas']['WorkshopEstimateSelectionQuoteDto']
+
+/** The amounts of a sent version without the declined tasks. Records nothing. */
+export async function fetchWorkshopEstimateSelectionQuote(
+  versionId: string,
+  declinedTaskKeys: string[],
+): Promise<WorkshopEstimateSelectionQuote> {
+  const response = await fetchWithAuth(`${WORKSHOP_API}/estimates/${versionId}/selection-quote`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ declined_task_keys: declinedTaskKeys }),
+  })
+  return readJson<WorkshopEstimateSelectionQuote>(response, 'Die Auswahl konnte nicht berechnet werden.')
+}
+
 export type RecordWorkshopOverrunNoticeBody = components['schemas']['RecordWorkshopOverrunNoticeDto']
 export type WorkshopOverrunNotice = components['schemas']['WorkshopOverrunNoticeDto']
 
