@@ -2,9 +2,10 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { collectFlowErrors } from './helpers/flow-errors'
-import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockWorkshopOrder } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { setTaskStatus } from './utils/workshop-order-page'
+import { createMockPickListResponse } from './utils/pick-list-rows'
 
 /**
  * AUT-2760: goods receipt into the job tote sets the line to "bereitgelegt". The API (mocked here) then returns the
@@ -80,7 +81,7 @@ async function mockPickList(page: Page, orders: unknown[]) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), (route) => route.fulfill({ json: { data: [] } }))
   await page.route(/.*\/api\/workshop\/pick-shortages(\?.*)?$/, (route) => route.fulfill({ json: { shortageOrderIds: [] } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) =>
-    route.fulfill({ json: createMockListResponse(orders as never[]) }),
+    route.fulfill({ json: createMockPickListResponse(orders) }),
   )
 }
 

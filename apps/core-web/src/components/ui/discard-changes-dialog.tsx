@@ -23,7 +23,7 @@ type Props = {
 }
 
 /** "Discard input?" on top of a form dialog; Escape keeps editing. */
-function DiscardChangesDialog({ open, onKeep, onDiscard, onCloseAutoFocus }: Props) {
+export function DiscardChangesDialog({ open, onKeep, onDiscard, onCloseAutoFocus }: Props) {
     const { t } = useTranslation('common')
     return (
         <AlertDialog open={open} onOpenChange={(next) => { if (!next) onKeep() }}>

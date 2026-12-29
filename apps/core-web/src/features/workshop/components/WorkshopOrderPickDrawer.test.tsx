@@ -1,11 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render as renderBare, screen, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkshopOrderPickDrawer } from './WorkshopOrderPickDrawer'
 import { toast } from 'sonner'
 import { deWorkshop } from '@/test/de-workshop'
-import { changeUiLanguage } from '@/lib/i18n'
+import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
+import { stripLazyNamespacesForTest } from '@/test/lazy-namespace-test-helpers'
+import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
+import { guardedNavigation } from '@/lib/navigation-guard'
 import * as locationsApi from '@/api/locations'
+import { useOptionalAuth } from '@/auth/AuthProvider'
 import * as workshopApi from '@/api/workshop'
 import * as stagingTotesApi from '@/api/workshop-staging-totes'
 import * as authSessionApi from '@/api/auth-session'
@@ -21,6 +26,10 @@ vi.mock('@/api/locations')
 vi.mock('@/api/workshop')
 vi.mock('@/api/workshop-staging-totes')
 vi.mock('@/api/auth-session')
+vi.mock('@/auth/AuthProvider', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/auth/AuthProvider')>()),
+  useOptionalAuth: vi.fn(),
+}))
 const accessState = vi.hoisted(() => ({ withoutLocationManage: false }))
 vi.mock('@/access/use-access', () => ({
   useAccess: () => {
@@ -36,31 +45,38 @@ vi.mock('@/access/use-access', () => ({
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const navigateMock = vi.hoisted(() => vi.fn())
-vi.mock('react-router-dom', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-router-dom')>()),
-  useNavigate: () => navigateMock,
-}))
+vi.mock('react-router-dom', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-router-dom')>()
+  return {
+    ...actual,
+    useNavigate: () => navigateMock,
+    // Every render below has a router (the order number in the head is a link), so a second one steps aside.
+    MemoryRouter: (props: Parameters<typeof actual.MemoryRouter>[0]) =>
+      actual.useInRouterContext() ? props.children : <actual.MemoryRouter {...props} />,
+  }
+})
 
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: MemoryRouter })
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 const createQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-function createTask(lineQty: number, pickedQty?: number) {
+function createTask(lineQty: number, pickedQty?: number, consumedQty?: number) {
   return {
     id: 'task-1',
     title: 'Inspect',
     lineItems: [
-      { id: 'line-1', type: 'PART', catalogItemId: 'catalog-1', itemNo: 'PART-001', description: 'Air filter', qty: lineQty, ...(pickedQty === undefined ? {} : { pickedQty }) },
+      { id: 'line-1', type: 'PART', catalogItemId: 'catalog-1', itemNo: 'PART-001', description: 'Air filter', qty: lineQty, ...(pickedQty === undefined ? {} : { pickedQty }), ...(consumedQty === undefined ? {} : { consumedQty }) },
     ],
   }
 }
 
-function createOrder(tote: string, lineQty = 2, status = 'IN_PROGRESS', pickedQty?: number) {
+function createOrder(tote: string, lineQty = 2, status = 'IN_PROGRESS', pickedQty?: number, consumedQty?: number) {
   return {
     id: 'order-1',
     order_number: 'WO-2026-0001',
     status,
     customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Ada', last_name: 'Lovelace' },
-    tasks: [createTask(lineQty, pickedQty)],
+    tasks: [createTask(lineQty, pickedQty, consumedQty)],
     staging_location_id: tote,
     stagingLocationId: tote,
   }
@@ -82,6 +98,7 @@ describe('WorkshopOrderPickDrawer', () => {
       isLoading: false,
     })
     mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: { lines: [] } } as never)
+    mocked(workshopApi.lookupPickScanCode).mockResolvedValue({ part: null })
     mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({ data: undefined } as never)
     mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     mocked(workshopApi.useReleaseOrderedPickLine).mockReturnValue({
@@ -143,6 +160,35 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(screen.getByTestId('pick-tote-assigned')).toBeInTheDocument()
   })
 
+  it('names free-text parts as "Ohne Artikelnummer" next to the pickable ones (AUT-4089)', () => {
+    const order = createOrder('tote-1')
+    order.tasks[0].lineItems.push({ id: 'free-1', type: 'PART', catalogItemId: null, itemNo: '', description: 'Keilriemen', qty: 1 } as never)
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const notice = screen.getByTestId('pick-free-parts')
+    expect(notice).toHaveTextContent(deWorkshop.pick.drawer.noArticle)
+    expect(notice).toHaveTextContent('Keilriemen × 1 · Inspect')
+    expect(screen.getByLabelText(qtyLabel)).toHaveValue('2')
+  })
+
+  it('shows no "Ohne Artikelnummer" notice when every part has an article (AUT-4089)', () => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(screen.queryByTestId('pick-free-parts')).toBeNull()
+  })
+
   // AUT-2052: scan mode builds on the visible quantities; manual edits survive later scans.
   it('keeps manual quantity edits between scans, counts by EAN and reports complete lines', () => {
     const order = createOrder('tote-1', 3)
@@ -182,7 +228,7 @@ describe('WorkshopOrderPickDrawer', () => {
   })
 
   // AUT-4080: litres in one scan, typed quantity after a scan, German decimals.
-  it('sets litres with one scan, keeps a comma quantity and takes a number typed after a scan', () => {
+  it('sets litres with one scan, keeps a comma quantity and takes a number typed after a scan', async () => {
     const order = createOrder('tote-1', 20)
     order.tasks[0].lineItems.push({
       id: 'line-2', type: 'PART', catalogItemId: 'catalog-2', itemNo: 'OIL-1', description: 'Oil', qty: 4.5, unit: 'l',
@@ -228,10 +274,10 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(airFilter()).toHaveValue('20')
 
     // After a wrong article a number applies to nothing.
-    scan('WRONG-1')
-    scan('7')
+    await act(async () => scan('WRONG-1'))
+    await act(async () => scan('7'))
     expect(airFilter()).toHaveValue('20')
-    expect(screen.getByRole('alert')).toHaveTextContent('nicht benötigt')
+    expect(screen.getByRole('alert')).toHaveTextContent('Code unbekannt')
   })
 
   // The delayed jump to the scan field after a tote choice must not pull the cursor out of a quantity field.
@@ -283,6 +329,30 @@ describe('WorkshopOrderPickDrawer', () => {
     fireEvent.change(quantityInput, { target: { value: '0' } })
     fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.pickAll }))
     expect(screen.getByLabelText(qtyLabel)).toHaveValue('1')
+  })
+
+  it.each([
+    [0, 1],
+    [1, 0],
+  ])('separates "Entnommen" %i from "Bereitgelegt" %i (AUT-4112)', (consumedQty, staged) => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: createOrder('tote-1', 2, 'IN_PROGRESS', 1, consumedQty),
+      isLoading: false,
+    })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    const row = screen.getByLabelText(qtyLabel).closest('tr') as HTMLElement
+    expect(row).toHaveTextContent(`${deWorkshop.pick.drawer.colPicked}: ${staged} `)
+    const consumed = within(row).queryByTestId('pick-line-consumed')
+    if (consumedQty > 0) {
+      expect(consumed).toHaveTextContent(`${deWorkshop.pick.drawer.consumed}: 1`)
+    } else {
+      expect(consumed).toBeNull()
+    }
   })
 
   describe('ordered lines (AUT-2762)', () => {
@@ -395,6 +465,29 @@ describe('WorkshopOrderPickDrawer', () => {
 
       expect(screen.getByTestId('pick-line-ordered')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: deWorkshop.pick.drawer.takeFromStock })).toBeNull()
+    })
+
+    it('shows a requisition without purchase order as "Bedarf gemeldet", not "Bestellt" (AUT-4112)', () => {
+      renderOrdered(orderedEntry({ ordered: '1', requested: '1', purchaseOrder: null }))
+
+      expect(screen.getByTestId('pick-line-requested')).toHaveTextContent(
+        deWorkshop.pick.drawer.requested.replace('{{qty}}', '1'),
+      )
+      expect(screen.queryByTestId('pick-line-ordered')).toBeNull()
+    })
+
+    it('shows the outstanding quantity with the delivery day (AUT-4112)', () => {
+      renderOrdered(
+        orderedEntry({
+          ordered: '1',
+          purchaseOrder: { id: 'po-1', number: 'PO-2026-0007', expectedDeliveryDate: '2026-12-22' },
+        }),
+      )
+
+      expect(screen.getByTestId('pick-line-ordered')).toHaveTextContent(
+        `${deWorkshop.pick.drawer.ordered.replace('{{qty}}', '1')} · PO-2026-0007 · ${deWorkshop.pick.drawer.expected.replace('{{date}}', '22.12.')}`,
+      )
+      expect(screen.queryByTestId('pick-line-requested')).toBeNull()
     })
 
     it('prefills the open quantity again once nothing is ordered', () => {
@@ -561,6 +654,29 @@ describe('WorkshopOrderPickDrawer', () => {
       expect(mutateAsync.mock.calls[0][0].payload.items).toEqual([{ workshopTaskLineItemId: 'line-1', quantity: 2 }])
     })
 
+    // AUT-4083: a pick that waits for the network keeps the bin it was confirmed with.
+    it('locks the bin while waiting and books the chosen one on reconnect', async () => {
+      let online = false
+      const onLine = vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
+      const mutateAsync = renderWithBins(twoBins)
+      fireEvent.keyDown(screen.getByTestId('pick-line-location'), { key: 'Enter' })
+      const option = deWorkshop.pick.drawer.binOption.replace('{{bin}}', 'Fach 20').replace('{{qty}}', '2')
+      fireEvent.click(screen.getByRole('menuitemradio', { name: option }))
+
+      await confirmPick()
+      expect(screen.getByTestId('pick-line-location')).toBeDisabled()
+
+      await act(async () => {
+        online = true
+        window.dispatchEvent(new Event('online'))
+      })
+
+      expect(mutateAsync.mock.calls[0][0].payload.items).toEqual([
+        { workshopTaskLineItemId: 'line-1', quantity: 2, sourceLocationId: 'b20' },
+      ])
+      onLine.mockRestore()
+    })
+
     it('shows a single bin without a choice', () => {
       renderWithBins([bin('b03', 'Fach 03', '2', '5')])
 
@@ -589,6 +705,27 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(navigateMock).toHaveBeenCalledWith(
       '/workshop/pick-list/order-1/tote-slip?mechanic=Max+Mechaniker&tote=TOTE-01+-+Primary+Tote',
     )
+  })
+
+  // AUT-4100: the slip names who staged the parts.
+  it('passes the signed-in user to the tote slip as the one who staged', async () => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+    mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false })
+    mocked(useOptionalAuth).mockReturnValue({ user: { displayName: 'Lisa Lager' } } as never)
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+    })
+
+    const options = mocked(toast.success).mock.calls[0][1] as { action: { onClick: () => void } }
+    options.action.onClick()
+    expect(navigateMock).toHaveBeenCalledWith(expect.stringContaining('stagedBy=Lisa+Lager'))
+    mocked(useOptionalAuth).mockReset()
   })
 
   // AUT-2306: more than open is stopped in the row before the request, with the part number and both quantities.
@@ -766,6 +903,104 @@ describe('WorkshopOrderPickDrawer', () => {
     })
   })
 
+  describe('scanned codes (AUT-4097)', () => {
+    function renderScan(orderTote: string | null = null, lines: object[] = []) {
+      const order = createOrder(orderTote as never)
+      order.tasks[0].lineItems.push(...(lines as never[]))
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false })
+      mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({
+        data: {
+          totes: [{ id: 'tote-2', code: 'TOTE-02', name: 'Overflow Tote', occupiedByOrderNumber: 'WO-2026-0004' }],
+          suggestedLocationId: null,
+        },
+      } as never)
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <MemoryRouter>
+            <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+    }
+    const scan = async (code: string) => {
+      const input = screen.getByTestId('pick-scan-input')
+      await act(async () => {
+        fireEvent.change(input, { target: { value: code } })
+        fireEvent.keyDown(input, { key: 'Enter' })
+      })
+    }
+    const feedback = () => screen.getByTestId('pick-scan-feedback')
+
+    it('selects the scanned tote and names the holder of an occupied one', async () => {
+      await changeUiLanguage('de')
+      renderScan()
+
+      await scan('tote-02')
+      expect(feedback()).toHaveTextContent('Kiste TOTE-02: belegt durch WO-2026-0004')
+      expect(screen.getByRole('combobox')).not.toHaveTextContent('TOTE-02')
+
+      await scan('TOTE-01')
+      expect(feedback()).toHaveTextContent('Kiste TOTE-01 gewählt')
+      expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
+    })
+
+    it('keeps the tote of the order when another label is scanned', async () => {
+      await changeUiLanguage('de')
+      renderScan('tote-1')
+
+      await scan('TOTE-02')
+      expect(feedback()).toHaveTextContent('Auftrag liegt in Kiste TOTE-01')
+    })
+
+    it('tells a foreign part from an unknown code and from a failed check', async () => {
+      await changeUiLanguage('de')
+      mocked(workshopApi.lookupPickScanCode)
+        .mockResolvedValueOnce({ part: { name: 'Oil Filter', brand: 'Mahle' } })
+        .mockResolvedValueOnce({ part: null })
+        .mockRejectedValueOnce(new Error('offline'))
+      renderScan('tote-1')
+
+      await scan('OF-1007-MAH')
+      expect(feedback()).toHaveTextContent('Oil Filter – Mahle gehört nicht zu diesem Auftrag')
+      await scan('W-1234')
+      expect(feedback()).toHaveTextContent('W-1234: Code unbekannt')
+      await scan('W-9999')
+      expect(feedback()).toHaveTextContent('W-9999: nicht geprüft, nichts gebucht')
+      expect(screen.getByLabelText(qtyLabel)).toHaveValue('2')
+    })
+
+    it('drops the answer of an older scan', async () => {
+      await changeUiLanguage('de')
+      let answer: (value: { part: null }) => void = () => undefined
+      mocked(workshopApi.lookupPickScanCode).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+      renderScan('tote-1')
+
+      await scan('W-1234')
+      await scan('PART-001')
+      await act(async () => answer({ part: null }))
+      expect(feedback()).toHaveTextContent('PART-001: 1 von 2')
+    })
+
+    it('asks which part for a shared OE number and counts the chosen one', async () => {
+      await changeUiLanguage('de')
+      const second = {
+        id: 'line-2', type: 'PART', catalogItemId: 'catalog-2', itemNo: 'PART-002', description: 'Oil', qty: 2,
+        oemCodes: ['06J115403Q'],
+      }
+      const third = { ...second, id: 'line-3', catalogItemId: 'catalog-3', itemNo: 'PART-003', description: 'Seal' }
+      renderScan('tote-1', [second, third])
+
+      await scan('06J115403Q')
+      expect(feedback()).toHaveTextContent('06J115403Q: Welches Teil?')
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'PART-003 · Seal' }))
+      })
+      expect(feedback()).toHaveTextContent('PART-003: 1 von 2')
+      expect(screen.queryByTestId('pick-scan-choices')).not.toBeInTheDocument()
+      expect(screen.getByTestId('pick-scan-input')).toHaveFocus()
+    })
+  })
+
   // AUT-989: the drawer header printed the raw status code (INTAKE) instead of the shared WO status label.
   it.each([
     ['de', 'SCHEDULED', 'Geplant'],
@@ -884,7 +1119,7 @@ describe('WorkshopOrderPickDrawer', () => {
     const renderEmpty = () => {
       mocked(locationsApi.useLocations).mockReturnValue({ data: [], isLoading: false })
       mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('', 2), isLoading: false })
-      render(
+      renderBare(
         <QueryClientProvider client={createQueryClient()}>
           <MemoryRouter initialEntries={['/workshop/pick-list?q=1']}>
             <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
@@ -911,8 +1146,262 @@ describe('WorkshopOrderPickDrawer', () => {
       expect(screen.queryByRole('link', { name: deWorkshop.pick.drawer.createTote })).not.toBeInTheDocument()
     })
   })
-})
 
+  // AUT-4083: without network the confirmed pick waits in the open drawer, visibly and cancellably.
+  describe('without network', () => {
+    let online = true
+    let onLine: { mockRestore: () => void }
+    const setOnline = (value: boolean) => {
+      online = value
+      window.dispatchEvent(new Event(value ? 'online' : 'offline'))
+    }
+
+    beforeEach(async () => {
+      online = true
+      onLine = vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
+      await changeUiLanguage('de')
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+    })
+
+    afterEach(() => onLine.mockRestore())
+
+    async function confirmOffline(mutateAsync = vi.fn().mockResolvedValue({}), onOpenChange = vi.fn()) {
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={onOpenChange} />
+        </QueryClientProvider>,
+      )
+      await act(async () => {
+        setOnline(false)
+      })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+      return { mutateAsync, onOpenChange }
+    }
+
+    const reconnect = () => act(async () => setOnline(true))
+
+    it('says at once that it books later and locks the drawer', async () => {
+      const { mutateAsync } = await confirmOffline()
+
+      expect(screen.getByRole('status')).toHaveTextContent(deWorkshop.pick.drawer.waitingForNetwork)
+      expect(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm })).toBeDisabled()
+      expect(screen.getByLabelText(qtyLabel)).toBeDisabled()
+      expect(screen.getAllByRole('button', { name: deWorkshop.pick.drawer.cancel })).toHaveLength(1)
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('books once on reconnect and names order and tote', async () => {
+      const { mutateAsync, onOpenChange } = await confirmOffline()
+
+      await reconnect()
+      await reconnect()
+
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+      expect(toast.success).toHaveBeenCalledWith('WO-2026-0001 in Kiste TOTE-01 nachgebucht.', expect.anything())
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+
+    it('locks the saved counts while waiting and clears them once booked', async () => {
+      window.localStorage.clear()
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false })
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </QueryClientProvider>,
+      )
+      fireEvent.change(screen.getByLabelText(qtyLabel), { target: { value: '1' } })
+      await act(async () => {
+        setOnline(false)
+      })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+
+      expect(screen.getByRole('button', { name: deWorkshop.pick.drawer.discard })).toBeDisabled()
+      expect(window.localStorage.getItem('acp:pick-draft:order-1')).not.toBeNull()
+
+      await reconnect()
+
+      expect(window.localStorage.getItem('acp:pick-draft:order-1')).toBeNull()
+    })
+
+    it('books nothing after Abbrechen and keeps the quantities', async () => {
+      const { mutateAsync } = await confirmOffline()
+
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.cancel }))
+      await reconnect()
+
+      expect(mutateAsync).not.toHaveBeenCalled()
+      expect(screen.queryByText(deWorkshop.pick.drawer.waitingForNetwork)).not.toBeInTheDocument()
+      expect(screen.getByLabelText(qtyLabel)).toHaveValue('2')
+    })
+
+    it('asks before the drawer closes and drops the booking on Verwerfen', async () => {
+      const { mutateAsync, onOpenChange } = await confirmOffline()
+
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      expect(onOpenChange).not.toHaveBeenCalled()
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deWorkshop.pick.drawer.leaveDiscard }))
+      await reconnect()
+
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('says that a sent but unanswered pick has to be checked and does not send it again', async () => {
+      const mutateAsync = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </QueryClientProvider>,
+      )
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+      await reconnect()
+
+      expect(toast.error).toHaveBeenCalledWith(deWorkshop.pick.drawer.noAnswer)
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+
+    const askDrawer = () => screen.queryByRole('alertdialog')
+
+    it('asks in German although no other lazy texts are loaded', async () => {
+      stripLazyNamespacesForTest()
+      await ensureNamespaceLoaded('workshop')
+      await confirmOffline()
+
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+      expect(askDrawer()).toHaveTextContent('Buchung verwerfen?')
+      expect(askDrawer()).toHaveTextContent('Die Kommissionierung ist noch nicht gebucht.')
+      expect(screen.getByRole('button', { name: 'Weiter warten' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Verwerfen' })).toBeInTheDocument()
+    })
+
+    // AUT-4095: on the order's own page the order number in the head closes the drawer.
+    it('asks before the order number closes the drawer on the order page', async () => {
+      window.history.pushState({}, '', '/workshop/orders/order-1')
+      const onOpenChange = vi.fn()
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+      // Bare render: the file's wrapper router would start on "/".
+      renderBare(
+        <MemoryRouter initialEntries={['/workshop/orders/order-1']}>
+          <QueryClientProvider client={createQueryClient()}>
+            <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={onOpenChange} />
+          </QueryClientProvider>
+        </MemoryRouter>,
+      )
+      await act(async () => {
+        setOnline(false)
+      })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+
+      fireEvent.click(screen.getByRole('link', { name: 'WO-2026-0001' }))
+
+      expect(askDrawer()).toBeInTheDocument()
+      expect(onOpenChange).not.toHaveBeenCalled()
+      window.history.pushState({}, '', '/')
+    })
+
+    it('books only after Weiter warten when the network returns while it asks', async () => {
+      const { mutateAsync } = await confirmOffline()
+
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      await reconnect()
+      expect(mutateAsync).not.toHaveBeenCalled()
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.keepWaiting }))
+      })
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+
+    it('asks before in-app navigation and before a reload', async () => {
+      await confirmOffline()
+      const proceed = vi.fn()
+      const unload = new Event('beforeunload', { cancelable: true })
+
+      window.dispatchEvent(unload)
+      act(() => guardedNavigation(proceed))
+
+      expect(unload.defaultPrevented).toBe(true)
+      expect(proceed).not.toHaveBeenCalled()
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deWorkshop.pick.drawer.leaveDiscard }))
+      expect(proceed).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  // AUT-4083: the order page mounts closed drawers next to its own leave guard (unsaved discounts, open scans).
+  describe('next to the leave guard of the page', () => {
+    const pageAsks = vi.fn()
+
+    function PageGuard() {
+      useUnsavedLeaveGuard(() => true, pageAsks)
+      return null
+    }
+
+    function page(queryClient: QueryClient, drawer: 'none' | 'closed' | 'open') {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <PageGuard />
+          {drawer === 'none' ? null : <WorkshopOrderPickDrawer orderId='order-1' open={drawer === 'open'} onOpenChange={vi.fn()} />}
+        </QueryClientProvider>
+      )
+    }
+
+    function pressBack() {
+      const go = vi.spyOn(window.history, 'go').mockImplementation(() => {})
+      // The guard first restores its own entry, then asks.
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+      go.mockRestore()
+    }
+
+    beforeEach(() => {
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+    })
+
+    it('leaves navigation and back to the page guard while a closed drawer mounts and unmounts', () => {
+      const queryClient = createQueryClient()
+      const { rerender } = render(page(queryClient, 'none'))
+
+      for (const drawer of ['closed', 'none'] as const) {
+        rerender(page(queryClient, drawer))
+        pageAsks.mockClear()
+
+        guardedNavigation(vi.fn())
+        pressBack()
+
+        expect(pageAsks).toHaveBeenCalledTimes(2)
+      }
+    })
+
+    it('asks for the waiting pick first and then still for the page', async () => {
+      const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      render(page(createQueryClient(), 'open'))
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+      const proceed = vi.fn()
+
+      act(() => guardedNavigation(proceed))
+      expect(pageAsks).not.toHaveBeenCalled()
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deWorkshop.pick.drawer.leaveDiscard }))
+
+      expect(pageAsks).toHaveBeenCalledTimes(1)
+      expect(proceed).not.toHaveBeenCalled()
+      onLine.mockRestore()
+    })
+  })
+})
 
 describe('WorkshopOrderPickDrawer saved draft (AUT-4082)', () => {
   const draftKey = 'acp:pick-draft:order-1'
@@ -1067,5 +1556,113 @@ describe('WorkshopOrderPickDrawer saved draft (AUT-4082)', () => {
 
     expect(quantity()).toHaveValue('2')
     expect(discardButton()).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['de', 'Bestand nicht abrufbar', 'Erneut laden'],
+    ['en', 'Stock could not be loaded', 'Try again'],
+  ])('WHEN the stock request fails (%s) THEN the drawer says so and reloads (AUT-4103)', async (language, message, retry) => {
+    await changeUiLanguage(language as 'de' | 'en')
+    const refetch = vi.fn()
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+    mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: undefined, isError: true, refetch } as never)
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    fireEvent.click(screen.getByRole('button', { name: retry }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+    await changeUiLanguage('de')
+  })
+})
+
+// AUT-4095: the head of the drawer says which car the parts are for.
+describe('WorkshopOrderPickDrawer header', () => {
+  const todayAtTen = () => {
+    const date = new Date()
+    date.setHours(10, 0, 0, 0)
+    return date.toISOString()
+  }
+  const vehicle = { plate: 'W-11147T', make: 'Opel', model: 'Astra', year: 2019 }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.localStorage.clear()
+    mocked(locationsApi.useLocations).mockReturnValue({
+      data: [{ id: 'tote-1', code: 'TOTE-01', name: 'Primary Tote', type: 'staging_tote' }],
+      isLoading: false,
+    })
+    mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: { lines: [] } } as never)
+    mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({ data: undefined } as never)
+    mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+  })
+
+  afterEach(cleanup)
+
+  function openWith(order: Record<string, unknown>, { mechanicName, path = '/workshop/pick-list', onOpenChange = vi.fn() }: {
+    mechanicName?: string
+    path?: string
+    onOpenChange?: (open: boolean) => void
+  } = {}) {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false })
+    renderBare(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter initialEntries={[path]}>
+          <WorkshopOrderPickDrawer orderId='order-1' open mechanicName={mechanicName} onOpenChange={onOpenChange} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    return onOpenChange
+  }
+
+  const headerLine = () => screen.getByTestId('pick-drawer-vehicle-line')
+  const orderLink = () => screen.getByRole('link', { name: 'WO-2026-0001' })
+
+  it('names plate, vehicle, mechanic and appointment in one line', () => {
+    openWith({ ...createOrder(''), vehicle, mechanic_name: 'Lukas Hofer', scheduled_start_at: todayAtTen() })
+
+    expect(headerLine()).toHaveTextContent('W-11147T · 2019 Opel Astra · Lukas Hofer · Heute 10:00')
+  })
+
+  it('takes the mechanic of the queue row and leaves out what the order has not got', () => {
+    openWith({ ...createOrder(''), vehicle }, { mechanicName: 'Lukas Hofer' })
+
+    expect(headerLine().textContent).toBe('W-11147T · 2019 Opel Astra · Lukas Hofer')
+  })
+
+  it('shows no line when the order has none of the four facts', () => {
+    openWith(createOrder(''))
+
+    expect(screen.queryByTestId('pick-drawer-vehicle-line')).not.toBeInTheDocument()
+  })
+
+  it('leads from the order number to the order without closing the queue drawer first', () => {
+    const onOpenChange = openWith(createOrder(''))
+
+    expect(orderLink()).toHaveAttribute('href', '/workshop/orders/order-1')
+    fireEvent.click(orderLink())
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('closes the drawer when the order number is used on the order itself', () => {
+    const onOpenChange = openWith(createOrder(''), { path: '/workshop/orders/order-1' })
+
+    fireEvent.click(orderLink())
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('names a chosen tote only once', () => {
+    mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({
+      data: { totes: [], suggestedLocationId: 'tote-1' },
+    } as never)
+    openWith({ ...createOrder(''), staging_location_id: null, stagingLocationId: null })
+
+    expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
+    expect(screen.getAllByText(/TOTE-01/)).toHaveLength(1)
   })
 })

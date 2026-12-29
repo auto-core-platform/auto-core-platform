@@ -148,6 +148,7 @@ export function transformInventoryListItem(
     cost_price: item.cost_price == null ? null : Number(item.cost_price),
     vendor_costs: toVendorCosts(item.vendorArticles),
     status,
+    quantity_on_hand: totals.quantityOnHand.toNumber(),
     quantity_available: available,
     ...(item.stockLevels?.length
       ? toStockLevelValues(item.stockLevels[0])

@@ -191,6 +191,32 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
       .expect(400);
   });
 
+  it('WHEN the queue is read THEN a row is under 1 kB without contact data, prices or costs (AUT-4116)', async () => {
+    const fixture = await createPlannedOrder(tomorrow(), 2);
+
+    const row = await listRow(fixture.orderId);
+
+    expect(Object.keys(row ?? {}).sort()).toEqual([
+      'box_to_return',
+      'customer_name',
+      'id',
+      'mechanic_name',
+      'order_number',
+      'pick_approval',
+      'pick_stage',
+      'priority',
+      'progress',
+      'scheduled_start_at',
+      'staging',
+      'staging_location_id',
+      'status',
+      'vehicle',
+    ]);
+    const json = JSON.stringify(row);
+    expect(json).not.toMatch(/email|phone|address|price|cost|tasks/i);
+    expect(Buffer.byteLength(json)).toBeLessThanOrEqual(1024);
+  });
+
   it('counts a partly filled box as partial, not open (AUT-4093)', async () => {
     const fixture = await createPlannedOrder(tomorrow(), 2);
     const inState = (pickState: string) =>
@@ -300,6 +326,60 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
       },
     });
     await pick(fixture, freeTote.id).expect(201);
+  });
+
+  const stagedBoxes = async (token = bearer()) =>
+    (
+      await api()
+        .get('/api/workshop/pick-staged')
+        .set('Authorization', token)
+        .expect(200)
+    ).body.data as { orderId: string }[];
+
+  const stagedBox = async (orderId: string) =>
+    (await stagedBoxes()).find((box) => box.orderId === orderId);
+
+  it('lists a staged box until its parts are taken out, only for its tenant (AUT-4092)', async () => {
+    const fixture = await createPlannedOrder(tomorrow());
+    expect(await stagedBox(fixture.orderId)).toBeUndefined();
+
+    await pick(fixture).expect(201);
+    expect(await stagedBox(fixture.orderId)).toMatchObject({
+      toteCode: expect.stringMatching(/^PLAN-TOTE-/),
+      toteName: 'Planned tote',
+      stagedAt: expect.any(String),
+      overdue: false,
+    });
+
+    const tech = await createRoleBearer(
+      app,
+      basePrisma,
+      { tenantId } as Parameters<typeof createRoleBearer>[2],
+      siteId,
+      'TECH',
+    );
+    await api()
+      .get('/api/workshop/pick-staged')
+      .set('Authorization', `Bearer ${tech}`)
+      .expect(403);
+
+    const foreign = await createTestTenant(basePrisma);
+    const foreignToken = createTestAuthToken(app.get(AuthService), foreign);
+    expect(await stagedBoxes(`Bearer ${foreignToken}`)).toEqual([]);
+    await cleanupTestTenantGraph(
+      createTenantAwarePrisma(basePrisma, foreign.tenantId),
+      foreign.tenantId,
+    ).catch(() => undefined);
+
+    // Entnahme: the mechanic takes all parts out of the box.
+    await api()
+      .post(
+        `/api/workshop/orders/${fixture.orderId}/tasks/${fixture.taskId}/line-items/${fixture.lineId}/issue`,
+      )
+      .set('Authorization', bearer())
+      .send({})
+      .expect(200);
+    expect(await stagedBox(fixture.orderId)).toBeUndefined();
   });
 
   const cancel = (fixture: Fixture) =>
@@ -557,4 +637,25 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
       pick_approval: 'DECLINED',
     });
   });
+
+  // Last: its 100 orders would push other fixtures off the first queue page.
+  it('WHEN shortages of 100 orders are asked THEN one answer arrives within 400 ms (AUT-4116)', async () => {
+    const orderIds: string[] = [];
+    for (let index = 0; index < 100; index += 1) {
+      orderIds.push((await createPlannedOrder(tomorrow(), 9)).orderId);
+    }
+    const ask = () =>
+      api()
+        .get('/api/workshop/pick-shortages')
+        .query({ orderIds: orderIds.join(',') })
+        .set('Authorization', bearer())
+        .expect(200);
+    await ask();
+
+    const started = performance.now();
+    const res = await ask();
+
+    expect(performance.now() - started).toBeLessThan(400);
+    expect(res.body.shortageOrderIds).toEqual(orderIds);
+  }, 120_000);
 });

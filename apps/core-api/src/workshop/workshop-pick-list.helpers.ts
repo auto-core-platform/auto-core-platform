@@ -5,23 +5,22 @@ import {
 } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
-  buildLineReservationsInclude,
   buildWorkshopOrderFindAllWhere,
   buildWorkshopOrderOrderBy,
-  ORDER_WITH_RELATIONS,
   resolveFindAllPagination,
 } from './workshop-intake-query.helpers.js';
 import {
-  normalizeWorkshopOrder,
-  type WorkshopOrderWithRelations,
-} from './workshop-order.helpers.js';
+  buildPickListSelect,
+  toPickListRow,
+  type PickListOrder,
+} from './workshop-pick-list-row.js';
+import { OPEN_FREE_PART_LINE_WHERE } from './workshop-free-part-lines.js';
 import {
   loadPickApprovals,
   type PickApproval,
 } from './workshop-pick-approval.js';
 import {
   PICK_WRITE_ORDER_STATUSES,
-  pickStageOfRow,
   pickableStatusWhere,
   resolvePickWindow,
   returnOrderWhere,
@@ -57,6 +56,11 @@ const OPEN_PICK_LINE_WHERE: Prisma.WorkshopTaskLineItemWhereInput = {
     { part_execution_status: null },
     { part_execution_status: { notIn: [...CLOSED_PART_STATUSES] } },
   ],
+};
+
+/** Lines the queue shows as still to do: catalog lines to pick and free-text parts without an article (AUT-4089). */
+const OPEN_QUEUE_LINE_WHERE: Prisma.WorkshopTaskLineItemWhereInput = {
+  OR: [OPEN_PICK_LINE_WHERE, OPEN_FREE_PART_LINE_WHERE],
 };
 
 /** A catalog PART line that is already staged or issued. */
@@ -195,7 +199,9 @@ function queueRowsWhere(
     tasks: {
       some: {
         tenant_id: tenantId,
-        line_items: { some: { tenant_id: tenantId, ...OPEN_PICK_LINE_WHERE } },
+        line_items: {
+          some: { tenant_id: tenantId, ...OPEN_QUEUE_LINE_WHERE },
+        },
       },
     },
   };
@@ -232,30 +238,7 @@ export function buildPickListWhere(
   };
 }
 
-/** The pick queue shows open lines per order; sorting by it needs the lines, so it ranks in memory. */
-function buildPickListInclude(tenantId: string) {
-  return {
-    ...ORDER_WITH_RELATIONS,
-    tasks: {
-      include: {
-        line_items: {
-          ...ORDER_WITH_RELATIONS.tasks.include.line_items,
-          include: {
-            // AUT-4076: the queue shows "2 von 3" from `pickedQty`; one batched query per page.
-            parts_reservations: buildLineReservationsInclude(tenantId),
-          },
-        },
-      },
-    },
-    mechanic: { select: { name: true } },
-  } as const;
-}
-
 const AGGREGATE_SORT_FIELDS = new Set(['partLines', 'pickProgress']);
-
-type PickListOrder = WorkshopOrderWithRelations & {
-  mechanic: { name: string } | null;
-};
 
 type OrderBy = Prisma.WorkshopOrderOrderByWithRelationInput;
 
@@ -337,7 +320,7 @@ async function pageIdsByAggregate(
         where: { tenant_id: tenantId },
         select: {
           line_items: {
-            where: { tenant_id: tenantId, ...OPEN_PICK_LINE_WHERE },
+            where: { tenant_id: tenantId, ...OPEN_QUEUE_LINE_WHERE },
             select: { id: true },
           },
         },
@@ -435,7 +418,7 @@ export async function executePickList(
     );
     const loaded = await prisma.workshopOrder.findMany({
       where: { tenant_id: tenantId, site_id: siteId, id: { in: ranked.ids } },
-      include: buildPickListInclude(tenantId),
+      select: buildPickListSelect(tenantId),
     });
     const byId = new Map(loaded.map((order) => [order.id, order]));
     orders = ranked.ids.flatMap((id) => byId.get(id) ?? []);
@@ -444,7 +427,7 @@ export async function executePickList(
     const [data, count] = await Promise.all([
       prisma.workshopOrder.findMany({
         where: { ...where, tenant_id: tenantId, site_id: siteId },
-        include: buildPickListInclude(tenantId),
+        select: buildPickListSelect(tenantId),
         skip,
         take: pageSize,
         orderBy: buildPickListOrderBy(params.sortField, params.sortDirection),
@@ -458,12 +441,9 @@ export async function executePickList(
   }
 
   return {
-    data: orders.map(({ mechanic, ...order }) => ({
-      ...normalizeWorkshopOrder(order),
-      mechanic_name: mechanic?.name ?? null,
-      pick_stage: pickStageOfRow(order, window, approvals.get(order.id)),
-      pick_approval: approvals.get(order.id) ?? null,
-    })),
+    data: orders.map((order) =>
+      toPickListRow(order, window, approvals.get(order.id)),
+    ),
     meta: { total, page, pageSize, pageCount: Math.ceil(total / pageSize) },
   };
 }

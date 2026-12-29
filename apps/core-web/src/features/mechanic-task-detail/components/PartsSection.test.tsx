@@ -149,6 +149,61 @@ describe('PartsSection status', () => {
   })
 })
 
+describe('PartsSection partly staged lines (AUT-4106)', () => {
+  type Items = React.ComponentProps<typeof PartsSection>['partItems']
+  const partial = (patch: Record<string, unknown> = {}) =>
+    [{ id: 'p1', type: 'PART', description: 'Brake pads', qty: 3, stagedQty: 1, unit: 'pcs', partExecutionStatus: 'PENDING_PICK', blocksCompletion: true, ...patch }] as Items
+  const renderParts = (items: Items, props: Partial<React.ComponentProps<typeof PartsSection>> = {}) =>
+    render(
+      <PartsSection partItems={items} stagingToteCode="VIE-TOTE-12" isDone={false} blockedByParts onRequestPart={vi.fn()} onReceivePart={vi.fn()} receivingLineId={null} onCancelRequest={vi.fn()} cancelingLineId={null} {...props} />,
+    )
+
+  it('WHEN 1 of 3 lies ready THEN quantity and tote are named and one tap receives it (DE)', async () => {
+    await changeUiLanguage('de')
+    const onReceivePart = vi.fn()
+    renderParts(partial(), { onReceivePart })
+
+    expect(screen.getByText('1 von 3 bereit in VIE-TOTE-12')).toBeInTheDocument()
+    expect(screen.getByText('Angefordert')).toBeInTheDocument()
+    const button = await screen.findByRole('button', { name: '1 Stk. erhalten: Brake pads' })
+    expect(button).toHaveTextContent('1 Stk. erhalten')
+    expect(button.className).toContain('min-h-11')
+    fireEvent.click(button)
+    expect(onReceivePart).toHaveBeenCalledWith('p1')
+  })
+
+  it('WHEN 1 was already issued THEN ready is counted against the open rest, also without a tote (EN)', async () => {
+    await changeUiLanguage('en')
+    renderParts(partial({ consumedQty: 1 }), { stagingToteCode: null })
+
+    expect(screen.getByText('1 of 2 ready')).toBeInTheDocument()
+  })
+
+  it('WHEN nothing lies ready THEN there is no quantity, tote or receive button', async () => {
+    await changeUiLanguage('en')
+    renderParts(partial({ stagedQty: undefined }))
+
+    expect(screen.queryByText(/ready/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/VIE-TOTE-12/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /received/i })).not.toBeInTheDocument()
+  })
+
+  it('WHEN the task is done THEN a ready part offers no receive button', async () => {
+    await changeUiLanguage('en')
+    renderParts(partial(), { isDone: true })
+
+    expect(screen.queryByRole('button', { name: /received/i })).not.toBeInTheDocument()
+  })
+
+  it('counts partly staged lines for "Receive all", as the server books them too', async () => {
+    await changeUiLanguage('en')
+    const items = [...partial(), ...partial({ id: 'p2', qty: 1, partExecutionStatus: 'STAGED' })] as Items
+    renderParts(items, { onReceiveAll: vi.fn() })
+
+    expect(screen.getByRole('button', { name: 'Receive all parts (2)' })).toBeInTheDocument()
+  })
+})
+
 describe('PartsSection every part status has a label and tone (AUT-1480)', () => {
   const statuses = ['PENDING_PICK', 'STAGED', 'CONSUMED', 'CANCELLED'] as const
   const props = { isDone: false, blockedByParts: false, onRequestPart: vi.fn(), onReceivePart: vi.fn(), receivingLineId: null, onCancelRequest: vi.fn(), cancelingLineId: null }

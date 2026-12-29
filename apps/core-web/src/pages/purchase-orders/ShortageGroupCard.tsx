@@ -86,7 +86,13 @@ function ShortageRow({
           </Button>
           {assigning ? (
             <WorkshopPartRequestAssignDialog
-              request={{ lineItemId: shortage.workshopTaskLineItemId, itemNo: shortage.itemNo, description: shortage.description }}
+              request={{
+                lineItemId: shortage.workshopTaskLineItemId,
+                itemNo: shortage.itemNo,
+                description: shortage.description,
+                orderNumber: shortage.workshopOrderNumber,
+                plate: shortage.plate,
+              }}
               open
               onOpenChange={setAssigning}
             />

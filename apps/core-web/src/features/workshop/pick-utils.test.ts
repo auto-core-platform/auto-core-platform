@@ -5,7 +5,6 @@ import type { WorkshopOrder } from "@/api/types";
 import { getPickDrawerLines, getTotalOpenQuantity } from "./pick-quantities";
 import {
   PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES,
-  getOpenPickPartLines,
   getRequiredPartLines,
   getWorkshopCustomerDisplayName,
   isWorkshopOrderPickEligible,
@@ -114,8 +113,11 @@ describe("pick-utils", () => {
     ).toBe(true);
   });
 
-  // AUT-988: free-text PART lines (no catalog item) kept free-text-only orders on the pick list.
-  it("drops a work order whose PART lines are all free-text", () => {
+  // AUT-4089: free-text parts cannot be picked, but the drawer must name them; excluded ones are gone (AUT-988).
+  it.each([
+    ["opens a work order whose PART lines are all free-text", false, true],
+    ["drops it when those lines are excluded from picking", true, false],
+  ])("%s", (_name, pickExcluded, eligible) => {
     expect(
       isWorkshopOrderPickEligible(
         createWorkshopOrder({
@@ -134,6 +136,7 @@ describe("pick-utils", () => {
                   catalogItemId: null,
                   itemNo: "QA-FREE",
                   description: "Free-text part",
+                  pickExcluded,
                   qty: 2,
                   unitPrice: 10,
                 },
@@ -142,7 +145,7 @@ describe("pick-utils", () => {
           ],
         }),
       ),
-    ).toBe(false);
+    ).toBe(eligible);
   });
 
   // AUT-988: mixed orders offered free-text lines in the drawer and in "pick all".
@@ -217,47 +220,4 @@ describe("pick-utils", () => {
     expect(getTotalOpenQuantity(lines)).toBe(3);
   });
 
-  // AUT-2042: fully picked / issued / cancelled lines must not keep an order in the queue.
-  type PartStatus = NonNullable<
-    NonNullable<WorkshopOrder["tasks"]>[number]["lineItems"]
-  >[number]["partExecutionStatus"];
-
-  describe("open pick quantity (AUT-2042)", () => {
-    const orderWith = (statuses: PartStatus[]) =>
-      createWorkshopOrder({
-        status: "IN_PROGRESS",
-        tasks: [
-          {
-            id: "task-1",
-            title: "Inspect",
-            lineItemsVersion: 0,
-            status: "IN_PROGRESS",
-            done: false,
-            lineItems: statuses.map((partExecutionStatus, index) => ({
-              id: `line-${index}`,
-              type: "PART" as const,
-              catalogItemId: `catalog-${index}`,
-              itemNo: `PART-${index}`,
-              description: `Part ${index}`,
-              qty: 2,
-              unitPrice: 10,
-              partExecutionStatus,
-            })),
-          },
-        ],
-      });
-
-    it("drops lines that are STAGED, CONSUMED or CANCELLED", () => {
-      expect(getOpenPickPartLines(orderWith(["STAGED"]))).toEqual([]);
-      expect(getOpenPickPartLines(orderWith(["STAGED", "CONSUMED", "CANCELLED"]))).toEqual([]);
-    });
-
-    it("keeps PENDING_PICK or unset lines and counts only open lines", () => {
-      expect(getOpenPickPartLines(orderWith(["PENDING_PICK"]))).toHaveLength(1);
-      expect(getOpenPickPartLines(orderWith([null]))).toHaveLength(1);
-
-      const open = getOpenPickPartLines(orderWith(["STAGED", "PENDING_PICK", "CANCELLED"]));
-      expect(open.map((line) => line.workshopTaskLineItemId)).toEqual(["line-1"]);
-    });
-  });
 });

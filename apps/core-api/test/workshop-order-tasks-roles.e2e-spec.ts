@@ -426,6 +426,18 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     );
   });
 
+  describe('POST /api/workshop/part-requests/:lineItemId/pick-exclusion', () => {
+    it('refuses TECH with 403 (AUT-4089)', async () => {
+      await api()
+        .post(
+          '/api/workshop/part-requests/00000000-0000-0000-0000-000000000000/pick-exclusion',
+        )
+        .set('Authorization', `Bearer ${techToken}`)
+        .send({ excluded: true })
+        .expect(403);
+    });
+  });
+
   describe('POST /api/workshop/orders/:id/pick-parts', () => {
     it('lets the DEMO session past the role check on pick-parts (unknown destination reaches location validation)', async () => {
       const { orderId } = await createTestOrder();
@@ -786,7 +798,8 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         return (
           res.body.data as {
             id: string;
-            tasks: { lineItems: { id: string }[] }[];
+            staging: { quantity?: { picked: number; required: number } };
+            progress: { open: number; total: number };
           }[]
         ).find((order) => order.id === line.orderId);
       };
@@ -841,11 +854,10 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         bin: [3, 1],
         tote: [2, 0],
       });
-      expect(
-        (await pickListRow())?.tasks.flatMap((task) => task.lineItems),
-      ).toEqual([
-        expect.objectContaining({ id: line.lineId, qty: 3, pickedQty: 2 }),
-      ]);
+      expect(await pickListRow()).toMatchObject({
+        staging: { quantity: { picked: 2, required: 3 } },
+        progress: { open: 1, total: 1 },
+      });
       expect(await availabilityOf(line.orderId, line.lineId)).toMatchObject({
         reserved: '1',
         shortage: '0',
@@ -893,11 +905,14 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     });
   });
 
-  describe('GET /api/workshop/orders/:id/staging-totes (AUT-2045)', () => {
+  describe.each([
+    ['staging-totes', 'AUT-2045', { totes: expect.any(Array) }],
+    ['pick-scan-code?code=W-1234', 'AUT-4097', { part: null }],
+  ])('GET /api/workshop/orders/:id/%s (%s)', (path, _ticket, body) => {
     it('refuses TECH with 403', async () => {
       const { orderId } = await createTestOrder();
       await api()
-        .get(`/api/workshop/orders/${orderId}/staging-totes`)
+        .get(`/api/workshop/orders/${orderId}/${path}`)
         .set('Authorization', `Bearer ${techToken}`)
         .expect(403);
     });
@@ -905,10 +920,10 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
     it.each(backOfficeTokens)('allows %s', async (_role, getToken) => {
       const { orderId } = await createTestOrder();
       const res = await api()
-        .get(`/api/workshop/orders/${orderId}/staging-totes`)
+        .get(`/api/workshop/orders/${orderId}/${path}`)
         .set('Authorization', `Bearer ${getToken()}`)
         .expect(200);
-      expect(Array.isArray(res.body.totes)).toBe(true);
+      expect(res.body).toMatchObject(body);
     });
   });
 
@@ -940,6 +955,7 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
             available: '0',
             ordered: '0',
             releasable: '0',
+            requested: '0',
             purchaseOrder: null,
             location: null,
             bins: [],
@@ -965,6 +981,7 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
           available: '3',
           ordered: '0',
           releasable: '0',
+          requested: '0',
           purchaseOrder: null,
           location: expect.objectContaining({ id: expect.any(String) }),
           bins: [expect.objectContaining({ planned: '1', available: '3' })],

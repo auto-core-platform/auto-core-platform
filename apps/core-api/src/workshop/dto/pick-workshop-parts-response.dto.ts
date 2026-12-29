@@ -80,6 +80,15 @@ export class WorkshopPickAvailabilityPurchaseOrderDto {
 
   @ApiProperty({ example: 'PO-2026-0007' })
   number!: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: '2026-12-22',
+    description: 'Expected delivery day of the purchase order.',
+  })
+  expectedDeliveryDate!: string | null;
 }
 
 export class ReleaseOrderedPickLineResponseDto {
@@ -122,9 +131,16 @@ export class WorkshopPickAvailabilityLineDto {
   @ApiProperty({
     example: '4',
     description:
-      'Quantity bound to an open requisition or purchase order. Not pickable until released (AUT-2762).',
+      'Quantity bound to an open requisition or purchase order, without delivered pieces. Not pickable until released (AUT-2762).',
   })
   ordered!: string;
+
+  @ApiProperty({
+    example: '1',
+    description:
+      'Part of `ordered` not ordered yet: only requisitioned or on a draft purchase order.',
+  })
+  requested!: string;
 
   @ApiProperty({
     example: '4',
@@ -137,7 +153,7 @@ export class WorkshopPickAvailabilityLineDto {
     type: () => WorkshopPickAvailabilityPurchaseOrderDto,
     nullable: true,
     description:
-      'Purchase order carrying the ordered quantity; null while only requisitioned.',
+      'Sent purchase order carrying the ordered quantity; null while nothing has been sent.',
   })
   purchaseOrder!: WorkshopPickAvailabilityPurchaseOrderDto | null;
 
@@ -186,6 +202,42 @@ export class WorkshopPickShortagesResponseDto {
       'Subset of the requested orders with at least one line in Fehlmenge at the active site.',
   })
   shortageOrderIds!: string[];
+}
+
+export class WorkshopStagedBoxDto {
+  @ApiProperty({ format: 'uuid' })
+  orderId!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty()
+  toteCode!: string;
+
+  @ApiProperty()
+  toteName!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  mechanicName!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Last booking of parts into the box.',
+  })
+  stagedAt!: Date | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  stagedByName!: string | null;
+
+  @ApiProperty({ description: 'Standing for more than two days.' })
+  overdue!: boolean;
+}
+
+export class WorkshopStagedBoxesResponseDto {
+  @ApiProperty({ type: [WorkshopStagedBoxDto] })
+  data!: WorkshopStagedBoxDto[];
 }
 
 export class WorkshopStagingToteDto {

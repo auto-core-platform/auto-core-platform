@@ -157,6 +157,7 @@ export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
     appointment_type: { name: string };
   } | null;
   invoices?: WorkshopOrderInvoiceSummary[];
+  stagingLocation?: { code: string | null } | null;
   loaner_bookings?: Prisma.LoanerBookingGetPayload<{
     include: {
       loaner_vehicle: {
@@ -261,6 +262,7 @@ function onOrderQuantityField(line: LineWithReservations) {
 type LineWithCatalogItem = {
   catalog_item?: {
     ean: string | null;
+    oem_normalized?: string[];
     unit: string;
     cost_price?: Prisma.Decimal | null;
   } | null;
@@ -291,10 +293,17 @@ function belowCostField(
   return cost != null && price.gt(0) && net.lt(cost) ? { belowCost: true } : {};
 }
 
-/** AUT-2052/2057: EAN and unit of the linked catalog item (order detail only), for scan matching and pick quantities. */
+/** AUT-2052/2057/4097: EAN, OE codes and unit of the linked catalog item (order detail only), for scan matching and pick quantities. */
 function catalogItemFields(line: LineWithCatalogItem) {
   return line.catalog_item
-    ? { ean: line.catalog_item.ean, unit: line.catalog_item.unit }
+    ? {
+        ean: line.catalog_item.ean,
+        unit: line.catalog_item.unit,
+        // Left out of the JSON for an article without OE numbers.
+        oemCodes: line.catalog_item.oem_normalized?.length
+          ? line.catalog_item.oem_normalized
+          : undefined,
+      }
     : {};
 }
 
@@ -302,6 +311,11 @@ function catalogItemFields(line: LineWithCatalogItem) {
  * AUT-2404: whether the line keeps its task from being completed. Same predicate as the server gate
  * (`listBlockingPartLineIds`), so the dialog and the 409 never disagree. Only for part lines with loaded reservations.
  */
+/** AUT-4089: only excluded lines carry the field. */
+function pickExclusionField(line: { pick_excluded?: boolean }) {
+  return line.pick_excluded ? { pickExcluded: true } : {};
+}
+
 function blocksCompletionField(
   line: LineWithReservations & {
     id: string;
@@ -401,6 +415,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
     intake_snapshot,
     cancel_snapshot,
     mileage_before_intake,
+    stagingLocation,
     ...rest
   } = order;
   void mileage_before_intake;
@@ -413,6 +428,8 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
       ),
       'payer_approval_recorded_at',
     ),
+    // AUT-4106: the job tote is named where staged parts are shown (order detail).
+    ...(stagingLocation ? { stagingToteCode: stagingLocation.code } : {}),
     intakeUndoOffered: Boolean(intake_snapshot),
     cancelReopenOffered: Boolean(cancel_snapshot),
     ...orderTaxRateFields(site),
@@ -445,6 +462,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             itemNo: line.item_no,
             description: line.description,
             requestedText: line.requested_text ?? null,
+            ...pickExclusionField(line),
             replacesItemNo: line.replaces_item_no ?? null,
             replacementListPrice:
               line.replacement_list_price?.toString() ?? null,

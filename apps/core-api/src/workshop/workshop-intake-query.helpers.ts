@@ -252,6 +252,7 @@ export function buildLineReservationsInclude(tenantId: string) {
 export function buildOrderDetailInclude(tenantId: string) {
   return {
     ...ORDER_WITH_INVOICE_RELATIONS,
+    stagingLocation: { select: { code: true } },
     tasks: {
       orderBy: WORKSHOP_TASK_ORDER,
       include: {
@@ -262,6 +263,7 @@ export function buildOrderDetailInclude(tenantId: string) {
               select: {
                 unit: true,
                 ean: true,
+                oem_normalized: true,
                 cost_price: true,
                 is_starter_battery: true,
               },

@@ -55,6 +55,18 @@ describe('workshop pick list (AUT-2051)', () => {
     );
   });
 
+  it('keeps orders whose only open line is a free-text part, tenant scoped and without excluded lines (AUT-4089)', () => {
+    const json = JSON.stringify(
+      buildPickListWhere('tenant-1', 'site-1', window).AND,
+    );
+    expect(json).toContain(
+      '"tenant_id":"tenant-1","OR":[{"type":"PART","catalog_item_id":{"not":null}',
+    );
+    expect(json).toContain(
+      '{"type":"PART","catalog_item_id":null,"pick_excluded":false,"standard_fee_id":null',
+    );
+  });
+
   it('drops the return rows from the tomorrow filter and keeps only planned orders', () => {
     const json = JSON.stringify(
       buildPickListWhere('tenant-1', 'site-1', window, { when: 'tomorrow' })
@@ -161,10 +173,10 @@ describe('workshop pick list (AUT-2051)', () => {
       await executePickList(prisma, 'tenant-1', 'site-1', { sortField });
       const where = { tenant_id: 'tenant-1', status: { not: 'CANCELLED' } };
       expect(findMany.mock.calls.at(-1)?.[0]).toMatchObject({
-        include: {
+        select: {
           tasks: {
-            include: {
-              line_items: { include: { parts_reservations: { where } } },
+            select: {
+              line_items: { select: { parts_reservations: { where } } },
             },
           },
         },

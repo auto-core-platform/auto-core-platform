@@ -9302,6 +9302,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_PART_ASSIGNMENT_NOT_UNDOABLE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_PART_NOT_ISSUED": {
       "public": true,
       "params": []

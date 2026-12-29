@@ -1,38 +1,47 @@
 type Interceptor = (proceed: () => void) => void
 
-let interceptor: Interceptor | null = null
+/** Leave guards in the order they registered; releasing one leaves the others in place. */
+const interceptors: Interceptor[] = []
 
-/** Registers the active leave guard; returns the cleanup that releases it. */
-export function registerNavigationInterceptor(next: Interceptor): () => void {
-  interceptor = next
+function register<T>(stack: T[], next: T): () => void {
+  stack.push(next)
   return () => {
-    if (interceptor === next) interceptor = null
+    const index = stack.lastIndexOf(next)
+    if (index >= 0) stack.splice(index, 1)
   }
 }
 
-/** Runs `proceed` at once, or after the active leave guard (unsaved/rejected input) is confirmed. */
+/** Registers a leave guard; returns the cleanup that releases it. */
+export function registerNavigationInterceptor(next: Interceptor): () => void {
+  return register(interceptors, next)
+}
+
+/** Runs `proceed` at once, or after every leave guard with unsaved or rejected input is confirmed, newest first. */
 export function guardedNavigation(proceed: () => void) {
-  if (interceptor) interceptor(proceed)
-  else proceed()
+  const ask = [...interceptors].reduce<() => void>((then, interceptor) => () => interceptor(then), proceed)
+  ask()
 }
 
 type PopStateInterceptor = (event: PopStateEvent) => void
 
-let popStateInterceptor: PopStateInterceptor | null = null
+const popStateInterceptors: PopStateInterceptor[] = []
 
 /**
- * Registers the active browser back/forward guard; returns the cleanup that releases it. The listener below is added at
- * import time, so it runs before the router's own popstate listener and can stop the event with `stopImmediatePropagation`.
+ * Registers a browser back/forward guard; returns the cleanup that releases it. The listener below is added at import
+ * time, so it runs before the router's own popstate listener and can stop the event with `stopImmediatePropagation`.
  */
 export function registerPopStateInterceptor(next: PopStateInterceptor): () => void {
-  popStateInterceptor = next
-  return () => {
-    if (popStateInterceptor === next) popStateInterceptor = null
-  }
+  return register(popStateInterceptors, next)
 }
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('popstate', (event) => popStateInterceptor?.(event))
+  window.addEventListener('popstate', (event) => {
+    // Newest first, until one of them holds the event back.
+    for (const interceptor of [...popStateInterceptors].reverse()) {
+      interceptor(event)
+      if (event.cancelBubble) return
+    }
+  })
 }
 
 function isPlainLeftClick(event: MouseEvent): boolean {

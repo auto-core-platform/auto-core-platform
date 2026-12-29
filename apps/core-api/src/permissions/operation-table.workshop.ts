@@ -341,6 +341,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.getStagedBoxes': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'WorkshopOrderTasksController.getPickShortages': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
@@ -348,6 +353,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopOrderTasksController.getStagingTotes': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.lookupPickScanCode': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
     'site',
@@ -384,6 +395,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopOrderTasksController.assignPartRequest': op(
+    'workshop.parts.pick',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrderTasksController.undoPartRequestAssignment': op(
+    'workshop.parts.pick',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrderTasksController.setPartPickExclusion': op(
     'workshop.parts.pick',
     BACK_OFFICE,
     'site',

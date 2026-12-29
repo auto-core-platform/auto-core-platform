@@ -92,7 +92,7 @@ export function useIntakeNoticeTasks(
   }
 
   const selection: IntakeNoticeSelection = { candidateIds, isChecked, onToggle }
-  return { selection, attach, reset, attaching }
+  return { selection, attach, reset, attaching, changed: Object.keys(overrides).length > 0 }
 }
 
 /** Wraps an order create so the checked tasks follow it; the order is returned even when a task failed. */

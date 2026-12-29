@@ -17,6 +17,8 @@ export const workshopKeys = {
   orderCappedCount: (filters: Record<string, string | undefined>) =>
     [...workshopKeys.orderCappedCounts(), filters] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
+  /** Under `pickList()`: a pick refreshes the staged boxes too (AUT-4092). */
+  stagedBoxes: () => [...workshopKeys.pickList(), 'staged'] as const,
   partRequests: () => [...workshopKeys.all, 'part-requests'] as const,
   pickListPage: (queryParams?: DataTableQueryParams, when?: PickListWhen) =>
     [...workshopKeys.pickList(), queryParams, when] as const,

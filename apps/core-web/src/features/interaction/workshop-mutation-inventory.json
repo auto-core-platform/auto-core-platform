@@ -144,6 +144,18 @@
       "serverConfirmedReason": "Linking a request to a catalog article reserves stock and re-prices the line; the server decides availability."
     },
     {
+      "operationId": "workshop.part-request.assign-undo",
+      "owningHook": "useUndoWorkshopPartRequestAssignment",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Undoing an assignment releases stock and restores the price; the server refuses it once the part is picked or ordered."
+    },
+    {
+      "operationId": "workshop.part-request.pick-exclusion",
+      "owningHook": "useSetWorkshopPartPickExclusion",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Excluding a part line from picking is audited and may race a warehouse assignment; the server decides whether it is still free text."
+    },
+    {
       "operationId": "workshop.part-request.cancel",
       "owningHook": "useCancelWorkshopPartRequest",
       "classification": "server-confirmed",

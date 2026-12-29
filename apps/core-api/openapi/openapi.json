@@ -20055,7 +20055,7 @@
                         "data": {
                           "type": "array",
                           "items": {
-                            "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                            "$ref": "#/components/schemas/WorkshopPickListRowDto"
                           }
                         }
                       }
@@ -20901,7 +20901,7 @@
             }
           }
         },
-        "summary": "Open mechanic part requests without a catalog article",
+        "summary": "Open parts without a catalog article (mechanic and advisor)",
         "tags": [
           "Workshop"
         ]
@@ -20936,6 +20936,64 @@
           }
         },
         "summary": "Link a part request to a catalog article so it can be picked",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/part-requests/{lineItemId}/assign/undo": {
+      "post": {
+        "operationId": "WorkshopController_undoPartRequestAssignment",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request is open again."
+          }
+        },
+        "summary": "Undo the article assignment of a part request",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/part-requests/{lineItemId}/pick-exclusion": {
+      "post": {
+        "operationId": "WorkshopController_setPartPickExclusion",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkshopPartPickExclusionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The exclusion is stored."
+          }
+        },
+        "summary": "Exclude a free-text part line from picking, or take it back",
         "tags": [
           "Workshop"
         ]
@@ -21219,6 +21277,28 @@
         ]
       }
     },
+    "/api/workshop/pick-staged": {
+      "get": {
+        "operationId": "WorkshopController_getStagedBoxes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopStagedBoxesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Boxes of the active site that still hold staged parts, longest standing first (AUT-4092)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/pick-shortages": {
       "get": {
         "operationId": "WorkshopController_getPickShortages",
@@ -21446,6 +21526,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkshopStagingTotesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/pick-scan-code": {
+      "get": {
+        "operationId": "WorkshopController_lookupPickScanCode",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Article behind a scanned code, null when unknown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPickScanCodeResponseDto"
                 }
               }
             }
@@ -57483,6 +57603,9 @@
           "quantity_available": {
             "type": "number"
           },
+          "quantity_on_hand": {
+            "type": "number"
+          },
           "availability_clamped": {
             "type": "boolean",
             "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
@@ -57713,6 +57836,9 @@
             ]
           },
           "quantity_available": {
+            "type": "number"
+          },
+          "quantity_on_hand": {
             "type": "number"
           },
           "availability_clamped": {
@@ -86793,6 +86919,10 @@
             "nullable": true,
             "description": "The mechanic's own request text kept after linking a catalog article."
           },
+          "pickExcluded": {
+            "type": "boolean",
+            "description": "AUT-4089: free-text part taken out of picking (external part or cost line)."
+          },
           "replacesItemNo": {
             "type": "string",
             "nullable": true,
@@ -86836,6 +86966,13 @@
             "type": "string",
             "nullable": true,
             "description": "EAN of the linked catalog item (order detail and pick list); used to match scanner input."
+          },
+          "oemCodes": {
+            "description": "OE numbers of the linked catalog item, upper case without separators (order detail and pick list); used to match scanner input.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "unitPrice": {
             "type": "number"
@@ -87717,6 +87854,11 @@
             "type": "string",
             "nullable": true
           },
+          "stagingToteCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code of the job tote (order detail)."
+          },
           "stagingLocationId": {
             "type": "string",
             "nullable": true
@@ -88095,6 +88237,195 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "WorkshopPickListVehicleDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "year",
+          "plate"
+        ]
+      },
+      "WorkshopPickListQuantityDto": {
+        "type": "object",
+        "properties": {
+          "picked": {
+            "type": "number"
+          },
+          "required": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "picked",
+          "required"
+        ]
+      },
+      "WorkshopPickListStagingDto": {
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "number",
+            "description": "Lines already staged or issued."
+          },
+          "total": {
+            "type": "number",
+            "description": "Pickable lines without the cancelled ones."
+          },
+          "started": {
+            "type": "number",
+            "description": "Lines with something in the box, not fully staged yet."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "partial",
+              "ready"
+            ]
+          },
+          "quantity": {
+            "description": "Only for a single pickable line that is staged in part.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopPickListQuantityDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "done",
+          "total",
+          "started",
+          "state"
+        ]
+      },
+      "WorkshopPickListProgressDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "number",
+            "description": "Lines still to do."
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "open",
+          "total"
+        ]
+      },
+      "WorkshopPickListRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "INVOICED",
+              "CANCELLED"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ],
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Company or person name; null for dealer stock."
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/WorkshopPickListVehicleDto"
+          },
+          "mechanic_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduled_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "staging_location_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "box_to_return": {
+            "type": "boolean",
+            "description": "Cancelled or stopped: the box only has to be put back."
+          },
+          "pick_stage": {
+            "type": "string",
+            "enum": [
+              "PLANNED",
+              "RETURN"
+            ],
+            "nullable": true
+          },
+          "pick_approval": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "DECLINED"
+            ],
+            "nullable": true
+          },
+          "staging": {
+            "$ref": "#/components/schemas/WorkshopPickListStagingDto"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/WorkshopPickListProgressDto"
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "priority",
+          "customer_name",
+          "vehicle",
+          "mechanic_name",
+          "scheduled_start_at",
+          "staging_location_id",
+          "box_to_return",
+          "pick_stage",
+          "pick_approval",
+          "staging",
+          "progress"
         ]
       },
       "LastOdometerResponseDto": {
@@ -89308,6 +89639,14 @@
           "orderNumber": {
             "type": "string"
           },
+          "vehicleName": {
+            "type": "string",
+            "description": "Make and model, empty when unknown."
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
           "taskId": {
             "type": "string"
           },
@@ -89343,12 +89682,23 @@
             "format": "date-time",
             "nullable": true,
             "description": "When the request was cancelled (CANCELLED rows only)."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "SERVICE_ADVISOR",
+              "MECHANIC"
+            ],
+            "nullable": true,
+            "description": "Who wrote the part (open rows only)."
           }
         },
         "required": [
           "lineItemId",
           "orderId",
           "orderNumber",
+          "vehicleName",
+          "plate",
           "taskId",
           "taskTitle",
           "itemNo",
@@ -89357,7 +89707,8 @@
           "mechanicName",
           "requestedAt",
           "status",
-          "cancelledAt"
+          "cancelledAt",
+          "source"
         ]
       },
       "WorkshopPartRequestListDto": {
@@ -89384,6 +89735,18 @@
         },
         "required": [
           "catalogItemId"
+        ]
+      },
+      "SetWorkshopPartPickExclusionDto": {
+        "type": "object",
+        "properties": {
+          "excluded": {
+            "type": "boolean",
+            "description": "true: external part or cost line, not picked; false: undo"
+          }
+        },
+        "required": [
+          "excluded"
         ]
       },
       "AddWorkshopCoreLineDto": {
@@ -89463,6 +89826,66 @@
           "stillNeeded"
         ]
       },
+      "WorkshopStagedBoxDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "toteCode": {
+            "type": "string"
+          },
+          "toteName": {
+            "type": "string"
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "stagedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Last booking of parts into the box."
+          },
+          "stagedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "Standing for more than two days."
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "toteCode",
+          "toteName",
+          "mechanicName",
+          "stagedAt",
+          "stagedByName",
+          "overdue"
+        ]
+      },
+      "WorkshopStagedBoxesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopStagedBoxDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "WorkshopPickShortagesResponseDto": {
         "type": "object",
         "properties": {
@@ -89489,11 +89912,19 @@
           "number": {
             "type": "string",
             "example": "PO-2026-0007"
+          },
+          "expectedDeliveryDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "example": "2026-12-22",
+            "description": "Expected delivery day of the purchase order."
           }
         },
         "required": [
           "id",
-          "number"
+          "number",
+          "expectedDeliveryDate"
         ]
       },
       "WorkshopPickAvailabilityLocationDto": {
@@ -89594,7 +90025,12 @@
           "ordered": {
             "type": "string",
             "example": "4",
-            "description": "Quantity bound to an open requisition or purchase order. Not pickable until released (AUT-2762)."
+            "description": "Quantity bound to an open requisition or purchase order, without delivered pieces. Not pickable until released (AUT-2762)."
+          },
+          "requested": {
+            "type": "string",
+            "example": "1",
+            "description": "Part of `ordered` not ordered yet: only requisitioned or on a draft purchase order."
           },
           "releasable": {
             "type": "string",
@@ -89603,7 +90039,7 @@
           },
           "purchaseOrder": {
             "nullable": true,
-            "description": "Purchase order carrying the ordered quantity; null while only requisitioned.",
+            "description": "Sent purchase order carrying the ordered quantity; null while nothing has been sent.",
             "type": "object",
             "allOf": [
               {
@@ -89636,6 +90072,7 @@
           "reserved",
           "available",
           "ordered",
+          "requested",
           "releasable",
           "purchaseOrder",
           "location",
@@ -89929,6 +90366,39 @@
         "required": [
           "totes",
           "suggestedLocationId"
+        ]
+      },
+      "WorkshopPickScanPartDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "brand"
+        ]
+      },
+      "WorkshopPickScanCodeResponseDto": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopPickScanPartDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "part"
         ]
       },
       "PickWorkshopPartsLineDto": {
@@ -104701,6 +105171,18 @@
           "blocksCompletion": {
             "type": "boolean",
             "description": "True while this part line is not yet issued and blocks completing the task."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of the linked catalog item."
+          },
+          "stagedQty": {
+            "type": "number",
+            "description": "Quantity lying ready in the job tote, when above zero."
+          },
+          "consumedQty": {
+            "type": "number",
+            "description": "Quantity already issued, when above zero."
           }
         },
         "required": [

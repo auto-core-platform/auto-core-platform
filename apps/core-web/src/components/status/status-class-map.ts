@@ -102,6 +102,7 @@ export const statusClassMap: Record<string, string> = {
   REQUESTED: INFO,
   PENDING_PICK: WARNING,
   STAGED: SUCCESS,
+  NOT_COLLECTED: WARNING,
   CONSUMED: NEUTRAL,
   APPROVED: INFO,
   SHIPPED: WARNING,
