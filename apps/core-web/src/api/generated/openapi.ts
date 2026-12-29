@@ -6284,6 +6284,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/vehicle-open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open and completed, not invoiced orders of a vehicle at the sites of the caller */
+        get: operations["WorkshopController_vehicleOpenOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}": {
         parameters: {
             query?: never;
@@ -27689,6 +27706,18 @@ export interface components {
             orderNumber: string | null;
             /** @enum {string|null} */
             source?: "ORDER" | "VEHICLE" | null;
+        };
+        VehicleOpenOrderDto: {
+            id: string;
+            orderNumber: string;
+            /** @enum {string} */
+            status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
+            siteName: string;
+            /** @description True for an order of the active site. */
+            activeSite: boolean;
+        };
+        VehicleOpenOrdersResponseDto: {
+            orders: components["schemas"]["VehicleOpenOrderDto"][];
         };
         WorkshopOrderIntakeChangeDto: {
             /** @enum {string} */
@@ -53102,6 +53131,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LastOdometerResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_vehicleOpenOrders: {
+        parameters: {
+            query: {
+                /** @description Vehicle picked in the intake. */
+                vehicleId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOpenOrdersResponseDto"];
                 };
             };
         };

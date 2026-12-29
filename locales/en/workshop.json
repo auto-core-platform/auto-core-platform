@@ -3685,6 +3685,18 @@
     "toastPickerlOpened": "§57a workshop order opened",
     "toastOrderCreated": "Workshop order created",
     "toastOrderTaken": "Appointment {{orderNumber}} accepted",
+    "vehicleOrders": {
+      "open": "Open order {{orderNumber}} ({{status}})",
+      "done": "Completed, not invoiced: {{orderNumber}}",
+      "openAt": "Open at {{site}}: {{orderNumber}} ({{status}})",
+      "doneAt": "Not invoiced at {{site}}: {{orderNumber}}",
+      "view": "Open",
+      "addTask": "Add as task",
+      "addTaskReason": "Describe the problem first",
+      "taskAdded": "Task added to {{orderNumber}}",
+      "taskFailed": "Task not added",
+      "checkFailed": "Open orders not checked"
+    },
     "scheduled": {
       "title": "Scheduled: {{orderNumber}}, {{when}}",
       "take": "Take appointment",

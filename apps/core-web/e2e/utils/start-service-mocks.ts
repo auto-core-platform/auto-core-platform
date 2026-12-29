@@ -16,8 +16,10 @@ export async function mockEmptyPayerProposal(page: Page) {
   })
 }
 
+/** What an intake dialog reads once a vehicle is picked: no payer, no reading, no open order (AUT-4029). */
 export async function mockEmptyLastOdometer(page: Page) {
   await mockEmptyPayerProposal(page)
+  await mockJson(page, '/api/workshop/orders/vehicle-open', { orders: [] })
   await mockJson(page, '/api/workshop/orders/last-odometer', {
     odometer: null, recordedAt: null, orderNumber: null, source: null,
   })
