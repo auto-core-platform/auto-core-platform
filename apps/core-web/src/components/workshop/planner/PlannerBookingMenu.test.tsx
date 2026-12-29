@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import { NO_ACCESS, type Access } from '@/access/access'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
+import { PlannerBusyMechanicDialog } from './PlannerBookingAssign'
 import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerRescheduleNoticeContext } from './planner-reschedule-notice'
 import { PlannerMoveAppointmentContext } from './planner-move-appointment'
@@ -179,6 +180,50 @@ describe('PlannerBookingMenu', () => {
     await waitFor(() =>
       expect(mutateAsync).toHaveBeenLastCalledWith({ orderId: '0010', mechanicId: 'm-away', expectedMechanicId: mechanicId }),
     )
+  })
+
+  it('AUT-4124: WHEN the current, double-booked mechanic is picked THEN nothing is asked or changed', async () => {
+    renderBlock(assigner, { others: [{ ...overlap, mechanicId: 'm-away' }], dayPart: 'AFTERNOON' })
+    openMenu()
+    fireEvent.click(await screen.findByTestId('planner-mechanic-option-m-away'))
+
+    expect(screen.queryByTestId('planner-busy-mechanic-dialog')).toBeNull()
+    expect(mutateAsync).not.toHaveBeenCalled()
+  })
+
+  it('AUT-4124: WHEN the question is pressed with mouse or finger THEN the card behind gets no drag start', () => {
+    const reachedCard = vi.fn()
+    render(
+      <div role="presentation" onMouseDown={reachedCard} onTouchStart={reachedCard} onPointerDown={reachedCard}>
+        <PlannerBusyMechanicDialog
+          booking={booking}
+          timezone="Europe/Vienna"
+          state={{
+            asking: { id: 'm-free', name: 'Lukas', away: false, orderCount: 1, remainingMinutes: 300, busy: overlap },
+            confirm: vi.fn(),
+            cancel: vi.fn(),
+          }}
+        />
+      </div>,
+    )
+
+    for (const button of screen.getAllByRole('button')) {
+      fireEvent.mouseDown(button)
+      fireEvent.touchStart(button)
+      fireEvent.pointerDown(button)
+    }
+
+    expect(reachedCard).not.toHaveBeenCalled()
+  })
+
+  it('AUT-4124: WHEN an assignment is undone THEN the toast names the restored mechanic', async () => {
+    renderBlock(assigner)
+    openMenu()
+    fireEvent.click(await screen.findByTestId('planner-mechanic-option-m-free'))
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    ;(vi.mocked(toast.success).mock.calls[0]![1]!.action as { onClick: () => void }).onClick()
+
+    await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith(expect.stringMatching(/Florian (assigned|zugewiesen)/)))
   })
 
   it('removes the assignment', async () => {
