@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Label } from '@/components/ui/label'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { getErrorMessage } from '@/lib/error-utils'
+import { LoanerBookingHeadline, type LoanerHeadlineBooking } from './LoanerBookingHeadline'
 import { LoanerHandOverOdometerField } from './LoanerHandOverOdometerField'
 import { LoanerDamageSection } from './LoanerDamageSection'
 import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPrompt'
@@ -32,8 +33,10 @@ import { LoanerSignDialog } from './LoanerSignDialog'
 import { buildLoanerHandOverData, isOdometerTouched } from './loaner-hand-over-data'
 import { LoanerNoDeductibleWarning, useSignAfterHandOver } from './loaner-hand-over-terms'
 
+type HandOverTarget = LoanerHeadlineBooking & { loanerVehicleId: string; plannedFrom: string }
+
 /** Hand-over protocol of a reserved booking: odometer, fuel, licence check and damage notes. */
-export function LoanerHandOverDialog({ booking, onClose }: { booking: { id: string; loanerVehicleId: string; plannedFrom: string } | null; onClose: () => void }) {
+export function LoanerHandOverDialog({ booking, onClose }: { booking: HandOverTarget | null; onClose: () => void }) {
   return booking ? <LoanerHandOverFlow booking={booking} onClose={onClose} /> : null
 }
 
@@ -42,7 +45,7 @@ function LoanerHandOverFlow({
   booking,
   onClose,
 }: {
-  booking: { id: string; loanerVehicleId: string; plannedFrom: string }
+  booking: HandOverTarget
   onClose: () => void
 }) {
   const signNow = useSignAfterHandOver(booking.id, onClose)
@@ -57,7 +60,7 @@ function LoanerHandOverDialogContent({
   onClose,
   onSaved,
 }: {
-  booking: { id: string; loanerVehicleId: string; plannedFrom: string }
+  booking: HandOverTarget
   onClose: () => void
   onSaved: () => void
 }) {
@@ -142,6 +145,7 @@ function LoanerHandOverDialogContent({
       <DialogContent className='max-w-lg'>
         <DialogHeader>
           <DialogTitle>{t('loaner.handOverTitle')}</DialogTitle>
+          <LoanerBookingHeadline booking={booking} />
         </DialogHeader>
         <div className='space-y-4'>
           <LoanerHandOverPickerlHint sticker={sticker} />

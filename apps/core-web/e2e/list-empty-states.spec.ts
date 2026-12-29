@@ -55,6 +55,7 @@ async function mockSalesOrders(page: Page, rows: unknown[]) {
 }
 
 async function mockWorkshopOrders(page: Page, rows: unknown[]) {
+  await mockNoSuggestions(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
     route.fulfill({ json: { mechanics: [], bays: [] } }),
   )

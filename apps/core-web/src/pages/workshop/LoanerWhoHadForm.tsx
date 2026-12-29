@@ -9,13 +9,10 @@ import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TimeField } from '@/components/ui/time-field'
+import { loanerVehicleOptionLabel } from './loaner-vehicle-label'
 import { whoHadInstant, whoHadIssue } from './loaner-who-had'
 
 export type LoanerWhoHadQuery = { vehicleId: string; date: string; time: string }
-
-function vehicleOptionLabel(vehicle: LoanerVehicle) {
-  return [vehicle.vehicle?.plate, vehicle.displayName].filter(Boolean).join(' · ')
-}
 
 export function LoanerWhoHadForm({
   fleet,
@@ -53,7 +50,7 @@ export function LoanerWhoHadForm({
           <SelectContent>
             {fleet.map((vehicle) => (
               <SelectItem key={vehicle.id} value={vehicle.id} className='min-h-11'>
-                {vehicleOptionLabel(vehicle)}
+                {loanerVehicleOptionLabel(vehicle)}
               </SelectItem>
             ))}
           </SelectContent>

@@ -34,7 +34,9 @@ export type LoanerBookingListResponse = {
   nextCursor?: string | null
 }
 
-export type LoanerAvailabilityResponse = components['schemas']['LoanerAvailabilityResponseDto']
+export type LoanerAvailabilityResponse = Omit<components['schemas']['LoanerAvailabilityResponseDto'], 'data'> & {
+  data: Array<{ vehicle: LoanerVehicle; available: boolean }>
+}
 
 export type CreateLoanerBookingPayload = components['schemas']['CreateLoanerBookingDto']
 export type HandOverLoanerBookingPayload = components['schemas']['HandOverLoanerBookingDto']
