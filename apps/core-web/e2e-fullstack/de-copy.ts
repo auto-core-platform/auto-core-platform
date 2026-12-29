@@ -13,10 +13,8 @@ export const DE_FULLSTACK_SALES = {
   invoiceDraftCreatedToast: salesDe.orders.detail.invoiceDraftCreated,
   finalize: salesDe.invoices.draft.finalize,
   finalizeDialogConfirm: salesDe.invoiceEditor.finalizeDialog.confirm,
-  downloadPdf: salesDe.invoices.detail.downloadPdf,
   pdfSuccess: salesDe.invoices.detail.pdfSuccess,
   orderNotFound: salesDe.orders.detail.notFound,
-  creditNote: salesDe.invoices.detail.creditNote,
 } as const
 
 export const DE_FULLSTACK_FINANCE = {
