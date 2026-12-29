@@ -23,14 +23,14 @@ export function findScanLines(lines: WorkshopPickDrawerLine[], code: string): Wo
 
 const parseCount = (value: string | undefined): number => Math.max(0, parseDecimalInput(value ?? '') ?? 0)
 
-/** The most a scan or a typed number may set: the open quantity, in whole units for pieces. */
+/** The most a scan or a typed number may set: the "Offen" quantity (without ordered parts), in whole units for pieces. */
 const scanLimit = (line: WorkshopPickDrawerLine) =>
-  isFractionalUnit(line.unit) ? line.openQuantity : Math.floor(line.openQuantity)
+  isFractionalUnit(line.unit) ? line.displayOpenQuantity : Math.floor(line.displayOpenQuantity)
 
 /** Litres, metres and kilograms: the whole open quantity, keeping what is already entered; pieces: +1. */
 function nextCount(line: WorkshopPickDrawerLine, current: number): number {
   if (!isFractionalUnit(line.unit)) return Math.min(Math.floor(current) + 1, scanLimit(line))
-  return current > 0 ? current : line.openQuantity
+  return current > 0 ? current : scanLimit(line)
 }
 
 /** Counts onto the first matching line that still has open quantity; `quantities` is the visible field state. */
@@ -53,7 +53,7 @@ export function resolveScan(
 /** A quantity has at most four digits before the comma; barcodes (EAN) are longer. */
 const TYPED_QUANTITY_PATTERN = /^\d{1,4}([.,]\d*)?$/
 
-export type PickTypedQuantity = CountedResult | { kind: 'invalid'; line: WorkshopPickDrawerLine }
+export type PickTypedQuantity = CountedResult | { kind: 'complete' | 'invalid'; line: WorkshopPickDrawerLine }
 
 /**
  * A number typed after a scan is the quantity of the last scanned line, capped at its open quantity. Null when the
@@ -67,6 +67,8 @@ export function resolveTypedQuantity(
   const raw = input.trim()
   const line = lines.find((entry) => entry.workshopTaskLineItemId === lastLineId)
   if (!line || !TYPED_QUANTITY_PATTERN.test(raw) || findScanLines(lines, raw).length > 0) return null
+  // Nothing can be picked on a fully picked or fully ordered line.
+  if (scanLimit(line) <= 0) return { kind: 'complete', line }
   const quantity = parsePickQuantity(raw, line.unit)
   if (quantity === null) return { kind: 'invalid', line }
   return { kind: 'counted', line, count: Math.min(quantity, scanLimit(line)) }
@@ -156,7 +158,7 @@ export function usePickScanMode(
         t('pick.drawer.scanCounted', {
           itemNo: line.itemNo,
           counted: formatQuantityLocalized(count, i18n.language),
-          open: formatQuantityLocalized(line.openQuantity, i18n.language),
+          open: formatQuantityLocalized(line.displayOpenQuantity, i18n.language),
         }),
       complete: (line) => t('pick.drawer.scanComplete', { itemNo: line.itemNo }),
       unknown: (code) => t('pick.drawer.scanUnknown', { code }),
