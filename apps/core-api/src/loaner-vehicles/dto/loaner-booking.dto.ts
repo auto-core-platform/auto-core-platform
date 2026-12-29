@@ -17,6 +17,7 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  LoanerClaimRule,
   CostBearer,
   LoanerBookingStatus,
   LoanerTimeReason,
@@ -619,6 +620,17 @@ export class LoanerBookingResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   damageNotesIn!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description: 'Deadline for a damage claim after the return.',
+  })
+  damageClaimDueOn!: string | null;
+
+  @ApiProperty({ enum: LoanerClaimRule, nullable: true })
+  damageClaimRule!: LoanerClaimRule | null;
 
   @ApiPropertyOptional()
   driverLicenceChecked?: boolean;

@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { useLoanerBooking } from '@/api/loaner-vehicles'
+import { Button } from '@/components/ui/button'
 import type { WorkshopOrder } from '@/api/types'
 import { LoanerHandOverBlockedNote } from './LoanerHandOverBlockedNote'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -60,6 +61,11 @@ function BookedLoanerRow({
   return (
     <div className='flex min-w-0 flex-wrap items-center gap-2' data-testid='order-loaner-actions'>
       <LoanerHandOverBlockedNote booking={loaner} />
+      {loaner.status === 'HANDED_OVER' ? (
+        <Button variant='outline' className='min-h-11' asChild>
+          <Link to={`/workshop/loaner-bookings/${loaner.id}/print`}>{t('loanerProtocol.open')}</Link>
+        </Button>
+      ) : null}
       {buttons.map((button) => (
         <RegistryActionByIdButton
           key={button.id}
