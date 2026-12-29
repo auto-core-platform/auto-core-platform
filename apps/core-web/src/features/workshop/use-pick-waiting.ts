@@ -25,6 +25,8 @@ export function usePickWaiting(onOpenChange: (open: boolean) => void) {
 
   return {
     isWaiting,
+    /** A booking that waits for the network locks the drawer like one that is being sent. */
+    locks: (isSending: boolean) => isSending || isWaiting,
     /** Books at once when there is a network, else holds the booking; `wasHeld` tells the two apart. */
     book: async (send: (wasHeld: boolean) => Promise<void>) => {
       if (navigator.onLine) return send(false)

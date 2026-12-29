@@ -507,8 +507,7 @@ function WorkshopOrderPickDrawerBody({
   const pickPartsMutation = usePickWorkshopParts()
   const availabilityByLineId = usePickAvailability(orderId, open)
   const { occupiedBy: occupiedByTote, suggestedId: suggestedToteId } = useToteOccupancy(orderId, open)
-  // A booking that waits for the network locks the drawer like one that is being sent.
-  const isBusy = pickPartsMutation.isPending || waiting.isWaiting
+  const isBusy = waiting.locks(pickPartsMutation.isPending)
   const toteTriggerRef = useRef<HTMLButtonElement | null>(null)
   const scanInputRef = useRef<HTMLInputElement | null>(null)
 
