@@ -7,6 +7,7 @@ import * as protocolApi from '@/api/loaner-protocol'
 import type { LoanerBooking } from '@/api/loaner-vehicles'
 import { changeUiLanguage, ensureNamespaceLoaded, initI18n } from '@/lib/i18n'
 import workshopDe from '../../../../../locales/de/workshop.json'
+import { LoanerBookingRateField } from './LoanerBookingRateField'
 import { LoanerClaimDeadline, LoanerPrintSignatureArea } from './LoanerPrintProtocol'
 import { LoanerRateHint } from './loaner-rate-hint'
 import { LoanerSignDialog } from './LoanerSignDialog'
@@ -106,6 +107,13 @@ describe('loaner protocol UI (AUT-3992)', () => {
 
     rerender(<LoanerClaimDeadline booking={{ damageClaimDueOn: '2030-03-05', damageClaimRule: 'DE_6_MONTHS' }} />)
     expect(screen.getByTestId('loaner-claim-deadline')).toHaveTextContent('05.03.2030')
+  })
+
+  it('warns when a free loan gets a daily rate in the booking', () => {
+    const rate = { state: { text: '20', free: false, reason: '' }, storedCents: 0 } as never
+    render(<LoanerBookingRateField rate={rate} />)
+
+    expect(screen.getByRole('status')).toHaveTextContent(workshopDe.loaner.rateHint)
   })
 
   it('warns about insurance only for the first rate above 0', () => {
