@@ -1,3 +1,5 @@
+import { syncLoanerDamageClaim } from './loaner-claim.helpers.js';
+import { freezeLoanerTerms } from './loaner-terms.helpers.js';
 import {
   callerHoldsPermission,
   canReadCustomerData,
@@ -1161,6 +1163,7 @@ export class LoanerVehiclesService {
           })),
         });
 
+        await freezeLoanerTerms(tx, tenantId, id);
         const booking = await tx.loanerBooking.findFirstOrThrow({
           where: { tenant_id: tenantId, id },
           include: LOANER_BOOKING_INCLUDE,
@@ -1315,6 +1318,11 @@ export class LoanerVehiclesService {
         phase: 'RETURN',
         damages: dto.newDamages,
       });
+      await syncLoanerDamageClaim(tx, {
+        tenantId,
+        bookingId: id,
+        actorUserId: enteredById,
+      });
       await advanceVehicleMileage(
         tx,
         tenantId,
@@ -1333,7 +1341,16 @@ export class LoanerVehiclesService {
           data: toLoanerFeeColumns(fee, lineItemId),
         });
       }
-      return { booking, feeOutcome, newDamageCount, vehicleStatus };
+      const claim = await tx.loanerBooking.findFirst({
+        where: { tenant_id: tenantId, id },
+        select: { damage_claim_due_on: true, damage_claim_rule: true },
+      });
+      return {
+        booking: { ...booking, ...claim },
+        feeOutcome,
+        newDamageCount,
+        vehicleStatus,
+      };
     });
 
     return {
@@ -1422,6 +1439,11 @@ export class LoanerVehiclesService {
           enteredById,
           reason: dto.reason,
           now,
+        });
+        await syncLoanerDamageClaim(tx, {
+          tenantId,
+          bookingId: id,
+          actorUserId: enteredById,
         });
         const booking = await tx.loanerBooking.findFirstOrThrow({
           where: { tenant_id: tenantId, id },

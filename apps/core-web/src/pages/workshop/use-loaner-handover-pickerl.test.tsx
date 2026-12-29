@@ -20,7 +20,7 @@ describe('useLoanerHandOverPickerl', () => {
     })
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 
-    const { result } = renderHook(() => useLoanerHandOverPickerl('b1', undefined, false), { wrapper })
+    const { result } = renderHook(() => useLoanerHandOverPickerl('b1', undefined, null), { wrapper })
 
     expect(result.current.state).toBe('blocked')
     await waitFor(() => expect(result.current.blockedReason).toBeNull())

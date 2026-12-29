@@ -22,7 +22,11 @@ function SiteFigures({ totals, showRevenue }: { totals: WorkshopKpiReport['total
   const figures = [
     [t('kpi.utilisation'), optional(totals.utilisation_percent, formatPercent)],
     [t('kpi.productivity'), optional(totals.productivity_percent, formatPercent)],
-    ...(showRevenue ? [[t('kpi.laborRevenue'), optional(totals.labor_net_revenue, formatCurrency)]] : []),
+    ...(showRevenue
+      ? [totals.figures_hidden
+        ? [t('kpi.netRevenue'), optional(totals.net_revenue, formatCurrency)]
+        : [t('kpi.laborRevenue'), optional(totals.labor_net_revenue, formatCurrency)]]
+      : []),
     [t('kpi.soldHours'), optional(totals.sold_hours, formatHours)],
     [t('kpi.closedOrders'), optional(totals.closed_orders, formatNumber)],
   ]
@@ -34,6 +38,7 @@ function SiteFigures({ totals, showRevenue }: { totals: WorkshopKpiReport['total
           <dd className="font-semibold">{value}</dd>
         </div>
       ))}
+      {totals.figures_hidden && <p className="text-xs text-muted-foreground">{t('kpi.hidden')}</p>}
     </dl>
   )
 }

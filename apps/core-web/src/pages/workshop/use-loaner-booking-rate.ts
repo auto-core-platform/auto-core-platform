@@ -17,6 +17,7 @@ export function useLoanerBookingRate(editing: LoanerBooking | null, vehicle: Loa
   const state = base ? resolveLoanerRateState(base, typed, typedReason) : null
   return {
     state,
+    storedCents: base?.cents,
     problem: state?.problem,
     payload: state?.payload ?? {},
     setText: setTyped,

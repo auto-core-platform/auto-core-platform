@@ -4,11 +4,10 @@ import { toast } from 'sonner'
 
 import { useHandOverLoanerBooking } from '@/api/loaner-vehicles'
 import { Button } from '@/components/ui/button'
-import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { getErrorMessage } from '@/lib/error-utils'
-import { formatLoanerKm, parseLoanerKm } from './loaner-km'
 import { LoanerHandOverOdometerField } from './LoanerHandOverOdometerField'
 import { LoanerDamageSection } from './LoanerDamageSection'
 import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPrompt'
@@ -24,22 +23,43 @@ import { LoanerTimeField } from './LoanerTimeField'
 import { useLoanerActualTime } from './use-loaner-actual-time'
 import { LoanerEarlyHandoverConfirm } from './LoanerEarlyHandoverConfirm'
 import { useLoanerEarlyHandover } from './use-loaner-early-handover'
+import { usePhotoPendingReason } from './use-photo-pending-reason'
 import { LoanerDriverSection } from './LoanerDriverSection'
 import { loanerDriversPayload } from './loaner-drivers'
 import { useLoanerDrivers } from './use-loaner-drivers'
 import { Textarea } from '@/components/ui/textarea'
+import { LoanerSignDialog } from './LoanerSignDialog'
+import { buildLoanerHandOverData, isOdometerTouched } from './loaner-hand-over-data'
+import { LoanerNoDeductibleWarning, useSignAfterHandOver } from './loaner-hand-over-terms'
 
 /** Hand-over protocol of a reserved booking: odometer, fuel, licence check and damage notes. */
 export function LoanerHandOverDialog({ booking, onClose }: { booking: { id: string; loanerVehicleId: string; plannedFrom: string } | null; onClose: () => void }) {
-  return booking ? <LoanerHandOverDialogContent booking={booking} onClose={onClose} /> : null
+  return booking ? <LoanerHandOverFlow booking={booking} onClose={onClose} /> : null
 }
 
-function LoanerHandOverDialogContent({
+/** The protocol form; with approved loan conditions "sign now" follows the save. */
+function LoanerHandOverFlow({
   booking,
   onClose,
 }: {
   booking: { id: string; loanerVehicleId: string; plannedFrom: string }
   onClose: () => void
+}) {
+  const signNow = useSignAfterHandOver(booking.id, onClose)
+  if (signNow.signing) {
+    return <LoanerSignDialog bookingId={booking.id} phase='HANDOVER' signerName='' onClose={onClose} />
+  }
+  return <LoanerHandOverDialogContent booking={booking} onClose={onClose} onSaved={signNow.finish} />
+}
+
+function LoanerHandOverDialogContent({
+  booking,
+  onClose,
+  onSaved,
+}: {
+  booking: { id: string; loanerVehicleId: string; plannedFrom: string }
+  onClose: () => void
+  onSaved: () => void
 }) {
   const { t } = useTranslation('workshop')
   const handOver = useHandOverLoanerBooking()
@@ -67,7 +87,7 @@ function LoanerHandOverDialogContent({
   }
 
   const dirty = [
-    formatLoanerKm(odometer.value) !== formatLoanerKm(String(odometer.last?.odometer ?? '')),
+    isOdometerTouched(odometer.value, odometer.last?.odometer),
     fuel,
     damageNotes,
     odometer.jumpConfirmed,
@@ -77,8 +97,10 @@ function LoanerHandOverDialogContent({
     drivers.dirty,
   ].some(Boolean)
   const discard = useLoanerDiscardGuard(dirty, onClose)
-  const sticker = useLoanerHandOverPickerl(booking.id, time.iso, damage.capture.photoPending)
+  const photoReason = usePhotoPendingReason(damage.capture.photoPending)
+  const sticker = useLoanerHandOverPickerl(booking.id, time.iso, photoReason)
   const blockedReason = drivers.blockedReason(sticker.blockedReason)
+
   async function save() {
     const next = validateLoanerProtocol({
       odometer: odometer.value,
@@ -97,21 +119,19 @@ function LoanerHandOverDialogContent({
     try {
       await handOver.mutateAsync({
         id: booking.id,
-        data: {
-          handedOverAt: time.iso,
-          timeReason: time.timeReason,
-          odometerOut: parseLoanerKm(odometer.value) as number,
-          confirmOdometerJump: odometer.jumpConfirmed || undefined,
-          fuelOut: Number(fuel),
-          driverLicenceChecked: drivers.licenceChecked,
-          ...loanerDriversPayload(drivers.form),
-          confirmEarlyHandover: earlyHandover.early || undefined,
-          damageNotesOut: damageNotes.trim() || undefined,
+        data: buildLoanerHandOverData({
+          time,
+          odometer,
+          fuel,
+          licenceChecked: drivers.licenceChecked,
+          drivers: loanerDriversPayload(drivers.form),
+          early: earlyHandover.early,
+          damageNotes,
           newDamages: toDamagePayload(newDamages),
-        },
+        }),
       })
       toast.success(t('loaner.toast.handOverSuccess'))
-      onClose()
+      onSaved()
     } catch (error) {
       toast.error(getErrorMessage(error, t('loaner.toast.handOverFailed')))
     }
@@ -147,6 +167,7 @@ function LoanerHandOverDialogContent({
               drivers.setLicenceChecked(next)
             }}
           />
+          <LoanerNoDeductibleWarning bookingId={booking.id} />
           <LoanerDamageSection
             vehicleId={booking.loanerVehicleId}
             capture={damage.capture}

@@ -6266,25 +6266,67 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
         "minimum": 0,
         "maximum": 9007199254740991
       },
-      "labor_net_revenue": {
+      "net_revenue": {
         "type": "string",
         "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+      },
+      "figures_hidden": {
+        "type": "boolean"
+      },
+      "labor_net_revenue": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "parts_net_revenue": {
-        "type": "string",
-        "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "available_hours": {
-        "type": "string",
-        "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "clocked_hours": {
-        "type": "string",
-        "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "sold_hours": {
-        "type": "string",
-        "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "open_labor_entry_count": {
         "type": "integer",
@@ -17115,25 +17157,67 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         "minimum": 0,
         "maximum": 9007199254740991
       },
-      "labor_net_revenue": {
+      "net_revenue": {
         "type": "string",
         "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+      },
+      "figures_hidden": {
+        "type": "boolean"
+      },
+      "labor_net_revenue": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "parts_net_revenue": {
-        "type": "string",
-        "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "available_hours": {
-        "type": "string",
-        "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "clocked_hours": {
-        "type": "string",
-        "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "sold_hours": {
-        "type": "string",
-        "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "open_labor_entry_count": {
         "type": "integer",

@@ -48,9 +48,9 @@ function collectBrowserErrors(page: Page) {
 
 async function openOrder(
   page: Page,
-  options: { status: string; loaner: Record<string, unknown> | null; returnStatus?: number },
+  options: { status: string; loaner: Record<string, unknown> | null; returnStatus?: number; terms?: Record<string, unknown> },
 ) {
-  const state = { loanerClosed: false, handedOver: false }
+  const state = { loanerClosed: false, handedOver: false, signatures: [] as Record<string, unknown>[] }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   // App shell and side panels of the order page: empty answers, so an unmocked 5xx cannot hide in the error check.
   const emptyPaths = [
@@ -109,6 +109,34 @@ async function openOrder(
       return route.fulfill(json({ id: BOOKING_ID, status: action === 'cancel' ? 'CANCELLED' : 'NO_SHOW' }, 201))
     })
   }
+  const protocol = () => ({ terms: options.terms ?? null, signatures: state.signatures, damageClaimDueOn: null, damageClaimRule: null })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/protocol`), (route) =>
+    route.fulfill(json(protocol())),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/signatures`), (route) => {
+    const body = route.request().postDataJSON() as { phase: string; signedByName: string }
+    state.signatures.push({ phase: body.phase, signedByName: body.signedByName, signedAt: new Date().toISOString() })
+    return route.fulfill(json(protocol(), 201))
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}`), (route) =>
+    route.fulfill(
+      json({
+        ...loanerSummary,
+        status: 'HANDED_OVER',
+        customerId: 'cust-1',
+        handedOverAt: '2026-12-01T08:05:00.000Z',
+        returnedAt: null,
+        odometerOut: 15000,
+        fuelOut: 25,
+        driverLicenceChecked: true,
+        customer: { id: 'cust-1', firstName: 'Erika', lastName: 'Muster', companyName: null },
+        loanerVehicle: { id: 'loaner-1', displayName: 'Polo Ersatz', siteId: 'site-1', dailyRateCents: null, vehicle: null, legalEntity: null },
+      }),
+    ),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/damages`), (route) =>
+    route.fulfill(json({ atHandover: [], newAtReturn: [] })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles/loaner-1/last-odometer'), (route) =>
     route.fulfill(json({ odometer: null, recordedAt: null })),
   )
@@ -205,6 +233,57 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
       await testInfo.attach(`order-loaner-handed-over-badge-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
+
+  test('AUT-3992: hand-over on the order leads to the signed protocol (de, 375px)', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await openOrder(page, {
+      status: 'COMPLETED',
+      loaner: { ...loanerSummary, status: 'RESERVED' },
+      terms: {
+        version: 1,
+        language: 'de',
+        text: 'Sie haften für Schäden, die Sie verschuldet haben.',
+        returnPlace: null,
+        deductibleCents: 100000,
+        dailyRateCents: null,
+        freeKm: null,
+        pricePerKmCents: null,
+        insuranceNote: null,
+      },
+    })
+    await page.getByTestId('order-loaner-actions').getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerHandOver }).click()
+    await page.getByRole('textbox', { name: 'Kilometerstand' }).fill('15000')
+    await page.getByRole('radio', { name: '¼' }).click()
+    await page.getByLabel('Führerschein geprüft').check()
+    await page.getByLabel('Ohne Ablaufdatum').check()
+    await page.getByRole('button', { name: 'Übergabe speichern' }).click()
+
+    const dialog = page.getByRole('dialog', { name: 'Jetzt unterschreiben' })
+    await expect(dialog.getByTestId('loaner-deductible')).toContainText('1.000,00')
+    await dialog.getByTestId('check-in-signed-by-name').fill('Erika Muster')
+    await dialog.getByRole('checkbox').check()
+    const canvas = dialog.getByTestId('check-in-signature-canvas')
+    await canvas.scrollIntoViewIfNeeded()
+    const box = (await canvas.boundingBox())!
+    await page.mouse.move(box.x + 20, box.y + 20)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 120, box.y + 60, { steps: 5 })
+    await page.mouse.up()
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+    await testInfo.attach('loaner-handover-sign-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: 'Unterschrift speichern' }).click()
+    await expect(dialog).toBeHidden()
+
+    await page.getByTestId('order-loaner-actions').getByRole('link', { name: 'Protokoll' }).click()
+    const signed = page.getByTestId('loaner-signed-HANDOVER')
+    await expect(signed).toContainText('Erika Muster')
+    await expect(signed.getByRole('button', { name: /PDF/ })).toBeVisible()
+    expect(errors).toEqual([])
+    await signed.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('loaner-handover-signed-protocol-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
 
   test('a failed return keeps the dialog and the notice', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })

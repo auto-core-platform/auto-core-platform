@@ -1,5 +1,6 @@
 import {
   ADMINS,
+  ADMINS_ACCOUNTING,
   BACK_OFFICE,
   BACK_OFFICE_ACCOUNTING,
   BACK_OFFICE_DEMO,
@@ -409,6 +410,17 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
     ['document_site'],
+  ),
+  'WorkshopKpiPersonReportController.getSetting': op(
+    'report.workshop_kpi.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  // AUT-3975: only the management confirms the works-council hint.
+  'WorkshopKpiPersonReportController.updateSetting': op(
+    'workshop.kpi_person_report.manage',
+    ['OWNER'],
+    'tenant',
   ),
   'WorkshopKpiReportsController.getWorkshopKpis': op(
     'report.workshop_kpi.read',
@@ -897,6 +909,28 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'LoanerProtocolController.getProtocol': op(
+    'loaner.booking.read',
+    EVERY_ROLE_EXCEPT_TECH,
+    'site',
+  ),
+  'LoanerProtocolController.pdf': op(
+    'loaner.booking.read',
+    EVERY_ROLE_EXCEPT_TECH,
+    'site',
+  ),
+  'LoanerProtocolController.sign': op(
+    'loaner.booking.hand_over',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'LoanerTermsController.getCurrent': op(
+    'legal_entity.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LoanerTermsController.approve': op('legal_entity.update', ADMINS, 'tenant'),
   'LoanerBookingsController.list': op(
     'loaner.booking.read',
     EVERY_ROLE_EXCEPT_TECH,

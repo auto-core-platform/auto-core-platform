@@ -17,12 +17,7 @@ describe('resolveReturnCorrection', () => {
       }),
     ).toEqual({
       damageNotesIn: null,
-      changes: [
-        'km 101000 → 10100',
-        'Tank 50% → 75%',
-        '"Delle" → "–"',
-        '+1 ⚠',
-      ],
+      changes: ['km 101000 → 10100', 'Tank 50% → 75%', '"Delle" → "–"', '+1 ⚠'],
     });
   });
 
