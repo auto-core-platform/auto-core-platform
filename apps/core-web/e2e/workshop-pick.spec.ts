@@ -2631,3 +2631,60 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
     });
   });
 });
+
+test.describe('Parts pick queue on a tablet (AUT-4102, mocked)', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true });
+
+  /** Boxes of header and toolbar controls that cover each other. */
+  async function overlappingControls(page: Page): Promise<string[]> {
+    return page.getByRole('main').evaluate((main) => {
+      const controls = [...main.querySelectorAll('h1, [data-testid="data-table-toolbar"] :is(input, button), a[href]')]
+        .map((element) => ({ name: element.textContent || element.getAttribute('placeholder') || element.getAttribute('aria-label'), box: element.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 1 && box.height > 1);
+      return controls.flatMap((a, index) =>
+        controls
+          .slice(index + 1)
+          .filter((b) => a.box.left < b.box.right - 1 && b.box.left < a.box.right - 1 && a.box.top < b.box.bottom - 1 && b.box.top < a.box.bottom - 1)
+          .map((b) => `${a.name} / ${b.name}`),
+      );
+    });
+  }
+
+  test('WHEN the list opens on a tablet THEN nothing overlaps, the search is wide and the main values are in view', async ({ page }, testInfo) => {
+    const flowErrors = collectWorkshopFlowErrors(page);
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    const order = {
+      ...mockedOrder,
+      mechanic_name: 'Maximilian Mechaniker',
+      scheduled_start_at: mockedOrder.createdAt,
+      vehicle: { ...mockedOrder.vehicle, plate: 'W-12345AB' },
+    };
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) => route.fulfill({ json: createMockListResponse([order]) }));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/part-requests'), (route) =>
+      route.fulfill({
+        json: {
+          data: [{ lineItemId: 'li-req-1', orderId: 'ws-123', orderNumber: 'WO-2026-0099', itemNo: 'X-1', description: 'Bremsbelag', qty: 1, mechanicName: 'Max', requestedAt: mockedOrder.createdAt }],
+        },
+      }),
+    );
+    await page.goto('/workshop/pick-list');
+
+    await expect(page.getByRole('link', { name: 'Anforderungen (1)' })).toBeVisible();
+    const card = page.locator('[data-table-row="true"]');
+    for (const width of [700, 1024, 768]) {
+      await page.setViewportSize({ width, height: 1024 });
+      // Order, plate, mechanic, time and progress are in view without sideways scrolling.
+      for (const value of ['WO-2026-0099', 'W-12345AB', 'Maximilian Mechaniker', '1 / 1']) {
+        await expect(card.getByText(value, { exact: true })).toBeInViewport({ ratio: 1 });
+      }
+      await expect(card.locator(`[data-label="${PICK.queue.columns.neededFrom}"]`)).toBeInViewport({ ratio: 1 });
+      expect(await overlappingControls(page), `overlap at ${width}px`).toEqual([]);
+      const title = page.getByRole('heading', { name: PICK.queue.title, exact: true });
+      expect(await title.evaluate((node) => node.scrollWidth - node.clientWidth), `title clipped at ${width}px`).toBeLessThanOrEqual(0);
+      const search = await page.getByPlaceholder(PICK.queue.searchPlaceholder).boundingBox();
+      expect(search?.width ?? 0, `search at ${width}px`).toBeGreaterThanOrEqual(240);
+    }
+    await testInfo.attach('pick-queue-tablet-de-768', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(flowErrors).toEqual([]);
+  });
+});
