@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { workshopKeys } from '@/api/workshop'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import deErrors from '../../../../../locales/de/errors.json'
 import { deWorkshop } from '@/test/de-workshop'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { WorkshopOrderDetails } from './WorkshopOrderDetails'
@@ -53,7 +54,8 @@ function createServer() {
     return Response.json({ labor: [], parts: (server.hits[query] ?? []).map(part), meta: {} })
   }
   const save = (taskId: string, body: { items: Line[]; expectedLineItemsVersion: number }) => {
-    const task = server.tasks.find(({ id }) => id === taskId)!
+    const task = server.tasks.find(({ id }) => id === taskId)
+    if (!task) return Response.json({ statusCode: 404, code: 'HTTP_404', message: 'Not found' }, { status: 404 })
     if (server.refuseSaves) return new Response('{}', { status: 500 })
     if (body.expectedLineItemsVersion !== task.lineItemsVersion) return new Response('{}', { status: 409 })
     task.lineItems = body.items.map((item) => ({ ...item, id: item.id ?? `line-${nextLine++}` }))
@@ -225,6 +227,18 @@ describe('scans on the order page (AUT-4056)', () => {
     await answer()
     await isTold()
     expect(server.tasks.flatMap(({ lineItems }) => lineItems.map(({ itemNo }) => itemNo))).not.toContain('AB-1001')
+  })
+
+  it('removes a task a colleague deleted, after saying it was not found (AUT-4067)', async () => {
+    await openPage()
+    server.tasks.shift()
+    const qty = screen.getByLabelText(text(copy.quantityAria, { name: 'OLD-1' }))
+    fireEvent.change(qty, { target: { value: '3' } })
+    fireEvent.blur(qty)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deErrors.codes.HTTP_404))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Bremsen/ })).toBeNull())
+    expect(screen.getByRole('button', { name: /^Service/ })).toBeInTheDocument()
   })
 
   it('waits with the finish for a scan and leads to it when it needs the user', async () => {

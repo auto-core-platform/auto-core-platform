@@ -3410,8 +3410,7 @@
         "qty": "Menge",
         "unitPrice": "Preis",
         "actualHours": "Ist-Stunden",
-        "lineDiscountPercent": "Rabatt",
-        "lineDiscountAmount": "Rabatt"
+        "discount": "Rabatt"
       }
     },
     "bearer": {

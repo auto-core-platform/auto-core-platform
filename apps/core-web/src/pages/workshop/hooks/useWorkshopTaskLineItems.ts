@@ -15,7 +15,14 @@ import type {
 import { getErrorBody, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
-import { addTaskLineConflicts, changedLineValues, clearTaskLineConflicts, removeTaskLineConflicts } from '@/lib/task-line-conflicts'
+import {
+  addTaskLineConflicts,
+  changedLineValues,
+  clearTaskLineConflicts,
+  removeTaskLineConflicts,
+  sameInput,
+  type LineConflict,
+} from '@/lib/task-line-conflicts'
 import { detectLineEdit, markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
 import { markPriceEdits, withSavedPrices } from './line-price-edits'
 import { adoptSavedIds, clientKeyFields, isClientTempLineItemId } from './line-client-keys'
@@ -291,6 +298,14 @@ export function useWorkshopTaskLineItems({
     Record<string, { saves: number; lines: WorkshopTask['lineItems']; countAtStart: number; shownIds: ReadonlySet<string | undefined> }>
   >({})
   const savedLinesByTaskRef = useRef<Record<string, SavedLines>>({})
+  /** AUT-4067: what was typed and is not saved yet, the latest value per input, with the save that sends it. */
+  const unsavedInputsRef = useRef<Record<string, { input: LineConflict; saveSeq: number }[]>>({})
+
+  const unsavedInputs = (taskId: string) => unsavedInputsRef.current[taskId] ?? []
+  const keepUnsavedInputs = (taskId: string, typed: LineConflict[], saveSeq: number) => {
+    const older = unsavedInputs(taskId).filter((old) => !typed.some((input) => sameInput(input, old.input)))
+    unsavedInputsRef.current[taskId] = [...older, ...typed.map((input) => ({ input, saveSeq }))]
+  }
 
   const setTaskLineItemOverride = (taskId: string, lineItems: WorkshopTask['lineItems'] | undefined) => {
     const next = { ...overrides.current }
@@ -336,7 +351,7 @@ export function useWorkshopTaskLineItems({
     currentTask: WorkshopTask | undefined,
     taskId: string,
     items: TaskLineItemInput[],
-    options?: { returnLocationId?: string },
+    options?: { returnLocationId?: string; isAdd?: boolean },
   ): Promise<boolean> => {
     if (isLocked || !orderId) return false
 
@@ -350,8 +365,10 @@ export function useWorkshopTaskLineItems({
     const linesPinned = overrides.current[taskId] !== undefined
     setTaskLineItemOverride(taskId, nextItemsForUi)
 
-    const typedValues = changedLineValues(previousItems, items)
+    // An added line stays with the entry field or the scan list; a merged quantity was never typed.
+    const typedValues = options?.isAdd ? [] : changedLineValues(previousItems, items)
     removeTaskLineConflicts(taskId, typedValues)
+    keepUnsavedInputs(taskId, typedValues, saveSeq)
     markTaskLineItemEdit(taskId, detectLineEdit(previousItems, items))
     setTaskLineItemError(taskId, null)
 
@@ -388,13 +405,22 @@ export function useWorkshopTaskLineItems({
           running.lines = savedTask.lineItems
         }
 
+        // A later save contains what the earlier ones typed.
+        unsavedInputsRef.current[taskId] = unsavedInputs(taskId).filter((entry) => entry.saveSeq > saveSeq)
         if (lineItemSaveSeq.current[taskId] === saveSeq) removeTaskLineItemOverride(taskId)
         return true
       } catch (error: unknown) {
         if (isVersionConflict(error)) {
+          // Also of the edits queued behind this save: they are not sent any more.
+          const refused = unsavedInputs(taskId).map((entry) => entry.input)
+          delete unsavedInputsRef.current[taskId]
           forgetSaves(taskId)
           await queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
-          addTaskLineConflicts(taskId, typedValues)
+          // What was typed again meanwhile is newer.
+          addTaskLineConflicts(
+            taskId,
+            refused.filter((input) => !unsavedInputs(taskId).some((entry) => sameInput(entry.input, input))),
+          )
           toast.error(
             i18n.t('taskLineItems.toast.conflictStale', { ns: 'workshop' }),
           )
@@ -403,6 +429,7 @@ export function useWorkshopTaskLineItems({
 
         // AUT-4067: the task is gone; show the order as it is now.
         if (getErrorStatus(error) === 404) {
+          delete unsavedInputsRef.current[taskId]
           forgetSaves(taskId)
           clearTaskLineConflicts(taskId)
           await queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
@@ -415,6 +442,7 @@ export function useWorkshopTaskLineItems({
 
         if (lineItemSaveSeq.current[taskId] !== saveSeq) return null
 
+        delete unsavedInputsRef.current[taskId]
         setTaskLineItemOverride(taskId, running.lines)
 
         const message = lineItemsErrorMessage(error, getErrorStatus(error))
@@ -446,12 +474,14 @@ export function useWorkshopTaskLineItems({
   ): Promise<boolean> => {
     const cached = orderId ? queryClient.getQueryData<WorkshopOrder>(workshopKeys.order(orderId)) : undefined
     const task = cached?.tasks?.find((candidate) => candidate.id === taskId) ?? renderedTask(taskId)
-    return saveTaskLineItems(task, taskId, update(overrides.current[taskId] ?? task?.lineItems ?? []))
+    const items = update(overrides.current[taskId] ?? task?.lineItems ?? [])
+    return saveTaskLineItems(task, taskId, items, { isAdd: true })
   }
 
   const clearTaskLineItemOverrides = (taskId: string) => {
     forgetSaves(taskId)
     delete lineItemSaveSeq.current[taskId]
+    delete unsavedInputsRef.current[taskId]
     clearTaskLineConflicts(taskId)
   }
 
