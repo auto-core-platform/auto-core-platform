@@ -1195,6 +1195,16 @@
     "public": true,
     "note": "AUT-3197"
   },
+  "WORKSHOP_SORT_STALE": {
+    "en": "Order changed meanwhile. Try again.",
+    "de": "Inzwischen geändert. Bitte erneut versuchen.",
+    "public": true
+  },
+  "WORKSHOP_LINE_COPY_UNSUPPORTED": {
+    "en": "This line cannot be copied.",
+    "de": "Diese Position kann nicht kopiert werden.",
+    "public": true
+  },
   "VEHICLE_DOCUMENT_FILE_REQUIRED": {
     "en": "Choose a file to upload.",
     "de": "Bitte eine Datei zum Hochladen wählen.",

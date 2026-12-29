@@ -1205,11 +1205,13 @@
         "mechanic": "Mechaniker",
         "progress": "Offen / Positionen",
         "staging": "Kommissionierung",
-        "approval": "Freigabe"
+        "approval": "Freigabe",
+        "priority": "Priorität"
       },
       "progress": {
         "quantity": "{{picked}} von {{required}} bereitgelegt",
         "done": "{{done}}/{{total}} bereitgelegt",
+        "started": "{{done}} von {{total}} Positionen fertig, {{started}} begonnen",
         "shortage": "Fehlmenge",
         "tote": "Behälter {{code}}",
         "state": {
@@ -1287,6 +1289,9 @@
       "conflict": "Auftrag wurde von einem anderen Benutzer aktualisiert. Daten wurden aktualisiert.",
       "notFound": "Auftragsdaten nicht gefunden. Schublade wurde geschlossen.",
       "failed": "Kommissionierung fehlgeschlagen",
+      "chooseBin": "Fach wählen",
+      "binSuggested": "Vorschlag",
+      "binOption": "{{bin}} · {{qty}} verfügbar",
       "locationNone": "Kein Lagerplatz",
       "reserved": "Reserviert",
       "available": "Verfügbar",
@@ -1297,6 +1302,11 @@
       "takeFromStockFailed": "Lösen fehlgeschlagen",
       "takeFromStockNothing": "Nichts zu lösen: Teile schon geliefert",
       "paletteHeading": "Kommissionierung",
+      "draftSaved": "Zwischenstand gespeichert",
+      "discard": "Verwerfen",
+      "draftChanged": "Auftrag geändert. Mengen prüfen.",
+      "counted": "Gezählt",
+      "prefilled": "Vorbelegt",
       "reason": {
         "noStock": "kein Bestand",
         "partialStock": "Bestand reicht nicht"
@@ -3394,6 +3404,11 @@
       "package": "Paket",
       "deduction": "Abzug"
     },
+    "moveTaskUp": "Nach oben",
+    "moveTaskDown": "Nach unten",
+    "titleAria": "Titel von {{title}} ändern",
+    "moveTaskAction": "Aufgabe verschieben",
+    "titleEdit": "Titel ändern",
     "clocked": {
       "line": "Soll {{planned}} · Gestempelt {{clocked}} · Verrechnet {{billed}}",
       "running": "läuft"
@@ -3410,6 +3425,18 @@
   },
   "taskLineEditor": {
     "supersededBy": "Ersetzt durch {{sku}} · Bestand {{qty}}",
+    "conflict": {
+      "changed": "{{line}} – {{field}} gespeichert: {{saved}}. Ihre Eingabe: {{mine}}",
+      "removed": "Position wurde entfernt. Ihre Eingabe ({{field}}): {{mine}}",
+      "apply": "Übernehmen",
+      "discard": "Verwerfen",
+      "fields": {
+        "qty": "Menge",
+        "unitPrice": "Preis",
+        "actualHours": "Ist-Stunden",
+        "discount": "Rabatt"
+      }
+    },
     "bearer": {
       "label": "Kostenträger",
       "aria": "Kostenträger {{name}}",
@@ -3558,7 +3585,13 @@
     "discountAmountAria": "Rabatt in Euro für {{name}}",
     "discountModeAria": "Rabattart für {{name}}",
     "discountAmountValue": "Rabatt {{amount}}",
-    "discountMax": "Höchstens {{max}}"
+    "discountMax": "Höchstens {{max}}",
+    "copy": "Kopieren",
+    "copyLineAction": "Position kopieren",
+    "moveLineAction": "Position verschieben",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "descriptionAria": "Beschreibung von {{name}} ändern"
   },
   "estimateCard": {
     "versionMenu": "Mehr zu Version {{version}}",
@@ -5950,6 +5983,9 @@
       "VEHICLE_RECORDS": "Fahrzeugdaten erfasst – Auto bleibt"
     }
   },
+  "sort": {
+    "failed": "Änderung nicht gespeichert."
+    },
   "missingWork": {
     "title": "Was fehlt noch?",
     "noLine": "{{clocked}} h gestempelt, keine Arbeit",

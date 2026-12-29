@@ -8,6 +8,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatQuantity } from '@/lib/format/display'
 import { cn } from '@/lib/utils'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
+import { PickLineBins, type PickBinChoice } from '@/features/workshop/components/PickLineBins'
 import {
   canTakeFromStock,
   formatPickLocation,
@@ -44,19 +45,28 @@ type PickLineStockProps = {
   entry: WorkshopPickAvailabilityLine | undefined
   lineId: string
   takeFromStock: { takeFromStock: (lineId: string) => Promise<void>; pendingLineId: string | null }
+  binChoice: PickBinChoice
+}
+
+/** Bins with their quantity, or the one source bin when the line has nothing to take. */
+function PickLineSource({ entry, binChoice }: { entry: WorkshopPickAvailabilityLine; binChoice: PickBinChoice }) {
+  const { t } = useTranslation('workshop')
+  if (entry.bins?.length) return <PickLineBins bins={entry.bins} choice={binChoice} />
+  return (
+    <div className='text-muted-foreground' data-testid='pick-line-location'>
+      {formatPickLocation(entry.location) ?? t('pick.drawer.locationNone')}
+    </div>
+  )
 }
 
 /** Source bin, reserved/available/ordered quantity and the reason a line cannot be picked in full. */
-export function PickLineStock({ entry, lineId, takeFromStock }: PickLineStockProps) {
+export function PickLineStock({ entry, lineId, takeFromStock, binChoice }: PickLineStockProps) {
   const { t } = useTranslation('workshop')
   if (!entry) return null
-  const location = formatPickLocation(entry.location)
   const reason = getPickLineReason(entry)
   return (
     <div className='mt-1 space-y-1 text-xs' data-testid='pick-line-stock'>
-      <div className='text-muted-foreground' data-testid='pick-line-location'>
-        {location ?? t('pick.drawer.locationNone')}
-      </div>
+      <PickLineSource entry={entry} binChoice={binChoice} />
       <div className='text-muted-foreground tabular-nums'>
         {t('pick.drawer.reserved')}: {formatQuantity(entry.reserved)} · {t('pick.drawer.available')}: {formatQuantity(entry.available)}
       </div>

@@ -1,4 +1,8 @@
-import { Prisma } from '@prisma/client';
+import {
+  PartsReservationStatus,
+  Prisma,
+  WorkshopOrderPriority,
+} from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   buildLineReservationsInclude,
@@ -41,6 +45,8 @@ export interface PickListParams {
   when?: PickListWhen;
   /** AUT-3875: `waiting` keeps only orders whose estimate (KVA) is not approved yet. */
   approval?: 'waiting';
+  /** AUT-4087: comma-separated facet of `URGENT`, `HIGH`, `NORMAL` (includes unset). */
+  priority?: string;
 }
 
 /** A PART line from the catalog with quantity left to pick. Free-text lines cannot be picked (AUT-988). */
@@ -67,7 +73,43 @@ const STAGED_PICK_LINE_WHERE: Prisma.WorkshopTaskLineItemWhereInput = {
   part_execution_status: { in: ['STAGED', 'CONSUMED'] },
 };
 
-/** AUT-2043: `partial` = at least one line staged, `open` = none staged; both or none keeps every order. */
+/**
+ * AUT-4093: a line with something in the box, although it is not fully staged yet. Same quantities as `pickedQty`
+ * in the answer, so the filter and the row agree.
+ */
+function begunPickLineWhere(
+  tenantId: string,
+): Prisma.WorkshopTaskLineItemWhereInput {
+  return {
+    ...OPEN_PICK_LINE_WHERE,
+    parts_reservations: {
+      some: {
+        tenant_id: tenantId,
+        status: { not: PartsReservationStatus.CANCELLED },
+        OR: [{ quantity_staged: { gt: 0 } }, { quantity_consumed: { gt: 0 } }],
+      },
+    },
+  };
+}
+
+/** Orders with at least one line staged, issued or begun ("Teilweise"). */
+function partlyPickedWhere(tenantId: string): Prisma.WorkshopOrderWhereInput {
+  return {
+    tasks: {
+      some: {
+        tenant_id: tenantId,
+        line_items: {
+          some: {
+            tenant_id: tenantId,
+            OR: [STAGED_PICK_LINE_WHERE, begunPickLineWhere(tenantId)],
+          },
+        },
+      },
+    },
+  };
+}
+
+/** AUT-2043: `partial` = something in the box, `open` = nothing yet; both or none keeps every order. */
 function pickStateWhere(
   tenantId: string,
   pickState?: string,
@@ -76,17 +118,22 @@ function pickStateWhere(
   if (states.size !== 1) {
     return {};
   }
-  const hasStagedLine: Prisma.WorkshopOrderWhereInput = {
-    tasks: {
-      some: {
-        tenant_id: tenantId,
-        line_items: {
-          some: { tenant_id: tenantId, ...STAGED_PICK_LINE_WHERE },
-        },
-      },
-    },
+  const partlyPicked = partlyPickedWhere(tenantId);
+  return states.has('partial') ? partlyPicked : { NOT: partlyPicked };
+}
+
+/** AUT-4087: an order without a priority counts as normal; none or all selected keeps every order. */
+function priorityWhere(priority?: string): Prisma.WorkshopOrderWhereInput {
+  const known = Object.values(WorkshopOrderPriority);
+  const wanted = new Set((priority ?? '').split(','));
+  const selected = known.filter((value) => wanted.has(value));
+  if (selected.length === 0 || selected.length === known.length) return {};
+  const inSelection: Prisma.WorkshopOrderWhereInput = {
+    priority: { in: selected },
   };
-  return states.has('partial') ? hasStagedLine : { NOT: hasStagedLine };
+  return selected.includes(WorkshopOrderPriority.NORMAL)
+    ? { OR: [inSelection, { priority: null }] }
+    : inSelection;
 }
 
 function idsWithApproval(
@@ -175,13 +222,14 @@ export function buildPickListWhere(
   window: PickWindow,
   params: Pick<
     PickListParams,
-    'search' | 'pickState' | 'when' | 'approval'
+    'search' | 'pickState' | 'when' | 'approval' | 'priority'
   > = {},
   approvals: ReadonlyMap<string, PickApproval> = new Map(),
 ): Prisma.WorkshopOrderWhereInput {
   const conditions = [
     queueRowsWhere(tenantId, window, params, approvals),
     pickStateWhere(tenantId, params.pickState),
+    priorityWhere(params.priority),
     params.approval === 'waiting'
       ? { id: { in: idsWithApproval(approvals, 'WAITING') } }
       : {},
@@ -219,17 +267,27 @@ type PickListOrder = WorkshopOrderWithRelations & {
 
 type OrderBy = Prisma.WorkshopOrderOrderByWithRelationInput;
 
-/** AUT-2049 urgency: running jobs first, then earliest start (no start last), then oldest first. */
+/** AUT-4087 base order behind the urgent ones: earliest start (no start last), then oldest first. */
 function urgencyOrderBy(direction: 'asc' | 'desc'): OrderBy[] {
-  const reverse = direction === 'asc' ? 'desc' : 'asc';
   return [
-    // IN_PROGRESS sorts after INTAKE in the enum, so descending puts running jobs first.
-    { status: reverse },
     { scheduled_start_at: { sort: direction, nulls: 'last' } },
     { createdAt: direction },
     { id: 'asc' },
   ];
 }
+
+/** Explicit column sorts; everything else (default, `neededFrom`) puts urgent orders first. */
+const COLUMN_SORT_FIELDS = new Set([
+  'mechanic',
+  'plate',
+  'openedAt',
+  'createdAt',
+  'orderNo',
+  'order_number',
+  'customer',
+  'vehicle',
+  'status',
+]);
 
 export function buildPickListOrderBy(
   sortField?: string,
@@ -256,7 +314,10 @@ export function buildPickListOrderBy(
   }
 }
 
-/** partLines / requiredQty are derived values: rank the (small) pick-eligible set in one narrow query. */
+/**
+ * partLines / pickProgress are derived values: rank the (small) pick-eligible set with narrow queries. Among equal
+ * open line counts, a partly picked order has less left to do (AUT-4093).
+ */
 async function pageIdsByAggregate(
   prisma: PrismaService,
   where: Prisma.WorkshopOrderWhereInput,
@@ -266,6 +327,15 @@ async function pageIdsByAggregate(
   skip: number,
   take: number,
 ) {
+  const partlyPicked = await prisma.workshopOrder.findMany({
+    where: {
+      AND: [where, partlyPickedWhere(tenantId)],
+      tenant_id: tenantId,
+      site_id: siteId,
+    },
+    select: { id: true },
+  });
+  const partlyPickedIds = new Set(partlyPicked.map((row) => row.id));
   const rows = await prisma.workshopOrder.findMany({
     where: { ...where, tenant_id: tenantId, site_id: siteId },
     select: {
@@ -288,7 +358,7 @@ async function pageIdsByAggregate(
     return {
       id: row.id,
       createdAt: row.createdAt.getTime(),
-      metric: lines.length,
+      metric: lines.length - (partlyPickedIds.has(row.id) ? 0.5 : 0),
     };
   });
   ranked.sort(
@@ -301,6 +371,44 @@ async function pageIdsByAggregate(
     total: ranked.length,
     ids: ranked.slice(skip, skip + take).map((row) => row.id),
   };
+}
+
+/**
+ * AUT-4087: `orderBy` cannot rank one enum value first while treating NORMAL and unset alike, so the (small)
+ * pick-eligible set is read in one narrow sorted query and the urgent orders are moved to the front.
+ */
+async function pageIdsByUrgency(
+  prisma: PrismaService,
+  where: Prisma.WorkshopOrderWhereInput,
+  tenantId: string,
+  siteId: string,
+  params: PickListParams,
+  skip: number,
+  take: number,
+) {
+  const rows = await prisma.workshopOrder.findMany({
+    where: { ...where, tenant_id: tenantId, site_id: siteId },
+    select: { id: true, priority: true },
+    // `sortDirection` belongs to `neededFrom`; without a sort field the order is always ascending.
+    orderBy: buildPickListOrderBy(params.sortField, params.sortDirection),
+  });
+  const isUrgent = (row: (typeof rows)[number]) =>
+    row.priority === WorkshopOrderPriority.URGENT;
+  const ids = [
+    ...rows.filter(isUrgent),
+    ...rows.filter((row) => !isUrgent(row)),
+  ].map((row) => row.id);
+  return { total: ids.length, ids: ids.slice(skip, skip + take) };
+}
+
+/** Pager for the sorts the database cannot page itself; `null` = plain `orderBy` paging. */
+function rankedPager(sortField?: string) {
+  if (sortField && AGGREGATE_SORT_FIELDS.has(sortField)) {
+    return pageIdsByAggregate;
+  }
+  return sortField && COLUMN_SORT_FIELDS.has(sortField)
+    ? null
+    : pageIdsByUrgency;
 }
 
 /** One request per list page: tenant + site scoped, filtered, sorted and paged in the database. */
@@ -322,8 +430,9 @@ export async function executePickList(
 
   let orders: PickListOrder[];
   let total: number;
-  if (params.sortField && AGGREGATE_SORT_FIELDS.has(params.sortField)) {
-    const ranked = await pageIdsByAggregate(
+  const pageIds = rankedPager(params.sortField);
+  if (pageIds) {
+    const ranked = await pageIds(
       prisma,
       where,
       tenantId,

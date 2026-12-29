@@ -78,6 +78,24 @@
       "serverConfirmedReason": "Patches may change bay, mechanic, or schedule on shared planner resources; availability and conflicts are validated server-side."
     },
     {
+      "operationId": "workshop.task.reorder",
+      "owningHook": "useReorderWorkshopTasks",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server stores the order, re-sorts draft invoices and refuses a stale list."
+    },
+    {
+      "operationId": "workshop.task.line-items.reorder",
+      "owningHook": "useReorderWorkshopTaskLines",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server stores the order, re-sorts draft invoices and refuses a stale list."
+    },
+    {
+      "operationId": "workshop.task.line-items.copy",
+      "owningHook": "useCopyWorkshopTaskLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The copy gets a server id and reserves stock; the client cannot predict either."
+    },
+    {
       "operationId": "workshop.task.create",
       "owningHook": "useCreateWorkshopTask",
       "classification": "server-confirmed",

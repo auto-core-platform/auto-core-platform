@@ -128,7 +128,7 @@ type ShrinkableReservation = {
 };
 
 /** Gives back up to `excess` of one OPEN reservation's unstaged quantity; returns what was released. */
-async function shrinkOpenReservation(
+export async function shrinkOpenReservation(
   tx: Prisma.TransactionClient,
   atp: AtpService,
   lockRows: LockRowsFn,

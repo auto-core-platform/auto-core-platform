@@ -29,12 +29,12 @@ describe('free-text parts in the pick queue (AUT-4089)', () => {
   })
 
   it('keeps an order with an open free part from counting as fully staged', () => {
-    expect(getPickStagingProgress(order(staged, advisor))).toEqual({ done: 1, total: 2, state: 'partial' })
+    expect(getPickStagingProgress(order(staged, advisor))).toEqual({ done: 1, total: 2, started: 0, state: 'partial' })
     expect(getPickProgress(order(staged, advisor))).toEqual({ open: 1, total: 2 })
   })
 
   it('counts an excluded line no longer', () => {
-    expect(getPickStagingProgress(order(staged, { ...advisor, pickExcluded: true }))).toEqual({ done: 1, total: 1, state: 'ready' })
+    expect(getPickStagingProgress(order(staged, { ...advisor, pickExcluded: true }))).toEqual({ done: 1, total: 1, started: 0, state: 'ready' })
   })
 
   it('opens the drawer for an order with only free parts, and shows no lines for an empty order', () => {

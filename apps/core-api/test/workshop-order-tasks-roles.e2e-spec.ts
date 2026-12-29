@@ -954,6 +954,7 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
             releasable: '0',
             purchaseOrder: null,
             location: null,
+            bins: [],
           },
         ]);
       },
@@ -978,6 +979,7 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
           releasable: '0',
           purchaseOrder: null,
           location: expect.objectContaining({ id: expect.any(String) }),
+          bins: [expect.objectContaining({ planned: '1', available: '3' })],
         },
       ]);
     });
@@ -1186,6 +1188,115 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
           },
         }),
       ).toBe(0);
+    });
+  });
+
+  describe('POST /api/workshop/orders/:id/pick-parts with an Idempotency-Key (AUT-4085)', () => {
+    type Fixture = Awaited<ReturnType<typeof createPickFixture>>;
+
+    async function createThreePieceFixture() {
+      const fixture = await createPickFixture({ reserve: false, onHand: 3 });
+      await prisma.workshopTaskLineItem.update({
+        where: { id: fixture.lineId },
+        data: { quantity: 3 },
+      });
+      return fixture;
+    }
+
+    const pick = (fixture: Fixture, key: string, quantity = 1) =>
+      api()
+        .post(`/api/workshop/orders/${fixture.orderId}/pick-parts`)
+        .set('Authorization', `Bearer ${backOfficeTokens[0][1]()}`)
+        .set('Idempotency-Key', key)
+        .send({
+          destinationLocationId: fixture.toteId,
+          items: [{ workshopTaskLineItemId: fixture.lineId, quantity }],
+        });
+
+    async function stagedQuantity(fixture: Fixture) {
+      const reservations = await prisma.partsReservation.findMany({
+        where: {
+          tenant_id: tenantId,
+          workshop_task_line_item_id: fixture.lineId,
+        },
+      });
+      return reservations.reduce(
+        (sum, reservation) => sum + Number(reservation.quantity_staged),
+        0,
+      );
+    }
+
+    const transferCount = (fixture: Fixture) =>
+      prisma.inventoryTransaction.count({
+        where: { tenant_id: tenantId, item_id: fixture.catalogItemId },
+      });
+
+    it('books three parallel requests with one key once and answers all three alike', async () => {
+      const fixture = await createThreePieceFixture();
+      const key = randomUUID();
+
+      const responses = await Promise.all([
+        pick(fixture, key),
+        pick(fixture, key),
+        pick(fixture, key),
+      ]);
+
+      expect(responses.map((res) => res.status)).toEqual([201, 201, 201]);
+      expect(responses[0].body.movedLines).toHaveLength(1);
+      expect(responses[1].body).toEqual(responses[0].body);
+      expect(responses[2].body).toEqual(responses[0].body);
+      expect(await stagedQuantity(fixture)).toBe(1);
+      // One TRANSFER_OUT and one TRANSFER_IN.
+      expect(await transferCount(fixture)).toBe(2);
+    });
+
+    it('books two deliberate part picks with two keys', async () => {
+      const fixture = await createThreePieceFixture();
+
+      await pick(fixture, randomUUID()).expect(201);
+      await pick(fixture, randomUUID()).expect(201);
+
+      expect(await stagedQuantity(fixture)).toBe(2);
+    });
+
+    it('refuses a used key with another quantity and books nothing more', async () => {
+      const fixture = await createThreePieceFixture();
+      const key = randomUUID();
+      await pick(fixture, key).expect(201);
+
+      const res = await pick(fixture, key, 2).expect(422);
+
+      expect(res.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+      expect(await stagedQuantity(fixture)).toBe(1);
+    });
+
+    it('keeps the key free after a refused booking', async () => {
+      const fixture = await createThreePieceFixture();
+      const key = randomUUID();
+
+      await pick(fixture, key, 4).expect(422);
+      await pick(fixture, key).expect(201);
+
+      expect(await stagedQuantity(fixture)).toBe(1);
+    });
+
+    it('scopes the key to the tenant', async () => {
+      const fixture = await createThreePieceFixture();
+      const key = randomUUID();
+      await foreignPrisma.httpIdempotencyKey.create({
+        data: {
+          tenant_id: foreignTenantId,
+          scope: 'workshop-orders.pick-parts',
+          key,
+          request_hash: 'other-tenant',
+          resource_id: 'other-booking',
+          expires_at: new Date(Date.now() + 60_000),
+        },
+      });
+
+      await pick(fixture, key).expect(201);
+
+      expect(await stagedQuantity(fixture)).toBe(1);
     });
   });
 

@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type Page, type Route } from "./fixtures/test";
 import deFinance from "../../../locales/de/finance.json" with { type: "json" };
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { mockCursorList } from "./utils/cursor-list-mock";
 import { expectNoPageScroll } from "./utils/phone-layout";
+import { settledBoxes } from "./utils/settled-boxes";
 import { ensureDefaultScopeContextHandshake } from "./utils/scope-context-handshake";
 import {
   createMockInventoryItem,
@@ -147,18 +148,20 @@ test.describe("AUT-2586 completed order on a phone", () => {
       }));
       expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
       await expectNoPageScroll(page);
-      const lines = await page.getByTestId("po-line-cards").boundingBox();
-      const history = await page.getByTestId("purchase-order-history-card").boundingBox();
-      const receipts = await page.getByTestId("purchase-order-receipts").boundingBox();
-      expect(lines!.y).toBeLessThan(history!.y);
-      expect(history!.y).toBeLessThan(receipts!.y);
+      const boxes = await settledBoxes(page, {
+        lines: page.getByTestId("po-line-cards"),
+        receipts: page.getByTestId("purchase-order-receipts"),
+        history: page.getByTestId("purchase-order-history-card"),
+      });
+      expect(boxes.lines.y).toBeLessThan(boxes.receipts.y);
+      expect(boxes.receipts.y).toBeLessThan(boxes.history.y);
       await testInfo.attach(`purchase-order-phone-lines-before-history-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
     });
   }
 });
 
 test.describe("AUT-2586 PDF ansehen", () => {
-  test("WHEN \"PDF ansehen\" is chosen in the menu THEN the order PDF opens in a new tab", async ({ page, context }, testInfo) => {
+  test("WHEN \"PDF ansehen\" is clicked THEN the order PDF opens in a new tab", async ({ page, context }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     const pdfRequests: string[] = [];
     await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/pdf`), (route: Route) => {
@@ -169,7 +172,9 @@ test.describe("AUT-2586 PDF ansehen", () => {
 
     const viewPdf = await new RecordPagePOM(page).step("purchaseOrder.viewPdf");
     await expect(viewPdf).toHaveText(detail.viewPdf);
-    await testInfo.attach("purchase-order-view-pdf-menu-open-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    // The only document needs no menu.
+    await expect(viewPdf).toHaveRole("button");
+    await testInfo.attach("purchase-order-view-pdf-button-de-1280", { body: await page.screenshot(), contentType: "image/png" });
     // Headless Chromium has no PDF viewer: the blob navigation of the new tab becomes a download. It can start before the
     // click returns, so the listener is attached the moment the tab opens.
     const downloadEvent = context.waitForEvent("page").then((popup) => popup.waitForEvent("download"));
@@ -242,7 +247,7 @@ test.describe("AUT-2586 lists on a phone", () => {
   test("WHEN the vendor list is 375px wide THEN each card shows Offen and Überfällig", async ({ page }, testInfo) => {
     const vendor = createMockVendor({ id: "v-2586", name: "Nordteile" });
     await mockCursorList(page, { path: "/api/vendors", rows: [vendor] });
-    for (const path of ["/api/me/sites", "/api/saved-views"]) {
+    for (const path of ["/api/me/sites", "/api/saved-views", "/api/brands"]) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])));
     }
     await page.route(AutoCorePage.apiRouteMatcher("/api/vendors/payables"), (route) =>

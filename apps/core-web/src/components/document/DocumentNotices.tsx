@@ -11,7 +11,7 @@ export interface DocumentNotice {
   content: ReactNode
   /** Look of the line while this notice is the first one. Default `danger`. */
   tone?: 'danger' | 'warning' | 'info'
-  /** The one step that settles it, at the end of the line while this notice is the first one. */
+  /** The one step that settles it, at the end of its line. */
   action?: ReactNode
 }
 
@@ -63,6 +63,17 @@ function NoticeDetails({ id, open, children }: { id: string; open: boolean; chil
   )
 }
 
+/** Text and button of one notice at one height. */
+function NoticeLine({ content, action }: Pick<DocumentNotice, 'content' | 'action'>) {
+  if (!action) return <div>{content}</div>
+  return (
+    <div className="flex items-center gap-3">
+      <div className="min-w-0 flex-1">{content}</div>
+      {action}
+    </div>
+  )
+}
+
 /**
  * At most one line of notices under the facts of a document: the first one in the order given, the others behind "+n".
  * The caller passes only notices that apply; with none nothing renders.
@@ -82,12 +93,11 @@ export function DocumentNotices({ notices, className, details, detailsEmpty = fa
       className={cn('py-2 text-foreground md:py-1.5', noticeTone[tone], className)}
       data-testid="document-notices"
     >
-      <div className="flex items-start gap-3 max-sm:flex-wrap">
+      <div className={cn('flex gap-3', open ? 'items-start' : 'items-center')}>
         <div id={details ? undefined : listId} className="min-w-0 flex-1 space-y-1.5">
-          <div>{first.content}</div>
-          {open && !details ? others.map(({ id, content }) => <div key={id}>{content}</div>) : null}
+          <NoticeLine content={first.content} action={first.action} />
+          {open && !details ? others.map(({ id, content, action }) => <NoticeLine key={id} content={content} action={action} />) : null}
         </div>
-        {first.action}
         {expandable ? <NoticesToggle open={open} others={others.length} listId={listId} onToggle={() => setOpen((shown) => !shown)} /> : null}
       </div>
       <NoticeDetails id={listId} open={open}>{details}</NoticeDetails>

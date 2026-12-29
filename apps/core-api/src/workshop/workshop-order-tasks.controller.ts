@@ -1,4 +1,5 @@
 import {
+  Headers,
   UseGuards,
   Body,
   Controller,
@@ -12,6 +13,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiHeader,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiOkResponse,
@@ -32,6 +34,8 @@ import {
   WorkshopLaborEntryDto,
   PickWorkshopPartsDto,
   PreviewWorkshopPayerChangeDto,
+  ReorderWorkshopTaskLinesDto,
+  ReorderWorkshopTasksDto,
   UndoWorkshopPayerChangeDto,
   WorkshopPayerChangePreviewDto,
   PickWorkshopPartsResponseDto,
@@ -380,9 +384,55 @@ export class WorkshopOrderTasksController {
     description: 'Workshop parts pick transfer summary.',
     type: PickWorkshopPartsResponseDto,
   })
-  pickParts(@Param('id') orderId: string, @Body() dto: PickWorkshopPartsDto) {
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description:
+      'Key of one booking, chosen by the device. A repeat with the same key and body books nothing and returns the first answer.',
+  })
+  pickParts(
+    @Param('id') orderId: string,
+    @Body() dto: PickWorkshopPartsDto,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ) {
     this.logAction('pickParts');
-    return this.pickPartsService.pickParts(orderId, dto);
+    return this.pickPartsService.pickParts(orderId, dto, idempotencyKey);
+  }
+
+  @Patch('orders/:orderId/task-order')
+  @ApiOperation({ operationId: 'WorkshopController_reorderTasks' })
+  @ApiWorkshopOrderOkResponse()
+  reorderTasks(
+    @Param('orderId') orderId: string,
+    @Body() dto: ReorderWorkshopTasksDto,
+  ) {
+    this.logAction('reorderTasks');
+    return this.taskService.reorderTasks(orderId, dto.taskIds);
+  }
+
+  @Patch('orders/:orderId/tasks/:taskId/line-order')
+  @ApiOperation({ operationId: 'WorkshopController_reorderTaskLines' })
+  @ApiWorkshopOrderOkResponse()
+  reorderTaskLines(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Body() dto: ReorderWorkshopTaskLinesDto,
+  ) {
+    this.logAction('reorderTaskLines');
+    return this.taskService.reorderTaskLines(orderId, taskId, dto.lineIds);
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/copy')
+  @ApiOperation({ operationId: 'WorkshopController_copyTaskLine' })
+  @ApiWorkshopOrderOkResponse()
+  @HttpCode(200)
+  copyTaskLine(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+  ) {
+    this.logAction('copyTaskLine');
+    return this.taskService.copyTaskLine(orderId, taskId, lineId);
   }
 
   @Patch('orders/:orderId/tasks/:taskId')

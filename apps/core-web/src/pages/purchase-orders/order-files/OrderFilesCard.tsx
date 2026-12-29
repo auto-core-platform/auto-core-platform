@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
 import { OrderFileRow } from './OrderFileRow'
+import type { OrderFileAction } from '@/features/actions/order-file-actions'
 import { useOrderFilePalette } from './use-order-file-palette'
 
 function OrderTypeSelect({ orderId, overview }: { orderId: string; overview: OrderFiles }) {
@@ -64,13 +65,16 @@ function BackOrderCheckbox({ orderId, overview }: { orderId: string; overview: O
 export function OrderFilesCard({
   po,
   beforeAction,
+  onActions,
 }: {
   po: PurchaseOrder
   /** Saves a pending quantity edit; `false` keeps the file from being built on stale lines. */
   beforeAction: () => Promise<boolean> | undefined
+  /** The steps of all files, for the menus of the page. Keep the function stable. */
+  onActions?: (actions: OrderFileAction[]) => void
 }) {
   const { t } = useTranslation('finance')
-  const register = useOrderFilePalette(po.id)
+  const register = useOrderFilePalette(po.id, onActions)
   const { data: overview } = useOrderFiles(po.id)
   if (!overview || po.status === 'CANCELLED') return null
   if (!overview.perFile && overview.missingBrands.length === 0) return null

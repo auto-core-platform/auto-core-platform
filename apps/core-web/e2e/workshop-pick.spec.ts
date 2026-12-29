@@ -460,6 +460,40 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     })
   })
 
+  test('WHEN an urgent order is queued THEN it is marked in list and drawer and the priority filter narrows to it at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const flowErrors = collectWorkshopFlowErrors(page)
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page)
+    const urgent = { ...mockedOrder, priority: 'URGENT' }
+    const normal = { ...mockedOrder, id: 'ws-normal', order_number: 'WO-2026-0100', priority: null }
+    await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), (route) => route.fulfill({ json: urgent }))
+    // Server order and facet: urgent first, `priority` narrows.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) => {
+      const onlyUrgent = new URL(route.request().url()).searchParams.get('priority') === 'URGENT'
+      return route.fulfill({ json: createMockListResponse(onlyUrgent ? [urgent] : [urgent, normal]) })
+    })
+    await page.goto('/workshop/pick-list')
+
+    const rows = page.locator('[data-table-row="true"]')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.first().getByText(DE_WORKSHOP.orderPriorityBadge.URGENT, { exact: true })).toBeVisible()
+    await expect(rows.nth(1).getByText(DE_WORKSHOP.orderPriorityBadge.URGENT, { exact: true })).toHaveCount(0)
+
+    await page.getByRole('button', { name: PICK.queue.columns.priority }).first().click()
+    await page.getByRole('option', { name: DE_WORKSHOP.taskList.priority.URGENT }).click()
+    await expect(rows).toHaveCount(1)
+    await page.keyboard.press('Escape')
+
+    await rows.first().getByText('WO-2026-0099', { exact: true }).click()
+    const drawer = page.getByRole('dialog')
+    await expect(drawer.getByText(DE_WORKSHOP.orderPriorityBadge.URGENT, { exact: true })).toBeVisible()
+    await testInfo.attach('pick-queue-urgent-drawer-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    expect(flowErrors).toEqual([])
+  })
+
   for (const viewport of [{ name: '375', width: 375, height: 812 }, { name: 'desktop', width: 1280, height: 800 }]) {
     // AUT-2056: parts-staff header actions replace "Werkstattaufträge" and "Annahme".
     test(`shows parts-staff header actions without intake at ${viewport.name}`, async ({ page }, testInfo) => {
@@ -718,6 +752,40 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     expect(titleBox.width).toBeGreaterThan(60);
     expect(toteBox.x + toteBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
     await testInfo.attach('pick-queue-progress-cards-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN a box holds part of a line THEN the phone card says Teilweise and 1 started (AUT-4093)', async ({ page }, testInfo) => {
+    const flowErrors = collectWorkshopFlowErrors(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockQueueOrders(page, [
+      createMockWorkshopOrder({
+        id: 'ws-begun',
+        order_number: 'WO-2026-0006',
+        status: 'IN_PROGRESS',
+        tasks: pickTask([
+          { ...pickPart('l-begun', 'BEGUN-1', 'PENDING_PICK'), pickedQty: 1 },
+          pickPart('l-open-1', 'OPEN-1', 'PENDING_PICK'),
+          pickPart('l-open-2', 'OPEN-2', 'PENDING_PICK'),
+        ]),
+      }),
+    ]);
+
+    await page.goto('/workshop/pick-list');
+
+    const card = page.locator('[data-table-row="true"]').filter({ hasText: 'WO-2026-0006' });
+    const progress = card.getByTestId('pick-queue-progress');
+    await expect(progress.getByText(PICK.queue.progress.state.partial, { exact: true })).toBeVisible();
+    await expect(progress.getByText('0 von 3 Positionen fertig, 1 begonnen', { exact: true })).toBeVisible();
+    await expect(async () => {
+      const cardBox = (await card.boundingBox())!;
+      const progressBox = (await progress.boundingBox())!;
+      expect(Math.round(progressBox.x + progressBox.width)).toBeLessThanOrEqual(Math.round(cardBox.x + cardBox.width));
+    }).toPass();
+    expect(flowErrors).toEqual([]);
+    await testInfo.attach('pick-queue-progress-started-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
@@ -1181,6 +1249,34 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   }
 
+  test('keeps the scanned quantity and reopens the order after a reload at 375px', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+
+    await page.goto('/workshop/pick-list');
+    await page.getByText(mockedOrder.order_number).first().click();
+    const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+    await expectScanFieldFocused(page);
+    await scanWithKeyboard(page, '06J115403Q');
+    await expect(dialog.getByTestId('pick-line-counted')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`[?&]pick=${mockedOrder.id}`));
+
+    await page.reload();
+
+    await expect(dialog.getByRole('textbox', { name: /06J-115-403-Q/ })).toHaveValue('1');
+    await expect(dialog.getByTestId('pick-line-counted')).toHaveText(PICK.drawer.counted);
+    await expect(dialog.getByRole('button', { name: PICK.drawer.discard })).toBeVisible();
+    await testInfo.attach('pick-drawer-draft-after-reload-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
+  });
+
   test('explains the empty tote picker and links to Lagerorte at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
@@ -1204,7 +1300,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     const link = page.getByRole('link', { name: PICK.drawer.createTote });
     await expect(link).toHaveAttribute(
       'href',
-      `/settings/locations?type=staging_tote&returnTo=${encodeURIComponent('/workshop/pick-list')}`,
+      `/settings/locations?type=staging_tote&returnTo=${encodeURIComponent(`/workshop/pick-list?pick=${mockedOrder.id}`)}`,
     );
     expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await testInfo.attach('pick-drawer-no-tote-de-375', {
@@ -1617,6 +1713,78 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
+    });
+
+    test('WHEN a part lies in two bins THEN the row names both and the chosen bin is booked', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      const flowErrors = trackFlowErrors(page);
+      const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+      const bin = (id: string, name: string, planned: string, available: string) => ({
+        id,
+        code: id,
+        name,
+        parentName: 'Regal B',
+        planned,
+        available,
+      });
+      // Registered last, so these win over the base mocks.
+      await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-availability(\\?.*)?$`), (route) =>
+        route.fulfill({
+          json: {
+            lines: [
+              {
+                workshopTaskLineItemId: 'line-1',
+                remaining: '2',
+                shortage: '0',
+                reserved: '0',
+                available: '4',
+                ordered: '0',
+                releasable: '0',
+                purchaseOrder: null,
+                location: null,
+                bins: [bin('bin-03', 'Fach 03', '1', '1'), bin('bin-12', 'Fach 12', '1', '1'), bin('bin-20', 'Fach 20', '0', '2')],
+              },
+            ],
+          },
+        }),
+      );
+      let sentItems: unknown = null;
+      await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts$`), async (route) => {
+        sentItems = route.request().postDataJSON().items;
+        await route.fulfill({
+          status: 201,
+          json: { id: mockedOrder.id, stagingLocationId: 'loc-tote-001', transferGroupId: 'WO-PICK-1', movedLines: [] },
+        });
+      });
+
+      await page.goto('/workshop/pick-list');
+      await page.getByText(mockedOrder.order_number).first().click();
+
+      const drawer = page.getByRole('dialog', { name: PICK.drawer.title });
+      const source = drawer.getByTestId('pick-line-location');
+      await expect(drawer.getByTestId('pick-line-bin')).toHaveText(['Regal B · Fach 03: 1', 'Regal B · Fach 12: 1']);
+      await expect.poll(async () => Math.round((await source.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+      await source.click();
+      const option = page.getByRole('menuitemradio', {
+        name: PICK.drawer.binOption.replace('{{bin}}', 'Regal B · Fach 20').replace('{{qty}}', '2'),
+      });
+      await expect(option).toBeInViewport();
+      await testInfo.attach('pick-drawer-bin-choice-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await option.click();
+      await expect(drawer.getByTestId('pick-line-bin')).toHaveText(['Regal B · Fach 20: 2']);
+
+      await drawer.getByRole('combobox').click();
+      await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+      await drawer.getByRole('button', { name: PICK.drawer.confirm }).click();
+
+      await expect.poll(() => sentItems).toEqual([
+        { workshopTaskLineItemId: 'line-1', quantity: 2, sourceLocationId: 'bin-20' },
+      ]);
+      expect(flowErrors.consoleErrors).toEqual([]);
+      expect(flowErrors.failedResponses).toEqual([]);
     });
 
     test('sorts the lines by bin for the walking order', async ({ page }, testInfo) => {

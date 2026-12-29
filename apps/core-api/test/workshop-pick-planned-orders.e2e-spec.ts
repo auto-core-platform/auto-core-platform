@@ -60,7 +60,7 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
   const api = () => request(app.getHttpServer());
   const bearer = () => `Bearer ${authToken}`;
 
-  async function createPlannedOrder(start: Date) {
+  async function createPlannedOrder(start: Date, quantity = 1) {
     const stamp = `${Date.now()}-${(sequence += 1)}`;
     const vehicleId = await createWorkshopVehicle(prisma, customerId);
     const order = await prisma.workshopOrder.create({
@@ -98,7 +98,7 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
         part_execution_status: 'PENDING_PICK',
         item_no: catalogItem.sku,
         description: catalogItem.name,
-        quantity: 1,
+        quantity,
         unit_price: 20,
         catalog_item_id: catalogItem.id,
       },
@@ -187,6 +187,52 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
     await api()
       .get('/api/workshop/pick-list')
       .query({ when: 'next-week' })
+      .set('Authorization', bearer())
+      .expect(400);
+  });
+
+  it('counts a partly filled box as partial, not open (AUT-4093)', async () => {
+    const fixture = await createPlannedOrder(tomorrow(), 2);
+    const inState = (pickState: string) =>
+      listRow(fixture.orderId, undefined, { pickState });
+
+    expect(await inState('open')).toBeDefined();
+    expect(await inState('partial')).toBeUndefined();
+
+    await pick(fixture).expect(201);
+
+    expect(await inState('partial')).toBeDefined();
+    expect(await inState('open')).toBeUndefined();
+  });
+
+  it('WHEN an order is urgent THEN it leads the queue and the priority filter finds it (AUT-4087)', async () => {
+    const sooner = await createPlannedOrder(tomorrow());
+    const later = await createPlannedOrder(
+      new Date(tomorrow().getTime() + HOUR),
+    );
+    await prisma.workshopOrder.updateMany({
+      where: { id: later.orderId, tenant_id: tenantId },
+      data: { priority: 'URGENT' },
+    });
+    const ids = async (query: Record<string, string>) => {
+      const res = await api()
+        .get('/api/workshop/pick-list')
+        .query({ pageSize: 100, ...query })
+        .set('Authorization', bearer())
+        .expect(200);
+      return res.body.data.map((row: { id: string }) => row.id) as string[];
+    };
+
+    const all = await ids({});
+    expect(all[0]).toBe(later.orderId);
+    expect(all).toContain(sooner.orderId);
+    expect(await ids({ priority: 'URGENT' })).toEqual([later.orderId]);
+    const normal = await ids({ priority: 'NORMAL' });
+    expect(normal).toContain(sooner.orderId);
+    expect(normal).not.toContain(later.orderId);
+    await api()
+      .get('/api/workshop/pick-list')
+      .query({ priority: 'SOON' })
       .set('Authorization', bearer())
       .expect(400);
   });

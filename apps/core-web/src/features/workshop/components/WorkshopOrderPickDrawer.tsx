@@ -15,12 +15,15 @@ import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
 import { PickLineStock, PickSortToggle, usePickLineOrder } from '@/features/workshop/components/PickLineStock'
+import { usePickBinChoices } from '@/features/workshop/components/PickLineBins'
+import { applyPickBins } from '@/features/workshop/pick-bins'
 import { PickLineSuccessor } from '@/features/workshop/components/PickLineSuccessor'
 import { PickDrawerFreeParts } from '@/features/workshop/components/PickDrawerFreeParts'
 import { SuccessorPalette } from '@/features/workshop/SuccessorPalette'
 import type { WorkshopOrder } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 import { Badge } from '@/components/ui/badge'
+import { OrderPriorityBadge } from '@/components/workshop/OrderPriorityBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -69,6 +72,8 @@ import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { usePickScanMode } from '@/features/workshop/pick-scan'
 import type { PickScanFeedback } from '@/features/workshop/pick-scan'
 import { usePickScanKeys } from '@/features/workshop/pick-scan-keys'
+import { usePickDraft, withScannedQuantities, withTypedQuantity } from '@/features/workshop/pick-draft'
+import { PickCountMark, PickDraftNotice } from '@/features/workshop/components/PickDraftNotice'
 
 interface WorkshopOrderPickDrawerProps {
   orderId: string | null
@@ -456,11 +461,12 @@ function PickToteField({ assignedId, isLoading, ...picker }: PickToteFieldProps)
   )
 }
 
-function PickDrawerOrderBadges({ orderNumber, statusLabel }: { orderNumber: string | undefined; statusLabel: string }) {
-  if (!orderNumber) return null
+function PickDrawerOrderBadges({ order, statusLabel }: { order: WorkshopOrder | null | undefined; statusLabel: string }) {
+  if (!order?.order_number) return null
   return (
     <>
-      <Badge variant='outline'>{orderNumber}</Badge>
+      <Badge variant='outline'>{order.order_number}</Badge>
+      <OrderPriorityBadge priority={order.priority} />
       <Badge variant='outline' className='max-w-full whitespace-normal text-left break-words'>
         {statusLabel}
       </Badge>
@@ -502,6 +508,7 @@ function WorkshopOrderPickDrawerBody({
   const [isTotePopoverOpen, setIsTotePopoverOpen] = useState(false)
   const requiredPartLines = useMemo(() => getPickDrawerLines(order, availabilityByLineId), [order, availabilityByLineId])
   const { displayedLines, sortByLocation, toggleSort } = usePickLineOrder(requiredPartLines, availabilityByLineId)
+  const binChoices = usePickBinChoices()
   const takeFromStock = usePickTakeFromStock(orderId, open, requiredPartLines, availabilityByLineId)
   const requiredLineCount = requiredPartLines.length
   const totalOpenQuantity = getTotalOpenQuantity(requiredPartLines)
@@ -528,11 +535,14 @@ function WorkshopOrderPickDrawerBody({
   // An order already linked to a tote keeps it: the backend rejects any other one.
   const selectedStagingLocationId = pickToteId(assignedStagingLocationId, chosenStagingLocationId)
   // User edits only; untouched lines follow the defaults, which change once availability loads.
-  const [quantityEdits, setQuantityEdits] = useState<Record<string, string>>({})
+  const pickDraft = usePickDraft(orderId, requiredPartLines, Boolean(order))
+  const { edits: quantityEdits, counted, scanStarted } = pickDraft.draft
   const quantitiesByLineId = useMemo(
     () => ({ ...defaultQuantitiesByLineId, ...quantityEdits }),
     [defaultQuantitiesByLineId, quantityEdits],
   )
+  const isPrefilledQuantity = (lineId: string) =>
+    quantityEdits[lineId] === undefined && Boolean(defaultQuantitiesByLineId[lineId])
   const [formError, setFormError] = useState<string | null>(null)
   const [lineError, setLineError] = useState<(PickLineError & { text: string }) | null>(null)
 
@@ -557,8 +567,8 @@ function WorkshopOrderPickDrawerBody({
     [requiredPartLines, quantitiesByLineId],
   )
 
-  const { scan: handleScan, feedback: scanFeedback } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, (quantities) => {
-    setQuantityEdits(quantities)
+  const { scan: handleScan, feedback: scanFeedback, reset: resetScan } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, scanStarted, (quantities, lineId) => {
+    pickDraft.update((current) => withScannedQuantities(current, quantities, lineId))
     setFormError(null)
     setLineError(null)
   })
@@ -575,17 +585,15 @@ function WorkshopOrderPickDrawerBody({
   }, [open, selectedStagingLocationId])
 
   const handlePickAll = () => {
-    setQuantityEdits({})
+    pickDraft.update((current) => ({ ...current, edits: {}, counted: [] }))
     setFormError(null)
     setLineError(null)
   }
 
   const handleUseAvailable = () => {
     if (!lineError || lineError.available === null) return
-    setQuantityEdits((previous) => ({
-      ...previous,
-      [lineError.lineId]: String(lineError.available),
-    }))
+    const { lineId, available } = lineError
+    pickDraft.update((current) => ({ ...current, edits: { ...current.edits, [lineId]: String(available) } }))
     setLineError(null)
   }
 
@@ -637,9 +645,10 @@ function WorkshopOrderPickDrawerBody({
         orderId,
         payload: {
           destinationLocationId: selectedStagingLocationId,
-          items,
+          items: applyPickBins(items, availabilityByLineId, binChoices.chosen),
         },
       })
+      pickDraft.discard()
       queryClient.invalidateQueries({ queryKey: stagingTotesKey() })
       toast.success(
         t('pick.drawer.success'),
@@ -682,9 +691,9 @@ function WorkshopOrderPickDrawerBody({
     isPending: pickPartsMutation.isPending,
     lineCount: requiredLineCount,
     canConfirm: !isConfirmDisabled,
-    quantityEdits,
-    setQuantityEdits,
-    onScan: handleScan,
+    snapshot: pickDraft.draft,
+    restore: (draft) => pickDraft.update(() => draft),
+    onScan: (code, draft) => handleScan(code, draft.edits),
     onConfirm: () => void handleConfirmPick(),
   })
 
@@ -706,7 +715,7 @@ function WorkshopOrderPickDrawerBody({
               {t('pick.drawer.title')}
             </SheetTitle>
             <div className='mt-2 flex flex-wrap items-center gap-2'>
-              <PickDrawerOrderBadges orderNumber={order?.order_number} statusLabel={statusLabel} />
+              <PickDrawerOrderBadges order={order} statusLabel={statusLabel} />
               <PickDrawerLinesBadge
                 isOrderLoading={isOrderLoading}
                 hasOrder={Boolean(order)}
@@ -764,6 +773,20 @@ function WorkshopOrderPickDrawerBody({
           isPending={pickPartsMutation.isPending}
           hasLines={requiredPartLines.length > 0}
           onScan={handleScan}
+        />
+
+        <PickDraftNotice
+          isSaved={pickDraft.isSaved}
+          hasOrderChanged={pickDraft.hasOrderChanged}
+          isPending={pickPartsMutation.isPending}
+          onDiscard={() => {
+            pickDraft.discard()
+            resetScan()
+            setFormError(null)
+            setLineError(null)
+            // The button disappears with the draft; keep the focus where the next scan is counted.
+            scanInputRef.current?.focus()
+          }}
         />
 
         <Separator />
@@ -826,7 +849,16 @@ function WorkshopOrderPickDrawerBody({
                       <div className='text-xs text-muted-foreground'>{stripLeadingNoBrand(line.description)}</div>
                       <RequestedTextNote requestedText={line.requestedText} description={line.description} />
                       <ReplacedPartNote replacesItemNo={line.replacesItemNo} />
-                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} lineId={line.workshopTaskLineItemId} takeFromStock={takeFromStock} />
+                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} lineId={line.workshopTaskLineItemId} takeFromStock={takeFromStock} binChoice={{
+                        chosenId: binChoices.chosen[line.workshopTaskLineItemId],
+                        rawQuantity: quantitiesByLineId[line.workshopTaskLineItemId] ?? '',
+                        unit: line.unit,
+                        disabled: !isPickEligible || pickPartsMutation.isPending,
+                        onChoose: (binId) => {
+                          binChoices.choose(line.workshopTaskLineItemId, binId)
+                          setLineError(null)
+                        },
+                      }} />
                       <PickLineSuccessor order={order} lineId={line.workshopTaskLineItemId} ordered={getOrderedQuantity(availabilityByLineId.get(line.workshopTaskLineItemId))} />
                       <div className='text-xs text-muted-foreground sm:hidden'>
                         {line.taskTitle} · {t('pick.drawer.colRequired')}: {fmt(line.requiredQuantity)} · {t('pick.drawer.colPicked')}: {fmt(line.pickedQuantity)} · {t('pick.drawer.colOpen')}: {fmt(line.displayOpenQuantity)}
@@ -860,13 +892,10 @@ function WorkshopOrderPickDrawerBody({
                         onChange={(event) => {
                           const value = event.target.value
                           setLineError(null)
-                          setQuantityEdits((previous) => ({
-                            ...previous,
-                            [line.workshopTaskLineItemId]: value,
-                          }))
+                          pickDraft.update((current) => withTypedQuantity(current, line.workshopTaskLineItemId, value))
                           setFormError(null)
                         }}
-                        className='h-11 sm:h-8 text-right tabular-nums'
+                        className={cn('h-11 sm:h-8 text-right tabular-nums', isPrefilledQuantity(line.workshopTaskLineItemId) && 'border-dashed')}
                         aria-label={t('pick.drawer.qtyAria', {
                           description: line.description,
                           itemNo: line.itemNo,
@@ -874,6 +903,10 @@ function WorkshopOrderPickDrawerBody({
                         disabled={!isPickEligible || pickPartsMutation.isPending}
                       />
                       <PickQuantityReadback raw={quantitiesByLineId[line.workshopTaskLineItemId] ?? ''} unit={line.unit} />
+                      <PickCountMark
+                        isCounted={counted.includes(line.workshopTaskLineItemId)}
+                        isPrefilled={isPrefilledQuantity(line.workshopTaskLineItemId)}
+                      />
                       {lineError?.lineId === line.workshopTaskLineItemId ? (
                         <PickLineErrorNotice
                           message={lineError.text}

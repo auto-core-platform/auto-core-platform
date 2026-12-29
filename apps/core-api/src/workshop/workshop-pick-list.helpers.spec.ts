@@ -93,6 +93,48 @@ describe('workshop pick list (AUT-2051)', () => {
     expect(queueRows).toContain('"notIn":["STAGED","CONSUMED","CANCELLED"]');
   });
 
+  it.each(['partial', 'open'])(
+    'counts a partly staged line, tenant-scoped, for the %s pick state (AUT-4093)',
+    (pickState) => {
+      const where = buildPickListWhere('tenant-1', 'site-1', window, {
+        pickState,
+      });
+      const facet = JSON.stringify((where.AND as unknown[])[1]);
+      expect(facet).toContain(
+        '"parts_reservations":{"some":{"tenant_id":"tenant-1","status":{"not":"CANCELLED"}',
+      );
+      expect(facet).toContain('"quantity_staged":{"gt":0}');
+    },
+  );
+
+  it.each([
+    ['asc', 'begun'],
+    ['desc', 'untouched'],
+  ] as const)(
+    'ranks a begun order as further along than an untouched one, %s (AUT-4093)',
+    async (sortDirection, first) => {
+      const created = new Date('2026-01-01T00:00:00Z');
+      const row = (id: string) => ({
+        id,
+        createdAt: created,
+        tasks: [{ line_items: [{ id: `${id}-line` }] }],
+      });
+      const { prisma, findMany } = makePrisma();
+      findMany
+        .mockResolvedValueOnce([{ id: 'begun' }])
+        .mockResolvedValueOnce([row('untouched'), row('begun')])
+        .mockResolvedValueOnce([]);
+      await executePickList(prisma, 'tenant-1', 'site-1', {
+        sortField: 'pickProgress',
+        sortDirection,
+        pageSize: 1,
+      });
+      expect(findMany.mock.calls[2][0].where).toMatchObject({
+        id: { in: [first] },
+      });
+    },
+  );
+
   it.each([undefined, '', 'open,partial'])(
     'keeps every order for the pick state %p',
     (pickState) => {
@@ -165,6 +207,7 @@ describe('workshop pick list (AUT-2051)', () => {
     ];
     const findMany = jest
       .fn()
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce(ranking)
       .mockResolvedValueOnce([
         { id: 'small', tasks: [], customer: null, vehicle: null },
@@ -185,16 +228,15 @@ describe('workshop pick list (AUT-2051)', () => {
     });
     expect(result.data.map((order) => order.id)).toEqual(['big']);
     expect(result.meta.total).toBe(2);
-    expect(findMany.mock.calls[1][0].where).toMatchObject({
+    expect(findMany.mock.calls[2][0].where).toMatchObject({
       tenant_id: 'tenant-1',
       site_id: 'site-1',
       id: { in: ['big'] },
     });
   });
 
-  it('defaults to urgency: running first, earliest start, no start last (AUT-2049)', () => {
+  it('orders the base list by earliest start, no start last, then age (AUT-4087)', () => {
     expect(buildPickListOrderBy(undefined)).toEqual([
-      { status: 'desc' },
       { scheduled_start_at: { sort: 'asc', nulls: 'last' } },
       { createdAt: 'asc' },
       { id: 'asc' },
@@ -211,6 +253,65 @@ describe('workshop pick list (AUT-2051)', () => {
   ])('sorts by %s in the database', (field, expected) => {
     expect(buildPickListOrderBy(field, 'desc')[0]).toEqual(expected);
   });
+
+  const ranked = [
+    { id: 'early', priority: null },
+    { id: 'normal', priority: 'NORMAL' },
+    { id: 'high', priority: 'HIGH' },
+    { id: 'urgent-late', priority: 'URGENT' },
+    { id: 'urgent-no-start', priority: 'URGENT' },
+  ];
+
+  it.each([undefined, 'neededFrom', 'unknown'])(
+    'puts urgent orders first across pages for the sort %p (AUT-4087)',
+    async (sortField) => {
+      const { prisma, findMany } = makePrisma(ranked);
+      findMany.mockResolvedValueOnce(ranked).mockResolvedValueOnce(
+        ['urgent-late', 'urgent-no-start', 'early'].map((id) => ({
+          id,
+          tasks: [],
+          customer: null,
+          vehicle: null,
+        })),
+      );
+      const result = await executePickList(prisma, 'tenant-1', 'site-1', {
+        sortField,
+        pageSize: 3,
+      });
+      expect(findMany.mock.calls[0][0]).toMatchObject({
+        where: { tenant_id: 'tenant-1', site_id: 'site-1' },
+        select: { id: true, priority: true },
+        orderBy: buildPickListOrderBy(sortField),
+      });
+      expect(findMany.mock.calls[1][0].where).toEqual({
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+        id: { in: ['urgent-late', 'urgent-no-start', 'early'] },
+      });
+      expect(result.meta).toMatchObject({ total: 5, pageCount: 2 });
+    },
+  );
+
+  it.each([
+    ['URGENT', { priority: { in: ['URGENT'] } }],
+    ['URGENT,HIGH', { priority: { in: ['HIGH', 'URGENT'] } }],
+    ['NORMAL', { OR: [{ priority: { in: ['NORMAL'] } }, { priority: null }] }],
+  ])('filters by priority %s (AUT-4087)', (priority, expected) => {
+    const where = buildPickListWhere('tenant-1', 'site-1', window, {
+      priority,
+    });
+    expect(where).toMatchObject({ tenant_id: 'tenant-1', site_id: 'site-1' });
+    expect(where.AND).toContainEqual(expected);
+  });
+
+  it.each([undefined, '', 'NORMAL,HIGH,URGENT'])(
+    'keeps every order for the priority %p (AUT-4087)',
+    (priority) => {
+      expect(
+        buildPickListWhere('tenant-1', 'site-1', window, { priority }).AND,
+      ).toHaveLength(1);
+    },
+  );
 
   it('returns the mechanic name instead of the relation', async () => {
     const { prisma } = makePrisma([

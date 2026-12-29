@@ -107,6 +107,8 @@ export const useUpdateWorkshopTask = () => {
           void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
           void queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
         }
+        // AUT-4067: the task is gone; show the order as it is now.
+        if (response.status === 404) void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
         // AUT-4749: the task moved on since the prices were shown; show its current state.
         if (response.status === 409 && variables.priceDecision) void reloadAfterPayerChange(queryClient, orderId)
         throw await parseErrorResponse(response, 'Failed to update task')
@@ -137,7 +139,7 @@ export const useUpdateWorkshopTask = () => {
             ...current,
             tasks: current.tasks?.map((task) =>
               task.id === variables.taskId
-                ? { ...task, mechanicNotes: variables.mechanicNotes ?? task.mechanicNotes }
+                ? { ...task, title: variables.title ?? task.title, mechanicNotes: variables.mechanicNotes ?? task.mechanicNotes }
                 : task,
             ),
           }
