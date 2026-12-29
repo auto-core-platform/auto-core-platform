@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { mockCheckInPage } from './utils/check-in-mocks'
 import { heightOf } from './utils/height-of'
 import { expectPaletteActions } from './utils/palette'
 import { trackErrors } from './utils/track-errors'
@@ -213,5 +214,66 @@ test.describe('AUT-3907: check-in protocol for the customer', () => {
     await expect(print).toBeVisible()
     await expect(email).toBeVisible()
     await testInfo.attach('check-in-protocol-entries-en-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+test.describe('AUT-3916: addendum to a completed check-in', () => {
+  const addendum = deWorkshop.checkIn.addendum
+
+  test('WHEN the check-in is completed THEN an addendum with a signature can be added at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize(VIEWPORTS[0])
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: ORDER_NUMBER, status: 'INTAKE' })
+    await mockCheckInPage(page, order, order.vehicle, 'COMPLETED')
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/workshop-(orders|check-ins)\/[^/]+\/tyre-measurements(\/media)?$/), (route) =>
+      route.fulfill({ status: 200, json: { data: [] } }),
+    )
+    const stored: object[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/addenda`), (route) => {
+      if (route.request().method() !== 'POST') return route.fulfill({ status: 200, json: { data: stored } })
+      const created = {
+        id: '39160000-0000-4000-8000-000000000001',
+        text: 'Delle am Heck entdeckt',
+        zone_id: null,
+        damage_type: null,
+        created_at: new Date().toISOString(),
+        created_by_name: 'Advisor',
+        signed_by_name: 'Pilot Customer',
+        photo_urls: [],
+      }
+      stored.push(created)
+      return route.fulfill({ status: 201, json: created })
+    })
+    const errors = trackErrors(page)
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+
+    const add = page.getByTestId('check-in-addendum-add')
+    await expect.poll(heightOf(add)).toBeGreaterThanOrEqual(44)
+    await add.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('button', { name: addendum.save })).toBeDisabled()
+    await testInfo.attach('check-in-addendum-dialog-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+    await dialog.getByRole('textbox', { name: addendum.text }).fill('Delle am Heck entdeckt')
+    await dialog.getByRole('checkbox', { name: addendum.customerSigns }).click()
+    await dialog.getByRole('textbox', { name: addendum.name }).fill('Pilot Customer')
+    const canvas = dialog.getByTestId('check-in-addendum-canvas')
+    await canvas.scrollIntoViewIfNeeded()
+    const box = (await canvas.boundingBox())!
+    await page.mouse.move(box.x + 20, box.y + 40)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 120, box.y + 90, { steps: 5 })
+    await page.mouse.up()
+    const save = dialog.getByRole('button', { name: addendum.save })
+    await expect(save).toBeEnabled()
+    await expect.poll(heightOf(save)).toBeGreaterThanOrEqual(44)
+    expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+
+    await save.click()
+    await expect(dialog).toHaveCount(0)
+    const item = page.getByTestId('check-in-addendum')
+    await expect(item).toContainText('Delle am Heck entdeckt')
+    await item.scrollIntoViewIfNeeded()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await testInfo.attach('check-in-addendum-saved-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+    expect(errors).toEqual([])
   })
 })

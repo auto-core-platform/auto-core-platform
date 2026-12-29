@@ -23937,6 +23937,84 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/check-in/addenda": {
+      "get": {
+        "operationId": "WorkshopCheckInAddendumController_list",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInAddendumListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopCheckInAddendumController_create",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkshopCheckInAddendumBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInAddendumDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInAddendumDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/inspection-catalogues/preview": {
       "post": {
         "operationId": "InspectionCatalogController_preview",
@@ -91667,6 +91745,148 @@
         },
         "required": [
           "sentTo"
+        ]
+      },
+      "WorkshopCheckInAddendumDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "zone_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "damage_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by_name": {
+            "type": "string"
+          },
+          "signed_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "photo_urls": {
+            "description": "Short-lived photo URLs.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "zone_id",
+          "damage_type",
+          "created_at",
+          "created_by_name",
+          "signed_by_name",
+          "photo_urls"
+        ]
+      },
+      "WorkshopCheckInAddendumListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCheckInAddendumDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateWorkshopCheckInAddendumBodyDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "zone_id": {
+            "type": "string",
+            "enum": [
+              "FRONT_BUMPER",
+              "BONNET",
+              "WINDSCREEN",
+              "ROOF",
+              "REAR_WINDOW",
+              "BOOT",
+              "REAR_BUMPER",
+              "LEFT_FRONT_WING",
+              "LEFT_FRONT_DOOR",
+              "LEFT_REAR_DOOR",
+              "LEFT_REAR_WING",
+              "RIGHT_FRONT_WING",
+              "RIGHT_FRONT_DOOR",
+              "RIGHT_REAR_DOOR",
+              "RIGHT_REAR_WING",
+              "LEFT_FRONT_WHEEL",
+              "LEFT_REAR_WHEEL",
+              "RIGHT_FRONT_WHEEL",
+              "RIGHT_REAR_WHEEL",
+              "OTHER"
+            ]
+          },
+          "damage_type": {
+            "type": "string",
+            "enum": [
+              "SCRATCH",
+              "DENT",
+              "CRACK",
+              "OTHER"
+            ]
+          },
+          "signed_by_name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "acknowledgement_version": {
+            "type": "string",
+            "example": "check-in-addendum-signature-v1"
+          },
+          "acknowledgement_locale": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "binary"
+            },
+            "maxItems": 5
+          },
+          "signature": {
+            "type": "string",
+            "format": "binary"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "acknowledgement_locale"
         ]
       },
       "PreviewInspectionCatalogueDto": {
