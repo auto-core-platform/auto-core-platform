@@ -875,6 +875,7 @@
       "type": "Kundentyp"
     },
     "workshoporder": {
+      "key_tag": "Schlüsselanhänger",
       "workshop_note": "Hinweis an die Werkstatt",
       "part_quantity": "Teilemenge",
       "part_returned": "Zurück ins Lager",
@@ -917,6 +918,7 @@
       "sequence": "Reihenfolge"
     },
     "workshopcheckin": {
+      "key_tag": "Schlüsselanhänger",
       "odometer": "Kilometerstand",
       "fuel_level": "Tankstand",
       "revision": "Revision",

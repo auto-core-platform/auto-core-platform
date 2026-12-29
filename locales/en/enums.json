@@ -875,6 +875,7 @@
       "type": "Customer type"
     },
     "workshoporder": {
+      "key_tag": "Key tag",
       "workshop_note": "Note to the workshop",
       "part_quantity": "Part quantity",
       "part_returned": "Returned to stock",
@@ -917,6 +918,7 @@
       "sequence": "Sequence"
     },
     "workshopcheckin": {
+      "key_tag": "Key tag",
       "odometer": "Odometer",
       "fuel_level": "Fuel level",
       "revision": "Revision",
