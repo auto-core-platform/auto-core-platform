@@ -123,7 +123,7 @@ export function LineEntriesProvider({ children, ...page }: LineEntriesProviderPr
       retry: (scan) => actions.current.retry(scan),
       setInField: (id, inField) => actions.current.setInField(id, inField),
       drop: (id) => actions.current.drop(id),
-      addLine: (taskId, draft, amounts) => void actions.current.addLine(taskId, draft, amounts),
+      addLine: (taskId, draft, amounts) => actions.current.addLine(taskId, draft, amounts),
     }),
     [scans, attach],
   )

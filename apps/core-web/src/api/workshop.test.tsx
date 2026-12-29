@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   useCreateWorkshopOrder,
   useReplaceWorkshopTaskLineItems,
+  useUpdateWorkshopTask,
   useWorkshopPickList,
 } from "./workshop";
 import { fetchWithAuth } from "./client";
@@ -294,5 +295,27 @@ describe("useWorkshopPickList", () => {
       message: "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
       status: 500,
     });
+  });
+});
+
+describe("useUpdateWorkshopTask", () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("reloads the order when the task is gone (AUT-4067)", async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(createJsonResponse({ message: "Task not found" }, false, 404));
+    const queryClient = createQueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useUpdateWorkshopTask(), { wrapper });
+
+    await expect(
+      result.current.mutateAsync({ orderId: "order-1", taskId: "task-1", mechanicNotes: "x" }),
+    ).rejects.toMatchObject({ status: 404 });
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["workshop", "order", "order-1"] });
   });
 });

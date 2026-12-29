@@ -218,8 +218,16 @@ export function useTaskLineEntry({ taskId, workshopOrderId, laborContext, taskCo
     if (amount === null) return
     const unitPrice = price.resolve(staged)
     if (unitPrice === null) return
-    entries.addLine(taskId, staged, { qty: amount, unitPrice, internalCostRate: labor.internalCostRate })
+    const saved = entries.addLine(taskId, staged, { qty: amount, unitPrice, internalCostRate: labor.internalCostRate })
+    const typedPrice = price.text
+    const qtyText = qty.newQty
     clear()
+    // AUT-4067: a refused position comes back into the field, unless the next one is already being typed there.
+    void saved?.then((ok) => {
+      if (ok || searchRef.current?.value !== '') return
+      stage(staged, qtyText)
+      if (staged.isFreeText) price.change(typedPrice)
+    })
   }
 
   function chooseTime(candidate: LaborTimeCandidate) {

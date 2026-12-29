@@ -3378,6 +3378,19 @@
     }
   },
   "taskLineEditor": {
+    "conflict": {
+      "changed": "{{line}} – {{field}} gespeichert: {{saved}}. Deine Eingabe: {{mine}}",
+      "removed": "Position wurde entfernt. Deine Eingabe ({{field}}): {{mine}}",
+      "apply": "Übernehmen",
+      "discard": "Verwerfen",
+      "fields": {
+        "qty": "Menge",
+        "unitPrice": "Preis",
+        "actualHours": "Ist-Stunden",
+        "lineDiscountPercent": "Rabatt",
+        "lineDiscountAmount": "Rabatt"
+      }
+    },
     "mergedQty": "Menge auf {{qty}} erhöht",
     "feeGroup": "Standardgebühren",
     "feeAuto": "automatisch",

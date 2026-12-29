@@ -34,7 +34,8 @@ export interface LineEntries {
   /** The entry field shows this scan (or lets it go again). */
   setInField: (id: number, inField: boolean) => void
   drop: (id: number) => void
-  addLine: (taskId: string, draft: TaskLineDraft, amounts: LineAmounts) => void
+  /** False when the line could not be saved; null when the task takes none. */
+  addLine: (taskId: string, draft: TaskLineDraft, amounts: LineAmounts) => Promise<boolean> | null
   attach: (taskId: string, row: EntryRow) => () => void
 }
 

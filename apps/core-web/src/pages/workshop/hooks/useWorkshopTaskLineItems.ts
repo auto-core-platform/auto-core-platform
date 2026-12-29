@@ -15,6 +15,7 @@ import type {
 import { getErrorBody, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
+import { addTaskLineConflicts, changedLineValues, clearTaskLineConflicts, removeTaskLineConflicts } from '@/lib/task-line-conflicts'
 import { detectLineEdit, markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
 import { linesToSend, nextSavedLines, type SavedLines } from './rebaseStandardFeeLines'
 
@@ -217,11 +218,9 @@ function pickExpectedVersion(saved: number | undefined, refetched: number | unde
   return Math.max(saved ?? 0, refetched ?? 0)
 }
 
-/** Only a stale version (or a 409 without a specific code); coded domain rejections keep their own message. */
+/** AUT-4067: only the stale version; every other refusal keeps its own reason. */
 function isVersionConflict(error: unknown): boolean {
-  if (getErrorStatus(error) !== 409) return false
-  const code = getErrorBody(error)?.code
-  return !code || code === 'HTTP_409' || code === 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT'
+  return getErrorBody(error)?.code === 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT'
 }
 
 /** A coded error keeps its own translated reason; a bare 400 gets the line-specific text. */
@@ -275,6 +274,15 @@ export function useWorkshopTaskLineItems({
   }
   const removeTaskLineItemOverride = (taskId: string) => setTaskLineItemOverride(taskId, undefined)
 
+  /** The next save starts from the order as the server has it. */
+  const forgetSaves = (taskId: string) => {
+    removeTaskLineItemOverride(taskId)
+    delete lineItemsVersionByTaskRef.current[taskId]
+    delete saveChainByTaskRef.current[taskId]
+    delete runningByTaskRef.current[taskId]
+    delete savedLinesByTaskRef.current[taskId]
+  }
+
   const renderedTask = (taskId: string) => getTasks?.().find((task) => task.id === taskId)
 
   const startSave = (taskId: string, linesBefore: WorkshopTask['lineItems']) => {
@@ -316,6 +324,8 @@ export function useWorkshopTaskLineItems({
 
     setTaskLineItemOverride(taskId, nextItemsForUi)
 
+    const typedValues = changedLineValues(previousItems, items)
+    removeTaskLineConflicts(taskId, typedValues)
     markTaskLineItemEdit(taskId, detectLineEdit(previousItems, items))
     setTaskLineItemError(taskId, null)
 
@@ -348,16 +358,22 @@ export function useWorkshopTaskLineItems({
         return true
       } catch (error: unknown) {
         if (isVersionConflict(error)) {
-          delete lineItemsVersionByTaskRef.current[taskId]
-          delete saveChainByTaskRef.current[taskId]
-          delete runningByTaskRef.current[taskId]
-          delete savedLinesByTaskRef.current[taskId]
-          removeTaskLineItemOverride(taskId)
+          forgetSaves(taskId)
           await queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+          addTaskLineConflicts(taskId, typedValues)
           toast.error(
             i18n.t('taskLineItems.toast.conflictStale', { ns: 'workshop' }),
           )
           throw error
+        }
+
+        // AUT-4067: the task is gone; show the order as it is now.
+        if (getErrorStatus(error) === 404) {
+          forgetSaves(taskId)
+          clearTaskLineConflicts(taskId)
+          await queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+          toast.error(lineItemsErrorMessage(error, 404))
+          return false
         }
 
         // The lines pinned below belong to the version just sent, also when no save has succeeded yet.
@@ -400,12 +416,9 @@ export function useWorkshopTaskLineItems({
   }
 
   const clearTaskLineItemOverrides = (taskId: string) => {
-    removeTaskLineItemOverride(taskId)
+    forgetSaves(taskId)
     delete lineItemSaveSeq.current[taskId]
-    delete lineItemsVersionByTaskRef.current[taskId]
-    delete saveChainByTaskRef.current[taskId]
-    delete runningByTaskRef.current[taskId]
-    delete savedLinesByTaskRef.current[taskId]
+    clearTaskLineConflicts(taskId)
   }
 
   return {

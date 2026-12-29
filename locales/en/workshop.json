@@ -3378,6 +3378,19 @@
     }
   },
   "taskLineEditor": {
+    "conflict": {
+      "changed": "{{line}} – saved {{field}}: {{saved}}. Your entry: {{mine}}",
+      "removed": "The line was removed. Your entry ({{field}}): {{mine}}",
+      "apply": "Apply",
+      "discard": "Discard",
+      "fields": {
+        "qty": "quantity",
+        "unitPrice": "price",
+        "actualHours": "actual hours",
+        "lineDiscountPercent": "discount",
+        "lineDiscountAmount": "discount"
+      }
+    },
     "mergedQty": "Quantity raised to {{qty}}",
     "feeGroup": "Standard fees",
     "feeAuto": "automatic",
