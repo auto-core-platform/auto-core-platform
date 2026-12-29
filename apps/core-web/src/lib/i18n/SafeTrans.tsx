@@ -1,4 +1,3 @@
-import type { ComponentProps, ReactElement } from 'react'
 import { Trans } from 'react-i18next'
 
 /**
@@ -13,7 +12,7 @@ import { Trans } from 'react-i18next'
  * values are parsed as plain text nodes; <Trans> decodes the entities again after parsing, so
  * special characters (like ampersands, slashes, quotes) still render as written.
  */
-export function SafeTrans({ tOptions, ...props }: ComponentProps<typeof Trans>): ReactElement {
+function renderSafeTrans({ tOptions, ...props }: { tOptions?: { interpolation?: object } }) {
   const safeTOptions = {
     ...tOptions,
     interpolation: {
@@ -22,5 +21,9 @@ export function SafeTrans({ tOptions, ...props }: ComponentProps<typeof Trans>):
     },
   }
 
-  return <Trans tOptions={safeTOptions} {...props} />
+  return <Trans {...props} tOptions={safeTOptions} />
 }
+
+// Typed as `Trans` itself, so callers keep the key check. `ComponentProps<typeof Trans>` would expand every locale
+// key at once and exceed TypeScript's instantiation depth.
+export const SafeTrans = renderSafeTrans as typeof Trans
