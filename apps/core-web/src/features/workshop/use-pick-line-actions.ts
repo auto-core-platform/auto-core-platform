@@ -14,7 +14,7 @@ export function usePickLineActions({
   orderId: Parameters<typeof usePickTakeFromStock>[0]
   open: boolean
   isPickEligible: boolean
-  lines: Parameters<typeof usePickTakeFromStock>[2]
+  lines: Parameters<typeof usePickTakeFromStock>[2] & Parameters<typeof usePickNotFound>[2]
   availability: ReadonlyMap<string, WorkshopPickAvailabilityLine>
   chosen: Readonly<Record<string, string>>
 }) {
