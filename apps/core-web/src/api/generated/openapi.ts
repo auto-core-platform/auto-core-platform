@@ -29538,6 +29538,16 @@ export interface components {
             /** @description Also set a vehicle that is in the workshop free again. */
             release?: boolean;
         };
+        LoanerOpenOrderPeriodDto: {
+            orderNumber: string;
+            /** Format: date-time */
+            from: string;
+            /**
+             * Format: date-time
+             * @description Missing: no known end.
+             */
+            to?: string;
+        };
         LoanerVehicleResponseDto: {
             id: string;
             siteId: string;
@@ -29552,6 +29562,8 @@ export interface components {
             prepareAfterReturn: boolean;
             /** @description Open workshop order that keeps the car right now (fleet list). */
             openOrderNumber?: string;
+            /** @description Times open workshop orders keep the car (fleet list). */
+            openOrderPeriods?: components["schemas"]["LoanerOpenOrderPeriodDto"][];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */

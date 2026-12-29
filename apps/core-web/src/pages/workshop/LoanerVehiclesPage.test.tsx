@@ -1054,6 +1054,30 @@ describe('LoanerVehiclesPage', () => {
       expect((within(dialog).getByLabelText('Geplant bis') as HTMLInputElement).value).toMatch(/T18:00$/)
     })
 
+    it('WHEN an open order covers a day THEN the week view names it and offers no booking that day (AUT-3996)', () => {
+      mockTwoVehicles()
+      const inTwoDays = (hour: number) => {
+        const date = new Date()
+        date.setDate(date.getDate() + 2)
+        date.setHours(hour, 0, 0, 0)
+        return date.toISOString()
+      }
+      vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+        data: {
+          data: [{ ...mockFleetVehicle, openOrderPeriods: [{ orderNumber: 'WA-9', from: inTwoDays(9), to: inTwoDays(11) }] }],
+        },
+        isLoading: false,
+      } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+      renderPage('/workshop/loaner-vehicles')
+      fireEvent.click(screen.getByRole('radio', { name: 'Woche' }))
+      const row = within(screen.getByTestId(`loaner-week-row-${mockFleetVehicle.id}`))
+      expect(row.getByText('Auftrag WA-9')).toBeInTheDocument()
+      const columns = row.getAllByRole('button').map((button) => button.parentElement!.style.gridColumnStart)
+      // Day three of the week is the order's day; the days around it stay bookable.
+      expect(columns).not.toContain('3')
+      expect(columns).toEqual(expect.arrayContaining(['2', '4']))
+    })
+
     describe.each([
       { name: 'failed', isError: true, role: 'alert', text: 'Buchungen konnten nicht geladen werden.' },
       { name: 'pending', isError: false, role: 'paragraph', text: 'Lädt…' },

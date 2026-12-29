@@ -110,7 +110,9 @@ import {
 import { resolveLoanerVehicleStatus } from './loaner-vehicle-status.helpers.js';
 import {
   assertNoOpenOrder,
+  findLoanerOpenOrderPeriods,
   findLoanerOpenOrders,
+  openOrderNumberIn,
 } from './loaner-open-order.helpers.js';
 import {
   isWorkshopOrderBilled,
@@ -316,17 +318,22 @@ export class LoanerVehiclesService {
     });
 
     const now = getLoanerNow();
-    const openOrders = await findLoanerOpenOrders(
+    const periods = await findLoanerOpenOrderPeriods(
       this.prisma,
       tenantId,
       rows.map((row) => row.vehicle_id),
-      { from: now, to: new Date(now.getTime() + 1), asOf: now },
+      now,
     );
+    const rightNow = { from: now, to: new Date(now.getTime() + 1) };
     const canReadCustomer = await this.canReadCustomer();
     return {
       data: rows.map((row) => ({
         ...mapLoanerVehicle(row, canReadCustomer),
-        openOrderNumber: openOrders.get(row.vehicle_id),
+        openOrderNumber: openOrderNumberIn(
+          periods.get(row.vehicle_id),
+          rightNow,
+        ),
+        openOrderPeriods: periods.get(row.vehicle_id),
       })),
     };
   }

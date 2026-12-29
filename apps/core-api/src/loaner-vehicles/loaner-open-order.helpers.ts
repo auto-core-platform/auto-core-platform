@@ -18,32 +18,60 @@ type OpenOrder = {
 
 type Window = { from: Date; to: Date; asOf: Date };
 
+export type LoanerOpenOrderPeriod = {
+  orderNumber: string;
+  from: Date;
+  /** Missing: the order has no known end. */
+  to?: Date;
+};
+
 /**
- * AUT-3996: does the order keep the car away from a loan in the window? An appointment blocks its
- * planned time; a car already in the workshop is busy from now, and without end once it is overdue.
+ * AUT-3996: the time an open order keeps the car. An appointment blocks its planned time; a car
+ * already in the workshop is busy from now, and without end once it is overdue.
  */
-export function orderBlocksWindow(order: OpenOrder, window: Window): boolean {
+function orderBlockedPeriod(
+  order: OpenOrder,
+  asOf: Date,
+): LoanerOpenOrderPeriod {
   const planned = order.scheduled_start_at ?? order.createdAt;
   const inWorkshop = order.status !== WorkshopOrderStatus.SCHEDULED;
-  const start = inWorkshop && window.asOf < planned ? window.asOf : planned;
   const overdue =
     inWorkshop &&
     order.scheduled_end_at !== null &&
-    order.scheduled_end_at <= window.asOf;
-  const end = overdue ? null : order.scheduled_end_at;
-  return start < window.to && (end === null || end > window.from);
+    order.scheduled_end_at <= asOf;
+  return {
+    orderNumber: order.order_number,
+    from: inWorkshop && asOf < planned ? asOf : planned,
+    to: overdue ? undefined : (order.scheduled_end_at ?? undefined),
+  };
+}
+
+function periodOverlaps(
+  period: LoanerOpenOrderPeriod,
+  window: Pick<Window, 'from' | 'to'>,
+): boolean {
+  return (
+    period.from < window.to &&
+    (period.to === undefined || period.to > window.from)
+  );
+}
+
+/** Does the order keep the car away from a loan in the window? */
+export function orderBlocksWindow(order: OpenOrder, window: Window): boolean {
+  return periodOverlaps(orderBlockedPeriod(order, window.asOf), window);
 }
 
 type OrderDb = Pick<Prisma.TransactionClient, 'workshopOrder'>;
 
-/** Order number per vehicle that is blocked in the window by an open workshop order (tenant-scoped). */
-export async function findLoanerOpenOrders(
+/** Blocked periods per vehicle from its open workshop orders, oldest order first (tenant-scoped). */
+export async function findLoanerOpenOrderPeriods(
   db: OrderDb,
   tenantId: string,
   vehicleIds: string[],
-  window: Window,
-): Promise<Map<string, string>> {
-  if (vehicleIds.length === 0) return new Map();
+  asOf: Date,
+): Promise<Map<string, LoanerOpenOrderPeriod[]>> {
+  const periods = new Map<string, LoanerOpenOrderPeriod[]>();
+  if (vehicleIds.length === 0) return periods;
   // site-scope-exempt: an open order at any site keeps the physical car away (AUT-3996).
   const orders = await db.workshopOrder.findMany({
     where: {
@@ -61,11 +89,42 @@ export async function findLoanerOpenOrders(
     },
     orderBy: { createdAt: 'asc' },
   });
-  return new Map(
-    orders
-      .filter((order) => orderBlocksWindow(order, window))
-      .map((order) => [order.vehicle_id, order.order_number]),
+  for (const order of orders) {
+    const list = periods.get(order.vehicle_id) ?? [];
+    list.push(orderBlockedPeriod(order, asOf));
+    periods.set(order.vehicle_id, list);
+  }
+  return periods;
+}
+
+/** The order number that blocks the window, from the periods of one vehicle. */
+export function openOrderNumberIn(
+  periods: LoanerOpenOrderPeriod[] | undefined,
+  window: Pick<Window, 'from' | 'to'>,
+): string | undefined {
+  return periods?.findLast((period) => periodOverlaps(period, window))
+    ?.orderNumber;
+}
+
+/** Order number per vehicle that is blocked in the window by an open workshop order. */
+export async function findLoanerOpenOrders(
+  db: OrderDb,
+  tenantId: string,
+  vehicleIds: string[],
+  window: Window,
+): Promise<Map<string, string>> {
+  const periods = await findLoanerOpenOrderPeriods(
+    db,
+    tenantId,
+    vehicleIds,
+    window.asOf,
   );
+  const blocked = new Map<string, string>();
+  for (const [vehicleId, list] of periods) {
+    const orderNumber = openOrderNumberIn(list, window);
+    if (orderNumber) blocked.set(vehicleId, orderNumber);
+  }
+  return blocked;
 }
 
 /** Rejects a loan of a car that an open workshop order occupies in the window. */

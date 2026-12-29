@@ -92650,6 +92650,27 @@
           "damageIds"
         ]
       },
+      "LoanerOpenOrderPeriodDto": {
+        "type": "object",
+        "properties": {
+          "orderNumber": {
+            "type": "string"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "to": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Missing: no known end."
+          }
+        },
+        "required": [
+          "orderNumber",
+          "from"
+        ]
+      },
       "LoanerVehicleResponseDto": {
         "type": "object",
         "properties": {
@@ -92693,6 +92714,13 @@
           "openOrderNumber": {
             "type": "string",
             "description": "Open workshop order that keeps the car right now (fleet list)."
+          },
+          "openOrderPeriods": {
+            "description": "Times open workshop orders keep the car (fleet list).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerOpenOrderPeriodDto"
+            }
           },
           "createdAt": {
             "format": "date-time",

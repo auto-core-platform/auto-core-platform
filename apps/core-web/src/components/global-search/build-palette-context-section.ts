@@ -3,7 +3,7 @@ import { requestLoanerReturn } from '@/features/actions/loaner-return-request'
 import { can, type Access } from '@/access/access'
 import type { TyreSet } from '@/api/tyre-storage'
 import type { BookingRequestHistoryItem, BookingRequestItem } from '@/api/online-booking'
-import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
+import type { LoanerBooking, LoanerDamage, LoanerVehicle } from '@/api/loaner-vehicles'
 import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
 import { createBookingRequestActions } from '@/features/actions/booking-request-actions'
 import {
@@ -129,6 +129,8 @@ type PaletteRecords = {
   warrantyApprovals?: WarrantyApproval[]
   orderDamageRepair?: LoanerDamageActionRecord | null
   loanerFleet?: LoanerVehicle[]
+  /** Known damages of the focused loaner fleet row. */
+  loanerDamages?: LoanerDamage[]
   loanerBookings?: LoanerBooking[]
   loanerFees?: OpenLoanerFee[]
   bookingRequests?: BookingRequestItem[]
@@ -453,7 +455,21 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describe,
   )
-  return [...fleetItems, ...bookingItems, ...loanerFeeItems(input, describe)]
+  const damageItems = loanerDamageItems(input, vehicle.id, describe)
+  return [...fleetItems, ...bookingItems, ...damageItems, ...loanerFeeItems(input, describe)]
+}
+
+/** "Repariert" per known damage of the focused car (AUT-3996). */
+function loanerDamageItems(input: PaletteSectionInput, vehicleId: string, describe: () => string): PaletteContextAction[] {
+  return mapRegistryActionsToPalette(
+    createLoanerDamageActions(input.translations.workshop).filter(
+      (action) => action.id === ENTITY_ACTION_IDS.loanerDamageRepaired,
+    ),
+    input.access,
+    { id: vehicleId, loanerVehicleId: vehicleId, damages: input.records.loanerDamages ?? [] },
+    input.runContexts.workshop,
+    describe,
+  )
 }
 
 /** Open loaner cost of the fleet page: invoice draft and waiver, one entry per open loan. */
