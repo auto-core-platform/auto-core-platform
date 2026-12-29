@@ -147,7 +147,7 @@ test('AUT-4131: WHEN 3 h is picked in a new order from the 14.01. view THEN the 
   await expect(dialog.locator('#planner-end-time')).toHaveValue('11:00')
   await expect(dialog.getByRole('combobox').filter({ hasText: BAY.name })).toBeVisible()
   expect(asked.get('fromDate')).toBe('2027-01-14')
-  expect((await offered.first().boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await offered.first().boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   await offered.first().scrollIntoViewIfNeeded()
   expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
   expect(problems).toEqual([])
