@@ -60,6 +60,7 @@ export type LoanerVehicleResponse = {
   status: LoanerVehicleStatus;
   dailyRateCents?: number | null;
   insuranceNote?: string | null;
+  tankLiters: number | null;
   active: boolean;
   prepareAfterReturn: boolean;
   createdAt: Date;
@@ -153,6 +154,7 @@ export function mapLoanerVehicle(
           insuranceNote: row.insurance_note,
         }
       : {}),
+    tankLiters: row.tank_liters ?? null,
     // Sold or reassigned to a customer: retired from the fleet once it is no longer out (AUT-3982).
     active:
       row.active && (row.status === 'ON_LOAN' || !row.vehicle?.customer_id),

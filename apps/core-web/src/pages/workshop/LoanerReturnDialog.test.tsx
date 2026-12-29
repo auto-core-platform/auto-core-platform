@@ -18,7 +18,7 @@ const booking = { id: 'b1', loanerVehicleId: 'lv1', odometerOut: 15000, fuelOut:
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
 
-function mockApi(preview: { workshopOrderId: string | null; orderInvoiced: boolean }) {
+function mockApi(preview: { workshopOrderId: string | null; orderInvoiced: boolean; [key: string]: unknown }) {
   vi.mocked(fetchWithAuth).mockImplementation(async (input) => {
     const url = String(input)
     if (url.includes('/return-cost-preview')) {
@@ -31,6 +31,11 @@ function mockApi(preview: { workshopOrderId: string | null; orderInvoiced: boole
         fuelOut: 80,
         customerId: 'cust-1',
         splitInvoicingEnabled: false,
+        tankLiters: 45,
+        fuelPriceCentsPerLiter: 180,
+        fuelFlatFeeCents: 1000,
+        nonTaxableAccountSet: true,
+        nonTaxableKinds: ['FINE', 'DAMAGE'],
         ...preview,
       })
     }
@@ -100,5 +105,96 @@ describe('LoanerReturnDialog billing choice (AUT-3985)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
 
     expect(screen.getByRole('alertdialog', { name: 'Eingaben verwerfen?' })).toBeInTheDocument()
+  })
+})
+
+describe('LoanerReturnDialog further charges (AUT-3993)', () => {
+  beforeEach(() => vi.mocked(fetchWithAuth).mockReset())
+
+  const fill = (id: string, value: string) =>
+    fireEvent.change(document.getElementById(id) as HTMLInputElement, { target: { value } })
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Rückgabe speichern' }))
+  const sent = () => JSON.parse(String(callTo('/b1/return')?.[1]?.body))
+  const order = { workshopOrderId: 'order-1', orderInvoiced: false }
+
+  async function halfEmptyTank() {
+    await screen.findByRole('button', { name: '+ Strafe' })
+    fill('return-odometer', '15100')
+    fireEvent.click(screen.getByRole('radio', { name: '½' }))
+  }
+
+  it('proposes the missing fuel with its calculation and sends it as its own line', async () => {
+    mockApi(order)
+    renderDialog()
+    await halfEmptyTank()
+
+    const row = screen.getByTestId('loaner-fuel-row')
+    expect(row).toHaveTextContent('13,5 l × € 1,80 + € 10,00 Pauschale')
+    expect(row).toHaveTextContent('€ 34,30')
+    save()
+
+    await waitFor(() => expect(callTo('/b1/return')).toBeDefined())
+    expect(sent().charges).toEqual([{ kind: 'FUEL' }])
+  })
+
+  it('leaves the fuel line out when it is unticked', async () => {
+    mockApi(order)
+    renderDialog()
+    await halfEmptyTank()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Kraftstoff/ }))
+    save()
+
+    await waitFor(() => expect(callTo('/b1/return')).toBeDefined())
+    expect(sent().charges).toBeUndefined()
+  })
+
+  it.each([
+    [{ tankLiters: null }, 'Kraftstoff: Tankgröße fehlt (Fahrzeug bearbeiten)'],
+    [{ fuelPriceCentsPerLiter: null }, 'Kraftstoff: Literpreis fehlt (Einstellungen › Finanzen)'],
+  ])('says what is missing for the fuel line with %o', async (missing, message) => {
+    mockApi({ ...order, ...missing })
+    renderDialog()
+    await halfEmptyTank()
+
+    expect(screen.getByTestId('loaner-fuel-missing')).toHaveTextContent(message)
+    expect(screen.queryByTestId('loaner-fuel-row')).toBeNull()
+  })
+
+  it('requires the notice of a fine and keeps the handling fee as its own line', async () => {
+    mockApi(order)
+    renderDialog()
+    await halfEmptyTank()
+    fireEvent.click(screen.getByRole('checkbox', { name: /Kraftstoff/ }))
+    fireEvent.click(screen.getByRole('button', { name: '+ Strafe' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ Bearbeitungsgebühr' }))
+    fill('loaner-charge-1', '36')
+    fill('loaner-charge-2', '12')
+    save()
+    expect(screen.getByText('Bescheid anhängen')).toBeInTheDocument()
+    expect(callTo('/b1/return')).toBeUndefined()
+
+    const notice = new File(['%PDF'], 'bescheid.pdf', { type: 'application/pdf' })
+    fireEvent.change(document.getElementById('loaner-charge-notice-1') as HTMLInputElement, {
+      target: { files: [notice] },
+    })
+    await waitFor(() => expect(screen.queryByText('Bescheid anhängen')).toBeNull())
+    save()
+
+    await waitFor(() => expect(callTo('/b1/return')).toBeDefined())
+    expect(sent().charges).toEqual([
+      expect.objectContaining({ kind: 'FINE', amountCents: 3600, attachmentName: 'bescheid.pdf' }),
+      expect.objectContaining({ kind: 'FINE_HANDLING', amountCents: 1200 }),
+    ])
+  })
+
+  it('says that the non-taxable account is missing', async () => {
+    mockApi({ ...order, nonTaxableAccountSet: false })
+    renderDialog()
+    await halfEmptyTank()
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Schaden' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Konto für „nicht steuerbar“ fehlt')
   })
 })

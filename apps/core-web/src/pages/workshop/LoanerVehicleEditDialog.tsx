@@ -21,6 +21,7 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
   const [rate, setRate] = useState('')
   const [insurance, setInsurance] = useState('')
   const [prepare, setPrepare] = useState(false)
+  const [tank, setTank] = useState('')
   const [rateError, setRateError] = useState<string | undefined>()
 
   // Fill the fields once per opened vehicle; a background refetch of the same vehicle must not overwrite typing.
@@ -33,13 +34,14 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
       setRate(fields.rate)
       setInsurance(fields.insurance)
       setPrepare(fields.prepare)
+      setTank(fields.tank)
     }
   }
 
   async function save() {
     if (!vehicle) return
     setRateError(undefined)
-    const edit = buildLoanerVehicleEdit({ name, rate, insurance, prepare })
+    const edit = buildLoanerVehicleEdit({ name, rate, insurance, prepare, tank })
     if (!edit.ok) {
       toast.error(t(`loaner.toast.${edit.error}`))
       return
@@ -89,6 +91,16 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
                 {rateError}
               </p>
             ) : null}
+          </div>
+          <div className='space-y-2'>
+            <Label htmlFor='loaner-edit-tank'>{t('loaner.manage.tankLiters')}</Label>
+            <Input
+              id='loaner-edit-tank'
+              className='h-11'
+              inputMode='numeric'
+              value={tank}
+              onChange={(event) => setTank(event.target.value)}
+            />
           </div>
           <div className='space-y-2'>
             <Label htmlFor='loaner-edit-insurance'>{t('loaner.manage.insuranceNote')}</Label>

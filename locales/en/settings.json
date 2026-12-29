@@ -324,6 +324,21 @@
       "title": "Credit without invoice",
       "label": "Task after days",
       "info": "Older customer money without invoice is shown in open items as “Assign or pay back”."
+    },
+    "loanerCharges": {
+      "title": "Loaner costs",
+      "info": "Missing fuel = tank size of the car × missing share × price per litre, plus the flat fee per refuelling. Non-taxable lines (compensation) need their own 0 % revenue group with its own account, apart from tax-free.",
+      "loadFailed": "Could not load the settings",
+      "fuelPrice": "Price per litre (€, incl. VAT)",
+      "flatFee": "Refuelling flat fee (€, incl. VAT)",
+      "nonTaxableGroup": "Revenue group “not taxable” (0 %)",
+      "noGroup": "None",
+      "standard": "Standard VAT rate",
+      "nonTaxable": "Not taxable",
+      "amountInvalid": "Enter valid amounts",
+      "save": "Save loaner costs",
+      "saved": "Saved",
+      "saveFailed": "Could not save"
     }
   },
   "revenueGroups": {

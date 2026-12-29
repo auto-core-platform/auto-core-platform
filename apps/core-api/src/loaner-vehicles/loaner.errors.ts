@@ -6,6 +6,12 @@ import {
 import {
   LOANER_ALREADY_RETURNED,
   LOANER_BOOKING_OVERLAP,
+  LOANER_CHARGE_AMOUNT_REQUIRED,
+  LOANER_CHARGE_ATTACHMENT_REQUIRED,
+  LOANER_CHARGE_NOT_RETURNED,
+  LOANER_FUEL_SETUP_MISSING,
+  LOANER_NON_TAXABLE_ACCOUNT_MISSING,
+  LOANER_NON_TAXABLE_GROUP_INVALID,
   LOANER_FEE_NOT_CUSTOMER_BORNE,
   LOANER_FEE_NOT_OPEN,
   LOANER_FEE_REASON_REQUIRED,
@@ -355,5 +361,48 @@ export function loanerTimeOverlapException(from: Date): ConflictException {
     code: LOANER_TIME_OVERLAP,
     message: 'The time overlaps another loan of this vehicle.',
     bookedFrom: formatLoanerPeriodBound(from),
+  });
+}
+
+export function loanerChargeAttachmentRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_CHARGE_ATTACHMENT_REQUIRED,
+    message: 'A fine needs the notice as an attachment.',
+  });
+}
+
+export function loanerChargeAmountRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_CHARGE_AMOUNT_REQUIRED,
+    message: 'Enter an amount for every cost line.',
+  });
+}
+
+export function loanerChargeNotReturnedException(): ConflictException {
+  return new ConflictException({
+    code: LOANER_CHARGE_NOT_RETURNED,
+    message: 'Costs can be added after the return.',
+  });
+}
+
+export function loanerFuelSetupMissingException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_FUEL_SETUP_MISSING,
+    message: 'Tank size or price per litre is missing.',
+  });
+}
+
+export function loanerNonTaxableAccountMissingException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_NON_TAXABLE_ACCOUNT_MISSING,
+    message: 'No account for non-taxable lines is set in the settings.',
+  });
+}
+
+export function loanerNonTaxableGroupInvalidException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_NON_TAXABLE_GROUP_INVALID,
+    message:
+      'Choose an active 0 % revenue group that is not the default fee group.',
   });
 }

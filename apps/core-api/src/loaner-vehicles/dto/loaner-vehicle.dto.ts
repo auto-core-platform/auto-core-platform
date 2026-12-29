@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -94,6 +95,17 @@ export class UpdateLoanerVehicleDto {
   @IsString()
   insuranceNote?: string | null;
 
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Tank size in litres.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  tankLiters?: number | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -160,6 +172,9 @@ export class LoanerVehicleResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   insuranceNote?: string | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  tankLiters!: number | null;
 
   @ApiProperty()
   active!: boolean;

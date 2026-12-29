@@ -187,6 +187,8 @@ model Tenant {
   loanerVehicles                   LoanerVehicle[]
   loanerBookings                   LoanerBooking[]
   loanerVehicleDamages             LoanerVehicleDamage[]
+  loanerCharges                    LoanerCharge[]
+  loanerChargeSettings             LoanerChargeSettings[]
   warrantyClaims                   WarrantyClaim[]
   warrantyApprovalRequests         WarrantyApprovalRequest[]
   warrantyClaimLines               WarrantyClaimLine[]
@@ -6503,6 +6505,7 @@ model SalesOrder {
   items   SalesOrderItem[]
   invoice Invoice?
   loaner_fee_booking LoanerBooking? @relation("LoanerFeeSalesOrder")
+  loaner_charges     LoanerCharge[] @relation("LoanerChargeSalesOrder")
 
   purchase_order_items PurchaseOrderItem[]
 
@@ -8604,6 +8607,8 @@ model LoanerVehicle {
   insurance_note       String?
   active               Boolean               @default(true)
   prepare_after_return Boolean               @default(false)
+  /// AUT-3993: tank size in litres; needed to price missing fuel at return.
+  tank_liters          Int?
   bookings             LoanerBooking[]
   damages              LoanerVehicleDamage[]
   createdAt            DateTime              @default(now())
@@ -8650,6 +8655,7 @@ model LoanerBooking {
   notes                  String?
   created_by_user_id     String?
   damages                LoanerVehicleDamage[]
+  charges                LoanerCharge[]
   /// AUT-3985: loaner cost fixed at return (days x price incl. VAT); open until on an order line, invoiced or waived.
   fee_quantity_days      Int?
   fee_unit_price_cents   Int?
@@ -8671,6 +8677,74 @@ model LoanerBooking {
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id, fee_line_item_id])
   @@map("loaner_bookings")
+}
+
+/// AUT-3993: a cost type of a loan beside the days; each is its own line on the order or invoice.
+enum LoanerChargeKind {
+  FUEL
+  EXTRA_KM
+  CLEANING
+  TOLL
+  FINE
+  FINE_HANDLING
+  DAMAGE
+}
+
+enum LoanerChargeTaxType {
+  STANDARD
+  NON_TAXABLE
+}
+
+model LoanerCharge {
+  id                  String                @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                @relation(fields: [tenant_id], references: [id])
+  booking_id          String
+  booking             LoanerBooking         @relation(fields: [tenant_id, booking_id], references: [tenant_id, id], onDelete: Cascade)
+  kind                LoanerChargeKind
+  /// Text of the line as it is printed.
+  description         String
+  /// Incl. VAT.
+  amount_cents        Int
+  tax_type            LoanerChargeTaxType
+  tax_rate            Decimal               @db.Decimal(5, 2)
+  /// NON_TAXABLE only: the revenue group (own account) the line is booked to.
+  revenue_group_name  String?
+  /// FINE only: the notice of the authority as an image or PDF data URL.
+  attachment_data_url String?
+  attachment_name     String?
+  fee_line_item_id    String?
+  fee_line_item       WorkshopTaskLineItem? @relation("LoanerChargeLineItem", fields: [tenant_id, fee_line_item_id], references: [tenant_id, id], onDelete: SetNull)
+  fee_sales_order_id  String?
+  fee_sales_order     SalesOrder?           @relation("LoanerChargeSalesOrder", fields: [tenant_id, fee_sales_order_id], references: [tenant_id, id], onDelete: SetNull)
+  waived_at           DateTime?
+  waived_reason       String?
+  createdAt           DateTime              @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id])
+  @@index([tenant_id, booking_id])
+  @@index([tenant_id, fee_line_item_id])
+  @@index([tenant_id, fee_sales_order_id])
+  @@map("loaner_charges")
+}
+
+/// AUT-3993: what a loan charges beside the days.
+model LoanerChargeSettings {
+  id                           String   @id @default(uuid())
+  tenant_id                    String
+  tenant                       Tenant   @relation(fields: [tenant_id], references: [id])
+  fuel_price_cents_per_liter   Int?
+  fuel_flat_fee_cents          Int?
+  /// 0 % revenue group for "not taxable", its own account apart from tax-free lines.
+  non_taxable_revenue_group_id Int?
+  /// Tax type per charge kind; a missing kind takes the default.
+  tax_types                    Json?
+  updatedAt                    DateTime @updatedAt
+
+  @@unique([tenant_id])
+  @@index([tenant_id])
+  @@map("loaner_charge_settings")
 }
 
 enum LoanerTimeReason {
@@ -9460,6 +9534,7 @@ model WorkshopTaskLineItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   loaner_fee_bookings LoanerBooking[] @relation("LoanerFeeLineItem")
+  loaner_charges      LoanerCharge[]  @relation("LoanerChargeLineItem")
 
   line_discount_type  DiscountType?
   line_discount_value Decimal?      @db.Decimal(10, 2)

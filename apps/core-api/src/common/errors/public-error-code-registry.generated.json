@@ -4241,6 +4241,18 @@
         "bookedBy"
       ]
     },
+    "LOANER_CHARGE_AMOUNT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_CHARGE_ATTACHMENT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_CHARGE_NOT_RETURNED": {
+      "public": true,
+      "params": []
+    },
     "LOANER_CORRECTION_ABOVE_NEXT_HANDOVER": {
       "public": true,
       "params": [
@@ -4293,7 +4305,19 @@
       "public": true,
       "params": []
     },
+    "LOANER_FUEL_SETUP_MISSING": {
+      "public": true,
+      "params": []
+    },
     "LOANER_INVALID_HANDOVER_STATE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_NON_TAXABLE_ACCOUNT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_NON_TAXABLE_GROUP_INVALID": {
       "public": true,
       "params": []
     },

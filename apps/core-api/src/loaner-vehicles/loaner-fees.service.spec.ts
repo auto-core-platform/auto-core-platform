@@ -17,6 +17,7 @@ function openBooking(orderStatus: SalesOrderStatus) {
     fee_cost_bearer: CostBearer.CUSTOMER,
     fee_sales_order_id: 'so-old',
     fee_sales_order: { id: 'so-old', status: orderStatus },
+    charges: [] as Array<Record<string, unknown>>,
   };
 }
 
@@ -24,6 +25,8 @@ function setup(
   orderStatus: SalesOrderStatus,
   country = 'AT',
   feeGroupRate?: number,
+  booking = openBooking(orderStatus),
+  rentalOpen = true,
 ) {
   const feeGroup = {
     id: 1,
@@ -51,10 +54,23 @@ function setup(
     },
     revenueGroup: { findMany: jest.fn().mockResolvedValue([feeGroup]) },
     loanerBooking: {
-      findFirst: jest.fn().mockResolvedValue(openBooking(orderStatus)),
+      findFirst: jest.fn().mockResolvedValue(booking),
+      findMany: jest
+        .fn()
+        .mockResolvedValue(rentalOpen ? [{ id: booking.id }] : []),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    loanerCharge: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    invoiceItem: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    $transaction: jest.fn(),
   };
+  prisma.$transaction.mockImplementation(
+    (run: (tx: typeof prisma) => Promise<unknown>) => run(prisma),
+  );
+  prisma.revenueGroup = {
+    ...prisma.revenueGroup,
+    findFirst: jest.fn().mockResolvedValue({ id: 7, name: 'Nicht steuerbar' }),
+  } as never;
   const salesOrders = {
     create: jest.fn().mockResolvedValue({ id: 'so-new' }),
     createInvoiceFromOrder: jest.fn().mockResolvedValue({ id: 'inv-1' }),
@@ -66,7 +82,7 @@ function setup(
     { assertWriteAccess: jest.fn() } as never,
     salesOrders as never,
   );
-  return { service, salesOrders };
+  return { service, salesOrders, prisma };
 }
 
 describe('LoanerFeesService.createInvoice', () => {
@@ -128,4 +144,151 @@ describe('LoanerFeesService.createInvoice', () => {
       expect(Number(totals.totalGross)).toBe(78);
     },
   );
+});
+
+const fine = {
+  id: 'ch-1',
+  description: 'Weiterverrechnete Strafe (nicht steuerbar, Schadenersatz)',
+  amount_cents: 3600,
+  tax_type: 'NON_TAXABLE',
+  tax_rate: new Prisma.Decimal(0),
+  revenue_group_name: 'Nicht steuerbar',
+  fee_sales_order_id: null,
+  fee_sales_order: null,
+};
+
+describe('LoanerFeesService.createInvoice with further charges (AUT-3993)', () => {
+  it('bills each charge as its own line and books a fine on the non-taxable account', async () => {
+    const booking = {
+      ...openBooking(SalesOrderStatus.CANCELLED),
+      charges: [fine],
+    };
+    const { service, salesOrders, prisma } = setup(
+      SalesOrderStatus.CANCELLED,
+      'AT',
+      undefined,
+      booking,
+    );
+
+    await service.createInvoice('b-1');
+
+    expect(salesOrders.create.mock.calls[0][0].items).toEqual([
+      expect.objectContaining({ unit_price: 32.5, tax_rate: 20 }),
+      {
+        description: fine.description,
+        quantity: 1,
+        unit_price: 36,
+        tax_rate: 0,
+      },
+    ]);
+    expect(prisma.loanerCharge.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 't-1',
+        id: 'ch-1',
+        fee_sales_order_id: null,
+        waived_at: null,
+      },
+      data: { fee_sales_order_id: 'so-new' },
+    });
+    expect(prisma.invoiceItem.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        tenant_id: 't-1',
+        invoice_id: 'inv-1',
+        description: fine.description,
+      }) as unknown,
+      data: {
+        tax_reason: 'Schadenersatz',
+        revenue_group_id: 7,
+        revenue_group_name: 'Nicht steuerbar',
+      },
+    });
+  });
+
+  it('bills only the charge when the days are already billed', async () => {
+    const booking = {
+      ...openBooking(SalesOrderStatus.CANCELLED),
+      charges: [fine],
+    };
+    const { service, salesOrders } = setup(
+      SalesOrderStatus.CANCELLED,
+      'AT',
+      undefined,
+      booking,
+      false,
+    );
+
+    await service.createInvoice('b-1');
+
+    expect(salesOrders.create.mock.calls[0][0].items).toHaveLength(1);
+  });
+});
+
+describe('LoanerFeesService open charges (AUT-3993)', () => {
+  const listed = () => ({
+    ...openBooking(SalesOrderStatus.CANCELLED),
+    status: 'RETURNED',
+    loaner_vehicle: { id: 'lv-1', display_name: 'Pool Golf', site_id: 's-1' },
+    charges: [fine],
+  });
+
+  it.each([
+    ['the days and the charge', true, 2 * 3900 + 3600],
+    ['only the charge once the days are billed', false, 3600],
+  ])('lists %s as the open amount', async (_case, rentalOpen, cents) => {
+    const booking = listed();
+    const { service, prisma } = setup(
+      SalesOrderStatus.CANCELLED,
+      'AT',
+      undefined,
+      booking,
+      rentalOpen,
+    );
+    prisma.loanerBooking.findMany.mockImplementation(
+      ({ select }: { select?: unknown }) =>
+        Promise.resolve(
+          select ? (rentalOpen ? [{ id: booking.id }] : []) : [booking],
+        ),
+    );
+    Object.assign(service, {
+      authorization: { assertReadAccess: jest.fn() },
+      tenantContext: {
+        getTenantId: () => Promise.resolve('t-1'),
+        getAuthenticatedUser: () => ({ role: 'ADMIN' }),
+      },
+    });
+
+    const { data } = await service.listOpen();
+
+    expect(data[0]).toMatchObject({
+      amountCents: cents,
+      costBearer: 'CUSTOMER',
+    });
+  });
+
+  it('waives the days and every open charge together', async () => {
+    const booking = listed();
+    const { service, prisma, salesOrders } = setup(
+      SalesOrderStatus.CANCELLED,
+      'AT',
+      undefined,
+      booking,
+    );
+    Object.assign(prisma, {
+      $transaction: (writes: Promise<unknown>[]) => Promise.all(writes),
+    });
+    Object.assign(salesOrders, { remove: jest.fn() });
+
+    await expect(service.waive('b-1', 'Kulanz')).resolves.toEqual({
+      id: 'b-1',
+    });
+
+    expect(prisma.loanerCharge.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        tenant_id: 't-1',
+        booking_id: 'b-1',
+        waived_at: null,
+      }) as unknown,
+      data: expect.objectContaining({ waived_reason: 'Kulanz' }) as unknown,
+    });
+  });
 });

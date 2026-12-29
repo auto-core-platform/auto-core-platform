@@ -256,6 +256,13 @@ export default function LoanerVehiclesPage() {
               />
               <RegistryActionByIdButton
                 {...fleetButtonProps}
+                actionId={ENTITY_ACTION_IDS.loanerVehicleAddCharges}
+                variant='outline'
+                showIcon={false}
+                label={t('loaner.charges.addTitle')}
+              />
+              <RegistryActionByIdButton
+                {...fleetButtonProps}
                 actionId={ENTITY_ACTION_IDS.loanerVehicleBook}
                 variant='outline'
                 icon={Plus}

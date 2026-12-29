@@ -2,21 +2,25 @@ import type { LoanerVehicle } from '@/api/loaner-vehicles'
 import { parseEuroToCents } from '@/lib/euro-input'
 import { centsToEuroInput } from './loaner-return-cost'
 
-export type LoanerVehicleEditFields = { name: string; rate: string; insurance: string; prepare: boolean }
+export type LoanerVehicleEditFields = { name: string; rate: string; insurance: string; prepare: boolean; tank: string }
 
 export type LoanerVehicleEditResult =
   | {
       ok: true
-      data: { displayName: string; dailyRateCents: number | null; insuranceNote: string | null; prepareAfterReturn: boolean }
+      data: { displayName: string; dailyRateCents: number | null; insuranceNote: string | null; prepareAfterReturn: boolean; tankLiters: number | null }
     }
-  | { ok: false; error: 'nameRequired' | 'rateInvalid' }
+  | { ok: false; error: 'nameRequired' | 'rateInvalid' | 'tankInvalid' }
 
 /** Validates the edit form and builds the PATCH body of the vehicle. */
-export function buildLoanerVehicleEdit({ name, rate, insurance, prepare }: LoanerVehicleEditFields): LoanerVehicleEditResult {
+export function buildLoanerVehicleEdit({ name, rate, insurance, prepare, tank }: LoanerVehicleEditFields): LoanerVehicleEditResult {
   const trimmedRate = rate.trim()
   const cents = trimmedRate ? parseEuroToCents(trimmedRate) : null
   if (!name.trim()) return { ok: false, error: 'nameRequired' }
   if (trimmedRate && cents == null) return { ok: false, error: 'rateInvalid' }
+  const liters = tank.trim() ? Number(tank.trim()) : null
+  if (liters !== null && !(Number.isInteger(liters) && liters >= 1 && liters <= 300)) {
+    return { ok: false, error: 'tankInvalid' }
+  }
   return {
     ok: true,
     data: {
@@ -24,6 +28,7 @@ export function buildLoanerVehicleEdit({ name, rate, insurance, prepare }: Loane
       dailyRateCents: cents,
       insuranceNote: insurance.trim() || null,
       prepareAfterReturn: prepare,
+      tankLiters: liters,
     },
   }
 }
@@ -35,5 +40,6 @@ export function loanerVehicleEditFields(vehicle: LoanerVehicle): LoanerVehicleEd
     rate: vehicle.dailyRateCents == null ? '' : centsToEuroInput(vehicle.dailyRateCents),
     insurance: vehicle.insuranceNote ?? '',
     prepare: vehicle.prepareAfterReturn,
+    tank: vehicle.tankLiters == null ? '' : String(vehicle.tankLiters),
   }
 }

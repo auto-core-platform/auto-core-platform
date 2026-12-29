@@ -10,6 +10,8 @@ import { toDamagePayload, type LoanerDamageDraft, type LoanerDamageZone } from '
 import type { LoanerTimeReason } from './loaner-actual-time'
 import { parseLoanerKm } from './loaner-km'
 import { loanerLimitIssues } from './loaner-limit-issues'
+import { proposeLoanerFuel } from './loaner-charges'
+import type { LoanerChargeDrafts } from './use-loaner-charge-drafts'
 import type { LoanerReturnBilling } from './LoanerReturnBillingFields'
 import { useCreateLoanerFeeInvoiceDraft } from './use-create-loaner-fee-invoice'
 import { buildReturnNotice } from './loaner-return-notice'
@@ -26,6 +28,7 @@ type Input = {
     billing: LoanerReturnBilling
     time: { iso: string | undefined; timeReason: LoanerTimeReason | undefined }
     jump: { confirmed: boolean; reject: (message: string) => void }
+    charges: LoanerChargeDrafts
   }
   /** The damages to save, or null when the form is not complete. */
   validate: () => LoanerDamageDraft[] | null
@@ -45,7 +48,9 @@ function buildReturnPayload(
   costForm: LoanerReturnCostForm | null,
 ) {
   const cost = preview && costForm ? buildReturnCostPayload(costForm, preview) : {}
+  const charges = values.charges.inputs(preview ? proposeLoanerFuel(preview, values.fuel).state === 'ok' : false)
   return {
+    ...(charges.length ? { charges } : {}),
     returnedAt: values.time.iso,
     timeReason: values.time.timeReason,
     odometerIn: parseLoanerKm(values.odometer) as number,

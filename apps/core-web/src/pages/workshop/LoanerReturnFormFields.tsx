@@ -4,6 +4,7 @@ import type { LoanerReturnTarget } from './loaner-return-summary'
 import { LoanerDamageSection } from './LoanerDamageSection'
 import { LoanerFuelField } from './LoanerFuelField'
 import { LoanerDamageField, LoanerNumberField } from './LoanerProtocolFields'
+import { LoanerReturnChargesSection } from './LoanerReturnChargesSection'
 import { LoanerReturnBillingFields, type LoanerReturnBilling } from './LoanerReturnBillingFields'
 import { LoanerReturnCostSection } from './LoanerReturnCostSection'
 import { LoanerReturnJumpConfirm } from './LoanerReturnJumpConfirm'
@@ -42,6 +43,9 @@ export function LoanerReturnFormFields({ form, billing, onBillingChange, booking
           amountError={form.serverAmountError ?? undefined}
           onChange={form.setCostForm}
         />
+      ) : null}
+      {preview && form.costForm ? (
+        <LoanerReturnChargesSection preview={preview} fuelIn={form.fuel} charges={form.charges} />
       ) : null}
       {preview && form.costForm ? (
         <LoanerReturnBillingFields

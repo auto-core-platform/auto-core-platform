@@ -31,13 +31,22 @@ import {
   UpdateLoanerBookingDto,
 } from './dto/loaner-booking.dto.js';
 import { LoanerBookingDamagesResponseDto } from './dto/loaner-damage.dto.js';
+import {
+  LoanerChargeAddedDto,
+  LoanerChargeListDto,
+  LoanerChargeListInputDto,
+} from './dto/loaner-charge.dto.js';
+import { LoanerChargesService } from './loaner-charges.service.js';
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 
 @ApiTags('Workshop')
 @UseGuards(PermissionGuard)
 @Controller('workshop/loaner-bookings')
 export class LoanerBookingsController {
-  constructor(private readonly loanerService: LoanerVehiclesService) {}
+  constructor(
+    private readonly loanerService: LoanerVehiclesService,
+    private readonly chargesService: LoanerChargesService,
+  ) {}
 
   @Get()
   @ApiOkResponse({ type: LoanerBookingListResponseDto })
@@ -129,6 +138,22 @@ export class LoanerBookingsController {
     @Body() dto: ReturnLoanerBookingDto,
   ) {
     return this.loanerService.returnBooking(id, dto);
+  }
+
+  @Get(':id/charges')
+  @ApiOkResponse({ type: LoanerChargeListDto })
+  charges(@Param('id', ResourceIdPipe) id: string) {
+    return this.chargesService.list(id);
+  }
+
+  @Post(':id/charges')
+  @HttpCode(201)
+  @ApiCreatedResponse({ type: LoanerChargeAddedDto })
+  addCharges(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: LoanerChargeListInputDto,
+  ) {
+    return this.chargesService.add(id, dto.charges);
   }
 
   @Post(':id/return-correction')

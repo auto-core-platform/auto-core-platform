@@ -2719,7 +2719,8 @@
       "affectedNone": "Keine offenen Reservierungen.",
       "confirmMaintenance": "In Werkstatt setzen",
       "confirmRetire": "Außer Dienst setzen",
-      "confirmRemove": "Entfernen"
+      "confirmRemove": "Entfernen",
+      "tankLiters": "Tankgröße (Liter)"
     },
     "columns": {
       "name": "Name",
@@ -2866,7 +2867,8 @@
         "amountInvalid": "Ungültiger Kostenbetrag",
         "reasonRequired": "Grund für abweichende Kosten angeben"
       },
-      "returnOrderInvoiced": "Rückgabe gespeichert. Auftrag verrechnet: Betrag steht in „Noch zu verrechnen“."
+      "returnOrderInvoiced": "Rückgabe gespeichert. Auftrag verrechnet: Betrag steht in „Noch zu verrechnen“.",
+      "tankInvalid": "Tankgröße: ganze Zahl von 1 bis 300"
     },
     "availability": {
       "free": "Frei",
@@ -3106,6 +3108,48 @@
         "future": "Liegt in der Zukunft",
         "beforeHandover": "Liegt vor der Übergabe",
         "reason": "Grund wählen"
+      }
+    },
+    "charges": {
+      "title": "Weitere Kosten",
+      "addTitle": "Kosten nachtragen",
+      "booking": "Ausleihe",
+      "save": "Kosten speichern",
+      "addFirst": "Zuerst eine Kostenzeile ergänzen",
+      "savedOnOrder": "Kosten am Auftrag ergänzt",
+      "savedOpen": "Kosten unter „Noch zu verrechnen“",
+      "saveFailed": "Kosten konnten nicht gespeichert werden",
+      "loadFailed": "Ausleihen konnten nicht geladen werden",
+      "amountPlaceholder": "Bruttobetrag in €",
+      "remove": "{{name}} entfernen",
+      "notice": "Bescheid *",
+      "noticeFailed": "Foto oder PDF bis 700 KB wählen",
+      "openNotice": "Bescheid",
+      "kinds": {
+        "FUEL": "Kraftstoff",
+        "EXTRA_KM": "Mehrkilometer",
+        "CLEANING": "Reinigung",
+        "TOLL": "Maut",
+        "FINE": "Strafe",
+        "FINE_HANDLING": "Bearbeitungsgebühr",
+        "DAMAGE": "Schaden"
+      },
+      "problems": {
+        "amount": "Betrag eingeben",
+        "attachment": "Bescheid anhängen",
+        "account": "Konto für „nicht steuerbar“ fehlt: Einstellungen › Finanzen"
+      },
+      "states": {
+        "ORDER": "am Auftrag",
+        "INVOICE": "verrechnet",
+        "WAIVED": "erlassen",
+        "OPEN": "offen"
+      },
+      "fuel": {
+        "noTank": "Kraftstoff: Tankgröße fehlt (Fahrzeug bearbeiten)",
+        "noPrice": "Kraftstoff: Literpreis fehlt (Einstellungen › Finanzen)",
+        "calculation": "{{liters}} l × {{price}}",
+        "calculationFlat": "{{liters}} l × {{price}} + {{flat}} Pauschale"
       }
     }
   },
@@ -4273,7 +4317,8 @@
     "warrantyApprovalBillCustomer": "Zusage: Kunde zahlt Rest",
     "warrantyApprovalBillDealer": "Ablehnung: Händler zahlt",
     "warrantyApprovalCreateClaim": "Antrag aus Zusage anlegen",
-    "warrantyApprovalOption": "Anfrage vom {{date}}"
+    "warrantyApprovalOption": "Anfrage vom {{date}}",
+    "loanerAddCharges": "Kosten nachtragen"
   },
   "payer": {
     "title": "Zahler",

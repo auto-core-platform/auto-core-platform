@@ -82,6 +82,9 @@ vi.mock("@/components/settings/default-revenue-groups-settings", () => ({
     <div data-testid="default-revenue-groups-settings" />
   ),
 }));
+vi.mock("@/components/settings/loaner-charge-settings-card", () => ({
+  LoanerChargeSettingsCard: () => <div data-testid="loaner-charge-settings" />,
+}));
 vi.mock("@/components/settings/dunning-settings", () => ({
   DunningSettingsCard: () => null,
 }));

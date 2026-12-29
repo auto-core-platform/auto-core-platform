@@ -93,7 +93,21 @@ function setup(options: {
         .fn()
         .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
     },
-    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+    revenueGroup: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ id: 7, name: 'Nicht steuerbar' }),
+    },
+    loanerCharge: { create: jest.fn().mockResolvedValue({}) },
+    loanerChargeSettings: {
+      findFirst: jest.fn().mockResolvedValue({
+        fuel_price_cents_per_liter: 180,
+        fuel_flat_fee_cents: 1000,
+        non_taxable_revenue_group_id: 7,
+        tax_types: null,
+      }),
+    },
     loanerVehicleDamage: {
       createMany: jest
         .fn()
@@ -112,6 +126,9 @@ function setup(options: {
     workshopOrder: tx.workshopOrder,
     financeSettings: tx.financeSettings,
     invoice: tx.invoice,
+    site: tx.site,
+    revenueGroup: tx.revenueGroup,
+    loanerChargeSettings: tx.loanerChargeSettings,
     $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   };
   const service = new LoanerVehiclesService(
@@ -489,5 +506,111 @@ describe('LoanerVehiclesService.returnBooking fee', () => {
     );
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(lineCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe('LoanerVehiclesService.returnBooking further charges (AUT-3993)', () => {
+  beforeEach(() => setLoanerNowForTests(NOW));
+  afterEach(() => setLoanerNowForTests(undefined));
+
+  const dto = { odometerIn: 200, fuelIn: 30 };
+  const notice = 'data:application/pdf;base64,AAAA';
+
+  function withTank(context: ReturnType<typeof setup>, tankLiters = 45) {
+    context.prisma.loanerVehicle.findFirst.mockResolvedValue({
+      daily_rate_cents: 3900,
+      tank_liters: tankLiters,
+    });
+    return context;
+  }
+
+  it('adds the missing fuel as its own line with the calculation', async () => {
+    const { service, lineCreate, tx } = withTank(setup({ orderId: 'o-1' }));
+
+    await service.returnBooking('b-1', { ...dto, charges: [{ kind: 'FUEL' }] });
+
+    const fuel = lineCreate.mock.calls[1][0].data;
+    // 80 % -> 30 % of 45 l = 22.5 l x 1.80 + 10.00 flat fee.
+    expect(fuel.description).toBe(
+      'Kraftstoff: 50 % von 45 l = 22,5 l × 1,80 €/l + Pauschale 10,00 €',
+    );
+    expect(Number(fuel.gross_unit_price)).toBe(50.5);
+    expect(Number(fuel.tax_rate)).toBe(20);
+    expect(tx.loanerCharge.create.mock.calls[0][0].data).toMatchObject({
+      tenant_id: 't-1',
+      booking_id: 'b-1',
+      kind: 'FUEL',
+      amount_cents: 5050,
+      fee_line_item_id: 'line-1',
+    });
+  });
+
+  it('bills a fine not taxable on its own account and the handling fee with VAT', async () => {
+    const { service, lineCreate } = setup({ orderId: 'o-1' });
+
+    await service.returnBooking('b-1', {
+      ...dto,
+      charges: [
+        { kind: 'FINE', amountCents: 3600, attachmentDataUrl: notice },
+        { kind: 'FINE_HANDLING', amountCents: 1200 },
+      ],
+    });
+
+    const [fine, handling] = lineCreate.mock.calls
+      .slice(1)
+      .map(([call]) => call.data);
+    expect(fine).toMatchObject({
+      description: 'Weiterverrechnete Strafe (nicht steuerbar, Schadenersatz)',
+      tax_reason: 'Schadenersatz',
+      revenue_group_name: 'Nicht steuerbar',
+    });
+    expect(Number(fine.tax_rate)).toBe(0);
+    expect(Number(fine.unit_price)).toBe(36);
+    expect(Number(handling.tax_rate)).toBe(20);
+    expect(handling.revenue_group_name).toBeUndefined();
+  });
+
+  it('keeps the charges open without a workshop order', async () => {
+    const { service, lineCreate, tx } = setup({ orderId: null });
+
+    await service.returnBooking('b-1', {
+      ...dto,
+      charges: [{ kind: 'TOLL', amountCents: 900 }],
+    });
+
+    expect(lineCreate).not.toHaveBeenCalled();
+    expect(tx.loanerCharge.create.mock.calls[0][0].data).toMatchObject({
+      kind: 'TOLL',
+      fee_line_item_id: null,
+    });
+  });
+
+  it.each([
+    [{ kind: 'FINE' as const, amountCents: 3600 }, 'ATTACHMENT_REQUIRED'],
+    [{ kind: 'CLEANING' as const }, 'AMOUNT_REQUIRED'],
+    [{ kind: 'FUEL' as const }, 'FUEL_SETUP_MISSING'],
+  ])('refuses %o with %s before the return is saved', async (charge, code) => {
+    const { service, updateMany } = setup({ orderId: 'o-1' });
+
+    await expect(
+      service.returnBooking('b-1', { ...dto, charges: [charge] }),
+    ).rejects.toMatchObject({
+      response: { code: expect.stringContaining(code) as unknown },
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses a damage line while the non-taxable account is not set', async () => {
+    const { service, tx } = setup({ orderId: 'o-1' });
+    tx.loanerChargeSettings.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.returnBooking('b-1', {
+        ...dto,
+        charges: [{ kind: 'DAMAGE', amountCents: 5000 }],
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'LOANER_NON_TAXABLE_ACCOUNT_MISSING' },
+    });
   });
 });

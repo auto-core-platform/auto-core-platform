@@ -25092,6 +25092,74 @@
         ]
       }
     },
+    "/api/workshop/loaner-bookings/{id}/charges": {
+      "get": {
+        "operationId": "LoanerBookingsController_charges",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerChargeListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "LoanerBookingsController_addCharges",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanerChargeListInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerChargeAddedDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-bookings/{id}/return-correction": {
       "post": {
         "operationId": "LoanerBookingsController_correctReturn",
@@ -25203,6 +25271,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LoanerDriverRecordDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-charge-settings": {
+      "get": {
+        "operationId": "LoanerChargeSettingsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerChargeSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "put": {
+        "operationId": "LoanerChargeSettingsController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanerChargeSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerChargeSettingsDto"
                 }
               }
             }
@@ -92152,6 +92270,10 @@
             "type": "string",
             "nullable": true
           },
+          "tankLiters": {
+            "type": "number",
+            "nullable": true
+          },
           "active": {
             "type": "boolean"
           },
@@ -92173,6 +92295,7 @@
           "vehicleId",
           "displayName",
           "status",
+          "tankLiters",
           "active",
           "prepareAfterReturn",
           "createdAt",
@@ -92775,6 +92898,11 @@
             "type": "string",
             "nullable": true
           },
+          "tankLiters": {
+            "type": "number",
+            "nullable": true,
+            "description": "Tank size in litres."
+          },
           "active": {
             "type": "boolean"
           },
@@ -92986,6 +93114,31 @@
           "lateDays": {
             "type": "number"
           },
+          "tankLiters": {
+            "type": "number",
+            "nullable": true
+          },
+          "fuelPriceCentsPerLiter": {
+            "type": "number",
+            "nullable": true,
+            "description": "Incl. VAT."
+          },
+          "fuelFlatFeeCents": {
+            "type": "number",
+            "nullable": true,
+            "description": "Incl. VAT."
+          },
+          "nonTaxableAccountSet": {
+            "type": "boolean",
+            "description": "An account for non-taxable lines is configured."
+          },
+          "nonTaxableKinds": {
+            "description": "Charge kinds billed as not taxable.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "suggestedCents": {
             "type": "number",
             "description": "Incl. VAT."
@@ -93015,12 +93168,51 @@
           "plannedDays",
           "actualDays",
           "lateDays",
+          "tankLiters",
+          "fuelPriceCentsPerLiter",
+          "fuelFlatFeeCents",
+          "nonTaxableAccountSet",
+          "nonTaxableKinds",
           "suggestedCents",
           "fuelOut",
           "workshopOrderId",
           "customerId",
           "orderInvoiced",
           "splitInvoicingEnabled"
+        ]
+      },
+      "LoanerChargeInputDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FUEL",
+              "EXTRA_KM",
+              "CLEANING",
+              "TOLL",
+              "FINE",
+              "FINE_HANDLING",
+              "DAMAGE"
+            ]
+          },
+          "amountCents": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10000000,
+            "description": "Incl. VAT. Omit for FUEL to calculate it from the tank."
+          },
+          "attachmentDataUrl": {
+            "type": "string",
+            "description": "Image or PDF data URL; required for FINE."
+          },
+          "attachmentName": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "kind"
         ]
       },
       "ReturnLoanerBookingDto": {
@@ -93084,11 +93276,114 @@
           "feeReason": {
             "type": "string",
             "description": "Reason; required when the cost differs from the proposal or is not charged to the customer."
+          },
+          "charges": {
+            "description": "Further costs, each its own line (fuel, fine, toll, ...).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerChargeInputDto"
+            }
           }
         },
         "required": [
           "odometerIn",
           "fuelIn"
+        ]
+      },
+      "LoanerChargeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "FUEL",
+              "EXTRA_KM",
+              "CLEANING",
+              "TOLL",
+              "FINE",
+              "FINE_HANDLING",
+              "DAMAGE"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "amountCents": {
+            "type": "number",
+            "description": "Incl. VAT."
+          },
+          "taxRate": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ORDER",
+              "INVOICE",
+              "WAIVED",
+              "OPEN"
+            ]
+          },
+          "attachmentDataUrl": {
+            "type": "string"
+          },
+          "attachmentName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "description",
+          "amountCents",
+          "taxRate",
+          "state"
+        ]
+      },
+      "LoanerChargeListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerChargeDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "LoanerChargeListInputDto": {
+        "type": "object",
+        "properties": {
+          "charges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerChargeInputDto"
+            }
+          }
+        },
+        "required": [
+          "charges"
+        ]
+      },
+      "LoanerChargeAddedDto": {
+        "type": "object",
+        "properties": {
+          "onOrder": {
+            "type": "number"
+          },
+          "open": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "onOrder",
+          "open"
         ]
       },
       "CorrectLoanerReturnDto": {
@@ -93249,6 +93544,97 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "LoanerChargeTaxTypesDto": {
+        "type": "object",
+        "properties": {
+          "FUEL": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "NON_TAXABLE"
+            ]
+          },
+          "EXTRA_KM": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "NON_TAXABLE"
+            ]
+          },
+          "CLEANING": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "NON_TAXABLE"
+            ]
+          },
+          "TOLL": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "NON_TAXABLE"
+            ]
+          },
+          "FINE": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "NON_TAXABLE"
+            ]
+          },
+          "FINE_HANDLING": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "NON_TAXABLE"
+            ]
+          },
+          "DAMAGE": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "NON_TAXABLE"
+            ]
+          }
+        },
+        "required": [
+          "FUEL",
+          "EXTRA_KM",
+          "CLEANING",
+          "TOLL",
+          "FINE",
+          "FINE_HANDLING",
+          "DAMAGE"
+        ]
+      },
+      "LoanerChargeSettingsDto": {
+        "type": "object",
+        "properties": {
+          "fuelPriceCentsPerLiter": {
+            "type": "number",
+            "nullable": true,
+            "description": "Incl. VAT."
+          },
+          "fuelFlatFeeCents": {
+            "type": "number",
+            "nullable": true,
+            "description": "Incl. VAT."
+          },
+          "nonTaxableRevenueGroupId": {
+            "type": "number",
+            "nullable": true
+          },
+          "taxTypes": {
+            "$ref": "#/components/schemas/LoanerChargeTaxTypesDto"
+          }
+        },
+        "required": [
+          "fuelPriceCentsPerLiter",
+          "fuelFlatFeeCents",
+          "nonTaxableRevenueGroupId",
+          "taxTypes"
         ]
       },
       "CreateVehiclePurchaseDto": {

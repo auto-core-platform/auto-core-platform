@@ -2719,7 +2719,8 @@
       "affectedNone": "No open reservations.",
       "confirmMaintenance": "Set in workshop",
       "confirmRetire": "Retire",
-      "confirmRemove": "Remove"
+      "confirmRemove": "Remove",
+      "tankLiters": "Tank size (litres)"
     },
     "columns": {
       "name": "Name",
@@ -2866,7 +2867,8 @@
         "amountInvalid": "Invalid cost amount",
         "reasonRequired": "Reason needed for changed cost"
       },
-      "returnOrderInvoiced": "Return saved. Order invoiced: the amount is in \"Still to be billed\"."
+      "returnOrderInvoiced": "Return saved. Order invoiced: the amount is in \"Still to be billed\".",
+      "tankInvalid": "Tank size: a whole number from 1 to 300"
     },
     "availability": {
       "free": "Free",
@@ -3106,6 +3108,48 @@
         "future": "Is in the future",
         "beforeHandover": "Is before the handover",
         "reason": "Choose a reason"
+      }
+    },
+    "charges": {
+      "title": "Further costs",
+      "addTitle": "Add costs",
+      "booking": "Loan",
+      "save": "Save costs",
+      "addFirst": "Add a cost line first",
+      "savedOnOrder": "Costs added to the order",
+      "savedOpen": "Costs listed under “To be billed”",
+      "saveFailed": "Could not save the costs",
+      "loadFailed": "Could not load the loans",
+      "amountPlaceholder": "Gross amount in €",
+      "remove": "Remove {{name}}",
+      "notice": "Notice *",
+      "noticeFailed": "Choose a photo or a PDF up to 700 KB",
+      "openNotice": "Notice",
+      "kinds": {
+        "FUEL": "Fuel",
+        "EXTRA_KM": "Extra mileage",
+        "CLEANING": "Cleaning",
+        "TOLL": "Toll",
+        "FINE": "Fine",
+        "FINE_HANDLING": "Handling fee",
+        "DAMAGE": "Damage"
+      },
+      "problems": {
+        "amount": "Enter an amount",
+        "attachment": "Attach the notice",
+        "account": "Non-taxable account missing: Settings › Finance"
+      },
+      "states": {
+        "ORDER": "on the order",
+        "INVOICE": "invoiced",
+        "WAIVED": "waived",
+        "OPEN": "open"
+      },
+      "fuel": {
+        "noTank": "Fuel: tank size missing (edit the vehicle)",
+        "noPrice": "Fuel: price per litre missing (Settings › Finance)",
+        "calculation": "{{liters}} l × {{price}}",
+        "calculationFlat": "{{liters}} l × {{price}} + {{flat}} flat fee"
       }
     }
   },
@@ -4273,7 +4317,8 @@
     "warrantyApprovalBillCustomer": "Approval: customer pays the rest",
     "warrantyApprovalBillDealer": "Refusal: dealer pays",
     "warrantyApprovalCreateClaim": "Create claim from approval",
-    "warrantyApprovalOption": "Request of {{date}}"
+    "warrantyApprovalOption": "Request of {{date}}",
+    "loanerAddCharges": "Add costs"
   },
   "payer": {
     "title": "Payer",

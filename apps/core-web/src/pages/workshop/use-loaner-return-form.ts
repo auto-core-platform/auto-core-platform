@@ -8,6 +8,7 @@ import { useLoanerDamageCapture } from './use-loaner-damage-capture'
 import { computeLoanerReturnDiff, type LoanerReturnTarget } from './loaner-return-summary'
 import { findLoanerReturnJump } from './loaner-return-jump'
 import { useLoanerReturnJump } from './use-loaner-return-jump'
+import { useLoanerChargeDrafts } from './use-loaner-charge-drafts'
 
 /** Form state, live hand-over diff and validation of the return dialog. */
 export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview: LoanerReturnCostPreview | undefined) {
@@ -17,6 +18,7 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
   const [fuel, setFuelValue] = useState(initialFuel)
   const [damageNotes, setDamageNotes] = useState('')
   const damage = useLoanerDamageCapture()
+  const charges = useLoanerChargeDrafts(preview && !preview.nonTaxableAccountSet ? preview.nonTaxableKinds : [])
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
   const [serverOdometerError, setServerOdometerError] = useState<string | null>(null)
   const [serverAmountError, setServerAmountError] = useState<string | null>(null)
@@ -78,10 +80,11 @@ export function useLoanerReturnForm(booking: LoanerReturnTarget | null, preview:
   function validate() {
     const fieldsOk = checkFields()
     const drafts = damage.collect({ focus: fieldsOk })
-    return fieldsOk ? drafts : null
+    const chargesOk = charges.validate()
+    return fieldsOk && chargesOk ? drafts : null
   }
 
-  const dirty = [odometer, damageNotes, damage.dirty, fuel !== initialFuel, isReturnCostEdited(costForm, preview)].some(Boolean)
+  const dirty = [odometer, damageNotes, damage.dirty, charges.dirty, fuel !== initialFuel, isReturnCostEdited(costForm, preview)].some(Boolean)
 
-  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damage, dirty, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate, jump }
+  return { odometer, setOdometer, fuel, setFuel, damageNotes, setDamageNotes, damage, charges, dirty, errors, serverOdometerError, setServerOdometerError, serverAmountError, setServerAmountError, costForm, setCostForm, diff, validate, jump }
 }

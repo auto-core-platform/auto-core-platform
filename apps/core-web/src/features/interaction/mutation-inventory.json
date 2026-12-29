@@ -1406,6 +1406,20 @@
       "serverConfirmedReason": "A waiver is only accepted while the cost is still open and removes it from billing for good."
     },
     {
+      "operationId": "loaner.add-charges",
+      "owningHook": "useAddLoanerCharges",
+      "sourceFile": "api/loaner-charges.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks tax type, account and attachment and decides whether a charge becomes an order line or stays open."
+    },
+    {
+      "operationId": "loaner.charge-settings",
+      "owningHook": "useUpdateLoanerChargeSettings",
+      "sourceFile": "api/loaner-charges.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server rejects an account for non-taxable lines that is not an own active 0 % revenue group."
+    },
+    {
       "operationId": "loaner.extend-booking",
       "owningHook": "useExtendLoanerBooking",
       "sourceFile": "api/loaner-booking-extend.ts",

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { Ban, CalendarPlus, CarFront, ClipboardPen, FileText, History, Link2, LogIn, LogOut, Pencil, Power, Printer, RotateCcw, Trash2, UserX, Wrench } from 'lucide-react'
+import { Ban, CalendarPlus, CarFront, ClipboardPen, FileText, History, Link2, LogIn, LogOut, Pencil, Power, Printer, RotateCcw, Trash2, UserX, Wrench, ReceiptText } from 'lucide-react'
 import { toast } from 'sonner'
 
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
@@ -63,7 +63,7 @@ export type LoanerPageHandlers = {
   edit?: (bookingId: string) => void
 }
 
-export type LoanerVehicleDialogMode = 'edit' | 'maintenance' | 'retire' | 'remove' | 'correctReturn'
+export type LoanerVehicleDialogMode = 'edit' | 'maintenance' | 'retire' | 'remove' | 'correctReturn' | 'addCharges'
 
 export type LoanerActionContext = {
   navigate: NavigateFunction
@@ -432,6 +432,14 @@ function createLoanerVehicleManageActions(t: TFunction<'workshop'>): LoanerFleet
       mode: 'correctReturn',
       label: t('registryActions.loanerCorrectReturn'),
       icon: ClipboardPen,
+      permission: 'loaner.booking.return',
+      isAvailable: () => true,
+    }),
+    vehicleDialogAction({
+      id: ENTITY_ACTION_IDS.loanerVehicleAddCharges,
+      mode: 'addCharges',
+      label: t('registryActions.loanerAddCharges'),
+      icon: ReceiptText,
       permission: 'loaner.booking.return',
       isAvailable: () => true,
     }),

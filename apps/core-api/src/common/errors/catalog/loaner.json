@@ -16,6 +16,24 @@
     ],
     "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline. Names the booked period (dd.MM.yyyy HH:mm), the follow-up customer's display name only, and the lowest valid return odometer."
   },
+  "LOANER_CHARGE_AMOUNT_REQUIRED": {
+    "en": "Enter an amount for every cost line.",
+    "de": "Bitte für jede Kostenzeile einen Betrag eingeben.",
+    "public": true,
+    "note": "Loaner costs beside the days (AUT-3993). The loaner screens show the message inline."
+  },
+  "LOANER_CHARGE_ATTACHMENT_REQUIRED": {
+    "en": "A fine needs the notice as an attachment.",
+    "de": "Eine Strafe braucht den Bescheid als Anhang.",
+    "public": true,
+    "note": "Loaner costs beside the days (AUT-3993). The loaner screens show the message inline."
+  },
+  "LOANER_CHARGE_NOT_RETURNED": {
+    "en": "Costs can be added after the return.",
+    "de": "Kosten lassen sich nach der Rückgabe nachtragen.",
+    "public": true,
+    "note": "Loaner costs beside the days (AUT-3993). The loaner screens show the message inline."
+  },
   "LOANER_CORRECTION_ABOVE_NEXT_HANDOVER": {
     "en": "The odometer must be at most {{maxOdometer}} (next hand-over).",
     "de": "Der Kilometerstand darf höchstens {{maxOdometer}} sein (nächste Übergabe).",
@@ -92,11 +110,29 @@
     "public": true,
     "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
   },
+  "LOANER_FUEL_SETUP_MISSING": {
+    "en": "Tank size or price per litre is missing.",
+    "de": "Tankgröße oder Literpreis fehlt.",
+    "public": true,
+    "note": "Loaner costs beside the days (AUT-3993). The loaner screens show the message inline."
+  },
   "LOANER_INVALID_HANDOVER_STATE": {
     "en": "Only reserved bookings can be handed over or changed.",
     "de": "Nur reservierte Buchungen können übergeben oder geändert werden.",
     "public": true,
     "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
+  },
+  "LOANER_NON_TAXABLE_ACCOUNT_MISSING": {
+    "en": "No account for non-taxable lines is set in the settings.",
+    "de": "In den Einstellungen fehlt das Konto für nicht steuerbare Zeilen.",
+    "public": true,
+    "note": "Loaner costs beside the days (AUT-3993). The loaner screens show the message inline."
+  },
+  "LOANER_NON_TAXABLE_GROUP_INVALID": {
+    "en": "Choose an active 0 % revenue group that is not the default fee group.",
+    "de": "Bitte eine aktive 0-%-Erlösgruppe wählen, die nicht die Standardgruppe für Gebühren ist.",
+    "public": true,
+    "note": "Loaner costs beside the days (AUT-3993). The loaner screens show the message inline."
   },
   "LOANER_NO_SHOW_TOO_EARLY": {
     "en": "No-show is only possible after the planned pickup time. Cancel the booking before that.",

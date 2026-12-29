@@ -76,27 +76,49 @@ export function buildOpenLoanerFeeWhere(
     tenant_id: tenantId,
     ...(siteId !== null && { loaner_vehicle: { site_id: siteId } }),
     status: LoanerBookingStatus.RETURNED,
+    OR: [
+      buildOpenRentalFeeWhere(),
+      { charges: { some: buildOpenLoanerChargeWhere(tenantId) } },
+    ],
+  };
+}
+
+const notOnLiveOrder = {
+  OR: [
+    { fee_line_item_id: null },
+    {
+      fee_line_item: {
+        workshop_task: {
+          workshop_order: { status: WorkshopOrderStatus.CANCELLED },
+        },
+      },
+    },
+  ],
+};
+
+const notInvoiced = {
+  OR: [
+    { fee_sales_order_id: null },
+    { fee_sales_order: { invoice: { is: null } } },
+  ],
+};
+
+/** The days of a loan are still to be billed. */
+export function buildOpenRentalFeeWhere(): Prisma.LoanerBookingWhereInput {
+  return {
     fee_unit_price_cents: { gt: 0 },
     fee_waived_at: null,
-    AND: [
-      {
-        OR: [
-          { fee_line_item_id: null },
-          {
-            fee_line_item: {
-              workshop_task: {
-                workshop_order: { status: WorkshopOrderStatus.CANCELLED },
-              },
-            },
-          },
-        ],
-      },
-      {
-        OR: [
-          { fee_sales_order_id: null },
-          { fee_sales_order: { invoice: { is: null } } },
-        ],
-      },
-    ],
+    AND: [notOnLiveOrder, notInvoiced],
+  };
+}
+
+/** A further charge (AUT-3993) is still to be billed. */
+export function buildOpenLoanerChargeWhere(
+  tenantId: string,
+): Prisma.LoanerChargeWhereInput {
+  return {
+    tenant_id: tenantId,
+    waived_at: null,
+    AND: [notOnLiveOrder, notInvoiced],
   };
 }

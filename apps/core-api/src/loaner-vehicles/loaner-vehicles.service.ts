@@ -104,6 +104,12 @@ import {
   toLoanerFeeColumns,
 } from './loaner-fee.helpers.js';
 import {
+  createLoanerCharges,
+  loadLoanerChargeSettings,
+  prepareLoanerCharges,
+} from './loaner-charge.helpers.js';
+import { LOANER_CHARGE_KINDS } from './loaner-charge.rules.js';
+import {
   mapLoanerBooking,
   mapLoanerVehicle,
   type LoanerBookingResponse,
@@ -403,6 +409,7 @@ export class LoanerVehiclesService {
         ...(dto.insuranceNote !== undefined && {
           insurance_note: dto.insuranceNote,
         }),
+        ...(dto.tankLiters !== undefined && { tank_liters: dto.tankLiters }),
         ...(dto.active !== undefined && { active: dto.active }),
         ...(dto.prepareAfterReturn !== undefined && {
           prepare_after_return: dto.prepareAfterReturn,
@@ -1187,6 +1194,21 @@ export class LoanerVehiclesService {
       returnedAt,
     );
 
+    const charges = await prepareLoanerCharges(this.prisma, {
+      tenantId,
+      siteId,
+      inputs: dto.charges,
+      fuel: {
+        tankLiters: await this.findTankLiters(
+          tenantId,
+          siteId,
+          existing.loaner_vehicle_id,
+        ),
+        fuelOut: existing.fuel_out,
+        fuelIn: dto.fuelIn,
+      },
+    });
+
     const updated = await this.prisma.$transaction(async (tx) => {
       await assertSplitInvoicingAllowedFor(tx, tenantId, [fee.costBearer]);
       if (dto.returnedAt && existing.handed_over_at) {
@@ -1259,6 +1281,13 @@ export class LoanerVehiclesService {
           data: toLoanerFeeColumns(fee, lineItemId),
         });
       }
+      await createLoanerCharges(tx, {
+        tenantId,
+        siteId,
+        bookingId: id,
+        orderId: booking.workshop_order_id,
+        charges,
+      });
       return { booking, feeOutcome, newDamageCount, vehicleStatus };
     });
 
@@ -1465,8 +1494,20 @@ export class LoanerVehiclesService {
             costBearer: CostBearer.CUSTOMER,
           })
         : false;
+    const charging = await loadLoanerChargeSettings(this.prisma, tenantId);
     return {
       ...cost,
+      tankLiters: await this.findTankLiters(
+        tenantId,
+        siteId,
+        booking.loaner_vehicle_id,
+      ),
+      fuelPriceCentsPerLiter: charging.fuelPriceCentsPerLiter,
+      fuelFlatFeeCents: charging.fuelFlatFeeCents,
+      nonTaxableAccountSet: charging.nonTaxableGroup !== null,
+      nonTaxableKinds: LOANER_CHARGE_KINDS.filter(
+        (kind) => charging.taxTypes[kind] === 'NON_TAXABLE',
+      ),
       splitInvoicingEnabled: settings?.split_invoicing_enabled === true,
       fuelOut: booking.fuel_out,
       workshopOrderId: booking.workshop_order_id,
@@ -1485,6 +1526,18 @@ export class LoanerVehiclesService {
       select: { daily_rate_cents: true },
     });
     return vehicle?.daily_rate_cents ?? null;
+  }
+
+  private async findTankLiters(
+    tenantId: string,
+    siteId: string,
+    loanerVehicleId: string,
+  ): Promise<number | null> {
+    const vehicle = await this.prisma.loanerVehicle.findFirst({
+      where: { tenant_id: tenantId, site_id: siteId, id: loanerVehicleId },
+      select: { tank_liters: true },
+    });
+    return vehicle?.tank_liters ?? null;
   }
 
   /** Hangs the loaner cost on the linked order as a FEE line (not on an invoiced order). */
