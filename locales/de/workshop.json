@@ -1151,6 +1151,13 @@
         "running": "Auftrag läuft: nur späteres Ende"
       }
     },
+    "mailPreview": {
+      "show": "Mail anzeigen",
+      "hide": "Mail ausblenden",
+      "loading": "Lädt…",
+      "error": "Vorschau nicht verfügbar.",
+      "empty": "Keine Mail möglich."
+    },
     "rescheduleNotice": {
       "title": "Kunde informieren",
       "target": "{{orderNumber}}: Termin verschoben",

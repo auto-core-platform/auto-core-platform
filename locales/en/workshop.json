@@ -1151,6 +1151,13 @@
         "running": "Order is running: later end only"
       }
     },
+    "mailPreview": {
+      "show": "Show email",
+      "hide": "Hide email",
+      "loading": "Loading…",
+      "error": "Preview unavailable.",
+      "empty": "No email possible."
+    },
     "rescheduleNotice": {
       "title": "Inform customer",
       "target": "{{orderNumber}}: appointment moved",

@@ -46,9 +46,21 @@
       "booking": "Book your tyre change appointment online: {{bookingUrl}}",
       "call": "We are also happy to arrange your tyre change appointment by phone. {{contactSentence}}"
     },
+    "appointmentDetails": {
+      "newOrderNumber": "assigned on saving",
+      "appointment": "Appointment: {{value}}",
+      "previous": "Previous appointment: {{value}}",
+      "new": "New appointment: {{value}}",
+      "vehicle": "Vehicle: {{value}}",
+      "plate": "Registration: {{value}}",
+      "reason": "Reason: {{value}}",
+      "phone": "Phone: {{phone}}",
+      "calendar": "The appointment is attached as a calendar file.",
+      "calendarTitle": "Workshop appointment {{workshop}}: {{vehicle}}"
+    },
     "appointmentRescheduled": {
       "subject": "Appointment change for order {{orderNumber}}",
-      "body": "your workshop appointment for the vehicle {{vehicleLabel}} has been moved. The previous appointment was on {{previousStart}}, the new appointment is on {{newStart}}.",
+      "body": "your workshop appointment has been moved.",
       "footer": "We apologise for the change. {{contactSentence}}"
     },
     "pickupDelayed": {
@@ -58,7 +70,7 @@
     },
     "appointmentConfirmation": {
       "subject": "Appointment confirmation {{orderNumber}}",
-      "body": "we confirm your workshop appointment for your vehicle {{vehicleLabel}} on {{appointment}}.",
+      "body": "we confirm your workshop appointment.",
       "pickup": "Promised pickup: {{pickup}}.",
       "footer": "This email relates to your order no. {{orderNumber}}."
     },
