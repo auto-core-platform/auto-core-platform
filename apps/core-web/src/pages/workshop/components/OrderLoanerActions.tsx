@@ -19,6 +19,7 @@ import { useRegistryActionParam } from '@/features/actions/use-action-dialog-par
 import { useActionAccess } from '@/features/actions/use-action-access'
 import {
   createWorkOrderLoanerBookAction,
+  createWorkOrderLoanerMatchPickupAction,
   toWorkOrderLoanerRecord,
   type WorkOrderLoanerActionContext,
 } from '@/features/actions/work-order-loaner-actions'
@@ -26,8 +27,9 @@ import { LoanerExtendDialog } from '../LoanerExtendDialog'
 import { LoanerHandOverDialog } from '../LoanerHandOverDialog'
 import { hasOpenLoanerAtClosing } from './OrderOpenLoanerNotice'
 import { OrderLoanerBookDialog } from './OrderLoanerBookDialog'
+import { OrderLoanerPickupDialog, OrderLoanerPickupNotice, useOfferLoanerPickupMatch } from './OrderLoanerPickupMatch'
 
-type LoanerDialog = { kind: 'book' } | { kind: 'handOver' | 'extend'; bookingId: string } | null
+type LoanerDialog = { kind: 'book' | 'matchPickup' } | { kind: 'handOver' | 'extend'; bookingId: string } | null
 
 function ExtendHost({ bookingId, onClose }: { bookingId: string; onClose: () => void }) {
   const { data } = useLoanerBooking(bookingId)
@@ -103,6 +105,7 @@ function LoanerDialogs({
       <OrderLoanerBookDialog target={target} onClose={onClose} />
       <LoanerHandOverDialog booking={dialog?.kind === 'handOver' && order.loanerBooking ? { id: dialog.bookingId, loanerVehicleId: order.loanerBooking.loanerVehicleId, plannedFrom: order.loanerBooking.plannedFrom } : null} onClose={onClose} />
       {dialog?.kind === 'extend' ? <ExtendHost bookingId={dialog.bookingId} onClose={onClose} /> : null}
+      {dialog?.kind === 'matchPickup' ? <OrderLoanerPickupDialog order={order} onClose={onClose} /> : null}
     </>
   )
 }
@@ -119,9 +122,13 @@ export function OrderLoanerActions({ order, customerName }: { order: WorkshopOrd
   const loaner = order.loanerBooking
 
   const bookAction = useMemo(() => createWorkOrderLoanerBookAction(t), [t])
+  const matchAction = useMemo(() => createWorkOrderLoanerMatchPickupAction(t), [t])
   const bookingActions = useMemo(() => createLoanerBookingActions(t), [t])
   const bookRecord = toWorkOrderLoanerRecord(order)
-  const bookContext: WorkOrderLoanerActionContext = { navigate, page: { book: () => setDialog({ kind: 'book' }) } }
+  const bookContext: WorkOrderLoanerActionContext = {
+    navigate,
+    page: { book: () => setDialog({ kind: 'book' }), matchPickup: () => setDialog({ kind: 'matchPickup' }) },
+  }
   const bookingContext: LoanerActionContext = {
     navigate,
     page: {
@@ -134,11 +141,15 @@ export function OrderLoanerActions({ order, customerName }: { order: WorkshopOrd
     ? { id: loaner.loanerVehicleId, bookings: [toLoanerBookingActionBooking(loaner, customerName)] }
     : null
 
-  useRegistryActionParam([bookAction], bookRecord, bookContext, access)
+  useRegistryActionParam([bookAction, matchAction], bookRecord, bookContext, access)
+  useOfferLoanerPickupMatch(order, () => {
+    if (matchAction.isAllowed(access)) setDialog((current) => current ?? { kind: 'matchPickup' })
+  })
   useRegistryActionParam(bookingActions, bookingRecord, bookingContext, access)
 
   return (
     <>
+      <OrderLoanerPickupNotice order={order} action={matchAction} record={bookRecord} context={bookContext} />
       {loaner ? (
         <BookedLoanerRow
           loaner={loaner}
