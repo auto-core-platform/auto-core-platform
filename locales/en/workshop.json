@@ -1152,7 +1152,7 @@
       "count_one": "{{count}} match",
       "count_other": "{{count}} matches",
       "none": "No match",
-      "outside": "Outside this view",
+      "outside": "More appointments",
       "opensOrder": "opens order",
       "more": "More matches – refine search",
       "searching": "Searching …",
