@@ -22,7 +22,13 @@ import {
   type WorkshopOrderRowActionContext,
 } from './work-order-row-actions'
 
+import deWorkshop from '../../../../../locales/de/workshop.json'
+
 const t = ((key: string) => key) as import('i18next').TFunction<'workshop'>
+const germanFileNameT = ((key: string, values?: { orderNo?: string }) =>
+  key === 'orderDetail.toast.jobCardFileName'
+    ? deWorkshop.orderDetail.toast.jobCardFileName.replace('{{orderNo}}', values?.orderNo ?? '')
+    : key) as import('i18next').TFunction<'workshop'>
 
 describe('work order row actions', () => {
   const definitions = createWorkshopOrderRowActions(t)
@@ -500,7 +506,7 @@ describe('work order row actions', () => {
     try {
       const runPromise = runGenerateWorkshopJobCardPdf(row, {
         generatePdf: { mutateAsync, isPending: false } as never,
-        t,
+        t: germanFileNameT,
         onPdfPendingChange,
       })
 
@@ -522,7 +528,7 @@ describe('work order row actions', () => {
       await runPromise
 
       expect(fetchSpy).toHaveBeenCalledTimes(2)
-      expect(downloadSpy).toHaveBeenCalledWith(pdfBlob, 'job_card_wo_1.pdf')
+      expect(downloadSpy).toHaveBeenCalledWith(pdfBlob, 'werkstattkarte_wo_1.pdf')
       expect(onPdfPendingChange).toHaveBeenLastCalledWith(false)
     } finally {
       fetchSpy.mockRestore()

@@ -33,7 +33,7 @@ vi.mock('@/api/workshop', () => ({
   workshopKeys: { detail: (id: string) => ['workshop', 'detail', id] },
   workshopOrderDetailQueryOptions: () => ({ queryFn: () => Promise.resolve(order) }),
 }))
-vi.mock('@/api/loaner-vehicles', () => ({ useCancelLoanerBooking: () => ({ mutateAsync: vi.fn() }), useNoShowLoanerBooking: () => ({ mutateAsync: vi.fn() }) }))
+vi.mock('@/api/loaner-vehicles', () => ({ useCancelLoanerBooking: () => ({ mutateAsync: vi.fn() }), useNoShowLoanerBooking: () => ({ mutateAsync: vi.fn() }), useRepairLoanerDamages: () => ({ mutateAsync: vi.fn() }) }))
 
 function setup() {
   const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>

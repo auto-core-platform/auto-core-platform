@@ -21,6 +21,8 @@ import { formatVehicleNoticeType, selectIntakeNotices } from '@/pages/vehicles/v
 import { OrderAbortNotice } from './OrderAbortNotice'
 import { OrderOpenFindings } from './OrderAdvisorPanels'
 import { hasOpenLoanerAtClosing, OrderOpenLoanerNotice } from './OrderOpenLoanerNotice'
+import { OrderDamageReleaseButton } from './OrderDamageReleaseButton'
+import { useOrderDamageRepair, type OrderDamageRepair } from './use-order-damage-repair'
 
 const STOPPED_STATUSES = ['COMPLETED', 'INVOICED', 'CANCELLED']
 
@@ -82,12 +84,25 @@ function loanerNotice(t: WorkshopT, order: WorkshopOrder): DocumentNotice[] {
   return [{ id: 'loaner', tone: 'warning', content: t(reserved ? 'orderHeader.loanerReservedTitle' : 'orderHeader.loanerOpenTitle') }]
 }
 
+function damageRepairNotice(t: WorkshopT, repair: OrderDamageRepair | null): DocumentNotice[] {
+  if (!repair) return []
+  return [
+    {
+      id: 'damage-repair',
+      tone: 'warning',
+      content: <span className="flex min-h-8 items-center font-medium">{t('loaner.damage.releaseQuestion')}</span>,
+      action: <OrderDamageReleaseButton repair={repair} />,
+    },
+  ]
+}
+
 /** The notices that apply, the most serious first. */
 function useOrderNotices(order: WorkshopOrder, checkInHref: string | null): DocumentNotice[] {
   const { t } = useTranslation('workshop')
   const access = useAccess()
   const findings = useOpenFindingCount(order.id)
   const checkInOpen = useCheckInOpen(order, checkInHref)
+  const damageRepair = useOrderDamageRepair(order)
   const readiness = useWarrantyReadiness(can(access, 'warranty_claim.read') ? order.id : '')
   const vehicleNotices = selectIntakeNotices(useVehicleNotices(order.vehicle.id, 'OPEN').data?.data ?? [])
   return [
@@ -96,6 +111,7 @@ function useOrderNotices(order: WorkshopOrder, checkInHref: string | null): Docu
     ...countNotice('findings', findings, (count) => t('orderPage.notice.findings', { count })),
     ...checkInNotice(t, checkInOpen ? checkInHref : null),
     ...loanerNotice(t, order),
+    ...damageRepairNotice(t, damageRepair),
     ...countNotice('warranty', readiness.data?.data?.length ?? 0, (count) => t('orderPage.notice.warranty', { count })),
     ...vehicleNotices.map((notice) => ({
       id: notice.id,
@@ -110,15 +126,15 @@ export function WorkshopOrderNotices({ order, checkInHref }: { order: WorkshopOr
   const notices = useOrderNotices(order, checkInHref)
   const onlyCheckIn = notices.length === 1 && notices[0].id === 'check-in'
   // Behind a more serious notice its line and its step stand with the details.
-  const checkIn = notices.slice(1).find(({ id }) => id === 'check-in')
+  const behind = notices.slice(1).filter(({ id }) => id === 'check-in' || id === 'damage-repair')
   const details = (
     <>
-      {checkIn ? (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          {checkIn.content}
-          {checkIn.action}
+      {behind.map((notice) => (
+        <div key={notice.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          {notice.content}
+          {notice.action}
         </div>
-      ) : null}
+      ))}
       <SafetyDefectWarning order={order} />
       <OrderAbortNotice order={order} />
       <OrderOpenFindings order={order} />

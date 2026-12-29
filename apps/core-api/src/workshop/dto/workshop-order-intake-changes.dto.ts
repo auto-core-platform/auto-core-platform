@@ -2,9 +2,22 @@ import { ApiProperty } from '@nestjs/swagger';
 
 export class WorkshopOrderIntakeChangeDto {
   @ApiProperty({
-    enum: ['callbackPhone', 'approvalLimitCents', 'odometer', 'fuelLevel'],
+    enum: [
+      'callbackPhone',
+      'approvalLimitCents',
+      'odometer',
+      'fuelLevel',
+      'customer',
+      'vehicle',
+    ],
   })
-  field!: 'callbackPhone' | 'approvalLimitCents' | 'odometer' | 'fuelLevel';
+  field!:
+    | 'callbackPhone'
+    | 'approvalLimitCents'
+    | 'odometer'
+    | 'fuelLevel'
+    | 'customer'
+    | 'vehicle';
 
   @ApiProperty({ type: String, nullable: true })
   before!: string | null;

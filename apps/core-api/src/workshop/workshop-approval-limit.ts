@@ -32,13 +32,13 @@ export type ApprovalLimitVersion = {
   approvals?: { decided_at: Date }[];
 };
 
-const UNSENT_STATUSES: ReadonlySet<WorkshopEstimateStatus> = new Set([
-  WorkshopEstimateStatus.DRAFT,
-  WorkshopEstimateStatus.SUPERSEDED,
-]);
+export const UNSENT_ESTIMATE_STATUSES: ReadonlySet<WorkshopEstimateStatus> =
+  new Set([WorkshopEstimateStatus.DRAFT, WorkshopEstimateStatus.SUPERSEDED]);
 
 function wasSent(version: ApprovalLimitVersion): boolean {
-  return Boolean(version.sent_at) || !UNSENT_STATUSES.has(version.status);
+  return (
+    Boolean(version.sent_at) || !UNSENT_ESTIMATE_STATUSES.has(version.status)
+  );
 }
 
 /**

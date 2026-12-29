@@ -76,6 +76,8 @@ export type LoanerVehicleResponse = {
   pickerl: LoanerPickerl | null;
   active: boolean;
   prepareAfterReturn: boolean;
+  openOrderNumber?: string;
+  openOrderPeriods?: { orderNumber: string; from: Date; to?: Date }[];
   createdAt: Date;
   updatedAt: Date;
   vehicle?: {

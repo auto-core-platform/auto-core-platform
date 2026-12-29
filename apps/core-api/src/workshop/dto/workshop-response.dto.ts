@@ -480,6 +480,13 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   loanerBooking?: WorkshopOrderLoanerBookingSummaryDto | null;
 
   @ApiProperty({
+    required: false,
+    description:
+      'AUT-3996: set when the car of the order belongs to the loaner fleet.',
+  })
+  loanerVehicleId?: string;
+
+  @ApiProperty({
     type: () => WorkshopLaborSummaryDto,
     required: false,
     description:

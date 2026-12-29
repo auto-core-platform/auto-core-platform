@@ -54,7 +54,7 @@ export function isFleetVehicleBookable(vehicle: Pick<LoanerVehicle, 'status' | '
 }
 
 function isFreeNow(vehicle: LoanerVehicle, bookings: LoanerBooking[], now: Date) {
-  if (!isFleetVehicleBookable(vehicle) || vehicle.status === 'ON_LOAN' || occupancyOf(bookings, vehicle.id, now).current) return false
+  if (!isFleetVehicleBookable(vehicle) || vehicle.openOrderNumber || vehicle.status === 'ON_LOAN' || occupancyOf(bookings, vehicle.id, now).current) return false
   return !bookings.some(
     (booking) =>
       booking.loanerVehicleId === vehicle.id &&
@@ -108,14 +108,28 @@ export type WeekBar = {
   overdue: boolean
 }
 
+/** Indexes of the days a period touches; without an end it runs through the rest of the week. */
+function coveredDays(from: Date, to: Date | null, days: Date[]): number[] {
+  return days.flatMap((day, index) => (from < atHour(day, 1, 0) && (to === null || to > day) ? [index] : []))
+}
+
+export type WeekOrderBar = { orderNumber: string; first: number; last: number }
+
+/** AUT-3996: one bar per open workshop order that keeps the vehicle away on a day of the week. */
+export function weekOrderBars(vehicle: Pick<LoanerVehicle, 'openOrderPeriods'>, days: Date[]): WeekOrderBar[] {
+  return (vehicle.openOrderPeriods ?? []).flatMap((period) => {
+    const covered = coveredDays(new Date(period.from), period.to ? new Date(period.to) : null, days)
+    if (covered.length === 0) return []
+    return [{ orderNumber: period.orderNumber, first: covered[0], last: covered[covered.length - 1] }]
+  })
+}
+
 function weekBar(booking: LoanerBooking, days: Date[], now: Date): WeekBar | null {
   const overdue = booking.status === 'HANDED_OVER' && new Date(booking.plannedTo) <= now
   const from = new Date(booking.plannedFrom)
   // An overdue car has no known return: it blocks every day, like the booking check does.
   const to = overdue ? null : new Date(booking.plannedTo)
-  const covered = days.flatMap((day, index) =>
-    from < atHour(day, 1, 0) && (to === null || to > day) ? [index] : [],
-  )
+  const covered = coveredDays(from, to, days)
   if (covered.length === 0) return null
   return { booking, first: covered[0], last: covered[covered.length - 1], overdue }
 }

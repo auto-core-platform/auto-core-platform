@@ -32,7 +32,8 @@ import { useWarrantyClaims } from '@/api/warranty-claims'
 import { useAuthSession } from '@/api/auth-session'
 import { useBookingRequestHistory, useBookingRequests } from '@/api/online-booking'
 import { useOpenLoanerFees } from '@/api/loaner-fees'
-import { useLoanerBooking, useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
+import { useOrderDamageRepair } from '@/pages/workshop/components/use-order-damage-repair'
+import { useLoanerBooking, useLoanerBookings, useLoanerFleet, useLoanerVehicleDamages } from '@/api/loaner-vehicles'
 import { useVehicleStockActionRecord } from '@/features/actions/vehicle-stock-prep-orders'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
 
@@ -42,11 +43,14 @@ function idOfEntity(recordRef: GlobalSearchRecordRef | null, entity: GlobalSearc
 }
 
 /** Fleet, bookings and open cost behind the loaner page's sub-menu actions. */
-function useLoanerPaletteLists(enabled: boolean, access: Access | null | undefined) {
+function useLoanerPaletteLists(enabled: boolean, access: Access | null | undefined, focusedId: string) {
   const fleet = useLoanerFleet(undefined, { enabled })
   const bookings = useLoanerBookings(undefined, { enabled })
   const fees = useOpenLoanerFees({ enabled: enabled && can(access, 'loaner.booking.read') })
+  const focused = fleet.data?.data.find((vehicle) => vehicle.id === focusedId)
+  const damages = useLoanerVehicleDamages(can(access, 'loaner.vehicle.update') ? focused?.id : null)
   return {
+    loanerDamages: damages.data?.data,
     loanerFleet: fleet.data?.data,
     loanerBookings: bookings.data?.data,
     loanerFees: fees.data?.data,
@@ -76,7 +80,11 @@ function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled:
   const warrantyApprovalsQuery = useWarrantyApprovals(
     can(access, 'warranty_claim.read') ? idOfEntity(recordRef, 'workshop_order', enabled) : '',
   )
-  const loanerLists = useLoanerPaletteLists(enabled && recordRef?.entity === 'loaner_vehicle', access)
+  const loanerLists = useLoanerPaletteLists(
+    enabled && recordRef?.entity === 'loaner_vehicle',
+    access,
+    idOfEntity(recordRef, 'loaner_vehicle', enabled),
+  )
   const bookingRequestLists = useBookingRequestPaletteLists(enabled && recordRef?.entity === 'booking_request')
   return {
     ...bookingRequestLists,
@@ -156,7 +164,9 @@ function useOrderPaletteData(workshopOrderId: string, access: Access | null | un
   const draft = useLatestDraftLineState(estimateQuery.data)
   const notices = useVehicleNotices(canOpenBackOfficeDetail(access) ? (orderQuery.data?.vehicle?.id ?? '') : '', 'OPEN')
   const signature = useOrderSignaturePaletteData(estimateQuery.data, access)
+  const orderDamageRepair = useOrderDamageRepair(orderQuery.data)
   return {
+    orderDamageRepair,
     order: orderQuery.data,
     noticeTargets: selectNoticeTargets(notices.data?.data ?? []),
     workOrderEstimate: estimateQuery.data,
