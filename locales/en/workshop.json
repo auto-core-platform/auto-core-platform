@@ -5740,6 +5740,40 @@
       "NO_REGISTER": "No register available"
     }
   },
+  "orderDocuments": {
+    "title": "Documents",
+    "internal": "Internal",
+    "add": "Add file",
+    "camera": "Take photo",
+    "dropHint": "Drop files here",
+    "uploading": "Uploading…",
+    "uploadFailed": "Upload failed",
+    "tooLarge": "Larger than 20 MB",
+    "empty": "No documents yet",
+    "loading": "Loading…",
+    "loadFailed": "Documents not loaded",
+    "retry": "Try again",
+    "downloadFile": "Download file",
+    "deleteFile": "Delete file",
+    "restoreFile": "Restore file",
+    "download": "Download",
+    "delete": "Delete",
+    "undo": "Undo",
+    "deletedBy": "Deleted: {{meta}}",
+    "kind": "Kind: {{name}}",
+    "openFailed": "File not loaded",
+    "deleteFailed": "Delete failed",
+    "restoreFailed": "Restore failed",
+    "categoryFailed": "Kind not changed",
+    "fromCheckIn": "Intake",
+    "fromTask": "Task",
+    "category": {
+      "REPORT": "Expert report",
+      "INSURANCE": "Insurance",
+      "PHOTO": "Photo",
+      "OTHER": "Other"
+      }
+    },
   "orderPartyChange": {
     "changeCustomer": "Change customer",
     "changeVehicle": "Change vehicle",
