@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react'
 import { laborStandardHours } from '@/components/workshop/labor-resolution'
 import type { WorkshopTask } from '@/api/types'
 
-const TICK_MS = 30_000
 const HOUR_MS = 3_600_000
 
 export const HOURS_FORMAT = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
@@ -38,16 +36,4 @@ export function plannedHours(task: Pick<WorkshopTask, 'lineItems'>): number {
 export function actualHoursNow(task: HoursTask, now: number): number {
   const manual = laborLinesOf(task).filter((line) => line.actualHours != null)
   return manual.length > 0 ? manual.reduce((sum, line) => sum + (line.actualHours ?? 0), 0) : clockedHours(task, now)
-}
-
-/** The current time, ticking while `active` so a running entry keeps counting. */
-export function useNow(active: boolean): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!active) return undefined
-    setNow(Date.now())
-    const timer = window.setInterval(() => setNow(Date.now()), TICK_MS)
-    return () => window.clearInterval(timer)
-  }, [active])
-  return now
 }

@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
 
 import type { WorkshopTask } from '@/api/types'
-import { billedHours, clockedHours, HOURS_FORMAT, isClockRunning, plannedHours, useNow } from '@/features/workshop/clocked-time'
+import { useNow } from '@/hooks/use-now'
+import { billedHours, clockedHours, HOURS_FORMAT, isClockRunning, plannedHours } from '@/features/workshop/clocked-time'
 import { formatNumber } from '@/lib/format'
 
 /** AUT-4060 "Soll · Gestempelt · Verrechnet" of a task with clocked time. */
