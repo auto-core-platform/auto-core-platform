@@ -1762,7 +1762,9 @@
       "noBillable": "No billable items (€ 0.00).",
       "notifyAddress": "To {{email}}",
       "notifyNoAddress": "No confirmed email address",
-      "notifyUnconfirmed": "{{email}} (not confirmed)"
+      "notifyUnconfirmed": "{{email}} (not confirmed)",
+      "running": "running",
+      "billed": "Billed {{value}} h"
     },
     "deleteTaskTitle": "Delete task?",
     "deleteTaskDescription": "Delete \"{{title}}\" from this workshop order? This also removes its parts and labor lines.",
@@ -3325,6 +3327,10 @@
       "parts": "Matching parts",
       "package": "Package",
       "deduction": "Deduction"
+    },
+    "clocked": {
+      "line": "Planned {{planned}} · Clocked {{clocked}} · Billed {{billed}}",
+      "running": "running"
     }
   },
   "taskLineEditor": {
@@ -5756,5 +5762,13 @@
       "INVOICE": "Invoice exists – can no longer be changed",
       "VEHICLE_RECORDS": "Vehicle data recorded – car stays"
     }
+  },
+  "missingWork": {
+    "title": "What is missing?",
+    "noLine": "{{clocked}} h clocked, no labor",
+    "overBilled": "{{clocked}} h clocked, {{billed}} h billed",
+    "running": "running",
+    "apply": "Apply",
+    "applyFor": "Apply clocked time: {{task}}"
   }
 }
