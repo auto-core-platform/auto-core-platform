@@ -61,6 +61,8 @@ export type WorkshopOrderListRow = {
   customer: string
   vehicle: string
   plate?: string | null
+  /** AUT-4041 */
+  keyTag?: string | null
   openedAt: string
   total?: number | null
   status: WorkshopOrder['status']

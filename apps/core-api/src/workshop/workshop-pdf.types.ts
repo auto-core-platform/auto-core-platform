@@ -29,6 +29,7 @@ export type WorkshopOrderForPdf = {
   fuel_level: number | null;
   reported_issue: string | null;
   workshop_note: string | null;
+  key_tag?: string | null;
   priority?: WorkshopOrderPriority | null;
   scheduled_start_at?: Date | null;
   scheduled_end_at?: Date | null;

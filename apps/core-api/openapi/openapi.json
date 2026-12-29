@@ -86624,6 +86624,10 @@
             "type": "string",
             "nullable": true
           },
+          "key_tag": {
+            "type": "string",
+            "nullable": true
+          },
           "approval_limit_cents": {
             "type": "number",
             "nullable": true
@@ -87087,6 +87091,7 @@
               "approvalLimitCents",
               "odometer",
               "fuelLevel",
+              "keyTag",
               "customer",
               "vehicle"
             ]
@@ -87240,6 +87245,12 @@
             "nullable": true,
             "maxLength": 40,
             "description": "Callback number for this order; null or blank clears it."
+          },
+          "keyTag": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 20,
+            "description": "Key tag number or hook (AUT-4041); null or blank clears it."
           },
           "approvalLimitCents": {
             "type": "number",
@@ -92519,6 +92530,9 @@
           "key_count": {
             "type": "number"
           },
+          "key_tag": {
+            "type": "string"
+          },
           "warning_lights": {
             "type": "array",
             "items": {
@@ -92599,6 +92613,7 @@
           "damage_markers_json",
           "items_left",
           "key_count",
+          "key_tag",
           "warning_lights",
           "odometer",
           "fuel_level",
@@ -92728,6 +92743,12 @@
             "minimum": 0,
             "maximum": 10,
             "nullable": false
+          },
+          "key_tag": {
+            "type": "string",
+            "maxLength": 20,
+            "nullable": false,
+            "description": "Key tag number or hook (AUT-4041); '' clears it."
           },
           "warning_lights": {
             "nullable": false,

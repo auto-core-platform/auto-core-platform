@@ -15,6 +15,7 @@ const RESTORED_COLUMNS = {
   pickup_promised_at: true,
   callback_phone: true,
   approval_limit_cents: true,
+  key_tag: true,
   bill_to_customer_id: true,
   approver_kind: true,
   approver_customer_id: true,
