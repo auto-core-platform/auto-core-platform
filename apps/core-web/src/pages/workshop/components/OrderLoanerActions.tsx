@@ -15,7 +15,7 @@ import {
   type LoanerBookingActionDefinition,
 } from '@/features/actions/loaner-actions'
 import { requestLoanerReturn } from '@/features/actions/loaner-return-request'
-import { RegistryActionButton, RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import {
@@ -114,8 +114,8 @@ function LoanerDialogs({
 }
 
 /**
- * Loaner actions of the work order: book one in the header (customer, order and period from the order), or hand
- * over, extend and return the booked one in the facts bar, which shows the loaner itself. Cmd+K runs the same actions through `?action=<id>`.
+ * Loaner actions of the work order: hand over, extend and return the booked one. Booking one (customer, order and
+ * period from the order) starts in the "⋯" of the order; its dialog is here. Cmd+K runs the same actions through `?action=<id>`.
  */
 export function OrderLoanerActions({ order, customerName }: { order: WorkshopOrder; customerName: string }) {
   const { t } = useTranslation('workshop')
@@ -153,18 +153,7 @@ export function OrderLoanerActions({ order, customerName }: { order: WorkshopOrd
           context={bookingContext}
           hideReturn={hasOpenLoanerAtClosing(order)}
         />
-      ) : (
-        <div>
-          <RegistryActionButton
-            action={bookAction}
-            record={bookRecord}
-            runContext={bookContext}
-            access={access}
-            label={t('orderHeader.loanerBook')}
-            className='min-h-11'
-          />
-        </div>
-      )}
+      ) : null}
       <LoanerDialogs dialog={dialog} order={order} customerName={customerName} onClose={() => setDialog(null)} />
     </>
   )

@@ -46,16 +46,23 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
   let mailer: FakeEmailProvider;
   let photoBytes: Buffer;
   const env = { ...process.env };
+  /** Signatures are read back and checked against their digest, so the mock keeps what was stored. */
+  const storedSignatures = new Map<string, Buffer>();
   const mockMediaStorage: Partial<MechanicMediaStorage> = {
     uploadCheckInPhoto: jest.fn().mockImplementation(async (params) => ({
       storageBucket: 'test-workshop-media-bucket',
       storageKey: `tenants/t/check-in/${params.objectId ?? 'photo'}.jpg`,
     })),
-    uploadCheckInSignature: jest.fn().mockImplementation(async (params) => ({
-      storageBucket: 'test-workshop-media-bucket',
-      storageKey: `tenants/t/check-in/${params.objectId ?? 'signature'}.png`,
-    })),
-    readObjectBytes: jest.fn().mockImplementation(async () => photoBytes),
+    uploadCheckInSignature: jest.fn().mockImplementation(async (params) => {
+      const storageKey = `tenants/t/check-in/${params.objectId ?? 'signature'}.png`;
+      storedSignatures.set(storageKey, params.bytes);
+      return { storageBucket: 'test-workshop-media-bucket', storageKey };
+    }),
+    readObjectBytes: jest
+      .fn()
+      .mockImplementation(
+        async (_bucket, key) => storedSignatures.get(key) ?? photoBytes,
+      ),
     generateSignedReadUrl: jest
       .fn()
       .mockResolvedValue('https://example.test/photo.jpg'),
@@ -545,6 +552,216 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
         .set('Authorization', `Bearer ${authToken}`)
         .send({ expected_revision: 2, items_left: 'Nachtrag' })
         .expect(409);
+    });
+  });
+
+  describe('additions after completion (AUT-3916)', () => {
+    let url: string;
+    let addendaUrl: string;
+    const addendumId = '39160000-0000-4000-8000-000000000001';
+    const signedId = '39160000-0000-4000-8000-000000000002';
+
+    const storedCheckIn = () =>
+      runWithTenantContext(tenantId, () =>
+        base.workshopCheckIn.findFirstOrThrow({
+          where: { tenant_id: tenantId, workshop_order_id: orderId },
+        }),
+      );
+    const add = (
+      fields: Record<string, string>,
+      authorization = `Bearer ${authToken}`,
+    ) => {
+      const req = request(app.getHttpServer())
+        .post(addendaUrl)
+        .set('Authorization', authorization);
+      for (const [name, value] of Object.entries({
+        acknowledgement_locale: 'de',
+        ...fields,
+      })) {
+        void req.field(name, value);
+      }
+      return req;
+    };
+
+    beforeAll(() => {
+      url = `/api/workshop/orders/${orderId}/check-in`;
+      addendaUrl = `${url}/addenda`;
+    });
+
+    it('WHEN an addendum with damage and photo is added without the customer THEN it is stored with time and staff name and the original stays the same', async () => {
+      const before = await storedCheckIn();
+      expect(before.status).toBe('COMPLETED');
+
+      const res = await add({
+        id: addendumId,
+        text: 'Delle am Heck entdeckt',
+        zone_id: 'BOOT',
+        damage_type: 'DENT',
+      })
+        .attach('photos', photoBytes, {
+          filename: 'delle.png',
+          contentType: 'image/png',
+        })
+        .expect(201);
+      expect(res.body).toMatchObject({
+        id: addendumId,
+        text: 'Delle am Heck entdeckt',
+        zone_id: 'BOOT',
+        damage_type: 'DENT',
+        created_by_name: 'Advisor',
+        signed_by_name: null,
+      });
+      expect(res.body.photo_urls).toHaveLength(1);
+      expect(Date.parse(res.body.created_at)).not.toBeNaN();
+
+      const after = await storedCheckIn();
+      expect(after.content_sha256).toBe(before.content_sha256);
+      expect(after.snapshot_json).toEqual(before.snapshot_json);
+      expect(after.revision).toBe(before.revision);
+      expect(after.updatedAt).toEqual(before.updatedAt);
+
+      const list = await request(app.getHttpServer())
+        .get(addendaUrl)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(list.body.data).toHaveLength(1);
+    });
+
+    it('answers a repeat with the stored addendum, refuses other content under its id and offers no change', async () => {
+      const same = {
+        id: addendumId,
+        text: 'Delle am Heck entdeckt',
+        zone_id: 'BOOT',
+        damage_type: 'DENT',
+      };
+      const png = { filename: 'delle.png', contentType: 'image/png' };
+      await add(same).attach('photos', photoBytes, png).expect(200);
+      const otherPhoto = Buffer.concat([photoBytes, Buffer.from([0])]);
+      // Built one by one: supertest binds the server when a request is created.
+      for (const changed of [
+        () =>
+          add({ ...same, text: 'Anders' }).attach('photos', photoBytes, png),
+        () =>
+          add({ ...same, damage_type: 'SCRATCH' }).attach(
+            'photos',
+            photoBytes,
+            png,
+          ),
+        () => add(same),
+        () => add(same).attach('photos', otherPhoto, png),
+        () =>
+          add(same)
+            .attach('photos', photoBytes, png)
+            .attach('photos', photoBytes, png),
+      ]) {
+        const res = await changed().expect(409);
+        expect(res.body.code).toBe('CHECK_IN_ADDENDUM_CHANGED');
+      }
+      for (const method of ['patch', 'delete'] as const) {
+        await request(app.getHttpServer())
+          [method](`${addendaUrl}/${addendumId}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(404);
+      }
+    });
+
+    it('WHEN the customer signs THEN the PDF lists both addenda apart with time, name and signature state', async () => {
+      await add({
+        id: signedId,
+        text: 'Zweiter Schluessel uebergeben',
+        signed_by_name: 'Pilot Customer',
+        acknowledgement_version: 'check-in-addendum-signature-v1',
+      })
+        .attach('signature', photoBytes, {
+          filename: 'signature.png',
+          contentType: 'image/png',
+        })
+        .expect(201);
+
+      const text = (await downloadPdf(orderId)).toLowerCase();
+      const stored = await request(app.getHttpServer())
+        .get(addendaUrl)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const snapshot = (await storedCheckIn()).snapshot_json as unknown as {
+        protocol: { time_zone: string };
+      };
+      const time = new Intl.DateTimeFormat('de-AT', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: snapshot.protocol.time_zone,
+      });
+      const headings = (stored.body.data as Array<{ created_at: string }>).map(
+        (addendum, index) =>
+          `Nachtrag ${index + 1} · ${time.format(new Date(addendum.created_at))} · Advisor`,
+      );
+      expect(headings).toHaveLength(2);
+      // Apart from the signed record: the section follows the customer confirmation.
+      expect(
+        text.indexOf(lettersAndDigits('Nachträge').toLowerCase()),
+      ).toBeGreaterThan(
+        text.indexOf(lettersAndDigits('Kundenbestätigung').toLowerCase()),
+      );
+      for (const expected of [
+        'Nachträge',
+        ...headings,
+        'Delle am Heck entdeckt',
+        'Ohne Unterschrift des Kunden ergänzt',
+        'Nachtrag 2',
+        'Zweiter Schluessel uebergeben',
+        'zur Kenntnis genommen',
+      ]) {
+        expect(text).toContain(lettersAndDigits(expected).toLowerCase());
+      }
+    });
+
+    it('rejects an empty text and a half-given damage or signature', async () => {
+      const id = '39160000-0000-4000-8000-000000000003';
+      await add({ id, text: '' }).expect(400);
+      const rejected: Record<string, string>[] = [
+        { id, text: '   ' },
+        { id, text: 'Delle', zone_id: 'BOOT' },
+        { id, text: 'Delle', signed_by_name: 'Pilot Customer' },
+      ];
+      for (const fields of rejected) {
+        const res = await add(fields).expect(422);
+        expect(res.body.code).toBe('CHECK_IN_ADDENDUM_INVALID');
+      }
+    });
+
+    it('returns 403 for a technician and 404 across tenants', async () => {
+      const id = '39160000-0000-4000-8000-000000000004';
+      await add({ id, text: 'Delle' }, techToken).expect(403);
+      await request(app.getHttpServer())
+        .get(addendaUrl)
+        .set('Authorization', techToken)
+        .expect(403);
+      await add({ id, text: 'Delle' }, `Bearer ${otherAuthToken}`).expect(404);
+      await request(app.getHttpServer())
+        .get(addendaUrl)
+        .set('Authorization', `Bearer ${otherAuthToken}`)
+        .expect(404);
+    });
+
+    it('refuses an addendum on a draft check-in and on a cancelled order', async () => {
+      const draftOrderId = (await createOrder('WO-AUT3916')).id;
+      const draftUrl = `/api/workshop/orders/${draftOrderId}/check-in`;
+      await request(app.getHttpServer())
+        .post(draftUrl)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ id: '39160000-0000-4000-8000-000000000005' })
+        .expect(201);
+      addendaUrl = `${draftUrl}/addenda`;
+      const id = '39160000-0000-4000-8000-000000000006';
+      const draft = await add({ id, text: 'Delle' }).expect(409);
+      expect(draft.body.code).toBe('CHECK_IN_ADDENDUM_NOT_COMPLETED');
+
+      await prisma.workshopOrder.update({
+        where: { id: draftOrderId, tenant_id: tenantId },
+        data: { status: 'CANCELLED' },
+      });
+      const cancelled = await add({ id, text: 'Delle' }).expect(409);
+      expect(cancelled.body.code).toBe('CHECK_IN_ADDENDUM_ORDER_CANCELLED');
     });
   });
 });

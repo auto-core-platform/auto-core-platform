@@ -58,6 +58,7 @@ async function openCheckIn(page: Page, { withChecklist = false } = {}): Promise<
     }
     return r.fulfill(json(checkIn))
   })
+  await page.route(route('/check-in/addenda'), (r) => r.fulfill(json({ data: [] })))
   await page.route(route('/check-in/media'), (r) => {
     if (r.request().method() !== 'POST') return r.fulfill(json({ data: [] }))
     const body = r.request().postDataBuffer()!

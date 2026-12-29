@@ -16,8 +16,8 @@ export function OrderAcceptAction({ order }: { order: WorkshopOrder }) {
   return (
     <>
       <Button
-        variant="default"
-        className="min-h-11"
+        size="lg"
+        className="max-md:min-h-11 max-md:px-4"
         data-action-id={ENTITY_ACTION_IDS.workOrderAccept}
         data-testid="workshop-order-accept"
         onClick={() => onOpenChange(true)}

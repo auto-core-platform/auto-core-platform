@@ -11,7 +11,6 @@ import {
   siteClock,
   toDayString,
 } from '../staff-task/staff-task.time.js';
-import { readTermsSnapshot } from './loaner-terms.helpers.js';
 
 /** AUT-3992: which legal deadline a damage claim has after the return. */
 export function loanerClaimRule(
@@ -89,11 +88,10 @@ const CLAIM_BOOKING_SELECT = {
   returned_at: true,
   damage_notes_in: true,
   damage_claim_due_on: true,
-  terms_snapshot: true,
+  agreed_daily_rate_cents: true,
   loaner_vehicle: {
     select: {
       display_name: true,
-      daily_rate_cents: true,
       site_id: true,
       vehicle: { select: { plate: true } },
       site: {
@@ -182,8 +180,7 @@ export async function syncLoanerDamageClaim(
   const { site } = booking.loaner_vehicle;
   const rule = loanerClaimRule(
     site.legal_entity.country_iso,
-    readTermsSnapshot(booking.terms_snapshot)?.dailyRateCents ??
-      booking.loaner_vehicle.daily_rate_cents,
+    booking.agreed_daily_rate_cents,
   );
   const dueOn = loanerClaimDueOn(
     rule,

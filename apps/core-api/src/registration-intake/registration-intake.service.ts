@@ -297,6 +297,7 @@ export class RegistrationIntakeService {
     state: string;
     workshopOrderId: string;
     capturedSiteId: string;
+    pickerlTaskSkipped?: boolean;
   }> {
     assertRegistrationIntakeRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
@@ -323,6 +324,8 @@ export class RegistrationIntakeService {
     const order = await this.workshopIntake.createAtSite(
       {
         ...dto,
+        // The car is here: a §57a tick never relaxes km and fuel on this route.
+        pickerlWithIntake: true,
         customerId: intake.applied_customer_id!,
         vehicleId: intake.applied_vehicle_id!,
       },
@@ -336,6 +339,9 @@ export class RegistrationIntakeService {
       state: 'APPLIED',
       workshopOrderId: order.id,
       capturedSiteId: intake.site_id,
+      ...(dto.createPickerlTask && {
+        pickerlTaskSkipped: !order.tasks?.some((task) => task.is_pickerl),
+      }),
     };
   }
 

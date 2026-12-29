@@ -15,6 +15,9 @@ export type WorkshopCheckInProtocolCopy = {
   approvalLimitLabel: string;
   loanerLabel: string;
   noLoaner: string;
+  addendaTitle: string;
+  addendumLabel: string;
+  addendumUnsigned: string;
   emailSubject: (orderNumber: string) => string;
   emailBody: (orderNumber: string, sender: string) => string;
 };
@@ -35,6 +38,9 @@ const COPY: Record<DisplayLanguage, WorkshopCheckInProtocolCopy> = {
     approvalLimitLabel: 'Freigabegrenze',
     loanerLabel: 'Ersatzwagen',
     noLoaner: 'Keiner',
+    addendaTitle: 'Nachträge',
+    addendumLabel: 'Nachtrag',
+    addendumUnsigned: 'Ohne Unterschrift des Kunden ergänzt',
     emailSubject: (orderNumber) =>
       `Annahmeprotokoll zum Auftrag ${orderNumber}`,
     emailBody: (orderNumber, sender) =>
@@ -55,6 +61,9 @@ const COPY: Record<DisplayLanguage, WorkshopCheckInProtocolCopy> = {
     approvalLimitLabel: 'Approval limit',
     loanerLabel: 'Loaner car',
     noLoaner: 'None',
+    addendaTitle: 'Addenda',
+    addendumLabel: 'Addendum',
+    addendumUnsigned: 'Added without the customer’s signature',
     emailSubject: (orderNumber) => `Check-in record for order ${orderNumber}`,
     emailBody: (orderNumber, sender) =>
       `Hello,\n\nattached you find the check-in record for order ${orderNumber}.\n\nKind regards\n${sender}`,

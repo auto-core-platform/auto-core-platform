@@ -491,7 +491,8 @@
           "downPaymentOpen": "Pay or cancel the down payment first",
           "draftElsewhere": "Accounting has the invoice draft",
           "paymentOpen": "Payment is open",
-          "settled": "Nothing left to pay"
+          "settled": "Nothing left to pay",
+          "ordered": "Parts are ordered"
         }
       },
       "lockedDraftTitle": "Invoice draft exists",

@@ -477,6 +477,10 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('does not expose identity resolution state from direct or customer-nested search vehicles', async () => {
+    Object.assign(mockPrisma, {
+      inspectionExchangeImport: { findMany: jest.fn().mockResolvedValue([]) },
+      externalInspectionResult: { findMany: jest.fn().mockResolvedValue([]) },
+    });
     mockPrisma.vehicle.findMany.mockResolvedValue([
       {
         id: 'v-1',

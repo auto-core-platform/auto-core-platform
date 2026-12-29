@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCheckInPage } from './utils/check-in-mocks'
+import { openDocumentsMenu } from './utils/workshop-order-page'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 const ORDER_ID = 'ws-check-in-all-ok-1'
@@ -259,7 +260,13 @@ test.describe('AUT-3913: customer not present', () => {
     await page.getByRole('button', { name: deWorkshop.checkIn.complete.action }).click()
 
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
-    await expect(page.getByTestId('check-in-protocol')).toBeVisible()
+    // Done: the page asks for the Annahme neither as main action nor as a notice, and offers its protocol.
+    const documents = await openDocumentsMenu(page)
+    const { title, print } = deWorkshop.checkIn.protocol
+    await expect(documents.getByRole('menuitem', { name: `${title}: ${print}` })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(documents).toBeHidden()
+    await expect(page.getByTestId('workshop-order-check-in-link')).toHaveCount(0)
     await expect(page.getByTestId('order-check-in-open')).toHaveCount(0)
     expect(requests).toEqual([expect.objectContaining({ reason: 'KEY_DROP' })])
     expect(problems).toEqual([])

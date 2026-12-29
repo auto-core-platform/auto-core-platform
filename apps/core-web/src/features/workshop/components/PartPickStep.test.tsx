@@ -1,19 +1,27 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 import { workshopOrderDetailQueryOptions } from '@/api/workshop'
 import { changeUiLanguage } from '@/lib/i18n'
 import { deWorkshop } from '@/test/de-workshop'
 import { PartPickStep } from './PartPickStep'
 
-function renderStep(approval: 'WAITING' | 'DECLINED' | null) {
+const auth = vi.hoisted(() => ({ role: 'TECH' as FixtureRole }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
+vi.mock('./WorkshopOrderPickDrawer', () => ({
+  WorkshopOrderPickDrawer: ({ open, orderId }: { open: boolean; orderId: string }) => (open ? <div role='dialog'>{orderId}</div> : null),
+}))
+
+function renderStep(approval: 'WAITING' | 'DECLINED' | null, inLine = false) {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
   client.setQueryData(workshopOrderDetailQueryOptions('order-1').queryKey, { id: 'order-1', pick_approval: approval })
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <PartPickStep orderId='order-1' />
+        <PartPickStep orderId='order-1' inLine={inLine} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -46,5 +54,20 @@ describe('PartPickStep (AUT-3875)', () => {
 
     expect(pickLink()).toBeInTheDocument()
     expect(screen.queryByText(deWorkshop.pick.queue.approval.waiting)).not.toBeInTheDocument()
+  })
+
+  it('picks from the line of the part without leaving the order', () => {
+    auth.role = 'SALES'
+    renderStep(null, true)
+    expect(pickLink()).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deWorkshop.partBlockers.pick }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('order-1')
+  })
+
+  it('offers no picking on the line without the right to it', () => {
+    auth.role = 'ACCOUNTING'
+    renderStep(null, true)
+    expect(screen.queryByRole('button', { name: deWorkshop.partBlockers.pick })).not.toBeInTheDocument()
   })
 })

@@ -72,13 +72,15 @@ describe('WorkshopCommunicationTimeline', () => {
     expect(screen.getByRole('listitem')).toHaveTextContent(/Erika Musterfrau hat .*zugestimmt, ohne Versand/)
   })
 
-  it('says the timeline is loading while the first read is pending', () => {
-    useCommunications.mockReturnValue(queryState({ isPending: true }))
+  it.each([
+    ['the first read is pending', { isPending: true }],
+    ['the customer has not been written to or decided yet', { data: [] }],
+  ])('shows no card while %s', (_case, state) => {
+    useCommunications.mockReturnValue(queryState(state))
 
-    render(<WorkshopCommunicationTimeline orderId="order-1" />)
+    const { container } = render(<WorkshopCommunicationTimeline orderId="order-1" />)
 
-    expect(screen.getByText('Kommunikation mit dem Kunden')).toBeInTheDocument()
-    expect(screen.getByText('Kommunikation wird geladen …')).toBeInTheDocument()
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('offers a retry when the timeline cannot be read', () => {
@@ -93,15 +95,6 @@ describe('WorkshopCommunicationTimeline', () => {
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(refetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('says so when the customer has not been written to or decided yet', () => {
-    useCommunications.mockReturnValue(queryState({ data: [] }))
-
-    render(<WorkshopCommunicationTimeline orderId="order-1" />)
-
-    expect(screen.getByText('Noch keine Kommunikation mit dem Kunden.')).toBeInTheDocument()
-    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
   })
 
   it('lists each entry in German, in the order it was given, with the time in Vienna', () => {

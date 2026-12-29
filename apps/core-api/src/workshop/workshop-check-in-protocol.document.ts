@@ -10,6 +10,10 @@ import {
   type TypstDocument,
 } from '../pdf-typst/typst-document.js';
 import { knownVehicleYear } from '../vehicle/vehicle-incomplete.util.js';
+import {
+  buildCheckInAddendaBlocks,
+  type CheckInProtocolAddendum,
+} from './workshop-check-in-addendum.document.js';
 import type { WorkshopCheckInEvidenceSnapshot } from './workshop-check-in-evidence-snapshot.js';
 import {
   getWorkshopCheckInProtocolCopy,
@@ -35,6 +39,8 @@ export type WorkshopCheckInProtocolInput = {
   /** False for check-ins signed before the request and commitments were frozen. */
   commitmentsRecorded: boolean;
   embedded: WorkshopCheckInPdfEmbeddedMedia;
+  /** Added after completion (AUT-3916); not part of the frozen snapshot. */
+  addenda?: CheckInProtocolAddendum[];
   documentLocale: DisplayLanguage;
   branding?: InvoiceSnapshot['branding'];
   logoPng?: Buffer;
@@ -242,8 +248,8 @@ function confirmationBlocks(
 }
 
 /**
- * The customer copy of the Annahme (AUT-3907). Built only from the frozen snapshot: no internal notes,
- * no tasks, no checklist and no internal-document badge.
+ * The customer copy of the Annahme (AUT-3907). The record itself is built only from the frozen snapshot: no
+ * internal notes, no tasks, no checklist and no internal-document badge. Addenda follow it, apart (AUT-3916).
  */
 export async function buildWorkshopCheckInProtocolDocument(
   input: WorkshopCheckInProtocolInput,
@@ -260,10 +266,15 @@ export async function buildWorkshopCheckInProtocolDocument(
     documentLocale,
     facts.time_zone,
   )(frozenAt);
+  const addenda = await buildCheckInAddendaBlocks(input.addenda ?? [], {
+    copy,
+    documentLocale,
+    dateTime: dateTimeFormatter(documentLocale, facts.time_zone),
+  });
   const title = `${copy.title} ${input.orderNumber}`;
   return {
     logoPng: branding?.logo ? input.logoPng : undefined,
-    images,
+    images: { ...images, ...addenda.images },
     // Frozen on completion: nobody can correct the text any more.
     substituteUnsupported: true,
     snapshot: {
@@ -294,6 +305,7 @@ export async function buildWorkshopCheckInProtocolDocument(
           : []),
         ...(input.commitmentsRecorded ? commitmentBlocks(input, copy) : []),
         ...confirmationBlocks(input, signature, completedAt),
+        ...addenda.blocks,
       ],
     },
   };

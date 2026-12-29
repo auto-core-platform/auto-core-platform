@@ -56,11 +56,11 @@ const PROTOCOL_SELECT = {
   loaner_vehicle_id: true,
   customer: LOANER_TERMS_BOOKING_SELECT.customer,
   additional_drivers: true,
+  agreed_daily_rate_cents: true,
   id: true,
   loaner_vehicle: {
     select: {
       display_name: true,
-      daily_rate_cents: true,
       insurance_note: true,
       vehicle: { select: { make: true, model: true, plate: true } },
       site: {

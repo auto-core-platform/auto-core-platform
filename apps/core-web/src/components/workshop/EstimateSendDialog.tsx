@@ -388,7 +388,7 @@ function EstimateSendDialogBody({
   const gate = useDialogSendGate({ totalGross, totalRefreshing, busy, unanswered: visit.unanswered, onClose })
 
   return (
-    <DialogContent onCloseAutoFocus={gate.onCloseAutoFocus}>
+    <DialogContent className='sm:max-w-xl' onCloseAutoFocus={gate.onCloseAutoFocus}>
       <DialogHeader>
         <DialogTitle>{t('estimateSend.title', { version: version.version })}</DialogTitle>
         <DialogDescription>{t('estimateSend.description')}</DialogDescription>

@@ -51,26 +51,28 @@ async function openOrder(page: Page, order: Record<string, unknown>) {
 }
 
 test.describe('Bill-to customer on the workshop order (AUT-638)', () => {
+  test.use({ hasTouch: true })
+
   for (const viewport of [{ width: 375, height: 812 }] as const) {
-    test(`${viewport.width}px: order and estimate show Auftraggeber and Rechnungsempfänger (DE)`, async ({ page }, testInfo) => {
+    test(`${viewport.width}px: facts and payer card show Auftraggeber and Rechnungsempfänger (DE)`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport)
       await openOrder(page, orderWith())
 
       const billTo = page.getByTestId('order-bill-to')
       await expect(billTo.getByText(deWorkshop.orderParties.billTo)).toBeVisible()
       await expect(page.getByTestId('order-bill-to-value')).toHaveText('Leasing Beispiel GmbH')
-      const summary = page.getByTestId('order-parties-summary')
-      await expect(summary.getByText(deWorkshop.orderParties.orderingCustomer)).toBeVisible()
-      await expect(summary.getByText(deWorkshop.orderParties.billTo)).toBeVisible()
-      await expect(page.getByTestId('order-parties-ordering')).toHaveText('Max Muster')
-      await expect(page.getByTestId('order-parties-bill-to')).toHaveText('Leasing Beispiel GmbH')
+      const card = page.getByTestId('order-payer-card')
+      await expect(card.getByText(deWorkshop.orderParties.orderingCustomer)).toBeVisible()
+      await expect(card.getByText('Max Muster', { exact: true })).toBeVisible()
+      const fact = page.getByTestId('order-fact-bill-to')
+      await expect(fact).toContainText('Leasing Beispiel GmbH')
       if (viewport.width < 600) {
-        expect(await controlsShorterThan44(billTo)).toEqual([])
+        expect(await controlsShorterThan44(card)).toEqual([])
         await expectNoPageScroll(page)
       }
       await expect(page.getByText(/geladen/i)).toHaveCount(0)
-      await attach(page, testInfo, `order-bill-to-shown-de-${viewport.width}`, summary)
-      await attach(page, testInfo, `order-bill-to-card-de-${viewport.width}`, billTo)
+      await attach(page, testInfo, `order-bill-to-shown-de-${viewport.width}`, fact)
+      await attach(page, testInfo, `order-bill-to-card-de-${viewport.width}`, card)
     })
   }
 
@@ -79,7 +81,7 @@ test.describe('Bill-to customer on the workshop order (AUT-638)', () => {
     await openOrder(page, orderWith({ status: 'INVOICED' }))
 
     await expect(page.getByTestId('order-bill-to-value')).toHaveText('Leasing Beispiel GmbH')
-    await expect(page.getByTestId('order-bill-to').getByRole('button')).toHaveCount(0)
+    await expect(page.getByTestId('order-payer-card').getByRole('button')).toHaveCount(0)
     await attach(page, testInfo, 'order-bill-to-invoiced-readonly-de-1280', page.getByTestId('order-bill-to'))
   })
 
@@ -101,7 +103,8 @@ test.describe('Bill-to customer on the workshop order (AUT-638)', () => {
     })
     await openOrder(page, orderWith({ bill_to_customer_id: null, bill_to_customer: null }))
 
-    await page.getByRole('button', { name: deWorkshop.orderParties.set }).click()
+    await page.getByRole('button', { name: deWorkshop.orderPage.side.payerChange }).click()
+    await page.getByRole('menuitem', { name: deWorkshop.orderParties.set }).click()
     await page.getByRole('combobox', { name: deWorkshop.orderParties.billTo }).click()
     await expect(page.getByRole('option', { name: 'Leasing Beispiel GmbH' })).toBeVisible()
     await expect(page.getByRole('option', { name: 'Max Muster' })).toHaveCount(0)

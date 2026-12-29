@@ -443,6 +443,8 @@ function fetchLoanerBookings({ prisma, tenantId, customerId }: Scope) {
       damage_notes_in: true,
       driver_licence_checked: true,
       notes: true,
+      agreed_daily_rate_cents: true,
+      daily_rate_reason: true,
       createdAt: true,
       additional_drivers: true,
       terms_snapshot: true,

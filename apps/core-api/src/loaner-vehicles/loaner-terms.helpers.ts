@@ -77,6 +77,7 @@ export function resolveTermsText(
 export const LOANER_TERMS_BOOKING_SELECT = {
   id: true,
   additional_drivers: true,
+  agreed_daily_rate_cents: true,
   customer: {
     select: {
       first_name: true,
@@ -89,7 +90,6 @@ export const LOANER_TERMS_BOOKING_SELECT = {
   },
   loaner_vehicle: {
     select: {
-      daily_rate_cents: true,
       insurance_note: true,
       site: {
         select: {
@@ -137,7 +137,7 @@ export function buildTermsSnapshot(
     }),
     returnPlace: version.return_place,
     deductibleCents: version.deductible_cents,
-    dailyRateCents: booking.loaner_vehicle.daily_rate_cents,
+    dailyRateCents: booking.agreed_daily_rate_cents,
     freeKm: version.free_km,
     pricePerKmCents: version.price_per_km_cents,
     insuranceNote: booking.loaner_vehicle.insurance_note,

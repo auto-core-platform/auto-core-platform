@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { openOrderNotices } from './utils/workshop-order-page'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 
 const ORDER_ID = 'order-aut2002'
@@ -151,8 +152,9 @@ async function openOrder(
 }
 
 async function fillReturn(page: Page) {
-  await page.getByLabel('Kilometerstand').fill('15100')
-  await page.getByRole('radio', { name: '¼' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Kilometerstand').fill('15100')
+  await dialog.getByRole('radio', { name: '¼' }).click()
 }
 
 test.describe('Workshop order with open loaner (AUT-2002)', () => {
@@ -160,7 +162,9 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
     const errors = collectBrowserErrors(page)
     await openOrder(page, { status: 'INVOICED', loaner: loanerSummary })
 
+    await openOrderNotices(page)
     const notice = page.getByTestId('order-open-loaner-notice')
+    await expect(notice).toBeVisible()
     await expect(notice).toContainText(DE_WORKSHOP.orderHeader.loanerOpenTitle)
     await expect(notice).toContainText('W-ERS1UA')
     await testInfo.attach('order-open-loaner-notice-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
@@ -189,6 +193,7 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
         const errors = collectBrowserErrors(page)
         await page.setViewportSize({ width: 375, height: 800 })
         await openOrder(page, { status: 'COMPLETED', loaner: { ...loanerSummary, status: 'RESERVED' } })
+        await openOrderNotices(page)
         const notice = page.getByTestId('order-open-loaner-notice')
         await notice.getByRole('button', { name: open }).click()
         await page.getByRole('alertdialog').getByRole('button', { name: confirm }).click()
@@ -206,16 +211,17 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
       await page.setViewportSize({ width, height: 900 })
       await openOrder(page, { status: 'COMPLETED', loaner: { ...loanerSummary, status: 'RESERVED' } })
       const actions = page.getByTestId('order-loaner-actions')
-      const fact = page.getByTestId('order-loaner-fact')
-      await expect(fact).toContainText('Reserviert')
+      // The state stands as a badge in the head of the loaner card.
+      const card = page.getByTestId('order-loaner-card')
+      await expect(card.getByText('Reserviert', { exact: true })).toBeVisible()
       await actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerHandOver }).click()
-      await page.getByLabel('Kilometerstand').fill('15000')
+      await page.getByRole('dialog').getByLabel('Kilometerstand').fill('15000')
       await page.getByRole('radio', { name: '¼' }).click()
       await page.getByLabel('Führerschein geprüft').check()
       await page.getByRole('button', { name: 'Übergabe speichern' }).click()
       await expect(page.getByRole('dialog')).toBeHidden()
-      await expect(fact).not.toContainText('Reserviert')
-      await expect(fact).toContainText('Übergeben')
+      await expect(card).not.toContainText('Reserviert')
+      await expect(card.getByText('Übergeben', { exact: true })).toBeVisible()
       await expect(actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerHandOver })).toHaveCount(0)
       await expect(actions.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerExtend })).toBeVisible()
       expect(errors).toEqual([])
@@ -242,7 +248,7 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
       },
     })
     await page.getByTestId('order-loaner-actions').getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerHandOver }).click()
-    await page.getByLabel('Kilometerstand').fill('15000')
+    await page.getByRole('textbox', { name: 'Kilometerstand' }).fill('15000')
     await page.getByRole('radio', { name: '¼' }).click()
     await page.getByLabel('Führerschein geprüft').check()
     await page.getByRole('button', { name: 'Übergabe speichern' }).click()
@@ -276,6 +282,7 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
   test('a failed return keeps the dialog and the notice', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await openOrder(page, { status: 'INVOICED', loaner: loanerSummary, returnStatus: 500 })
+    await openOrderNotices(page)
     const button = page.getByTestId('order-open-loaner-notice').getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenReturn })
     expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     await button.click()
@@ -292,6 +299,7 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
       await page.setViewportSize({ width: 390, height: 844 })
       const handover = flow === 'handover'
       await openOrder(page, handover ? { status: 'COMPLETED', loaner: { ...loanerSummary, status: 'RESERVED' } } : { status: 'INVOICED', loaner: loanerSummary })
+      if (!handover) await openOrderNotices(page)
       const trigger = handover
         ? page.getByTestId('order-loaner-actions').getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerHandOver })
         : page.getByTestId('order-open-loaner-notice').getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenReturn })

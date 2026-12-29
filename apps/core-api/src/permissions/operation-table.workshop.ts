@@ -69,6 +69,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'WorkshopPlannerController.getIntakeDay': op(
+    'workshop.planner.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'WorkshopPlannerController.listNextSlots': op(
     'workshop.planner.read',
     BACK_OFFICE_DEMO,
@@ -749,6 +754,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopCheckInAddendumController.list': op(
+    'workshop.check_in.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopCheckInAddendumController.create': op(
+    'workshop.check_in.complete',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopCheckInProtocolController.getPdf': op(
     'workshop.check_in.read',
     BACK_OFFICE,
@@ -1385,6 +1402,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['employee_identity', 'task_assignment'],
   ),
   'MechanicController.getTaskVehicleFile': op(
+    'mechanic.task.read',
+    TECH_ONLY,
+    'site',
+    ['employee_identity', 'task_assignment'],
+  ),
+  'MechanicController.getTaskCheckIn': op(
     'mechanic.task.read',
     TECH_ONLY,
     'site',

@@ -181,7 +181,6 @@ test.describe('Workshop order: Kostenvoranschlag by order status', () => {
 
     const create = page.getByRole('button', { name: 'Kostenvoranschlag erstellen' })
     await expect(create).toBeVisible()
-    await expect(page.getByTestId('estimate-empty-state')).toContainText('Noch kein Kostenvoranschlag')
     await create.scrollIntoViewIfNeeded()
     await testInfo.attach('estimate-scheduled-create-offered-de-375', {
       body: await page.screenshot(),
@@ -208,9 +207,9 @@ test.describe('Workshop order: Kostenvoranschlag by order status', () => {
     await dialog.getByLabel('Notiz (Pflicht)').fill('Telefonisch bestätigt, Termin nächste Woche.')
     await dialog.getByRole('button', { name: 'Bestätigung speichern' }).click()
 
-    await expect(page.getByTestId('estimate-derived-badge')).toContainText('Beauftragt')
+    await expect(page.getByTestId('estimate-version-1')).toContainText('Beauftragt')
     await expect(page.getByTestId('estimate-approval-1')).toContainText('Telefonisch beauftragt am')
-    await page.getByTestId('estimate-derived-badge').scrollIntoViewIfNeeded()
+    await page.getByTestId('estimate-version-1').scrollIntoViewIfNeeded()
     await testInfo.attach('estimate-scheduled-decision-recorded-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -218,16 +217,16 @@ test.describe('Workshop order: Kostenvoranschlag by order status', () => {
     expect(problems).toEqual([])
   })
 
-  test('completed order explains why no estimate can be created', async ({ page }, testInfo) => {
+  test('completed order offers no new estimate', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const problems = collectProblems(page)
     await openOrder(page, 'COMPLETED', { version: null, communications: [] })
 
-    const empty = page.getByTestId('estimate-empty-state')
-    await expect(empty).toHaveText('Auftrag abgeschlossen – kein neuer KVA möglich')
+    // The main action stands there only once the estimates are read.
+    const billing = page.getByTestId('workshop-order-main-action').getByRole('button', { name: 'Abrechnung' })
+    await expect(billing).toBeVisible()
     await expect(page.getByRole('button', { name: 'Kostenvoranschlag erstellen' })).toHaveCount(0)
-    await empty.scrollIntoViewIfNeeded()
-    await testInfo.attach('estimate-completed-reason-de-375', {
+    await testInfo.attach('estimate-completed-not-offered-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
