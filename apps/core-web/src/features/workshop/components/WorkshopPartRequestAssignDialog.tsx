@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useInventory } from '@/api/inventory'
 import type { InventoryItem, WorkshopPartRequest } from '@/api/types'
@@ -37,6 +37,21 @@ function HitStock({ item }: { item: InventoryItem }) {
   )
 }
 
+/** Order, vehicle and plate; a line break never splits one of them. */
+function RequestContext({ request }: { request: AssignableRequest }) {
+  const segments = [request.orderNumber, request.vehicleName, request.plate].filter(Boolean)
+  return (
+    <p data-testid='assign-context' className='text-sm font-medium'>
+      {segments.map((segment, index) => (
+        <Fragment key={index}>
+          {index > 0 && ' · '}
+          <span className='whitespace-nowrap'>{segment}</span>
+        </Fragment>
+      ))}
+    </p>
+  )
+}
+
 export function WorkshopPartRequestAssignDialog({
   request,
   open,
@@ -54,7 +69,6 @@ export function WorkshopPartRequestAssignDialog({
   const { data: inventory, isFetching, isError } = useInventory({ search: query, pageSize: 10 }, { enabled: open && searching })
   // Without a term the list would show any ten articles, which have nothing to do with the request.
   const hits = searching ? (inventory?.data ?? []) : []
-  const context = [request.orderNumber, request.vehicleName, request.plate].filter(Boolean).join(' · ')
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -69,7 +83,7 @@ export function WorkshopPartRequestAssignDialog({
         <DialogHeader>
           <DialogTitle>{t('pick.requests.assign')}</DialogTitle>
           <DialogDescription>{partRequestLabel(request.itemNo, request.description)}</DialogDescription>
-          <p className='text-sm font-medium'>{context}</p>
+          <RequestContext request={request} />
         </DialogHeader>
         <Command shouldFilter={false}>
           <CommandInput

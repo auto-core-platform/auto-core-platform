@@ -119,7 +119,7 @@ describe('WorkshopPartRequestsPanel', () => {
 
   it('names order, vehicle and plate in the dialog head (AUT-4110)', async () => {
     await openDialog()
-    expect(screen.getByText('WO-2026-0003 · VW Golf · W-123AB')).toBeInTheDocument()
+    expect(screen.getByTestId('assign-context').textContent).toBe('WO-2026-0003 · VW Golf · W-123AB')
   })
 
   it('shows a hint instead of articles when nothing matches (AUT-4110)', async () => {

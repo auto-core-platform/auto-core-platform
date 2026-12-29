@@ -153,7 +153,7 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     await expect(search).toHaveValue('Wischerblatt')
     await expect(search).toBeFocused()
     expect(await search.evaluate((input: HTMLInputElement) => [input.selectionStart, input.selectionEnd])).toEqual([0, 12])
-    await expect(dialog.getByText('WO-2026-0003 · VW Golf · W-123AB')).toBeVisible()
+    await expect(dialog.getByTestId('assign-context')).toHaveText('WO-2026-0003 · VW Golf · W-123AB')
     await expect(dialog.getByText('3 im Regal, 0 frei')).toBeVisible()
     await testInfo.attach('part-requests-assign-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
