@@ -2415,6 +2415,8 @@
     "expand": "{{task}} aufklappen",
     "collapse": "{{task}} zuklappen",
     "reopenTask": "Zu den Positionen",
+    "discountRange": "0 bis {{max}}",
+    "disabledInvalidDiscount": "Ungültigen Rabatt korrigieren",
     "taskDiscountCaption": "Rabatt % je Aufgabe",
     "taskDiscountFor": "Rabatt in % für {{task}}",
     "noDiscount": "Kein Rabatt",

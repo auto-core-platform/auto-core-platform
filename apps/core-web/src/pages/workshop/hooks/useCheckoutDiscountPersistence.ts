@@ -9,6 +9,7 @@ import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
 import { hasOpenScans } from '@/features/workshop/settle-line-entries'
 import { useInvoiceDraftPreview } from '@/pages/sales/useInvoiceDraftPreview'
 import { getErrorMessage } from '@/lib/error-utils'
+import { validDiscounts } from '../components/checkout-discount-errors'
 import { isDraftStale } from '../components/draft-stale'
 import { changedDiscounts, hasUnplacedDiscount, unsavedDiscountUpdates, type CheckoutRows } from './checkout-discount-save'
 import type { InvoiceLineDiscountUpdate } from './useWorkshopCheckout.logic'
@@ -101,7 +102,7 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
       const current = state.current
       const invoice = current && storedInvoice(current)
       if (!current || invoice?.status !== 'DRAFT') return true
-      return send(invoice.id, unsavedDiscountUpdates(current.overrides, current.rows, invoice.items))
+      return send(invoice.id, unsavedDiscountUpdates(validDiscounts(current.overrides, current.groups), current.rows, invoice.items))
     })
     return queue.current
   }, [send, storedInvoice])
