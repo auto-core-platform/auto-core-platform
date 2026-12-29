@@ -24,7 +24,7 @@ Aufgabenstatus: **Nicht begonnen**, **In Bearbeitung**, **Wartet auf Teile**, **
 
     **Mechaniker** nennt, wer die Aufgabe macht: der Mechaniker des Auftrags oder ein eigener. Grau steht dort nur, solange keiner eingetragen ist. Die Auswahl (**Wie Auftrag** zuerst) ändert das für diese Aufgabe; der Mechaniker des Auftrags lässt eigene unberührt. Läuft auf der Aufgabe Zeit, fragt die Seite vorher, ob sie beendet werden soll. Den **Stand** ändern Sie per durchsuchbarer Auswahl; der Toast bietet **Rückgängig**.
 
-    Positionen: **Arbeit oder Teilenummer suchen…**, Treffer wählen, **Hinzufügen**. Daneben stehen **Passende Teile**, **Paket** und **Abzug**. Menge, Ist-Stunden und Preis ändern Sie in der Zeile; **Ohne Preis** ist anklickbar und springt ins Preisfeld. Rabatt und weitere Angaben öffnen Sie im Menü **⋯** der Zeile über **Einzelheiten zeigen**, dort steht auch **Position entfernen**. **Aufgabe löschen** steht im Menü **⋯** der Aufgabe.
+    Positionen: **Arbeit oder Teilenummer suchen…**, Treffer wählen, **Hinzufügen**. Teile findet die Suche wie im Lager: Nummer mit oder ohne Trennzeichen, mehrere Wörter (etwa Marke und Nummer), EAN und OEM-Nummer. Findet sie kein Teil, bietet **Meinten Sie** ähnliche an. Daneben stehen **Passende Teile**, **Paket** und **Abzug**. Menge, Ist-Stunden und Preis ändern Sie in der Zeile; **Ohne Preis** ist anklickbar und springt ins Preisfeld. Rabatt und weitere Angaben öffnen Sie im Menü **⋯** der Zeile über **Einzelheiten zeigen**, dort steht auch **Position entfernen**. **Aufgabe löschen** steht im Menü **⋯** der Aufgabe.
 
     **Abzug** legt eine negative Zeile mit eigenem Text, Bruttobetrag, Grund und Erlöskonto an (z. B. eingelöstes Bonusguthaben). Arbeit und Lagerteile werden nie negativ, und eine Rechnung unter 0,00 lehnt ACP ab.
   </Step>
@@ -32,7 +32,7 @@ Aufgabenstatus: **Nicht begonnen**, **In Bearbeitung**, **Wartet auf Teile**, **
     In der Karte **Notizen** schreiben Sie unter **Hinweis an die Werkstatt**, was der Mechaniker wissen muss (z. B. wo das Radschloss liegt): Der Hinweis steht auf der Mechaniker-Aufgabe und auf der Werkstattkarte, nicht auf Kundendokumenten. **Interne Notizen** sind nur im Büro sichtbar und stehen nicht auf der Werkstattkarte. Notizen und Kundenwunsch speichern beim Verlassen des Felds, bis der Auftrag **Verrechnet** ist. Nach einer Änderung der internen Notizen erscheint kurz **Rückgängig** — auch in **Strg+K** unter Aktionen am Auftrag.
   </Step>
   <Step title="Belege: Werkstattkarte und Annahmeprotokoll">
-    **Belege → Werkstattkarte (PDF)** erstellt die Karte und lädt sie herunter. Toast: **Werkstattkarte (PDF) wird erstellt…** Nach einer abgeschlossenen Fahrzeugannahme stehen dort auch **Annahmeprotokoll: Protokoll drucken** und **Annahmeprotokoll: Per E-Mail senden**. Fehlt die bestätigte E-Mail-Adresse, nennt der Eintrag den Grund.
+    **Belege → Werkstattkarte (PDF)** erstellt die Karte und lädt sie herunter. Die Karte zeigt, soweit erfasst, Abholzeit, Termin, Priorität, Mechaniker und Arbeitsplatz und hat je Aufgabe ein Kästchen zum Abhaken. Toast: **Werkstattkarte (PDF) wird erstellt…** Nach einer abgeschlossenen Fahrzeugannahme stehen dort auch **Annahmeprotokoll: Protokoll drucken** und **Annahmeprotokoll: Per E-Mail senden**. Fehlt die bestätigte E-Mail-Adresse, nennt der Eintrag den Grund.
   </Step>
   <Step title="Rabatt">
     Jede Position hat unter **Einzelheiten zeigen** ein Feld **Rabatt** in % oder € (netto). Mehr als 100 % oder mehr als der Betrag der Position wird abgelehnt. **Rabatt auf alle Positionen** mit **Anwenden** ersetzt die Rabatte aller Positionen, die der Kunde zahlt; ein Betrag in € wird nach dem Nettowert verteilt. Später hinzugefügte Positionen bekommen ihn nicht. KVA, PDF, Kundenseite und Rechnung zeigen den Rabatt. Nach der Freigabe zählt eine Änderung nur dann als Abweichung, wenn es teurer wird.
@@ -68,9 +68,19 @@ Aufgabenstatus: **Nicht begonnen**, **In Bearbeitung**, **Wartet auf Teile**, **
   </Step>
 </Steps>
 
+## Zahler einer Aufgabe ändern
+
+Mit **Geteilte Rechnungen** wählen Sie an der Aufgabe den **Kostenträger** oder den **Zahler**. Würde sich dadurch ein Preis ändern, zeigt ACP vorher je Position den alten und neuen Preis und die neue Summe. **Neue Preise übernehmen** setzt die Preise des neuen Zahlers, **Preise behalten** lässt sie stehen, **Abbrechen** ändert nichts. Von Hand erfasste Preise bleiben, außer Sie haken **Auch neu berechnen** an. Fixpreise, Pakete, Abzüge, Pfand, Positionen mit eigenem Kostenträger und verrechnete Positionen ändert ACP nie. Zurück zum Kunden gilt der Preis aus dem freigegebenen Kostenvoranschlag. Nach der Änderung stellt **Rückgängig** Zahler, Preise und Rabatte wieder her. Der Änderungsverlauf nennt Zahler und Preise.
+
 ## Abrechnen und kassieren
 
 Ist der Auftrag abgeschlossen, stellt **Abrechnen und kassieren** die Rechnung aus und kassiert den Anteil des Kunden in einem Dialog. Garantie- und Kulanzrechnungen bleiben Entwürfe; der Dialog nennt sie mit Betrag. Offene Prüfungen (etwa fehlende Teile, Mehrarbeit ohne Freigabe, gesperrter Zahler oder fehlende Bestellnummer) stehen vor der Bestätigung. Nach der Zahlung können Sie **Fahrzeug übergeben** ankreuzen. Zahlt der Kunde nichts, heißt die Aktion **Abschließen**. Für Kunden auf Rechnung und Leasing bleibt **Rechnung erstellen** ohne Zahlung. Scheitert die Zahlung, ist die Rechnung ausgestellt und **Kassieren** setzt dort fort. Die Aktion steht auch in Strg+K und sieht nur, wer Rechnungen ausstellen und Zahlungen erfassen darf.
+
+## Falscher Kunde oder falsches Fahrzeug
+
+Der Stift neben **Kunde** oder **Fahrzeug** ändert den Auftrag. Aufgaben, Notizen und Termin bleiben, die Änderung steht im Änderungsverlauf. Die App fragt nach, wenn der Kunde nicht Halter ist oder zum Fahrzeug schon ein Auftrag offen ist.
+
+Nach einer Unterschrift, einem gesendeten oder freigegebenen KVA (auch telefonisch) oder einem Rechnungsentwurf ist der Stift gesperrt und nennt den Grund. Hat der Auftrag schon Aufzeichnungen zum Fahrzeug (zum Beispiel Reifenmessungen oder §57a-Ergebnis), lässt sich nur noch der Kunde ändern.
 
 ## Sicherheitsmangel
 

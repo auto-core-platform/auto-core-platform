@@ -31,12 +31,16 @@ function mockApi(options: { split?: boolean; taskFails?: boolean } = {}) {
     if (String(input).includes("/api/finance/settings")) {
       return jsonResponse({ split_invoicing_enabled: options.split ?? true });
     }
+    // No price would change, so the payer is changed without a question (AUT-4749).
+    if (String(input).includes("/price-change/preview")) {
+      return jsonResponse({ state: "state-1", lines: [], unresolved: [] });
+    }
     if (options.taskFails) return jsonResponse({ message: "Task is locked" }, 409);
     return jsonResponse({ id: "order-1", tasks: [] });
   });
 }
 
-const taskPatches = () => fetchMock.mock.calls.filter(([input]) => String(input).includes("/tasks/"));
+const taskPatches = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
 
 const approved = () => claimFixture({ status: "APPROVED", decisionOutcome: "APPROVED" });
 
@@ -51,7 +55,7 @@ describe("WarrantyClaimEditor: who pays after the decision (AUT-4204)", () => {
 
     await waitFor(() => expect(taskPatches()).toHaveLength(1));
     expect(String(taskPatches()[0][0])).toContain("/orders/order-1/tasks/task-1");
-    expect(payloadOf(taskPatches()[0])).toEqual({ costBearer: "WARRANTY", warrantyClaimId: "claim-1" });
+    expect(payloadOf(taskPatches()[0])).toMatchObject({ costBearer: "WARRANTY", warrantyClaimId: "claim-1" });
     expect(toastMock.success).toHaveBeenCalled();
   });
 
@@ -66,7 +70,7 @@ describe("WarrantyClaimEditor: who pays after the decision (AUT-4204)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: bearer.INTERNAL }));
     await waitFor(() => expect(taskPatches()).toHaveLength(1));
-    expect(payloadOf(taskPatches()[0])).toEqual({ costBearer: "INTERNAL" });
+    expect(payloadOf(taskPatches()[0])).toMatchObject({ costBearer: "INTERNAL" });
   });
 
   it("offers no switch once the lines are on an issued invoice", async () => {

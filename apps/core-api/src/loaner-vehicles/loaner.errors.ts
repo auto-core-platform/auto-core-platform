@@ -47,6 +47,7 @@ import {
   LOANER_VEHICLE_CUSTOMER_OWNED,
   LOANER_VEHICLE_ON_LOAN,
   LOANER_VEHICLE_OVERDUE,
+  LOANER_VEHICLE_OPEN_ORDER,
 } from './loaner.constants.js';
 
 export type LoanerOverlapCustomer = {
@@ -208,6 +209,16 @@ export function loanerVehicleOverdueException(): ConflictException {
     code: LOANER_VEHICLE_OVERDUE,
     message:
       'This loaner vehicle is overdue and has not been returned yet. It cannot be reserved until it is back.',
+  });
+}
+
+export function loanerVehicleOpenOrderException(
+  orderNumber: string,
+): ConflictException {
+  return new ConflictException({
+    code: LOANER_VEHICLE_OPEN_ORDER,
+    message: `The loaner vehicle is occupied by the open workshop order ${orderNumber}.`,
+    orderNumber,
   });
 }
 

@@ -4484,6 +4484,12 @@
       "public": true,
       "params": []
     },
+    "LOANER_VEHICLE_OPEN_ORDER": {
+      "public": true,
+      "params": [
+        "orderNumber"
+      ]
+    },
     "LOANER_VEHICLE_OVERDUE": {
       "public": true,
       "params": []
@@ -9214,6 +9220,30 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_PARTY_ESTIMATE_SENT": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_PARTY_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_PARTY_SEPARATE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_PARTY_SIGNED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_PARTY_STOCK_PREP": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_VEHICLE_HAS_RECORDS": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_WORK_STARTED": {
       "public": true,
       "params": []
@@ -9247,6 +9277,10 @@
       "params": []
     },
     "WORKSHOP_PAYER_APPROVAL_PDF_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PAYER_CHANGE_STALE": {
       "public": true,
       "params": []
     },

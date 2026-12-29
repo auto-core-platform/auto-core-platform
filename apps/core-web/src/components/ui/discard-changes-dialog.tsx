@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
 import { useDiscardConfirm } from '@/hooks/useDiscardConfirm'
+import { GuardedLeaveContext } from '@/hooks/useGuardedLeave'
 
 type Props = {
     open: boolean
@@ -40,20 +41,27 @@ function DiscardChangesDialog({ open, onKeep, onDiscard, onCloseAutoFocus }: Pro
 }
 
 type GuardProps<T extends FieldValues> = Parameters<typeof useDiscardConfirm<T>>[0] &
-    ComponentProps<typeof DialogContent> & { trigger?: ReactNode }
+    ComponentProps<typeof DialogContent> & {
+        trigger?: ReactNode
+        /** While true (a save is running) the user cannot close the dialog. Read at the moment of the close. */
+        isLocked?: () => boolean
+    }
 
 /**
  * A form dialog that asks before changed input is lost. Every close by the user goes through the question: Escape,
  * a click outside, the close button and a `DialogClose` "Cancel". The caller's own `onOpenChange(false)` does not.
  */
-export function DiscardGuardDialog<T extends FieldValues>({ isOpen, form, extras, onOpenChange, trigger, children, ...contentProps }: GuardProps<T>) {
+export function DiscardGuardDialog<T extends FieldValues>({ isOpen, form, extras, onOpenChange, trigger, children, isLocked, ...contentProps }: GuardProps<T>) {
     const discard = useDiscardConfirm({ isOpen, form, extras, onOpenChange })
     return (
-        <Dialog open={isOpen} onOpenChange={discard.requestOpenChange}>
+        <Dialog open={isOpen} onOpenChange={(next) => { if (next || !isLocked?.()) discard.requestOpenChange(next) }}>
             {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-            <DialogContent {...contentProps} onFocusCapture={discard.onFocusCapture}>
-                {children}
-            </DialogContent>
+            {/* Outside the content: `DialogContent` looks at its direct children to pin the footer. */}
+            <GuardedLeaveContext.Provider value={discard.requestLeave}>
+                <DialogContent {...contentProps} onFocusCapture={discard.onFocusCapture}>
+                    {children}
+                </DialogContent>
+            </GuardedLeaveContext.Provider>
             <DiscardChangesDialog {...discard.confirmProps} />
         </Dialog>
     )

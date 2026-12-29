@@ -11,9 +11,9 @@ export const workshopKeys = {
   orderCursorList: (params: Record<string, string | undefined>) =>
     [...workshopKeys.orderCursorLists(), params] as const,
   orderCappedCounts: () => [...workshopKeys.all, 'orders-capped-count'] as const,
-  /** AUT-4021: under the capped counts, so a create resets it with them (AUT-2497). */
-  orderAllViewCount: (search: string, digest: string | undefined) =>
-    [...workshopKeys.orderCappedCounts(), 'all-view', search, digest] as const,
+  /** AUT-4021, AUT-4033: count of one view tab; under the capped counts, so a create resets it with them (AUT-2497). */
+  orderViewCount: (search: string, digest: string | undefined) =>
+    [...workshopKeys.orderCappedCounts(), 'view', search, digest] as const,
   orderCappedCount: (filters: Record<string, string | undefined>) =>
     [...workshopKeys.orderCappedCounts(), filters] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
@@ -39,6 +39,7 @@ export const workshopKeys = {
   /** AUT-4682: fee lines of a preparation order that still need a cost. */
   feeCosts: (id: string) => [...workshopKeys.order(id), 'fee-costs'] as const,
   intakeChanges: (id: string) => [...workshopKeys.order(id), 'intake-changes'] as const,
+  partyChange: (id: string) => [...workshopKeys.order(id), 'party-change'] as const,
   extraWorkIssued: (id: string) => [...workshopKeys.order(id), 'extra-work-issued'] as const,
   taskLaborEntries: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskLaborEntries', orderId, taskId] as const,
@@ -66,6 +67,7 @@ export const workshopKeys = {
   boardResources: () => [...workshopKeys.all, 'board', 'resources'] as const,
   boardActive: () => [...workshopKeys.all, 'board', 'active'] as const,
   lastOdometer: (vehicleId: string) => [...workshopKeys.all, 'last-odometer', vehicleId] as const,
+  vehicleOpenOrders: (vehicleId: string) => [...workshopKeys.all, 'vehicle-open-orders', vehicleId] as const,
 }
 
 /** AUT-4079 day filter of the pick queue; `tomorrow` is the next working day. */

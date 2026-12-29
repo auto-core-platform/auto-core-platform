@@ -1,4 +1,8 @@
-import type { Prisma, WorkshopOrderPurpose } from '@prisma/client';
+import type {
+  Prisma,
+  WorkshopOrderPriority,
+  WorkshopOrderPurpose,
+} from '@prisma/client';
 import type { WorkshopCheckInEvidenceSnapshot } from './workshop-check-in-evidence-snapshot.js';
 import type { WorkshopCheckInPdfEmbeddedMedia } from './workshop-pdf-check-in.assets.js';
 
@@ -25,6 +29,14 @@ export type WorkshopOrderForPdf = {
   fuel_level: number | null;
   reported_issue: string | null;
   workshop_note: string | null;
+  priority?: WorkshopOrderPriority | null;
+  scheduled_start_at?: Date | null;
+  scheduled_end_at?: Date | null;
+  pickup_promised_at?: Date | null;
+  mechanic?: { name: string } | null;
+  bay?: { name: string } | null;
+  /** Time zone of the site, for appointment and pickup times. */
+  time_zone?: string;
   customer: {
     type: string;
     first_name: string;
@@ -47,6 +59,9 @@ export type WorkshopOrderForPdf = {
     title: string;
     customer_declined_at?: Date | null;
     mechanic_notes: string | null;
+    /** Own assignment of the task; it goes before the one of the order. */
+    mechanic?: { name: string } | null;
+    bay?: { name: string } | null;
     line_items: Array<{
       type: string;
       item_no: string | null;

@@ -1,15 +1,13 @@
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 
 import type { CostBearer, WorkshopTask } from '@/api/types'
-import { useUpdateWorkshopTask } from '@/api/workshop'
 import { useFinanceSettings } from '@/api/useFinance'
 import { InfoHint } from '@/components/ui/info-hint'
 import { TaskPayerControl } from '@/components/workshop/TaskPayerControl'
+import { usePayerChange } from '@/components/workshop/usePayerChange'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TASK_COST_BEARERS as COST_BEARERS } from '@/features/actions/task-cost-bearer-actions'
 import { hasThirdPartyWork } from '@/features/actions/third-party-work'
-import { getErrorMessage } from '@/lib/error-utils'
 import { TASK_FACT_LABEL } from './task-detail-look'
 
 type TaskCostBearerControlProps = {
@@ -25,18 +23,17 @@ type TaskCostBearerControlProps = {
 export function TaskCostBearerControl({ workshopOrderId, task, readOnly }: TaskCostBearerControlProps) {
   const { t } = useTranslation(['workshop', 'enums'])
   const { data: settings } = useFinanceSettings()
-  const updateTask = useUpdateWorkshopTask()
+  const payerChange = usePayerChange(workshopOrderId)
 
   const enabled = settings?.split_invoicing_enabled === true
   if (!enabled) return null
 
-  const change = async (costBearer: CostBearer) => {
-    try {
-      await updateTask.mutateAsync({ orderId: workshopOrderId, taskId: task.id, costBearer })
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('workshop:orderDetail.toast.costBearerUpdateFailed')))
-    }
-  }
+  const change = (costBearer: CostBearer) =>
+    payerChange.change({
+      task,
+      target: { costBearer },
+      failure: t('workshop:orderDetail.toast.costBearerUpdateFailed'),
+    })
 
   const bearer = task.cost_bearer ?? 'CUSTOMER'
 
@@ -48,7 +45,7 @@ export function TaskCostBearerControl({ workshopOrderId, task, readOnly }: TaskC
       </div>
       <Select
         value={bearer}
-        disabled={readOnly || updateTask.isPending}
+        disabled={readOnly || payerChange.pending}
         onValueChange={(value) => void change(value as CostBearer)}
       >
         <SelectTrigger className="h-11 w-auto gap-2 pointer-fine:h-8" aria-label={t('workshop:taskList.costBearer')}>
@@ -65,6 +62,7 @@ export function TaskCostBearerControl({ workshopOrderId, task, readOnly }: TaskC
       {hasThirdPartyWork(task) ? (
         <TaskPayerControl workshopOrderId={workshopOrderId} task={task} readOnly={readOnly} />
       ) : null}
+      {payerChange.dialog}
     </div>
   )
 }

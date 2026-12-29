@@ -149,6 +149,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'WorkshopOrdersController.vehicleOpenOrders': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'WorkshopOrdersController.findOne': op(
     'workshop.order.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -204,6 +209,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site', 'business_state'],
   ),
   'WorkshopOrdersController.cancelOrder': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrdersController.partyChangeStatus': op(
     'workshop.order.update',
     BACK_OFFICE_DEMO,
     'site',
@@ -341,6 +352,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site', 'business_state'],
   ),
   'WorkshopOrderTasksController.updateTask': op(
+    'workshop.task.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.previewPayerChange': op(
+    'workshop.task.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.undoPayerChange': op(
     'workshop.task.update',
     BACK_OFFICE_DEMO,
     'site',
@@ -886,6 +909,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'LoanerVehiclesController.update': op(
+    'loaner.vehicle.update',
+    BACK_OFFICE,
+    'site',
+  ),
+  'LoanerVehiclesController.damageOrder': op(
+    'loaner.vehicle.update',
+    BACK_OFFICE,
+    'site',
+  ),
+  'LoanerVehiclesController.damageRepairs': op(
     'loaner.vehicle.update',
     BACK_OFFICE,
     'site',

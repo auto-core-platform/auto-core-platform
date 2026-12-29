@@ -6,6 +6,7 @@ import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { fetchWithAuth } from '../client'
 import type { CostBearer, WorkshopLineItemType, WorkshopOrder, WorkshopTaskStatus } from '../types'
 import type { components } from '../generated/openapi'
+import { reloadAfterPayerChange } from './payer-change'
 import { VEHICLE_NOTICES_QUERY_ROOT } from '../vehicle-notice-query-root'
 import { workshopKeys } from './keys'
 import { normalizeOrder } from './normalize-order'
@@ -43,6 +44,8 @@ export type UpdateWorkshopTaskVariables = {
   isMandatory?: boolean
   /** AUT-4587: chosen payer of a warranty or goodwill task; null = the proposal. */
   payerCustomerId?: string | null
+  /** AUT-4749: what happens to the prices when cost bearer or payer change. */
+  priceDecision?: components['schemas']['WorkshopPriceDecisionDto']
   /** AUT-4204: the claim the task is billed for. */
   warrantyClaimId?: string
   /** AUT-2023: reason to complete the order although its estimate was not approved. */
@@ -104,6 +107,8 @@ export const useUpdateWorkshopTask = () => {
           void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
           void queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
         }
+        // AUT-4749: the task moved on since the prices were shown; show its current state.
+        if (response.status === 409 && variables.priceDecision) void reloadAfterPayerChange(queryClient, orderId)
         throw await parseErrorResponse(response, 'Failed to update task')
       }
       const json = await response.json()

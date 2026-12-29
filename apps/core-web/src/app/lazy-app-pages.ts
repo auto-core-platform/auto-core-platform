@@ -125,6 +125,6 @@ export const MechanicTimesPage = lazyWithRetry(() => import('@/pages/mechanic/Me
 export const MechanicLeavePage = lazyWithRetry(() => import('@/pages/mechanic/MechanicLeavePage'))
 export const MechanicTaskDetailPage = lazyWithRetry(() => import('@/pages/mechanic/MechanicTaskDetailPage'))
 export const MechanicTyreSearchPage = lazyWithRetry(() => import('@/pages/tyre-storage/MechanicTyreSearchPage'))
-export const MechanicTyreReportPage = lazyWithRetry(() => import('@/pages/mechanic/MechanicTyreReportPage'))
+export const MechanicOrderPage = lazyWithRetry(() => import('@/pages/mechanic/MechanicOrderPage'))
 export const MechanicAccessDeniedPage = lazyWithRetry(() => import('@/pages/mechanic/MechanicAccessDeniedPage'))
 export const AgentSupervisionPage = lazyWithRetry(() => import('@/pages/agent/AgentSupervisionPage'))

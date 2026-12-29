@@ -22,7 +22,7 @@ export function IntakeDialogFooter({ offerCheckIn, pending, submitDisabled, subm
     <DialogFooter className="shrink-0 max-sm:gap-2">
       {/* Closes through the dialog, so entered input is asked about first (AUT-3921). */}
       <DialogClose asChild>
-        <Button type="button" variant="outline">
+        <Button type="button" variant="outline" disabled={pending}>
           {t('orderIntake.cancel')}
         </Button>
       </DialogClose>

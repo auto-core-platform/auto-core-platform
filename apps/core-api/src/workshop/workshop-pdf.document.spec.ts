@@ -67,12 +67,12 @@ describe('buildWorkshopOrderDocument', () => {
 
     expect(snapshot.title).toBe('WO-PDF-42');
     expect(snapshot.footer).toEqual({
-      label: 'Job Card WO-PDF-42',
+      label: 'Job card WO-PDF-42',
       page_numbers: true,
     });
     expect(snapshot.blocks[0]).toEqual({
       type: 'title',
-      text: 'Job Card',
+      text: 'Job card',
       aside: 'Internal Document',
     });
   });
@@ -227,9 +227,9 @@ describe('buildWorkshopOrderDocument', () => {
       'localized',
     );
 
-    expect(text).toContain('Arbeitskarte');
+    expect(text).toContain('Werkstattkarte');
     expect(text).toContain('Gemeldetes Problem / Kundenbeanstandung');
-    expect(text).not.toContain('Job Card');
+    expect(text).not.toContain('Job card');
     expect(text).not.toContain('Fahrzeugannahme');
   });
 
@@ -310,4 +310,128 @@ describe('check-in section of the job card (AUT-3927)', () => {
       expect(text).not.toContain('Fahrzeugannahme');
     },
   );
+});
+
+describe('job card planning block and task boxes (AUT-4034)', () => {
+  const planned = (overrides: Partial<WorkshopOrderForPdf> = {}) =>
+    buildWorkshopPdfFixtureOrder({
+      priority: 'URGENT',
+      scheduled_start_at: new Date('2026-01-19T07:00:00.000Z'),
+      scheduled_end_at: new Date('2026-01-19T09:30:00.000Z'),
+      pickup_promised_at: new Date('2026-01-19T15:00:00.000Z'),
+      mechanic: { name: 'Max Muster' },
+      bay: { name: 'Bühne 2' },
+      time_zone: 'Europe/Vienna',
+      ...overrides,
+    });
+  const fieldRows = async (...args: Parameters<typeof build>) =>
+    (await blocksOf(...args)).flatMap((block) =>
+      block.type === 'fields' ? block.rows : [],
+    );
+
+  it('WHEN everything is set THEN pickup, appointment, urgency, mechanic and bay are on the card', async () => {
+    const blocks = await blocksOf(planned());
+
+    expect(blocks).toContainEqual({ type: 'title', text: 'DRINGEND' });
+    expect(await fieldRows(planned())).toEqual(
+      expect.arrayContaining([
+        { label: 'Fertig bis', value: '19.01.2026, 16:00' },
+        { label: 'Termin', value: '19.01.2026, 08:00 – 10:30' },
+        { label: 'Mechaniker', value: 'Max Muster' },
+        { label: 'Arbeitsplatz', value: 'Bühne 2' },
+      ]),
+    );
+  });
+
+  it('WHEN the card is English THEN labels and urgency are English', async () => {
+    const blocks = await blocksOf(planned(), 'en');
+
+    expect(blocks).toContainEqual({ type: 'title', text: 'URGENT' });
+    expect((await fieldRows(planned(), 'en')).map((row) => row.label)).toEqual(
+      expect.arrayContaining(['Ready by', 'Appointment', 'Mechanic', 'Bay']),
+    );
+  });
+
+  it.each([
+    ['NORMAL', 'Normal'],
+    ['HIGH', 'Hoch'],
+  ] as const)(
+    'WHEN the priority is %s THEN it is a field without the urgent line',
+    async (priority, value) => {
+      const order = planned({ priority });
+
+      expect(await fieldRows(order)).toContainEqual({
+        label: 'Priorität',
+        value,
+      });
+      expect(await textOf(order)).not.toContain('DRINGEND');
+    },
+  );
+
+  it('WHEN nothing is planned THEN no planning label is printed', async () => {
+    const text = await textOf(buildWorkshopPdfFixtureOrder());
+
+    for (const label of [
+      'Fertig bis',
+      'Termin',
+      'Priorität',
+      'DRINGEND',
+      'Arbeitsplatz',
+      '"Mechaniker"',
+    ]) {
+      expect(text).not.toContain(label);
+    }
+  });
+
+  it('WHEN the site is in another time zone THEN the times are local to it', async () => {
+    const rows = await fieldRows(
+      planned({ time_zone: 'Europe/London', scheduled_end_at: null }),
+    );
+
+    expect(rows).toContainEqual({
+      label: 'Fertig bis',
+      value: '19.01.2026, 15:00',
+    });
+    expect(rows).toContainEqual({
+      label: 'Termin',
+      value: '19.01.2026, 07:00',
+    });
+  });
+
+  it('WHEN the appointment ends on another day THEN both dates are printed', async () => {
+    const rows = await fieldRows(
+      planned({ scheduled_end_at: new Date('2026-01-20T09:00:00.000Z') }),
+    );
+
+    expect(rows).toContainEqual({
+      label: 'Termin',
+      value: '19.01.2026, 08:00 – 20.01.2026, 10:00',
+    });
+  });
+
+  it('WHEN the order has tasks THEN each has an empty box, and only an own assignment is repeated', async () => {
+    const [task] = buildWorkshopPdfFixtureOrder().tasks;
+    const blocks = await blocksOf(
+      planned({
+        tasks: [
+          { ...task, title: 'First', mechanic: { name: 'Max Muster' } },
+          {
+            ...task,
+            title: 'Second',
+            mechanic: { name: 'Eva Beispiel' },
+            bay: { name: 'Bühne 3' },
+          },
+        ],
+      }),
+    );
+
+    expect(blocks.filter((block) => block.type === 'checklist')).toEqual([
+      { type: 'checklist', items: [{ label: 'First', checked: false }] },
+      { type: 'checklist', items: [{ label: 'Second', checked: false }] },
+    ]);
+    expect(JSON.stringify(blocks)).toContain(
+      'Mechaniker: Eva Beispiel · Arbeitsplatz: Bühne 3',
+    );
+    expect(JSON.stringify(blocks)).not.toContain('Mechaniker: Max Muster');
+  });
 });

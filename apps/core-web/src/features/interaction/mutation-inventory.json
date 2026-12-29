@@ -1024,6 +1024,20 @@
       "serverConfirmedReason": "The approval is a document of the payer with an uploaded PDF; the server checks the order status and the file."
     },
     {
+      "operationId": "workshop.task.payer-change.preview",
+      "owningHook": "usePayerChangePreview",
+      "sourceFile": "api/workshop/payer-change.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saves nothing: the server computes the prices of the new payer, which the client cannot derive."
+    },
+    {
+      "operationId": "workshop.task.payer-change.undo",
+      "owningHook": "useUndoPayerChange",
+      "sourceFile": "api/workshop/payer-change.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server restores payer and prices from its history and refuses when the task changed or a line is billed."
+    },
+    {
       "operationId": "workshop.finding.phone-approve",
       "owningHook": "useApproveFindingByPhone",
       "sourceFile": "api/workshop-finding-phone.ts",
@@ -1320,6 +1334,20 @@
       "sourceFile": "api/loaner-vehicles.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Correcting a return only succeeds for the last return of the vehicle; the server checks the readings and updates the vehicle record."
+    },
+    {
+      "operationId": "loaner.damage.order",
+      "owningHook": "useOpenLoanerDamageOrder",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Linking a damage order records the cost bearer and takes the loaner out of service; the server checks that the order belongs to the car."
+    },
+    {
+      "operationId": "loaner.damage.repair",
+      "owningHook": "useRepairLoanerDamages",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Marking damages repaired removes them from later protocols and can free the car; the server decides the resulting vehicle status."
     },
     {
       "operationId": "loaner.recordContact",

@@ -28,6 +28,10 @@ export async function openTaskLineEditor(page: Page, order: MockOrder, options: 
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/catalog/search'), (route) => route.fulfill(json(EMPTY_SEARCH)))
+  // A line search without a part asks for similar ones ("Meinten Sie").
+  await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
+  )
   await page.setViewportSize({ width, height })
   await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [UI_LANGUAGE_STORAGE_KEY, lang])
   await new AutoCorePage(page, order.order_number).navigate(`/workshop/orders/${order.id}`)
