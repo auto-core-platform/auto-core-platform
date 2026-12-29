@@ -10,10 +10,10 @@ export function nextSavedLines(previous: SavedLines | undefined, lineItems: Task
 /** The edited lines, rebased when a save answered that the lines on screen do not show yet. */
 export function linesToSend(
   saved: SavedLines | undefined,
-  edit: { savedCount: number; seen: TaskLineItemInput[]; next: TaskLineItemInput[] },
+  edit: { savedCount: number; seen: TaskLineItemInput[]; next: TaskLineItemInput[]; shownIds: ReadonlySet<string | undefined> },
 ): TaskLineItemInput[] {
   if (!saved || saved.count <= edit.savedCount) return edit.next
-  return rebaseStandardFeeLines(edit.seen, edit.next, saved.lineItems)
+  return rebaseServerLines(edit, saved.lineItems)
 }
 
 /** The values a user can change on a fee line. */
@@ -31,16 +31,16 @@ function isUnchanged(seen: TaskLineItemInput, next: TaskLineItemInput): boolean 
 
 /**
  * The server adds, resizes and removes standard fee lines while it saves (AUT-4070), and adds core lines to new
- * exchange parts (AUT-644). A list edited before that
- * answer arrived would undo those changes, so it takes them over; what the user changed or removed stays theirs.
+ * exchange parts (AUT-644). A list edited before that answer arrived would undo those changes, so it takes them
+ * over; what the user changed or removed stays theirs.
  *
  * @param seen the lines on screen when the user made the edit
  * @param next the edited lines
+ * @param shownIds the lines on screen when the running saves started
  * @param saved the lines as the previous save left them
  */
-function rebaseStandardFeeLines(
-  seen: TaskLineItemInput[],
-  next: TaskLineItemInput[],
+function rebaseServerLines(
+  { seen, next, shownIds }: { seen: TaskLineItemInput[]; next: TaskLineItemInput[]; shownIds: ReadonlySet<string | undefined> },
   saved: TaskLineItemInput[],
 ): TaskLineItemInput[] {
   const seenById = new Map(seen.map((line) => [line.id, line]))
@@ -58,7 +58,10 @@ function rebaseStandardFeeLines(
   // AUT-4068: a core line the server added to a new part stays with it.
   const addedByServer = (line: TaskLineItemInput) =>
     !!line.standardFeeAuto || (!!line.linkedLineId && keptIds.has(line.linkedLineId))
-  const added = saved.filter((line) => !seenById.has(line.id) && !keptIds.has(line.id) && addedByServer(line))
+  // Only lines created by the running saves: one that was on screen and is gone now was removed by the user,
+  // also when the save of that removal failed.
+  const isNew = (line: TaskLineItemInput) => !shownIds.has(line.id) && !seenById.has(line.id) && !keptIds.has(line.id)
+  const added = saved.filter((line) => isNew(line) && addedByServer(line))
 
   return [...kept, ...added]
 }

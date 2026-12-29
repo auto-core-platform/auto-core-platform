@@ -1051,7 +1051,7 @@ describe('useWorkshopTaskLineItems', () => {
       (lines) => [...lines, part(n)]
 
     /** Every save waits until it is answered; returns the hook and the lines each save sent. */
-    function slowSaves() {
+    function slowSaves(start: object[] = []) {
       const answers: Array<(lines: object[] | null) => void> = []
       mockMutateAsync.mockImplementation(
         () =>
@@ -1064,7 +1064,7 @@ describe('useWorkshopTaskLineItems', () => {
             )
           }),
       )
-      const tasks = [{ id: 'task-1', lineItemsVersion: 0, lineItems: [] }] as unknown as WorkshopTask[]
+      const tasks = [{ id: 'task-1', lineItemsVersion: 0, lineItems: start }] as unknown as WorkshopTask[]
       const { result } = renderHook(() =>
         useWorkshopTaskLineItems({ orderId: 'order-1', isLocked: false, getTasks: () => tasks }),
       )
@@ -1121,6 +1121,32 @@ describe('useWorkshopTaskLineItems', () => {
 
       expect(ids(sent(1))).toEqual([KEYS[0], `new ${KEYS[1]}`, 'core-1'])
       expect(ids(sent(2))).toEqual([KEYS[0], KEYS[1], `new ${KEYS[2]}`, 'core-1'])
+    })
+
+    const fee = {
+      id: 'fee-1', type: 'FEE' as const, itemNo: 'GEB', description: 'Disposal', qty: 1, unitPrice: 1,
+      standardFeeId: 'sf-1', standardFeeAuto: true,
+    }
+
+    it.each([
+      { name: 'a core line, edit before the first answer', line: core(1), editAfterAnswer: false },
+      { name: 'a core line, edit after the first answer', line: core(1), editAfterAnswer: true },
+      { name: 'an automatic fee, edit before the first answer', line: fee, editAfterAnswer: false },
+      { name: 'an automatic fee, edit after the first answer', line: fee, editAfterAnswer: true },
+    ])('keeps a stored line removed when the save of the removal fails: $name', async ({ line, editAfterAnswer }) => {
+      const { edit, answer, sent } = slowSaves([stored(1), line])
+      const setQty =
+        (qty: number): Edit =>
+        (lines) => lines.map((row) => (row.id === KEYS[0] ? { ...row, qty } : row))
+
+      await edit(setQty(2))
+      await edit((lines) => lines.filter((row) => row.id !== line.id))
+      if (editAfterAnswer) await answer([stored(1, { qty: 2 }), line])
+      await edit(setQty(3))
+      if (!editAfterAnswer) await answer([stored(1, { qty: 2 }), line])
+      await answer(null)
+
+      expect(ids(sent(2))).toEqual([KEYS[0]])
     })
 
     it('removes a part taken off during the save together with its core line', async () => {

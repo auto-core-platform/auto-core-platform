@@ -284,8 +284,10 @@ export function useWorkshopTaskLineItems({
   const lineItemSaveSeq = useRef<Record<string, number>>({})
   const lineItemsVersionByTaskRef = useRef<Record<string, number>>({})
   const saveChainByTaskRef = useRef<Record<string, Promise<boolean | null>>>({})
-  /** Per task, how many saves run, the lines to go back to when the last of them fails, and the answers before them. */
-  const runningByTaskRef = useRef<Record<string, { saves: number; lines: WorkshopTask['lineItems']; countAtStart: number }>>({})
+  /** Per task, how many saves run, the lines to go back to when the last of them fails, and the answers and line ids before them. */
+  const runningByTaskRef = useRef<
+    Record<string, { saves: number; lines: WorkshopTask['lineItems']; countAtStart: number; shownIds: ReadonlySet<string | undefined> }>
+  >({})
   const savedLinesByTaskRef = useRef<Record<string, SavedLines>>({})
 
   const setTaskLineItemOverride = (taskId: string, lineItems: WorkshopTask['lineItems'] | undefined) => {
@@ -302,7 +304,10 @@ export function useWorkshopTaskLineItems({
   const startSave = (taskId: string, linesBefore: WorkshopTask['lineItems']) => {
     const current = runningByTaskRef.current[taskId]
     const countAtStart = savedLinesByTaskRef.current[taskId]?.count ?? 0
-    const running = current && current.saves > 0 ? current : { saves: 0, lines: linesBefore, countAtStart }
+    const running =
+      current && current.saves > 0
+        ? current
+        : { saves: 0, lines: linesBefore, countAtStart, shownIds: new Set(linesBefore?.map((line) => line.id)) }
     running.saves += 1
     runningByTaskRef.current[taskId] = running
     return running
@@ -352,6 +357,7 @@ export function useWorkshopTaskLineItems({
           savedCount: running.countAtStart,
           seen: adoptSavedIds(saved, previousItems),
           next: adoptSavedIds(saved, marked),
+          shownIds: running.shownIds,
         }
         const updatedOrder = await replaceTaskLineItems.mutateAsync({
           orderId,
