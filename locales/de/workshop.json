@@ -594,7 +594,11 @@
           "STAGED": "Bereitgelegt",
           "CONSUMED": "Ausgegeben",
           "CANCELLED": "Storniert"
-        }
+        },
+        "partReady": "{{ready}} von {{open}} bereit",
+        "partReadyTote": "{{ready}} von {{open}} bereit in {{code}}",
+        "receiveQty": "{{qty}} erhalten",
+        "receiveQtyAria": "{{qty}} erhalten: {{description}}"
       },
       "media": {
         "title": "Medien",
@@ -5107,7 +5111,8 @@
     "state": {
       "CANCEL_REQUEST": "Anforderung offen: {{label}}",
       "PICK": "Nicht kommissioniert: {{label}}",
-      "ISSUE": "Bereitgelegt, nicht entnommen: {{label}}"
+      "ISSUE": "Bereitgelegt, nicht entnommen: {{label}}",
+      "PARTIAL": "Teilweise bereit: {{label}}"
     },
     "pick": "Kommissionieren",
     "issue": "Entnehmen",
@@ -5153,7 +5158,11 @@
     "blockedTitle": "Aufgabe nicht abschließbar",
     "blockedBody": "Offene Teile bei „{{title}}“.",
     "resolvedBody": "Alle Teile erledigt. „{{title}}“ kann jetzt abgehakt werden.",
-    "close": "Schließen"
+    "close": "Schließen",
+    "partReady": "{{ready}} von {{open}} bereit",
+    "partReadyTote": "{{ready}} von {{open}} bereit in {{code}}",
+    "issueQty": "{{qty}} entnehmen",
+    "issueQtyAria": "{{qty}} entnehmen: {{label}}"
   },
   "intakeUndo": {
     "action": "Annahme zurücknehmen",
@@ -5976,7 +5985,7 @@
   },
   "sort": {
     "failed": "Änderung nicht gespeichert."
-    },
+  },
   "missingWork": {
     "title": "Was fehlt noch?",
     "noLine": "{{clocked}} h gestempelt, keine Arbeit",

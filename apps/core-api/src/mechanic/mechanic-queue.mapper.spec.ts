@@ -1,5 +1,6 @@
-import { Prisma } from '@prisma/client';
 import {
+  PartsReservationStatus,
+  Prisma,
   WorkshopLineItemType,
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
@@ -725,5 +726,80 @@ describe('appointment day of a task (AUT-3194)', () => {
       'b1',
       'a1',
     ]);
+  });
+});
+
+describe('mapToMechanicTaskDetail handover quantities (AUT-4106)', () => {
+  const line = (id: string) => ({
+    id,
+    type: WorkshopLineItemType.PART,
+    item_no: 'BP-1',
+    description: 'Brake pads',
+    quantity: 3,
+    part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+    catalog_item: { unit: 'pcs' },
+  });
+  const slice = (
+    status: PartsReservationStatus,
+    staged: number,
+    consumed: number,
+    lineItemId = 'l1',
+  ) => ({
+    workshop_task_line_item_id: lineItemId,
+    status,
+    quantity: new Prisma.Decimal(3),
+    quantity_staged: new Prisma.Decimal(staged),
+    quantity_consumed: new Prisma.Decimal(consumed),
+    quantity_returned: new Prisma.Decimal(0),
+  });
+  const task = {
+    id: 'task-1',
+    title: 'Brakes',
+    status: WorkshopTaskStatus.IN_PROGRESS,
+    mechanic_notes: null,
+    sequence: 1,
+    scheduled_date: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    bay: null,
+    mechanic_id: null,
+    workshop_order: {
+      id: 'o1',
+      order_number: 'WO-1',
+      reported_issue: null,
+      odometer: null,
+      mechanic_id: null,
+      bay_id: null,
+      vehicle: {
+        id: 'v1',
+        make: 'VW',
+        model: 'Golf',
+        year: 2020,
+        vin: null,
+        plate: null,
+      },
+    },
+    line_items: [line('l1'), line('l2')],
+  };
+
+  it('sums staged and issued per line, ignores cancelled slices and omits zeros', () => {
+    const [first, second] = mapToMechanicTaskDetail(
+      task,
+      false,
+      new Set(['l1']),
+      undefined,
+      null,
+      null,
+      [
+        slice(PartsReservationStatus.OPEN, 0.5, 1),
+        slice(PartsReservationStatus.STAGED, 0.5, 0),
+        slice(PartsReservationStatus.CANCELLED, 3, 3),
+        slice(PartsReservationStatus.OPEN, 0, 0, 'l2'),
+      ],
+    ).lineItems;
+
+    expect(first).toMatchObject({ unit: 'pcs', stagedQty: 1, consumedQty: 1 });
+    expect(second).not.toHaveProperty('stagedQty');
+    expect(second).not.toHaveProperty('consumedQty');
   });
 });

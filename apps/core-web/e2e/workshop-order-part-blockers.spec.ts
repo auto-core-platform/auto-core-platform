@@ -137,19 +137,21 @@ for (const viewport of [
       await testInfo.attach(`aut-2404-finish-blocked-pending-pick-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN the quantity was raised after staging THEN the order offers picking the rest, not issuing', async ({ page }, testInfo) => {
+    test('WHEN the quantity was raised after staging THEN the order offers issuing the ready pieces and picking the rest', async ({ page }, testInfo) => {
       await mockOrder(page, 'PENDING_PICK', { line: { qty: 3, pickedQty: 2, stagedQty: 2 } })
       const problems = watchFlowErrors(page)
       await openOrder(page)
       await setTaskStatus(page)
 
       const dialog = page.getByRole('alertdialog')
-      await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('Nicht kommissioniert: BP-1014-ZF Bremsbelag vorne × 3')
+      await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('Teilweise bereit: BP-1014-ZF Bremsbelag vorne × 3')
+      await expect(dialog.getByTestId('part-blocker-l-1')).toContainText('2 von 3 bereit')
       await expect(dialog.getByRole('link', { name: 'Kommissionieren' })).toBeVisible()
-      await expect(dialog.getByRole('button', { name: /^Entnehmen:/ })).toHaveCount(0)
+      const issue = dialog.getByRole('button', { name: /^2 Stk\. entnehmen:/ })
+      expect((await issue.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       await expect(dialog.getByRole('button', { name: 'Fertigmelden' })).toBeDisabled()
       expect(problems).toEqual([])
-      await testInfo.attach(`aut-4076-order-raised-pick-rest-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`aut-4106-order-partly-ready-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
     test('WHEN a staged part is issued from the dialog THEN "Fertigmelden" becomes possible and DONE is sent without a 409', async ({ page }, testInfo) => {

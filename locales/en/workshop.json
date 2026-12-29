@@ -594,7 +594,11 @@
           "STAGED": "Staged",
           "CONSUMED": "Issued",
           "CANCELLED": "Cancelled"
-        }
+        },
+        "partReady": "{{ready}} of {{open}} ready",
+        "partReadyTote": "{{ready}} of {{open}} ready in {{code}}",
+        "receiveQty": "{{qty}} received",
+        "receiveQtyAria": "{{qty}} received: {{description}}"
       },
       "media": {
         "title": "Media",
@@ -5107,7 +5111,8 @@
     "state": {
       "CANCEL_REQUEST": "Request open: {{label}}",
       "PICK": "Not picked: {{label}}",
-      "ISSUE": "Staged, not issued: {{label}}"
+      "ISSUE": "Staged, not issued: {{label}}",
+      "PARTIAL": "Partly ready: {{label}}"
     },
     "pick": "Pick",
     "issue": "Issue",
@@ -5153,7 +5158,11 @@
     "blockedTitle": "Task cannot be completed",
     "blockedBody": "Open parts on “{{title}}”.",
     "resolvedBody": "All parts done. “{{title}}” can be checked off now.",
-    "close": "Close"
+    "close": "Close",
+    "partReady": "{{ready}} of {{open}} ready",
+    "partReadyTote": "{{ready}} of {{open}} ready in {{code}}",
+    "issueQty": "Issue {{qty}}",
+    "issueQtyAria": "Issue {{qty}}: {{label}}"
   },
   "intakeUndo": {
     "action": "Undo check-in",
@@ -5976,7 +5985,7 @@
   },
   "sort": {
     "failed": "Change not saved."
-    },
+  },
   "missingWork": {
     "title": "What is missing?",
     "noLine": "{{clocked}} h clocked, no labor",

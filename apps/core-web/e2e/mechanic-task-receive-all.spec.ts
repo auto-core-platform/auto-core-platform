@@ -160,3 +160,34 @@ for (const viewport of [
     })
   })
 }
+
+test.describe('Receive a partly staged line at the tablet (AUT-4106)', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true })
+
+  test('WHEN 1 of 3 lies ready THEN one tap receives it and the rest stays open', async ({ page }, testInfo) => {
+    const problems = collectProblems(page)
+    const line = { id: 'line-1', type: 'PART', description: 'OF-1007-MAH', qty: 3, unit: 'pcs', partExecutionStatus: 'PENDING_PICK', blocksCompletion: true }
+    let received = false
+    const current = () => detail([received ? { ...line, consumedQty: 1 } : { ...line, stagedQty: 1 }], true, 'VIE-TOTE-12')
+    await mockApis(page, current)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/parts/line-1/receive`), (route) => {
+      received = true
+      return route.fulfill(json(current()))
+    })
+    await new AutoCorePage(page, '').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+    await expect(page.getByText('1 von 3 bereit in VIE-TOTE-12')).toBeVisible()
+    const button = page.getByRole('button', { name: `1 Stk. erhalten: ${line.description}` })
+    expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('aut-4106-mechanic-partly-ready-de-768', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+    await button.tap()
+
+    await expect(button).toHaveCount(0)
+    await expect(page.getByText(/bereit in VIE-TOTE-12/)).toHaveCount(0)
+    await expect(completeButton(page)).toBeDisabled()
+    expect(problems, 'console, page and request errors').toEqual([])
+    await testInfo.attach('aut-4106-mechanic-rest-open-de-768', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+})
+

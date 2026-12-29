@@ -80,6 +80,24 @@ export class MechanicTaskLineItemDto {
       'True while this part line is not yet issued and blocks completing the task.',
   })
   blocksCompletion!: boolean;
+
+  @ApiProperty({
+    required: false,
+    description: 'Unit of the linked catalog item.',
+  })
+  unit?: string;
+
+  @ApiProperty({
+    required: false,
+    description: 'Quantity lying ready in the job tote, when above zero.',
+  })
+  stagedQty?: number;
+
+  @ApiProperty({
+    required: false,
+    description: 'Quantity already issued, when above zero.',
+  })
+  consumedQty?: number;
 }
 
 export class MechanicLatestFindingDto {

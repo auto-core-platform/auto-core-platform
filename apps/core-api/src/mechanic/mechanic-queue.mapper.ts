@@ -2,6 +2,7 @@ import { siteDay } from '../common/i18n/vienna-date-time.js';
 import { laborLineHours } from '../common/labor/labor-line-hours.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import {
+  PartsReservationStatus,
   Prisma,
   WorkshopOrderPriority,
   WorkshopOrderStatus,
@@ -155,8 +156,35 @@ export type RawTaskDetailRecord = {
     is_fixed_price?: boolean;
     standard_aw?: Prisma.Decimal | null;
     part_execution_status: WorkshopPartLineExecutionStatus | null;
+    catalog_item?: { unit: string } | null;
   }>;
 };
+
+/**
+ * AUT-4106: what of a part line lies ready in the job tote and what was already handed over, so a partial
+ * quantity is visible and can be received. Zero quantities are left out.
+ */
+function handoverFields(
+  lineItemId: string,
+  reservations: ReadonlyArray<BlockingPartReservationInput>,
+) {
+  let staged = new Prisma.Decimal(0);
+  let consumed = new Prisma.Decimal(0);
+  for (const reservation of reservations) {
+    if (
+      reservation.workshop_task_line_item_id !== lineItemId ||
+      reservation.status === PartsReservationStatus.CANCELLED
+    ) {
+      continue;
+    }
+    staged = staged.add(reservation.quantity_staged);
+    consumed = consumed.add(reservation.quantity_consumed);
+  }
+  return {
+    ...(staged.gt(0) ? { stagedQty: staged.toNumber() } : {}),
+    ...(consumed.gt(0) ? { consumedQty: consumed.toNumber() } : {}),
+  };
+}
 
 /**
  * Maps a raw Prisma workshop task record to MechanicQueueItemDto.
@@ -252,6 +280,7 @@ export function mapToMechanicTaskDetail(
   labor: TaskLaborTime = { startedAt: null, minutesTotal: 0 },
   runningElsewhere: RunningTaskRecord | null = null,
   latestFinding: MechanicLatestFindingDto | null = null,
+  reservations: ReadonlyArray<BlockingPartReservationInput> = [],
 ): MechanicTaskDetailDto {
   const order = task.workshop_order;
   const vehicle = order.vehicle;
@@ -310,6 +339,8 @@ export function mapToMechanicTaskDetail(
         : {}),
       partExecutionStatus: li.part_execution_status ?? null,
       blocksCompletion: blockingLineIds.has(li.id),
+      ...(li.catalog_item ? { unit: li.catalog_item.unit } : {}),
+      ...handoverFields(li.id, reservations),
     })),
     latestFinding,
     createdAt: task.createdAt,
