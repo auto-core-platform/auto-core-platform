@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useCreateWorkshopTask, useVehicleOpenOrders, type VehicleOpenOrder } from '@/api/workshop'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useGuardedLeave } from '@/hooks/useGuardedLeave'
 import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 
 type Props = {
@@ -14,6 +16,8 @@ type Props = {
   /** The typed problem description, offered as a task of the open order. */
   problem: string
   allowAddTask: boolean
+  /** The appointment the take-over question already names (ScheduledOrderChoiceField). */
+  askedAppointment: { id: string } | null
   onOpenOrder: (orderId: string) => void
 }
 
@@ -22,9 +26,24 @@ function orderLineKey(order: VehicleOpenOrder) {
   return order.activeSite ? 'open' : 'openAt'
 }
 
-/** An appointment of the active site has its own take-over question (ScheduledOrderChoiceField). */
-function isListed(order: VehicleOpenOrder) {
-  return !(order.activeSite && order.status === 'SCHEDULED')
+/** A plain click leaves through the discard question; a modified one keeps the dialog and opens a new tab. */
+function OpenOrderLink({ orderId, onOpenOrder }: { orderId: string; onOpenOrder: (orderId: string) => void }) {
+  const { t } = useTranslation('workshop')
+  const leave = useGuardedLeave()
+  return (
+    <Button asChild variant="link" className="min-h-11">
+      <Link
+        to={`/workshop/orders/${orderId}`}
+        onClick={(event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey) return
+          event.preventDefault()
+          leave(() => onOpenOrder(orderId))
+        }}
+      >
+        {t('orderIntake.vehicleOrders.view')}
+      </Link>
+    </Button>
+  )
 }
 
 function AddTaskButton({ order, problem, onAdded }: { order: VehicleOpenOrder; problem: string; onAdded: () => void }) {
@@ -67,17 +86,18 @@ function AddTaskButton({ order, problem, onAdded }: { order: VehicleOpenOrder; p
   )
 }
 
-function VehicleOrders({ vehicleId, problem, allowAddTask, onOpenOrder }: Props) {
+function VehicleOrders({ vehicleId, problem, allowAddTask, askedAppointment, onOpenOrder }: Props) {
   const { t } = useTranslation('workshop')
   const { t: tCommon } = useTranslation('common')
   const { data, isError, refetch } = useVehicleOpenOrders(vehicleId)
-  const orders = (data?.orders ?? []).filter(isListed)
+  const orders = (data?.orders ?? []).filter((order) => order.id !== askedAppointment?.id)
   const listRef = useRef<HTMLUListElement>(null)
   // The dialog body is long on a phone: bring the hint into view as soon as it has something to say.
   useEffect(() => {
     listRef.current?.scrollIntoView?.({ block: 'nearest' })
   }, [orders.length])
-  if (isError) {
+  // A failed background refresh keeps the list that is already there.
+  if (isError && !data) {
     return (
       <Alert>
         <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
@@ -104,9 +124,7 @@ function VehicleOrders({ vehicleId, problem, allowAddTask, onOpenOrder }: Props)
                 })}
               </span>
               <div className="flex flex-wrap items-start gap-2">
-                <Button type="button" variant="link" className="min-h-11" data-action-exempt="ui-state" onClick={() => onOpenOrder(order.id)}>
-                  {t('orderIntake.vehicleOrders.view')}
-                </Button>
+                <OpenOrderLink orderId={order.id} onOpenOrder={onOpenOrder} />
                 {allowAddTask && order.activeSite && order.status !== 'COMPLETED' ? (
                   <AddTaskButton order={order} problem={problem} onAdded={() => onOpenOrder(order.id)} />
                 ) : null}

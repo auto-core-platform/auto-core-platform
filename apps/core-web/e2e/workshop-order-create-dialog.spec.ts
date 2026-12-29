@@ -197,7 +197,7 @@ test.describe('AUT-4029 open orders of the picked vehicle at 375px', () => {
     await expect(dialog.getByLabel(oi.odometerPlaceholder)).toHaveValue('')
     await expect(notice.getByText('Offener Auftrag WO-2026-0089 (Annahme)')).toBeInViewport()
     await expect(notice.getByRole('button', { name: texts.addTask })).toBeDisabled()
-    for (const button of await notice.getByRole('button', { name: texts.view }).all()) {
+    for (const button of await notice.getByRole('link', { name: texts.view }).all()) {
       await expect.poll(async () => (await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     }
     await testInfo.attach('aut-4029-vehicle-open-orders-de-375', { body: await page.screenshot(), contentType: 'image/png' })

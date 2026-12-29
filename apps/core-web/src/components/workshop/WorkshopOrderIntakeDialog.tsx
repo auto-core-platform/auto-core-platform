@@ -525,7 +525,7 @@ export function WorkshopOrderIntakeDialog({
             </TabsContent>
           </Tabs>
 
-          <IntakeVehicleOrders vehicleId={existingVehicleId} problem={texts.issue.value} allowAddTask={!pickerlMode} onOpenOrder={handleOpenExistingOrder} />
+          <IntakeVehicleOrders vehicleId={existingVehicleId} problem={texts.issue.value} allowAddTask={!pickerlMode} askedAppointment={decision.order} onOpenOrder={handleOpenExistingOrder} />
 
           <IntakePaymentHint customer={blockOverride.activeCustomer} />
 

@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
 import { useDiscardConfirm } from '@/hooks/useDiscardConfirm'
+import { GuardedLeaveContext } from '@/hooks/useGuardedLeave'
 
 type Props = {
     open: boolean
@@ -51,9 +52,12 @@ export function DiscardGuardDialog<T extends FieldValues>({ isOpen, form, extras
     return (
         <Dialog open={isOpen} onOpenChange={discard.requestOpenChange}>
             {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
-            <DialogContent {...contentProps} onFocusCapture={discard.onFocusCapture}>
-                {children}
-            </DialogContent>
+            {/* Outside the content: `DialogContent` looks at its direct children to pin the footer. */}
+            <GuardedLeaveContext.Provider value={discard.requestLeave}>
+                <DialogContent {...contentProps} onFocusCapture={discard.onFocusCapture}>
+                    {children}
+                </DialogContent>
+            </GuardedLeaveContext.Provider>
             <DiscardChangesDialog {...discard.confirmProps} />
         </Dialog>
     )
