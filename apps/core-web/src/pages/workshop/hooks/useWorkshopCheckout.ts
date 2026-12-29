@@ -116,7 +116,8 @@ export function useWorkshopCheckout({
   const draftBlockReason = getCheckoutBlockReason({ orderStatus: order?.status, activeInvoiceId, invoiceStatus, tasks })
 
   const customerBlock = invoiceBlockOf(order)
-  const gate = gateInvalidDiscount(hasInvalidDiscount(groupedCheckoutTasks, discounts.taskDiscountOverrides, isLocked), {
+  const invalidDiscount = hasInvalidDiscount(groupedCheckoutTasks, discounts.taskDiscountOverrides, isLocked)
+  const gate = gateInvalidDiscount(invalidDiscount, {
     canCreate: orderAllowsDraft && draftBlockReason?.kind !== 'noLines',
     canIssue: orderAllowsIssue,
     issueBlocked: issueBlock.blockedBy(customerBlock.blockLevel),
@@ -203,7 +204,10 @@ export function useWorkshopCheckout({
     lineDiscountOverrides: discounts.lineDiscountOverrides,
     primaryCheckoutActionLabel,
     canCreateDraftInCheckout,
-    canIssueInvoiceInCheckout: gate.canIssue,
+    /** What the order allows; an invalid discount only blocks the actions, so no hint of the page jumps. */
+    canIssueInvoiceInCheckout: orderAllowsIssue,
+    /** AUT-4063: "Abrechnen und kassieren" creates and issues too, so it is blocked with this. */
+    invalidDiscount,
     createDraftPending: createDraftInvoice.isPending,
     /** Stores typed discounts on the new draft; "Abrechnen und kassieren" creates it with this too (AUT-4738). */
     createDraftInvoice,

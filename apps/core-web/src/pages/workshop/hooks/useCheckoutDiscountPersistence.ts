@@ -9,7 +9,7 @@ import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
 import { hasOpenScans } from '@/features/workshop/settle-line-entries'
 import { useInvoiceDraftPreview } from '@/pages/sales/useInvoiceDraftPreview'
 import { getErrorMessage } from '@/lib/error-utils'
-import { validDiscounts } from '../components/checkout-discount-errors'
+import { hasInvalidEntry, validDiscounts } from '../components/checkout-discount-errors'
 import { isDraftStale } from '../components/draft-stale'
 import { changedDiscounts, hasUnplacedDiscount, unsavedDiscountUpdates, type CheckoutRows } from './checkout-discount-save'
 import type { InvoiceLineDiscountUpdate } from './useWorkshopCheckout.logic'
@@ -107,6 +107,15 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
     return queue.current
   }, [send, storedInvoice])
 
+  /** For preview and regenerate: they would drop an invalid entry, so they wait until it is corrected. */
+  const saveComplete = useCallback(async () => {
+    if (!(await save())) return false
+    const current = state.current
+    if (!current || !hasInvalidEntry(current.overrides, current.groups)) return true
+    toast.error(t('checkoutSummary.disabledInvalidDiscount'))
+    return false
+  }, [save, t])
+
   /** For the issue flow: waits for a running save, sends only what the draft lacks and passes a failure on. */
   const saveForIssue = useCallback(
     (args: SaveDiscountsArgs) => {
@@ -152,14 +161,14 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
 
   /** The server keeps stored discounts per line: save first, then place the ones for newly added lines. */
   const saveAround = async (action: () => Promise<void>) => {
-    if (!(await save())) return
+    if (!(await saveComplete())) return
     await action()
     requestSave()
   }
 
   const leaveDialogProps = useDiscountLeaveGuard(save, hasUnsaved)
   // AUT-3336: the draft preview opens only once an entered discount is stored.
-  const preview = useInvoiceDraftPreview(latest.invoiceId, save)
+  const preview = useInvoiceDraftPreview(latest.invoiceId, saveComplete)
 
   return {
     save,

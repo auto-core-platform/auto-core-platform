@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import type { DiscountState, GroupedCheckoutTask } from '../hooks/useWorkshopCalculations'
 import { CheckoutDiscountInput } from './CheckoutDiscountInput'
-import { discountLimit, gateInvalidDiscount, hasInvalidDiscount, validDiscounts } from './checkout-discount-errors'
+import { discountLimit, gateInvalidDiscount, hasInvalidDiscount, hasInvalidEntry, validDiscounts } from './checkout-discount-errors'
 
 registerGermanUiForTests()
 
@@ -80,6 +80,8 @@ describe('invalid discounts in the billing (AUT-4063)', () => {
     const overrides = { a: percent('150'), b: percent('10,5') }
 
     expect(validDiscounts(overrides, [group(line('a', overrides.a), line('b', overrides.b))])).toEqual({ b: overrides.b })
+    expect(hasInvalidEntry(overrides, [group(line('a', overrides.a), line('b', overrides.b))])).toBe(true)
+    expect(hasInvalidEntry({ b: overrides.b }, [group(line('b', overrides.b))])).toBe(false)
   })
 
   it('WHEN a discount is invalid THEN creating and issuing are blocked with their reason', () => {

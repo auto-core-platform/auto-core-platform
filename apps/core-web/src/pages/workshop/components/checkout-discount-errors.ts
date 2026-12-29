@@ -41,6 +41,11 @@ export function validDiscounts(
   return Object.fromEntries(Object.entries(overrides).filter(([rowKey]) => !invalid.has(rowKey)))
 }
 
+/** True while an entry was left out of `validDiscounts`. */
+export function hasInvalidEntry(overrides: Record<string, DiscountState>, groups: GroupedCheckoutTask[]): boolean {
+  return Object.keys(validDiscounts(overrides, groups)).length < Object.keys(overrides).length
+}
+
 /** An invalid discount blocks creating and issuing, and names itself under the disabled button. */
 export function gateInvalidDiscount(
   invalid: boolean,
