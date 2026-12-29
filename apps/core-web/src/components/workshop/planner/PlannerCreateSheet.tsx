@@ -37,7 +37,6 @@ import { PlannerTimeFields } from '@/components/workshop/planner/PlannerTimeFiel
 import { BringTimeFields } from '@/components/workshop/bring-time/BringTimeFields'
 import { useNewBookingInputs } from '@/features/workshop/bring-time/use-new-booking-inputs'
 import { PlannerPickupField } from '@/components/workshop/planner/PlannerPickupField'
-import { usePlannerPickup } from '@/features/workshop/planner/usePlannerPickup'
 import { PlannerScheduleNotes } from '@/components/workshop/planner/PlannerScheduleNotes'
 import { PlannerResourceFields } from '@/components/workshop/planner/PlannerResourceFields'
 import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
@@ -113,9 +112,8 @@ export function PlannerCreateSheet({
   const [mechanicId, setMechanicId] = useState<string | null>(null)
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
-  const inputs = useNewBookingInputs()
+  const inputs = useNewBookingInputs(timezone, !scheduledOrderId)
   const { reportedIssue, setReportedIssue } = inputs
-  const pickup = usePlannerPickup(timezone, !scheduledOrderId)
   const { createOrder, payerChoice, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
   const pickerl = usePlannerPickerlBooking(prefill, open)
   const noticeTasks = usePlannerNoticeTasks(prefill, selectedVehicle?.id, scheduledOrderId)
@@ -152,7 +150,6 @@ export function PlannerCreateSheet({
     setStartAt('')
     setEndAt('')
     inputs.reset()
-    pickup.reset()
     setHeldBay(null)
     setScheduleError(null)
     noticeTasks.reset()
@@ -187,7 +184,7 @@ export function PlannerCreateSheet({
     ignoreOrderId: scheduledOrderId,
   })
 
-  const submitReason = pickup.gate(plannerSubmitReason({
+  const submitReason = inputs.pickup.gate(plannerSubmitReason({
     orderId: scheduledOrderId,
     vehicleSelected: Boolean(selectedVehicle),
     customerId: selectedVehicle?.customer?.id,
@@ -222,8 +219,7 @@ export function PlannerCreateSheet({
         scheduledEndAt: endAt,
         reportedIssue: reportedIssue || undefined,
         appointmentTypeId: typeSelection.payloadTypeId,
-        ...inputs.bringPayload,
-        ...pickup.payload,
+        ...inputs.payload,
         ...pickerl.payload,
         ...confirmation.startAttempt(),
       })
@@ -294,7 +290,7 @@ export function PlannerCreateSheet({
             onEndChange={setEndAt}
           />
           <BringTimeFields hidden={!!scheduledOrderId} {...inputs.bringProps} startAt={startAt} timezone={timezone} />
-          <PlannerPickupField pickup={pickup} endAt={endAt} />
+          <PlannerPickupField pickup={inputs.pickup} endAt={endAt} />
           <PlannerScheduleNotes
             timeLocked={timeLocked}
             error={scheduleError}

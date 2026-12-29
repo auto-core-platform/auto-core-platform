@@ -189,6 +189,12 @@ describe('Workshop planner booking (e2e)', () => {
       },
     });
 
+    // Derived from the clock: far enough ahead to be in the future and clear of the other bookings here.
+    const day = new Date(Date.now() + 400 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const pickupAt = `${day}T14:00:00.000Z`;
+
     const created = await request(app.getHttpServer())
       .post('/api/workshop/orders')
       .set('Authorization', `Bearer ${authToken}`)
@@ -197,10 +203,9 @@ describe('Workshop planner booking (e2e)', () => {
         vehicleId: vehicle.id,
         status: 'SCHEDULED',
         bayId,
-        scheduledStartAt: '2026-09-07T08:00:00.000Z',
-        scheduledEndAt: '2026-09-07T09:00:00.000Z',
-        allowPastStart: true, // fixed legacy fixture date
-        pickupPromisedAt: '2026-09-07T14:00:00.000Z',
+        scheduledStartAt: `${day}T08:00:00.000Z`,
+        scheduledEndAt: `${day}T09:00:00.000Z`,
+        pickupPromisedAt: pickupAt,
         customerWaits: true,
       })
       .expect(201);
@@ -208,16 +213,14 @@ describe('Workshop planner booking (e2e)', () => {
     const stored = await prisma.workshopOrder.findFirstOrThrow({
       where: { id: created.body.id, tenant_id: tenantId },
     });
-    expect(stored.pickup_promised_at?.toISOString()).toBe(
-      '2026-09-07T14:00:00.000Z',
-    );
+    expect(stored.pickup_promised_at?.toISOString()).toBe(pickupAt);
     expect(stored.customer_waits).toBe(true);
 
     const planner = await request(app.getHttpServer())
       .get('/api/workshop/planner')
       .query({
-        from: '2026-09-07T00:00:00.000Z',
-        to: '2026-09-08T00:00:00.000Z',
+        from: `${day}T00:00:00.000Z`,
+        to: `${day}T23:59:59.999Z`,
       })
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
