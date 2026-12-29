@@ -22,7 +22,7 @@ import type { WorkshopOrder } from '@/api/types'
 import { workshopOrderDetailQueryOptions } from '@/api/workshop'
 import { fetchWorkshopOrderEstimate, workshopEstimateKeys } from '@/api/workshop-estimates'
 import { formatNumber } from '@/lib/format'
-import { calculateTaskRawTotals } from '@/pages/workshop/hooks/useWorkshopCalculations'
+import { actualHoursNow, billedHours, isClockRunning, useNow } from './clocked-time'
 import { approvalLimitAmounts } from './approval-limit'
 import { unapprovedEstimate } from './estimate-approval-logic'
 import { PartBlockerList } from './components/PartBlockerList'
@@ -176,7 +176,14 @@ function useLiveOrder(order: WorkshopOrder, taskIds: string[]) {
 function FinishTimeSection({ tasks }: { tasks: WorkshopOrder['tasks'] }) {
   const { t } = useTranslation('workshop')
   const hoursLabel = (hours: number) => t('orderDetail.finishOrder.hours', { value: formatNumber(hours, hoursFormat) })
-  const rows = (tasks ?? []).map((task) => ({ id: task.id, title: task.title, hours: calculateTaskRawTotals(task).laborActualHours }))
+  const now = useNow((tasks ?? []).some(isClockRunning))
+  const rows = (tasks ?? []).map((task) => ({
+    id: task.id,
+    title: task.title,
+    hours: actualHoursNow(task, now),
+    billed: billedHours(task),
+    running: isClockRunning(task),
+  }))
   const total = rows.reduce((sum, row) => sum + row.hours, 0)
   return (
     <section>
@@ -185,7 +192,11 @@ function FinishTimeSection({ tasks }: { tasks: WorkshopOrder['tasks'] }) {
         {rows.map((row) => (
           <li key={row.id} className='flex justify-between gap-3'>
             <span className='min-w-0 truncate'>{row.title}</span>
-            <span className='shrink-0 tabular-nums'>{hoursLabel(row.hours)}</span>
+            <span className='shrink-0 text-right tabular-nums'>
+              {hoursLabel(row.hours)}
+              {row.running ? <span className='text-warning'> · {t('orderDetail.finishOrder.running')}</span> : null}
+              <span className='block text-xs text-muted-foreground'>{t('orderDetail.finishOrder.billed', { value: formatNumber(row.billed, hoursFormat) })}</span>
+            </span>
           </li>
         ))}
         <li className='flex justify-between gap-3 border-t pt-0.5 font-medium'>

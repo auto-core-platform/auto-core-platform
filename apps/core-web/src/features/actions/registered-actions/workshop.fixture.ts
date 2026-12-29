@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 
 import { createOrderBillToAction } from '../bill-to-actions'
 import { createOrderPartyChangeAction } from '../work-order-party-actions'
+import { createApplyClockedHoursAction } from '../apply-clocked-hours-actions'
 import { createBoardReassignAction } from '../workshop-board-actions'
 import { createBookingRequestActions } from '../booking-request-actions'
 import { createMechanicFindingAdoptAction, createMechanicFindingAnswerActions, createMechanicFindingPhoneAction } from '../mechanic-finding-actions'
@@ -33,6 +34,7 @@ const tWorkshop = ((key: string) => key) as TFunction<'workshop'>
 const tReports = ((key: string) => key) as TFunction<'reports'>
 
 export const registeredWorkshopActions = () => [
+  createApplyClockedHoursAction('Apply clocked time'),
   ...createBookingRequestActions(tWorkshop),
   createMechanicFindingAdoptAction('Adopt'),
   ...createMechanicFindingAnswerActions({ accept: 'Accept finding', reject: 'Reject finding' }),

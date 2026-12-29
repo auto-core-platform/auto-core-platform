@@ -1737,7 +1737,9 @@
       "noBillable": "Keine abrechenbaren Positionen (€ 0,00).",
       "notifyAddress": "An {{email}}",
       "notifyNoAddress": "Keine bestätigte E-Mail-Adresse",
-      "notifyUnconfirmed": "{{email}} (nicht bestätigt)"
+      "notifyUnconfirmed": "{{email}} (nicht bestätigt)",
+      "running": "läuft",
+      "billed": "Verrechnet {{value}} h"
     },
     "deleteTaskTitle": "Aufgabe löschen?",
     "deleteTaskDescription": "„{{title}}“ aus diesem Werkstattauftrag löschen? Teile- und Arbeitszeilen werden ebenfalls entfernt.",
@@ -3299,6 +3301,10 @@
       "parts": "Passende Teile",
       "package": "Paket",
       "deduction": "Abzug"
+    },
+    "clocked": {
+      "line": "Soll {{planned}} · Gestempelt {{clocked}} · Verrechnet {{billed}}",
+      "running": "läuft"
     }
   },
   "taskLineEditor": {
@@ -5689,5 +5695,13 @@
       "INVOICE": "Rechnung angelegt – nicht mehr änderbar",
       "VEHICLE_RECORDS": "Fahrzeugdaten erfasst – Auto bleibt"
     }
+  },
+  "missingWork": {
+    "title": "Was fehlt noch?",
+    "noLine": "{{clocked}} h gestempelt, keine Arbeit",
+    "overBilled": "{{clocked}} h gestempelt, {{billed}} h verrechnet",
+    "running": "läuft",
+    "apply": "Übernehmen",
+    "applyFor": "Zeit übernehmen: {{task}}"
   }
 }

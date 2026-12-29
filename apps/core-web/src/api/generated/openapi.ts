@@ -27495,6 +27495,8 @@ export interface components {
             lineItems: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             /** @description Closed clocked time of the task in hours (AUT-2468). Order and order-edit responses; display, never billed. Feeds labor_summary.totals.actual_hours when no actual hours were entered; efficiency and cost use manual hours only. */
             trackedHours?: number;
+            /** @description Start times of the running clocked entries of the task (AUT-4060). Not part of trackedHours; clients count them up to now. */
+            runningStartedAt?: string[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
