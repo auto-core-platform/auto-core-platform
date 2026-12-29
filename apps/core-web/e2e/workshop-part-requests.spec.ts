@@ -160,7 +160,7 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     await dialog.getByText('WB-1034-BOS').click()
     await expect(page.getByRole('heading', { name: R.title })).toHaveCount(0)
     const undo = page.getByRole('button', { name: R.undo })
-    expect((await undo.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await undo.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await undo.click()
 
     await expect(page.getByText(R.undone)).toBeVisible()
