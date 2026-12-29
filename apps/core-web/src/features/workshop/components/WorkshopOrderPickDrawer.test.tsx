@@ -849,7 +849,10 @@ describe('WorkshopOrderPickDrawer saved draft (AUT-4082)', () => {
       fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
     })
 
-    expect(mutateAsync).toHaveBeenCalled()
+    expect(mutateAsync).toHaveBeenCalledWith({
+      orderId: 'order-1',
+      payload: { destinationLocationId: 'tote-1', items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }] },
+    })
     expect(window.localStorage.getItem(draftKey)).toBeNull()
   })
 
@@ -862,11 +865,25 @@ describe('WorkshopOrderPickDrawer saved draft (AUT-4082)', () => {
       fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
     })
 
+    expect(mutateAsync).toHaveBeenCalledTimes(1)
     expect(window.localStorage.getItem(draftKey)).not.toBeNull()
   })
 
-  it('opens with the prefill when the saved entry is unreadable', () => {
-    window.localStorage.setItem(draftKey, '{broken')
+  it('keeps the focus on the scan field and drops a rejected scan message on discard', () => {
+    openDrawer()
+    scan()
+    scan()
+    scan()
+    expect(screen.getByTestId('pick-scan-feedback')).toHaveTextContent('bereits komplett')
+
+    fireEvent.click(discardButton()!)
+
+    expect(screen.queryByTestId('pick-scan-feedback')).not.toBeInTheDocument()
+    expect(screen.getByTestId('pick-scan-input')).toHaveFocus()
+  })
+
+  it.each(['{broken', '{"edits":null,"counted":[]}'])('opens with the prefill when the saved entry is %s', (entry) => {
+    window.localStorage.setItem(draftKey, entry)
 
     openDrawer()
 

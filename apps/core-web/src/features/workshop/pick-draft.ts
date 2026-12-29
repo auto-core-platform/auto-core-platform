@@ -34,7 +34,7 @@ function readPickDraft(orderId: string | null): PickDraft {
   if (!orderId) return EMPTY_PICK_DRAFT
   try {
     const stored = JSON.parse(window.localStorage.getItem(storageKey(orderId)) ?? 'null') as PickDraft | null
-    if (!stored || typeof stored.edits !== 'object' || !Array.isArray(stored.counted)) return EMPTY_PICK_DRAFT
+    if (!stored?.edits || typeof stored.edits !== 'object' || !Array.isArray(stored.counted)) return EMPTY_PICK_DRAFT
     return stored
   } catch {
     return EMPTY_PICK_DRAFT

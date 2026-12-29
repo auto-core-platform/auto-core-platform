@@ -561,7 +561,7 @@ function WorkshopOrderPickDrawerBody({
     [requiredPartLines, quantitiesByLineId],
   )
 
-  const { scan: handleScan, feedback: scanFeedback } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, scanStarted, (quantities, lineId) => {
+  const { scan: handleScan, feedback: scanFeedback, reset: resetScan } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, scanStarted, (quantities, lineId) => {
     pickDraft.update((current) => withScannedQuantities(current, quantities, lineId))
     setFormError(null)
     setLineError(null)
@@ -774,8 +774,11 @@ function WorkshopOrderPickDrawerBody({
           isPending={pickPartsMutation.isPending}
           onDiscard={() => {
             pickDraft.discard()
+            resetScan()
             setFormError(null)
             setLineError(null)
+            // The button disappears with the draft; keep the focus where the next scan is counted.
+            scanInputRef.current?.focus()
           }}
         />
 

@@ -120,8 +120,6 @@ export function usePickScan(
 ) {
   const [lastLineId, setLastLineId] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<PickScanFeedback>(null)
-  // A success without a started count means the draft was discarded: forget the message and the last line.
-  const isDiscarded = !started && feedback?.ok === true
 
   const scan = useCallback(
     (code: string, typed: Record<string, string> = edits) => {
@@ -129,7 +127,7 @@ export function usePickScan(
         ? defaults
         : Object.fromEntries(lines.map((line) => [line.workshopTaskLineItemId, '0']))
       const base: Record<string, string> = { ...untouched, ...typed }
-      const result = resolveTypedQuantity(lines, isDiscarded ? null : lastLineId, code) ?? resolveScan(lines, base, code)
+      const result = resolveTypedQuantity(lines, lastLineId, code) ?? resolveScan(lines, base, code)
       setLastLineId(result.kind === 'unknown' ? null : result.line.workshopTaskLineItemId)
       if (result.kind === 'counted') {
         // Litre fields are text fields in German notation; piece fields are number inputs.
@@ -144,10 +142,16 @@ export function usePickScan(
         text: result.kind === 'unknown' ? texts.unknown(result.code) : texts[result.kind](result.line),
       })
     },
-    [started, lastLineId, isDiscarded, defaults, edits, lines, setEdits, texts],
+    [started, lastLineId, defaults, edits, lines, setEdits, texts],
   )
 
-  return { scan, feedback: isDiscarded ? null : feedback }
+  /** Forgets the message and the last scanned line, after the counts were discarded. */
+  const reset = useCallback(() => {
+    setLastLineId(null)
+    setFeedback(null)
+  }, [])
+
+  return { scan, feedback, reset }
 }
 
 /** Scan mode wired to the drawer's quantity state. */
