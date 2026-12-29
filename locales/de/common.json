@@ -26,6 +26,7 @@
     "confirm": "Verwerfen"
   },
   "recordPage": {
+    "changeStatus": "Status ändern",
     "retry": "Erneut versuchen",
     "documents": "Belege",
     "create": "Neu"

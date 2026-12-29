@@ -67,4 +67,4 @@ Editable line grids, dialogs and print sheets stay outside the kit. An editor pa
 ## Rules
 
 - No `className` for place or size on kit blocks. If a page needs something else, extend the kit.
-- A new page never enters the list in `record-page.guard.test.ts`; the list only gets shorter.
+- `record-page.guard.test.ts` finds every page with its own header. Its first list holds the record pages still to convert and only gets shorter. A new list, report or print page goes into the second list, a new record page into none.

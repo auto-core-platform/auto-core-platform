@@ -26,6 +26,7 @@
     "confirm": "Discard"
   },
   "recordPage": {
+    "changeStatus": "Change status",
     "retry": "Try again",
     "documents": "Documents",
     "create": "New"

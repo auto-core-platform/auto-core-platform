@@ -7,7 +7,7 @@ import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 
 interface Props<T> {
-  query: { data: T | undefined; isPending: boolean; error: unknown; refetch: () => unknown }
+  query: { data: T | undefined; isPending: boolean; isFetching?: boolean; error: unknown; refetch: () => unknown }
   back: { to: string; label: string }
   /** Translated, e.g. "Rechnung nicht gefunden". */
   notFound: string
@@ -24,7 +24,7 @@ export function RecordState<T>({ query, back, notFound, children }: Props<T>) {
     <Empty>
       <EmptyDescription>{missing ? notFound : getErrorMessage(query.error)}</EmptyDescription>
       <div className="flex flex-wrap justify-center gap-2">
-        {missing ? null : <Button type="button" className="min-h-11" data-action-exempt="ui-state" onClick={() => void query.refetch()}>{t('recordPage.retry')}</Button>}
+        {missing ? null : <Button type="button" className="min-h-11" data-action-exempt="ui-state" disabled={query.isFetching} aria-busy={query.isFetching} onClick={() => void query.refetch()}>{t('recordPage.retry')}</Button>}
         <Button variant="outline" className="min-h-11" asChild><Link to={back.to}>{back.label}</Link></Button>
       </div>
     </Empty>

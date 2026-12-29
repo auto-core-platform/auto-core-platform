@@ -24,7 +24,7 @@ export interface RecordPageProps {
   title: ReactNode
   /** Status badge. With steps in `actions` (place `status`) it opens their menu. */
   status?: ReactNode
-  /** Translated name of the status menu. */
+  /** Translated name of the status menu; "Status ändern" without it. */
   statusLabel?: string
   /** Further badges behind the status. */
   badges?: ReactNode
@@ -46,17 +46,18 @@ export interface RecordPageProps {
   sideLabel?: string
   /** With totals the page is a document: they stay at the bottom together with the main action. */
   totals?: Omit<DocumentTotalsBarProps, 'primaryAction'>
-  /** Own bar at the bottom, for an editor that knows its totals only while typing. It brings its main action itself. */
+  /** Own bar at the bottom, for an editor that knows its totals only while typing. It brings its main button itself; a step with place `main` then stands in "⋯". */
   footer?: ReactNode
   children: ReactNode
 }
 
 function StatusSlot({ status, label, entries }: { status: ReactNode; label?: string; entries: MenuEntry[] }) {
+  const { t } = useTranslation('common')
   if (entries.length === 0) return status
   return (
     <DocumentMoreMenu
       entries={entries}
-      label={label}
+      label={label ?? t('recordPage.changeStatus')}
       align="start"
       triggerClassName="h-auto min-h-8 w-auto gap-1 px-1 pointer-coarse:min-h-11"
       trigger={<>{status}<ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" /></>}
@@ -159,8 +160,9 @@ function RecordHeader(props: HeaderProps) {
 const WITH_BAR = '-mb-4 md:-mb-6 md:min-h-[calc(100svh-6.75rem)] md:gap-3'
 
 function sidePanels(side: RecordPageProps['side']) {
-  if (!side) return undefined
-  const panels: readonly ReactNode[] = Array.isArray(side) ? side : [side]
+  const panels = (Array.isArray(side) ? (side as readonly ReactNode[]) : [side as ReactNode]).filter(Boolean)
+  // Without a panel the main column takes the whole width.
+  if (panels.length === 0) return undefined
   return panels.map((panel, index) => <SidePanel key={index}>{panel}</SidePanel>)
 }
 
@@ -177,16 +179,16 @@ function useMainStep(props: RecordPageProps, action: PageAction | undefined) {
  */
 export function RecordPage(props: RecordPageProps) {
   const { totals, footer } = props
-  const placed = placePageActions(props.actions ?? [], Boolean(props.mainAction))
+  const placed = placePageActions(props.actions ?? [], Boolean(props.mainAction || footer))
   const { button, reason } = useMainStep(props, placed.main)
   const hasBar = Boolean(totals || footer)
-  const main = button ? <MainSlot reason={hasBar ? undefined : reason}>{button}</MainSlot> : null
+  const main = button ? <MainSlot reason={totals ? undefined : reason}>{button}</MainSlot> : null
   const facts = (props.facts ?? []).filter(isFact).map(linked)
   return (
     <DocumentPageLayout
       wideMain
       className={hasBar ? WITH_BAR : 'md:gap-3'}
-      header={<RecordHeader {...props} placed={placed} main={hasBar ? null : main} />}
+      header={<RecordHeader {...props} placed={placed} main={totals ? null : main} />}
       facts={props.factsBar ?? <DocumentFactsBar facts={facts} />}
       notices={<DocumentNotices notices={props.notices ?? []} details={props.noticeDetails} />}
       aside={sidePanels(props.side)}

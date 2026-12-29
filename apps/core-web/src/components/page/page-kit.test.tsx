@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EmptyValue } from '@/components/ui/empty-value'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { FactList } from './FactList'
 import { PageCard } from './PageCard'
 import { placePageActions, type PageAction } from './page-actions'
@@ -69,6 +70,35 @@ describe('RecordPage', () => {
     expect(screen.getByTestId('side')).toHaveClass('border-0')
     expect(screen.getByTestId('main')).not.toHaveClass('border-0')
   })
+
+  it('puts the main step with its reason into the totals bar', () => {
+    const line = (id: string) => ({ id, label: id, text: '€ 1,00' })
+    const run = vi.fn()
+    const page = (action: PageAction) => <RecordPage back={back} title="R-1" actions={[action]} totals={{ net: line('Netto'), vat: [], gross: line('Summe') }}>x</RecordPage>
+    const { unmount } = show(page(step('send', 'main', { run })))
+    fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true })
+    expect(run).toHaveBeenCalledTimes(1)
+    unmount()
+    show(page(step('send', 'main', { disabled: true, reason: 'Adresse fehlt' })))
+    expect(screen.getAllByRole('button', { name: 'send' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'send' })).toHaveAccessibleDescription('Adresse fehlt')
+  })
+
+  it('keeps a main step in "⋯" beside an own bar', async () => {
+    show(<RecordPage back={back} title="R-1" actions={[step('send', 'main')]} footer={<p>bar</p>}>x</RecordPage>)
+    fireEvent.keyDown(screen.getByRole('button', { name: 'peek.moreActions' }), { key: 'Enter' })
+    expect(await screen.findByRole('menuitem', { name: 'send' })).toBeInTheDocument()
+  })
+
+  it.each([[[]], [[null, false]]])('reserves no side column for %j', (side) => {
+    show(<RecordPage back={back} title="R-1" side={side}>x</RecordPage>)
+    expect(screen.queryByRole('complementary')).toBeNull()
+  })
+
+  it('gives a card in a dialog its frame back, also when the side panel opened it', () => {
+    show(<RecordPage back={back} title="R-1" side={<Dialog open><DialogContent><DialogTitle>Frage</DialogTitle><PageCard title="Drin" testId="inner" /></DialogContent></Dialog>}>x</RecordPage>)
+    expect(screen.getByTestId('inner')).not.toHaveClass('border-0')
+  })
 })
 
 describe('RecordTable', () => {
@@ -84,6 +114,12 @@ describe('RecordTable', () => {
     expect(screen.getByRole('link', { name: 'Kombi' })).toHaveAttribute('href', '/cars/1')
     fireEvent.click(screen.getAllByRole('cell')[1]!)
     expect(screen.getByRole('status')).toHaveTextContent('/cars/1')
+  })
+
+  it('has a link in the first cell without a title column, and shows the sum of a group without a title', () => {
+    show(<RecordTable label="Teile" columns={[{ id: 'a', header: 'A', cell: (row: Row) => row.name }]} groups={[{ id: 'g', rows: [{ id: '1', name: 'Filter' }], total: { label: 'Summe', value: '€ 5,00' } }]} rowId={(row) => row.id} rowHref={() => '/a'} empty="Keine" />)
+    expect(screen.getByRole('link', { name: 'Filter' })).toBeInTheDocument()
+    expect(screen.getByText('€ 5,00')).toBeInTheDocument()
   })
 
   it('says so when there is nothing', () => {
@@ -104,6 +140,13 @@ describe('RecordTabs', () => {
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Verlauf' }), { button: 0 })
     expect(screen.getByRole('status')).toHaveTextContent('/record?x=1')
   })
+})
+
+it('RecordTabs never scrolls the page on opening', () => {
+  const scroll = vi.fn()
+  Element.prototype.scrollIntoView = scroll
+  show(<RecordTabs label="Kunde" tabs={[{ id: 'a', label: 'Verlauf', content: 'eins' }]} />)
+  expect(scroll).not.toHaveBeenCalled()
 })
 
 describe('RecordState', () => {

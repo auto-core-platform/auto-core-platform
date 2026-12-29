@@ -26,7 +26,10 @@ export function RecordTabs({ tabs, label }: { tabs: readonly (RecordTab | null |
   const openId = open?.id
   // A tab opened by its address may stand outside the narrow line.
   useEffect(() => {
-    list.current?.querySelector('[data-state="active"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    const line = list.current
+    const active = line?.querySelector<HTMLElement>('[data-state="active"]')
+    // Only the line itself scrolls, never the page.
+    if (line && active) line.scrollLeft = active.offsetLeft - line.offsetLeft - (line.clientWidth - active.offsetWidth) / 2
   }, [openId])
   if (!first || !open) return null
   const change = (id: string) => {

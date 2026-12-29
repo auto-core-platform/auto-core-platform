@@ -56,12 +56,12 @@ function Cell<Row>({ column, row, href }: { column: RecordColumn<Row>; row: Row;
       data-label={typeof column.header === 'string' ? `${column.header}:` : undefined}
       className={cn(CELL, PHONE[column.phone ?? 'rest'], '@min-[40rem]/table:font-normal', isNumber && 'tabular-nums @min-[40rem]/table:text-right', column.phone === 'amount' && '@min-[40rem]/table:font-medium')}
     >
-      {href && column.phone === 'title' ? <Link to={href} className={ROW_LINK}>{content}</Link> : content}
+      {href ? <Link to={href} className={ROW_LINK}>{content}</Link> : content}
     </td>
   )
 }
 
-function BodyRow<Row>({ columns, row, href }: { columns: readonly RecordColumn<Row>[]; row: Row; href: string | null }) {
+function BodyRow<Row>({ columns, row, href, linkColumn }: { columns: readonly RecordColumn<Row>[]; row: Row; href: string | null; linkColumn?: string }) {
   const navigate = useNavigate()
   const open = (event: MouseEvent<HTMLTableRowElement>) => {
     if (href && isPlainRowClick(event)) navigate(href)
@@ -72,12 +72,12 @@ function BodyRow<Row>({ columns, row, href }: { columns: readonly RecordColumn<R
       // The empty box breaks the line of the card after title and amount.
       className={cn('flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-2.5 after:order-3 after:basis-full after:content-[""] @min-[40rem]/table:table-row @min-[40rem]/table:after:content-none', href && 'cursor-pointer hover:bg-accent')}
     >
-      {columns.map((column) => <Cell key={column.id} column={column} row={row} href={href} />)}
+      {columns.map((column) => <Cell key={column.id} column={column} row={row} href={column.id === linkColumn ? href : null} />)}
     </tr>
   )
 }
 
-function GroupRow({ title, total, columns }: { title: ReactNode; total?: { label: string; value: string }; columns: number }) {
+function GroupRow({ title, total, columns }: { title?: ReactNode; total?: { label: string; value: string }; columns: number }) {
   return (
     <tr className="block bg-muted/40 @min-[40rem]/table:table-row">
       <th scope="rowgroup" colSpan={columns - (total ? 1 : 0)} className="inline-block px-4 py-2 text-left font-semibold @min-[40rem]/table:table-cell">{title}</th>
@@ -108,6 +108,8 @@ function HeadRow<Row>({ columns }: { columns: readonly RecordColumn<Row>[] }) {
  */
 export function RecordTable<Row>(props: Props<Row>) {
   const { columns, rowId, rowHref } = props
+  // Every row that opens something has a link: in the title cell, or in the first one.
+  const linkColumn = (columns.find((column) => column.phone === 'title') ?? columns[0])?.id
   const filled = props.groups.filter((group) => group.rows.length > 0)
   if (filled.length === 0) {
     return <p className="rounded-xl border bg-card px-4 py-6 text-center text-sm text-muted-foreground">{props.empty}</p>
@@ -118,8 +120,8 @@ export function RecordTable<Row>(props: Props<Row>) {
         <HeadRow columns={columns} />
         {filled.map((group) => (
           <tbody key={group.id} className="block divide-y border-t first-of-type:border-t-0 @min-[40rem]/table:table-row-group">
-            {group.title ? <GroupRow title={group.title} total={group.total} columns={columns.length} /> : null}
-            {group.rows.map((row) => <BodyRow key={rowId(row)} columns={columns} row={row} href={rowHref?.(row) ?? null} />)}
+            {group.title || group.total ? <GroupRow title={group.title} total={group.total} columns={columns.length} /> : null}
+            {group.rows.map((row) => <BodyRow key={rowId(row)} columns={columns} row={row} href={rowHref?.(row) ?? null} linkColumn={linkColumn} />)}
           </tbody>
         ))}
       </table>
