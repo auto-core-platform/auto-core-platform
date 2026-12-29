@@ -66,6 +66,14 @@ describe('resolveTargetGrossDiscount (AUT-4064)', () => {
     expect(totals.roundingAmount.abs().toFixed(2)).toBe('0.01');
   });
 
+  it('WHEN no discount is as close as one cent off THEN the price is kept without a discount', () => {
+    const lines = [line('a', '83.33')];
+    expect(resolveTargetGrossDiscount(lines, '99.99').type).toBeNull();
+    const totals = totalsFor(lines, '99.99');
+    expect(totals.totalGross.toFixed(2)).toBe('99.99');
+    expect(totals.roundingAmount.toFixed(2)).toBe('-0.01');
+  });
+
   it('WHEN the lines changed since the price was agreed THEN no rounding forces the old price', () => {
     const totals = computeStandardInvoiceTotals(
       [line('a', '200')],

@@ -166,13 +166,11 @@ export async function loadEInvoiceFacts(
         ? {
             type: invoice.global_discount_type,
             value: invoice.global_discount_value.toFixed(2),
-            ...(invoice.global_discount_target_gross
-              ? {
-                  targetGross: invoice.global_discount_target_gross.toFixed(2),
-                }
-              : {}),
           }
         : null,
+    ...(invoice.global_discount_target_gross
+      ? { targetGross: invoice.global_discount_target_gross.toFixed(2) }
+      : {}),
   };
 }
 

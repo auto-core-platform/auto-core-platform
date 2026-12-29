@@ -51,9 +51,9 @@ export type EInvoiceFrozenFacts = {
   globalDiscount: {
     type: DiscountType;
     value: string;
-    /** AUT-4064: agreed final price, absent without one. */
-    targetGross?: string;
   } | null;
+  /** AUT-4064: agreed final price, with or without a discount; absent without one. */
+  targetGross?: string;
 };
 
 export type EInvoiceAddress = {
@@ -264,7 +264,7 @@ function reconcileWithCore({
     ),
     discount?.type ?? null,
     discount ? new Prisma.Decimal(discount.value) : null,
-    discount?.targetGross ? new Prisma.Decimal(discount.targetGross) : null,
+    facts.targetGross ? new Prisma.Decimal(facts.targetGross) : null,
   ];
   assertLinesMatch(snapshot, core);
   assertBucketsMatch(snapshot, core);

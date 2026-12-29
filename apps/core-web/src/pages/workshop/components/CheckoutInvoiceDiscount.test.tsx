@@ -79,6 +79,59 @@ describe('CheckoutInvoiceDiscount (AUT-4064)', () => {
     expect(onSave).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['1.200', 1200],
+    ['1.200,00', 1200],
+    ['1200', 1200],
+    ['1.000', 1000],
+  ])('WHEN "%s" is typed as price or EUR discount THEN it means %s', (text, amount) => {
+    const onSave = show(draft({ total_gross: '3600.00', global_discount_type: 'FLAT_AMOUNT', global_discount_value: '5' }))
+    type(priceField(), text)
+    type(discountField(), text)
+    expect(onSave).toHaveBeenCalledWith({ targetGross: amount })
+    expect(onSave).toHaveBeenCalledWith({ globalDiscountType: 'FLAT_AMOUNT', globalDiscountValue: amount })
+  })
+
+  it('WHEN the stored discount changes after a mode choice THEN the field follows it and leaving saves nothing', () => {
+    const onSave = vi.fn().mockResolvedValue(true)
+    const { rerender } = render(
+      <CheckoutInvoiceDiscount
+        invoice={draft({ global_discount_type: 'FLAT_AMOUNT', global_discount_value: '10' })}
+        locked={false}
+        onSave={onSave}
+      />,
+    )
+    fireEvent.click(screen.getByRole('combobox', { name: 'Art des Gesamtrabatts' }))
+    fireEvent.click(screen.getByRole('option', { name: '%' }))
+    const stored = (over: Partial<Invoice>) => (
+      <CheckoutInvoiceDiscount invoice={draft(over)} locked={false} onSave={onSave} />
+    )
+    rerender(stored({ global_discount_type: 'PERCENTAGE', global_discount_value: '10' }))
+    rerender(stored({ global_discount_type: 'FLAT_AMOUNT', global_discount_value: '50.00' }))
+    onSave.mockClear()
+    fireEvent.focus(discountField())
+    fireEvent.blur(discountField())
+    expect(screen.getByRole('combobox', { name: 'Art des Gesamtrabatts' })).toHaveTextContent('€')
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the discount is invalid and the empty price is left THEN the error and the block stay', () => {
+    show(draft())
+    type(discountField(), '150')
+    fireEvent.focus(priceField())
+    fireEvent.blur(priceField())
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(onInvalid).toHaveBeenLastCalledWith(true)
+  })
+
+  it('WHEN a price was refused and the discount is typed THEN the block stays', async () => {
+    show(draft(), { saved: false })
+    type(priceField(), '999')
+    await vi.waitFor(() => expect(onInvalid).toHaveBeenLastCalledWith(true))
+    fireEvent.change(discountField(), { target: { value: '5' } })
+    expect(onInvalid).toHaveBeenLastCalledWith(true)
+  })
+
   it('WHEN the save is refused THEN the typed price stays in the field', async () => {
     const onSave = show(draft(), { saved: false })
     type(priceField(), '999')

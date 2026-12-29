@@ -4,23 +4,13 @@ import type { Invoice } from '@/api/types'
 import type { UpdateInvoiceDiscountPayload } from '@/api/invoices'
 import { DiscountModeSelect } from '@/components/workshop/LineDiscountField'
 import type { DiscountMode } from '@/components/workshop/line-discount'
+import { useDiscountMode } from '@/components/workshop/use-discount-mode'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { formatCheckoutAmount } from './checkout-vat'
 import { finalPricePayload, invoiceDiscountPayload, storedInvoiceDiscount } from './invoice-discount-input'
 
 const FIELD = 'h-8 w-full text-right max-md:h-11 md:w-[140px]'
-
-/** A field that keeps what was typed until the draft answers, then shows the stored value again. */
-function useDraftText(stored: string) {
-  const [typed, setTyped] = useState<string | null>(null)
-  const [seen, setSeen] = useState(stored)
-  if (seen !== stored) {
-    setSeen(stored)
-    setTyped(null)
-  }
-  return { text: typed ?? stored, typed, setTyped }
-}
 
 type Props = {
   invoice: Invoice
@@ -37,39 +27,59 @@ function useBlockWhile(blocked: boolean, onInvalid: Props['onInvalid']) {
   }, [blocked, onInvalid])
 }
 
+function FieldError({ text }: { text: string }) {
+  return (
+    <p role='alert' className='text-right text-xs text-destructive'>
+      {text}
+    </p>
+  )
+}
+
+/**
+ * One field: it keeps what was typed until the draft answers, then shows the stored value again. Its
+ * error is its own, so leaving the other field never lifts the block on the invoice buttons.
+ */
+function useEntry(stored: string, onSave: Props['onSave']) {
+  const [typed, setTyped] = useState<string | null>(null)
+  const [error, setError] = useState<'invalid' | 'refused' | null>(null)
+  const [seen, setSeen] = useState(stored)
+  if (seen !== stored) {
+    setSeen(stored)
+    setTyped(null)
+    setError(null)
+  }
+  const type = (text: string) => {
+    setTyped(text)
+    setError(null)
+  }
+  const send = async (payload: UpdateInvoiceDiscountPayload | null) => {
+    setError(payload ? null : 'invalid')
+    if (!payload) return
+    // A refused value stays in its field, next to the reason the save shows.
+    if (await onSave(payload)) setTyped(null)
+    else setError('refused')
+  }
+  return { text: typed ?? stored, typed, error, type, send }
+}
+
 /** AUT-4064: one discount over the whole draft, or the agreed final price; the server computes both. */
 function DiscountFields({ invoice, onSave, onInvalid }: Props) {
-  const { t } = useTranslation('workshop')
-  const stored = storedInvoiceDiscount(invoice)
-  const [chosen, setMode] = useState<DiscountMode | null>(null)
-  const mode = chosen ?? stored.mode
-  const discount = useDraftText(stored.text)
-  const price = useDraftText('')
-  const [invalid, setInvalid] = useState<'discount' | 'price' | null>(null)
-  const [refused, setRefused] = useState(false)
-  useBlockWhile(invalid !== null || refused, onInvalid)
-  const type = (setTyped: (text: string) => void, text: string) => {
-    setInvalid(null)
-    setRefused(false)
-    setTyped(text)
-  }
+  const { t, i18n } = useTranslation('workshop')
+  const stored = storedInvoiceDiscount(invoice, i18n.language)
+  const saved = `${invoice.global_discount_type}/${invoice.global_discount_value}`
+  const [mode, setMode] = useDiscountMode(stored.mode, saved)
+  const discount = useEntry(stored.text, onSave)
+  const price = useEntry('', onSave)
+  useBlockWhile(discount.error !== null || price.error !== null, onInvalid)
 
-  const send = async (field: 'discount' | 'price', payload: UpdateInvoiceDiscountPayload | null) => {
-    setInvalid(payload ? null : field)
-    if (!payload) return
-    const saved = await onSave(payload)
-    // A refused value stays in its field, next to the reason the save shows.
-    setRefused(!saved)
-    if (saved) (field === 'price' ? price : discount).setTyped(null)
-  }
   const commitDiscount = (nextMode: DiscountMode) => {
     if (discount.typed === null && nextMode === stored.mode) return
     if (!discount.text.trim() && !invoice.global_discount_type) return
-    void send('discount', invoiceDiscountPayload(nextMode, discount.text))
+    void discount.send(invoiceDiscountPayload(nextMode, discount.text, i18n.language))
   }
   const commitPrice = () => {
-    if (!price.typed?.trim()) return setInvalid(null)
-    void send('price', finalPricePayload(price.typed))
+    if (!price.typed?.trim()) return
+    void price.send(finalPricePayload(price.typed, i18n.language))
   }
 
   return (
@@ -85,9 +95,9 @@ function DiscountFields({ invoice, onSave, onInvalid }: Props) {
             inputMode='decimal'
             placeholder='0'
             aria-label={t('invoiceDiscount.label')}
-            aria-invalid={invalid === 'discount' || undefined}
+            aria-invalid={discount.error === 'invalid' || undefined}
             value={discount.text}
-            onChange={(event) => type(discount.setTyped, event.target.value)}
+            onChange={(event) => discount.type(event.target.value)}
             onBlur={() => commitDiscount(mode)}
             onKeyDown={(event) => event.key === 'Enter' && commitDiscount(mode)}
           />
@@ -107,19 +117,16 @@ function DiscountFields({ invoice, onSave, onInvalid }: Props) {
           className={FIELD}
           inputMode='decimal'
           aria-label={t('invoiceDiscount.finalPrice')}
-          aria-invalid={invalid === 'price' || undefined}
+          aria-invalid={price.error === 'invalid' || undefined}
           placeholder={formatCheckoutAmount(Number(invoice.total_gross))}
           value={price.text}
-          onChange={(event) => type(price.setTyped, event.target.value)}
+          onChange={(event) => price.type(event.target.value)}
           onBlur={commitPrice}
           onKeyDown={(event) => event.key === 'Enter' && commitPrice()}
         />
       </div>
-      {invalid && (
-        <p role='alert' className='text-right text-xs text-destructive'>
-          {t(invalid === 'price' ? 'invoiceDiscount.invalidPrice' : 'invoiceDiscount.invalid')}
-        </p>
-      )}
+      {discount.error === 'invalid' && <FieldError text={t('invoiceDiscount.invalid')} />}
+      {price.error === 'invalid' && <FieldError text={t('invoiceDiscount.invalidPrice')} />}
     </div>
   )
 }
