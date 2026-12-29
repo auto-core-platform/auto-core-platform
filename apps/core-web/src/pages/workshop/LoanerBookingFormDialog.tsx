@@ -10,6 +10,7 @@ import { LoanerBookingRateField } from './LoanerBookingRateField'
 import { LoanerBookingVehicleStatus } from './LoanerBookingVehicleStatus'
 import { LoanerBookingOrderField } from './LoanerBookingOrderField'
 import { LoanerOverlapAlert } from './loaner-overlap-conflict'
+import type { LoanerPeriodIssue } from './loaner-datetime'
 import { useLoanerBookingForm, type LoanerBookingFormTarget } from './use-loaner-booking-form'
 import { Textarea } from '@/components/ui/textarea'
 
@@ -28,6 +29,11 @@ export function LoanerBookingFormDialog({
   onClose: () => void
 }) {
   return target ? <LoanerBookingFormContent target={target} fleet={fleet} onClose={onClose} /> : null
+}
+
+function submitLabelKey(editing: boolean, issue: LoanerPeriodIssue | null) {
+  if (editing) return issue === 'tooLong' ? 'loaner.saveAnyway' : 'actions.save'
+  return issue ? 'loaner.createBookingAnyway' : 'loaner.createBooking'
 }
 
 function LoanerBookingFormContent({
@@ -101,7 +107,7 @@ function LoanerBookingFormContent({
             {t('actions.cancel')}
           </Button>
           <Button className='h-11 px-6' onClick={form.save} disabled={form.pending || form.blocked}>
-            {editing ? t('actions.save') : form.periodState.issue ? t('loaner.createBookingAnyway') : t('loaner.createBooking')}
+            {t(submitLabelKey(Boolean(editing), form.periodState.issue))}
           </Button>
         </DialogFooter>
       </DialogContent>

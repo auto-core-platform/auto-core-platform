@@ -93,6 +93,13 @@ export class CreateLoanerBookingDto extends LoanerAgreedRateInputDto {
   @IsISO8601()
   plannedTo!: string;
 
+  @ApiPropertyOptional({
+    description: 'Confirms a loan longer than 14 days.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmLongPeriod?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @Transform(({ value }) => trimIfString(value as unknown))
@@ -110,6 +117,13 @@ export class UpdateLoanerBookingDto extends LoanerAgreedRateInputDto {
   @IsOptional()
   @IsISO8601()
   plannedTo?: string;
+
+  @ApiPropertyOptional({
+    description: 'Confirms a loan longer than 14 days.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmLongPeriod?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -144,6 +158,22 @@ export class HandOverLoanerBookingDto extends LoanerDamageListInputDto {
   @IsOptional()
   @IsIn(Object.values(LoanerTimeReason))
   timeReason?: LoanerTimeReason;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'New planned end; required when the hand-over is at or after the planned one.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  plannedTo?: string;
+
+  @ApiPropertyOptional({
+    description: 'Confirms a loan longer than 14 days.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmLongPeriod?: boolean;
 
   @ApiProperty({ maximum: MAX_LOANER_ODOMETER_KM })
   @IsInt()

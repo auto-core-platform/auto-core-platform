@@ -5,6 +5,7 @@ import { invalidateLoanerBooking, LOANER_BOOKINGS_API, type LoanerBooking } from
 export type UpdateLoanerBookingPayload = {
   plannedFrom?: string
   plannedTo?: string
+  confirmLongPeriod?: boolean
   /** `null` unlinks the order. */
   workshopOrderId?: string | null
   customerId?: string

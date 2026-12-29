@@ -6,6 +6,7 @@ import { useCreateLoanerBooking, useLoanerAvailability } from '@/api/loaner-vehi
 import { appointmentWindow, fromLocalDateTimeValue, toLocalDateTimeValue } from '@/features/workshop/intake-commitments'
 import { getErrorMessage } from '@/lib/error-utils'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
+import { isLongLoanerPeriod } from '@/pages/workshop/loaner-datetime'
 import { loanerPeriodForOrder, type LoanerOrderSchedule } from '@/pages/workshop/loaner-order-range'
 
 interface IntakeLoanerSchedule {
@@ -84,6 +85,8 @@ export function useIntakeLoaner(
   const occupied = availability.data?.data.some((item) => item.vehicle.id === vehicleId && !item.available)
   const selectedId = occupied ? null : vehicleId
   const createBooking = useCreateLoanerBooking()
+  const [longConfirmed, setLongConfirmed] = useState(false)
+  const long = period !== null && isLongLoanerPeriod(period.from, period.to)
 
   /** Books the chosen vehicle for the new order; true when none was requested or the booking succeeded. */
   const book = async (workshopOrderId: string, customerId: string, failedMessage: string): Promise<boolean> => {
@@ -99,6 +102,7 @@ export function useIntakeLoaner(
         workshopOrderId,
         plannedFrom: period.from,
         plannedTo: period.to,
+        confirmLongPeriod: long || undefined,
       })
       return true
     } catch (error) {
@@ -112,6 +116,7 @@ export function useIntakeLoaner(
     requested,
     setRequested: (value: boolean) => {
       setRequested(value)
+      setLongConfirmed(false)
       restart()
       if (!value) setVehicleId(null)
     },
@@ -120,6 +125,11 @@ export function useIntakeLoaner(
     vehicleId: selectedId,
     setVehicleId,
     availability,
+    long,
+    longConfirmed,
+    setLongConfirmed,
+    /** A chosen car whose unusually long loan is not confirmed yet: the order must wait. */
+    confirmMissing: requested && selectedId !== null && long && !longConfirmed,
     pending: createBooking.isPending,
     book,
   }

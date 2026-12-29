@@ -23,12 +23,14 @@ import { useLoanerActualTime } from './use-loaner-actual-time'
 import { LoanerEarlyHandoverConfirm } from './LoanerEarlyHandoverConfirm'
 import { useLoanerEarlyHandover } from './use-loaner-early-handover'
 import { LoanerDriverSection } from './LoanerDriverSection'
+import { LoanerHandOverEndField } from './LoanerHandOverEndField'
+import { useLoanerHandOverEnd } from './use-loaner-hand-over-end'
 import { loanerDriversPayload } from './loaner-drivers'
 import { useLoanerDrivers } from './use-loaner-drivers'
 import { Textarea } from '@/components/ui/textarea'
 
 /** Hand-over protocol of a reserved booking: odometer, fuel, licence check and damage notes. */
-export function LoanerHandOverDialog({ booking, onClose }: { booking: { id: string; loanerVehicleId: string; plannedFrom: string } | null; onClose: () => void }) {
+export function LoanerHandOverDialog({ booking, onClose }: { booking: { id: string; loanerVehicleId: string; plannedFrom: string; plannedTo: string } | null; onClose: () => void }) {
   return booking ? <LoanerHandOverDialogContent booking={booking} onClose={onClose} /> : null
 }
 
@@ -36,7 +38,7 @@ function LoanerHandOverDialogContent({
   booking,
   onClose,
 }: {
-  booking: { id: string; loanerVehicleId: string; plannedFrom: string }
+  booking: { id: string; loanerVehicleId: string; plannedFrom: string; plannedTo: string }
   onClose: () => void
 }) {
   const { t } = useTranslation('workshop')
@@ -46,6 +48,7 @@ function LoanerHandOverDialogContent({
   const [damageNotes, setDamageNotes] = useState('')
   const earlyHandover = useLoanerEarlyHandover(booking)
   const time = useLoanerActualTime()
+  const newEnd = useLoanerHandOverEnd(booking, time.iso)
   const drivers = useLoanerDrivers(time.iso)
   const [earlyError, setEarlyError] = useState(false)
   const [errors, setErrors] = useState<LoanerProtocolErrors>({})
@@ -72,6 +75,7 @@ function LoanerHandOverDialogContent({
     earlyHandover.confirmed,
     damage.dirty,
     time.dirty,
+    newEnd.dirty,
     drivers.dirty,
   ].some(Boolean)
   const discard = useLoanerDiscardGuard(dirty, onClose)
@@ -89,7 +93,7 @@ function LoanerHandOverDialogContent({
     const damageOk = damage.validate()
     const earlyUnconfirmed = earlyHandover.early && !earlyHandover.confirmed
     setEarlyError(earlyUnconfirmed)
-    const fieldsOk = [!hasLoanerProtocolErrors(next), drivers.validate(), damageOk, !earlyUnconfirmed, time.validate()].every(Boolean)
+    const fieldsOk = [!hasLoanerProtocolErrors(next), drivers.validate(), damageOk, !earlyUnconfirmed, time.validate(), newEnd.validate()].every(Boolean)
     const newDamages = damage.capture.collect({ focus: fieldsOk })
     if (!fieldsOk || !newDamages) return
     try {
@@ -98,6 +102,7 @@ function LoanerHandOverDialogContent({
         data: {
           handedOverAt: time.iso,
           timeReason: time.timeReason,
+          ...newEnd.payload(),
           odometerOut: parseLoanerKm(odometer.value) as number,
           confirmOdometerJump: odometer.jumpConfirmed || undefined,
           fuelOut: Number(fuel),
@@ -124,6 +129,7 @@ function LoanerHandOverDialogContent({
         <div className='space-y-4'>
           <LoanerEarlyHandoverConfirm earlyHandover={earlyHandover} error={earlyError && !earlyHandover.confirmed} />
           <LoanerTimeField id='handover-time' label={t('loaner.time.handedOver')} time={time} />
+          <LoanerHandOverEndField end={newEnd} />
           <LoanerHandOverOdometerField odometer={odometerField} error={errors.odometer} />
           <LoanerFuelField
             id='handover-fuel'

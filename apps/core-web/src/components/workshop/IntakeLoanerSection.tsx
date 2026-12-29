@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Checkbox } from '../ui/checkbox'
 import { Label } from '../ui/label'
 import { PickupDateTimeField } from './PickupDateTimeField'
+import { LoanerLongPeriodConfirm } from '@/pages/workshop/LoanerLongPeriodConfirm'
 import type { useIntakeLoaner } from '@/features/workshop/intake-loaner'
 
 type IntakeLoaner = ReturnType<typeof useIntakeLoaner>
@@ -123,6 +124,9 @@ export function IntakeLoanerSection({ loaner }: { loaner: IntakeLoaner }) {
       {loaner.requested ? (
         <>
           <LoanerPeriodFields loaner={loaner} />
+          {loaner.long ? (
+            <LoanerLongPeriodConfirm id="intake-loaner-long" checked={loaner.longConfirmed} onChange={loaner.setLongConfirmed} />
+          ) : null}
           {loaner.periodValid ? <LoanerChoices loaner={loaner} /> : null}
         </>
       ) : null}

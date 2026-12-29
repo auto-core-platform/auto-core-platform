@@ -93487,6 +93487,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "confirmLongPeriod": {
+            "type": "boolean",
+            "description": "Confirms a loan longer than 14 days."
+          },
           "notes": {
             "type": "string"
           }
@@ -93518,6 +93522,10 @@
           "plannedTo": {
             "type": "string",
             "format": "date-time"
+          },
+          "confirmLongPeriod": {
+            "type": "boolean",
+            "description": "Confirms a loan longer than 14 days."
           },
           "workshopOrderId": {
             "type": "object"
@@ -93628,6 +93636,15 @@
               "OTHER"
             ],
             "description": "Required for a time more than 15 minutes back."
+          },
+          "plannedTo": {
+            "type": "string",
+            "format": "date-time",
+            "description": "New planned end; required when the hand-over is at or after the planned one."
+          },
+          "confirmLongPeriod": {
+            "type": "boolean",
+            "description": "Confirms a loan longer than 14 days."
           },
           "odometerOut": {
             "type": "number",

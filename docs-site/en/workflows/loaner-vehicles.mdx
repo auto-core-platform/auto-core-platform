@@ -23,6 +23,8 @@ All standard workshop roles can browse the fleet. Booking details are usually ha
     If a return means more than 1,000 km per started loan day, the dialog asks (for example **91,000 km in 1 day, is that right?**). A typo in the last return can be fixed on the selected vehicle with **Correct return**: odometer, fuel level and damages, with a **Reason**. The old values stay visible in the booking note.
 
     **Time:** handover and return are filled with now. An earlier time is possible (for example the key box), a later one is not; more than 15 minutes back needs a **Reason**. The return is never before the handover, and loans of one car do not overlap. **Correct return** can change both times too: an open loan cost is calculated again. If it is already billed, the page shows the difference and changes no invoice.
+
+    **Period:** a new end is always in the future, also with **Edit** and **Extend**; an earlier end is called **Move earlier**. If the planned end has passed at handover, a **New return date** is required (a proposal is filled in). A loan longer than 14 days has to be confirmed.
   </Step>
   <Step title="Drivers and driving licence">
     "Customer drives" is preselected. If someone else takes the car, enter name and address, also for further drivers. Each driver needs **Valid until** or **No expiry date**; an expired licence blocks the handover. **Trip abroad allowed** needs the countries. No licence number or copy is stored. Class and "valid until" are deleted 30 days after the return, unless a damage was recorded at return. Only users who may edit loaner bookings see the drivers.
