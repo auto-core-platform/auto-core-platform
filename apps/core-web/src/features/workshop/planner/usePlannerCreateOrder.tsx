@@ -66,5 +66,5 @@ export function usePlannerCreateOrder(
     secondOrder.reset()
   }
 
-  return { createOrder, payer, payerChoice, option, notifyAfterCreate, secondOrder, captureRefusal, startAttempt, reset }
+  return { createOrder, payer, payerChoice, option, chosen: choice !== null, notifyAfterCreate, secondOrder, captureRefusal, startAttempt, reset }
 }
