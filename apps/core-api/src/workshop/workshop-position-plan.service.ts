@@ -1,5 +1,6 @@
 import { orderPartPriceColumns } from './workshop-line-pricing.js';
 import { withCustomerNetPrices } from '../parts-pricing/parts-pricing.load.js';
+import { syncPayerLaborRates } from './workshop-payer-prices.js';
 import { syncStandardFees } from '../standard-fee/standard-fee.sync.js';
 import {
   BadRequestException,
@@ -407,6 +408,7 @@ export class WorkshopPositionPlanService {
         );
       }
     }
+    await syncPayerLaborRates(tx, { tenantId, siteId, orderId });
     await syncStandardFees(tx, { tenantId, siteId, orderId });
   }
 

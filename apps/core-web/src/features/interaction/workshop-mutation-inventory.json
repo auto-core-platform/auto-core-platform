@@ -60,6 +60,18 @@
       "serverConfirmedReason": "The approval carries an uploaded PDF; the server checks the order status and the file."
     },
     {
+      "operationId": "workshop.task.payer-change.preview",
+      "owningHook": "usePayerChangePreview",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saves nothing: the server computes the prices of the new payer, which the client cannot derive."
+    },
+    {
+      "operationId": "workshop.task.payer-change.undo",
+      "owningHook": "useUndoPayerChange",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server restores payer and prices from its history and refuses when the task changed or a line is billed."
+    },
+    {
       "operationId": "workshop.order.update",
       "owningHook": "useUpdateWorkshopOrder",
       "classification": "server-confirmed",

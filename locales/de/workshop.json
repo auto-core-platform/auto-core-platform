@@ -10,6 +10,22 @@
     "URGENT": "Dringend",
     "HIGH": "Hoch"
   },
+  "payerPrices": {
+    "title": "Zahler: {{from}} → {{to}}",
+    "question": "Preise für {{to}} übernehmen?",
+    "manualTitle": "Von Hand, bleibt",
+    "unresolvedTitle": "Kein Kundensatz, bleibt",
+    "recalculate": "Auch neu berechnen",
+    "discount": "−{{percent}} %",
+    "total": "Summe netto",
+    "take": "Neue Preise übernehmen",
+    "keep": "Preise behalten",
+    "changed": "Zahler geändert",
+    "undo": "Rückgängig",
+    "undone": "Wiederhergestellt",
+    "previewFailed": "Preise konnten nicht geladen werden",
+    "undoFailed": "Rückgängig nicht möglich"
+  },
   "taskPayer": {
     "change": "Zahler ändern",
     "label": "Zahler",
@@ -373,6 +389,13 @@
     }
   },
   "mechanic": {
+    "orderView": {
+      "title": "Auftrag {{orderNumber}}",
+      "fallbackTitle": "Auftrag",
+      "noTask": "Dieser Auftrag ist nicht in Ihrer Warteschlange.",
+      "planned": "Geplant, noch nicht in Ihrer Warteschlange.",
+      "loadError": "Aufgaben nicht geladen."
+    },
     "accessDenied": {
       "title": "Bürozugang eingeschränkt",
       "description": "Mit einem Mechaniker-Konto haben Sie keinen Zugriff auf Bürowerkzeuge.",
@@ -2112,6 +2135,7 @@
       "closedWithOrdersMany": "Geschlossen, {{count}} Aufträge eingeplant",
       "overbooked": "Überbucht um {{hours}}",
       "fullyBooked": "Voll belegt",
+      "noneLeft": "Nichts mehr frei",
       "free": "{{hours}} frei",
       "dayOccupied": "{{hours}} belegt",
       "meterLabel": "{{bay}} belegte Stunden",
@@ -2160,7 +2184,7 @@
       "nextWeek": "Nächste Woche",
       "thisWeek": "Diese Woche",
       "weekTotal": "Woche gesamt",
-      "weekTotalValue": "{{booked}} / {{available}} · {{free}} frei · {{percent}}",
+      "weekTotalValue": "{{booked}} / {{available}} · {{free}} noch frei · {{percent}}",
       "jumpToDate": "Zu Datum springen",
       "overbookedHint": "Rote Zellen sind überbucht: Die Arbeit passt nicht in die Termin- oder Öffnungszeit.",
       "loadError": "Kapazitätswoche konnte nicht geladen werden.",
@@ -3739,6 +3763,18 @@
     "toastPickerlOpened": "§57a-Werkstattauftrag geöffnet",
     "toastOrderCreated": "Werkstattauftrag erstellt",
     "toastOrderTaken": "Termin {{orderNumber}} angenommen",
+    "vehicleOrders": {
+      "open": "Offener Auftrag {{orderNumber}} ({{status}})",
+      "done": "Fertig, nicht verrechnet: {{orderNumber}}",
+      "openAt": "Offen in {{site}}: {{orderNumber}} ({{status}})",
+      "doneAt": "In {{site}} nicht verrechnet: {{orderNumber}}",
+      "view": "Öffnen",
+      "addTask": "Als Aufgabe hinzufügen",
+      "addTaskReason": "Zuerst das Problem beschreiben",
+      "taskAdded": "Aufgabe zu {{orderNumber}} hinzugefügt",
+      "taskFailed": "Aufgabe nicht hinzugefügt",
+      "checkFailed": "Offene Aufträge nicht geprüft"
+    },
     "scheduled": {
       "title": "Geplant: {{orderNumber}}, {{when}}",
       "take": "Termin annehmen",

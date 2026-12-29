@@ -24,7 +24,7 @@ Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Cu
 
     **Mechanic** names who does the task: the mechanic of the order or an own one. It is grey only while none is set. The list (**Same as order** first) changes it for this task; changing the mechanic of the order leaves own ones untouched. If time is running on the task, the page asks first whether to end it. Change **State** with a searchable picker; the toast offers **Undo**.
 
-    Lines: **Search labor or part number...**, pick a result, **Add**. Next to it are **Matching parts**, **Package** and **Deduction**. Change quantity, actual hours and price in the row; **No price** can be clicked and jumps to the price field. Open discount and further values from the **⋯** menu of the line with **Show details**; removing the line is there too. **Delete task** is in the **⋯** menu of the task.
+    Lines: **Search labor or part number...**, pick a result, **Add**. Parts are found as in the warehouse: number with or without separators, several words (for example brand and number), EAN and OEM number. If no part is found, **Did you mean** offers similar ones. Next to it are **Matching parts**, **Package** and **Deduction**. Change quantity, actual hours and price in the row; **No price** can be clicked and jumps to the price field. Open discount and further values from the **⋯** menu of the line with **Show details**; removing the line is there too. **Delete task** is in the **⋯** menu of the task.
 
     **Deduction** adds a negative line with its own text, gross amount, reason and revenue account (for example a redeemed bonus credit). Labor and stock parts never go negative, and ACP refuses an invoice below 0.00.
   </Step>
@@ -67,6 +67,10 @@ Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Cu
     When every task is **Done**, the order becomes **Completed** and the platform queues one transactional ready-for-pickup email to the customer (no marketing; language follows the customer or tenant default, typically German or English), if the customer has a confirmed email for order communication. The **Pick-up message** card shows the delivery state and lets you record that you called the customer; the history is under **Customer communication**. Advisors can **Resend** when contact details were missing at completion or delivery failed; mechanics cannot send or resend.
   </Step>
 </Steps>
+
+## Change the payer of a task
+
+With **Split invoicing** you choose the **Cost bearer** or the **Payer** on the task. If a price would change, ACP first shows the old and new price per line and the new total. **Use new prices** sets the prices of the new payer, **Keep prices** leaves them, **Cancel** changes nothing. Prices entered by hand stay unless you tick **Recalculate these too**. ACP never changes fixed prices, packages, deductions, deposits, lines with their own cost bearer or invoiced lines. Back to the customer, the price of the approved estimate applies. After the change, **Undo** restores payer, prices and discounts. The change history lists payer and prices.
 
 ## Invoice and take payment
 

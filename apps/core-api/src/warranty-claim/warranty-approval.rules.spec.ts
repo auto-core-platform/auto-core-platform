@@ -2,6 +2,8 @@ import { Prisma, WorkshopLineItemType } from '@prisma/client';
 import {
   approvalHints,
   bearerForCustomerShare,
+  changedShares,
+  keptAtShopPrice,
   daysUntil,
   hasExpiredApproval,
   proposeShares,
@@ -169,5 +171,37 @@ describe('replaced requests', () => {
     expect(
       hasExpiredApproval('INTAKE', [expired, approved], '2027-01-01'),
     ).toBe(false);
+  });
+});
+
+describe('changedShares (AUT-4749)', () => {
+  const share = (costBearer: 'WARRANTY' | 'GOODWILL', pct: number | null) => ({
+    lineItemId: 'part',
+    costBearer,
+    customerSharePct: pct === null ? null : dec(pct),
+  });
+
+  it.each([
+    ['a share worked out from the new price', 13.05, 20, 1],
+    ['the same share', 20, 20, 0],
+    ['a shared line that fits the maximum at its new price', 5, 0, 1],
+    ['a whole line that now exceeds the maximum', null, 5, 1],
+  ])('%s', (_name, before, after, count) => {
+    const of = (pct: number | null) =>
+      share(pct === null ? 'WARRANTY' : 'GOODWILL', pct);
+
+    expect(changedShares([of(before)], [of(after)])).toHaveLength(count);
+  });
+
+  it('keeps the price of the lines that stop being shared', () => {
+    const share = (lineItemId: string, pct: number) => ({
+      lineItemId,
+      costBearer: 'GOODWILL' as const,
+      customerSharePct: dec(pct),
+    });
+    const applied = [share('was-shared', 10), share('was-whole', 0)];
+    const next = [share('was-shared', 0), share('was-whole', 5)];
+
+    expect([...keptAtShopPrice(applied, next)]).toEqual(['was-shared']);
   });
 });
