@@ -101,11 +101,9 @@ export const WORKSHOP_BOARD_STATUS_COLUMN_IDS: readonly WorkshopBoardStatusColum
 export type WaitingReason = 'estimatePending' | 'partsMissing' | 'pausedParts' | 'pausedCustomer'
 
 /** Stock is short at the staging location, or a mechanic's part request is still open. "Not picked yet" is not missing. */
+/** The server decides what is missing (AUT-4742): requested or not covered parts of unfinished tasks. */
 function hasMissingParts(order: BoardOrder): boolean {
-  if (order.partsStatus === 'SHORTAGE') return true
-  return order.tasks.some((task) =>
-    task.lineItems.some((line) => line.type === 'PART' && line.partExecutionStatus === 'REQUESTED'),
-  )
+  return order.partsStatus === 'SHORTAGE'
 }
 
 /** An unfinished task that stands still because of parts, by task status or by pause reason. */
@@ -126,7 +124,7 @@ function partsWaitRank(order: BoardOrder): number {
 }
 
 /**
- * The "Teile wartend" filter: missing parts and pauses for parts, judged like the "Wartet" lane, plus parts that are
+ * The "Teile" filter: missing parts and pauses for parts, judged like the "Wartet" lane, plus parts that are
  * not picked yet (they alone do not put an order into that lane).
  */
 export function isWaitingOnParts(order: BoardOrder): boolean {
@@ -158,6 +156,13 @@ export function waitingReasonsOf(order: BoardOrder): WaitingReason[] {
     ['pausedCustomer', order.tasks.some((task) => task.status === 'WAITING_CUSTOMER')],
   ]
   return reasons.filter(([, applies]) => applies).map(([reason]) => reason)
+}
+
+const CUSTOMER_REASONS: readonly WaitingReason[] = ['estimatePending', 'pausedCustomer']
+
+/** The "Kunde" filter: the customer has to decide or answer before work goes on. */
+export function isWaitingOnCustomer(order: BoardOrder): boolean {
+  return waitingReasonsOf(order).some((reason) => CUSTOMER_REASONS.includes(reason))
 }
 
 export function isWaitingOrder(order: BoardOrder): boolean {

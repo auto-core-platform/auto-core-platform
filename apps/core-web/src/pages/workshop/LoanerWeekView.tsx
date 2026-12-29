@@ -5,6 +5,7 @@ import { formatDateTime, formatIsoDatePartsLocalized } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { dayPeriod, isFleetVehicleBookable, weekBars, type WeekBar } from './loaner-fleet-finder'
 import { toLocalDateTimeInput, type LoanerPeriod } from './loaner-datetime'
+import { LoanerDueHints } from './LoanerDueHints'
 import { LoanerBookVehicleButton, type LoanerFleetButtonProps } from './LoanerBookVehicleButton'
 
 const GRID_CLASS = 'grid grid-cols-7 gap-0.5'
@@ -92,6 +93,7 @@ function VehicleWeek({ vehicle, ...props }: Omit<WeekViewProps, 'vehicles'> & { 
         {vehicle.status === 'MAINTENANCE' ? (
           <p className='text-xs text-muted-foreground'>{t('loaner.finder.state.workshop')}</p>
         ) : null}
+        <LoanerDueHints pickerl={vehicle.pickerl} insuranceValidUntil={vehicle.insuranceValidUntil} />
       </div>
       <div className={cn(GRID_CLASS, 'grid-flow-row-dense auto-rows-[2.75rem]')}>
         {props.bookingsKnown && isFleetVehicleBookable(vehicle) ? <Gaps vehicle={vehicle} bars={bars} {...props} /> : null}

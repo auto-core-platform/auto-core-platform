@@ -72,6 +72,7 @@ function row(
     dayIndex: 1,
     dayCount: 1,
     scheduledStartAt: new Date('2026-10-12T06:00:00.000Z'),
+    scheduledEndAt: null,
     carriedOverFrom: null,
     occupiedWindows: [
       {
@@ -267,6 +268,9 @@ describe('workshop-capacity.helpers', () => {
       });
 
       expect(inactive.isActive).toBe(false);
+      expect(inactive.days[0].orders[0]).not.toHaveProperty(
+        'customerNotInformed',
+      );
       expect(inactive.days[0]).toMatchObject({
         capacityHours: 0,
         bookedHours: 5,
@@ -276,6 +280,24 @@ describe('workshop-capacity.helpers', () => {
       expect(inactive.days[0].orders.map((order) => order.orderId)).toEqual([
         'o-1',
       ]);
+    });
+
+    it('AUT-3844: sends the not-informed mark with the chip of the order', () => {
+      const [bay] = buildCapacityBays({
+        bays,
+        days: [monday],
+        orders: [
+          row({
+            orderId: 'o-1',
+            bayId: 'bay-1',
+            localDate: '2026-10-12',
+            plannedLaborHours: new Prisma.Decimal('2'),
+            customerNotInformed: true,
+          }),
+        ],
+      });
+
+      expect(bay.days[0].orders[0].customerNotInformed).toBe(true);
     });
 
     it('AUT-2153: carries the bay kind to the capacity rows', () => {
@@ -301,6 +323,7 @@ describe('workshop-capacity.helpers', () => {
             localDate: '2026-10-12',
             plannedLaborHours: new Prisma.Decimal('4'),
             scheduledStartAt: new Date('2026-10-12T09:00:00.000Z'),
+            scheduledEndAt: null,
             occupiedWindows: [
               {
                 start: new Date('2026-10-12T09:00:00.000Z'),
@@ -378,6 +401,7 @@ describe('workshop-capacity.helpers', () => {
             localDate: '2026-10-18',
             occupancyKind: 'UNSCHEDULED_ON_FLOOR',
             scheduledStartAt: null,
+            scheduledEndAt: null,
             plannedLaborHours: new Prisma.Decimal('1'),
           }),
         ],
@@ -427,6 +451,7 @@ describe('workshop-capacity.helpers', () => {
             localDate: '2026-10-12',
             plannedLaborHours: new Prisma.Decimal('1'),
             scheduledStartAt: new Date('2026-10-12T09:00:00.000Z'),
+            scheduledEndAt: null,
           }),
           row({
             orderId: 'early',
@@ -434,6 +459,7 @@ describe('workshop-capacity.helpers', () => {
             localDate: '2026-10-12',
             plannedLaborHours: new Prisma.Decimal('1'),
             scheduledStartAt: new Date('2026-10-12T06:00:00.000Z'),
+            scheduledEndAt: null,
           }),
           row({
             orderId: 'on-floor',
@@ -441,6 +467,7 @@ describe('workshop-capacity.helpers', () => {
             localDate: '2026-10-12',
             occupancyKind: 'UNSCHEDULED_ON_FLOOR',
             scheduledStartAt: null,
+            scheduledEndAt: null,
             plannedLaborHours: new Prisma.Decimal('1'),
           }),
         ],
@@ -557,6 +584,25 @@ describe('workshop-capacity.helpers', () => {
 
     const hoursOf = (rows: CapacityOrderRow[]) =>
       rows.map((r) => [r.localDate, r.plannedLaborHours.toNumber()]);
+
+    it('AUT-3844: marks a moved appointment the customer has not been told about', () => {
+      const marker = new Date('2026-10-09T06:00:00.000Z');
+      const [pending] = toCapacityOrderRows(
+        source({ reschedule_notice_from_start_at: marker }),
+        week,
+      );
+      const [informed] = toCapacityOrderRows(source(), week);
+      const [onFloor] = toCapacityOrderRows(
+        source({
+          status: 'INTAKE',
+          reschedule_notice_from_start_at: marker,
+        }),
+        week,
+      );
+      expect(pending.customerNotInformed).toBe(true);
+      expect(informed).not.toHaveProperty('customerNotInformed');
+      expect(onFloor).not.toHaveProperty('customerNotInformed');
+    });
 
     it('AUT-1911: carries customer, mechanic, vehicle and task titles to the row', () => {
       const [first] = toCapacityOrderRows(
@@ -764,6 +810,7 @@ describe('workshop-capacity.helpers', () => {
         localDate: '2026-10-14',
         occupancyKind: 'UNSCHEDULED_ON_FLOOR',
         scheduledStartAt: null,
+        scheduledEndAt: null,
         status: 'IN_PROGRESS',
       });
     });

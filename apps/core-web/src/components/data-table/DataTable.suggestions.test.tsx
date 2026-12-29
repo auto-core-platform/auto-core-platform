@@ -29,7 +29,7 @@ function Probe() {
   return <output data-testid="location">{useLocation().pathname}</output>
 }
 
-function renderEmptyList(suggestionType: SearchResultType, setGlobalFilter = vi.fn(), searchColumn?: string) {
+function renderEmptyList(suggestionType: SearchResultType, setGlobalFilter = vi.fn(), searchColumn?: string, term = 'Musterman') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -42,8 +42,8 @@ function renderEmptyList(suggestionType: SearchResultType, setGlobalFilter = vi.
           setSorting={vi.fn()}
           pagination={{ pageIndex: 0, pageSize: 10 }}
           setPagination={vi.fn()}
-          columnFilters={searchColumn ? [{ id: searchColumn, value: 'Musterman' }] : []}
-          globalFilter={searchColumn ? '' : 'Musterman'}
+          columnFilters={searchColumn ? [{ id: searchColumn, value: term }] : []}
+          globalFilter={searchColumn ? '' : term}
           searchColumn={searchColumn}
           setGlobalFilter={setGlobalFilter}
           suggestionType={suggestionType}
@@ -86,6 +86,14 @@ describe('DataTable "Meinten Sie" (AUT-1249)', () => {
 
     expect(await screen.findByRole('link', { name: 'Mahle Parts Direct' })).toBeInTheDocument()
     expect(fetchSearchGroups).toHaveBeenCalledWith('Musterman', ['vendor'], expect.any(AbortSignal))
+  })
+
+  it('sends at most 100 characters of a long paste to the search (AUT-4024)', async () => {
+    mockHits('customer', [])
+    renderEmptyList('customer', vi.fn(), undefined, 'a'.repeat(150))
+
+    await vi.waitFor(() => expect(fetchSearchGroups).toHaveBeenCalled())
+    expect(fetchSearchGroups).toHaveBeenCalledWith('a'.repeat(100), ['customer'], expect.any(AbortSignal))
   })
 
   it('leaves a deactivated vendor out of the suggestions (AUT-3716)', async () => {

@@ -2,12 +2,14 @@ import type { BoardOrder } from '@/api/workshop'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { formatTimeInZone } from '@/lib/format/display'
 import { formatLocalDateInZone } from '@/lib/format/timezone'
+import { isNoShow } from '@/features/workshop/no-show/no-show'
 
 type ScheduledOrder = Pick<BoardOrder, 'status' | 'scheduledStartAt' | 'scheduledEndAt'>
 
 export type BoardScheduleDelay =
   | { kind: 'overdue'; minutes: number }
   | { kind: 'startMissed' }
+  | { kind: 'noShow' }
 
 function toMillis(value: string | null | undefined): number | null {
   if (!value) return null
@@ -26,25 +28,46 @@ function minutesSince(value: string | null | undefined, nowMs: number): number |
   return Math.max(1, Math.floor((nowMs - millis) / 60_000))
 }
 
-/** Minutes since the promised pickup passed; null while it is ahead, not set, or the car is finished. */
+/** Minutes since the promised pickup passed; null while it is ahead, not set, the car is finished or never came. */
 export function getBoardPromiseDelay(
   order: Pick<BoardOrder, 'status' | 'pickupPromisedAt'>,
   nowMs: number,
 ): number | null {
-  return isFinishedBoardOrder(order.status) ? null : minutesSince(order.pickupPromisedAt, nowMs)
+  if (order.status === 'SCHEDULED' || isFinishedBoardOrder(order.status)) return null
+  return minutesSince(order.pickupPromisedAt, nowMs)
 }
 
-/** "Overdue" board filter: planned end or promised pickup has passed. */
-export function isBoardOrderOverdue(order: ScheduledOrder & Pick<BoardOrder, 'pickupPromisedAt'>, nowMs: number): boolean {
-  return getBoardScheduleDelay(order, nowMs)?.kind === 'overdue' || getBoardPromiseDelay(order, nowMs) !== null
+/** "Late" board filter: start missed, or planned end or promised pickup has passed. */
+export function isBoardOrderLate(order: ScheduledOrder & Pick<BoardOrder, 'pickupPromisedAt'>, nowMs: number): boolean {
+  return getBoardScheduleDelay(order, nowMs) !== null || getBoardPromiseDelay(order, nowMs) !== null
 }
 
-/** Delay relative to `nowMs`: end passed and not done = overdue; start passed while accepted (intake) but not started = missed. A planned (SCHEDULED) appointment is not accepted yet, so it is never flagged. Finished orders are never delayed. */
+/** "Due today" board filter: unfinished, with promised pickup or planned end on `day` (`YYYY-MM-DD`, Vienna). */
+export function isBoardOrderDueOn(
+  order: Pick<BoardOrder, 'status' | 'scheduledEndAt' | 'pickupPromisedAt'>,
+  day: string,
+): boolean {
+  if (isFinishedBoardOrder(order.status)) return false
+  return [order.pickupPromisedAt, order.scheduledEndAt].some((value) => {
+    const millis = toMillis(value)
+    return millis !== null && formatLocalDateInZone(new Date(millis), DEFAULT_TIME_ZONE) === day
+  })
+}
+
+/** A planned appointment is no work yet, so it is never overdue: its start is missed, after 30 minutes it is a no-show. */
+function getAppointmentDelay(order: ScheduledOrder, nowMs: number): BoardScheduleDelay | null {
+  if (isNoShow(order, nowMs)) return { kind: 'noShow' }
+  const start = toMillis(order.scheduledStartAt)
+  return start !== null && start < nowMs ? { kind: 'startMissed' } : null
+}
+
+/** Delay relative to `nowMs`: end passed and not done = overdue; start passed while accepted (intake) but not started = missed. Planned orders follow `getAppointmentDelay`. Finished orders are never delayed. */
 export function getBoardScheduleDelay(
   order: ScheduledOrder,
   nowMs: number,
 ): BoardScheduleDelay | null {
   if (isFinishedBoardOrder(order.status)) return null
+  if (order.status === 'SCHEDULED') return getAppointmentDelay(order, nowMs)
   const overdueMinutes = minutesSince(order.scheduledEndAt, nowMs)
   if (overdueMinutes !== null) return { kind: 'overdue', minutes: overdueMinutes }
   const start = toMillis(order.scheduledStartAt)

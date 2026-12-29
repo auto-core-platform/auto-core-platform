@@ -399,6 +399,11 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
   ),
   'FollowUpController.record': op('vehicle.update', BACK_OFFICE, 'site'),
+  'FollowUpController.recordCallReason': op(
+    'vehicle.update',
+    BACK_OFFICE,
+    'site',
+  ),
   // AUT-3676: contact stand of a recall or campaign; notices are tenant-wide, like the open actions list.
   'FollowUpController.vehicleNoticeHistory': op(
     'vehicle.notice.plan',

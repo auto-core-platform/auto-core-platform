@@ -704,6 +704,23 @@ describe('work order page actions in the palette (AUT-703)', () => {
     expect(byId(ENTITY_ACTION_IDS.loanerBookingReturn)).toBeUndefined()
   })
 
+  it.each([
+    ['an accepted appointment', true],
+    ['a walk-in', false],
+  ])('offers taking back the intake from Cmd+K for %s: %s (AUT-3915)', (_case, intakeUndoOffered) => {
+    const order: WorkshopOrder = { ...completedOrder, status: 'INTAKE', intakeUndoOffered }
+    const section = buildPaletteContextSection(
+      { entity: 'workshop_order', id: order.id },
+      accessForRole('SALES'),
+      '',
+      { order },
+      translations,
+      { workshop: { navigate: vi.fn(), generatePdf: {} as never, t: translations.workshop } } as unknown as Parameters<typeof buildPaletteContextSection>[5],
+    )
+
+    expect(section?.items.some((item) => item.id === ENTITY_ACTION_IDS.workOrderIntakeUndo)).toBe(intakeUndoOffered)
+  })
+
   // WHEN an advisor opens Cmd+K on an order without loaner THEN "book loaner" opens the order with its action id (AUT-2015).
   it('offers booking a loaner on an order without one and opens the order page dialog', () => {
     const navigate = vi.fn()
@@ -1021,6 +1038,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
       {
         id: 'v1',
         approval: null,
+        revoked_approvals: [],
         version: 1,
         status: 'SENT',
         sent_at: '2026-10-10T08:05:00.000Z',
@@ -1036,6 +1054,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
         legal_hold: false,
         pdf_generated_at: '2026-10-10T08:05:00.000Z',
         pdf_generation_error: null,
+        customer_questions: [],
       },
     ],
     overrun_warning: null,
@@ -1045,6 +1064,8 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     current_total_gross: null,
     deviation_pct: null,
     deviates: false,
+    intake_question_required: false,
+    remote_link_blocked: false,
   }
 
   function buildOrderSection(
@@ -1163,7 +1184,7 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderCreateEstimate)
   })
 
-  it('withholds estimate, resume and importMeasurement from ACCOUNTING (AUT-2406)', () => {
+  it('offers ACCOUNTING only the estimate PDF, no estimate change, resume or importMeasurement (AUT-2406, AUT-3896)', () => {
     const { items } = buildOrderSection('ACCOUNTING', sentEstimate)
     const ids = items.map((item) => item.id)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderImportMeasurement)
@@ -1172,7 +1193,9 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     )
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderReviseEstimate)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderRecordEstimateDecision)
-    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderSendEstimate)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderChangeEstimateDecision)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderResumeWaitingTasks)
   })
 

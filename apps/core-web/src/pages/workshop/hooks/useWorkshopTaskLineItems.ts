@@ -47,6 +47,7 @@ export interface TaskLineItemInput {
   standardTimeFitmentId?: string | null
   isFixedPrice?: boolean
   lineDiscountPercent?: number
+  lineDiscountAmount?: number
   priceSource?: ReplaceWorkshopTaskLineItemPayload['priceSource']
   priceGroupCode?: string | null
   priceRuleName?: string
@@ -85,6 +86,7 @@ export function buildUiLineItems(
     standardTimeFitmentId: item.standardTimeFitmentId ?? null,
     isFixedPrice: item.isFixedPrice,
     lineDiscountPercent: item.lineDiscountPercent,
+    lineDiscountAmount: item.lineDiscountAmount,
     priceSource: item.priceSource,
     priceGroupCode: item.priceGroupCode,
     priceRuleName: item.priceRuleName,
@@ -163,6 +165,7 @@ export function buildApiLineItemsPayload(
       taxRate,
       taxReason,
       lineDiscountPercent,
+      lineDiscountAmount,
       priceSource,
       grossUnitPrice,
       deductionReason,
@@ -181,6 +184,7 @@ export function buildApiLineItemsPayload(
         internalCostRate: internalCostRate ?? null,
         ...lineVatFields({ taxRate, taxReason }),
         ...(lineDiscountPercent === undefined ? {} : { lineDiscountPercent }),
+        ...(lineDiscountAmount === undefined ? {} : { lineDiscountAmount }),
       }
 
       if (id && !isClientTempLineItemId(id)) {
@@ -237,6 +241,8 @@ function refusedInput(previous: TaskLineItemInput[], next: TaskLineItemInput[]) 
   return { ...edit, value: item[edit.field as 'qty' | 'unitPrice' | 'actualHours'] ?? null }
 }
 
+type LineOverrides = Record<string, WorkshopTask['lineItems']>
+
 export interface UseWorkshopTaskLineItemsOptions {
   orderId: string | undefined
   isLocked: boolean
@@ -250,53 +256,71 @@ export function useWorkshopTaskLineItems({
 }: UseWorkshopTaskLineItemsOptions) {
   const queryClient = useQueryClient()
   const replaceTaskLineItems = useReplaceWorkshopTaskLineItems()
-  const [taskLineItemOverrides, setTaskLineItemOverrides] = useState<
-    Record<string, WorkshopTask['lineItems']>
-  >({})
+  const [taskLineItemOverrides, setTaskLineItemOverrides] = useState<LineOverrides>({})
+  /** The same overrides, also between two renders: a scan can add a line right after another change. */
+  const overrides = useRef<LineOverrides>({})
   const lineItemSaveSeq = useRef<Record<string, number>>({})
   const lineItemsVersionByTaskRef = useRef<Record<string, number>>({})
-  const saveChainByTaskRef = useRef<Record<string, Promise<void>>>({})
+  const saveChainByTaskRef = useRef<Record<string, Promise<boolean | null>>>({})
+  /** Per task, how many saves run and the lines to go back to when the last of them fails. */
+  const runningByTaskRef = useRef<Record<string, { saves: number; lines: WorkshopTask['lineItems'] }>>({})
   const savedLinesByTaskRef = useRef<Record<string, SavedLines>>({})
 
-  const removeTaskLineItemOverride = (taskId: string) => {
-    setTaskLineItemOverrides((previous) => {
-      const next = { ...previous }
-      delete next[taskId]
-      return next
-    })
+  const setTaskLineItemOverride = (taskId: string, lineItems: WorkshopTask['lineItems'] | undefined) => {
+    const next = { ...overrides.current }
+    if (lineItems) next[taskId] = lineItems
+    else delete next[taskId]
+    overrides.current = next
+    setTaskLineItemOverrides(next)
+  }
+  const removeTaskLineItemOverride = (taskId: string) => setTaskLineItemOverride(taskId, undefined)
+
+  const renderedTask = (taskId: string) => getTasks?.().find((task) => task.id === taskId)
+
+  const startSave = (taskId: string, linesBefore: WorkshopTask['lineItems']) => {
+    const current = runningByTaskRef.current[taskId]
+    const running = current && current.saves > 0 ? current : { saves: 0, lines: linesBefore }
+    running.saves += 1
+    runningByTaskRef.current[taskId] = running
+    return running
   }
 
-  const handleTaskLineItemsChange = async (
+  /** The answer of the save; one that failed below a newer edit has the answer of that edit, which contains it. */
+  const saveResult = async (taskId: string, save: Promise<boolean | null>): Promise<boolean> => {
+    const result = await save.catch(() => false)
+    const newer = saveChainByTaskRef.current[taskId]
+    return result ?? (newer && newer !== save ? saveResult(taskId, newer) : false)
+  }
+
+  /** Saves the lines of `currentTask` as `items`; true once the server has them. */
+  const saveTaskLineItems = async (
+    currentTask: WorkshopTask | undefined,
     taskId: string,
     items: TaskLineItemInput[],
     options?: { returnLocationId?: string },
-  ) => {
-    if (isLocked || !orderId) return
+  ): Promise<boolean> => {
+    if (isLocked || !orderId) return false
 
     const saveSeq = (lineItemSaveSeq.current[taskId] ?? 0) + 1
     lineItemSaveSeq.current[taskId] = saveSeq
 
-    const currentTasks = getTasks?.() ?? []
-    const currentTask = currentTasks.find((task) => task.id === taskId)
-    const previousItems = currentTask?.lineItems ?? []
+    const previousItems = overrides.current[taskId] ?? currentTask?.lineItems ?? []
     const nextItemsForUi = buildUiLineItems(taskId, items)
     // Read at edit time: it tells which lines the user was looking at.
-    const linesPinned = taskLineItemOverrides[taskId] !== undefined
+    const linesPinned = overrides.current[taskId] !== undefined
     const edit = {
       savedCount: savedLinesByTaskRef.current[taskId]?.count ?? 0,
-      seen: taskLineItemOverrides[taskId] ?? previousItems,
+      seen: previousItems,
       next: items,
     }
 
-    setTaskLineItemOverrides((previous) => ({
-      ...previous,
-      [taskId]: nextItemsForUi,
-    }))
+    setTaskLineItemOverride(taskId, nextItemsForUi)
 
     markTaskLineItemEdit(taskId, detectLineEdit(previousItems, items))
     setTaskLineItemError(taskId, null)
 
-    const saveOperation = async () => {
+    const running = startSave(taskId, previousItems)
+    const saveOperation = async (): Promise<boolean | null> => {
       const expectedLineItemsVersion = pickExpectedVersion(
         lineItemsVersionByTaskRef.current[taskId],
         currentTask?.lineItemsVersion,
@@ -317,15 +341,16 @@ export function useWorkshopTaskLineItems({
         if (typeof savedTask?.lineItemsVersion === 'number') {
           lineItemsVersionByTaskRef.current[taskId] = savedTask.lineItemsVersion
           savedLinesByTaskRef.current[taskId] = nextSavedLines(savedLinesByTaskRef.current[taskId], savedTask.lineItems)
+          running.lines = savedTask.lineItems
         }
 
-        if (lineItemSaveSeq.current[taskId] !== saveSeq) return
-
-        removeTaskLineItemOverride(taskId)
+        if (lineItemSaveSeq.current[taskId] === saveSeq) removeTaskLineItemOverride(taskId)
+        return true
       } catch (error: unknown) {
         if (isVersionConflict(error)) {
           delete lineItemsVersionByTaskRef.current[taskId]
           delete saveChainByTaskRef.current[taskId]
+          delete runningByTaskRef.current[taskId]
           delete savedLinesByTaskRef.current[taskId]
           removeTaskLineItemOverride(taskId)
           await queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
@@ -338,23 +363,40 @@ export function useWorkshopTaskLineItems({
         // The lines pinned below belong to the version just sent, also when no save has succeeded yet.
         lineItemsVersionByTaskRef.current[taskId] = expectedLineItemsVersion
 
-        if (lineItemSaveSeq.current[taskId] !== saveSeq) return
+        if (lineItemSaveSeq.current[taskId] !== saveSeq) return null
 
-        setTaskLineItemOverrides((previous) => ({
-          ...previous,
-          [taskId]: previousItems,
-        }))
+        setTaskLineItemOverride(taskId, running.lines)
 
         const message = lineItemsErrorMessage(error, getErrorStatus(error))
         setTaskLineItemError(taskId, message, refusedInput(previousItems, items))
         toast.error(message)
+        return false
+      } finally {
+        running.saves -= 1
       }
     }
 
-    const previousChain = saveChainByTaskRef.current[taskId] ?? Promise.resolve()
+    const previousChain: Promise<unknown> = saveChainByTaskRef.current[taskId] ?? Promise.resolve()
     const nextChain = previousChain.then(saveOperation)
     saveChainByTaskRef.current[taskId] = nextChain
-    await nextChain.catch(() => undefined)
+    return saveResult(taskId, nextChain)
+  }
+
+  /** An edit of the lines on screen. */
+  const handleTaskLineItemsChange = (
+    taskId: string,
+    items: TaskLineItemInput[],
+    options?: { returnLocationId?: string },
+  ): Promise<boolean> => saveTaskLineItems(renderedTask(taskId), taskId, items, options)
+
+  /** Changes the lines as they are at this moment, also when the page has not rendered them yet. */
+  const updateTaskLineItems = (
+    taskId: string,
+    update: (lineItems: WorkshopTask['lineItems']) => TaskLineItemInput[],
+  ): Promise<boolean> => {
+    const cached = orderId ? queryClient.getQueryData<WorkshopOrder>(workshopKeys.order(orderId)) : undefined
+    const task = cached?.tasks?.find((candidate) => candidate.id === taskId) ?? renderedTask(taskId)
+    return saveTaskLineItems(task, taskId, update(overrides.current[taskId] ?? task?.lineItems ?? []))
   }
 
   const clearTaskLineItemOverrides = (taskId: string) => {
@@ -362,12 +404,14 @@ export function useWorkshopTaskLineItems({
     delete lineItemSaveSeq.current[taskId]
     delete lineItemsVersionByTaskRef.current[taskId]
     delete saveChainByTaskRef.current[taskId]
+    delete runningByTaskRef.current[taskId]
     delete savedLinesByTaskRef.current[taskId]
   }
 
   return {
     taskLineItemOverrides,
     handleTaskLineItemsChange,
+    updateTaskLineItems,
     clearTaskLineItemOverrides,
     isReplacingLineItems: replaceTaskLineItems.isPending,
   }

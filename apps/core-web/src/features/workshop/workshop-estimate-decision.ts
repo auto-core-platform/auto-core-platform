@@ -1,4 +1,5 @@
 import type { WorkshopEstimateStatus, WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
+import { validateLineNumber } from '@/components/workshop/line-number-input'
 import { formatCurrency, formatDateTime } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
 
@@ -76,38 +77,69 @@ export function estimateBadgeLabel(status: WorkshopEstimateStatus): string {
   return i18n.t(`estimateDecision.badge.${status}`, { ns: 'workshop' })
 }
 
+/** Decision and storage time less than this apart count as the same moment. */
+const SAME_MOMENT_MS = 60_000
+
+function approvalT(key: string, values: Record<string, unknown>): string {
+  return workshopT(`estimateDecision.approval.${key}`, values)
+}
+
+/** Who took down an advisor decision, and when if that was later than the decision itself. */
+function describeRecording(approval: EstimateApprovalSummary): string {
+  const later = Math.abs(Date.parse(approval.recorded_at) - Date.parse(approval.decided_at)) >= SAME_MOMENT_MS
+  const values = { name: approval.recorded_by_name, at: formatDateTime(approval.recorded_at) }
+  if (approval.recorded_by_name) return approvalT(later ? 'recordedLaterBy' : 'recordedBy', values)
+  return later ? approvalT('recordedLater', values) : ''
+}
+
 /**
- * One line about how a decision was reached. A customer link decision is electronically confirmed (never digitally
- * signed); an advisor-recorded decision says who recorded it and how the customer answered.
+ * One line about a decision: how, when and by whom. A customer link decision is never called digitally signed; an
+ * advisor-recorded one also names who recorded it.
  */
 export function describeApproval(approval: EstimateApprovalSummary): string {
-  const approved = approval.decision === 'APPROVED'
+  const at = formatDateTime(approval.decided_at)
   if (approval.channel === 'AUTOSIGN') {
-    return i18n.t('estimateDecision.approval.autosign', { ns: 'workshop', at: formatDateTime(approval.decided_at) })
+    const signed = approvalT('autosign', { at })
+    return approval.customer_name ? `${signed} · ${approval.customer_name}` : signed
   }
-  if (approval.channel === 'LINK') {
-    return approved
-      ? i18n.t('estimateDecision.approval.linkApproved', { ns: 'workshop' })
-      : i18n.t('estimateDecision.approval.linkDeclined', { ns: 'workshop' })
-  }
-  const outcomeKey = approved ? 'approved' : 'declined'
-  const channelPhraseKey = `estimateDecision.approval.channelPhrase.${approval.channel}`
-  const viaPhrase =
-    approval.channel && i18n.exists(channelPhraseKey, { ns: 'workshop' })
-      ? workshopT(channelPhraseKey)
-      : ''
-  const via = viaPhrase ? ` ${viaPhrase}` : ''
-  return i18n.t(`estimateDecision.approval.advisorRecorded.${outcomeKey}`, {
-    ns: 'workshop',
-    via,
-  })
+  const outcome = approval.decision === 'APPROVED' ? 'approved' : 'declined'
+  const headline = approvalT(`headline.${approval.channel}.${outcome}`, { at })
+  const decided = approval.customer_name
+    ? approvalT('byCustomer', { headline, name: approval.customer_name })
+    : headline
+  if (approval.channel === 'LINK') return decided
+  // AUT-4737: a version approved without ever being sent says so, with the amount agreed.
+  const amount = approval.without_send ? formatEstimateMoney(approval.amount_quoted_gross) : ''
+  const notSent = approval.without_send ? approvalT('notSent', {}) : ''
+  return [decided, amount, describeRecording(approval), notSent].filter(Boolean).join(' · ')
+}
+
+/** A link or signature approval came from the customer, so only the customer can withdraw it (AUT-3892). */
+export function needsCustomerRevocation(approval: EstimateApprovalSummary): boolean {
+  return approval.decision === 'APPROVED' && (approval.channel === 'LINK' || approval.channel === 'AUTOSIGN')
+}
+
+const REVOKE_ERROR_CODES = [
+  'ESTIMATE_CUSTOMER_REVOCATION_REQUIRED',
+  'ESTIMATE_DECISION_CHANGED',
+  'ESTIMATE_DECISION_NOT_LATEST',
+  'ESTIMATE_DECISION_ORDER_COMPLETED',
+  'ESTIMATE_ROLE_FORBIDDEN',
+] as const
+
+export function revokeDecisionErrorMessages(): Readonly<Record<string, string>> {
+  return buildErrorTable(REVOKE_ERROR_CODES, 'estimateDecision.errors.revoke')
 }
 
 /** Normalises what the advisor typed into a gross amount with two decimals, or returns null when it is not one. */
 export function normalizeGrossAmount(input: string): string | null {
-  const candidate = input.trim().replace(',', '.')
-  if (!/^\d{1,8}\.\d{2}$/.test(candidate)) return null
-  return candidate
+  const result = validateLineNumber('price', input)
+  return result.ok && result.value !== null ? result.value.toFixed(2) : null
+}
+
+/** A stored amount as the text an amount field is prefilled with: decimal comma, two decimals. */
+export function formatGrossAmountInput(value: string | null | undefined): string {
+  return value == null ? '' : Number(value).toFixed(2).replace('.', ',')
 }
 
 export function isSameGrossAmount(quoted: string, total: string | null | undefined): boolean {
@@ -180,6 +212,41 @@ export function buildDecisionBody(values: DecisionFormValues) {
 export function isNoteAcceptable(note: string, proofGiven: boolean): boolean {
   if (note.trim() === '') return proofGiven
   return isRecordableNote(note)
+}
+
+/** Why a dialog cannot be saved yet (workshop, `estimateDecision.blocked.*`), in the order of the fields. */
+export type EstimateFormBlocker = 'decision' | 'channel' | 'reaction' | 'amount' | 'counter' | 'noteMissing' | 'noteTooLong'
+
+function noteBlocker(note: string, proofGiven: boolean): EstimateFormBlocker | null {
+  if (isNoteAcceptable(note, proofGiven)) return null
+  return note.trim().length > NOTE_MAX_LENGTH ? 'noteTooLong' : 'noteMissing'
+}
+
+export function decisionBlocker(form: {
+  decision: EstimateDecision | ''
+  channel: AdvisorChannel | ''
+  amountMatches: boolean
+  note: string
+  noteOptional: boolean
+  counterUsable: boolean
+}): EstimateFormBlocker | null {
+  if (form.decision === '') return 'decision'
+  if (form.channel === '') return 'channel'
+  if (!form.amountMatches) return 'amount'
+  if (!form.counterUsable) return 'counter'
+  return noteBlocker(form.note, form.noteOptional)
+}
+
+export function overrunNoticeBlocker(form: {
+  channel: AdvisorChannel | ''
+  reaction: CustomerReaction | ''
+  amountMatches: boolean
+  note: string
+}): EstimateFormBlocker | null {
+  if (form.channel === '') return 'channel'
+  if (form.reaction === '') return 'reaction'
+  if (!form.amountMatches) return 'amount'
+  return noteBlocker(form.note, false)
 }
 
 const RECORD_DECISION_ERROR_CODES = [

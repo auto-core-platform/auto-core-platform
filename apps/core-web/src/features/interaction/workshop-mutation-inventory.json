@@ -162,6 +162,12 @@
       "serverConfirmedReason": "Planner moves involving shared bays, mechanics, or appointment conflicts; availability can change after the client reads."
     },
     {
+      "operationId": "workshop.board.reassign",
+      "owningHook": "useReassignBoard",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "All-or-nothing handover of several orders; the server validates each mechanic and assignment and can reject a row."
+    },
+    {
       "operationId": "workshop.registration-intake.create",
       "owningHook": "useCreateRegistrationIntake",
       "classification": "server-confirmed",
@@ -210,6 +216,12 @@
       "serverConfirmedReason": "Completing check-in is a signed customer-facing handover with revision checks."
     },
     {
+      "operationId": "workshop.check-in.addendum.create",
+      "owningHook": "useCreateCheckInAddendum",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "An addendum is evidence that cannot be changed: the server stamps time and staff name."
+    },
+    {
       "operationId": "workshop.check-in.protocol.email",
       "owningHook": "useSendCheckInProtocolEmail",
       "classification": "server-confirmed",
@@ -256,6 +268,12 @@
       "owningHook": "useRecordWorkshopEstimateDecision",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Advisor decision records contractual approval state on the server."
+    },
+    {
+      "operationId": "workshop.estimate.revoke-decision",
+      "owningHook": "useRevokeWorkshopEstimateDecision",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Withdrawing a decision changes contractual approval state on the server, which may refuse it."
     },
     {
       "operationId": "workshop.estimate.overrun-notify",
@@ -380,7 +398,7 @@
     },
     {
       "operationId": "workshop.order.ready-email.resend",
-      "owningHook": "WorkshopReadyEmailNotice",
+      "owningHook": "useReadyEmailResend",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Customer delivery resend triggers external email delivery."
     }

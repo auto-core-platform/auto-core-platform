@@ -17,6 +17,11 @@ import { BrandMultiSelect } from '@/components/BrandMultiSelect'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { VendorDuplicateHint, parseAccountNumberTaken } from './vendor-duplicate'
 import { VENDOR_ACCOUNT_NUMBER_MAX_LENGTH, VENDOR_NAME_MAX_LENGTH } from './vendor-fields'
+import { useVendorCreateDetails } from './useVendorCreateDetails'
+import { useRevealInvalid } from './useRevealInvalid'
+import { MoreDetailsToggle, VendorEmailField, VendorLetterheadFields, VendorTermsFields } from './VendorDialogFields'
+import { useAccess } from '@/access/use-access'
+import { canManageVendorBank } from '@/features/actions/action-role-predicates'
 
 /** Visual required marker (no DOM text, so the accessible label name stays unchanged). */
 const REQUIRED_LABEL_CLASS = "after:ml-0.5 after:text-destructive after:content-['*']"
@@ -73,6 +78,30 @@ function RefusalNote({ refusal, onAccountNumber = false }: { refusal: Refusal | 
     )
 }
 
+function AccountNumberField({ value, refusal, onChange }: { value: string; refusal: Refusal | null; onChange: (value: string) => void }) {
+    const { t } = useTranslation('finance')
+    const refused = refusal?.accountNumber
+    return (
+        <div className="grid gap-2">
+            <div className="flex items-center gap-1">
+                <Label htmlFor="accountNumber">{t('vendors.dialog.accountNumber')}</Label>
+                <InfoHint label={t('vendors.dialog.accountNumberHintLabel')}>
+                    {t('vendors.dialog.accountNumberHint')}
+                </InfoHint>
+            </div>
+            <Input
+                id="accountNumber"
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                maxLength={VENDOR_ACCOUNT_NUMBER_MAX_LENGTH}
+                aria-invalid={refused ? true : undefined}
+                aria-describedby={refused ? 'accountNumber-error' : undefined}
+            />
+            <RefusalNote refusal={refusal} onAccountNumber />
+        </div>
+    )
+}
+
 interface VendorDialogProps {
     open: boolean
     onOpenChange: (open: boolean) => void
@@ -90,6 +119,10 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
 
     const [name, setName] = useState('')
     const [email, setEmail] = useState('')
+    const { formRef, revealInvalid } = useRevealInvalid()
+    const details = useVendorCreateDetails(revealInvalid)
+    const { restore } = details
+    const canEditBank = canManageVendorBank(useAccess())
     const [accountNumber, setAccountNumber] = useState('')
     const [selectedBrandIds, setSelectedBrandIds] = useState<number[]>([])
     const [showErrors, setShowErrors] = useState(false)
@@ -108,18 +141,21 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
         setEmail(payload.email ?? '')
         setAccountNumber(payload.account_number ?? '')
         setSelectedBrandIds(payload.brandIds)
-        setRefusal({ message: draft.message, accountNumber: Boolean(parseAccountNumberTaken(error)) })
+        const atField = restore(payload.details, error)
+        setRefusal(atField ? null : { message: draft.message, accountNumber: Boolean(parseAccountNumberTaken(error)) })
         onOpenChange(true)
         onDraftConsumed?.()
-    }, [draft, onDraftConsumed, onOpenChange])
+    }, [draft, restore, onDraftConsumed, onOpenChange])
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
         if (submitted.current) return
         if (!name.trim()) {
             setShowErrors(true)
+            revealInvalid()
             return
         }
+        if (!details.validate()) return
         submitted.current = true
         setRefusal(null)
         onCreate({
@@ -127,6 +163,7 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
             email: email.trim() || null,
             account_number: accountNumber.trim() || null,
             brandIds: selectedBrandIds,
+            details: details.toRequest(canEditBank),
         })
         onOpenChange(false)
         resetForm()
@@ -138,23 +175,25 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
         setAccountNumber('')
         setSelectedBrandIds([])
         setShowErrors(false)
+        details.reset()
     }
 
     const handleOpenChange = (next: boolean) => {
         if (!next) {
             setShowErrors(false)
             setRefusal(null)
+            details.clearErrors()
         }
         onOpenChange(next)
     }
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle>{t('vendors.dialog.title')}</DialogTitle>
                 </DialogHeader>
-                <form onSubmit={handleSubmit} className="grid gap-4 py-4">
+                <form ref={formRef} onSubmit={handleSubmit} className="grid gap-4 py-4">
                     <VendorTextField
                         id="name"
                         label={t('columns.name')}
@@ -163,36 +202,26 @@ export function VendorDialog({ open, onOpenChange, onCreate, draft, onDraftConsu
                         maxLength={VENDOR_NAME_MAX_LENGTH}
                         error={nameError}
                     />
-                    <div className="grid gap-2">
-                        <Label htmlFor="email">{t('columns.email')}</Label>
-                        <Input
-                            id="email"
-                            type="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                        />
-                    </div>
+                    <MoreDetailsToggle expanded={details.expanded} onToggle={details.toggle} />
+                    <VendorLetterheadFields {...details.fieldProps} expanded={details.expanded} />
+                    <VendorEmailField
+                        value={email}
+                        error={details.errors.email}
+                        onChange={(value) => {
+                            setEmail(value)
+                            details.clearError('email')
+                        }}
+                    />
+                    <VendorTermsFields {...details.fieldProps} expanded={details.expanded} canEditBank={canEditBank} />
                     <VendorDuplicateHint name={name} email={email} />
-                    <div className="grid gap-2">
-                        <div className="flex items-center gap-1">
-                            <Label htmlFor="accountNumber">{t('vendors.dialog.accountNumber')}</Label>
-                            <InfoHint label={t('vendors.dialog.accountNumberHintLabel')}>
-                                {t('vendors.dialog.accountNumberHint')}
-                            </InfoHint>
-                        </div>
-                        <Input
-                            id="accountNumber"
-                            value={accountNumber}
-                            onChange={(e) => {
-                                setAccountNumber(e.target.value)
-                                setRefusal((current) => (current?.accountNumber ? null : current))
-                            }}
-                            maxLength={VENDOR_ACCOUNT_NUMBER_MAX_LENGTH}
-                            aria-invalid={refusal?.accountNumber ? true : undefined}
-                            aria-describedby={refusal?.accountNumber ? 'accountNumber-error' : undefined}
-                        />
-                        <RefusalNote refusal={refusal} onAccountNumber />
-                    </div>
+                    <AccountNumberField
+                        value={accountNumber}
+                        refusal={refusal}
+                        onChange={(value) => {
+                            setAccountNumber(value)
+                            setRefusal((current) => (current?.accountNumber ? null : current))
+                        }}
+                    />
                     <div className="grid gap-2">
                         <Label>{t('columns.supportedBrands')}</Label>
                         <BrandMultiSelect 

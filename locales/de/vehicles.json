@@ -184,7 +184,7 @@
     },
     "fetchData": "Fahrzeugdaten abrufen",
     "fetchDataTitle": "Fahrzeugdaten abrufen?",
-    "fetchDataText": "Marke, Modell, Baujahr und Motordaten werden durch die Anbieterdaten ersetzt.",
+    "fetchDataText": "Leere Felder werden ergänzt. Abweichungen wählen Sie selbst.",
     "fetchDataConfirm": "Abrufen",
     "fetchDataDone": "Fahrzeugdaten abgerufen",
     "fetchDataFailed": "Abruf fehlgeschlagen",
@@ -242,7 +242,7 @@
     "phoneConsentAll": "Einwilligung: Alle",
     "phoneConsentYes": "Einwilligung: ja",
     "phoneConsentNo": "Einwilligung: nein",
-    "obtainConsentHint": "Einwilligung beim nächsten Kontakt einholen",
+    "obtainConsentHint": "Einwilligung beim nächsten Besuch oder schriftlich einholen",
     "statusOk": "OK",
     "statusDueSoon": "Bald fällig",
     "statusOverdue": "Abgelaufen",
@@ -819,6 +819,7 @@
   },
   "customerContact": {
     "noCall": "Nicht anrufen",
+    "blockedHint": "Widerspruch oder Einschränkung – nicht zu Werbezwecken anrufen",
     "doNotContact": "Nicht kontaktieren"
   },
   "dueRowActions": {
@@ -854,6 +855,19 @@
     "endFailed": "Zahler konnten nicht beendet werden",
     "confirmTitle": "Zahler beenden?",
     "confirm": "Sie enden mit dem Beginn des jetzigen Halters. Offene Aufträge behalten ihren Zahler."
+  },
+  "callReason": {
+    "action": "Anrufgrund wählen",
+    "title": "Anrufgrund",
+    "label": "Grund *",
+    "placeholder": "Grund auswählen",
+    "required": "Bitte einen Grund wählen.",
+    "saveError": "Anrufgrund konnte nicht gespeichert werden.",
+    "reasons": {
+      "CUSTOMER_REQUESTED_CALLBACK": "Kunde wünscht Rückruf",
+      "DEFECT_OR_OPEN_ORDER": "Gemeldeter Mangel oder laufender Auftrag",
+      "SAFETY_RECALL": "Sicherheitsrückruf"
+    }
   },
   "lifecycle": {
     "reason": "Grund",
@@ -914,5 +928,17 @@
     "color": "Farbe",
     "nationalCode": "Nationaler Code",
     "powerRange": "Ganze Zahl von 0 bis 2000"
+  },
+  "dataDifferences": {
+    "title": "Abweichende Fahrzeugdaten",
+    "current": "Bisher: {{value}}",
+    "suggested": "Neu: {{value}}",
+    "apply": "Übernehmen",
+    "keep": "Alles behalten",
+    "selectFirst": "Mindestens einen Wert auswählen",
+    "saved": "Fahrzeugdaten übernommen",
+    "saveFailed": "Speichern fehlgeschlagen",
+    "hsn": "HSN",
+    "tsn": "TSN"
   }
 }

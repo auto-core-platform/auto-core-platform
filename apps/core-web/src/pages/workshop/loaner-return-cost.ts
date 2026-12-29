@@ -65,3 +65,11 @@ export function formatLoanerDailyRate(cents: number | null | undefined, emptyLab
 export function canInvoiceSeparately(form: LoanerReturnCostForm | null, orderId: string): boolean {
   return !orderId && form?.bearer === 'CUSTOMER' && (parseEuroToCents(form.amount) ?? 0) > 0
 }
+
+/** The rate of one loan: an agreed 0 reads as free, not as "€ 0,00". */
+export function formatAgreedDailyRate(
+  cents: number | null | undefined,
+  labels: { none: string; free: string },
+): string {
+  return cents === 0 ? labels.free : formatLoanerDailyRate(cents, labels.none)
+}

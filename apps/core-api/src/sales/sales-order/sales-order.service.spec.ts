@@ -490,6 +490,30 @@ describe('SalesOrderService', () => {
     });
   });
 
+  it('names the gross price of the loaner fee line, which the order total adds up (AUT-4724)', async () => {
+    const line = (id: string, unitPrice: string) => ({
+      id,
+      quantity: new Prisma.Decimal(1),
+      total: new Prisma.Decimal(unitPrice),
+      unit_price: new Prisma.Decimal(unitPrice),
+      tax_rate: new Prisma.Decimal(20),
+    });
+    mockPrisma.salesOrder.findFirst.mockResolvedValue({
+      id: 'so-1',
+      items: [line('item-1', '29.17'), line('item-2', '10.00')],
+      vehicle: null,
+      loaner_fee_booking: { fee_unit_price_cents: 3500 },
+    });
+
+    const result = await service.findOne('so-1');
+
+    expect(result.items.map((item) => item.gross_unit_price)).toEqual([
+      '35.00',
+      null,
+    ]);
+    expect(result).not.toHaveProperty('loaner_fee_booking');
+  });
+
   it('reports the open picked quantity per line', async () => {
     mockPrisma.salesOrder.findFirst.mockResolvedValue({
       id: 'so-1',
@@ -683,6 +707,7 @@ describe('SalesOrderService', () => {
             below_cost: false,
             replaces_item_no: null,
             replacement_list_price: null,
+            gross_unit_price: null,
             is_labor: false,
             description: 'Brake pads',
             quantity: new Prisma.Decimal(1),
@@ -729,6 +754,7 @@ describe('SalesOrderService', () => {
             below_cost: false,
             replaces_item_no: null,
             replacement_list_price: null,
+            gross_unit_price: null,
             is_labor: false,
             description: 'Brake pads',
             quantity: new Prisma.Decimal(1),
@@ -802,6 +828,7 @@ describe('SalesOrderService', () => {
       below_cost: false,
       replaces_item_no: null,
       replacement_list_price: null,
+      gross_unit_price: null,
       is_labor: false,
       description: `Part ${label}`,
       quantity: new Prisma.Decimal(1),
@@ -869,6 +896,7 @@ describe('SalesOrderService', () => {
       below_cost: false,
       replaces_item_no: null,
       replacement_list_price: null,
+      gross_unit_price: null,
       is_labor: false,
       description: `Part ${label}`,
       quantity: new Prisma.Decimal(1),
@@ -939,6 +967,7 @@ describe('SalesOrderService', () => {
             below_cost: false,
             replaces_item_no: null,
             replacement_list_price: null,
+            gross_unit_price: null,
             is_labor: false,
             description: 'Part 1',
             quantity: new Prisma.Decimal(1),
@@ -967,6 +996,7 @@ describe('SalesOrderService', () => {
             below_cost: false,
             replaces_item_no: null,
             replacement_list_price: null,
+            gross_unit_price: null,
             is_labor: false,
             description: 'Part 2',
             quantity: new Prisma.Decimal(1),
@@ -1039,6 +1069,7 @@ describe('SalesOrderService', () => {
             below_cost: false,
             replaces_item_no: null,
             replacement_list_price: null,
+            gross_unit_price: null,
             is_labor: false,
             description: 'Oil filter',
             quantity: new Prisma.Decimal(2),
@@ -1119,6 +1150,7 @@ describe('SalesOrderService', () => {
       below_cost: false,
       replaces_item_no: null,
       replacement_list_price: null,
+      gross_unit_price: null,
       is_labor: false,
       description: id,
       quantity: new Prisma.Decimal(1),
@@ -1212,6 +1244,7 @@ describe('SalesOrderService', () => {
         below_cost: false,
         replaces_item_no: null,
         replacement_list_price: null,
+        gross_unit_price: null,
         is_labor: false,
         description,
         quantity: new Prisma.Decimal(1),

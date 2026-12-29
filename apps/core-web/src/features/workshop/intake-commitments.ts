@@ -65,3 +65,8 @@ export function buildCommitmentPayload(input: {
     ...(cents !== null ? { approvalLimitCents: cents } : {}),
   }
 }
+
+/** The phone being typed for a new customer on the new-vehicle tab; the callback number follows it (AUT-3928). */
+export function newCustomerCallbackDefault(tab: string, customerMode: string, typedPhone: string): string {
+  return tab === 'new-vehicle' && customerMode === 'new' ? typedPhone : ''
+}

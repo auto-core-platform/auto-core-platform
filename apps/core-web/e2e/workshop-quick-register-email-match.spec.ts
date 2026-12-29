@@ -66,7 +66,7 @@ test.describe('AUT-1943/AUT-1961: Annahme mit vorhandener E-Mail', () => {
     expect(bodies).toHaveLength(1)
     expect(bodies[0]).not.toHaveProperty('customerId')
     await expect(dialog.getByLabel(copy.firstName, { exact: true })).toHaveValue('Susanne')
-    await expect(dialog.getByPlaceholder(copy.phone, { exact: true })).toHaveValue('0699 1111111')
+    await expect(dialog.getByLabel(copy.phone, { exact: true })).toHaveValue('0699 1111111')
     expect(problems, 'console, page and network errors besides the expected 409').toEqual([])
     await testInfo.attach('quick-register-email-match-de-375', {
       body: await page.screenshot(),
@@ -164,7 +164,7 @@ test.describe('AUT-1943/AUT-1961: Annahme mit vorhandener E-Mail', () => {
     await mockRegister(page, [])
     const { dialog, copy } = await submitWithSharedEmail(page, 'de')
     await expect(dialog.getByTestId('customer-match')).toBeVisible()
-    await dialog.getByPlaceholder(copy.email, { exact: true }).fill('susanne@example.at')
+    await dialog.getByLabel(copy.email, { exact: true }).fill('susanne@example.at')
     await expect(dialog.getByTestId('customer-match')).toBeHidden()
   })
 })

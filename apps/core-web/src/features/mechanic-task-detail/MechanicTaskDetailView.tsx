@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { TooltipHint } from "@/components/ui/tooltip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { MechanicTaskDetail } from "@/api/mechanic";
+import { CheckInSection } from "./components/CheckInSection";
 import { DiagnosticsSection } from "./components/DiagnosticsSection";
 import { LaborItemsCard } from "./components/LaborItemsCard";
 import { MediaSection } from "./components/MediaSection";
@@ -140,6 +141,8 @@ export function MechanicTaskDetailView({
       <VehicleInfoCard task={task} />
 
       <VehicleNoticeBanner vehicleId={task.vehicle.id} />
+
+      <CheckInSection taskId={task.taskId} />
 
       <AddPickerlChecklistCard task={task} readOnly={capabilities.isDone} />
 

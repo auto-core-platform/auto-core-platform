@@ -306,6 +306,17 @@ describe('WorkshopPositionPlanService', () => {
     expect(tx.workshopTask.create).toHaveBeenCalledTimes(2);
     expect(tx.inventoryStock.findMany).toHaveBeenCalledTimes(1);
     expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalled();
+    // AUT-3915: a removed (cancelled) part takes no reservation; a line without a status still does.
+    expect(tx.workshopTaskLineItem.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [
+            { part_execution_status: null },
+            { part_execution_status: { not: 'CANCELLED' } },
+          ],
+        }),
+      }),
+    );
   });
 
   it('rolls back apply when the last reserved part line cannot be stocked', async () => {

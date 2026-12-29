@@ -41,6 +41,7 @@ export const ESTIMATE_APPROVAL_THROTTLER_OPTIONS: ThrottlerOptions = {
 /** Per-token limits, applied per process (see the limiter). Windows are ten minutes. */
 export const ESTIMATE_APPROVAL_TOKEN_READ_LIMIT = 60;
 export const ESTIMATE_APPROVAL_TOKEN_DECISION_LIMIT = 10;
+export const ESTIMATE_APPROVAL_TOKEN_QUESTION_LIMIT = 5;
 export const ESTIMATE_APPROVAL_TOKEN_WINDOW_MS = 10 * 60_000;
 
 /** Generic answers: the page never says whether a link was unknown, expired or used. German, Sie-form. */
@@ -62,10 +63,15 @@ export const ESTIMATE_APPROVAL_ERRORS = {
     message:
       'Dieser Kostenvoranschlag wurde durch eine neue Version ersetzt. Bitte verwenden Sie den Link in der neuen E-Mail.',
   },
+  remoteOnly: {
+    code: 'ESTIMATE_ORDER_REMOTE_ONLY',
+    message:
+      'Online kann dieser Auftrag nicht erteilt werden. Bitte rufen Sie uns an oder bringen Sie das Fahrzeug.',
+  },
   notDecidable: {
     code: 'ESTIMATE_NOT_DECIDABLE',
     message:
-      'Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.',
+      'Dieser Kostenvoranschlag kann nicht mehr beauftragt oder abgelehnt werden.',
   },
   orderClosed: {
     code: 'ESTIMATE_ORDER_CLOSED',
@@ -80,5 +86,14 @@ export const ESTIMATE_APPROVAL_ERRORS = {
   rateLimited: {
     code: 'ESTIMATE_APPROVAL_RATE_LIMITED',
     message: 'Zu viele Anfragen. Bitte versuchen Sie es später erneut.',
+  },
+  questionLimit: {
+    code: 'ESTIMATE_QUESTION_LIMIT_REACHED',
+    message:
+      'Zu diesem Kostenvoranschlag wurden schon viele Fragen gestellt. Bitte rufen Sie die Werkstatt an.',
+  },
+  questionEmpty: {
+    code: 'ESTIMATE_QUESTION_EMPTY',
+    message: 'Bitte schreiben Sie Ihre Frage.',
   },
 } as const;

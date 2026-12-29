@@ -50,10 +50,16 @@ function useBookingProfile(slug: string, enabled: boolean, attempt: number): Pag
   return state
 }
 
+/** The site's name, if it says more than the legal entity's, and the address. */
+function siteLine(profile: PublicBookingProfile): string {
+  const site = profile.siteName === profile.workshopName ? '' : profile.siteName
+  return [site, formatBookingAddress(profile)].filter(Boolean).join(' · ')
+}
+
 /** Workshop identity first (initial, name, address, phone), then the page title. */
 function BookingHeader({ profile }: { profile: PublicBookingProfile }) {
   const { t } = useTranslation('workshop')
-  const address = formatBookingAddress(profile)
+  const line = siteLine(profile)
   const initial = profile.workshopName.trim().charAt(0).toUpperCase() || '?'
   return (
     <header className='space-y-4 border-b border-border/60 pb-5'>
@@ -66,7 +72,7 @@ function BookingHeader({ profile }: { profile: PublicBookingProfile }) {
         </span>
         <div className='min-w-0'>
           <p className='break-words font-semibold leading-tight text-foreground'>{profile.workshopName}</p>
-          {address && <p className='break-words text-sm text-muted-foreground'>{address}</p>}
+          {line && <p className='break-words text-sm text-muted-foreground'>{line}</p>}
         </div>
       </div>
       <div className='flex flex-wrap items-baseline justify-between gap-x-4'>

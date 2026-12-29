@@ -8,6 +8,9 @@ export type LoanerEarlyHandover = {
   plannedFrom: string
   confirmed: boolean
   setConfirmed: (confirmed: boolean) => void
+  /** A save was tried without the confirmation. */
+  error: boolean
+  validate: () => boolean
 }
 
 export function isEarlyLoanerHandover(plannedFrom: string, now: number): boolean {
@@ -18,6 +21,19 @@ export function isEarlyLoanerHandover(plannedFrom: string, now: number): boolean
 export function useLoanerEarlyHandover(booking: { id: string; plannedFrom: string }): LoanerEarlyHandover {
   const [now] = useState(() => Date.now())
   const [confirmed, setConfirmed] = useState(false)
+  const [showError, setShowError] = useState(false)
   useEffect(() => setConfirmed(false), [booking.id])
-  return { early: isEarlyLoanerHandover(booking.plannedFrom, now), plannedFrom: booking.plannedFrom, confirmed, setConfirmed }
+  const early = isEarlyLoanerHandover(booking.plannedFrom, now)
+  const unconfirmed = early && !confirmed
+  return {
+    early,
+    plannedFrom: booking.plannedFrom,
+    confirmed,
+    setConfirmed,
+    error: showError && unconfirmed,
+    validate: () => {
+      setShowError(unconfirmed)
+      return !unconfirmed
+    },
+  }
 }

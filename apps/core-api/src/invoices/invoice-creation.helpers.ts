@@ -344,23 +344,22 @@ export function buildDraftInvoiceLineItem(
   };
 }
 
-export function calculateInvoiceTotals(
-  lineItems: Array<{
-    id?: string;
-    quantity: Prisma.Decimal | number | string;
-    unit_price?: Prisma.Decimal | number | string;
-    unitPrice?: Prisma.Decimal | number | string;
-    tax_rate?: Prisma.Decimal | number | string | null;
-    taxRate?: Prisma.Decimal | number | string;
-    gross_unit_price?: Prisma.Decimal | number | string | null;
-    line_discount_type?: DiscountType | null;
-    line_discount_value?: Prisma.Decimal | number | string | null;
-    core_value_net?: Prisma.Decimal | number | string | null;
-  }>,
-  globalDiscountType: DiscountType | null = null,
-  globalDiscountValue: Prisma.Decimal | null = null,
-): InvoiceTotals {
-  const billedLines = lineItems.map((item, index) => ({
+type TotalledDraftLine = {
+  id?: string;
+  quantity: Prisma.Decimal | number | string;
+  unit_price?: Prisma.Decimal | number | string;
+  unitPrice?: Prisma.Decimal | number | string;
+  tax_rate?: Prisma.Decimal | number | string | null;
+  taxRate?: Prisma.Decimal | number | string;
+  gross_unit_price?: Prisma.Decimal | number | string | null;
+  line_discount_type?: DiscountType | null;
+  line_discount_value?: Prisma.Decimal | number | string | null;
+  core_value_net?: Prisma.Decimal | number | string | null;
+};
+
+/** Draft lines as the totals calculation takes them. */
+export function billedInvoiceLines(lineItems: TotalledDraftLine[]) {
+  return lineItems.map((item, index) => ({
     id: item.id ?? `line-${index}`,
     quantity: new Prisma.Decimal(item.quantity),
     unitPrice: new Prisma.Decimal(item.unit_price ?? item.unitPrice ?? 0),
@@ -377,8 +376,15 @@ export function calculateInvoiceTotals(
       ? new Prisma.Decimal(item.core_value_net)
       : null,
   }));
+}
+
+export function calculateInvoiceTotals(
+  lineItems: TotalledDraftLine[],
+  globalDiscountType: DiscountType | null = null,
+  globalDiscountValue: Prisma.Decimal | null = null,
+): InvoiceTotals {
   const totals = computeStandardInvoiceTotals(
-    billedLines,
+    billedInvoiceLines(lineItems),
     globalDiscountType,
     globalDiscountValue,
   );

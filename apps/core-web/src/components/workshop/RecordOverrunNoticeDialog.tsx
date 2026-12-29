@@ -10,7 +10,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type {
@@ -24,13 +23,15 @@ import {
   type AdvisorChannel,
   type CustomerReaction,
   formatEstimateMoney,
-  isRecordableNote,
+  formatGrossAmountInput,
+  overrunNoticeBlocker,
   isSameGrossAmount,
   messageForErrorCode,
   normalizeGrossAmount,
 } from '@/features/workshop/workshop-estimate-decision'
 import { getErrorCode } from '@/lib/error-utils'
 import { Textarea } from '@/components/ui/textarea'
+import { GrossAmountField, SubmitWithReason } from './EstimateDialogFields'
 
 export interface RecordOverrunNoticeDialogProps {
   warning: WorkshopEstimateOverrunWarning | null
@@ -63,7 +64,7 @@ function NoticeForm({
 }) {
   const { t } = useTranslation('workshop')
   const [channel, setChannel] = useState<AdvisorChannel | ''>('')
-  const [amount, setAmount] = useState(warning.current_total_gross)
+  const [amount, setAmount] = useState(formatGrossAmountInput(warning.current_total_gross))
   const [reaction, setReaction] = useState<CustomerReaction | ''>('')
   const [note, setNote] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -71,10 +72,13 @@ function NoticeForm({
 
   const normalizedAmount = normalizeGrossAmount(amount)
   const amountMatches = normalizedAmount !== null && isSameGrossAmount(normalizedAmount, warning.current_total_gross)
-  const canSubmit = channel !== '' && reaction !== '' && amountMatches && isRecordableNote(note) && !submitting
+  const blocker = overrunNoticeBlocker({ channel, reaction, amountMatches, note })
+  const amountError = amountMatches
+    ? null
+    : t('estimateDecision.overrun.amountExpected', { total: formatEstimateMoney(warning.current_total_gross) })
 
   const handleSubmit = async () => {
-    if (channel === '' || reaction === '' || normalizedAmount === null || !canSubmit) return
+    if (channel === '' || reaction === '' || normalizedAmount === null || blocker !== null || submitting) return
     setSubmitting(true)
     setError(null)
     try {
@@ -149,17 +153,14 @@ function NoticeForm({
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="notice-amount">{t('estimateDecision.overrun.amount')}</Label>
-        <Input
-          id="notice-amount"
-          inputMode="decimal"
-          value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-          aria-invalid={amount !== '' && !amountMatches}
-        />
-        <p className="text-xs text-muted-foreground">{t('estimateDecision.overrun.amountHint')}</p>
-      </div>
+      <GrossAmountField
+        id="notice-amount"
+        label={t('estimateDecision.overrun.amount')}
+        value={amount}
+        onChange={setAmount}
+        error={amountError}
+        hint={t('estimateDecision.overrun.amountHint')}
+      />
 
       <div className="space-y-2">
         <Label htmlFor="notice-note">{t('estimateDecision.overrun.note')}</Label>
@@ -182,9 +183,12 @@ function NoticeForm({
         <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
           {t('estimateDecision.overrun.cancel')}
         </Button>
-        <Button type="submit" disabled={!canSubmit}>
-          {t('estimateDecision.overrun.submit')}
-        </Button>
+        <SubmitWithReason
+          id="notice-blocked"
+          label={t('estimateDecision.overrun.submit')}
+          blocker={blocker}
+          busy={submitting}
+        />
       </DialogFooter>
     </form>
   )

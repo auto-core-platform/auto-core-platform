@@ -17,6 +17,7 @@ const row = {
   customer: 'Anna Telefon',
   phone: '+43660111222',
   phoneConsentAllowed: true,
+  phoneContact: 'GRANTED',
   lastContactedAt: null,
   openPickerlOrder: null,
   hidden: null,
@@ -45,8 +46,15 @@ describe('Pickerl phone card (AUT-3660)', () => {
   })
 
   it('shows the hint and no number without consent', () => {
-    renderCard({ ...row, phoneConsentAllowed: false })
-    expect(screen.getByTestId('pickerl-card-phone').textContent).toBe('Keine Einwilligung')
+    renderCard({ ...row, phoneConsentAllowed: false, phoneContact: 'UNKNOWN' })
+    expect(screen.getByTestId('pickerl-no-consent-badge').textContent).toBe('Keine Einwilligung')
+    screen.getByText('Einwilligung beim nächsten Besuch oder schriftlich einholen')
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('says "Nicht anrufen" after an objection, without the consent hint (AUT-3688)', () => {
+    renderCard({ ...row, phoneConsentAllowed: false, phoneContact: 'BLOCKED' })
+    expect(screen.getByTestId('pickerl-card-phone').textContent).toBe('Nicht anrufen')
     expect(screen.queryByRole('link')).toBeNull()
   })
 

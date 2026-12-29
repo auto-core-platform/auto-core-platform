@@ -29,6 +29,46 @@ describe('requireCheckInVehicleValues', () => {
   });
 });
 
+describe('AUT-3912: not readable km and fuel', () => {
+  const unreadable = {
+    odometer: null,
+    fuel_level: null,
+    odometer_unreadable: true,
+    fuel_level_unreadable: true,
+  } as never;
+
+  it('completes without numbers when both are ticked', () => {
+    expect(requireCheckInVehicleValues(unreadable)).toEqual({
+      odometer: null,
+      fuel_level: null,
+    });
+  });
+
+  it('writes the flags to the order and leaves the vehicle mileage alone', async () => {
+    const tx = {
+      workshopOrder: { updateMany: jest.fn() },
+      vehicle: { updateMany: jest.fn() },
+    };
+    await applySignedVehicleValues(tx as never, {
+      tenantId: 't-1',
+      siteId: 's-1',
+      orderId: 'o-1',
+      vehicleId: 'v-1',
+      signed: unreadable,
+    });
+    expect(tx.workshopOrder.updateMany).toHaveBeenCalledWith({
+      where: { id: 'o-1', tenant_id: 't-1', site_id: 's-1' },
+      data: {
+        odometer: null,
+        fuel_level: null,
+        odometer_unreadable: true,
+        fuel_level_unreadable: true,
+      },
+    });
+    expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
+  });
+});
+
 describe('requireCheckInChecklistAnswered', () => {
   const txWith = (open: number) => {
     const count = jest.fn().mockResolvedValue(open);
@@ -94,7 +134,12 @@ describe('applySignedVehicleValues', () => {
 
     expect(orderUpdate).toHaveBeenCalledWith({
       where: { id: 'o1', tenant_id: 't1', site_id: 's1' },
-      data: { odometer: 125000, fuel_level: 75 },
+      data: {
+        odometer: 125000,
+        fuel_level: 75,
+        odometer_unreadable: false,
+        fuel_level_unreadable: false,
+      },
     });
     expect(vehicleUpdate).toHaveBeenCalledWith({
       where: {

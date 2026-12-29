@@ -19,6 +19,7 @@ export type WorkshopEstimateListBaseRow = Omit<
   | 'requested_by_customer'
   | 'follow_up_call_block_reason'
   | 'follow_up'
+  | 'customer_questions'
 >;
 
 export class WorkshopEstimateListRowDto {
@@ -84,6 +85,10 @@ export class WorkshopEstimateListRowDto {
   @ApiProperty()
   deviates!: boolean;
 
+  /** True for a sent estimate whose order changed after it was sent (AUT-3878). */
+  @ApiProperty()
+  changed_since_send!: boolean;
+
   /** Gross total of the order now; only for a draft, whose own total is not fixed until it is sent (AUT-1933). */
   @ApiProperty({ type: String, nullable: true })
   draft_preview_total_gross!: string | null;
@@ -122,6 +127,10 @@ export class WorkshopEstimateListRowDto {
   /** Current follow-up entry (who, when, result, note); null while nobody has followed up. */
   @ApiProperty({ type: FollowUpEntryResponseDto, nullable: true })
   follow_up!: FollowUpEntryResponseDto | null;
+
+  /** AUT-3887: questions the customer asked on the approval link of this version, oldest first. */
+  @ApiProperty({ type: [String] })
+  customer_questions!: string[];
 }
 
 export class WorkshopEstimateListPageMetaDto {

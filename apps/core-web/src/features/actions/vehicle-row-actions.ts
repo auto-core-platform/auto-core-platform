@@ -70,6 +70,23 @@ export function createGewaehrleistungFollowUpAction<TRecord extends { id: string
   }
 }
 
+export function createGewaehrleistungCallReasonAction<TRecord extends { id: string }>(
+  t: TFunction<'vehicles'>,
+  onChooseReason?: (record: TRecord) => void,
+): EntityActionDefinition<TRecord, Record<string, never>> {
+  return {
+    id: ENTITY_ACTION_IDS.gewaehrleistungCallReason,
+    kind: 'dialog',
+    label: t('callReason.action'),
+    icon: Phone,
+    isAllowed: canEditVehicle,
+    isEnabled: () => true,
+    run: (row) => {
+      onChooseReason?.(row)
+    },
+  }
+}
+
 export function createVehiclePickerlHideAction<TRecord extends { id: string }>(
   t: TFunction<'vehicles'>,
   onHide?: (record: TRecord) => void,

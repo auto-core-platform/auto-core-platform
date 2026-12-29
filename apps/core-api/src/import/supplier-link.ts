@@ -29,6 +29,7 @@ export type SupplierLinkWrite = {
     vendor_article_no: string;
     last_cost: number | null;
     last_rrp: number | null;
+    last_cost_at?: Date | null;
   };
 };
 
@@ -43,6 +44,16 @@ export function pickSupplierLink(
     sameNumber.find((link) => brandOf(link) === target.brandId) ??
     sameNumber.find((link) => brandOf(link) === null || target.brandId === null)
   );
+}
+
+/** AUT-3712: the price date moves only when the price does. */
+export function costDate(
+  previous: Prisma.Decimal | null | undefined,
+  next: number | null,
+): { last_cost_at?: Date | null } {
+  if (next === null) return previous ? { last_cost_at: null } : {};
+  const unchanged = previous != null && Number(previous) === next;
+  return unchanged ? {} : { last_cost_at: new Date() };
 }
 
 /** Points the number at the part and returns the link it replaced. */
@@ -72,6 +83,7 @@ export async function writeSupplierLink(
   const existing = pickSupplierLink(sameNumber, target);
   const data = {
     ...fields,
+    ...costDate(existing?.last_cost, input.last_cost),
     catalog_item_id: target.id,
     vendor_article_no: existing?.vendor_article_no ?? input.vendor_article_no,
   };

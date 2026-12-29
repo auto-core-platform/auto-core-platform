@@ -12,9 +12,11 @@ import { lettersAndDigits, readPdfText } from './pdf-text-test-utils.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  type TestTenantResult,
   resolveTestMainSiteId,
   runWithTenantContext,
   seedTestEmployee,
@@ -34,6 +36,7 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
   let prisma: PrismaService;
   let tenantId: string;
   let otherTenantId: string;
+  let tenantA: TestTenantResult;
   let authToken: string;
   let otherAuthToken: string;
   let techToken: string;
@@ -43,16 +46,23 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
   let mailer: FakeEmailProvider;
   let photoBytes: Buffer;
   const env = { ...process.env };
+  /** Signatures are read back and checked against their digest, so the mock keeps what was stored. */
+  const storedSignatures = new Map<string, Buffer>();
   const mockMediaStorage: Partial<MechanicMediaStorage> = {
     uploadCheckInPhoto: jest.fn().mockImplementation(async (params) => ({
       storageBucket: 'test-workshop-media-bucket',
       storageKey: `tenants/t/check-in/${params.objectId ?? 'photo'}.jpg`,
     })),
-    uploadCheckInSignature: jest.fn().mockImplementation(async (params) => ({
-      storageBucket: 'test-workshop-media-bucket',
-      storageKey: `tenants/t/check-in/${params.objectId ?? 'signature'}.png`,
-    })),
-    readObjectBytes: jest.fn().mockImplementation(async () => photoBytes),
+    uploadCheckInSignature: jest.fn().mockImplementation(async (params) => {
+      const storageKey = `tenants/t/check-in/${params.objectId ?? 'signature'}.png`;
+      storedSignatures.set(storageKey, params.bytes);
+      return { storageBucket: 'test-workshop-media-bucket', storageKey };
+    }),
+    readObjectBytes: jest
+      .fn()
+      .mockImplementation(
+        async (_bucket, key) => storedSignatures.get(key) ?? photoBytes,
+      ),
     generateSignedReadUrl: jest
       .fn()
       .mockResolvedValue('https://example.test/photo.jpg'),
@@ -144,7 +154,7 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
 
     base = app.get<PrismaService>(PrismaService);
     const authService = app.get<AuthService>(AuthService);
-    const tenantA = await createTestTenant(base, 'aut3907a');
+    tenantA = await createTestTenant(base, 'aut3907a');
     const tenantB = await createTestTenant(base, 'aut3907b');
     tenantId = tenantA.tenantId;
     otherTenantId = tenantB.tenantId;
@@ -385,5 +395,373 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
       .set('Authorization', `Bearer ${otherAuthToken}`)
       .expect(404);
     expect(mailer.sent).toHaveLength(0);
+  });
+
+  it('AUT-3927: WHEN signed in English by a customer without a language THEN the whole protocol is English', async () => {
+    const englishOrderId = (await createOrder('WO-AUT3927')).id;
+    const url = `/api/workshop/orders/${englishOrderId}/check-in`;
+    await request(app.getHttpServer())
+      .post(url)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ id: '39270000-0000-4000-8000-000000000001' })
+      .expect(201);
+    const signatureId = '39270000-0000-4000-8000-000000000002';
+    await request(app.getHttpServer())
+      .post(`${url}/media`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .field('client_upload_id', signatureId)
+      .field('purpose', 'CHECK_IN_SIGNATURE')
+      .field('expected_revision', '1')
+      .attach('file', photoBytes, {
+        filename: 'signature.png',
+        contentType: 'image/png',
+      })
+      .expect(201);
+    const draft = await request(app.getHttpServer())
+      .get(url)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`${url}/complete`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        expected_revision: draft.body.revision,
+        signature_media_id: signatureId,
+        signed_by_name: 'Pilot Customer',
+        acknowledgement_version: 'check-in-signature-v1',
+        acknowledgement_locale: 'en',
+        acknowledged: true,
+      })
+      .expect(200);
+
+    const text = (await downloadPdf(englishOrderId)).toLowerCase();
+
+    for (const expected of [
+      'Check-in record',
+      'Customer acknowledgement',
+      'I confirm the vehicle condition',
+      'Signed at',
+    ]) {
+      expect(text).toContain(lettersAndDigits(expected).toLowerCase());
+    }
+    for (const forbidden of ['Annahmeprotokoll', 'Kundenbestätigung', 'UTC']) {
+      expect(text).not.toContain(lettersAndDigits(forbidden).toLowerCase());
+    }
+  });
+
+  describe('when the customer is not present (AUT-3913)', () => {
+    let absentOrderId: string;
+    let url: string;
+    const completion = {
+      expected_revision: 1,
+      reason: 'KEY_DROP',
+      acknowledgement_version: 'check-in-customer-absent-v1',
+      acknowledgement_locale: 'de',
+    };
+    const complete = (body: object, authorization = `Bearer ${authToken}`) =>
+      request(app.getHttpServer())
+        .post(`${url}/complete-without-customer`)
+        .set('Authorization', authorization)
+        .send(body);
+
+    beforeAll(async () => {
+      absentOrderId = (await createOrder('WO-AUT3913')).id;
+      url = `/api/workshop/orders/${absentOrderId}/check-in`;
+      await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ id: '39130000-0000-4000-8000-000000000001' })
+        .expect(201);
+    });
+
+    it('rejects a technician, another tenant and a missing or unknown reason', async () => {
+      await complete(completion, techToken).expect(403);
+      await complete(completion, `Bearer ${otherAuthToken}`).expect(404);
+      await complete({ ...completion, reason: undefined }).expect(400);
+      await complete({ ...completion, reason: 'NO_IDEA' }).expect(400);
+      await complete({
+        ...completion,
+        acknowledgement_version: 'check-in-signature-v1',
+      }).expect(400);
+      await complete({ ...completion, expected_revision: 9 }).expect(409);
+    });
+
+    it('WHEN a user without employee and name completes THEN it is refused and the check-in stays a draft', async () => {
+      const nameless = await createSiteMemberBearer(
+        base,
+        app.get<AuthService>(AuthService),
+        tenantA,
+        'SALES',
+        siteId,
+      );
+      const res = await complete(completion, nameless).expect(422);
+      expect(res.body.code).toBe('CHECK_IN_MEDIA_UPLOADER_REQUIRED');
+      const row = await runWithTenantContext(tenantId, () =>
+        base.workshopCheckIn.findFirstOrThrow({
+          where: { tenant_id: tenantId, workshop_order_id: absentOrderId },
+        }),
+      );
+      expect(row.status).toBe('DRAFT');
+    });
+
+    it('WHEN completed with "Schlüsseleinwurf" THEN person and time are stored and the PDF says so without a signature block', async () => {
+      const res = await complete(completion).expect(200);
+      expect(res.body).toMatchObject({
+        status: 'COMPLETED',
+        customer_absent_reason: 'KEY_DROP',
+        recorded_by_name: 'Advisor',
+        signed_by_name: null,
+        signed_at: null,
+        signature_media_id: null,
+      });
+      const row = await runWithTenantContext(tenantId, () =>
+        base.workshopCheckIn.findFirstOrThrow({
+          where: { tenant_id: tenantId, workshop_order_id: absentOrderId },
+        }),
+      );
+      expect(row.completed_by_user_id).not.toBeNull();
+      expect(row.completed_at).not.toBeNull();
+      expect(row.acknowledgement_version).toBe('check-in-customer-absent-v1');
+
+      const text = await downloadPdf(absentOrderId);
+      for (const expected of [
+        'Kunde nicht anwesend',
+        'Grund: Schlüsseleinwurf',
+        'Aufgenommen von: Advisor',
+        'ohne den Kunden aufgenommen',
+      ]) {
+        expect(text.toLowerCase()).toContain(
+          lettersAndDigits(expected).toLowerCase(),
+        );
+      }
+      for (const forbidden of ['Kundenbestätigung', 'Name:']) {
+        expect(text.toLowerCase()).not.toContain(
+          lettersAndDigits(forbidden).toLowerCase(),
+        );
+      }
+    });
+
+    it('answers a repeat with the record and refuses any change afterwards', async () => {
+      await complete(completion).expect(200);
+      const other = await complete({ ...completion, reason: 'DRIVER' }).expect(
+        409,
+      );
+      expect(other.body.code).toBe('CHECK_IN_CONFLICT');
+      await request(app.getHttpServer())
+        .patch(url)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ expected_revision: 2, items_left: 'Nachtrag' })
+        .expect(409);
+    });
+  });
+
+  describe('additions after completion (AUT-3916)', () => {
+    let url: string;
+    let addendaUrl: string;
+    const addendumId = '39160000-0000-4000-8000-000000000001';
+    const signedId = '39160000-0000-4000-8000-000000000002';
+
+    const storedCheckIn = () =>
+      runWithTenantContext(tenantId, () =>
+        base.workshopCheckIn.findFirstOrThrow({
+          where: { tenant_id: tenantId, workshop_order_id: orderId },
+        }),
+      );
+    const add = (
+      fields: Record<string, string>,
+      authorization = `Bearer ${authToken}`,
+    ) => {
+      const req = request(app.getHttpServer())
+        .post(addendaUrl)
+        .set('Authorization', authorization);
+      for (const [name, value] of Object.entries({
+        acknowledgement_locale: 'de',
+        ...fields,
+      })) {
+        void req.field(name, value);
+      }
+      return req;
+    };
+
+    beforeAll(() => {
+      url = `/api/workshop/orders/${orderId}/check-in`;
+      addendaUrl = `${url}/addenda`;
+    });
+
+    it('WHEN an addendum with damage and photo is added without the customer THEN it is stored with time and staff name and the original stays the same', async () => {
+      const before = await storedCheckIn();
+      expect(before.status).toBe('COMPLETED');
+
+      const res = await add({
+        id: addendumId,
+        text: 'Delle am Heck entdeckt',
+        zone_id: 'BOOT',
+        damage_type: 'DENT',
+      })
+        .attach('photos', photoBytes, {
+          filename: 'delle.png',
+          contentType: 'image/png',
+        })
+        .expect(201);
+      expect(res.body).toMatchObject({
+        id: addendumId,
+        text: 'Delle am Heck entdeckt',
+        zone_id: 'BOOT',
+        damage_type: 'DENT',
+        created_by_name: 'Advisor',
+        signed_by_name: null,
+      });
+      expect(res.body.photo_urls).toHaveLength(1);
+      expect(Date.parse(res.body.created_at)).not.toBeNaN();
+
+      const after = await storedCheckIn();
+      expect(after.content_sha256).toBe(before.content_sha256);
+      expect(after.snapshot_json).toEqual(before.snapshot_json);
+      expect(after.revision).toBe(before.revision);
+      expect(after.updatedAt).toEqual(before.updatedAt);
+
+      const list = await request(app.getHttpServer())
+        .get(addendaUrl)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(list.body.data).toHaveLength(1);
+    });
+
+    it('answers a repeat with the stored addendum, refuses other content under its id and offers no change', async () => {
+      const same = {
+        id: addendumId,
+        text: 'Delle am Heck entdeckt',
+        zone_id: 'BOOT',
+        damage_type: 'DENT',
+      };
+      const png = { filename: 'delle.png', contentType: 'image/png' };
+      await add(same).attach('photos', photoBytes, png).expect(200);
+      const otherPhoto = Buffer.concat([photoBytes, Buffer.from([0])]);
+      // Built one by one: supertest binds the server when a request is created.
+      for (const changed of [
+        () =>
+          add({ ...same, text: 'Anders' }).attach('photos', photoBytes, png),
+        () =>
+          add({ ...same, damage_type: 'SCRATCH' }).attach(
+            'photos',
+            photoBytes,
+            png,
+          ),
+        () => add(same),
+        () => add(same).attach('photos', otherPhoto, png),
+        () =>
+          add(same)
+            .attach('photos', photoBytes, png)
+            .attach('photos', photoBytes, png),
+      ]) {
+        const res = await changed().expect(409);
+        expect(res.body.code).toBe('CHECK_IN_ADDENDUM_CHANGED');
+      }
+      for (const method of ['patch', 'delete'] as const) {
+        await request(app.getHttpServer())
+          [method](`${addendaUrl}/${addendumId}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(404);
+      }
+    });
+
+    it('WHEN the customer signs THEN the PDF lists both addenda apart with time, name and signature state', async () => {
+      await add({
+        id: signedId,
+        text: 'Zweiter Schluessel uebergeben',
+        signed_by_name: 'Pilot Customer',
+        acknowledgement_version: 'check-in-addendum-signature-v1',
+      })
+        .attach('signature', photoBytes, {
+          filename: 'signature.png',
+          contentType: 'image/png',
+        })
+        .expect(201);
+
+      const text = (await downloadPdf(orderId)).toLowerCase();
+      const stored = await request(app.getHttpServer())
+        .get(addendaUrl)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const snapshot = (await storedCheckIn()).snapshot_json as unknown as {
+        protocol: { time_zone: string };
+      };
+      const time = new Intl.DateTimeFormat('de-AT', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: snapshot.protocol.time_zone,
+      });
+      const headings = (stored.body.data as Array<{ created_at: string }>).map(
+        (addendum, index) =>
+          `Nachtrag ${index + 1} · ${time.format(new Date(addendum.created_at))} · Advisor`,
+      );
+      expect(headings).toHaveLength(2);
+      // Apart from the signed record: the section follows the customer confirmation.
+      expect(
+        text.indexOf(lettersAndDigits('Nachträge').toLowerCase()),
+      ).toBeGreaterThan(
+        text.indexOf(lettersAndDigits('Kundenbestätigung').toLowerCase()),
+      );
+      for (const expected of [
+        'Nachträge',
+        ...headings,
+        'Delle am Heck entdeckt',
+        'Ohne Unterschrift des Kunden ergänzt',
+        'Nachtrag 2',
+        'Zweiter Schluessel uebergeben',
+        'zur Kenntnis genommen',
+      ]) {
+        expect(text).toContain(lettersAndDigits(expected).toLowerCase());
+      }
+    });
+
+    it('rejects an empty text and a half-given damage or signature', async () => {
+      const id = '39160000-0000-4000-8000-000000000003';
+      await add({ id, text: '' }).expect(400);
+      const rejected: Record<string, string>[] = [
+        { id, text: '   ' },
+        { id, text: 'Delle', zone_id: 'BOOT' },
+        { id, text: 'Delle', signed_by_name: 'Pilot Customer' },
+      ];
+      for (const fields of rejected) {
+        const res = await add(fields).expect(422);
+        expect(res.body.code).toBe('CHECK_IN_ADDENDUM_INVALID');
+      }
+    });
+
+    it('returns 403 for a technician and 404 across tenants', async () => {
+      const id = '39160000-0000-4000-8000-000000000004';
+      await add({ id, text: 'Delle' }, techToken).expect(403);
+      await request(app.getHttpServer())
+        .get(addendaUrl)
+        .set('Authorization', techToken)
+        .expect(403);
+      await add({ id, text: 'Delle' }, `Bearer ${otherAuthToken}`).expect(404);
+      await request(app.getHttpServer())
+        .get(addendaUrl)
+        .set('Authorization', `Bearer ${otherAuthToken}`)
+        .expect(404);
+    });
+
+    it('refuses an addendum on a draft check-in and on a cancelled order', async () => {
+      const draftOrderId = (await createOrder('WO-AUT3916')).id;
+      const draftUrl = `/api/workshop/orders/${draftOrderId}/check-in`;
+      await request(app.getHttpServer())
+        .post(draftUrl)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ id: '39160000-0000-4000-8000-000000000005' })
+        .expect(201);
+      addendaUrl = `${draftUrl}/addenda`;
+      const id = '39160000-0000-4000-8000-000000000006';
+      const draft = await add({ id, text: 'Delle' }).expect(409);
+      expect(draft.body.code).toBe('CHECK_IN_ADDENDUM_NOT_COMPLETED');
+
+      await prisma.workshopOrder.update({
+        where: { id: draftOrderId, tenant_id: tenantId },
+        data: { status: 'CANCELLED' },
+      });
+      const cancelled = await add({ id, text: 'Delle' }).expect(409);
+      expect(cancelled.body.code).toBe('CHECK_IN_ADDENDUM_ORDER_CANCELLED');
+    });
   });
 });

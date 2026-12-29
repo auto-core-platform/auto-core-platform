@@ -1,6 +1,8 @@
+import { ForbiddenException } from '@nestjs/common';
 import { LoanerBookingStatus } from '@prisma/client';
 import { OPERATION_TABLE } from '../permissions/operation-table.js';
 import type { PermissionResolver } from '../permissions/permission-resolver.js';
+import { setLoanerNowForTests } from './loaner-clock.js';
 import { LoanerVehiclesService } from './loaner-vehicles.service.js';
 import { mapLoanerBooking, mapLoanerVehicle } from './loaner.mapper.js';
 
@@ -27,6 +29,11 @@ function bookingRow(): any {
     licence_checked_by_id: 'user-9',
     licence_checked_by: { id: 'user-9', name: 'Pruefer' },
     notes: 'interne Notiz',
+    contacted_at: NOW,
+    contacted_by_name: 'Anna Berger',
+    contact_note: 'kommt um 16 Uhr',
+    agreed_daily_rate_cents: 3900,
+    daily_rate_reason: 'Stammkunde',
     createdAt: NOW,
     updatedAt: NOW,
     customer: {
@@ -75,9 +82,12 @@ const HIDDEN_BOOKING_PATHS: ReadonlyArray<readonly string[]> = [
   ['customerId'],
   ['customer'],
   ['notes'],
+  ['contact'],
   ['driverLicenceChecked'],
   ['licenceCheckedById'],
   ['licenceCheckedByName'],
+  ['dailyRateCents'],
+  ['dailyRateReason'],
   ['loanerVehicle', 'dailyRateCents'],
   ['loanerVehicle', 'insuranceNote'],
   ['loanerVehicle', 'legalEntity'],
@@ -182,6 +192,18 @@ describe('loaner customer and commercial data needs customer.read (AUT-2493)', (
     });
   });
 
+  it('drops a call made before the hand-over from the running loan (AUT-3999)', () => {
+    const row = bookingRow();
+    row.handed_over_at = new Date(NOW.getTime() + 1);
+    expect(mapLoanerBooking(row, true).contact).toBeNull();
+    row.handed_over_at = NOW;
+    expect(mapLoanerBooking(row, true).contact).toEqual({
+      at: NOW,
+      by: 'Anna Berger',
+      note: 'kommt um 16 Uhr',
+    });
+  });
+
   it('mapLoanerVehicle omits rate and insurance note without the permission', () => {
     const row = {
       ...bookingRow().loaner_vehicle,
@@ -253,5 +275,36 @@ describe('loaner customer and commercial data needs customer.read (AUT-2493)', (
         tech: false,
       });
     }
+  });
+});
+
+describe('setting the agreed loaner rate (AUT-3994)', () => {
+  beforeEach(() => setLoanerNowForTests(NOW));
+  afterEach(() => setLoanerNowForTests(undefined));
+
+  it('answers 403 to a role without customer.read, on create and on change', async () => {
+    const service = build('TECH');
+    Object.assign(service, {
+      authorization: { assertWriteAccess: jest.fn() },
+      findFleetVehicleOrThrow: jest.fn().mockResolvedValue({}),
+      assertFleetBookable: jest.fn(),
+      assertNotOverdueOnLoan: jest.fn(),
+      assertCustomerInTenant: jest.fn(),
+      assertUpdatedOrderLink: jest.fn(),
+    });
+    const later = (hours: number) =>
+      new Date(NOW.getTime() + hours * 3_600_000).toISOString();
+    await expect(
+      service.createBooking({
+        loanerVehicleId: 'lv-1',
+        customerId: 'cust-1',
+        plannedFrom: later(1),
+        plannedTo: later(2),
+        dailyRateCents: 100,
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      service.updateBooking('booking-1', { dailyRateCents: 100 }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

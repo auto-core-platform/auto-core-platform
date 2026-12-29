@@ -2,7 +2,9 @@ import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
-import { useResolveVehicleIdentity, useVehicleIdentityLookup } from '@/api/vehicles'
+import { useVehicleIdentityLookup } from '@/api/vehicles'
+import { useVehicleDataLookup } from '@/components/vehicles/use-vehicle-data-lookup'
+import { VehicleDataDifferencesDialog } from '@/components/vehicles/VehicleDataDifferencesDialog'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,7 +35,7 @@ export function VehicleDataFetch({ vehicle }: Props) {
   const hasVin = action.isEnabled(vehicle)
   const lookup = useVehicleIdentityLookup('', allowed && hasVin)
   const available = lookup.data?.available === true
-  const resolve = useResolveVehicleIdentity()
+  const resolve = useVehicleDataLookup()
   const [confirming, setConfirming] = useState(false)
 
   // Cmd+K and the vehicle list arrive with `?action=`; it waits until the provider answer is in.
@@ -51,7 +53,7 @@ export function VehicleDataFetch({ vehicle }: Props) {
 
   const fetchData = async () => {
     try {
-      await resolve.mutateAsync(vehicle.id)
+      await resolve.lookUp(vehicle.id)
       toast.success(t('detail.fetchDataDone'))
     } catch (error) {
       toast.error(getErrorMessage(error, t('detail.fetchDataFailed')))
@@ -82,6 +84,7 @@ export function VehicleDataFetch({ vehicle }: Props) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <VehicleDataDifferencesDialog {...resolve.comparisonProps} />
     </>
   )
 }

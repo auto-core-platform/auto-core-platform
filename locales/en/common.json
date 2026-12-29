@@ -753,7 +753,8 @@
     },
     "followUp": {
       "loadFailed": "Could not load the follow-up history",
-      "recordFailed": "Could not save the follow-up"
+      "recordFailed": "Could not save the follow-up",
+      "callReasonFailed": "Could not save the call reason"
     }
   },
   "customFields": {
@@ -1014,5 +1015,11 @@
   "powertrain": {
     "electric": "Electric",
     "hybrid": "Hybrid"
+  },
+  "documentNotices": {
+    "more_one": "Show {{count}} more notice",
+    "more_other": "Show {{count}} more notices",
+    "less": "Show fewer notices",
+    "details": "Details"
   }
 }

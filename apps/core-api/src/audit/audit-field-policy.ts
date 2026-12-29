@@ -74,6 +74,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'fuel_out',
     'fuel_in',
     'driver_licence_checked',
+    'agreed_daily_rate_cents',
     ...TIMESTAMPS,
   ],
   /** AUT-2665: ids, enums, flags, numbers and timestamps only; name, contact, address, VAT id, notes and custom fields stay out. */
@@ -112,6 +113,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'skonto_days',
     'skonto_percent',
     'default_cost_type',
+    'delivery_lead_days',
+    'order_cutoff_time',
     // AUT-3726: business numbers, so the vendor history can show what changed.
     'account_number',
     'own_customer_number',

@@ -28,6 +28,7 @@ function snapshotFixture(): WorkshopEstimateSnapshot {
       vat_id: 'ATU00000000',
       iban: 'AT00 0000 0000 0000 0000',
       bic: 'BKAUATWW',
+      phone: '+43 316 999',
     } as unknown as WorkshopEstimateSnapshot['seller'],
     customer: {
       type: 'PRIVATE',
@@ -82,6 +83,26 @@ function snapshotFixture(): WorkshopEstimateSnapshot {
 }
 
 describe('projectPublicEstimate', () => {
+  it('names the customer language and the translation, and reads older versions as German only (AUT-3884)', () => {
+    const translation = {
+      text_version: 'kv-legal-en-v1',
+      text_sha256: 'def',
+      paragraphs: ['This cost estimate is non-binding.'],
+    };
+    const english = projectPublicEstimate({
+      ...snapshotFixture(),
+      document_locale: 'en',
+      legal_en: translation,
+    });
+    const older = projectPublicEstimate(snapshotFixture());
+
+    expect(english.document.language).toBe('en');
+    expect(english.legal_en).toEqual(translation);
+    expect(older.document.language).toBe('de');
+    expect(older.legal_en).toBeNull();
+    expect(older.legal.paragraphs).toHaveLength(1);
+  });
+
   it('shows the estimate document fields, the legal block and the lines', () => {
     const view = projectPublicEstimate(snapshotFixture());
 
@@ -90,6 +111,7 @@ describe('projectPublicEstimate', () => {
       valid_until: '2026-10-28T08:00:00.000Z',
       free_of_charge: true,
     });
+    expect(view.seller.phone).toBe('+43 316 999');
     expect(view.legal.paragraphs).toEqual([
       'Dieser Kostenvoranschlag ist unverbindlich.',
     ]);
@@ -159,7 +181,8 @@ describe('projectPublicEstimate', () => {
             },
             photo: {
               storage_bucket: 'private-workshop-bucket',
-              storage_key: 'tenants/tenant-secret/orders/order-secret/photo.jpg',
+              storage_key:
+                'tenants/tenant-secret/orders/order-secret/photo.jpg',
               mime_type: 'image/jpeg',
             },
           },
@@ -184,4 +207,3 @@ describe('projectPublicEstimate', () => {
     expect(serialised).not.toContain('storage_key');
   });
 });
-

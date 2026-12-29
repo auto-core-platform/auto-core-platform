@@ -1126,13 +1126,15 @@ describe('LoanerVehiclesService', () => {
       odometerOut: 15000,
       fuelOut: 80,
       driverLicenceChecked: true,
+      drivers: [{ isCustomer: true, licenceNoExpiry: true }],
     };
     const reserved = {
       id: 'b1',
       loaner_vehicle_id: 'lv-1',
       status: 'RESERVED',
       planned_from: new Date('2020-01-01T08:00:00.000Z'),
-      planned_to: new Date('2020-01-02T08:00:00.000Z'),
+      // Still running: an ended reservation needs a new end at hand-over (AUT-4002).
+      planned_to: new Date(Date.now() + 86_400_000),
     };
 
     it.each([
@@ -1173,10 +1175,12 @@ describe('LoanerVehiclesService', () => {
             findFirst: jest.fn().mockResolvedValue(null),
             updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           },
+          loanerBookingDriver: { createMany: jest.fn() },
           loanerBooking: {
             updateMany,
             findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
           },
+          loanerTermsVersion: { findFirst: jest.fn().mockResolvedValue(null) },
           loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
         };
         const prisma = {
@@ -1192,6 +1196,7 @@ describe('LoanerVehiclesService', () => {
               vehicle_id: 'v-1',
               active: true,
               status: 'AVAILABLE',
+              vehicle: {},
             }),
           },
           $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
@@ -1227,7 +1232,8 @@ describe('LoanerVehiclesService', () => {
         loaner_vehicle_id: 'lv-1',
         status: 'RESERVED',
         planned_from: new Date('2020-01-01T08:00:00.000Z'),
-        planned_to: new Date('2020-01-02T08:00:00.000Z'),
+        // Still running: an ended reservation needs a new end at hand-over (AUT-4002).
+        planned_to: new Date(Date.now() + 86_400_000),
         loaner_vehicle: { vehicle_id: 'v-1' },
       };
       const createMany = jest.fn().mockResolvedValue({ count: 1 });
@@ -1236,10 +1242,12 @@ describe('LoanerVehiclesService', () => {
           findFirst: jest.fn().mockResolvedValue(null),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
+        loanerBookingDriver: { createMany: jest.fn() },
         loanerBooking: {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
         },
+        loanerTermsVersion: { findFirst: jest.fn().mockResolvedValue(null) },
         loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
         loanerVehicleDamage: { createMany },
       };
@@ -1254,6 +1262,7 @@ describe('LoanerVehiclesService', () => {
             vehicle_id: 'v-1',
             active: true,
             status: 'AVAILABLE',
+            vehicle: {},
           }),
         },
         $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
@@ -1272,6 +1281,7 @@ describe('LoanerVehiclesService', () => {
         odometerOut: 100,
         fuelOut: 80,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
         newDamages: [{ zone: 'ROOF', note: 'Delle Dach' }],
       });
 
@@ -1292,7 +1302,12 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
   const now = new Date('2030-01-10T08:00:00.000Z');
   const plannedFrom = new Date('2030-01-11T08:30:00.000Z');
   const plannedTo = new Date('2030-01-11T19:00:00.000Z');
-  const dto = { odometerOut: 100, fuelOut: 80, driverLicenceChecked: true };
+  const dto = {
+    odometerOut: 100,
+    fuelOut: 80,
+    driverLicenceChecked: true,
+    drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+  };
 
   afterEach(() => setLoanerNowForTests(undefined));
 
@@ -1315,11 +1330,13 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
         findFirst: jest.fn().mockResolvedValue(null),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      loanerBookingDriver: { createMany: jest.fn() },
       loanerBooking: {
         updateMany,
         findFirst: jest.fn().mockResolvedValue(overlap),
         findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
       },
+      loanerTermsVersion: { findFirst: jest.fn().mockResolvedValue(null) },
       loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     const prisma = {
@@ -1333,6 +1350,7 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
           vehicle_id: 'v-1',
           active: true,
           status: 'AVAILABLE',
+          vehicle: {},
         }),
       },
       $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),

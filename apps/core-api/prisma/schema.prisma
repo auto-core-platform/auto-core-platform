@@ -69,6 +69,10 @@ model Tenant {
   attendance_rules          Json?
   /// AUT-4520: payment mode of new customers. "sofort" for new companies; companies from before got ON_ACCOUNT.
   default_customer_payment_mode CustomerPaymentMode    @default(IMMEDIATE)
+  /// AUT-3975: per-person workshop KPIs; off while null. Who confirmed the works-council hint, when and which choice.
+  person_report_enabled_at      DateTime?
+  person_report_enabled_by      String?
+  person_report_basis           String?                  @db.VarChar(32)
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
@@ -94,6 +98,8 @@ model Tenant {
   tyreSetSequence                  TyreSetSequence?
   customers                        Customer[]
   loanerDriverRecords              LoanerDriverRecord[]
+  loanerTermsVersions              LoanerTermsVersion[]
+  loanerProtocolSignatures         LoanerProtocolSignature[]
   httpIdempotencyKeys              HttpIdempotencyKey[]
   customerContactPoints            CustomerContactPoint[]
   customerConsents                 CustomerConsent[]
@@ -180,12 +186,14 @@ model Tenant {
   workshopInspectionItems          WorkshopInspectionItem[]
   workshopMedia                    WorkshopMedia[]
   workshopCheckIns                 WorkshopCheckIn[]
+  workshopCheckInAddenda           WorkshopCheckInAddendum[]
   workshopOrderVisits              WorkshopOrderVisit[]
   workshopVoiceNoteDrafts          WorkshopVoiceNoteDraft[]
   voiceNoteRateLimits              VoiceNoteRateLimit[]
   workshopOrders                   WorkshopOrder[]
   loanerVehicles                   LoanerVehicle[]
   loanerBookings                   LoanerBooking[]
+  loaner_booking_drivers          LoanerBookingDriver[]
   loanerVehicleDamages             LoanerVehicleDamage[]
   warrantyClaims                   WarrantyClaim[]
   warrantyApprovalRequests         WarrantyApprovalRequest[]
@@ -541,6 +549,7 @@ model User {
   reversed_purchase_receipts PurchaseReceipt[] @relation("PurchaseReceiptReversedBy")
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
+  estimate_approvals_revoked WorkshopEstimateApproval[] @relation("WorkshopEstimateApprovalRevokedBy")
   workshopEstimateVersionsSent      WorkshopEstimateVersion[]    @relation("WorkshopEstimateVersionSentBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
   autosignConnectionsCreated        AutosignConnection[]           @relation("AutosignConnectionCreatedBy")
@@ -955,6 +964,7 @@ model LegalEntity {
   electronic_address_scheme        String?
   /// AUT-4292: UNTDID 4461 payment means code (BT-81) of the selected way to pay.
   payment_means_code               String?
+  loanerTermsVersions              LoanerTermsVersion[]
   payment_terms_days               Int                                   @default(14)
   payment_terms_text               String?
   shop_supplies_enabled            Boolean                               @default(false)
@@ -3695,6 +3705,13 @@ model Vendor {
   address_city        String?
   address_country     String?  @db.VarChar(2)
   vat_id              String?
+  /// AUT-3723: usual delivery time in working days; null = unknown, no delivery day is suggested.
+  delivery_lead_days Int?
+  /// AUT-3723: order cut-off `HH:MM` in the time of the ordering site.
+  order_cutoff_time  String?
+  order_portal_url   String?
+  /// AUT-3723: further addresses: [{ kind: 'RETURN' | 'PICKUP', label?, street?, zip?, city?, country? }].
+  extra_addresses    Json    @default("[]")
   supportedBrands     Brand[]  @relation("VendorBrands")
 
   purchase_orders   PurchaseOrder[]
@@ -7408,6 +7425,11 @@ enum WorkshopAbortCharge {
   TIME
 }
 
+enum WorkshopIntakeChannel {
+  IN_PERSON
+  REMOTE_ONLY
+}
+
 enum WorkshopOrderStatus {
   SCHEDULED
   INTAKE
@@ -7910,6 +7932,8 @@ model WorkshopOrder {
   billing_round Int                 @default(0)
   /// AUT-4590: when billing recall work to the customer was confirmed; asked once per order.
   recall_billing_confirmed_at DateTime?
+  /// AUT-3885: asked once at send ("was the customer in the shop?"); REMOTE_ONLY blocks online ordering.
+  intake_channel              WorkshopIntakeChannel?
 
   customer_id               String?
   customer                  Customer?               @relation("WorkshopOrderCustomer", fields: [customer_id], references: [id])
@@ -7949,6 +7973,9 @@ model WorkshopOrder {
   /// AUT-3636: when `odometer` was last read; set by a DB trigger on every write path, never by the app.
   odometer_recorded_at            DateTime?
   fuel_level                      Int? // 0-100
+  /// AUT-3912: ticked "not readable" at intake (dead battery); only meaningful while the value is null.
+  odometer_unreadable             Boolean              @default(false)
+  fuel_level_unreadable           Boolean              @default(false)
   reported_issue                  String?
   /// AUT-1938: null = nobody set a priority (no badge).
   priority                        WorkshopOrderPriority?
@@ -7968,6 +7995,8 @@ model WorkshopOrder {
   /// AUT-2078: start the customer was last told about. Set when a customer appointment moves to another time and
   /// cleared once the advisor decided how the customer is told (email, phone or not needed). Null = nothing open.
   reschedule_notice_from_start_at DateTime?
+  /// AUT-3915: the appointment as it was before intake, so the intake can be taken back.
+  intake_snapshot                 Json?
   /// AUT-1962: pickup time promised to the customer at intake (not the bay slot end).
   pickup_promised_at              DateTime?
   /// AUT-1962: number to call before extra work; prefilled from the customer phone at intake.
@@ -8139,6 +8168,7 @@ model WorkshopEstimateVersion {
   signature_requests     SignatureRequest[]
   overruns               WorkshopEstimateOverrun[]
   follow_up_entries      FollowUpEntry[]
+  customer_questions     StaffTask[]
   createdAt              DateTime                             @default(now())
   updatedAt              DateTime                             @updatedAt
 
@@ -8237,9 +8267,16 @@ enum EstimateApprovalDecision {
   DECLINED
 }
 
-// Evidence for one decision on a sent estimate version (ADR-0025 §7). Append-only: the API never updates or
-// deletes a row. One decision per version, enforced by wea_tenant_version_uq. Expand-only: a new table, and no
-// existing row changes.
+/// AUT-3887: the optional reason a customer gives when declining on the approval link.
+enum EstimateDeclineReason {
+  TOO_EXPENSIVE
+  LATER
+  ELSEWHERE
+}
+
+// Evidence for one decision on a sent estimate version (ADR-0025 §7). The API never deletes a row and only ever
+// sets the revoked_* columns once (AUT-3892), so a changed decision stays visible. One decision that is not revoked
+// per version, enforced by the partial index wea_tenant_version_active_uq (migration only).
 model WorkshopEstimateApproval {
   id                               String                         @id @default(uuid())
   tenant_id                        String
@@ -8255,6 +8292,11 @@ model WorkshopEstimateApproval {
   pdf_sha256                       String?
   legal_text_version               String
   legal_text_sha256                String
+  /// AUT-3884: language version of the legal texts shown at the decision ("de"/"en"); null when unknown.
+  legal_language                   String?                        @db.VarChar(2)
+  /// AUT-3884: version and checksum of the English translation frozen next to the German text.
+  legal_translation_version        String?
+  legal_translation_sha256         String?
   recipient_email                  String?
   typed_full_name                  String?
   legal_blocks_accepted            Boolean                        @default(false)
@@ -8267,14 +8309,27 @@ model WorkshopEstimateApproval {
   amount_quoted_gross              Decimal?                       @db.Decimal(10, 2)
   customer_reaction                EstimateCustomerReaction?
   note                             String?                        @db.VarChar(500)
+  /// AUT-3887: why the customer declined on the link; both optional, the comment is customer free text.
+  decline_reason                   EstimateDeclineReason?
+  decline_comment                  String?                        @db.VarChar(500)
   signature_request_id             String?
   signature_request                SignatureRequest?              @relation(fields: [tenant_id, signature_request_id], references: [tenant_id, id], onDelete: Restrict, map: "wea_signature_request_fkey")
   recorded_by_user_id              String?
   recorded_by_user                 User?                          @relation("WorkshopEstimateApprovalRecordedBy", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
+  /// AUT-4737: agreed by phone (or in person) on a version that was never sent to the customer.
+  without_send                     Boolean                        @default(false)
+  /// AUT-4737: the order's payer approval before this one overwrote it; restored when withdrawn.
+  payer_before                     Json?
+  /// AUT-3892 set together when staff withdraw the decision.
+  revoked_at                       DateTime?
+  revoked_by_user_id               String?
+  revoked_by_user                  User?                          @relation("WorkshopEstimateApprovalRevokedBy", fields: [revoked_by_user_id], references: [id], onDelete: SetNull)
+  revoke_reason                    String?                        @db.VarChar(500)
+  revoked_by_customer              Boolean                        @default(false)
   createdAt                        DateTime                       @default(now())
 
   @@unique([tenant_id, id], map: "wea_tenant_id_uq")
-  @@unique([tenant_id, workshop_estimate_version_id], map: "wea_tenant_version_uq")
+  @@index([tenant_id, workshop_estimate_version_id], map: "wea_tenant_version_idx")
   @@index([tenant_id])
   @@index([tenant_id, signature_request_id], map: "wea_signature_request_idx")
   @@map("workshop_estimate_approvals")
@@ -8329,6 +8384,10 @@ enum NotificationEventType {
   ONLINE_BOOKING_REJECTED
   /// AUT-1876: the six-digit confirmation code of an online booking request, mailed to the customer.
   ONLINE_BOOKING_OTP
+  /// AUT-3803: "request received, not confirmed yet" to the customer once the code is verified.
+  ONLINE_BOOKING_RECEIVED
+  /// AUT-3882: confirmation to the customer after an estimate approval.
+  CUSTOMER_ESTIMATE_APPROVAL_CONFIRMED
   /// AUT-1483: a mechanic requested a part on a task; in-app notice to the parts staff.
   WORKSHOP_PART_REQUESTED
   /// AUT-1682: stock transfer requested; in-app notice to the source site.
@@ -8341,6 +8400,7 @@ enum NotificationEventType {
   STOCK_TRANSFER_SHIPPED
   /// AUT-2078: the customer is told that the workshop appointment moved to another time.
   WORKSHOP_APPOINTMENT_RESCHEDULED
+  WORKSHOP_PICKUP_DELAYED
   /// AUT-2079: advisor confirms a scheduled workshop appointment to the customer.
   WORKSHOP_APPOINTMENT_CONFIRMATION
   /// AUT-3784: the customer of an online booking is told that the workshop cancelled the appointment.
@@ -8551,6 +8611,8 @@ model LoanerVehicle {
   status               LoanerVehicleStatus   @default(AVAILABLE)
   daily_rate_cents     Int?
   insurance_note       String?
+  /// AUT-3997: last day of the insurance cover.
+  insurance_valid_until DateTime?            @db.Date
   active               Boolean               @default(true)
   prepare_after_return Boolean               @default(false)
   bookings             LoanerBooking[]
@@ -8597,8 +8659,16 @@ model LoanerBooking {
   licence_checked_by_id  String?
   licence_checked_by     Employee?             @relation("LoanerLicenceCheckedBy", fields: [tenant_id, licence_checked_by_id], references: [tenant_id, id], onDelete: SetNull)
   notes                  String?
+  /// AUT-3999: the latest call to the customer: when, by whom (name kept as written) and what they said.
+  contacted_at           DateTime?
+  contacted_by_user_id   String?
+  contacted_by_name      String?
+  contact_note           String?               @db.VarChar(200)
   created_by_user_id     String?
   damages                LoanerVehicleDamage[]
+  /// AUT-3994: daily rate incl. VAT agreed for this loan (0 = free, null = no rate); fixed from handover.
+  agreed_daily_rate_cents Int?
+  daily_rate_reason      String?
   /// AUT-3985: loaner cost fixed at return (days x price incl. VAT); open until on an order line, invoiced or waived.
   fee_quantity_days      Int?
   fee_unit_price_cents   Int?
@@ -8610,6 +8680,18 @@ model LoanerBooking {
   fee_waived_at          DateTime?
   fee_waived_reason      String?
   driver_records         LoanerDriverRecord[]
+  /// AUT-3992: the terms as they applied at hand-over; a later version never changes this protocol.
+  terms_snapshot         Json?
+  /// AUT-3992: legal deadline for a damage claim after the return, and which rule set it.
+  damage_claim_due_on    DateTime?             @db.Date
+  damage_claim_rule      LoanerClaimRule?
+  /// The one reminder task of the claim; no relation, so erasure may delete the task.
+  damage_claim_task_id   String?
+  protocol_signatures    LoanerProtocolSignature[]
+  /// AUT-3990: who drives, and whether the loaner may leave the country.
+  drivers                LoanerBookingDriver[]
+  abroad_allowed         Boolean               @default(false)
+  abroad_countries       String?               @db.VarChar(200)
   createdAt              DateTime              @default(now())
   updatedAt              DateTime              @updatedAt
 
@@ -8620,6 +8702,94 @@ model LoanerBooking {
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id, fee_line_item_id])
   @@map("loaner_bookings")
+}
+
+enum LoanerClaimRule {
+  /// AT, free loan: written notice within 30 days (§ 982 ABGB).
+  AT_NOTIFY_30_DAYS
+  /// AT, paid rental: court claim within one year (§ 1111 ABGB).
+  AT_COURT_1_YEAR
+  /// DE: six months (§§ 548, 606 BGB).
+  DE_6_MONTHS
+}
+
+enum LoanerProtocolPhase {
+  HANDOVER
+  RETURN
+}
+
+/// AUT-3992: loan terms of a legal entity. Every approval adds a version; versions are never changed.
+model LoanerTermsVersion {
+  id                    String      @id @default(uuid())
+  tenant_id             String
+  tenant                Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id       String
+  legal_entity          LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
+  version               Int
+  /// Language of the text and of the fragments filled into it: `de` or `en`.
+  language              String      @db.VarChar(2)
+  body                  String      @db.VarChar(10000)
+  return_place          String?     @db.VarChar(200)
+  deductible_cents      Int?
+  fine_processing_cents Int?
+  fuel_surcharge_cents  Int?
+  free_km               Int?
+  price_per_km_cents    Int?
+  accident_phone        String?     @db.VarChar(50)
+  vignette              Boolean     @default(true)
+  casco                 Boolean     @default(false)
+  approved_by_user_id   String?
+  approved_at           DateTime    @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, legal_entity_id, version])
+  @@map("loaner_terms_versions")
+}
+
+/// AUT-3992: a protocol signed on the device; the stored PDF is what the customer signed.
+model LoanerProtocolSignature {
+  id                      String              @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant              @relation(fields: [tenant_id], references: [id])
+  booking_id              String
+  booking                 LoanerBooking       @relation(fields: [tenant_id, booking_id], references: [tenant_id, id], onDelete: Cascade)
+  phase                   LoanerProtocolPhase
+  signed_by_name          String              @db.VarChar(200)
+  signed_at               DateTime            @default(now())
+  deductible_acknowledged Boolean             @default(false)
+  pdf                     Bytes
+  pdf_sha256              String              @db.VarChar(64)
+  created_by_user_id      String?
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, booking_id, phase])
+  @@map("loaner_protocol_signatures")
+}
+
+/// AUT-3990: drivers of a hand-over, position 0 is the one who takes the car. Name and address only for a driver
+/// who is not the booking customer. Of the licence only class and validity: no number, no copy.
+model LoanerBookingDriver {
+  id                  String        @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant        @relation(fields: [tenant_id], references: [id])
+  booking_id          String
+  booking             LoanerBooking @relation(fields: [tenant_id, booking_id], references: [tenant_id, id], onDelete: Cascade)
+  position            Int
+  is_customer         Boolean       @default(false)
+  name                String?       @db.VarChar(200)
+  address_street      String?       @db.VarChar(200)
+  address_zip         String?       @db.VarChar(20)
+  address_city        String?       @db.VarChar(100)
+  address_country     String?       @db.VarChar(100)
+  licence_class       String?       @db.VarChar(20)
+  licence_valid_until DateTime?     @db.Date
+  licence_no_expiry   Boolean       @default(false)
+  createdAt           DateTime      @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, booking_id, position])
+  @@index([tenant_id])
+  @@map("loaner_booking_drivers")
 }
 
 enum LoanerTimeReason {
@@ -9254,6 +9424,12 @@ enum WorkshopCheckInStatus {
   COMPLETED
 }
 
+enum WorkshopCheckInAbsenceReason {
+  KEY_DROP
+  TOWING
+  DRIVER
+}
+
 enum WorkshopMediaPurpose {
   GENERAL
   CHECK_IN
@@ -9624,6 +9800,9 @@ model WorkshopCheckIn {
   /// AUT-1815: null until the Annahme records it; completing requires both.
   odometer                Int?
   fuel_level              Int?
+  /// AUT-3912: the value was not readable, so the Annahme completes without it.
+  odometer_unreadable     Boolean               @default(false)
+  fuel_level_unreadable   Boolean               @default(false)
   snapshot_json           Json?
   content_sha256          String?               @db.Char(64)
   completed_at            DateTime?
@@ -9640,10 +9819,13 @@ model WorkshopCheckIn {
   acknowledgement_text    String?               @db.Text
   device_hash             String?               @db.Char(64)
   ip_hash                 String?               @db.Char(64)
+  /// AUT-3913: set when staff completed without the customer; the signature columns then stay null.
+  customer_absent_reason  WorkshopCheckInAbsenceReason?
   media                   WorkshopMedia[]
   createdAt               DateTime              @default(now())
   updatedAt               DateTime              @updatedAt
   tyre_measurements       TyreMeasurement[]
+  addenda                 WorkshopCheckInAddendum[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, workshop_order_id])
@@ -9652,6 +9834,37 @@ model WorkshopCheckIn {
   @@index([tenant_id])
   @@index([tenant_id, inspection_id], map: "idx_workshop_check_ins_inspection")
   @@map("workshop_check_ins")
+}
+
+/// AUT-3916: added after completion, append-only. The signed check-in and its digest never change.
+model WorkshopCheckInAddendum {
+  id                      String          @id
+  tenant_id               String
+  tenant                  Tenant          @relation(fields: [tenant_id], references: [id])
+  check_in_id             String
+  check_in                WorkshopCheckIn @relation(fields: [tenant_id, check_in_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Cascade)
+  text                    String          @db.Text
+  zone_id                 String?         @db.VarChar(32)
+  damage_type             String?         @db.VarChar(16)
+  /// Digest of the request, so a repeat with changed content is refused.
+  content_sha256          String          @db.Char(64)
+  /// Array of {storage_bucket, storage_key, mime_type, size_bytes}.
+  photos_json             Json            @default("[]")
+  created_by_user_id      String?
+  created_by_name         String          @db.VarChar(200)
+  /// Null together with the other signature columns: added without the customer's signature.
+  signed_by_name          String?         @db.VarChar(200)
+  signature_bucket        String?
+  signature_key           String?
+  signature_sha256        String?         @db.Char(64)
+  acknowledgement_version String?         @db.VarChar(64)
+  acknowledgement_text    String?         @db.Text
+  createdAt               DateTime        @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id])
+  @@index([tenant_id, check_in_id], map: "idx_workshop_check_in_addenda_check_in")
+  @@map("workshop_check_in_addenda")
 }
 
 model WorkshopMedia {
@@ -10424,9 +10637,12 @@ model VendorArticle {
   vendor_article_no String
   last_cost         Decimal?    @db.Decimal(12, 4)
   last_rrp          Decimal?    @db.Decimal(10, 2)
+  /// AUT-3712: when `last_cost` was last set (goods receipt, price list or by hand).
+  last_cost_at      DateTime?
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
+  /// `vendor_article_no` is '' while the supplier's number is unknown (AUT-3712).
   /// AUT-4668: one number per part, so two brands may share a supplier number.
   @@unique([tenant_id, vendor_id, vendor_article_no, catalog_item_id])
   @@index([tenant_id, catalog_item_id])
@@ -10923,6 +11139,8 @@ model WorkshopOnlineBookingSettings {
   min_lead_hours       Int      @default(24)
   /// Booking horizon in days.
   max_days_ahead       Int      @default(42)
+  /// AUT-3794: link to the workshop's privacy notice (ADR-0041 §9.1), shown on the booking page.
+  privacy_notice_url   String?  @db.VarChar(500)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -12346,6 +12564,9 @@ model StaffTask {
   invoice_id             String?
   sales_order_id         String?
   vehicle_sale_id        String?
+  /// AUT-3887: set when the task is a question a customer asked on the approval link of this estimate version.
+  workshop_estimate_version_id String?
+  workshop_estimate_version    WorkshopEstimateVersion? @relation(fields: [tenant_id, workshop_estimate_version_id], references: [tenant_id, id], onDelete: Cascade, map: "staff_tasks_estimate_version_fkey")
   result                 StaffTaskResult?
   call_attempts          Int               @default(0)
   last_attempt_at        DateTime?
@@ -12359,6 +12580,7 @@ model StaffTask {
   @@index([tenant_id, status, assignee_member_id])
   @@index([tenant_id, status, assignee_role, site_id])
   @@index([tenant_id, customer_id, status])
+  @@index([tenant_id, workshop_estimate_version_id], map: "staff_tasks_estimate_version_idx")
   @@map("staff_tasks")
 }
 

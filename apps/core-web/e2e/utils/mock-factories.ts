@@ -1287,6 +1287,7 @@ export const createMockPublicEstimateView = (overrides: Record<string, unknown> 
     address_street: 'Werkstraße 1',
     address_zip: '1010',
     address_city: 'Wien',
+    phone: '+43 1 234567',
     country_iso: 'AT',
     vat_id: 'ATU00000000',
     tax_number: null,
@@ -1325,6 +1326,7 @@ export const createMockPublicEstimateView = (overrides: Record<string, unknown> 
   },
   tyre_report: null,
   decision: null,
+  online_order_available: true,
   ...overrides,
 })
 

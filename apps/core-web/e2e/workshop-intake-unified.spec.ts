@@ -50,10 +50,18 @@ test.describe(`AUT-1961: eine Annahme für alle Einstiege (${width}px)`, () => {
 
     // AUT-2480: a private customer needs first AND last name; the missing one is named under the button.
     const oi = deWorkshop.orderIntake
-    await dialog.getByPlaceholder(oi.vinPlaceholder, { exact: true }).fill('TMBJJ7NE0L0000009')
-    await dialog.getByPlaceholder(oi.makePlaceholder, { exact: true }).fill('Skoda')
-    await dialog.getByPlaceholder(oi.modelPlaceholder, { exact: true }).fill('Octavia')
-    await dialog.getByPlaceholder(oi.yearPlaceholder, { exact: true }).fill('2020')
+    // AUT-3932: the reason names the first missing field, a tap on it jumps there.
+    const jump = dialog.getByTestId('disabled-reason').getByRole('button', { name: oi.reason.vehicleId })
+    await expect(jump).toBeInViewport()
+    await expect.poll(async () => Math.round((await jump.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await jump.click()
+    await expect(dialog.getByLabel(oi.vinPlaceholder, { exact: true })).toBeFocused()
+    await expect(dialog.getByLabel(oi.vinPlaceholder, { exact: true })).toBeInViewport()
+    await testInfo.attach(`intake-quick-register-labels-missing-field-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByLabel(oi.vinPlaceholder, { exact: true }).fill('TMBJJ7NE0L0000009')
+    await dialog.getByLabel(oi.makePlaceholder, { exact: true }).fill('Skoda')
+    await dialog.getByLabel(oi.modelPlaceholder, { exact: true }).fill('Octavia')
+    await dialog.getByLabel(oi.yearPlaceholder, { exact: true }).fill('2020')
     await dialog.getByLabel(oi.odometerPlaceholder).fill('12000')
     await dialog.getByLabel(oi.fuelPlaceholder).fill('50')
     await dialog.getByLabel(oi.firstName, { exact: true }).fill('Pilot')
@@ -70,6 +78,7 @@ test.describe(`AUT-1961: eine Annahme für alle Einstiege (${width}px)`, () => {
     await dialog.getByLabel(oi.lastName, { exact: true }).fill('Customer')
     await expect(create).toBeEnabled()
     await expect(dialog.getByTestId('disabled-reason')).toHaveCount(0)
+    expect(problems, 'console, page and network errors after the whole flow').toEqual([])
     await testInfo.attach(`quick-intake-both-names-enabled-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
 

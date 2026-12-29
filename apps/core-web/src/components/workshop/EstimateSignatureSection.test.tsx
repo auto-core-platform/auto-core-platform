@@ -106,4 +106,15 @@ describe('EstimateSignatureSection', () => {
     renderSection(estimate())
     expect(screen.getByRole('button', { name: 'Am Tablet unterschreiben' })).toBeEnabled()
   })
+
+  it('locks both signing links, not the tablet, for a customer who was never in the shop (AUT-3885)', () => {
+    state.options = { ...OPTIONS, customerHasEmail: true }
+    renderSection({ ...estimate(), remote_link_blocked: true })
+
+    expect(screen.getByRole('button', { name: 'Am Tablet unterschreiben' })).toBeEnabled()
+    for (const name of [/Link per E-Mail/, /Link übergeben/]) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+    }
+    expect(screen.getAllByText('Kunde war nicht im Betrieb.').length).toBeGreaterThan(0)
+  })
 })

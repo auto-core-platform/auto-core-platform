@@ -1,7 +1,9 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { WorkshopIntakeChannel } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsEnum,
   IsOptional,
   IsString,
   Matches,
@@ -38,4 +40,16 @@ export class SendWorkshopEstimateVersionDto {
   @ValidateNested()
   @Type(() => EstimateSignatureInputDto)
   signature?: EstimateSignatureInputDto;
+
+  /**
+   * Answer to "was the customer in the shop for this order?" (AUT-3885), asked once per order for a private customer.
+   * `REMOTE_ONLY` keeps the online order button off until the car is checked in. Stored only while still unanswered.
+   */
+  @ApiPropertyOptional({
+    enum: WorkshopIntakeChannel,
+    enumName: 'WorkshopIntakeChannel',
+  })
+  @IsOptional()
+  @IsEnum(WorkshopIntakeChannel)
+  intakeChannel?: WorkshopIntakeChannel;
 }

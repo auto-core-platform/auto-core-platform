@@ -30,6 +30,8 @@ export type BoardAssignmentTarget = {
 
 export const boardKeys = {
   all: ['workshop'] as const,
+  reassign: (mechanicId?: string, date?: string) =>
+    ['workshop', 'board-reassign', ...(mechanicId ? [mechanicId, date ?? 'today'] : [])] as const,
   resources: (date?: string) => (date ? ([...workshopKeys.boardResources(), date] as const) : workshopKeys.boardResources()),
   /** Without a day this is the prefix of every board day (invalidation, optimistic patches). */
   active: (date?: string) => (date ? ([...workshopKeys.boardActive(), date] as const) : workshopKeys.boardActive()),
@@ -144,6 +146,7 @@ export function useAssignBoard() {
     },
     onSettled: (_response, _error, { orderId }) => {
       void queryClient.invalidateQueries({ queryKey: boardKeys.active() })
+      void queryClient.invalidateQueries({ queryKey: boardKeys.reassign() })
       void queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       void queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       // A pending optimistic task-status patch on this detail settles it itself; a refetch now would overwrite that patch.
@@ -153,6 +156,45 @@ export function useAssignBoard() {
       })
       if (taskPatchPending === 0) {
         void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
+      }
+    },
+  })
+}
+
+export type ReassignBoardPreview = components['schemas']['ReassignBoardPreviewDto']
+export type ReassignBoardMove = components['schemas']['ReassignBoardMoveDto']
+
+/** Orders of an absent mechanic within the booked absence, with a proposal (AUT-3753). */
+export function useBoardReassignPreview(mechanicId: string, date?: string) {
+  return useQuery<ReassignBoardPreview>({
+    queryKey: boardKeys.reassign(mechanicId, date),
+    queryFn: async () => {
+      const params = new URLSearchParams({ mechanicId })
+      if (date) params.set('date', date)
+      const response = await fetchWithAuth(`${WORKSHOP_API}/board/reassign?${params.toString()}`)
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to load reassignment')
+      return response.json()
+    },
+  })
+}
+
+/** All moves are saved together or not at all; the error body names the failing order. */
+export function useReassignBoard() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...boardKeys.active(), 'reassign'],
+    mutationFn: async (moves: ReassignBoardMove[]) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/board/reassign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ moves }),
+      })
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to reassign orders')
+      return response.json()
+    },
+    onSettled: () => {
+      for (const queryKey of [boardKeys.active(), boardKeys.reassign(), workshopKeys.orders(), workshopKeys.planner()]) {
+        void queryClient.invalidateQueries({ queryKey })
       }
     },
   })

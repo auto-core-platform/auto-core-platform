@@ -15,6 +15,7 @@ import {
   createVehicleNoticeActions,
 } from '../vehicle-notice-actions'
 import {
+  createGewaehrleistungCallReasonAction,
   createGewaehrleistungFollowUpAction,
   createVehiclePickerlContactAction,
   createVehiclePickerlHideAction,
@@ -26,6 +27,7 @@ import { createOldPayerActions } from '../old-payer-actions'
 const t = ((key: string) => key) as TFunction<'vehicles'>
 
 export const registeredVehiclesActions = () => [
+  createGewaehrleistungCallReasonAction(t),
   createGewaehrleistungFollowUpAction(t),
   ...Object.values(createOpenCampaignsBulkActions(t)),
   ...Object.values(createOpenCampaignsPagerActions(t)),

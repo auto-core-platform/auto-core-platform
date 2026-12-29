@@ -410,6 +410,7 @@ export type PermissionId =
   | 'workshop.finding.read'
   | 'workshop.holiday.manage'
   | 'workshop.holiday.read'
+  | 'workshop.kpi_person_report.manage'
   | 'workshop.kpi_target.manage'
   | 'workshop.labor_entry.correct'
   | 'workshop.order.create'

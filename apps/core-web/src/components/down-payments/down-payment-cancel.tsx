@@ -5,6 +5,7 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useDownPayments, type DownPaymentSource } from '@/api/down-payments'
 import type { components } from '@/api/generated/openapi'
+import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { formatCurrency } from '@/lib/format'
 import { ChoiceField } from '@/pages/vehicle-stock/deposit-fields'
 
@@ -21,6 +22,9 @@ export const DOWN_PAYMENT_STALE_CODE = 'DOWN_PAYMENT_RESOLUTION_REQUIRED'
  */
 export function useDownPaymentCancel(source: DownPaymentSource) {
   const { t } = useTranslation('sales')
+  const { t: tCommon } = useTranslation('common')
+  // Used by the vehicle sale too, whose route does not load `sales` (AUT-4730).
+  const texts = useLazyNamespaceBundleReady(['sales'])
   const access = useAccess()
   const [resolution, setResolution] = useState<Resolution | null>(null)
   const { data, refetch } = useDownPayments(source, true)
@@ -29,15 +33,13 @@ export function useDownPaymentCancel(source: DownPaymentSource) {
   const asks = received > 0
 
   const blockedReason = () => {
+    if (texts.status !== 'ready') return tCommon('shell.loading')
     if (open.length > 0 && !can(access, 'credit_note.finalize')) return t('downPayments.cancel.notAllowed')
     return asks && !resolution ? t('downPayments.cancel.choose') : null
   }
 
-  return {
-    blockedReason: blockedReason(),
-    answer: asks && resolution ? { down_payment_resolution: resolution } : {},
-    reload: refetch,
-    field: asks ? (
+  const choice = () =>
+    asks ? (
       <div data-testid="cancel-down-payment">
         <ChoiceField
           name="down-payment-resolution"
@@ -47,6 +49,17 @@ export function useDownPaymentCancel(source: DownPaymentSource) {
           onChange={setResolution}
         />
       </div>
-    ) : null,
+    ) : null
+
+  const field = () => {
+    if (texts.status === 'failed') return <LocaleBundleLoadFailed onRetry={texts.retry} />
+    return texts.status === 'ready' ? choice() : null
+  }
+
+  return {
+    blockedReason: blockedReason(),
+    answer: asks && resolution ? { down_payment_resolution: resolution } : {},
+    reload: refetch,
+    field: field(),
   }
 }

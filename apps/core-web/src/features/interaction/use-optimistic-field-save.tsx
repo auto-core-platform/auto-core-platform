@@ -1,8 +1,9 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef, type ReactNode } from 'react'
 import { toast } from 'sonner'
 
 import { InteractionErrorMarker } from '@/components/data-table/data-table-states'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { useFailureList } from './use-failure-list'
 
 type FieldFailure<TField extends string, TValue> = { field: TField; value: TValue }
 
@@ -20,6 +21,8 @@ type Options<TField extends string, TValue> = {
   describeError?: (error: unknown, fallback: string) => string
   /** True when the caller already shows this refusal at the field, so no failure toast repeats it. */
   isShownAtField?: (error: unknown, field: TField) => boolean
+  /** Names the record; its refused values then survive leaving the page. */
+  keepKey?: string
 }
 
 /**
@@ -35,14 +38,15 @@ export function useOptimisticFieldSave<TField extends string, TValue = string>({
   failureMessage,
   describeError = getPermissionAwareErrorMessage,
   isShownAtField,
+  keepKey,
 }: Options<TField, TValue>) {
-  const [failures, setFailures] = useState<FieldFailure<TField, TValue>[]>([])
+  const [failures, setFailures] = useFailureList<FieldFailure<TField, TValue>>(keepKey)
   // A later successful save closes the failure toast of an earlier one (AUT-2372).
   const failureToastIds = useRef<(string | number)[]>([])
 
   const clear = useCallback((field: TField) => {
     setFailures((current) => current.filter((failure) => failure.field !== field))
-  }, [])
+  }, [setFailures])
 
   const saveField = useCallback(
     async (field: TField, value: TValue) => {
@@ -75,7 +79,7 @@ export function useOptimisticFieldSave<TField extends string, TValue = string>({
         },
       )
     },
-    [clear, describeError, failureMessage, isOptimistic, isShownAtField, onSaved, save, successMessage],
+    [clear, describeError, failureMessage, isOptimistic, isShownAtField, onSaved, save, setFailures, successMessage],
   )
 
   const retry = useCallback(
@@ -92,6 +96,10 @@ type FailuresProps<TField extends string, TValue> = {
   message: (field: TField) => string
   onRetry: (failure: FieldFailure<TField, TValue>) => void
   onDismiss: (field: TField) => void
+  /** Label of the repeat button where "Reload" would mislead. */
+  retryLabel?: string
+  /** Shows what was typed, when the field itself is back on the old value. */
+  detail?: (failure: FieldFailure<TField, TValue>) => ReactNode
 }
 
 export function FieldSaveFailures<TField extends string, TValue>({
@@ -99,6 +107,8 @@ export function FieldSaveFailures<TField extends string, TValue>({
   message,
   onRetry,
   onDismiss,
+  retryLabel,
+  detail,
 }: FailuresProps<TField, TValue>) {
   return failures.map((failure) => (
     <InteractionErrorMarker
@@ -106,6 +116,9 @@ export function FieldSaveFailures<TField extends string, TValue>({
       message={message(failure.field)}
       onRetry={() => onRetry(failure)}
       onDismiss={() => onDismiss(failure.field)}
-    />
+      retryLabel={retryLabel}
+    >
+      {detail?.(failure)}
+    </InteractionErrorMarker>
   ))
 }

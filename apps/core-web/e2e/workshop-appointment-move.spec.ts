@@ -8,6 +8,7 @@ import { DE_WORKSHOP } from './helpers/de-workshop'
 import { heightOf } from './utils/height-of'
 import { expectReasonUnderButton } from './utils/reason-under-button'
 import { createMockBay, createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { openMoreDetails } from './utils/workshop-order-page'
 import { mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
 
 const P = DE_WORKSHOP.planner
@@ -155,6 +156,60 @@ async function fillDate(page: Page, value: string) {
   await page.getByTestId('move-date').fill(value)
 }
 
+/** The board the morning after the booked day; the card leaves once the appointment was moved. */
+async function openBoardNextMorning(page: Page, sent: { patch: unknown }) {
+  await page.clock.setFixedTime(new Date('2027-01-13T07:00:00.000Z'))
+  for (const path of ['/api/me/sites', '/api/saved-views']) await mockJson(page, path, [])
+  const card = {
+    id: ORDER_ID,
+    orderNumber: 'WO-2026-4118',
+    status: 'SCHEDULED',
+    customer: { id: 'cust-1', type: 'PRIVATE', firstName: 'Susi', lastName: 'Sorglos', companyName: null },
+    vehicle: { id: 'veh-1', make: 'Audi', model: 'A4', year: 2020, plate: 'W-4118A' },
+    mechanicId: 'mech-1',
+    bayId: BAY.id,
+    stagingLocationId: null,
+    partsStatus: 'NO_PARTS',
+    tasks: [],
+    scheduledStartAt: START,
+    scheduledEndAt: END,
+    createdAt: NOW,
+    updatedAt: NOW,
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+    route.fulfill({ json: { data: sent.patch ? [] : [card], completed: [] } }),
+  )
+  await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+}
+
+test.describe('AUT-3766: a customer who did not come, resolved from the board', () => {
+  test('WHEN yesterday\'s appointment was missed THEN the card says so and gets a new date on the board', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const { sent, errors } = await mockApi(page)
+    await openBoardNextMorning(page, sent)
+
+    const card = page.getByTestId(`workshop-order-card-${ORDER_ID}`)
+    await expect(card.getByTestId('order-schedule-delay')).toHaveText(deWorkshop.orderCard.noShow)
+    await expect(card).not.toContainText('Überfällig')
+    const menu = card.getByTestId(`order-no-show-menu-${ORDER_ID}`)
+    await expect.poll(heightOf(menu)).toBeGreaterThanOrEqual(44)
+    await menu.click()
+    await expect(page.getByTestId('order-no-show-arrived')).toHaveText(deWorkshop.noShow.arrived)
+    await expect(page.getByTestId('order-no-show-cancel')).toHaveText(deWorkshop.noShow.cancel)
+    await testInfo.attach('board-no-show-menu-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByTestId('order-no-show-move').click()
+
+    await fillDate(page, '02.02.2027')
+    await page.getByTestId('move-save').click()
+    await page.getByTestId('planner-reschedule-notice-PHONE').click()
+
+    await expect(card).toHaveCount(0)
+    expect(sent.patch).toMatchObject({ bayId: BAY.id, scheduledStartAt: TARGET_START, scheduledEndAt: TARGET_END })
+    expect(errors).toEqual([])
+    await testInfo.attach('board-no-show-moved-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
 test.describe('AUT-4118: move an appointment to any day', () => {
   for (const width of [375, 1280]) {
     test(`WHEN an appointment is moved three weeks later from the planner at ${width}px THEN it is saved and the customer notice follows`, async ({ page }, testInfo) => {
@@ -187,6 +242,7 @@ test.describe('AUT-4118: move an appointment to any day', () => {
   test('WHEN the order page moves the appointment to 02.02.2027 THEN the date is accepted and the customer notice follows', async ({ page }, testInfo) => {
     const { sent, errors } = await mockApi(page)
     await openOrderPage(page)
+    await openMoreDetails(page)
     await page.getByTestId('order-move-trigger').click()
     await fillDate(page, '02.02.2027')
     await expect(page.getByTestId('move-save')).toBeEnabled()
@@ -372,7 +428,8 @@ test.describe('AUT-4118: move an appointment to any day', () => {
     const { errors } = await mockApi(page)
     await openOrderPage(page)
 
-    await expect(page.getByText(deWorkshop.orderHeader.promisedTime).first()).toBeVisible()
+    const details = await openMoreDetails(page)
+    await expect(details.getByText(deWorkshop.orderHeader.promisedTime)).toBeVisible()
     await expect(page.getByTestId('order-move-trigger')).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('aut-4118-accounting-no-move-de-1280', { body: await page.screenshot(), contentType: 'image/png' })

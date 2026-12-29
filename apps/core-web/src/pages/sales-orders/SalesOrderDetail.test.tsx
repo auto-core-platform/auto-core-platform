@@ -16,9 +16,30 @@ const mockNavigate = vi.fn()
 
 const partSupply = vi.hoisted(() => ({ lines: [] as unknown[] }))
 vi.mock('@/api/part-supply', () => ({ usePartSupply: () => ({ data: { lines: partSupply.lines }, isError: false, refetch: vi.fn() }) }))
+const stock = vi.hoisted(() => ({ rows: undefined as unknown }))
+vi.mock('@/api/inventory', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/inventory')>()),
+  useInventoryStockAtSite: () => ({ data: stock.rows, isLoading: false, isError: false }),
+}))
+const counter = vi.hoisted(() => ({ status: { lines: [], cancellations: [], everythingThere: false } as unknown, demand: vi.fn() }))
+vi.mock('@/api/counter-parts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/counter-parts')>()),
+  useCounterStatus: () => ({ data: counter.status, isLoading: false, isError: false }),
+  useCounterDemand: () => ({ data: [], refetch: counter.demand }),
+}))
+vi.mock('@/api/down-payments', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/down-payments')>()),
+  useDownPayments: () => ({ data: [], isLoading: false, error: null }),
+}))
 vi.mock('@/api/sales-orders')
-const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' }))
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
+const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING', mayInvoice: true }))
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => {
+    const access = accessForRole(auth.role)
+    if (auth.mayInvoice) return access
+    return { ...access, permissions: new Set([...access.permissions].filter((id) => id !== 'sales.order.invoice')) }
+  },
+}))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return {
@@ -69,9 +90,25 @@ const baseOrder = {
   invoice: null,
 }
 
+/** Opens "⋯" of the page header and returns one of its entries. */
+function menuItem(name: string) {
+  fireEvent.keyDown(screen.getByRole('button', { name: deSales.orders.detail.moreActions }), { key: 'Enter' })
+  return screen.queryByRole('menuitem', { name })
+}
+
+/** Opens "⋯" of a line and returns "Position zurücksetzen". */
+function lineReset(position: number) {
+  const name = new RegExp(`Position ${position}\\): weitere Aktionen$`)
+  fireEvent.keyDown(screen.getByRole('button', { name }), { key: 'Enter' })
+  return screen.queryByRole('menuitem', { name: deSales.orders.detail.releaseLinePicks })
+}
+
+const lineState = (id: string) => screen.getByTestId(`sales-order-line-state-${id}`)
+
 describe('SalesOrderDetail create invoice', () => {
   afterEach(() => {
     cleanup()
+    auth.mayInvoice = true
   })
 
   beforeEach(() => {
@@ -110,6 +147,54 @@ describe('SalesOrderDetail create invoice', () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
   })
 
+  it('makes the next status the filled button without the right to invoice', () => {
+    auth.mayInvoice = false
+    asMock(salesOrdersApi.useCreateInvoiceFromOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole('button', { name: deSales.orders.detail.advance.confirm })).toHaveClass('bg-primary')
+    expect(screen.queryByRole('button', { name: deSales.orders.detail.createInvoice })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['open order', { status: 'CONFIRMED', invoice: null }],
+    ['locked order', { status: 'INVOICED', invoice: { id: 'inv-1', status: 'FINALIZED' } }],
+  ])('WHEN an %s has a loaner fee THEN the total is the invoice total (AUT-4724)', (_name, state) => {
+    const loanerLine = {
+      ...baseOrder.items[0],
+      description: 'Leihwagen',
+      quantity: '3',
+      unit_price: '29.17',
+      total: '87.51',
+      gross_unit_price: '35.00',
+    }
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: { ...baseOrder, ...state, items: [loanerLine] },
+      isLoading: false,
+    })
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByTestId('order-total-gross')).toHaveTextContent('105,00')
+  })
+
   it.each([
     ['a named customer', false],
     ['the walk-in customer', true],
@@ -128,7 +213,7 @@ describe('SalesOrderDetail create invoice', () => {
       </QueryClientProvider>,
     )
 
-    expect(Boolean(screen.queryByRole('button', { name: deSales.orders.detail.changeCustomer }))).toBe(!walkIn)
+    expect(Boolean(screen.queryByRole('button', { name: deSales.orders.detail.partiesChange }))).toBe(!walkIn)
     expect(Boolean(screen.queryByRole('button', { name: deSales.orders.walkIn.companyInvoice }))).toBe(walkIn)
   })
 
@@ -149,7 +234,7 @@ describe('SalesOrderDetail create invoice', () => {
 
     const button = screen.getByRole('button', { name: deSales.orders.detail.createInvoice })
     expect(button).toBeDisabled()
-    expect(screen.getByText(deSales.orders.detail.createInvoiceNoItems)).toBeVisible()
+    expect(screen.getByText(deSales.orders.detail.next.reason.noItems)).toBeVisible()
   })
 
   it('hands the draft to the invoice list without posting from the order page', async () => {
@@ -305,7 +390,7 @@ describe('SalesOrderDetail delete header', () => {
       </QueryClientProvider>,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: deSales.shared.delete }))
+    fireEvent.click(menuItem(deSales.shared.delete)!)
     const alert = await screen.findByRole('alertdialog')
     fireEvent.click(within(alert).getByRole('button', { name: deSales.shared.delete }))
 
@@ -409,15 +494,15 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
     )
   }
 
-  it('shows the picked quantity per line', () => {
+  it('says per line how much is set aside', () => {
     renderWithConfirm()
 
-    expect(screen.getByRole('columnheader', { name: deSales.orders.detail.columns.picked })).toBeInTheDocument()
-    expect(screen.getByTestId('sales-order-picked-line-1')).toHaveTextContent('2 von 3')
-    expect(screen.getByTestId('sales-order-picked-line-2')).toHaveTextContent('0 von 1')
+    expect(screen.getByRole('columnheader', { name: deSales.orders.detail.columns.state })).toBeInTheDocument()
+    expect(lineState('line-1')).toHaveTextContent('2 von 3 bereit')
+    expect(lineState('line-2')).toHaveTextContent(deSales.orders.detail.lineState.waiting)
   })
 
-  it('shows a check mark and the quantity once a line is complete, and a dash for free text', () => {
+  it('says that a complete line is ready, and shows a dash for free text', () => {
     const [brake, wiper] = pickedOrder.items
     asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
       data: {
@@ -428,10 +513,9 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
     })
     renderWithConfirm()
 
-    const complete = screen.getByTestId('sales-order-picked-line-1')
-    expect(within(complete).getByRole('img', { name: deSales.orders.detail.pickedComplete })).toBeInTheDocument()
-    expect(complete.textContent).toBe('3')
-    expect(screen.queryByTestId('sales-order-picked-line-2')).not.toBeInTheDocument()
+    expect(lineState('line-1').textContent).toBe(deSales.orders.detail.lineState.ready)
+    expect(lineState('line-1').querySelector('svg')).not.toBeNull()
+    expect(lineState('line-2').textContent).toBe('–')
   })
 
   it('WHEN the order is locked by an invoice THEN discount and unit show like in the open order (AUT-4718)', async () => {
@@ -455,13 +539,13 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
     expect(await screen.findByText('l')).toBeInTheDocument()
     expect(screen.queryByText('Stk.')).not.toBeInTheDocument()
     // Nothing is left to set aside once the invoice is out.
-    expect(screen.queryByRole('columnheader', { name: deSales.orders.detail.columns.picked })).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: deSales.orders.detail.columns.state })).not.toBeInTheDocument()
   })
 
   it('resets the picking of the whole order after confirmation', async () => {
     renderWithConfirm()
 
-    fireEvent.click(screen.getByRole('button', { name: deSales.orders.detail.releasePicks }))
+    fireEvent.click(menuItem(deSales.orders.detail.releasePicks)!)
     const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByRole('button', { name: deSales.orders.detail.releasePicks }))
 
@@ -473,9 +557,10 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
   it('resets one line and offers the reset only for picked lines', async () => {
     renderWithConfirm()
 
-    const lineButtons = screen.getAllByRole('button', { name: deSales.orders.detail.releaseLinePicks })
-    expect(lineButtons).toHaveLength(1)
-    fireEvent.click(lineButtons[0])
+    expect(lineReset(2)).not.toBeInTheDocument()
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+    fireEvent.click(lineReset(1)!)
     const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(within(dialog).getByRole('button', { name: deSales.orders.detail.releasePicks }))
 
@@ -491,8 +576,9 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
     })
     renderWithConfirm()
 
-    expect(screen.queryByRole('button', { name: deSales.orders.detail.releasePicks })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: deSales.orders.detail.releaseLinePicks })).not.toBeInTheDocument()
+    // The main action stands in the bar and cancelling at the status, so the header has no "⋯" at all.
+    expect(screen.queryByRole('button', { name: deSales.orders.detail.moreActions })).not.toBeInTheDocument()
+    expect(lineReset(1)).not.toBeInTheDocument()
   })
 })
 
@@ -573,7 +659,7 @@ describe('SalesOrderDetail "Bereitgelegt" without a scanner (AUT-3372)', () => {
     auth.role = 'ACCOUNTING'
     show()
 
-    expect(screen.getByTestId('sales-order-picked-line-1')).toHaveTextContent('1')
+    expect(lineState('line-1')).toHaveTextContent('1 von 3 bereit')
     expect(lineButtons()).toHaveLength(0)
     expect(allButton()).not.toBeInTheDocument()
   })
@@ -583,11 +669,11 @@ describe('SalesOrderDetail "Bereitgelegt" without a scanner (AUT-3372)', () => {
     ['an issued invoice', { invoice: { id: 'inv-1', status: 'ISSUED' } }],
     ['a quote', { status: 'QUOTE' }],
     ['a cancelled order', { status: 'CANCELLED' }],
-  ])('drops the picked column instead of showing 0 on %s', (_name, overrides) => {
+  ])('drops the state column on %s', (_name, overrides) => {
     show({ ...overrides, items: [line('line-1', '0')] })
 
-    expect(screen.queryByRole('columnheader', { name: deSales.orders.detail.columns.picked })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('sales-order-picked-line-1')).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: deSales.orders.detail.columns.state })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('sales-order-line-state-line-1')).not.toBeInTheDocument()
     expect(allButton()).not.toBeInTheDocument()
   })
 })
@@ -597,6 +683,7 @@ describe('SalesOrderDetail part supply (AUT-3297)', () => {
     cleanup()
     auth.role = 'ADMIN'
     partSupply.lines = []
+    counter.status = { lines: [], cancellations: [], everythingThere: false }
   })
 
   it.each([
@@ -604,13 +691,88 @@ describe('SalesOrderDetail part supply (AUT-3297)', () => {
     ['ACCOUNTING', 'the read-only lines'],
   ] as const)('WHEN a part is on order THEN %s sees it in %s', (role, _lines) => {
     auth.role = role
+    counter.status = {
+      lines: [{ salesOrderItemId: 'line-1', description: 'Ölfilter', state: 'ORDERED', quantity: '1', readyQuantity: '0', missingQuantity: '1', onOrderQuantity: '1', preparedOrderId: null, storagePlace: null }],
+      cancellations: [],
+      everythingThere: false,
+    }
     partSupply.lines = [{ lineId: 'line-1', transfers: [], orders: [{ purchaseOrderId: 'po-1', orderNumber: 'PO-2026-0007', vendorName: 'Hella', expectedDate: null, overdue: false }] }]
-    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: baseOrder, isLoading: false })
+    const items = [{ ...baseOrder.items[0], catalog_item_id: 'part-1', catalog_item: { sku: 'OF-1' } }]
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: { ...baseOrder, items }, isLoading: false })
     asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     asMock(salesOrdersApi.useCreateInvoiceFromOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
 
     renderDetail()
 
-    expect(screen.getByTestId('line-supply')).toHaveTextContent('Bestellt bei Hella·PO-2026-0007·kein Termin')
+    expect(lineState('line-1')).toHaveTextContent(deSales.orders.detail.lineState.ordered)
+    // Supplier, order number and day stand once, beside the lines.
+    const card = within(screen.getByTestId('sales-order-counter-parts'))
+    expect(card.getByTestId('line-supply')).toHaveTextContent('Bestellt bei Hella·PO-2026-0007·kein Termin')
+    expect(screen.getAllByTestId('line-supply')).toHaveLength(1)
+  })
+})
+
+describe('SalesOrderDetail confirm and order (AUT-4741)', () => {
+  afterEach(() => {
+    cleanup()
+    stock.rows = undefined
+  })
+
+  it('WHEN a part is missing THEN one click confirms, locks the button and says when no supplier order could be prepared', async () => {
+    let confirmed = (_id: string) => {}
+    const mutateAsync = vi.fn(() => new Promise<string>((resolve) => (confirmed = resolve)))
+    asMock(salesOrdersApi.useAdvanceSalesOrderStatus).mockReturnValue({ mutateAsync, isPending: false })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(salesOrdersApi.useCreateInvoiceFromOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    stock.rows = [{ catalog_item_id: 'part-1', quantity_available: 0, sales_holds: [] }]
+    counter.demand.mockResolvedValue({ data: [], isError: false })
+    const items = [{ ...baseOrder.items[0], catalog_item_id: 'part-1', catalog_item: { sku: 'OF-1' } }]
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: { ...baseOrder, items }, isLoading: false })
+    renderDetail()
+
+    // The name of the status button carries the status.
+    expect(screen.getByRole('button', { name: 'Status: Entwurf, ändern' })).toBeInTheDocument()
+    const button = () => screen.getByRole('button', { name: deSales.counterParts.confirmAndOrder })
+    await act(async () => void fireEvent.click(button()))
+    expect(mutateAsync).toHaveBeenCalledWith({ orderId: 'so-1', status: 'CONFIRMED' })
+    expect(button()).toBeDisabled()
+    expect(counter.demand).not.toHaveBeenCalled()
+
+    await act(async () => confirmed('so-1'))
+    expect(toast.error).toHaveBeenCalledWith(deSales.counterParts.notPrepared)
+    expect(button()).toBeEnabled()
+  })
+})
+
+describe('SalesOrderDetail live refresh (AUT-4719)', () => {
+  afterEach(cleanup)
+
+  it.each([
+    ['an invoice', { invoice: { id: 'inv-1', invoice_number: null, draft_number: 'RE-D-1', status: 'DRAFT' } }],
+    ['its first follow-up order', { follow_ups: [{ id: 'so-2', order_number: 'SO-2026-0002' }] }],
+  ])('WHEN the order gets %s while a note is typed THEN the text stays', (_name, change) => {
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(salesOrdersApi.useCreateInvoiceFromOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: { ...baseOrder, notes: 'Alt' }, isLoading: false })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    )
+    const { rerender } = render(page())
+    fireEvent.click(screen.getByRole('button', { name: 'Alt' }))
+    const field = screen.getByRole('textbox', { name: deSales.orders.detail.notesAria })
+    fireEvent.change(field, { target: { value: 'Halb getippt' } })
+
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: { ...baseOrder, notes: 'Alt', ...change }, isLoading: false })
+    rerender(page())
+
+    expect(screen.getByRole('textbox', { name: deSales.orders.detail.notesAria })).toBe(field)
+    expect(field).toHaveValue('Halb getippt')
   })
 })

@@ -25,6 +25,29 @@ export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
     queryKey: workshopKeys.planner(from, to, bayId),
     queryFn: () => fetchWorkshopPlanner(from, to, bayId),
     enabled: Boolean(from && to),
+    // An online hold expires without any event: look again while one is shown (AUT-3812).
+    refetchInterval: (query) => (query.state.data?.onlineRequests?.length ? 60_000 : false),
+  })
+}
+
+export type IntakeDayResponse = components['schemas']['IntakeDayResponseDto']
+export type IntakeDayOrder = components['schemas']['IntakeDayOrderDto']
+
+async function fetchWorkshopIntakeDay(from: string, to: string): Promise<IntakeDayResponse> {
+  const params = new URLSearchParams({ from, to })
+  const response = await fetchWithAuth(`${WORKSHOP_API}/planner/intake-day?${params.toString()}`)
+  if (!response.ok) throw new Error('Failed to fetch the accepted orders')
+  return response.json()
+}
+
+/** AUT-3923: orders accepted within the range. */
+export function useWorkshopIntakeDay(from: string, to: string) {
+  return useQuery<IntakeDayResponse>({
+    queryKey: workshopKeys.intakeDay(from, to),
+    queryFn: () => fetchWorkshopIntakeDay(from, to),
+    // Walk-ins are accepted by colleagues too; look again while the page is open.
+    refetchOnMount: 'always',
+    refetchInterval: 60_000,
   })
 }
 

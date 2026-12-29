@@ -12,6 +12,7 @@ const REASONS = [
   ['WAITING_PARTS', 'orders.list.blocker.waitingParts'],
   ['WAITING_CUSTOMER', 'orders.list.blocker.waitingCustomer'],
   ['PARTS_MISSING', 'nextStep.partsMissing'],
+  ['PARTS_TO_PICK', 'nextStep.partsToPick'],
   ['READY_FOR_BILLING', 'nextStep.readyForBilling'],
   ['PICKUP_OVERDUE', 'orders.list.blocker.pickupOverdue'],
   ['NO_MECHANIC', 'orders.list.blocker.noMechanic'],

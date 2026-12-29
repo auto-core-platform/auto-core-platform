@@ -16,6 +16,7 @@ import {
   intakeValueOf,
   intakeValueText,
   isClearable,
+  missingReading,
   odometerReference,
   parseIntakeValue,
   type IntakeValue,
@@ -23,6 +24,7 @@ import {
 } from '@/features/workshop/intake-values'
 import { formatOdometerKm } from '@/lib/format'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { FACT_EDIT_BUTTON } from './order-fact-layout'
 
 const INPUT_PROPS: Record<IntakeValueField, React.ComponentProps<'input'>> = {
   callbackPhone: { type: 'tel', maxLength: 40 },
@@ -31,10 +33,16 @@ const INPUT_PROPS: Record<IntakeValueField, React.ComponentProps<'input'>> = {
   fuelLevel: { inputMode: 'numeric' },
 }
 
-function ValueDisplay({ field, value }: { field: IntakeValueField; value: IntakeValue }) {
+const MISSING_KEYS = {
+  odometer: 'orderHeader.intakeValues.missingOdometer',
+  fuel: 'orderHeader.intakeValues.missingFuel',
+} as const
+
+function ValueDisplay({ field, value, missing }: { field: IntakeValueField; value: IntakeValue; missing: 'odometer' | 'fuel' | null }) {
   const { t } = useTranslation('workshop')
+  if (missing) return <span className="text-destructive">{t(MISSING_KEYS[missing])}</span>
   const text = intakeValueText(field, value)
-  if (text === null) return <span>{t('orderHeader.notSet')}</span>
+  if (text === null) return <span className="font-normal text-muted-foreground">{t('orderHeader.notSet')}</span>
   if (field !== 'callbackPhone') return <span>{text}</span>
   return (
     <a className="inline-flex min-h-11 items-center" href={`tel:${text.replace(/[^\d+]/g, '')}`}>
@@ -90,7 +98,8 @@ function IntakeValueEditor({ order, field, onDone }: { order: WorkshopOrder; fie
       setInvalid(true)
       return
     }
-    if (field === 'odometer' && !asking && Number(value) < lower.reference) {
+    // 0 km is confirmed too (AUT-3912): it would count as the last reading from now on.
+    if (field === 'odometer' && !asking && (Number(value) === 0 || Number(value) < lower.reference)) {
       lower.ask(Number(value))
       return
     }
@@ -130,7 +139,9 @@ function IntakeValueEditor({ order, field, onDone }: { order: WorkshopOrder; fie
         ) : null}
         {asking ? (
           <p role="alert" className="text-xs text-destructive">
-            {t('orderHeader.intakeValues.lower', { reading: formatOdometerKm(lower.reference) })}
+            {value === 0
+              ? t('orderIntake.odometerZero')
+              : t('orderHeader.intakeValues.lower', { reading: formatOdometerKm(lower.reference) })}
           </p>
         ) : null}
       </div>
@@ -148,28 +159,39 @@ function IntakeValueEditor({ order, field, onDone }: { order: WorkshopOrder; fie
   )
 }
 
-/** One intake value of the order with "Ändern" or, while it is not set, "Hinzufügen". */
+function valueActionKey(current: IntakeValue, missing: boolean) {
+  if (missing) return 'orderHeader.intakeValues.addLater'
+  return current === null ? 'orderHeader.intakeValues.add' : 'orderHeader.intakeValues.edit'
+}
+
+/** One intake value of the order with "Ändern" or, while it is not set, "Hinzufügen". Its label stands beside it. */
 export function OrderIntakeValueField({ order, field, canEdit: openForEdit }: { order: WorkshopOrder; field: IntakeValueField; canEdit: boolean }) {
   const { t } = useTranslation('workshop')
   const mayUpdate = canUpdateWorkshopOrder(useAccess())
   const [open, setOpen] = React.useState(false)
   const current = intakeValueOf(order, field)
-  const action = t(current === null ? 'orderHeader.intakeValues.add' : 'orderHeader.intakeValues.edit')
+  const missing = missingReading(order, field)
+  const action = t(valueActionKey(current, missing !== null))
   const Icon = current === null ? Plus : Pencil
 
   return (
     <div>
-      <div className="text-muted-foreground">{t(INTAKE_VALUE_LABEL_KEY[field])}</div>
       <div className="flex flex-wrap items-center gap-x-1">
-        <div className="min-h-11 flex items-center font-medium" data-testid={`order-intake-value-${field}`}>
-          <ValueDisplay field={field} value={current} />
+        <div className="flex items-center font-medium" data-testid={`order-intake-value-${field}`}>
+          <ValueDisplay field={field} value={current} missing={missing} />
         </div>
         {openForEdit && mayUpdate ? (
           <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
-              <Button type="button" variant="ghost" size="sm" className="min-h-11" data-testid={`order-intake-edit-${field}`}>
-                <Icon className="mr-1 size-3.5" />
-                {action}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={FACT_EDIT_BUTTON}
+                aria-label={`${t(INTAKE_VALUE_LABEL_KEY[field])}: ${action}`}
+                data-testid={`order-intake-edit-${field}`}
+              >
+                <Icon className="size-3.5" />
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-72" data-testid="order-intake-editor">

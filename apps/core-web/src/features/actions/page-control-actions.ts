@@ -102,6 +102,23 @@ export function createEmailCheckInProtocolAction(
   }
 }
 
+/** `workOrder.addCheckInAddendum`: opens the dialog for an addition to the completed check-in. */
+export function createAddCheckInAddendumAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderAddCheckInAddendum,
+    kind: 'dialog',
+    label: t('checkIn.addendum.add'),
+    paletteLabel: t('checkIn.addendum.addPalette'),
+    icon: FilePlus,
+    isAllowed: (access) => can(access, 'workshop.check_in.complete'),
+    isEnabled: (record) => record.enabled,
+    whenUnavailable: 'disable',
+    run: (_record, { run }) => run(),
+  }
+}
+
 /** `workOrder.retryCheckInCreate`: sends the failed check-in creation again. */
 export function createRetryCheckInCreateAction(
   t: TFunction<'workshop'>,
@@ -119,7 +136,7 @@ export function createRetryCheckInCreateAction(
   }
 }
 
-/** `workOrder.confirmCheckInOdometer`: saves an odometer reading that is lower than the last one. */
+/** `workOrder.confirmCheckInOdometer`: saves an odometer reading that is 0 or lower than the last one. */
 export function createConfirmCheckInOdometerAction(
   t: TFunction<'workshop'>,
 ): EntityActionDefinition<PageControlRecord, RunContext> {
@@ -150,6 +167,18 @@ export function createRetryCheckInUploadsAction(
     isEnabled: (record) => record.enabled,
     whenUnavailable: 'disable',
     run: (_record, { run }) => run(),
+  }
+}
+
+/** `workOrder.retryCheckInPhotoSelection`: queues picked photos again that the device could not take. */
+export function createRetryCheckInPhotoSelectionAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    ...createRetryCheckInUploadsAction(t),
+    id: ENTITY_ACTION_IDS.workOrderRetryCheckInPhotoSelection,
+    label: t('checkIn.actions.retryPhotoSelection'),
+    paletteLabel: t('checkIn.actions.retryPhotoSelectionPalette'),
   }
 }
 
@@ -218,13 +247,14 @@ export function createPurchaseBillFormActions(t: TFunction<'finance'>) {
   }
 }
 
-/** `salesOrder.finishCreate`: "Fertig" of the new customer order. */
+/** `salesOrder.finishCreate`: creates the new customer order or quote. */
 export function createSalesOrderFinishAction(
   t: TFunction<'sales'>,
+  isQuote = false,
 ): EntityActionDefinition<PageControlRecord, RunContext> {
   return createFormAction(
     ENTITY_ACTION_IDS.salesOrderFinishCreate,
-    t('orders.create.done'),
+    t(isQuote ? 'orders.create.doneQuote' : 'orders.create.done'),
     CircleCheck,
     (access) => can(access, 'sales.order.create'),
   )
@@ -241,6 +271,19 @@ export function createSalesOrderDiscountAllAction(
     // The lines card also edits existing orders.
     (access) => canAny(access, ['sales.order.create', 'sales.order.update']),
     t('orders.discounts.allLabel'),
+  )
+}
+
+/** `workshopOrder.discountAllLines`: the typed discount on every line of the order (AUT-3889). */
+export function createWorkshopDiscountAllAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return createFormAction(
+    ENTITY_ACTION_IDS.workshopOrderDiscountAll,
+    t('orderDiscount.apply'),
+    Percent,
+    (access) => can(access, 'workshop.task.lines.edit'),
+    t('orderDiscount.label'),
   )
 }
 

@@ -93,6 +93,16 @@ describe('work order detail registry actions', () => {
     if (offered.length === 0) expect(ids).toEqual([])
   })
 
+  it.each<[string, FixtureRole, Partial<WorkOrderDetailRecord>, boolean]>([
+    ['with an open task', 'SALES', {}, true],
+    ['with all tasks done', 'SALES', { tasks: [{ ...task, status: 'DONE' }] }, false],
+    ['without a task', 'SALES', { tasks: [] }, false],
+    ['that is completed', 'SALES', { status: 'COMPLETED' }, false],
+    ['with an open task', 'ACCOUNTING', {}, false],
+  ])('offers "Fertigmelden" on an order %s to %s accordingly', (_case, role, state, offered) => {
+    expect(visibleIds(role, order(state)).includes(ENTITY_ACTION_IDS.workOrderFinish)).toBe(offered)
+  })
+
   it('withholds invoice draft and task reopen from ACCOUNTING on a completed order, and offers them to SALES (AUT-2406)', () => {
     const record = order({ status: 'COMPLETED' })
     const accounting = visibleIds('ACCOUNTING', record)
@@ -202,6 +212,16 @@ describe('add deduction registry action (AUT-4378)', () => {
     expect(visibleIds('TECH', order())).not.toContain(ENTITY_ACTION_IDS.workOrderAddDeduction)
     expect(visibleIds('ADMIN', order())).toContain(ENTITY_ACTION_IDS.workOrderAddDeduction)
     expect(visibleIds('ADMIN', order({ status: 'INVOICED' }))).not.toContain(ENTITY_ACTION_IDS.workOrderAddDeduction)
+  })
+})
+
+describe('take back intake registry action (AUT-3915)', () => {
+  it.each<[string, Partial<WorkOrderDetailRecord>, boolean]>([
+    ['an accepted appointment', { status: 'INTAKE', intakeUndoOffered: true }, true],
+    ['a walk-in order', { status: 'INTAKE', intakeUndoOffered: false }, false],
+    ['a started order', { status: 'IN_PROGRESS', intakeUndoOffered: true }, false],
+  ])('offers it for %s accordingly', (_case, state, offered) => {
+    expect(visibleIds('SALES', order(state)).includes(ENTITY_ACTION_IDS.workOrderIntakeUndo)).toBe(offered)
   })
 })
 

@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react'
-import { ReplacedPartNote } from '@/components/ReplacedPartNote'
+import { useEffect, useMemo, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
@@ -12,6 +12,7 @@ import { useRegisterOrderFlush } from './useRegisterOrderFlush'
 import { SalesOrderConflictNotice } from './SalesOrderConflictNotice'
 import { useSyncedSalesOrderDraft } from './useSyncedSalesOrderDraft'
 import { useSalesOrderLeaveGuard } from './useSalesOrderLeaveGuard'
+import type { SalesOrderTotals } from './SalesOrderTotalsBar'
 import { SalesOrderSaveState } from './SalesOrderSaveState'
 import { SalesOrderPickAllButton } from './SalesOrderPickAllButton'
 import { useSalesOrderLinePickHandlers } from './use-sales-order-line-pick-handlers'
@@ -31,10 +32,15 @@ export function toItemsPayload(data: SalesOrderForm): SalesOrderPayload {
 export function SalesOrderLinesEditor({
   order,
   onBlockedChange,
+  saveSlot,
+  renderTotals,
 }: {
   order: SalesOrder
   /** True while a save is running, failed or the lines are invalid: no invoice from this state. */
   onBlockedChange: (blocked: boolean) => void
+  /** Place of the save state in the page header; without it, above the lines. */
+  saveSlot?: HTMLElement | null
+  renderTotals?: (totals: SalesOrderTotals) => ReactNode
 }) {
   const form = useForm<SalesOrderForm>({
     defaultValues: { customer_id: order.customer.id, notes: '', items: orderItemsToForm(order.items) },
@@ -78,20 +84,13 @@ export function SalesOrderLinesEditor({
     [order.items],
   )
 
+  const saveState = <SalesOrderSaveState status={saveStatus} canRetry={!conflict} onRetry={() => void flush()} />
+
   return (
     <div className="space-y-2">
-      <SalesOrderSaveState status={saveStatus} canRetry={!conflict} onRetry={() => void flush()} />
+      {saveSlot ? createPortal(saveState, saveSlot) : saveState}
       {leaveDialog}
       {conflict && <SalesOrderConflictNotice conflict={conflict} onSave={saveOwnChanges} />}
-      {order.items.map((item) => (
-        <ReplacedPartNote
-          key={item.id}
-          itemNo={item.catalog_item?.sku}
-          replacesItemNo={item.replaces_item_no}
-          listPrice={item.replacement_list_price}
-          unitPrice={item.unit_price}
-        />
-      ))}
       <SalesOrderLinesCard
         form={form}
         lines={lines}
@@ -100,20 +99,24 @@ export function SalesOrderLinesEditor({
         siteId={order.site_id}
         storedReasons={storedReasons}
         checkedLines={order.items}
-        picks={{ storedItems, keepsLineId, showPicked: hasPickedColumn(order), ...lineHandlers }}
+        picks={{ storedItems, keepsLineId, showState: hasPickedColumn(order), ...lineHandlers }}
         headerAction={<SalesOrderPickAllButton order={order} />}
+        renderTotals={renderTotals}
       />
     </div>
   )
 }
 
-/** Read-only lines with the reason: an invoice already exists. */
-export function SalesOrderLockedNotice() {
+/** Beside the title of read-only lines: an invoice or its draft exists. The status says it once the order is invoiced. */
+export function SalesOrderLockedNotice({ order }: { order: Pick<SalesOrder, 'status' | 'invoice'> }) {
   const { t } = useTranslation('sales')
+  const isDraft = order.invoice?.status === 'DRAFT'
   return (
     <div className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="sales-order-locked-notice">
-      <span>{t('orders.detail.lockedTitle')}</span>
-      <InfoHint label={t('orders.detail.lockedAria')}>{t('orders.detail.lockedHint')}</InfoHint>
+      {order.status === 'INVOICED' ? null : <span>{t(isDraft ? 'orders.detail.lockedDraftTitle' : 'orders.detail.lockedTitle')}</span>}
+      <InfoHint label={t('orders.detail.lockedAria')}>
+        {t(isDraft ? 'orders.detail.lockedDraftHint' : 'orders.detail.lockedHint')}
+      </InfoHint>
     </div>
   )
 }

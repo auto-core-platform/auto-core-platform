@@ -1,3 +1,4 @@
+import { omitIntakeSnapshot } from '../common/omit-intake-snapshot.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import {
   projectVehicleListOperationalFields,
@@ -70,12 +71,12 @@ export function projectCustomerDetail(
       authorizedSiteIds,
     ),
     workshop_orders: stripWorkshopOrdersVehicleIdentity(
-      customer.workshop_orders,
+      customer.workshop_orders?.map(omitIntakeSnapshot),
       authorizedSiteIds,
     ),
     open_sales_orders: openOrders.salesOrders,
     open_workshop_orders: stripWorkshopOrdersVehicleIdentity(
-      openOrders.workshopOrders,
+      openOrders.workshopOrders.map(omitIntakeSnapshot),
       authorizedSiteIds,
     ),
     vehicle_parties: customer.vehicle_parties?.map((party) =>

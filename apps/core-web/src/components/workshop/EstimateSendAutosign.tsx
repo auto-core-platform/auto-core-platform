@@ -17,7 +17,9 @@ export function autosignBlockedReason(
   options: SignatureOptions,
   tabletId: string | null,
   t: TFunction<'workshop'>,
+  remoteBlocked = false,
 ): string | undefined {
+  if (mode !== 'TABLET' && remoteBlocked) return t('estimateSignature.reasons.remoteOnly')
   if (options.connection === 'PAUSED') return t('estimateSignature.reasons.paused')
   if (mode === 'TABLET') {
     if (options.tablets.every((tablet) => !tablet.active)) return t('estimateSignature.reasons.noTablet')
@@ -75,6 +77,7 @@ export function AutosignSendButton({
   options,
   tabletId,
   busy,
+  remoteBlocked,
   onSend,
 }: {
   mode: Mode
@@ -82,10 +85,12 @@ export function AutosignSendButton({
   options: SignatureOptions
   tabletId: string | null
   busy: boolean
+  /** No signing link for a customer who was never in the shop (AUT-3885). */
+  remoteBlocked?: boolean
   onSend: (signature: SignatureInput) => void
 }) {
   const { t } = useTranslation('workshop')
-  const reason = autosignBlockedReason(mode, options, tabletId, t)
+  const reason = autosignBlockedReason(mode, options, tabletId, t, remoteBlocked)
   const reasonId = `send-autosign-reason-${mode}`
   return (
     <div className='flex min-w-0 max-w-full flex-col gap-1'>
@@ -117,10 +122,12 @@ const AUTOSIGN_MODES = ['TABLET', 'LINK_EMAIL', 'LINK_HANDOUT'] as const
 export function AutosignSendButtons({
   autosign,
   busy,
+  remoteBlocked,
   onSend,
 }: {
   autosign: AutosignState
   busy: boolean
+  remoteBlocked?: boolean
   onSend: (signature: SignatureInput) => void
 }) {
   const { t } = useTranslation('workshop')
@@ -136,6 +143,7 @@ export function AutosignSendButtons({
       options={options}
       tabletId={tabletId}
       busy={busy}
+      remoteBlocked={remoteBlocked}
       onSend={onSend}
     />
       ))}

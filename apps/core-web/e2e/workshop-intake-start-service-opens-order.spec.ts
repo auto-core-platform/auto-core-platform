@@ -4,6 +4,7 @@ import { trackErrors } from './utils/track-errors'
 import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 import { createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 /** AUT-1951: after "Annehmen" the advisor lands in the created order. */
 const ORDER_ID = 'order-aut1951'
@@ -25,18 +26,25 @@ const COPY = {
 } as const
 type Locale = keyof typeof COPY
 
-async function startService(page: Page, viewport: { width: number; height: number }, locale: Locale) {
+/** AUT-3922: the car's §57a is overdue and the order the server answers with carries the task. */
+const OVERDUE_PICKERL = { due_month: '2020-06', status: 'OVERDUE' }
+const PICKERL_TASK = { id: 'task-57a', title: '§57a Begutachtung', status: 'OPEN', is_pickerl: true, line_items: [] }
+
+async function startService(page: Page, viewport: { width: number; height: number }, locale: Locale, pickerl = false) {
   const copy = COPY[locale]
   await page.addInitScript((lng) => window.localStorage.setItem('acp:ui-language', lng), locale)
-  const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0010' })
+  const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0010', ...(pickerl && { tasks: [PICKERL_TASK] }) })
+  const due = pickerl ? { pickerl_due: OVERDUE_PICKERL } : {}
+  const hit = { ...SEARCH_RESULT.data.vehicles[0], ...due }
   await page.setViewportSize(viewport)
   await page.addInitScript((p) => window.localStorage.setItem('e2e-permissions-override', JSON.stringify(p)), [
     'customer.read', 'workshop.order.read', 'workshop.order.register', 'workshop.order.create',
+    ...(pickerl ? ['vehicle.inspection_record.create', 'vehicle.inspection_record.delete'] : []),
   ])
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill({ json: { data: [] } }))
   await mockScopeContextHandshake(page)
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => route.fulfill({ json: SEARCH_RESULT }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/search'), (route) => route.fulfill({ json: { data: { ...SEARCH_RESULT.data, vehicles: [hit] } } }))
   await mockEmptyLastOdometer(page)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
     route.request().method() === 'POST'
@@ -45,7 +53,7 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill({ json: order }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/**`), (route) => route.fulfill({ json: [] }))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1'), (route) => route.fulfill({ json: SEARCH_RESULT.data.vehicles[0] }))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1'), (route) => route.fulfill({ json: hit }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cus-1'), (route) => route.fulfill({ json: { id: 'cus-1', phone: null } }))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/notices'), (route) => route.fulfill({ json: [] }))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in`), (route) => route.fulfill({ json: null }))
@@ -64,8 +72,23 @@ async function startService(page: Page, viewport: { width: number; height: numbe
   await page.getByRole('button', { name: copy.start, exact: true }).first().click()
   await page.getByRole('dialog').getByLabel(copy.odometer).fill('87450')
   await page.getByRole('dialog').getByLabel(copy.fuel).fill('25')
+  if (pickerl) await page.getByRole('dialog').getByRole('checkbox', { name: deWorkshop.orderIntake.pickerlDue.addTask }).check()
   await page.getByRole('dialog').getByRole('button', { name: copy.later, exact: true }).click()
 }
+
+test.describe('AUT-3922: fälliges Pickerl bei der Annahme', () => {
+  test('WHEN the §57a is overdue and ticked at intake THEN the order opens with the §57a task', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    const created = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/api/workshop/orders'))
+    await startService(page, { width: 375, height: 812 }, 'de', true)
+
+    expect((await created).postDataJSON()).toMatchObject({ createPickerlTask: true, pickerlWithIntake: true, odometer: 87450, fuelLevel: 25 })
+    await page.getByRole('button', { name: COPY.de.open, exact: true }).click()
+    await expect(page.getByText(PICKERL_TASK.title).first()).toBeVisible()
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-3922-intake-pickerl-task-in-order-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  })
+})
 
 test.describe('AUT-1951: Annehmen öffnet den Auftrag', () => {
   for (const locale of ['de', 'en'] as const) {

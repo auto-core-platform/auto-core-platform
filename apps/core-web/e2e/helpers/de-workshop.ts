@@ -33,7 +33,6 @@ export const DE_WORKSHOP = {
     },
   },
   orderHeader: {
-    orderInfo: deWorkshop.orderHeader.orderInfo,
     mileage: deWorkshop.orderHeader.mileage,
     fuel: deWorkshop.orderHeader.fuel,
     loanerHandOver: deWorkshop.orderHeader.loanerHandOver,
@@ -62,6 +61,7 @@ export const DE_WORKSHOP = {
   },
   taskList: {
     fitmentSearch: deWorkshop.taskList.fitmentSearch,
+    reportedIssue: deWorkshop.taskList.reportedIssue,
   },
   planner: {
     page: deWorkshop.planner.page,
@@ -78,6 +78,7 @@ export const DE_WORKSHOP = {
     page: deWorkshop.capacity.page,
     cell: deWorkshop.capacity.cell,
     weekGrid: deWorkshop.capacity.weekGrid,
+    conflicts: deWorkshop.capacity.conflicts,
     chip: deWorkshop.capacity.chip,
     move: deWorkshop.capacity.move,
     slots: deWorkshop.capacity.slots,

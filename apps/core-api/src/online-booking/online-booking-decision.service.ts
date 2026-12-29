@@ -36,7 +36,7 @@ import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
-import { formatPlate, normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
 import { UNKNOWN_VEHICLE_YEAR } from '../vehicle/vehicle-incomplete.util.js';
 import {
   partyWriteContext,
@@ -52,6 +52,7 @@ import { WorkshopScheduleService } from '../workshop/workshop-schedule.service.j
 import {
   deviatingRequester,
   newRequesterPhone,
+  requesterMatchesCustomer,
   type RequesterCustomer,
 } from './online-booking-requester.js';
 import { createAppointmentTypeTask } from './online-booking-accept-task.helpers.js';
@@ -70,10 +71,15 @@ import {
   batchMatchStatuses,
   findCustomerMatch,
   findVehicleByPlate,
-  splitName,
   candidateNames,
   toMatchResponse,
+  vehicleOwnerName,
 } from './online-booking-match.js';
+import {
+  acceptedPlate,
+  newCustomerValues,
+  requesterWithCorrectedPhone,
+} from './online-booking-new-records.js';
 import {
   toOpenOrder,
   type PlateLiveOrder,
@@ -84,6 +90,7 @@ import {
   type OnlineBookingEmailResult,
 } from './online-booking-notification.service.js';
 import {
+  ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH_CODE,
   ONLINE_BOOKING_CUSTOMER_CANDIDATES_CODE,
   ONLINE_BOOKING_REJECT_NOTE_REQUIRED_CODE,
   ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
@@ -161,6 +168,19 @@ function isBayConflict(error: ConflictException): boolean {
   return typeof code !== 'string' || BAY_HELD_CODES.includes(code);
 }
 
+/** AUT-3816: the mail would tell a stranger about the order, so staff must say so on purpose. */
+function assertRequesterConfirmed(
+  request: HeldRequest,
+  customer: Parameters<typeof requesterMatchesCustomer>[1],
+  confirmed: boolean | undefined,
+): void {
+  if (confirmed || requesterMatchesCustomer(request, customer)) return;
+  throw new ConflictException({
+    code: ONLINE_BOOKING_ATTACH_REQUESTER_MISMATCH_CODE,
+    message: "The requester is not the order's customer.",
+  });
+}
+
 function slotTaken(): ConflictException {
   return new ConflictException({
     code: ONLINE_BOOKING_SLOT_TAKEN_CODE,
@@ -190,19 +210,6 @@ function customerCandidates(
       blockLevel: c.block_level,
     })),
   });
-}
-
-/** Company customers keep their name in company_name and empty first/last names. */
-function vehicleOwnerName(
-  customer: {
-    first_name: string;
-    last_name: string;
-    company_name: string | null;
-  } | null,
-): string | null {
-  if (!customer) return null;
-  const person = `${customer.first_name} ${customer.last_name}`.trim();
-  return customer.company_name?.trim() || person || null;
 }
 
 /** AUT-2330: the conflict names the vehicle and its owner so staff can decide in the dialog. */
@@ -475,6 +482,7 @@ export class OnlineBookingDecisionService {
       items: held.map((row, index) => ({
         customerStatus: statuses[index].customerStatus,
         vehicleStatus: statuses[index].vehicleStatus,
+        plateHolderName: statuses[index].plateHolderName,
         id: row.id,
         customerName: row.customer_name,
         email: row.email,
@@ -498,6 +506,7 @@ export class OnlineBookingDecisionService {
           { start: row.scheduled_start_at, end: row.scheduled_end_at },
           calendar.timeZone,
           now,
+          row,
         ),
       })),
     };
@@ -537,6 +546,14 @@ export class OnlineBookingDecisionService {
         scheduled_start_at: true,
         scheduled_end_at: true,
         vehicle: { select: { plate_normalized: true } },
+        customer: {
+          select: {
+            first_name: true,
+            last_name: true,
+            company_name: true,
+            email: true,
+          },
+        },
       },
     });
     for (const order of orders) {
@@ -722,6 +739,7 @@ export class OnlineBookingDecisionService {
           // The customer's own wish, before any window override rewrote the request.
           claimed.scheduled_start_at,
           now,
+          dto.confirmOtherRequester,
         );
       }
       const customerId = await this.resolveCustomer(tx, tenantId, request, dto);
@@ -764,7 +782,10 @@ export class OnlineBookingDecisionService {
         });
       }
       // AUT-3778: a number the customer record lacks becomes the order's callback number.
-      const newPhone = newRequesterPhone(request, customer);
+      const newPhone = newRequesterPhone(
+        requesterWithCorrectedPhone(request, dto),
+        customer,
+      );
       createDto.callbackPhone = newPhone ?? undefined;
       if (dto.savePhoneToCustomer && newPhone && customer) {
         await this.saveCustomerPhone(tx, tenantId, customer, newPhone);
@@ -837,6 +858,7 @@ export class OnlineBookingDecisionService {
     orderId: string,
     wishAt: Date,
     now: Date,
+    confirmOtherRequester: boolean | undefined,
   ): Promise<{
     orderId: string;
     orderNumber: string;
@@ -866,6 +888,7 @@ export class OnlineBookingDecisionService {
             last_name: true,
             company_name: true,
             phone: true,
+            email: true,
           },
         },
       },
@@ -873,6 +896,7 @@ export class OnlineBookingDecisionService {
     if (!order) {
       throw new NotFoundException('Workshop order not found');
     }
+    assertRequesterConfirmed(request, order.customer, confirmOtherRequester);
     const type = await tx.workshopAppointmentType.findFirst({
       where: { id: request.appointment_type_id, tenant_id: tenantId },
       select: { name: true },
@@ -1163,35 +1187,38 @@ export class OnlineBookingDecisionService {
       await assertCustomerNotErased(tx, tenantId, dto.customerId);
       return dto.customerId;
     }
-    const { exact, candidates } = await findCustomerMatch(
-      tx,
-      tenantId,
-      request,
-    );
-    if (exact) {
-      return exact.id;
+    // `createCustomer` is staff's explicit choice: it wins over an e-mail match (another person on a
+    // shared address, AUT-3779) and over candidates.
+    if (!dto.createCustomer) {
+      const { exact, candidates } = await findCustomerMatch(
+        tx,
+        tenantId,
+        request,
+      );
+      if (exact) {
+        return exact.id;
+      }
+      if (candidates.length > 0) {
+        throw customerCandidates(candidates);
+      }
     }
-    // Staff may explicitly choose to create a new customer despite candidates (`createCustomer`).
-    if (candidates.length > 0 && !dto.createCustomer) {
-      throw customerCandidates(candidates);
-    }
-    const { first, last } = splitName(request.customer_name);
+    const values = newCustomerValues(request, dto.newCustomer);
     const company = dto.newCustomerCompany === true;
     assertCustomerNamePresent({
       type: company ? 'COMPANY' : 'PRIVATE',
-      company_name: company ? request.customer_name : null,
-      first_name: first,
-      last_name: last,
+      company_name: company ? values.companyName : null,
+      first_name: values.firstName,
+      last_name: values.lastName,
     });
     const created = await tx.customer.create({
       data: withPhoneDigits({
         tenant_id: tenantId,
         type: company ? 'COMPANY' : 'PRIVATE',
-        company_name: company ? request.customer_name.trim() : null,
-        first_name: company ? '' : first,
-        last_name: company ? '' : last,
-        email: request.email_normalized,
-        phone: request.phone,
+        company_name: company ? values.companyName : null,
+        first_name: company ? '' : values.firstName,
+        last_name: company ? '' : values.lastName,
+        email: values.email,
+        phone: values.phone,
         address_country: await resolveCompanyCountry(tx, tenantId),
       }),
       select: { id: true },
@@ -1209,10 +1236,11 @@ export class OnlineBookingDecisionService {
     if (dto.vehicleId) {
       return dto.vehicleId;
     }
+    const plate = acceptedPlate(request, dto);
     const own = await tx.vehicle.findFirst({
       where: {
         tenant_id: tenantId,
-        plate_normalized: request.plate_normalized,
+        plate_normalized: plate.key,
         OR: [{ customer_id: customerId }, { customer_id: null }],
       },
       select: { id: true },
@@ -1224,7 +1252,7 @@ export class OnlineBookingDecisionService {
     const foreign = await tx.vehicle.findFirst({
       where: {
         tenant_id: tenantId,
-        plate_normalized: request.plate_normalized,
+        plate_normalized: plate.key,
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: {
@@ -1253,8 +1281,8 @@ export class OnlineBookingDecisionService {
         make: '',
         model: '',
         year: UNKNOWN_VEHICLE_YEAR,
-        plate: formatPlate(request.plate),
-        plate_normalized: normalizePlate(request.plate),
+        plate: plate.plate,
+        plate_normalized: plate.stored,
       },
       select: { id: true },
     });

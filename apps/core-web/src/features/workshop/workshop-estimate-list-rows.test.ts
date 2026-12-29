@@ -22,6 +22,7 @@ function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListR
     current_total_gross: null,
     deviation_pct: null,
     deviates: false,
+    changed_since_send: false,
     draft_preview_total_gross: null,
     draft_line_count: null,
     customer_phone: null,
@@ -30,6 +31,7 @@ function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListR
     requested_by_customer: true,
     follow_up_call_block_reason: null,
     follow_up: null,
+    customer_questions: [],
     ...overrides,
   }
 }

@@ -14,6 +14,12 @@ export const ESTIMATE_ROLES: ReadonlySet<string> = new Set([
   'SALES',
 ]);
 
+/** Accounting bills the order, so it reads estimates; it changes, sends and decides none (AUT-3896). */
+const ESTIMATE_READ_ROLES: ReadonlySet<string> = new Set([
+  ...ESTIMATE_ROLES,
+  'ACCOUNTING',
+]);
+
 export type EstimateScope = { tenantId: string; siteId: string };
 
 /** Where clause of one estimate version inside the caller's tenant and site. */
@@ -25,9 +31,12 @@ export function scopedVersionWhere(versionId: string, scope: EstimateScope) {
   };
 }
 
-export function assertEstimateRole(tenantContext: TenantContextService): void {
+export function assertEstimateRole(
+  tenantContext: TenantContextService,
+  roles: ReadonlySet<string> = ESTIMATE_ROLES,
+): void {
   const user = tenantContext.getAuthenticatedUser();
-  if (!user?.role || !ESTIMATE_ROLES.has(user.role)) {
+  if (!user?.role || !roles.has(user.role)) {
     throw new ForbiddenException({
       code: 'ESTIMATE_ROLE_FORBIDDEN',
       message:
@@ -36,17 +45,29 @@ export function assertEstimateRole(tenantContext: TenantContextService): void {
   }
 }
 
-/** Role, tenant and active site of the request, with the site read check every estimate action runs. */
-export async function resolveEstimateScope(deps: {
+type ScopeDeps = {
   prisma: PrismaService;
   tenantContext: TenantContextService;
   siteContext: SiteContextService;
-}): Promise<EstimateScope> {
-  assertEstimateRole(deps.tenantContext);
+};
+
+/** Role, tenant and active site of the request, with the site read check every estimate action runs. */
+export async function resolveEstimateScope(
+  deps: ScopeDeps,
+  roles: ReadonlySet<string> = ESTIMATE_ROLES,
+): Promise<EstimateScope> {
+  assertEstimateRole(deps.tenantContext, roles);
   const tenantId = await deps.tenantContext.getTenantId();
   const siteId = await deps.siteContext.getSiteId();
   await assertSiteReadAccess(deps.prisma, deps.tenantContext, tenantId, siteId);
   return { tenantId, siteId };
+}
+
+/** The scope of a read of estimates, which accounting may do as well. */
+export function resolveEstimateReadScope(
+  deps: ScopeDeps,
+): Promise<EstimateScope> {
+  return resolveEstimateScope(deps, ESTIMATE_READ_ROLES);
 }
 
 /** Same role set for a workshop action that is not an estimate action, such as resuming waiting tasks. */

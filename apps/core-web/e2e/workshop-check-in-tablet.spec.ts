@@ -13,6 +13,7 @@ const E2E_SITE_ID = 'e2e-site-1'
 test.beforeEach(async ({ page }) => {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => route.fulfill({ json: createMockWorkshopOrder({ id: ORDER_ID }).vehicle }))
   await page.route(/\/api\/workshop-(orders|check-ins)\/[^/]+\/tyre-measurements(\/media)?(\?.*)?$/, (route) => route.fulfill({ json: { data: [] } }))
+  await page.route(/\/api\/workshop\/orders\/[^/]+\/check-in\/addenda$/, (route) => route.fulfill({ json: { data: [] } }))
 })
 
 for (const width of [375, 834, 1280]) {
@@ -396,9 +397,7 @@ test.describe(`AUT-557: workshop check-in tablet flow (${width}px)`, () => {
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`), { timeout: 10_000 })
     expect(uploadPurpose).toBe('CHECK_IN_SIGNATURE')
 
-    const nextStep = page.locator('#order-checkout').getByRole('button', { name: deWorkshop.checkout.primaryAction })
-    await expect(nextStep).toBeVisible({ timeout: 10_000 })
-    await expect(nextStep).not.toHaveText(deWorkshop.orderHeader.startCheckIn)
+    await expect(page.getByTestId('workshop-order-finish')).toBeVisible({ timeout: 10_000 })
     await expect(page.getByTestId('workshop-order-check-in-link')).toHaveCount(0)
     await testInfo.attach('check-in-finished-order-next-step-de-834', {
       body: await page.screenshot(),

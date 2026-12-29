@@ -17,11 +17,18 @@ export function allowedRatesFor(knownRates: ReadonlyArray<number | undefined>): 
   return []
 }
 
+/** True when the lines carry different rates: only then the rate of a line says something. */
+export function hasMixedRates(rates: ReadonlyArray<number | undefined>): boolean {
+  return new Set(rates.filter((rate) => rate !== undefined).map(Number)).size > 1
+}
+
 export interface TaxLine {
   /** Net line amount (quantity × unit price). */
   net: number
   /** VAT rate in percent; undefined until the server assigned the entity default. */
   rate: number | undefined
+  /** Set on a line billed at a gross price (loaner fee): the invoice keeps that price to the cent. */
+  atGross?: { quantity: number; unitPrice: number; grossUnitPrice: number }
 }
 
 export interface TaxSummary {
@@ -33,6 +40,23 @@ export interface TaxSummary {
   complete: boolean
 }
 
+
+/** What the gross-priced lines add to net + VAT, as the invoice's rounding row does. */
+function grossPriceRounding(lines: TaxLine[]): number {
+  const netByRate = new Map<number, number>()
+  let target = 0
+  for (const { net, rate, atGross } of lines) {
+    // Like the invoice, a line discounted to nothing adds nothing.
+    if (!atGross || rate === undefined || !Number.isFinite(net) || roundMoney(net) === 0) continue
+    const amount = roundMoney(net)
+    const discount = roundMoney(roundMoney(atGross.quantity * atGross.unitPrice) - amount)
+    target += roundMoney(atGross.quantity * atGross.grossUnitPrice) - roundMoney(discount + roundMoney((discount * rate) / 100))
+    netByRate.set(Number(rate), (netByRate.get(Number(rate)) ?? 0) + amount)
+  }
+  let billed = 0
+  for (const [rate, net] of netByRate) billed += roundMoney(net) + roundMoney((roundMoney(net) * rate) / 100)
+  return roundMoney(target - billed)
+}
 
 /** Net / VAT per rate / gross, rounded per rate bucket like the invoice draft. */
 export function summarizeTax(lines: TaxLine[]): TaxSummary {
@@ -53,5 +77,5 @@ export function summarizeTax(lines: TaxLine[]): TaxSummary {
     .map(([rate, bucketNet]) => ({ rate, net: roundMoney(bucketNet), tax: roundMoney((roundMoney(bucketNet) * rate) / 100) }))
   const tax = roundMoney(buckets.reduce((sum, bucket) => sum + bucket.tax, 0))
   const netTotal = roundMoney(net)
-  return { net: netTotal, buckets, tax, gross: roundMoney(netTotal + tax), complete }
+  return { net: netTotal, buckets, tax, gross: roundMoney(netTotal + tax + grossPriceRounding(lines)), complete }
 }

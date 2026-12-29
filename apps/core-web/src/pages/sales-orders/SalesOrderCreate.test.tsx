@@ -786,6 +786,7 @@ describe('SalesOrderCreate as a quote (AUT-3370)', () => {
   it('WHEN a quote is captured THEN it is saved with a validity 14 days ahead', async () => {
     renderQuote()
     expect(screen.getByRole('heading', { name: deSales.orders.quote.createTitle })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deSales.orders.create.doneQuote })).toBeInTheDocument()
     expect(validity()).toHaveValue(defaultQuoteValidUntil().split('-').reverse().join('.'))
 
     await fill()
@@ -815,7 +816,8 @@ describe('SalesOrderCreate as a quote (AUT-3370)', () => {
     await fill()
     await screen.findByText(deCommon.documentSave.saved, undefined, { timeout: 3000 })
 
-    fireEvent.click(screen.getByRole('button', { name: /^Position .* entfernen$/ }))
+    fireEvent.keyDown(screen.getByRole('button', { name: /\(Position 1\): weitere Aktionen$/ }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('menuitem', { name: deSales.orders.create.removeLineAction }))
     await waitFor(() => expect(update).toHaveBeenCalled(), { timeout: 3000 })
     await screen.findByText(deCommon.documentSave.saved)
     fireEvent.click(screen.getByRole('link', { name: deSales.shared.cancel }))

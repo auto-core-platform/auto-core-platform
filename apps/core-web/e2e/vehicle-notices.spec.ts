@@ -10,6 +10,7 @@ import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import { openOrderNotices } from './utils/workshop-order-page'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import { openVehicleServiceOrder } from './helpers/vehicle-detail-actions'
 
@@ -759,6 +760,7 @@ test.describe('Vehicle notices (AUT-642)', () => {
     })
     await page.goto(`/workshop/orders/${order.id}`)
 
+    await openOrderNotices(page)
     const banner = page.getByTestId('vehicle-notice-banner')
     await expect(banner).toBeVisible()
     await expect(banner.getByText(campaign.title)).toBeVisible()
@@ -943,6 +945,8 @@ test.describe('Vehicle notices (AUT-642)', () => {
       await expectOrderPageRendered(page, createdOrder.order_number)
       const message = deWorkshop.vehicleNotices.intakeTaskFailed.replace('{{actions}}', '')
       await expect(page.getByText(message.split(':')[0], { exact: false }).first()).toBeVisible()
+      // The action itself stands behind the notice line of the order.
+      await openOrderNotices(page)
       await expect(page.getByText(recall.external_ref, { exact: false }).first()).toBeVisible()
       await expectOrderPageRendered(page, createdOrder.order_number)
       await attach(page, testInfo, 'service-dialog-notice-task-failed-de-375')

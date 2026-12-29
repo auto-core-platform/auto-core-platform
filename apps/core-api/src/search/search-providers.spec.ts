@@ -885,6 +885,7 @@ describe('estimate provider (AUT-2451)', () => {
       'OWNER',
       'ADMIN',
       'SALES',
+      'ACCOUNTING',
     ]);
     const { findMany } = await run([{ version: 1 }]);
     const { where } = findMany.mock.calls[0][0];
@@ -3171,7 +3172,6 @@ describe('search roles follow list read access (AUT-2941)', () => {
     for (const type of [
       'vehicle',
       'part',
-      'estimate',
       'appointment',
     ] as const) {
       expect(provider(providers, type).allowedRoles).not.toContain(

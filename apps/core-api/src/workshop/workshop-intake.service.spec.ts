@@ -477,6 +477,10 @@ describe('WorkshopIntakeService', () => {
   });
 
   it('does not expose identity resolution state from direct or customer-nested search vehicles', async () => {
+    Object.assign(mockPrisma, {
+      inspectionExchangeImport: { findMany: jest.fn().mockResolvedValue([]) },
+      externalInspectionResult: { findMany: jest.fn().mockResolvedValue([]) },
+    });
     mockPrisma.vehicle.findMany.mockResolvedValue([
       {
         id: 'v-1',
@@ -775,6 +779,7 @@ describe('WorkshopIntakeService', () => {
         scheduled_start_at: new Date('2026-08-21T10:00:00.000Z'),
       },
     ]);
+    mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       id: 'wo-scheduled',
@@ -804,6 +809,7 @@ describe('WorkshopIntakeService', () => {
         status: WorkshopOrderStatus.SCHEDULED,
       },
       data: {
+        intake_snapshot: expect.objectContaining({ vehicleMileage: null }),
         status: WorkshopOrderStatus.INTAKE,
         reschedule_notice_from_start_at: null,
         odometer: 12000,

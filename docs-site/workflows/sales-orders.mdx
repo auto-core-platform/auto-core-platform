@@ -7,15 +7,15 @@ description: "Teile über die Theke verkaufen: Kunde wählen, Positionen hinzuf�
 
 Beim Scrollen lädt die Liste weitere Zeilen nach (bis höchstens **2.000**). Sortierung nach Kunde, Status oder Betrag bleibt seitenweise. Eine Änderung an einem Auftrag lässt die geladenen Zeilen stehen; **Liste aktualisieren** holt sie neu. Auf dem Telefon zeigt die Karte Datum und Kennzeichen (sonst Marke und Modell).
 
-**Löschen** ist nur im Status **ENTWURF** möglich (ohne verknüpfte Rechnung) und erfordert die Berechtigung **Kundenauftrag löschen**. Sie erreichen **Löschen** über das Zeilen-Kontextmenü, **⋯** in der Vorschau, oben rechts auf der Detailseite oder **Strg+K** (Windows) bzw. **Cmd+K** (Mac), wenn der Auftrag geöffnet ist — jeweils mit Bestätigungsdialog **Kundenauftrag löschen**.
+**Löschen** ist nur im Status **ENTWURF** möglich (ohne verknüpfte Rechnung) und erfordert die Berechtigung **Kundenauftrag löschen**. Sie erreichen **Löschen** über das Zeilen-Kontextmenü, **⋯** in der Vorschau, **⋯** oben rechts auf der Detailseite oder **Strg+K** (Windows) bzw. **Cmd+K** (Mac), wenn der Auftrag geöffnet ist — jeweils mit Bestätigungsdialog **Kundenauftrag löschen**.
 
-Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLOSSEN**, **FAKTURIERT**. Die Kopfzeilen-Aktion für den Alltag ist **Rechnung erstellen**. Sie startet einen verknüpften Rechnungsentwurf; die Steuerrechnung wird damit noch nicht ausgestellt.
+Status-Badges u. a. **ENTWURF**, **BESTÄTIGT**, **IN BEARBEITUNG**, **ABGESCHLOSSEN**, **FAKTURIERT**. Ein Klick auf den Status im geöffneten Auftrag öffnet den nächsten Schritt (**Bestätigen**, **In Arbeit setzen**, **Abschließen**) und **Stornieren**. Die Aktion für den Alltag steht am Ende der Seite, siehe [Summen und nächster Schritt](#summen-und-nächster-schritt).
 
 Ab **BESTÄTIGT** reserviert der Auftrag den freien Lagerbestand seiner Teile am Standort; ein Entwurf reserviert nichts. An anderer Stelle steht dann zum Beispiel **0 verfügbar** und **1 reserviert für** mit der Auftragsnummer. Storno, eine gelöschte Position oder eine kleinere Menge geben den Bestand frei, die Rechnung bucht ihn einmal ab. Fehlender Bestand verhindert das Bestätigen nicht; später eintreffende Ware wird nicht automatisch reserviert, außer Teile, die für diesen Auftrag bestellt wurden.
 
 ## Teilerabatt
 
-Hat der Kunde einen **Teilerabatt (%)**, steht er auf jeder neuen Lagerzeile und bleibt je Zeile änderbar. **Rabatt auf alle Zeilen (%)** mit **Übernehmen** setzt denselben Wert auf alle Zeilen. Wechseln Sie im neuen Auftrag den Kunden und ändern sich dadurch Preis oder Rabatt, fragt **Rabatte anpassen?** nach **Anpassen** (Preise und Rabatte des neuen Kunden) oder **Behalten**. Bei von Hand geänderten Zeilen bleibt der Preis, nur der Rabatt wird angepasst. Gespeicherte Aufträge ändern sich nicht, wenn sich der Rabatt am Kunden ändert. Passt eine Regel der Teilepreisgruppe, gilt sie statt des Kundenrabatts. Der Teilerabatt gilt auch für neue Teilezeilen in Werkstattaufträgen und für Zubehör beim Fahrzeugverkauf. Wird der Kunde eines gespeicherten Auftrags geändert, bleiben Preise und Rabatte.
+Hat der Kunde einen **Teilerabatt (%)**, steht er auf jeder neuen Lagerzeile und bleibt je Zeile änderbar. Ab zwei Zeilen setzt **Rabatt auf alle Zeilen (%)** mit **Übernehmen** denselben Wert auf alle. Wechseln Sie im neuen Auftrag den Kunden und ändern sich dadurch Preis oder Rabatt, fragt **Rabatte anpassen?** nach **Anpassen** (Preise und Rabatte des neuen Kunden) oder **Behalten**. Bei von Hand geänderten Zeilen bleibt der Preis, nur der Rabatt wird angepasst. Gespeicherte Aufträge ändern sich nicht, wenn sich der Rabatt am Kunden ändert. Passt eine Regel der Teilepreisgruppe, gilt sie statt des Kundenrabatts. Der Teilerabatt gilt auch für neue Teilezeilen in Werkstattaufträgen und für Zubehör beim Fahrzeugverkauf. Wird der Kunde eines gespeicherten Auftrags geändert, bleiben Preise und Rabatte.
 
 ## Verkauf an Laufkundschaft
 
@@ -29,7 +29,7 @@ Kleine Teileverkäufe brauchen keinen Kundenstammsatz. Auf **+ Neuer Auftrag** s
 
 ## Rechnung an jemand anderen
 
-Ist beim Fahrzeug oder beim Kunden ein abweichender Rechnungsempfänger hinterlegt (Leasinggeber, Firma), übernimmt ihn ein neuer Kundenauftrag wie ein Werkstattauftrag. Die Detailseite zeigt ihn unter **Rechnung an**; **Empfänger ändern** (auch über Strg+K) geht, solange es keine Rechnung gibt. Zahlungsziel, Sperre und Kreditlimit gelten für den Empfänger. Im Rechnungsentwurf steht zusätzlich **für** mit dem Namen des Auftraggebers.
+Ist beim Fahrzeug oder beim Kunden ein abweichender Rechnungsempfänger hinterlegt (Leasinggeber, Firma), übernimmt ihn ein neuer Kundenauftrag wie ein Werkstattauftrag. Die Detailseite zeigt ihn mit seiner Adresse unter dem Titel bei **Rechnung an**. Ändern geht dort mit **Ändern** oder über Strg+K mit **Empfänger ändern**, solange es keine Rechnung gibt; **Kunde selbst** steht dabei oben in der Liste. Zahlungsziel, Sperre und Kreditlimit gelten für den Empfänger. Im Rechnungsentwurf steht zusätzlich **für** mit dem Namen des Auftraggebers.
 
 ## Arbeit ohne Fahrzeug
 
@@ -43,13 +43,13 @@ Ein Kundenauftrag hat keine Mechanikerplanung und keine Zeiterfassung. Der Impor
 
 <Steps>
   <Step title="Neuer Auftrag">
-    **+ Neuer Auftrag** öffnet `/sales-orders/new`. Kunden suchen. Mindestens eine Position aus dem Lager (Beschreibung, Menge, Einzelpreis, Steuer). Speichern schlägt mit **Bitte mindestens eine Position hinzufügen** fehl, wenn die Tabelle leer ist.
+    **+ Neuer Auftrag** öffnet `/sales-orders/new`. Kunden suchen. Mindestens eine Position aus dem Lager (Beschreibung, Menge, Einzelpreis, Steuer). Speichern schlägt mit **Bitte mindestens eine Position hinzufügen** fehl, wenn die Tabelle leer ist. **Auftrag anlegen** speichert, beim Angebot heißt die Schaltfläche **Angebot anlegen**. Brutto bleibt leer, solange die USt. noch nicht feststeht; der Grund steht darunter.
   </Step>
   <Step title="Entwurf bearbeiten">
-    Detail zeigt Kundenkarte und Positionen. Bei komplexen Belegen greift Auto-Speichern. Der Papierkorb entfernt eine Position sofort, **Rückgängig** in der Meldung holt sie für einige Sekunden zurück. Bei kommissionierten Teilen fragt die Seite vorher, weil sie ins Fach zurückgehen. Nach **FAKTURIERT** ist keine Bearbeitung mehr möglich.
+    Unter dem Titel stehen Kunde, Fahrzeug und **Rechnung an** mit der Rechnungsadresse; **Ändern** öffnet alle drei. Darunter kommen die Positionen, am Ende **Position hinzufügen**. Bestellte Teile, Rechnung, Anzahlungen, Notizen und Aufgaben stehen am breiten Bildschirm rechts daneben, sonst darunter. Bei komplexen Belegen greift Auto-Speichern. **⋯** an der Zeile ändert den USt.-Satz, legt kommissionierte Teile zurück und entfernt mit **Position entfernen** die Position sofort; **Rückgängig** in der Meldung holt sie für einige Sekunden zurück. Bei kommissionierten Teilen fragt die Seite vorher, weil sie ins Fach zurückgehen. Nach **FAKTURIERT** ist keine Bearbeitung mehr möglich.
   </Step>
   <Step title="Rechnungsentwurf anlegen">
-    Oben rechts **Rechnung erstellen**, dann bestätigen. Aus **ENTWURF** wird der Kundenauftrag bestätigt und ein verknüpfter Entwurf erzeugt. Aus späteren Status entsteht der verknüpfte Entwurf ohne Ausstellung. Der Entwurfs-Editor öffnet unter `/sales/invoices/:id/edit`.
+    Unten rechts **Rechnung erstellen**, dann bestätigen. Geht das noch nicht, steht der Grund dabei. **Stornieren** finden Sie am Status, **Löschen** und **Kommissionierung zurücksetzen** im Menü **⋯** oben rechts. Aus **ENTWURF** wird der Kundenauftrag bestätigt und ein verknüpfter Entwurf erzeugt. Aus späteren Status entsteht der verknüpfte Entwurf ohne Ausstellung. Der Entwurfs-Editor öffnet unter `/sales/invoices/:id/edit`.
   </Step>
   <Step title="Prüfen und abschließen">
     Verknüpften Entwurf prüfen und Speichern abwarten. **Abschließen** vergibt die offizielle Rechnungsnummer. Abschließen lädt kein PDF herunter. Rechnung öffnen und **PDF herunterladen**, wenn Sie eine Kopie brauchen. Abschließen setzt den Kundenauftrag auf **FAKTURIERT**; danach ist der Auftrag nicht mehr bearbeitbar.
@@ -60,23 +60,59 @@ Ein Kundenauftrag hat keine Mechanikerplanung und keine Zeiterfassung. Der Impor
 Ein gesetztes [Fiskalsperrdatum](/settings/finance) blockiert rückdatierte Rechnungen. Bestand für Katalogpositionen geht beim Rechnungsabschluss über das Lagerjournal vom Regal — keine stille Mengenkorrektur.
 </Warning>
 
+## An der Theke kassieren
+
+**Kassieren** stellt die Rechnung aus und nimmt das Geld in einem Dialog: Empfänger, Brutto, abgezogene Anzahlungen, offener Betrag und Zahlungsart. Eine Bestätigung legt den Rechnungsentwurf an, vergibt die Nummer und bucht die Zahlung; mit ACP-Kasse folgt der Beleg. Bei Laufkundschaft ist es der nächste Schritt in der Leiste am Ende der Seite, **Rechnung erstellen** steht dann im Menü **⋯**. Bei anderen Kunden steht es daneben, am Telefon im Menü **⋯**, auch in Strg+K.
+
+- Sie brauchen die Rechte zum Verrechnen und zum Kassieren. Ohne ACP-Kasse, externe Kasse oder Belegsignatur wird **Kassieren** nicht angeboten.
+- Fehlen Teile oder ist eine Anzahlung noch nicht bezahlt, zeigt die Leiste zuerst diesen Schritt. Fehlt etwa eine Kasse, ist **Kassieren** gesperrt und der Grund steht dabei.
+- Schlägt die Zahlung fehl, zeigt der Dialog, was schon gilt (etwa die ausgestellte Rechnung). Erneut bestätigen setzt dort fort; es entsteht keine zweite Rechnung.
+
 ## Preiswarnung an der Position
 
 Eine Position zeigt **Preis unter Mindestpreis**, wenn ihr Wert nach Rabatt unter der Grenze des Teils liegt, und **Preis € 0,00**, wenn sie nichts kostet. **Rechnung erstellen** nennt diese Positionen im Bestätigungsdialog. Es ist nur ein Hinweis: Gratispositionen bleiben möglich.
 
 Weiter unter [Rechnungen](/workflows/invoices) zum PDF-Download.
 
-Eine Position zeigt Menge mit Einheit, **Einzelpreis**, **Rabatt**, **Bereit**, **USt.** und **Summe netto**, im offenen und im verrechneten Auftrag gleich. Mit der Maus sehen die Felder eines gespeicherten Auftrags wie Text aus; der Rahmen erscheint beim Darüberfahren und beim Bearbeiten.
+Eine Position zeigt Menge mit Einheit, **Einzelpreis**, **Rabatt**, **Stand** und **Summe netto**. Die Spalte **USt.** erscheint nur, wenn die Positionen verschiedene Sätze haben; sonst steht der Satz unten bei den Summen. Im verrechneten Auftrag entfällt **Stand**. Mit der Maus sehen die Felder eines gespeicherten Auftrags wie Text aus; der Rahmen erscheint beim Darüberfahren und beim Bearbeiten.
 
-Die Spalte **Bereit** und **Kommissionierung zurücksetzen** stehen in der [Teile-Kommissionierung](/workflows/workshop-pick). **Rechnung ausstellen** öffnet **Rechnung ausstellen?** (*Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht.*). Danach ist der Auftrag **Fakturiert** und gesperrt: **Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.** Gibt es schon einen Entwurf, öffnet ihn die Anlage statt still zu scheitern.
+**Bereitgelegt** und **Kommissionierung zurücksetzen** stehen in der [Teile-Kommissionierung](/workflows/workshop-pick). **Rechnung ausstellen** öffnet **Rechnung ausstellen?** (*Die Rechnung wird gesperrt, erhält eine offizielle RE-Nummer und Lagerbestand wird für Katalogpositionen abgebucht.*). Danach ist der Auftrag **Fakturiert** und gesperrt: **Dieser Kundenauftrag ist bereits verrechnet. Öffnen Sie die ausgestellte Rechnung unter Verkauf oder laden Sie die Seite neu.** Gibt es schon einen Entwurf, öffnet ihn die Anlage statt still zu scheitern.
+
+## Stand eines Teils
+
+Die Spalte **Stand** sagt zu jedem Teil genau eines:
+
+| Stand | Bedeutung |
+| --- | --- |
+| **1 fehlt** | Weder Lager noch Lieferant decken die Menge. |
+| **Bestellung vorbereitet** | Die Bestellung ist angelegt, aber noch nicht an den Lieferanten abgeschickt. |
+| **Bestellt, Fr., 02.01.** | Bestellt und unterwegs, mit dem erwarteten Liefertag. Nach diesem Tag steht dort **Bestellt, überfällig**. |
+| **Noch nicht bereit** | Lagernd, aber noch nicht bereitgelegt. |
+| **1 von 2 bereit**, **Bereit** | Teilweise oder ganz bereitgelegt. |
+| **Abgeholt** | Der Kunde hat das Teil. |
+
+Was dem Auftrag im Weg steht (Sperre, fehlende Teile, überfällige Rechnungen), erscheint unter den Kundendaten in einer Zeile, das Wichtigste zuerst. **+2** daneben öffnet die weiteren Hinweise. Bei fehlenden Teilen steht dort **Fehlt** mit Teilenummer, benötigter und verfügbarer Menge.
+
+## Summen und nächster Schritt
+
+Die Leiste am Ende der Seite bleibt beim Scrollen sichtbar. Links stehen Netto, USt. je Satz und Brutto, dazu Anzahlungen und **Noch zu zahlen**. Rechts steht der eine nächste Schritt, auch mit **Strg+Eingabe** (Mac: **Cmd+Eingabe**):
+
+- **Bestätigen und bestellen** oder **Beim Lieferanten bestellen**, wenn Teile fehlen
+- **Bestellung öffnen**, solange eine vorbereitete Bestellung nicht abgeschickt ist
+- **Anzahlung öffnen**, solange eine Anzahlung offen ist
+- **Rechnung erstellen**, sobald alles da ist. Das startet einen verknüpften Rechnungsentwurf; die Steuerrechnung wird damit noch nicht ausgestellt.
+- **Rechnungsentwurf öffnen**, danach **Zahlung erfassen**
+- **Kassieren** bei Laufkundschaft statt der letzten drei, siehe [An der Theke kassieren](#an-der-theke-kassieren)
+
+Sind Teile unterwegs, steht dort statt einer Schaltfläche der Liefertag. **Rechnung erstellen** bleibt dann im Menü **⋯** oben rechts. Welche Schritte Sie sehen, hängt von Ihrer Rolle ab. Am Telefon zeigt die Leiste nur den Betrag und die Schaltfläche.
 
 ## Teillieferung
 
-Fehlt ein Teil, bietet der Hinweis **Teile fehlen** **Nur Vorhandenes verrechnen** an, solange mindestens ein Teil lagernd ist. Nach der Bestätigung bleiben auf dem Auftrag nur die lagernden Mengen (samt Arbeit und freien Positionen) und es entsteht der Rechnungsentwurf dafür. Der Rest kommt mit gleichem Preis und Rabatt in einen bestätigten **Folgeauftrag**. Beide Aufträge verlinken aufeinander (Karte **Teillieferung**); offene Lieferantenbestellungen für fehlende Teile wandern mit. Ist die Anzahlung höher als der lagernde Teil, wird nicht geteilt.
+Fehlt ein Teil oder ist es unterwegs, bietet die Leiste **Nur Vorhandenes verrechnen** an (am Telefon im Menü **⋯**), solange mindestens ein Teil lagernd und keine Anzahlung offen ist. Nach der Bestätigung bleiben auf dem Auftrag nur die lagernden Mengen (samt Arbeit und freien Positionen) und es entsteht der Rechnungsentwurf dafür. Der Rest kommt mit gleichem Preis und Rabatt in einen bestätigten **Folgeauftrag**. Beide Aufträge verlinken aufeinander (Karte **Teillieferung**); offene Lieferantenbestellungen für fehlende Teile wandern mit. Ist die Anzahlung höher als der lagernde Teil, wird nicht geteilt.
 
 ## Belege drucken
 
-Auf dem Auftrag bietet **Drucken** (auch in Strg+K) drei PDF:
+Auf dem Auftrag bietet **Belege** (auch in Strg+K) drei PDF und darunter den **Scanner-Code** des Auftrags als QR-Code:
 
 - **Kommissionierschein**: Lagerplatz, Teil, Menge und Scanner-Code, sortiert nach Lagerplatz.
 - **Lieferschein**: ohne Preise.

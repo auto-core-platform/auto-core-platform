@@ -163,7 +163,10 @@ export function createWorkshopCheckoutEventHandlers(params: {
     params.setIssueNumberTaken(null)
     try {
       const issued = await handleIssueInvoiceInCheckout()
-      if (issued) params.setIsIssueConfirmOpen(false)
+      if (!issued) return
+      params.setIsIssueConfirmOpen(false)
+      // The billing is done: the page shows the invoice in the side column and "Rechnung öffnen".
+      params.setIsCheckoutOpen(false)
     } finally {
       params.setIsIssueConfirming(false)
     }

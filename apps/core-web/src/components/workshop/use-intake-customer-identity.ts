@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Customer } from '@/api/types'
 import { CUSTOMER_IDENTITY_LABEL_KEY, missingCustomerIdentity } from '@/components/customers/customer-identity'
-import { missingNewCustomerFields, type IntakeCustomerMode, type IntakeTab, type NewCustomerForm } from '@/features/workshop/intake-form'
+import { missingNewCustomerFields, type IntakeCustomerMode, type IntakeTab, type NewCustomerForm, type NewCustomerTextField } from '@/features/workshop/intake-form'
 
 export const NEW_CUSTOMER_LABEL_KEY = {
+  companyName: 'dialog.companyName',
+  vatId: 'dialog.vatId',
   firstName: 'dialog.firstName',
   lastName: 'dialog.lastName',
   email: 'dialog.email',
@@ -12,7 +14,7 @@ export const NEW_CUSTOMER_LABEL_KEY = {
   addressStreet: 'dialog.street',
   addressZip: 'dialog.zip',
   addressCity: 'dialog.city',
-} as const satisfies Record<keyof NewCustomerForm, string>
+} as const satisfies Record<NewCustomerTextField, string>
 
 /**
  * AUT-2479: which customer fields still block the order. An existing customer is completed inline (the saved values

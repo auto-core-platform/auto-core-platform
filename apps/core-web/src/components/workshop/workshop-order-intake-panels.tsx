@@ -14,8 +14,10 @@ import type { IntakeCustomerMode, NewCustomerForm, NewVehicleForm } from '@/feat
 import { fuelLevelProblem } from '@/features/workshop/intake-form'
 import { useSearchHitKeys } from '@/components/ui/use-search-hits'
 import { Textarea } from '@/components/ui/textarea'
-import { RequiredField } from './IntakeRequiredField'
+import { IntakeField, RequiredField } from './IntakeRequiredField'
+import { INTAKE_FIELD_IDS } from './intake-field-ids'
 import { IntakeFuelQuickPick } from './IntakeFuelQuickPick'
+import { UnreadableCheckbox } from './UnreadableCheckbox'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
@@ -200,18 +202,19 @@ type IntakeNewVehiclePanelProps = {
 
 export function IntakeNewVehiclePanel(props: IntakeNewVehiclePanelProps) {
   const { t, newVehicle, onVehicleChange } = props
-  const yearInvalid = vehicleYearProblem(newVehicle.year) === 'range'
+  const set = (patch: Partial<NewVehicleForm>) => onVehicleChange({ ...newVehicle, ...patch })
+  const yearError = vehicleYearProblem(newVehicle.year) === 'range'
+    ? t('orderIntake.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() })
+    : undefined
   return (
     <>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <Input placeholder={t('orderIntake.vinPlaceholder')} value={newVehicle.vin} onChange={(event) => onVehicleChange({ ...newVehicle, vin: event.target.value })} />
-        <Input placeholder={t('orderIntake.platePlaceholder')} value={newVehicle.plate} onChange={(event) => onVehicleChange({ ...newVehicle, plate: event.target.value })} />
-        <Input placeholder={t('orderIntake.makePlaceholder')} value={newVehicle.make} onChange={(event) => onVehicleChange({ ...newVehicle, make: event.target.value })} />
-        <Input placeholder={t('orderIntake.modelPlaceholder')} value={newVehicle.model} onChange={(event) => onVehicleChange({ ...newVehicle, model: event.target.value })} />
-        <div className="space-y-1">
-          <Input placeholder={t('orderIntake.yearPlaceholder')} type="number" inputMode="numeric" aria-invalid={yearInvalid} aria-describedby={yearInvalid ? 'intake-year-error' : undefined} value={newVehicle.year} onChange={(event) => onVehicleChange({ ...newVehicle, year: event.target.value })} />
-          {yearInvalid ? <span id="intake-year-error" className="text-destructive text-xs">{t('orderIntake.yearRange', { min: VEHICLE_YEAR_MIN, max: maxVehicleYear() })}</span> : null}
-        </div>
+        {/* VIN or plate is enough: each is marked only while the other is empty. */}
+        <IntakeField id={INTAKE_FIELD_IDS.vin} required={!newVehicle.plate.trim()} label={t('orderIntake.vinPlaceholder')} value={newVehicle.vin} onChange={(vin) => set({ vin })} />
+        <IntakeField required={!newVehicle.vin.trim()} label={t('orderIntake.platePlaceholder')} value={newVehicle.plate} onChange={(plate) => set({ plate })} />
+        <IntakeField id={INTAKE_FIELD_IDS.make} required label={t('orderIntake.makePlaceholder')} value={newVehicle.make} onChange={(make) => set({ make })} />
+        <IntakeField id={INTAKE_FIELD_IDS.model} required label={t('orderIntake.modelPlaceholder')} value={newVehicle.model} onChange={(model) => set({ model })} />
+        <IntakeField id={INTAKE_FIELD_IDS.year} type="number" inputMode="numeric" error={yearError} label={t('orderIntake.yearPlaceholder')} value={newVehicle.year} onChange={(year) => set({ year })} />
       </div>
       <IntakeCustomerSection {...props} />
     </>
@@ -274,7 +277,10 @@ function IntakeCustomerList({
 }) {
   return (
     <div className="space-y-2">
-      <Input data-list-filter value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder={t('orderIntake.searchCustomersPlaceholder')} />
+      <div className="space-y-1">
+        <Label htmlFor="order-intake-customer-search">{t('orderIntake.searchCustomersLabel')}</Label>
+        <Input data-list-filter id="order-intake-customer-search" value={search} onChange={(event) => onSearchChange(event.target.value)} placeholder={t('orderIntake.searchCustomersPlaceholder')} />
+      </div>
       <div className="border rounded-md max-h-44 overflow-auto">
         {customers.length === 0 && <div className="p-3 text-sm text-muted-foreground">{t('orderIntake.noCustomers')}</div>}
         {customers.map((customer) => (
@@ -308,14 +314,49 @@ function IntakeNewCustomerFields({
   const set = (patch: Partial<NewCustomerForm>) => onCustomerChange({ ...newCustomer, ...patch })
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-      <RequiredField label={t('orderIntake.firstName')} value={newCustomer.firstName} onChange={(firstName) => set({ firstName })} autoComplete="given-name" />
-      <RequiredField label={t('orderIntake.lastName')} value={newCustomer.lastName} onChange={(lastName) => set({ lastName })} autoComplete="family-name" />
-      <Input placeholder={t('orderIntake.email')} type="email" value={newCustomer.email} onChange={(event) => onCustomerChange({ ...newCustomer, email: event.target.value })} />
-      <Input placeholder={t('orderIntake.phone')} type="tel" autoComplete="tel" value={newCustomer.phone} onChange={(event) => onCustomerChange({ ...newCustomer, phone: event.target.value })} />
-      <RequiredField className="md:col-span-2" label={t('orderIntake.street')} value={newCustomer.addressStreet} onChange={(addressStreet) => set({ addressStreet })} autoComplete="street-address" />
-      <RequiredField label={t('orderIntake.zip')} value={newCustomer.addressZip} onChange={(addressZip) => set({ addressZip })} autoComplete="postal-code" />
-      <RequiredField label={t('orderIntake.city')} value={newCustomer.addressCity} onChange={(addressCity) => set({ addressCity })} autoComplete="address-level2" />
+      <IntakeCustomerTypeSwitch t={t} type={newCustomer.type} onChange={(type) => set({ type })} />
+      <IntakeCustomerNameFields t={t} newCustomer={newCustomer} onChange={set} />
+      <IntakeField label={t('orderIntake.email')} type="email" value={newCustomer.email} onChange={(email) => set({ email })} />
+      <IntakeField label={t('orderIntake.phone')} type="tel" autoComplete="tel" value={newCustomer.phone} onChange={(phone) => set({ phone })} />
+      <RequiredField id={INTAKE_FIELD_IDS.addressStreet} className="md:col-span-2" label={t('orderIntake.street')} value={newCustomer.addressStreet} onChange={(addressStreet) => set({ addressStreet })} autoComplete="street-address" />
+      <RequiredField id={INTAKE_FIELD_IDS.addressZip} label={t('orderIntake.zip')} value={newCustomer.addressZip} onChange={(addressZip) => set({ addressZip })} autoComplete="postal-code" />
+      <RequiredField id={INTAKE_FIELD_IDS.addressCity} label={t('orderIntake.city')} value={newCustomer.addressCity} onChange={(addressCity) => set({ addressCity })} autoComplete="address-level2" />
     </div>
+  )
+}
+
+/** AUT-3925: "Privat / Firma" for a new customer. */
+function IntakeCustomerTypeSwitch({ t, type, onChange }: { t: TFunction<'workshop'>; type: NewCustomerForm['type']; onChange: (type: NewCustomerForm['type']) => void }) {
+  return (
+    <div role="group" aria-label={t('orderIntake.customerType')} className="flex gap-2 md:col-span-2">
+      {(['PRIVATE', 'COMPANY'] as const).map((value) => (
+        <Button key={value} type="button" data-action-exempt="ui-state" className="min-h-11" variant={type === value ? 'default' : 'outline'} aria-pressed={type === value} onClick={() => onChange(value)}>
+          {t(value === 'COMPANY' ? 'orderIntake.typeCompany' : 'orderIntake.typePrivate')}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
+function IntakeCustomerNameFields({ t, newCustomer, onChange }: { t: TFunction<'workshop'>; newCustomer: NewCustomerForm; onChange: (patch: Partial<NewCustomerForm>) => void }) {
+  if (newCustomer.type !== 'COMPANY') {
+    return (
+      <>
+        <RequiredField id={INTAKE_FIELD_IDS.firstName} label={t('orderIntake.firstName')} value={newCustomer.firstName} onChange={(firstName) => onChange({ firstName })} autoComplete="given-name" />
+        <RequiredField id={INTAKE_FIELD_IDS.lastName} label={t('orderIntake.lastName')} value={newCustomer.lastName} onChange={(lastName) => onChange({ lastName })} autoComplete="family-name" />
+      </>
+    )
+  }
+  return (
+    <>
+      <RequiredField id={INTAKE_FIELD_IDS.companyName} className="md:col-span-2" label={t('orderIntake.companyName')} value={newCustomer.companyName} onChange={(companyName) => onChange({ companyName })} autoComplete="organization" />
+      <IntakeField className="md:col-span-2" label={t('orderIntake.vatId')} value={newCustomer.vatId} onChange={(vatId) => onChange({ vatId })} />
+      <fieldset className="grid grid-cols-1 gap-3 md:col-span-2 md:grid-cols-2">
+        <legend className="mb-1 text-sm font-medium">{t('orderIntake.contactPerson')}</legend>
+        <IntakeField label={t('orderIntake.firstName')} autoComplete="given-name" value={newCustomer.firstName} onChange={(firstName) => onChange({ firstName })} />
+        <IntakeField label={t('orderIntake.lastName')} autoComplete="family-name" value={newCustomer.lastName} onChange={(lastName) => onChange({ lastName })} />
+      </fieldset>
+    </>
   )
 }
 
@@ -325,7 +366,9 @@ function fuelFieldError(t: TFunction<'workshop'>, fuelLevel: string): string | u
   return t(problem === 'whole' ? 'orderIntake.fuelWhole' : 'orderIntake.fuelRange')
 }
 
-function IntakeFuelField({ t, fuelLevel, fuelError, onChange, required }: {
+function IntakeFuelField({ t, fuelLevel, fuelError, onChange, required, unreadable, onUnreadableChange }: {
+  unreadable: boolean
+  onUnreadableChange: (unreadable: boolean) => void
   t: TFunction<'workshop'>
   required: boolean
   fuelLevel: string
@@ -336,9 +379,10 @@ function IntakeFuelField({ t, fuelLevel, fuelError, onChange, required }: {
   const shownError = fuelError ?? fuelFieldError(t, fuelLevel)
   return (
     <div className="space-y-1.5">
-      <Label htmlFor="order-intake-fuel" className={required ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.fuelPlaceholder')}</Label>
-      <Input id="order-intake-fuel" aria-required={required} aria-invalid={shownError ? true : undefined} aria-describedby={shownError ? 'order-intake-fuel-error' : undefined} type="number" inputMode="numeric" min={0} max={100} value={fuelLevel} onChange={(event) => onChange(event.target.value)} />
-      <IntakeFuelQuickPick value={fuelLevel} onChange={onChange} />
+      <Label htmlFor="order-intake-fuel" className={required && !unreadable ? REQUIRED_LABEL_CLASS : undefined}>{t('orderIntake.fuelPlaceholder')}</Label>
+      <Input id="order-intake-fuel" aria-required={required && !unreadable} disabled={unreadable} aria-invalid={shownError ? true : undefined} aria-describedby={shownError ? 'order-intake-fuel-error' : undefined} type="number" inputMode="numeric" min={0} max={100} value={fuelLevel} onChange={(event) => onChange(event.target.value)} />
+      {unreadable ? null : <IntakeFuelQuickPick value={fuelLevel} onChange={onChange} />}
+      <UnreadableCheckbox name="fuel" checked={unreadable} onChange={onUnreadableChange} />
       {shownError ? <span id="order-intake-fuel-error" role="alert" className="text-destructive text-xs">{shownError}</span> : null}
     </div>
   )
@@ -356,7 +400,11 @@ export function IntakeOrderFields({
   onNotesChange,
   showIntakeValues = true,
   valuesRequired = true,
+  fuelUnreadable,
+  onFuelUnreadableChange,
 }: {
+  fuelUnreadable: boolean
+  onFuelUnreadableChange: (unreadable: boolean) => void
   t: TFunction<'workshop'>
   odometerField: ReactNode
   fuelLevel: string
@@ -377,7 +425,7 @@ export function IntakeOrderFields({
       <div className="text-sm font-medium">{t('orderIntake.orderIntakeSection')}</div>
       {showIntakeValues ? <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         {odometerField}
-        <IntakeFuelField t={t} required={valuesRequired} fuelLevel={fuelLevel} fuelError={fuelError} onChange={onFuelLevelChange} />
+        <IntakeFuelField t={t} required={valuesRequired} fuelLevel={fuelLevel} fuelError={fuelError} onChange={onFuelLevelChange} unreadable={fuelUnreadable} onUnreadableChange={onFuelUnreadableChange} />
       </div> : null}
       <div className="space-y-1.5">
         <Label htmlFor="order-intake-notes">{t('orderIntake.notesLabel')}</Label>

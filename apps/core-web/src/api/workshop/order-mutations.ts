@@ -1,3 +1,4 @@
+import { loanerKeys } from '../loaner-keys'
 import type { components } from '../generated/openapi'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { getErrorCode } from '@/lib/error-utils'
@@ -56,6 +57,7 @@ export const useCreateWorkshopOrder = () => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
       // AUT-3662: the due list shows the open §57a order of a vehicle.
       queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
+      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
       dropGewaehrleistungDueLists(queryClient)
       // The new reading is now the last known one for this vehicle.
       if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
@@ -126,6 +128,8 @@ export const useUpdateWorkshopOrder = () => {
       /** Undo of a move: the bring time from before, stored as it was. */
       restoreBringAt?: string | null
       restoreBringManual?: boolean
+      /** Undo of a move whose earlier start has passed meanwhile. */
+      allowPastStart?: boolean
     }) =>
       withBringQuestions(async (answer) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`, {
@@ -159,6 +163,7 @@ export const useUpdateWorkshopOrder = () => {
       // The user may be back on the board before the save answers.
       void queryClient.invalidateQueries({ queryKey: workshopKeys.boardActive() })
       queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
+      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
       queryClient.setQueryData(workshopKeys.order(order.id), order)
       // The intake history lives under the detail key, and a corrected odometer is the new last known one.
       queryClient.invalidateQueries({ queryKey: workshopKeys.intakeChanges(order.id) })

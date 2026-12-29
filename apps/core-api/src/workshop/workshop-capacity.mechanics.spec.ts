@@ -92,6 +92,7 @@ function order(
     dayIndex: 1,
     dayCount: 1,
     scheduledStartAt: new Date('2026-10-12T06:00:00.000Z'),
+    scheduledEndAt: null,
     carriedOverFrom: null,
     ...overrides,
   };

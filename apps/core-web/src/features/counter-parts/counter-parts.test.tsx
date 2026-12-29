@@ -7,8 +7,10 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { LineJobTarget } from '@/pages/purchase-orders/JobReservationLink'
 import type { CounterDemandLine, CounterOrderStatus, CounterPickup } from '@/api/counter-parts'
 import { CounterDemandSection, CounterPickupSection } from './CounterDemandSections'
+import { CounterOrderDialog } from './CounterOrderDialog'
 import { PickupLabels } from './PickupLabels'
 import { SalesOrderCounterParts } from './SalesOrderCounterParts'
+import { useCounterOrdering } from './use-counter-ordering'
 
 const state = vi.hoisted(() => ({
   role: 'ADMIN' as 'ADMIN' | 'TECH',
@@ -71,6 +73,8 @@ const readyStatus: CounterOrderStatus = {
       quantity: '2',
       readyQuantity: '2',
       missingQuantity: '0',
+      onOrderQuantity: '0',
+      preparedOrderId: null,
       storagePlace: 'KOM · Kommissionierung',
     },
   ],
@@ -83,7 +87,10 @@ const readyStatus: CounterOrderStatus = {
 }
 
 const show = (node: React.ReactNode) => render(<MemoryRouter>{node}</MemoryRouter>)
-const card = () => show(<SalesOrderCounterParts orderId="so-1" />)
+function Card() {
+  return <SalesOrderCounterParts orderId="so-1" ordering={useCounterOrdering('so-1')} orderIsMainAction={false} />
+}
+const card = () => show(<Card />)
 
 describe('SalesOrderCounterParts (AUT-4512)', () => {
   it('WHEN everything is there THEN storage place and notice show, and the e-mail goes out only on click', () => {
@@ -130,7 +137,7 @@ describe('SalesOrderCounterParts (AUT-4512)', () => {
     card()
     expect(screen.getByText('Bestellt')).toBeTruthy()
     expect(screen.getByText('Da: 1,5')).toBeTruthy()
-    expect(screen.getByText('Fehlt: 0,5')).toBeTruthy()
+    expect(screen.getByText('Noch nicht bereit: 0,5')).toBeTruthy()
     expect(screen.queryByText('Alles da')).toBeNull()
   })
 
@@ -209,6 +216,9 @@ describe('counter demand and pickups (AUT-4512)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Filter auswählen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Auswahl bestellen' }))
     const dialog = within(screen.getByRole('dialog'))
+    // The customer may look at the screen: cost prices only on request (AUT-4741).
+    expect(dialog.queryByRole('textbox', { name: 'EK netto je Einheit: Filter' })).toBeNull()
+    fireEvent.click(dialog.getByRole('button', { name: 'Einkaufspreise anzeigen' }))
     expect((dialog.getByRole('textbox', { name: 'EK netto je Einheit: Filter' }) as HTMLInputElement).value).toBe('8,5')
     expect(dialog.getAllByText(/2 Stk\./)).toHaveLength(2)
     // Only one vendor carries the parts, so it is preselected and nothing is missing.
@@ -224,6 +234,21 @@ describe('counter demand and pickups (AUT-4512)', () => {
       },
       expect.anything(),
     )
+  })
+
+  it('WHEN a line arrives while the dialog is open THEN its hidden cost price is ordered with it (AUT-4741)', () => {
+    const late = { ...demandLine, salesOrderItemId: 'line-2', name: 'Filter', suggestedUnitCost: '3.2' } as CounterDemandLine
+    const dialog = (lines: CounterDemandLine[]) => (
+      <MemoryRouter>
+        <CounterOrderDialog lines={lines} open onOpenChange={vi.fn()} />
+      </MemoryRouter>
+    )
+    const { rerender } = render(dialog([demandLine]))
+    rerender(dialog([demandLine, late]))
+    fireEvent.click(screen.getByRole('button', { name: 'Bestellung anlegen' }))
+    expect(state.createOrder.mock.lastCall?.[0]).toMatchObject({
+      lines: [{ unitCost: 8.5 }, { salesOrderItemId: 'line-2', unitCost: 3.2 }],
+    })
   })
 
   it('WHEN a part is of another brand THEN the warning is confirmed before the order is created (AUT-4351)', () => {

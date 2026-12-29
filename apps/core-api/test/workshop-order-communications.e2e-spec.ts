@@ -129,6 +129,32 @@ describe('Workshop order communications (e2e)', () => {
     return { orderId, rawToken };
   }
 
+  async function versionOfOrder(orderId: string) {
+    const version = await prisma.workshopEstimateVersion.findFirstOrThrow({
+      where: { estimate: { workshop_order_id: orderId } },
+      select: { id: true, total_gross: true },
+    });
+    return { id: version.id, totalGross: version.total_gross!.toFixed(2) };
+  }
+
+  function phoneApproval(amount: string) {
+    return {
+      decision: 'APPROVED',
+      channel: 'PHONE',
+      amount_quoted_gross: amount,
+      note: 'Agreed on the phone',
+    };
+  }
+
+  function confirmationMails(orderId: string) {
+    return prisma.notificationOutbox.findMany({
+      where: {
+        workshop_order_id: orderId,
+        event_type: 'CUSTOMER_ESTIMATE_APPROVAL_CONFIRMED',
+      },
+    });
+  }
+
   function timeline(orderId: string) {
     return api()
       .get(`/api/workshop/orders/${orderId}/communications`)
@@ -242,6 +268,12 @@ describe('Workshop order communications (e2e)', () => {
 
     const decided = await timeline(orderId);
     expect(decided.body.data).toEqual([
+      expect.objectContaining({
+        kind: 'ESTIMATE_CONFIRMATION_EMAIL',
+        channel: 'EMAIL',
+        version: 1,
+        status: 'QUEUED',
+      }),
       {
         id: expect.any(String),
         kind: 'ESTIMATE_APPROVAL',
@@ -261,6 +293,101 @@ describe('Workshop order communications (e2e)', () => {
     expect(text).not.toContain(customerEmail);
     expect(text).not.toContain('Anna Beispiel');
     expect(text).not.toContain(rawToken);
+  });
+
+  it('writes one confirmation mail for a phone approval, and none for a second decision (AUT-3882)', async () => {
+    const { orderId } = await estimateSentByEmail();
+    const version = await versionOfOrder(orderId);
+    const decide = () =>
+      api()
+        .post(`/api/workshop/estimates/${version.id}/approve-advisor`)
+        .set(adminAuth())
+        .send(phoneApproval(version.totalGross));
+
+    await decide().expect(201);
+    await decide().expect(409);
+
+    const mails = await confirmationMails(orderId);
+    expect(mails).toHaveLength(1);
+    expect(mails[0].tenant_id).toBe(tenantId);
+    expect(mails[0].recipient_email).toBe(customerEmail);
+    expect(mails[0].document_locale).toBe('de');
+    expect(mails[0].body).toContain('(Version 1)');
+    expect(mails[0].body).toContain('brutto');
+  });
+
+  it('writes the confirmation in the customer language for a link approval, once (AUT-3882)', async () => {
+    await prisma.customer.update({
+      where: { id: customerId },
+      data: { preferred_language: 'en' },
+    });
+    try {
+      const { orderId, rawToken } = await estimateSentByEmail();
+      const approve = () =>
+        api().post(`/api/public/estimate-approvals/${rawToken}`).send(APPROVE);
+
+      await approve().expect(200);
+      await approve().expect(410);
+
+      const mails = await confirmationMails(orderId);
+      expect(mails).toHaveLength(1);
+      expect(mails[0].document_locale).toBe('en');
+      expect(mails[0].body).toContain('thank you for your order on estimate');
+    } finally {
+      await prisma.customer.update({
+        where: { id: customerId },
+        data: { preferred_language: null },
+      });
+    }
+  });
+
+  it('writes no mail without a confirmed address and tells the advisor in the timeline (AUT-3882)', async () => {
+    const { orderId } = await estimateSentByEmail();
+    const version = await versionOfOrder(orderId);
+    await prisma.customer.update({
+      where: { id: customerId },
+      data: { contact_email_ok: false },
+    });
+    try {
+      await api()
+        .post(`/api/workshop/estimates/${version.id}/approve-advisor`)
+        .set(adminAuth())
+        .send(phoneApproval(version.totalGross))
+        .expect(201);
+
+      expect(await confirmationMails(orderId)).toEqual([]);
+      const entries = (await timeline(orderId)).body.data as Array<{
+        kind: string;
+        version: number | null;
+      }>;
+      expect(entries).toContainEqual(
+        expect.objectContaining({
+          kind: 'ESTIMATE_CONFIRMATION_SKIPPED',
+          version: 1,
+        }),
+      );
+    } finally {
+      await prisma.customer.update({
+        where: { id: customerId },
+        data: { contact_email_ok: true },
+      });
+    }
+  });
+
+  it('serves the estimate PDF by the link only after the decision (AUT-3882)', async () => {
+    const { rawToken } = await estimateSentByEmail();
+    const pdf = () =>
+      api().get(`/api/public/estimate-approvals/${rawToken}/pdf`);
+
+    await pdf().expect(409);
+    await api()
+      .post(`/api/public/estimate-approvals/${rawToken}`)
+      .send(APPROVE)
+      .expect(200);
+
+    const response = await pdf().expect(200);
+    expect(response.headers['content-type']).toContain('application/pdf');
+    expect(response.headers['content-disposition']).toContain('attachment');
   });
 
   it('leaves out the internal notices of the order, and any row that differs from an estimate email in one field', async () => {

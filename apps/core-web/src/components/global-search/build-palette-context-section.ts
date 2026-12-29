@@ -1,4 +1,9 @@
-import { createWorkOrderLoanerBookAction, toWorkOrderLoanerRecord } from '@/features/actions/work-order-loaner-actions'
+import type { LoanerProtocol } from '@/api/loaner-protocol'
+import {
+  createWorkOrderLoanerBookAction,
+  createWorkOrderLoanerMatchPickupAction,
+  toWorkOrderLoanerRecord,
+} from '@/features/actions/work-order-loaner-actions'
 import { requestLoanerReturn } from '@/features/actions/loaner-return-request'
 import { can, type Access } from '@/access/access'
 import type { TyreSet } from '@/api/tyre-storage'
@@ -10,6 +15,7 @@ import {
   createLoanerBookingActions,
   loanerBookingActionId,
   createLoanerBookingPrintAction,
+  createLoanerProtocolPdfActions,
   createLoanerFleetActions,
   LOANER_VEHICLE_SEARCH_PARAM,
   toLoanerBookingActionBooking,
@@ -52,6 +58,7 @@ import {
   type VendorDetailActionContext,
   type VendorStatusActionContext,
 } from '@/features/actions/purchasing-vendor-actions'
+import { createVendorArticleAssignAction, vendorArticlePaletteActions } from '@/features/actions/vendor-article-actions'
 import {
   createVendorOrderSetupActions,
   orderFilePaletteActions,
@@ -71,6 +78,7 @@ import type { SignatureOptions, SignatureRequest } from '@/api/estimate-signatur
 import { workOrderDetailPath } from '@/features/actions/work-order-detail-actions'
 import { buildEstimateSignatureRecord, createEstimateSignatureActions } from '@/features/actions/estimate-signature-actions'
 import { createWorkOrderCarAwayActions } from '@/features/actions/work-order-car-away-actions'
+import { createWorkOrderContactActions } from '@/features/actions/work-order-contact-actions'
 import { createWorkOrderHandoverActions } from '@/features/actions/work-order-handover-actions'
 import { createWorkOrderReadyEmailActions } from '@/features/actions/work-order-ready-email-actions'
 import { pendingNoticeCode } from '@/components/workshop/ready-email-actions'
@@ -130,6 +138,7 @@ type PaletteRecords = {
   bookingRequests?: BookingRequestItem[]
   decidedBookingRequests?: BookingRequestHistoryItem[]
   loanerBooking?: LoanerBooking
+  loanerProtocol?: LoanerProtocol
   customer?: Customer & { vehicles?: Vehicle[] }
   customerNotes?: CustomerNote[]
   customerErasure?: CustomerErasureStatus
@@ -315,6 +324,13 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  const contactItems = mapRegistryActionsToPalette(
+    createWorkOrderContactActions(workshop),
+    input.access,
+    { orderId: order.id, orderStatus: order.status, handedOverAt: order.vehicle_handed_over_at },
+    input.runContexts.workshop,
+    describeOrder,
+  )
   const carAwayItems = mapRegistryActionsToPalette(
     createWorkOrderCarAwayActions(workshop),
     input.access,
@@ -354,7 +370,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   )
   const loaner = order.loanerBooking
   const bookLoanerItems = mapRegistryActionsToPalette(
-    [createWorkOrderLoanerBookAction(workshop)],
+    [createWorkOrderLoanerBookAction(workshop), createWorkOrderLoanerMatchPickupAction(workshop)],
     input.access,
     toWorkOrderLoanerRecord(order),
     input.runContexts.workshop,
@@ -389,6 +405,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...signatureItems,
     ...readyEmailItems,
     ...handoverItems,
+    ...contactItems,
     ...carAwayItems,
     ...rescheduleNoticeItems,
     ...warrantyItems,
@@ -470,13 +487,18 @@ function bookingRequestItems(input: PaletteSectionInput): PaletteContextAction[]
 function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] {
   const booking = input.records.loanerBooking
   if (!booking) return []
-  return mapRegistryActionsToPalette(
-    [createLoanerBookingPrintAction(input.translations.workshop)],
-    input.access,
-    booking,
-    {},
-    () => booking.loanerVehicle?.displayName ?? getLoanerBookingCustomerLabel(booking),
-  )
+  const label = () => booking.loanerVehicle?.displayName ?? getLoanerBookingCustomerLabel(booking)
+  const signedPhases = input.records.loanerProtocol?.signatures.map((signature) => signature.phase) ?? []
+  return [
+    ...mapRegistryActionsToPalette([createLoanerBookingPrintAction(input.translations.workshop)], input.access, booking, {}, label),
+    ...mapRegistryActionsToPalette(
+      createLoanerProtocolPdfActions(input.translations.workshop),
+      input.access,
+      { id: booking.id, signedPhases },
+      {},
+      label,
+    ),
+  ]
 }
 
 /** The "who had the car" page: print the answer on screen and export the chosen vehicle's loans. */
@@ -720,7 +742,7 @@ function vendorItems(input: PaletteSectionInput): PaletteContextAction[] {
   const detail = createVendorDetailActions(input.translations.finance, vendor.is_active)
   const list = createVendorListActions(input.translations.finance)
   return mapRegistryActionsToPalette(
-    [detail.orderSetup, ...Object.values(createVendorOrderSetupActions(input.translations.finance)), ...orderSetupPaletteActions(vendor.id), detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, detail.toggleActive, list.remove],
+    [detail.orderSetup, ...Object.values(createVendorOrderSetupActions(input.translations.finance)), ...orderSetupPaletteActions(vendor.id), createVendorArticleAssignAction(input.translations.finance), ...vendorArticlePaletteActions(vendor.id), detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, detail.toggleActive, list.remove],
     input.access,
     vendor,
     runContext,

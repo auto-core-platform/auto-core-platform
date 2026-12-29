@@ -152,6 +152,14 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'public',
     'Customer estimate approval by signed token. Throttled.',
   ),
+  'PublicEstimateApprovalController.contact': classified(
+    'public',
+    'Workshop phone number behind a signed estimate token. Throttled.',
+  ),
+  'PublicEstimateApprovalController.ask': classified(
+    'public',
+    'Customer question on a signed estimate token. Throttled.',
+  ),
   'PublicEstimateApprovalController.decide': classified(
     'public',
     'Customer estimate approval by signed token. Throttled.',
@@ -159,6 +167,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
   'PublicEstimateApprovalController.readTyrePhoto': classified(
     'public',
     'Customer estimate tyre photo by signed token. Throttled.',
+  ),
+  'PublicEstimateApprovalController.readPdf': classified(
+    'public',
+    'PDF of a decided estimate by signed token. Throttled.',
   ),
   'PublicOnlineBookingController.getProfile': classified(
     'public',

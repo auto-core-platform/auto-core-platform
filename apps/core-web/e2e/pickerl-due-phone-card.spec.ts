@@ -102,7 +102,8 @@ test('WHEN there is no phone consent THEN the card shows the hint in place of th
   await openList(page, ROWS)
 
   const card = page.getByRole('listitem').filter({ hasText: 'W-OHNE-1' })
-  await expect(card.getByTestId('pickerl-card-phone')).toHaveText('Keine Einwilligung')
+  await expect(card.getByTestId('pickerl-no-consent-badge')).toHaveText('Keine Einwilligung')
+  await expect(card.getByText('Einwilligung beim nächsten Besuch oder schriftlich einholen')).toBeVisible()
   await expect(card.locator('a[href^="tel:"]')).toHaveCount(0)
   await expect(card).not.toContainText('+43660333444')
   await expect(card.locator('button')).toHaveCount(2)

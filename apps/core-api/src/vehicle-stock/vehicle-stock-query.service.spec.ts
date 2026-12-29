@@ -239,6 +239,19 @@ describe('VehicleStockQueryService', () => {
   });
 
   describe('detail', () => {
+    it('keeps the intake snapshot out of the stock preparation orders (AUT-3915)', async () => {
+      prisma.vehicle.findFirst.mockResolvedValue({
+        id: 'vehicle-1',
+        ledger_entries: [],
+        sales: [],
+        workshop_orders: [{ id: 'order-1', intake_snapshot: { order: {} } }],
+      });
+
+      const result = await service.detail('vehicle-1');
+
+      expect(result).toHaveProperty('workshop_orders', [{ id: 'order-1' }]);
+    });
+
     it('does not expose identity resolution state from stock detail vehicles', async () => {
       prisma.vehicle.findFirst.mockResolvedValue({
         id: 'vehicle-1',

@@ -8,9 +8,12 @@ import {
   createSalesOrderLinePickAction,
   createSalesOrderLineReleasePicksAction,
 } from '@/features/actions/sales-order-row-actions'
-import { formatQuantityLocalized } from '@/lib/format/display'
+import { formatIsoDatePartsLocalized, formatQuantityLocalized } from '@/lib/format/display'
 import { cn } from '@/lib/utils'
-import { CardLabel, LINE_NUMBER, LINE_PICKED } from './sales-order-line-layout'
+import type { LineState } from './sales-order-line-state'
+import { CardLabel, LINE_STATE } from './sales-order-line-layout'
+import { menuEntry, type MenuEntry } from './SalesOrderMoreMenu'
+import { useLineState, type StateLine } from './sales-order-supply-context'
 import { SalesOrderStockBadge } from './SalesOrderStockBadge'
 import type { PartStock } from './sales-order-stock'
 
@@ -41,106 +44,107 @@ export function LinePartFacts({ sku, stock, testId }: { sku?: string; stock?: Pa
   )
 }
 
-/** "Bereitgelegt" and its reset for one line; each shows only when it has something to do. */
-function LinePickButtons({
-  item,
-  onReleaseLine,
-  onPickLine,
-}: {
-  item: StoredLine
-  onReleaseLine?: LineCallback
-  onPickLine?: LineCallback
-}) {
-  const { t } = useTranslation('sales')
-  const access = useAccess()
-  const pickAction = useMemo(() => createSalesOrderLinePickAction(t), [t])
-  const releaseAction = useMemo(() => createSalesOrderLineReleasePicksAction(t), [t])
-  const pickContext = useMemo(() => (onPickLine ? { onPickLine } : null), [onPickLine])
-  const releaseContext = useMemo(() => (onReleaseLine ? { onReleaseLine } : null), [onReleaseLine])
-  const buttonProps = {
-    record: item,
-    access,
-    variant: 'ghost',
-    size: 'icon',
-    label: '',
-    iconClassName: 'mr-0',
-    className:
-      'min-h-11 min-w-11 text-muted-foreground line-table:pointer-fine:size-7 line-table:pointer-fine:min-h-7 line-table:pointer-fine:min-w-7',
-  } as const
-
-  return (
-    <>
-      {releaseContext && (
-        <RegistryActionButton
-          {...buttonProps}
-          action={releaseAction}
-          runContext={releaseContext}
-          aria-label={t('orders.detail.releaseLinePicks')}
-          title={t('orders.detail.releaseLinePicks')}
-        />
-      )}
-      {pickContext && (
-        <RegistryActionButton
-          {...buttonProps}
-          action={pickAction}
-          runContext={pickContext}
-          aria-label={t('orders.detail.pickLine')}
-          title={t('orders.detail.pickLine')}
-        />
-      )}
-    </>
-  )
+/** Grey rests, blue runs, yellow needs a step soon, red blocks, green is done; always with its text. */
+const TONE: Record<LineState['kind'], string> = {
+  none: 'text-muted-foreground',
+  unknown: 'text-muted-foreground',
+  waiting: 'text-muted-foreground',
+  partly: 'text-muted-foreground',
+  prepared: 'text-warning',
+  ordered: 'text-info',
+  missing: 'text-destructive',
+  ready: 'text-success',
+  collected: 'text-success',
 }
 
-/** "0 von 2", or a check mark with the quantity once all of it is set aside. */
-function PickedQuantity({ itemId, picked, quantity }: { itemId?: string; picked: number; quantity: number }) {
+function useStateText(state: LineState, quantity: number): string {
   const { t, i18n } = useTranslation('sales')
   const format = (value: number) => formatQuantityLocalized(value, i18n.language)
-  const complete = quantity > 0 && picked >= quantity
+  switch (state.kind) {
+    case 'none':
+    case 'unknown':
+      return '–'
+    case 'missing':
+      return t('orders.detail.lineState.missing', { count: state.missing, quantity: format(state.missing) })
+    case 'partly':
+      return t('orders.detail.lineState.partly', { picked: format(state.picked), quantity: format(quantity) })
+    case 'ordered':
+      if (state.overdueSince) return t('orders.detail.lineState.late')
+      if (!state.expected) return t('orders.detail.lineState.ordered')
+      return t('orders.detail.lineState.arrives', {
+        date: formatIsoDatePartsLocalized(state.expected, i18n.language, { weekday: 'short', day: '2-digit', month: '2-digit' }),
+      })
+    default:
+      return t(`orders.detail.lineState.${state.kind}`)
+  }
+}
+
+/** "Bereitgelegt" of one line, only while there is something to set aside. */
+function LinePickButton({ item, onPickLine }: { item: StoredLine; onPickLine: LineCallback }) {
+  const { t } = useTranslation('sales')
+  const access = useAccess()
+  const action = useMemo(() => createSalesOrderLinePickAction(t), [t])
+  const context = useMemo(() => ({ onPickLine }), [onPickLine])
   return (
-    <span
-      data-testid={itemId ? `sales-order-picked-${itemId}` : undefined}
-      className="inline-flex items-center gap-1 whitespace-nowrap"
-    >
-      {complete ? (
-        <>
-          <Check role="img" aria-label={t('orders.detail.pickedComplete')} className="size-4 text-success" />
-          {format(picked)}
-        </>
-      ) : (
-        t('orders.detail.pickedOf', { picked: format(picked), quantity: format(quantity) })
-      )}
-    </span>
+    <RegistryActionButton
+      action={action}
+      record={item}
+      runContext={context}
+      access={access}
+      variant="ghost"
+      size="icon"
+      label=""
+      iconClassName="mr-0"
+      className="min-h-11 min-w-11 shrink-0 text-muted-foreground line-table:pointer-fine:size-7 line-table:pointer-fine:min-h-7 line-table:pointer-fine:min-w-7"
+      aria-label={t('orders.detail.pickLine')}
+      title={t('orders.detail.pickLine')}
+    />
   )
 }
 
-/** How much of the line is set aside; free text and labor have nothing to set aside. */
-export function LinePickedCell({
+/** "Stand": exactly one statement about the part, and the step that sets it aside (AUT-4741). */
+export function LineStateCell({
   item,
-  quantity,
-  hasPart,
+  line,
+  stock,
   className,
-  onReleaseLine,
   onPickLine,
 }: {
   /** The stored line; unset until a new line is saved. */
   item?: StoredLine
-  quantity: number
-  hasPart: boolean
+  line: Pick<StateLine, 'catalogItemId' | 'hasPart' | 'quantity'>
+  stock?: PartStock
   /** Height of the content, to stand level with the cells beside it. */
   className?: string
-  onReleaseLine?: LineCallback
   onPickLine?: LineCallback
 }) {
   const { t } = useTranslation('sales')
-  const picked = Number(item?.picked_quantity ?? 0)
+  const state = useLineState({ ...line, id: item?.id, picked: Number(item?.picked_quantity ?? 0) }, stock)
+  const text = useStateText(state, line.quantity)
+  const late = state.kind === 'ordered' && state.overdueSince !== null
   return (
-    <div role="cell" className={cn('min-w-0', LINE_PICKED, LINE_NUMBER)}>
-      <CardLabel>{t('orders.detail.columns.picked')}</CardLabel>
-      <span className={cn('flex items-center gap-1 line-table:justify-end line-table:gap-0.5', className)}>
-        {item && <LinePickButtons item={item} onReleaseLine={onReleaseLine} onPickLine={onPickLine} />}
-        {hasPart || picked > 0 ? <PickedQuantity itemId={item?.id} picked={picked} quantity={quantity} /> : '–'}
+    <div role="cell" className={cn('min-w-0', LINE_STATE)}>
+      <CardLabel>{t('orders.detail.columns.state')}</CardLabel>
+      <span className={cn('flex items-center justify-between gap-1', className)}>
+        <span
+          data-testid={item ? `sales-order-line-state-${item.id}` : undefined}
+          data-state={state.kind}
+          className={cn('inline-flex min-w-0 items-center gap-1 text-xs font-medium', late ? 'text-warning' : TONE[state.kind])}
+        >
+          {state.kind === 'ready' || state.kind === 'collected' ? <Check aria-hidden="true" className="size-4 shrink-0" /> : null}
+          {text}
+        </span>
+        {item && onPickLine ? <LinePickButton item={item} onPickLine={onPickLine} /> : null}
       </span>
     </div>
   )
+}
+
+/** "Position zurücksetzen" for the line menu; none while nothing is set aside. */
+export function useReleaseEntry(item: StoredLine | undefined, onReleaseLine: LineCallback | undefined): MenuEntry[] {
+  const { t } = useTranslation('sales')
+  const access = useAccess()
+  return item && onReleaseLine
+    ? menuEntry(createSalesOrderLineReleasePicksAction(t), item, { onReleaseLine }, access)
+    : []
 }

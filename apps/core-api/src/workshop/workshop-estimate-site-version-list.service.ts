@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { resolveEstimateScope } from './workshop-estimate-scope.js';
+import { resolveEstimateReadScope } from './workshop-estimate-scope.js';
 import {
   listSiteEstimateVersionsPage,
   type ListSiteEstimateVersionsFilters,
@@ -69,7 +69,7 @@ export class WorkshopEstimateSiteVersionListService {
   }
 
   private scope() {
-    return resolveEstimateScope({
+    return resolveEstimateReadScope({
       prisma: this.prisma,
       tenantContext: this.tenantContext,
       siteContext: this.siteContext,

@@ -1,3 +1,4 @@
+import { generateId } from '@/lib/id'
 import type { components } from '@/api/generated/openapi'
 import type { Customer } from '@/api/types'
 import type { TyreSet } from '@/api/tyre-storage'
@@ -153,5 +154,5 @@ export function buildCheckInBody(draft: EinlagernDraft, measurement: components[
 }
 
 export function newIdempotencyKey(): string {
-  return globalThis.crypto.randomUUID()
+  return generateId()
 }

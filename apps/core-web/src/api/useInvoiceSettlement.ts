@@ -212,6 +212,39 @@ export function useInvoiceSettlement(invoiceId: string | undefined) {
   })
 }
 
+export type RecordSettlementInput = {
+  method: 'CASH' | 'CARD'
+  /** Part amount (`200.00`); omitted, the whole open amount is collected. */
+  amount?: string
+  externalReceiptNumber?: string
+  externalReceiptDate?: string
+  /** Book although the API asked back about date or receipt number (AUT-3327). */
+  confirmWarnings?: boolean
+}
+
+/** One record request; the same key with the same values is answered with the first booking. */
+export async function postSettlement(
+  invoiceId: string,
+  input: RecordSettlementInput & { idempotencyKey: string },
+): Promise<SettlementResponse> {
+  const response = await fetchWithAuth(`/api/invoices/${invoiceId}/settlement`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      idempotencyKey: input.idempotencyKey,
+      method: input.method,
+      amount: input.amount,
+      externalReceiptNumber: input.externalReceiptNumber,
+      externalReceiptDate: input.externalReceiptDate,
+      confirmWarnings: input.confirmWarnings,
+    }),
+  })
+  const body = (await response.json().catch(() => ({}))) as SettlementResponse & { message?: string }
+  throwIfSettlementResponseNotOk(response, body, 'settlement.errors.recordFailed')
+  return body
+}
+
 export function useRecordSettlement(
   invoiceId: string,
   /** A failed attempt turned out to be booked once the settlement was reloaded. */
@@ -236,39 +269,14 @@ export function useRecordSettlement(
     // AUT-3340: offline is handled by the delivery, which says so instead of pausing silently.
     networkMode: 'always',
     mutationKey: [...invoiceKeys.all, 'settlement', 'record'],
-    mutationFn: async (input: {
-      method: 'CASH' | 'CARD'
-      /** Part amount (`200.00`); omitted, the whole open amount is collected. */
-      amount?: string
-      externalReceiptNumber?: string
-      externalReceiptDate?: string
-      /** Book although the API asked back about date or receipt number (AUT-3327). */
-      confirmWarnings?: boolean
-    }) => {
+    mutationFn: async (input: RecordSettlementInput) => {
       const idempotencyKey = idempotency.next()
       return delivery.deliver<SettlementResponse>({
         idempotencyKey,
         readState: () => fetchSettlement(invoiceId),
         send: async () => {
           idempotency.sent(idempotencyKey)
-          const response = await fetchWithAuth(`/api/invoices/${invoiceId}/settlement`, {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              idempotencyKey,
-              method: input.method,
-              amount: input.amount,
-              externalReceiptNumber: input.externalReceiptNumber,
-              externalReceiptDate: input.externalReceiptDate,
-              confirmWarnings: input.confirmWarnings,
-            }),
-          })
-          const body = (await response.json().catch(() => ({}))) as SettlementResponse & {
-            message?: string
-          }
-          throwIfSettlementResponseNotOk(response, body, 'settlement.errors.recordFailed')
-          return body
+          return postSettlement(invoiceId, { ...input, idempotencyKey })
         },
       })
     },

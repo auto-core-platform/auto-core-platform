@@ -128,6 +128,13 @@ export function pickOrderNotEligibleError(
   });
 }
 
+export function pickEstimateDeclinedError(): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    code: 'WORKSHOP_PICK_ESTIMATE_DECLINED',
+    message: 'The estimate of this order was declined. Parts cannot be picked.',
+  });
+}
+
 export function pickDestinationNotToteError(): UnprocessableEntityException {
   return new UnprocessableEntityException({
     code: 'WORKSHOP_PICK_DESTINATION_NOT_TOTE',

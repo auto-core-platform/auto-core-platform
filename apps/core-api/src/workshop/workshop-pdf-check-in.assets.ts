@@ -5,7 +5,8 @@ import type { WorkshopCheckInEvidenceSnapshot } from './workshop-check-in-eviden
 
 export type WorkshopCheckInPdfEmbeddedMedia = {
   photoDataUrls: Record<string, string>;
-  signatureDataUrl: string;
+  /** Null when the check-in was completed without the customer. */
+  signatureDataUrl: string | null;
 };
 
 type WorkshopMediaReader = {
@@ -44,10 +45,21 @@ export async function embedWorkshopCheckInPdfMedia(
     photoDataUrls[photo.id] = toDataUrl(photo.mime_type, bytes);
   }
 
+  const signatureDataUrl = snapshot.signature
+    ? await loadSignatureDataUrl(deps, snapshot.signature)
+    : null;
+
+  return { photoDataUrls, signatureDataUrl };
+}
+
+async function loadSignatureDataUrl(
+  deps: Parameters<typeof embedWorkshopCheckInPdfMedia>[0],
+  signature: NonNullable<WorkshopCheckInEvidenceSnapshot['signature']>,
+): Promise<string> {
   const signatureMedia = await deps.prisma.workshopMedia.findFirst({
     where: {
       tenant_id: deps.tenantId,
-      id: snapshot.signature.media_id,
+      id: signature.media_id,
       check_in_id: deps.checkInId,
       purpose: WorkshopMediaPurpose.CHECK_IN_SIGNATURE,
     },
@@ -68,13 +80,11 @@ export async function embedWorkshopCheckInPdfMedia(
     signatureMedia.storage_key,
   );
   const signatureHash = sha256Buffer(signatureBytes);
-  if (signatureHash !== snapshot.signature.content_sha256) {
+  if (signatureHash !== signature.content_sha256) {
     throw new Error(
       'Check-in signature bytes do not match frozen evidence digest',
     );
   }
 
-  const signatureDataUrl = toDataUrl(signatureMedia.mime_type, signatureBytes);
-
-  return { photoDataUrls, signatureDataUrl };
+  return toDataUrl(signatureMedia.mime_type, signatureBytes);
 }

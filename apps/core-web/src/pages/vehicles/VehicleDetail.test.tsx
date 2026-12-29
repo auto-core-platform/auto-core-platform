@@ -176,6 +176,10 @@ describe('VehicleDetail', () => {
     vi.mocked(vehiclesApi.useUpdateVehicle).mockReturnValue({
       mutateAsync,
     } as unknown as ReturnType<typeof vehiclesApi.useUpdateVehicle>)
+    vi.mocked(vehiclesApi.useResolveVehicleIdentity).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof vehiclesApi.useResolveVehicleIdentity>)
     vi.mocked(vehiclesApi.useVehicleIdentityLookup).mockReturnValue({
       data: { available: false, suggestion: null },
       isLoading: false,

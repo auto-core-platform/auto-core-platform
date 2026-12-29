@@ -1728,12 +1728,11 @@
         "netDaysHint": "Leer = 30 Tage",
         "skontoDays": "Skontotage",
         "skontoPercent": "Skonto %",
-        "save": "Speichern",
         "saved": "Zahlungsbedingungen gespeichert",
         "saveFailed": "Zahlungsbedingungen nicht gespeichert",
         "errors": {
-          "number": "Ganze Zahl ab 0 eingeben",
-          "percent": "Prozent von 0 bis 100 eingeben",
+          "number": "Ganze Zahl von 0 bis 365 eingeben",
+          "percent": "0 bis 100 %, höchstens 2 Nachkommastellen",
           "skontoPair": "Skontotage und Skonto % zusammen",
           "skontoWindow": "Skontotage kürzer als Zahlungsziel"
         }
@@ -1748,7 +1747,13 @@
         "prev": "Zurück",
         "next": "Weiter",
         "page": "Seite {{page}} von {{pages}}",
-        "noOpen": "Keine offenen Rechnungen"
+        "noOpen": "Keine offenen Rechnungen",
+        "search": "Rechnungsnummer",
+        "from": "Von",
+        "to": "Bis",
+        "sum": "Summe gebucht: {{amount}}",
+        "openAll": "Alle in Eingangsrechnungen öffnen",
+        "noMatch": "Keine Treffer"
       },
       "contacts": {
         "email": "E-Mail",
@@ -1785,7 +1790,6 @@
         "city": "Ort",
         "country": "Land (ISO)",
         "vatId": "UID-Nummer",
-        "save": "Speichern",
         "saved": "Anschrift gespeichert",
         "saveFailed": "Anschrift nicht gespeichert"
       },
@@ -1795,7 +1799,6 @@
         "bic": "BIC",
         "bicHint": "Optional",
         "ibanPlaceholder": "AT61 1904 3002 3457 3201",
-        "save": "Speichern",
         "saved": "Bankverbindung gespeichert",
         "saveFailed": "Bankverbindung nicht gespeichert",
         "auditInfo": "Bankdaten sind betrugsrelevant. Jede Änderung wird mit Benutzer und Zeitpunkt protokolliert.",
@@ -1817,9 +1820,47 @@
       },
       "costType": {
         "title": "Standard-Kostenart",
-        "save": "Speichern",
         "saved": "Kostenart gespeichert",
         "saveFailed": "Kostenart nicht gespeichert"
+      },
+      "saveBar": {
+        "save": "Speichern",
+        "unsaved": "Nicht gespeichert: {{sections}}"
+      },
+      "ordering": {
+        "title": "Bestellen und Liefern",
+        "hintLabel": "Info zum Liefertermin",
+        "suggestionRule": "Neue Bestellungen schlagen den Liefertermin vor: vor Bestellschluss ab heute, sonst ab dem nächsten Werktag. Wochenenden und hinterlegte Feiertage zählen nicht.",
+        "leadDays": "Lieferzeit (Werktage)",
+        "cutoff": "Bestellschluss",
+        "portalUrl": "Portal-Link",
+        "openPortal": "Portal öffnen",
+        "addresses": "Weitere Adressen",
+        "noAddresses": "Keine weiteren Adressen",
+        "kinds": {
+          "RETURN": "Retoure",
+          "PICKUP": "Abholung"
+        },
+        "add": {
+          "RETURN": "Retourenadresse",
+          "PICKUP": "Abholadresse"
+        },
+        "parts": {
+          "label": "Bezeichnung",
+          "street": "Straße",
+          "zip": "PLZ",
+          "city": "Ort",
+          "country": "Land (ISO)"
+        },
+        "remove": "Entfernen",
+        "removeAria": "{{title}} entfernen",
+        "saved": "Lieferdaten gespeichert",
+        "saveFailed": "Lieferdaten nicht gespeichert",
+        "errors": {
+          "leadDays": "Ganze Zahl von 0 bis 30 eingeben",
+          "portalUrl": "Link mit http:// oder https:// eingeben",
+          "cutoff": "Uhrzeit als HH:MM eingeben"
+        }
       },
       "history": {
         "title": "Änderungen",
@@ -1869,7 +1910,8 @@
         "nameRequired": "Name darf nicht leer sein",
         "accountNumberRequired": "Kontonummer darf nicht leer sein",
         "nameTooLong": "Name darf höchstens {{max}} Zeichen haben",
-        "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben"
+        "accountNumberTooLong": "Kontonummer darf höchstens {{max}} Zeichen haben",
+        "phoneInvalid": "Keine gültige Telefonnummer"
       },
       "duplicateHint": "Ähnlich: {{name}} (Kreditorennummer {{accountNumber}}),",
       "duplicateHintNoAccount": "Ähnlich: {{name}},",
@@ -1878,7 +1920,9 @@
       "duplicateMatchVatId": "gleiche UID",
       "duplicateMatchIban": "gleiche IBAN",
       "duplicateMatchEmail": "gleiche E-Mail",
-      "openExisting": "Öffnen"
+      "openExisting": "Öffnen",
+      "moreDetails": "Weitere Angaben",
+      "ownCustomerNumber": "Unsere Kundennummer"
     }
   },
   "purchaseInvoices": {
@@ -3864,5 +3908,40 @@
       "removeWrong": "Falsches Teil {{number}} entfernen",
       "addWrong": "Falsches Teil erfassen"
     }
+  },
+  "vendorArticles": {
+    "actions": "Aktionen",
+    "assign": "Artikel zuordnen",
+    "edit": "Artikel ändern",
+    "editNamed": "{{name}} ändern",
+    "remove": "Zuordnung entfernen",
+    "removeNamed": "{{name}} entfernen",
+    "removeConfirm": "Entfernen",
+    "save": "Speichern",
+    "part": "Teil",
+    "partSearch": "Teil suchen",
+    "changePart": "Anderes Teil",
+    "noPart": "Kein Teil gefunden",
+    "cost": "EK netto",
+    "choosePart": "Teil auswählen",
+    "invalidCost": "EK ungültig, z. B. 12,50",
+    "empty": "Noch leer. Wareneingang buchen oder Artikel zuordnen.",
+    "requestFailed": "Speichern fehlgeschlagen",
+    "hintNumber": "Lieferanten-Nr. {{number}}",
+    "hintCost": "Letzter EK {{price}}"
+  },
+  "checkout": {
+    "gross": "Brutto",
+    "downPayments": "Anzahlungen",
+    "recipient": "Empfänger",
+    "amountToPay": "Zu zahlen",
+    "issuedOpen": "Rechnung {{number}} ausgestellt, Zahlung offen",
+    "draftOnly": "Rechnungsentwurf angelegt, noch nicht ausgestellt",
+    "openDraft": "Entwurf öffnen",
+    "openInvoice": "Rechnung öffnen",
+    "amountChanged": "Betrag geändert. Bitte erneut kassieren.",
+    "paid": "Rechnung {{number}} bezahlt",
+    "failed": "Kassieren fehlgeschlagen.",
+    "rejected": "Zahlung abgelehnt."
   }
 }

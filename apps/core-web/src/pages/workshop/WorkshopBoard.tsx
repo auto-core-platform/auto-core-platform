@@ -14,16 +14,14 @@ import { CardSkeleton } from '@/components/ui/skeleton-presets'
 import { WorkshopOrderCardOverlay } from '@/components/workshop/WorkshopOrderCard'
 import { BoardViewToggle } from '@/components/workshop/BoardViewToggle'
 import { BoardConnectionNotice } from '@/components/workshop/BoardConnectionNotice'
-import { useDndSensors } from '@/hooks/useDndSensors'
-import { createWorkshopBoardAnnouncements } from './workshop-board-announcements'
 import { WorkshopBoardColumn } from './WorkshopBoardColumn'
 import { mechanicLoadOrders } from './workshop-board-load'
+import { CustomerContactProvider } from '@/components/workshop/CustomerContactProvider'
 import { WorkshopBoardCompletedSection } from './WorkshopBoardCompletedSection'
 import { WorkshopBoardNoMatchLinks } from './WorkshopBoardNoMatchLinks'
 import { WorkshopBoardEmptyResources } from './WorkshopBoardEmptyResources'
 import { WorkshopBoardLoadError } from '@/components/workshop/WorkshopBoardLoadError'
 import { workshopBoardAutoScroll, workshopBoardCollisionDetection } from './workshop-board-collision'
-import { createWorkshopBoardDragHandlers } from './workshop-board-drag-handlers'
 import { buildQuickAssignTargets } from './workshop-board-model'
 import { withMechanicAvailability } from './workshop-board-assign-targets'
 import { workshopBoardScrollerClassName } from './workshop-board-column-styles'
@@ -32,12 +30,21 @@ import { WORKSHOP_BOARD_VIEW_MODE_KEY } from './workshop-board-view-mode'
 import { useWorkshopBoardMatches } from './useWorkshopBoardMatches'
 import { useWorkshopBoardUrlState } from './useWorkshopBoardUrlState'
 import { WorkshopBoardSearchBar } from './WorkshopBoardSearchBar'
+import { WorkshopBoardMechanicFilter } from './WorkshopBoardMechanicFilter'
 import { BoardDayNav } from './BoardDayNav'
 import { useBoardDay } from './useBoardDay'
 import { useWorkshopBoardData } from './useWorkshopBoardData'
 import { useWorkshopBoardAssignment } from './useWorkshopBoardAssignment'
 import { BoardHandoverDialog } from './BoardHandoverDialog'
 import { BoardBayRemovalDialog } from './BoardBayRemovalDialog'
+import { boardReassignAction } from './board-reassign-action'
+import { BoardNoShowProvider } from './BoardNoShowProvider'
+import { BoardStepContext } from './board-step-context'
+import { useWorkshopBoardDrag } from './useWorkshopBoardDrag'
+import { BoardAcceptDialog } from './BoardAcceptDialog'
+
+/** The assignment a card hints at: the one that is not the view's column axis. */
+const ASSIGNMENT_HINT_KIND = { mechanic: 'bay', bay: 'mechanic', status: null } as const
 
 function WorkshopBoardDragPreview({ order }: { order: BoardOrder | null }) {
   if (!order) return null
@@ -64,7 +71,6 @@ export default function WorkshopBoard() {
   const { t } = useTranslation('workshop')
   const urlState = useWorkshopBoardUrlState()
   const { viewMode, setViewMode } = urlState
-  const [activeId, setActiveId] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     try {
@@ -79,7 +85,6 @@ export default function WorkshopBoard() {
     boardDay.date,
     viewMode === 'status',
   )
-  const sensors = useDndSensors()
   const canAssign = can(useAccess(), 'workshop.board.assign')
 
   const orders = React.useMemo(() => boardData?.data ?? [], [boardData])
@@ -124,109 +129,114 @@ export default function WorkshopBoard() {
     urlState.partsWaiting,
   )
 
-  const accessibility = React.useMemo(
-    () => ({ announcements: createWorkshopBoardAnnouncements(orders, columns, viewMode, t) }),
-    [orders, columns, viewMode, t],
-  )
-
-  const { matchingIds, visibleCompleted, matchCount, readyCount } = useWorkshopBoardMatches(
+  const { filters, matchingIds, toggleCounts, visibleCompleted, matchCount, readyCount } = useWorkshopBoardMatches(
     orders,
     completedOrders,
     urlState,
+    mechanicNameById,
   )
 
-  const activeOrder = activeId ? orders.find((order) => order.id === activeId) ?? null : null
-
-  const columnLabels = React.useMemo(
-    () => new Map(columns.map((column) => [column.id, column.label])),
-    [columns],
-  )
-  const dragHandlers = React.useMemo(
-    () => createWorkshopBoardDragHandlers(viewMode, orders, setActiveId, performBoardAssign, columnLabels),
-    [viewMode, orders, performBoardAssign, columnLabels],
+  const { sensors, accessibility, activeId, activeOrder, dragHandlers, nextStep } = useWorkshopBoardDrag(
+    viewMode,
+    orders,
+    columns,
+    performBoardAssign,
   )
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        className="mb-0"
-        title={t('board.title')}
-        actions={<BoardViewToggle value={viewMode} onChange={setViewMode} />}
-      />
+    <CustomerContactProvider>
+      <div className="space-y-6">
+        <PageHeader
+          className="mb-0"
+          title={t('board.title')}
+          actions={<BoardViewToggle value={viewMode} onChange={setViewMode} />}
+        />
 
-      <BoardDayNav date={boardDay.date} isToday={boardDay.isToday} hrefFor={boardDay.hrefFor} />
+        <BoardDayNav date={boardDay.date} isToday={boardDay.isToday} hrefFor={boardDay.hrefFor} />
 
-      <BoardConnectionNotice loadedAt={boardLoadedAt} onReconnect={reloadBoard} />
+        <BoardConnectionNotice loadedAt={boardLoadedAt} onReconnect={reloadBoard} />
 
-      {isLoading ? (
-        <WorkshopBoardLoading />
-      ) : hasLoadError ? (
-        <WorkshopBoardLoadError onRetry={retryLoad} />
-      ) : (
-        <>
-          <WorkshopBoardSearchBar
-            query={urlState.query}
-            partsWaiting={urlState.partsWaiting}
-            overdue={urlState.overdue}
-            matchCount={matchCount}
-            readyCount={readyCount}
-            noMatchHelp={<WorkshopBoardNoMatchLinks urlState={urlState} boardDay={boardDay} />}
-            onQueryChange={urlState.setQuery}
-            onPartsWaitingChange={urlState.setPartsWaiting}
-            onOverdueChange={urlState.setOverdue}
-            onClear={urlState.clearFilters}
-          />
-
-          {showEmptyResources && <WorkshopBoardEmptyResources mode={viewMode} />}
-
-          <DndContext
-            sensors={sensors}
-            accessibility={accessibility}
-            collisionDetection={workshopBoardCollisionDetection}
-            autoScroll={workshopBoardAutoScroll}
-            measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-            onDragStart={dragHandlers.onDragStart}
-            onDragEnd={dragHandlers.onDragEnd}
-            onDragCancel={dragHandlers.onDragCancel}
-          >
-            <HorizontalScrollArea
-              layout="workshop-board"
-              className={workshopBoardScrollerClassName(activeId !== null)}
-              contentClassName="gap-4"
-              ariaLabel={t('board.columnsAriaLabel')}
-            >
-              {columns.map((col) => (
-                <WorkshopBoardColumn
-                  key={col.id}
-                  id={col.id}
-                  label={col.label}
-                  presence={col.presence}
-                  orders={col.orders}
-                  activeId={activeId}
-                  matchingIds={matchingIds}
-                  quickAssignTargets={quickAssignTargets}
-                  assignmentHintKind={viewMode === 'mechanic' ? 'bay' : viewMode === 'bay' ? 'mechanic' : null}
-                  pendingMoves={pendingMoves}
-                  mechanicNameById={mechanicNameById}
-                  onQuickAssign={performBoardAssign}
-                  onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
-                  canAssign={lanesAssignable}
-                  targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
-                  loadOrders={mechanicLoadOrders(orders, col.id)}
+        {isLoading ? (
+          <WorkshopBoardLoading />
+        ) : hasLoadError ? (
+          <WorkshopBoardLoadError onRetry={retryLoad} />
+        ) : (
+          <>
+            <WorkshopBoardSearchBar
+              filters={filters}
+              toggleCounts={toggleCounts}
+              mechanicFilter={
+                <WorkshopBoardMechanicFilter
+                  viewMode={viewMode}
+                  mechanics={mechanicNameById}
+                  value={filters.mechanicId}
+                  onChange={urlState.setMechanicId}
                 />
-              ))}
-              <WorkshopBoardCompletedSection orders={visibleCompleted} filtered={matchCount !== null} />
-            </HorizontalScrollArea>
+              }
+              matchCount={matchCount}
+              readyCount={readyCount}
+              noMatchHelp={<WorkshopBoardNoMatchLinks filters={filters} boardDay={boardDay} />}
+              onQueryChange={urlState.setQuery}
+              onToggleChange={urlState.setToggle}
+              onClear={urlState.clearFilters}
+            />
 
-            <DragOverlay dropAnimation={null}>
-              <WorkshopBoardDragPreview order={activeOrder} />
-            </DragOverlay>
-          </DndContext>
+            {showEmptyResources && <WorkshopBoardEmptyResources mode={viewMode} />}
 
-          <BoardHandoverDialog request={handoverRequest} onConfirm={confirmHandover} onCancel={cancelHandover} />
-          <BoardBayRemovalDialog orderNumber={bayRemovalOrderNumber} onConfirm={confirmBayRemoval} onCancel={cancelBayRemoval} />
-        </>
-      )}
-    </div>
+            <BoardNoShowProvider>
+              <BoardStepContext.Provider value={nextStep.step}>
+                <DndContext
+                  sensors={sensors}
+                  accessibility={accessibility}
+                  collisionDetection={workshopBoardCollisionDetection}
+                  autoScroll={workshopBoardAutoScroll}
+                  measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+                  onDragStart={dragHandlers.onDragStart}
+                  onDragEnd={dragHandlers.onDragEnd}
+                  onDragCancel={dragHandlers.onDragCancel}
+                >
+                  <HorizontalScrollArea
+                    layout="workshop-board"
+                    className={workshopBoardScrollerClassName(activeId !== null)}
+                    contentClassName="gap-4"
+                    ariaLabel={t('board.columnsAriaLabel')}
+                  >
+                    {columns.map((col) => (
+                      <WorkshopBoardColumn
+                        key={col.id}
+                        column={col}
+                        activeId={activeId}
+                        matchingIds={matchingIds}
+                        quickAssignTargets={quickAssignTargets}
+                        assignmentHintKind={ASSIGNMENT_HINT_KIND[viewMode]}
+                        pendingMoves={pendingMoves}
+                        mechanicNameById={mechanicNameById}
+                        onQuickAssign={performBoardAssign}
+                        onQuickUnassign={(orderId, kind) => performBoardAssign(orderId, null, kind)}
+                        canAssign={lanesAssignable}
+                        targetHours={viewMode === 'mechanic' ? targetHoursById.get(col.id) : undefined}
+                        loadOrders={mechanicLoadOrders(orders, col.id)}
+                        headerAction={boardReassignAction(col, lanesAssignable, boardDay.date)}
+                        blockedText={nextStep.dropBlockText(activeOrder, col.id)}
+                      />
+                    ))}
+                    <WorkshopBoardCompletedSection orders={visibleCompleted} filtered={matchCount !== null} />
+                  </HorizontalScrollArea>
+
+                  <DragOverlay dropAnimation={null}>
+                    <WorkshopBoardDragPreview order={activeOrder} />
+                  </DragOverlay>
+                </DndContext>
+              </BoardStepContext.Provider>
+            </BoardNoShowProvider>
+
+            <BoardAcceptDialog order={nextStep.accepting} onClose={nextStep.closeAccept} />
+
+            <BoardHandoverDialog request={handoverRequest} onConfirm={confirmHandover} onCancel={cancelHandover} />
+            <BoardBayRemovalDialog orderNumber={bayRemovalOrderNumber} onConfirm={confirmBayRemoval} onCancel={cancelBayRemoval} />
+          </>
+        )}
+      </div>
+    </CustomerContactProvider>
   )
 }

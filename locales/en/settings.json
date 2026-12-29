@@ -2544,7 +2544,8 @@
         "shop-supplies": "Shop supplies",
         "accounting": "Accounting",
         "branding": "Letterhead",
-        "standard-fees": "Standard fees"
+        "standard-fees": "Standard fees",
+        "loaner-terms": "Loan terms"
       },
       "accounting": {
         "open": "Edit in accounting export",
@@ -2645,6 +2646,31 @@
       "info": "Freight and packaging on a supplier bill with order lines are split over the articles by goods value and raise the stock value. Without a line they stay an expense.",
       "saved": "Saved",
       "saveFailed": "Could not save"
+    },
+    "loanerTerms": {
+      "title": "Loan terms",
+      "info": "Every approval stores a new version. Handed-over records keep their text. Sample without legal review: please check before approving. Placeholders such as {drivers} are filled in on the record.",
+      "infoLabel": "About the loan terms",
+      "loadFailed": "Could not load loan terms",
+      "saveFailed": "Approval failed",
+      "saved": "Loan terms approved",
+      "approved": "Approved version {{version}} of {{date}}",
+      "none": "Nothing approved yet (sample text)",
+      "approve": "Approve",
+      "body": "Text",
+      "useSample": "Load sample text",
+      "deductible": "Deductible (€)",
+      "fineProcessing": "Fee per fine (€)",
+      "fuelSurcharge": "Refuelling handling (€)",
+      "freeKm": "Free kilometres",
+      "pricePerKm": "Price per km (€)",
+      "accidentPhone": "Phone in case of accident",
+      "returnPlace": "Return location",
+      "vignette": "Vignette present",
+      "casco": "Own-damage cover",
+      "amountInvalid": "Please enter a valid value",
+      "bodyRequired": "Enter the text",
+      "sample": "1. Who may drive. Only the persons named here: {drivers}. They need a valid driving licence of the required class and must be fit to drive.\n\n2. Purpose and area. Normal road use only. Not allowed: racing, driving lessons, lending to others, commercial transport. Driving abroad only where named here: {countries}.\n\n3. Care. Please treat the vehicle with care, lock it and heed warning lights. No smoking. Animals only by arrangement.\n\n4. Fuel or electricity. Return with the same level. Missing fuel is charged at the daily price{fuelSurcharge}.\n\n5. Fines and tolls. You pay fines, tolls and parking charges from the loan period as far as you or your driver caused them. Motorway vignette present: {vignette}. If an authority asks for the driver, we give name and address. On request you tell us at once who drove.{processingFee}\n\n6. Accident, damage, theft. Secure the scene and call us at once: {accidentPhone}. In case of injury, theft, wildlife collision or dispute, call the police. Fill in the accident report.\n\n7. Liability. You are liable for damage that you or a driver under point 1 caused through fault. You are not liable for damage none of you caused, such as hail. In case of slight negligence you are liable per damage up to the deductible at most. This limit does not apply to intent or gross negligence, or if you let a person drive who is not named. You do not pay for normal wear. Insurance: third-party yes; own-damage cover {casco}.\n\n8. Return. On time at the agreed place. We tell you when your vehicle is ready; please bring the loaner back by the next working day. We check its condition together where possible.\n\n9. Data. We keep name, address and loan period for {retentionMonths} months after the return for requests from authorities. Licence data is deleted 30 days after the return. With open damage we keep it longer.\n\n10. Your statutory rights remain unaffected."
     }
   },
   "accountingExport": {
@@ -3881,6 +3907,14 @@
       "confirmBody": "Deleted data cannot be restored.",
       "loadFailed": "Retention not loaded",
       "approveFailed": "Approval not saved"
+    },
+    "privacy": {
+      "label": "Privacy policy (link)",
+      "info": "The booking page links this address in its privacy notice. The workshop is responsible for the content. Empty: no link.",
+      "save": "Save link",
+      "saved": "Privacy link saved",
+      "unchanged": "Nothing changed",
+      "invalid": "Enter an address with https://"
     }
   },
   "tyreStorage": {
@@ -4513,5 +4547,25 @@
   "purchaseContractText": {
     "title": "Purchase contract: wording not confirmed by a lawyer",
     "body": "Text version {{version}} is not yet confirmed by a lawyer. Have it checked before use."
+  },
+  "kpiPersonReport": {
+    "title": "Per-person evaluation",
+    "off": "Off",
+    "on": "On",
+    "basisLabel": "Basis *",
+    "basis": {
+      "WORKS_AGREEMENT": "Works agreement in place",
+      "NO_WORKS_COUNCIL_CONSENT": "No works council, staff informed and consenting"
+    },
+    "hintAt": "This report shows the performance of individual employees. If there is a works council, it usually needs its consent through a works agreement (§§ 96, 96a ArbVG). Without a works council, each employee’s consent may be required (§ 10 AVRAG). Please clarify this before turning it on and inform your team.",
+    "hintDe": "This report shows the performance of individual employees. If there is a works council, it has a right of co-determination (§ 87(1) no. 6 BetrVG). Please clarify this before turning it on and inform your team.",
+    "enable": "Turn on",
+    "disable": "Turn off",
+    "chooseBasis": "Choose a basis.",
+    "confirmed": "Confirmed by {{name}} on {{date}}",
+    "enabledToast": "Per-person evaluation is on.",
+    "disabledToast": "Per-person evaluation is off.",
+    "saveFailed": "Could not save the setting.",
+    "loadFailed": "Could not load the setting."
   }
 }

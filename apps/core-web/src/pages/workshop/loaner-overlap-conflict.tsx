@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
-import { getErrorBody } from '@/lib/error-utils'
+import { getErrorBody, getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 
 export type OverlapConflict = { customerLabel: string; plannedFrom: string; plannedTo: string }
@@ -20,6 +21,17 @@ export function readBookedPeriod(error: unknown): BookedPeriod | null {
   const body = getErrorBody(error) as Partial<BookedPeriod> | undefined
   if (!body?.bookedFrom || !body.bookedTo) return null
   return { bookedFrom: body.bookedFrom, bookedTo: body.bookedTo, ...(body.bookedBy ? { bookedBy: body.bookedBy } : {}) }
+}
+
+/** A refused return date: the booking it collides with is shown inline, any other error as a toast. */
+export function reportExtendFailure(
+  error: unknown,
+  showConflict: (conflict: OverlapConflict | BookedPeriod) => void,
+  fallback: string,
+) {
+  const conflict = readOverlapConflict(error) ?? readBookedPeriod(error)
+  if (conflict) showConflict(conflict)
+  else toast.error(getErrorMessage(error, fallback))
 }
 
 /** The inline error that names the booking a change collides with, or at least its period. */

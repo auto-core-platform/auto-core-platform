@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatNumber, formatTimeInZone } from '@/lib/format'
+import { TASK_FACT_LABEL } from './task-detail-look'
 import { isOccurredAtInFuture, toLocalParts, toOccurredAt } from '@/components/hr/attendance-entry-form'
 
 const NO_ENTRIES: WorkshopLaborEntry[] = []
@@ -118,14 +119,14 @@ function EntryRow({ orderId, entry, timezone, context }: { orderId: string; entr
   const action = useMemo(() => createTaskLaborCorrectButtonAction(entry, t('taskList.labor.correct')), [entry, t])
   const hours = hoursOf(entry)
   return (
-    <li className='flex flex-wrap items-center justify-between gap-2' data-testid={`labor-entry-${entry.id}`}>
+    <li className='flex flex-wrap items-center gap-x-2' data-testid={`labor-entry-${entry.id}`}>
       <span className='text-sm'>
         {entry.employeeName} · {formatTimeInZone(entry.startedAt, timezone) ?? '—'} – {entry.endedAt ? (formatTimeInZone(entry.endedAt, timezone) ?? '—') : t('taskList.labor.running')}
         {hours === null ? null : ` · ${t('taskList.labor.hours', { hours: formatNumber(hours, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}`}
       </span>
       <span className='flex items-center gap-2'>
         {entry.needsReview ? <Badge variant='outline' title={t('taskList.labor.reviewHint')}>{t('taskList.labor.review')}</Badge> : null}
-        <RegistryActionButton action={action} record={{ id: orderId }} runContext={context} access={access} size='sm' showIcon={false} className='min-h-11' />
+        <RegistryActionButton action={action} record={{ id: orderId }} runContext={context} access={access} size='sm' showIcon={false} variant='ghost' className='h-11 pointer-fine:h-8' />
       </span>
     </li>
   )
@@ -156,14 +157,14 @@ function TaskLaborEntriesList({ orderId, taskId, taskTitle }: { orderId: string;
     [entries, t, taskId, taskTitle, timezone],
   )
   usePublishCurrentRecordActions('workshop_order', record, definitions, context, access, t('taskList.labor.title'))
+  if (!isError && entries.length === 0) return null
 
   return (
-    <div className='space-y-2' data-testid={`task-labor-entries-${taskId}`}>
-      <div className='text-sm font-semibold'>{t('taskList.labor.title')}</div>
-      {isError ? <p role='alert' className='text-sm text-destructive'>{t('taskList.labor.loadFailed')}</p> : null}
-      {!isError && entries.length === 0 ? <p className='text-sm text-muted-foreground'>{t('taskList.labor.empty')}</p> : null}
+    <div className='flex items-start gap-2' data-testid={`task-labor-entries-${taskId}`}>
+      <span className={TASK_FACT_LABEL}>{t('taskList.labor.title')}</span>
+      {isError ? <p role='alert' className='py-1.5 text-sm text-destructive'>{t('taskList.labor.loadFailed')}</p> : null}
       {entries.length > 0 ? (
-        <ul className='space-y-2'>
+        <ul>
           {entries.map((entry) => (
             <EntryRow key={entry.id} orderId={orderId} entry={entry} timezone={timezone} context={context} />
           ))}

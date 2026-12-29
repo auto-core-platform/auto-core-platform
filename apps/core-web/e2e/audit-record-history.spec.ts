@@ -8,6 +8,7 @@ import { expectNoPageScroll } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
+import { openOrderMenu } from './utils/workshop-order-page'
 
 test.beforeEach(async ({ page }) => { await mockNoLegacyDocuments(page) })
 
@@ -213,26 +214,36 @@ const recordPages = [
   },
 ]
 
+/** "Änderungsverlauf" of a record page; the work order and, below sm (AUT-2492), the vehicle keep it in their "..." menu. */
+async function historyAction(page: Page, record: string, width: number) {
+  if (record === 'workshop-order') return (await openOrderMenu(page)).getByRole('menuitem', { name: deCommon.actions.auditHistory })
+  if (record !== 'vehicle' || width !== 375) return page.getByTestId('audit-history-link')
+  await page.getByRole('button', { name: deVehicles.detail.moreActions }).click()
+  return page.getByTestId('audit-history-menu-link')
+}
+
 for (const width of [375, 1280] as const) {
   test.describe(`Change history action on record pages at ${width}px (AUT-2196)`, () => {
     test.use({ viewport: { width, height: 900 } })
 
     for (const record of recordPages) {
-      test(`WHEN an admin opens the ${record.key} page THEN "Änderungsverlauf" is a 44px link to the filtered log`, async ({ page }, testInfo) => {
+      test(`WHEN an admin opens the ${record.key} page THEN "Änderungsverlauf" is a 44px target that leads to the filtered log`, async ({ page }, testInfo) => {
         await installApi(page, 'ADMIN')
         await record.mock(page)
         await page.goto(record.path)
 
-        // AUT-2492: below sm the vehicle header keeps the link in its "..." menu.
-        const inMenu = record.key === 'vehicle' && width === 375
-        if (inMenu) await page.getByRole('button', { name: deVehicles.detail.moreActions }).click()
-        const link = page.getByTestId(inMenu ? 'audit-history-menu-link' : 'audit-history-link')
+        const link = await historyAction(page, record.key, width)
         await expect(link).toBeVisible()
         await expect(link).toContainText(deCommon.actions.auditHistory)
-        await expect(link).toHaveAttribute('href', record.href)
         expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
         await link.scrollIntoViewIfNeeded()
         await testInfo.attach(`audit-history-${record.key}-action-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+        if (record.key === 'workshop-order') {
+          await link.click()
+          await expect.poll(() => page.url()).toContain(record.href)
+        } else {
+          await expect(link).toHaveAttribute('href', record.href)
+        }
       })
     }
 
@@ -294,9 +305,7 @@ for (const width of [375, 1280] as const) {
           await mockGet(page, `/api/invoices/${INVOICE_ID}/credit-notes`, createMockInvoiceCreditContext())
         }
         await page.goto(record.path)
-        const inMenu = record.key === 'vehicle' && width === 375
-        if (inMenu) await page.getByRole('button', { name: deVehicles.detail.moreActions }).click()
-        await page.getByTestId(inMenu ? 'audit-history-menu-link' : 'audit-history-link').click()
+        await (await historyAction(page, record.key, width)).click()
 
         const expected = [record.entityType, record.id]
         const entityId = page.getByRole('searchbox', { name: deSettings.auditLogs.filters.entityId })

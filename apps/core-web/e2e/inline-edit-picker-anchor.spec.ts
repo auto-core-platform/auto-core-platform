@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockBay, createMockCustomer, createMockEmployee, createMockWorkshopOrder } from './utils/mock-factories'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import { openMoreDetails } from './utils/workshop-order-page'
 
 const ORDER_ID = 'wo-picker-anchor'
 const SEARCH = deCommon.inlineEdit.search
@@ -124,6 +125,7 @@ test.describe('desktop inline pickers stay anchored', () => {
     const mechanicTrigger = page.getByTestId('assigned-tech-select')
     const dateTrigger = page.getByTestId('order-date-picker')
     const statusTrigger = page.getByTestId('task-status-picker-TASK-1')
+    await openMoreDetails(page)
     await expect(mechanicTrigger).toBeVisible()
     await expect(dateTrigger).toBeVisible()
     await expect(statusTrigger).toBeVisible()

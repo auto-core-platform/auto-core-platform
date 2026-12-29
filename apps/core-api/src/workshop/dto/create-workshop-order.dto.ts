@@ -28,7 +28,11 @@ function isPhoneBookedPickerlWithout(
   dto: CreateWorkshopOrderDto,
   value: number | undefined,
 ): boolean {
-  return dto.createPickerlTask === true && value === undefined;
+  return (
+    dto.createPickerlTask === true &&
+    dto.pickerlWithIntake !== true &&
+    value === undefined
+  );
 }
 
 export class CreateWorkshopOrderDto extends BringTimeFieldsDto {
@@ -39,6 +43,14 @@ export class CreateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsOptional()
   @IsBoolean()
   createPickerlTask?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'With createPickerlTask: the car is here (intake). Km and fuel stay required, no existing order is returned instead, and no task is added when an open order of the vehicle already has §57a.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  pickerlWithIntake?: boolean;
 
   @ApiPropertyOptional({
     description:
@@ -135,7 +147,8 @@ export class CreateWorkshopOrderDto extends BringTimeFieldsDto {
   @ValidateIf(
     (dto: CreateWorkshopOrderDto) =>
       dto.status !== WorkshopOrderStatus.SCHEDULED &&
-      !isPhoneBookedPickerlWithout(dto, dto.odometer),
+      !isPhoneBookedPickerlWithout(dto, dto.odometer) &&
+      !(dto.odometerUnreadable === true && dto.odometer === undefined),
   )
   @IsInt()
   @Min(0)
@@ -146,12 +159,27 @@ export class CreateWorkshopOrderDto extends BringTimeFieldsDto {
     (dto: CreateWorkshopOrderDto) =>
       dto.status !== WorkshopOrderStatus.SCHEDULED &&
       dto.purpose !== WorkshopOrderPurpose.STOCK_PREP &&
-      !isPhoneBookedPickerlWithout(dto, dto.fuelLevel),
+      !isPhoneBookedPickerlWithout(dto, dto.fuelLevel) &&
+      !(dto.fuelLevelUnreadable === true && dto.fuelLevel === undefined),
   )
   @IsInt()
   @Min(0)
   @Max(100)
   fuelLevel?: number;
+
+  @ApiPropertyOptional({
+    description: 'The odometer cannot be read; no number is then required.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  odometerUnreadable?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'The fuel level cannot be read; no number is then required.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  fuelLevelUnreadable?: boolean;
 
   @ApiPropertyOptional({
     format: 'uuid',

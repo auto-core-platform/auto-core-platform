@@ -11,6 +11,7 @@ import {
 import {
   AuditLogAction,
   WorkshopCheckInStatus,
+  type DisplayLanguage,
   type Prisma,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
@@ -27,6 +28,8 @@ import { EmailProviderResolver } from '../notifications/email/email-provider.res
 import { decideEmailDelivery } from '../notifications/notification-decision.js';
 import { readNotificationDeliveryConfig } from '../notifications/notification-delivery.config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { loadCheckInProtocolAddenda } from './workshop-check-in-addendum.document.js';
+import { signedCheckInLanguage } from './workshop-check-in-acknowledgement.js';
 import { getWorkshopCheckInProtocolCopy } from './workshop-check-in-protocol-copy.js';
 import type { WorkshopCheckInEvidenceSnapshot } from './workshop-check-in-evidence-snapshot.js';
 import {
@@ -56,6 +59,21 @@ function withoutCommitments(facts: CheckInProtocolFacts): CheckInProtocolFacts {
     approval_limit_cents: null,
     loaner: null,
   };
+}
+
+/** The signed language wins over the customer's preferred one (AUT-3927). */
+function protocolLanguage(
+  snapshot: WorkshopCheckInEvidenceSnapshot,
+  facts: CheckInProtocolFacts,
+  tenant: { default_locale: DisplayLanguage } | null,
+): DisplayLanguage {
+  return (
+    signedCheckInLanguage(snapshot) ??
+    resolveCustomerDocumentLanguage(
+      { preferred_language: facts.customer?.preferred_language ?? null },
+      tenant?.default_locale ?? 'de',
+    )
+  );
 }
 
 type StoredCheckIn = {
@@ -266,10 +284,7 @@ export class WorkshopCheckInProtocolService {
       where: { id: tenantId },
       select: { default_locale: true },
     });
-    const documentLocale = resolveCustomerDocumentLanguage(
-      { preferred_language: facts.customer?.preferred_language ?? null },
-      tenant?.default_locale ?? 'de',
-    );
+    const documentLocale = protocolLanguage(snapshot, facts, tenant);
     try {
       const embedded = await embedWorkshopCheckInPdfMedia(
         {
@@ -280,6 +295,12 @@ export class WorkshopCheckInProtocolService {
         },
         snapshot,
       );
+      const addenda = await loadCheckInProtocolAddenda({
+        prisma: this.prisma,
+        mediaStorage: this.mediaStorage,
+        tenantId,
+        checkInId: context.checkInId,
+      });
       const branding = await resolveLegalEntityBrandingAndLogo(
         this.prisma,
         this.brandingStorage,
@@ -293,6 +314,7 @@ export class WorkshopCheckInProtocolService {
         facts,
         commitmentsRecorded: Boolean(snapshot.protocol),
         embedded,
+        addenda,
         documentLocale,
         ...branding,
       });

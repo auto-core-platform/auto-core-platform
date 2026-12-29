@@ -3,6 +3,7 @@ import {
   LocationType,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
+  WorkshopTaskStatus,
   PartsReservationKind,
   PartsReservationStatus,
   Prisma,
@@ -368,6 +369,186 @@ function summarizeOrdered(slices: readonly OrderedSlice[]): {
   };
 }
 
+/** A catalog part line with everything that may cover it. */
+function pickLineSelect(tenantId: string) {
+  return {
+    id: true,
+    catalog_item_id: true,
+    quantity: true,
+    parts_reservations: {
+      where: {
+        tenant_id: tenantId,
+        OR: [
+          {
+            kind: PartsReservationKind.ON_HAND,
+            status: {
+              in: [
+                PartsReservationStatus.OPEN,
+                PartsReservationStatus.STAGED,
+                // Issued: no longer to be picked when the line still waits for the rest (AUT-631).
+                PartsReservationStatus.FULFILLED,
+              ],
+            },
+          },
+          {
+            kind: PartsReservationKind.REQUISITION,
+            status: {
+              in: [
+                PartsReservationStatus.OPEN,
+                PartsReservationStatus.ORDERED,
+                // Received or issued, no longer "ordered": counts as delivered below (AUT-3283).
+                PartsReservationStatus.STAGED,
+                PartsReservationStatus.FULFILLED,
+              ],
+            },
+          },
+        ],
+      },
+      select: {
+        kind: true,
+        quantity: true,
+        quantity_received: true,
+        quantity_consumed: true,
+        quantity_returned: true,
+        quantity_staged: true,
+        status: true,
+        location_id: true,
+        purchase_order_item: {
+          select: {
+            purchase_order: { select: { id: true, order_number: true } },
+          },
+        },
+      },
+    },
+  } satisfies Prisma.WorkshopTaskLineItemSelect;
+}
+
+type CoverableLine = Prisma.WorkshopTaskLineItemGetPayload<{
+  select: ReturnType<typeof pickLineSelect>;
+}>;
+
+/**
+ * What covers one line waiting to be picked, given the free stock of its article that is left for it. The pick queue
+ * and the "missing parts" rule both count with this.
+ */
+function coverPickLine(line: CoverableLine, free: Decimal) {
+  const onHand = line.parts_reservations.filter(
+    (reservation) => reservation.kind === PartsReservationKind.ON_HAND,
+  );
+  const requisitioned = line.parts_reservations.filter(
+    (reservation) => reservation.kind === PartsReservationKind.REQUISITION,
+  );
+  const isDelivered = (reservation: { status: PartsReservationStatus }) =>
+    reservation.status === PartsReservationStatus.STAGED ||
+    reservation.status === PartsReservationStatus.FULFILLED;
+  const delivered = requisitioned.filter(isDelivered);
+  const ordered = summarizeOrdered(
+    requisitioned.filter((reservation) => !isDelivered(reservation)),
+  );
+  // Returned parts left the tote again but stay counted in quantity_received (AUT-3125).
+  const received = [...onHand, ...delivered].reduce(
+    (sum, reservation) =>
+      sum.add(
+        Decimal.max(
+          reservation.quantity_received.sub(reservation.quantity_returned),
+          0,
+        ),
+      ),
+    new Decimal(0),
+  );
+  const remaining = Decimal.max(line.quantity.sub(received), new Decimal(0));
+  const covered = openUnstaged(onHand);
+  // Free stock is shared by every line of the same article on the order. Ordered quantity is neither a
+  // Fehlmenge nor pickable: the pick can only book what is left after it (AUT-2762).
+  const toCover = Decimal.max(remaining.sub(covered).sub(ordered.quantity), 0);
+  const fromStock = Decimal.min(toCover, free);
+  const shortage = Decimal.max(toCover.sub(fromStock), 0);
+  return { onHand, remaining, covered, ordered, fromStock, shortage };
+}
+
+/** Free quantity per article at the site's bins, in one query. */
+async function sumFreeStock(
+  tx: Prisma.TransactionClient | PrismaService,
+  tenantId: string,
+  siteId: string,
+  catalogItemIds: string[],
+): Promise<Map<string, Decimal>> {
+  const stocks = await tx.inventoryStock.findMany({
+    where: {
+      tenant_id: tenantId,
+      site_id: siteId,
+      catalog_item_id: { in: catalogItemIds },
+      location: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        deletedAt: null,
+        type: LocationType.bin,
+      },
+    },
+    select: {
+      catalog_item_id: true,
+      quantity_on_hand: true,
+      quantity_reserved: true,
+    },
+  });
+  const free = new Map<string, Decimal>();
+  for (const stock of stocks) {
+    const available = stock.quantity_on_hand.sub(stock.quantity_reserved);
+    if (available.lte(0)) continue;
+    const sum = free.get(stock.catalog_item_id) ?? new Decimal(0);
+    free.set(stock.catalog_item_id, sum.add(available));
+  }
+  return free;
+}
+
+/**
+ * AUT-4742: ids of the lines waiting to be picked that are on order or that free stock cannot cover, for any number of
+ * orders with two queries. Each order starts with the full free stock, as in `calculatePickAvailability`; lines of
+ * done tasks take none of it.
+ */
+export async function findUncoveredPickLineIds(
+  tx: Prisma.TransactionClient | PrismaService,
+  tenantId: string,
+  siteId: string,
+  orderIds: string[],
+): Promise<Set<string>> {
+  const lines = await tx.workshopTaskLineItem.findMany({
+    where: {
+      tenant_id: tenantId,
+      type: WorkshopLineItemType.PART,
+      catalog_item_id: { not: null },
+      part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+      workshop_task: {
+        tenant_id: tenantId,
+        status: { not: WorkshopTaskStatus.DONE },
+        workshop_order_id: { in: orderIds },
+        workshop_order: { site_id: siteId },
+      },
+    },
+    select: {
+      ...pickLineSelect(tenantId),
+      workshop_task: { select: { workshop_order_id: true } },
+    },
+    orderBy: { id: 'asc' },
+  });
+  const uncovered = new Set<string>();
+  if (lines.length === 0) return uncovered;
+  const stock = await sumFreeStock(tx, tenantId, siteId, [
+    ...new Set(lines.map((line) => line.catalog_item_id as string)),
+  ]);
+  const taken = new Map<string, Decimal>();
+  for (const line of lines) {
+    const catalogItemId = line.catalog_item_id as string;
+    const key = `${line.workshop_task.workshop_order_id}:${catalogItemId}`;
+    const used = taken.get(key) ?? new Decimal(0);
+    const free = (stock.get(catalogItemId) ?? new Decimal(0)).sub(used);
+    const { ordered, fromStock, shortage } = coverPickLine(line, free);
+    taken.set(key, used.add(fromStock));
+    if (shortage.gt(0) || ordered.quantity.gt(0)) uncovered.add(line.id);
+  }
+  return uncovered;
+}
+
 export type PickAvailabilityLocation = {
   id: string;
   code: string;
@@ -418,56 +599,7 @@ export async function calculatePickAvailability(
       part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
       workshop_task: { tenant_id: tenantId, workshop_order_id: orderId },
     },
-    select: {
-      id: true,
-      catalog_item_id: true,
-      quantity: true,
-      parts_reservations: {
-        where: {
-          tenant_id: tenantId,
-          OR: [
-            {
-              kind: PartsReservationKind.ON_HAND,
-              status: {
-                in: [
-                  PartsReservationStatus.OPEN,
-                  PartsReservationStatus.STAGED,
-                  // Issued: no longer to be picked when the line still waits for the rest (AUT-631).
-                  PartsReservationStatus.FULFILLED,
-                ],
-              },
-            },
-            {
-              kind: PartsReservationKind.REQUISITION,
-              status: {
-                in: [
-                  PartsReservationStatus.OPEN,
-                  PartsReservationStatus.ORDERED,
-                  // Received or issued, no longer "ordered": counts as delivered below (AUT-3283).
-                  PartsReservationStatus.STAGED,
-                  PartsReservationStatus.FULFILLED,
-                ],
-              },
-            },
-          ],
-        },
-        select: {
-          kind: true,
-          quantity: true,
-          quantity_received: true,
-          quantity_consumed: true,
-          quantity_returned: true,
-          quantity_staged: true,
-          status: true,
-          location_id: true,
-          purchase_order_item: {
-            select: {
-              purchase_order: { select: { id: true, order_number: true } },
-            },
-          },
-        },
-      },
-    },
+    select: pickLineSelect(tenantId),
     orderBy: { id: 'asc' },
   });
   const freeByItem = new Map<string, Decimal>();
@@ -492,42 +624,10 @@ export async function calculatePickAvailability(
       totalByItem.set(catalogItemId, total);
       firstBinByItem.set(catalogItemId, stocks[0]?.location_id ?? null);
     }
-    const onHand = line.parts_reservations.filter(
-      (reservation) => reservation.kind === PartsReservationKind.ON_HAND,
-    );
-    const requisitioned = line.parts_reservations.filter(
-      (reservation) => reservation.kind === PartsReservationKind.REQUISITION,
-    );
-    const isDelivered = (reservation: { status: PartsReservationStatus }) =>
-      reservation.status === PartsReservationStatus.STAGED ||
-      reservation.status === PartsReservationStatus.FULFILLED;
-    const delivered = requisitioned.filter(isDelivered);
-    const ordered = summarizeOrdered(
-      requisitioned.filter((reservation) => !isDelivered(reservation)),
-    );
-    // Returned parts left the tote again but stay counted in quantity_received (AUT-3125).
-    const received = [...onHand, ...delivered].reduce(
-      (sum, reservation) =>
-        sum.add(
-          Decimal.max(
-            reservation.quantity_received.sub(reservation.quantity_returned),
-            0,
-          ),
-        ),
-      new Decimal(0),
-    );
-    const remaining = Decimal.max(line.quantity.sub(received), new Decimal(0));
-    const covered = openUnstaged(onHand);
     const free = freeByItem.get(catalogItemId) as Decimal;
-    // Free stock is shared by every line of the same article on the order. Ordered quantity is neither a
-    // Fehlmenge nor pickable: the pick can only book what is left after it (AUT-2762).
-    const toCover = Decimal.max(
-      remaining.sub(covered).sub(ordered.quantity),
-      0,
-    );
-    const fromStock = Decimal.min(toCover, free);
+    const { onHand, remaining, covered, ordered, fromStock, shortage } =
+      coverPickLine(line, free);
     freeByItem.set(catalogItemId, free.sub(fromStock));
-    const shortage = Decimal.max(toCover.sub(fromStock), 0);
     locationIdByLine.set(
       line.id,
       onHand.find(

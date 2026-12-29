@@ -48,6 +48,7 @@ function createServer() {
     completeCalls: 0,
     signatures: 0,
     completions: [] as unknown[],
+    absentRequests: [] as unknown[],
     /** Runs once, before the page hears that the signature is stored. */
     afterSignature: () => {},
     /** Runs once, before the completion is checked. */
@@ -68,6 +69,16 @@ function createServer() {
       server.afterSignature = () => {}
       afterSignature()
       return json(201, { id, purpose: 'CHECK_IN_SIGNATURE' })
+    }
+    if (url.endsWith('/check-in/complete-without-customer')) {
+      server.completeCalls += 1
+      server.beforeComplete()
+      server.beforeComplete = () => {}
+      const body = JSON.parse(String(init?.body))
+      if (stale(body.expected_revision)) return conflict()
+      server.absentRequests.push(body)
+      server.change({ status: 'COMPLETED', customer_absent_reason: body.reason, recorded_by_name: 'Sam Berater' })
+      return json(200, server.record)
     }
     if (url.endsWith('/check-in/complete')) {
       server.completeCalls += 1
@@ -299,5 +310,60 @@ describe('completing', () => {
     expect(server.signatures).toBe(1)
     expect(server.completeCalls).toBe(1)
     expect(toast.error).not.toHaveBeenCalled()
+  })
+})
+
+describe('when the customer is not present (AUT-3913)', () => {
+  async function chooseAbsent() {
+    fireEvent.click(screen.getByRole('button', { name: /Prüfen/ }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: text.absent.toggle }))
+  }
+
+  it('WHEN completing without a reason THEN the reason is named and nothing is sent', async () => {
+    await chooseAbsent()
+
+    expect(screen.getByRole('button', { name: text.complete.action })).toBeDisabled()
+    expect(screen.getByTestId('check-in-footer-reason')).toHaveTextContent(text.complete.fields.absenceReason)
+    expect(screen.getByTestId('check-in-absence-reason-error')).toHaveTextContent(text.absent.reasonRequired)
+    expect(screen.queryByTestId('check-in-signature-slot')).not.toBeInTheDocument()
+    expect(server.completeCalls).toBe(0)
+  })
+
+  it('WHEN completed with "Schlüsseleinwurf" THEN only the reason is sent and the record says who took it in', async () => {
+    await chooseAbsent()
+    fireEvent.click(screen.getByRole('radio', { name: text.absent.reasons.KEY_DROP }))
+    await complete()
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(text.complete.success))
+    expect(server.absentRequests).toEqual([
+      expect.objectContaining({ reason: 'KEY_DROP', acknowledgement_version: 'check-in-customer-absent-v1' }),
+    ])
+    expect(server.signatures).toBe(0)
+
+    await reload()
+    fireEvent.click(screen.getByRole('button', { name: /Prüfen/ }))
+    const record = await screen.findByTestId('check-in-absent-record')
+    expect(record).toHaveTextContent(text.absent.toggle)
+    expect(record).toHaveTextContent(text.absent.reasons.KEY_DROP)
+    expect(record).toHaveTextContent('Sam Berater')
+    expect(screen.queryByTestId('check-in-signature-slot')).not.toBeInTheDocument()
+  })
+
+  it('WHEN a colleague changed the check-in THEN the page asks to check again instead of to sign', async () => {
+    await chooseAbsent()
+    fireEvent.click(screen.getByRole('radio', { name: text.absent.reasons.TOWING }))
+    server.beforeComplete = () => server.change({ items_left: 'Kindersitz' })
+    await complete()
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text.absent.changed))
+    expect(server.absentRequests).toEqual([])
+  })
+
+  it('WHEN the choice is taken back THEN the signature is asked for again', async () => {
+    await chooseAbsent()
+    fireEvent.click(screen.getByRole('checkbox', { name: text.absent.toggle }))
+
+    expect(screen.getByTestId('check-in-signature-slot')).toBeInTheDocument()
+    expect(screen.getByTestId('check-in-footer-reason')).toHaveTextContent(text.complete.fields.signature)
   })
 })

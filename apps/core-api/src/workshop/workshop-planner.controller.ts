@@ -1,6 +1,7 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
+import { IntakeDayResponseDto } from './dto/workshop-intake-day.dto.js';
 import {
   PlannerSlotsQueryDto,
   PlannerSlotsResponseDto,
@@ -22,6 +23,13 @@ export class WorkshopPlannerController {
   @ApiOkResponse({ type: PlannerGridResponseDto })
   getPlanner(@Query() query: PlannerQueryDto) {
     return this.plannerService.getPlanner(query);
+  }
+
+  @Get('intake-day')
+  @ApiOperation({ operationId: 'WorkshopPlannerController_getIntakeDay' })
+  @ApiOkResponse({ type: IntakeDayResponseDto })
+  getIntakeDay(@Query() query: PlannerQueryDto) {
+    return this.plannerService.getIntakeDay(query);
   }
 
   @Get('slots')
