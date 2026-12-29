@@ -549,6 +549,33 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
     ).toBe(0);
   });
 
+  it('goes back to the typed rate when the goodwill rate exceeds the approved maximum', async () => {
+    const goodwillRate = (hourly_rate: number) =>
+      prisma.laborPriceGroup.updateMany({
+        where: { tenant_id: tenantId, code: 'GOOD' },
+        data: { hourly_rate },
+      });
+    await goodwillRate(120);
+    try {
+      // 2 h typed at 80 instead of the customer group's 100.
+      const { orderId, taskId } = await answered({
+        type: 'KULANZ',
+        answer: { ...approval('APPROVED', 100), maxAmountNet: 160 },
+        items: [{ ...labor(80), qty: 2 }],
+      });
+
+      expect(await prices(taskId)).toEqual({ LABOR: '80.00' });
+      expect(await invoicePrices(orderId, taskId)).toEqual(['80.00']);
+      expect(
+        await prisma.invoice.count({
+          where: { workshop_order_id: orderId, cost_bearer: 'CUSTOMER' },
+        }),
+      ).toBe(0);
+    } finally {
+      await goodwillRate(60);
+    }
+  });
+
   it('splits a goodwill share at the shop prices and the goodwill rate', async () => {
     const { orderId, taskId } = await answered({
       type: 'KULANZ',

@@ -615,7 +615,9 @@ async function noteShopRates(
   const shop = replaced.filter(
     ({ line, next }) =>
       line.price_source !== PriceSource.GROUP_RULE &&
-      !line.unit_price.equals(next.unit_price),
+      // A typed rate is kept also when the payer's is the same: the customer's own rate may differ.
+      (line.price_source === PriceSource.MANUAL ||
+        !line.unit_price.equals(next.unit_price)),
   );
   if (shop.length === 0) return;
   const history: PriceHistory = {
@@ -624,6 +626,7 @@ async function noteShopRates(
       lines: shop.map(({ line }) => ({
         id: line.id,
         unit_price: amount(line.unit_price),
+        typed: line.price_source === PriceSource.MANUAL,
       })),
     },
   };

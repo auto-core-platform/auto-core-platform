@@ -1,6 +1,7 @@
 import {
   CostBearer,
   Prisma,
+  PriceSource,
   WorkshopEstimateStatus,
   WorkshopLineItemType,
 } from '@prisma/client';
@@ -199,14 +200,22 @@ export async function customerRates(
     null;
 }
 
-type FormerPrices = Array<{ id: string; unit_price: string }>;
+type FormerPrices = Array<{
+  id: string;
+  unit_price: string;
+  /** Entered by hand: it wins over the customer's current rate on the way back. */
+  typed?: boolean;
+}>;
 
 /** What a payer change or the rate sync noted in the history: the prices lines had before a payer's rate. */
 export type PriceHistory = {
   undo_snapshot?: {
     task_id: string;
     before: { cost_bearer: CostBearer };
-    lines: Array<{ id: string; before: { unit_price: string } }>;
+    lines: Array<{
+      id: string;
+      before: { unit_price: string; price_source?: PriceSource | null };
+    }>;
   };
   shop_rates?: { task_id: string; lines: FormerPrices };
 };
@@ -219,6 +228,7 @@ function customerPricesOf(entry: PriceHistory, taskId: string): FormerPrices {
   return change.lines.map((line) => ({
     id: line.id,
     unit_price: line.before.unit_price,
+    typed: line.before.price_source === PriceSource.MANUAL,
   }));
 }
 
@@ -226,7 +236,7 @@ function customerPricesOf(entry: PriceHistory, taskId: string): FormerPrices {
 async function lastCustomerPrices(
   tx: Prisma.TransactionClient,
   scope: TaskPriceScope,
-): Promise<Map<string, Prisma.Decimal>> {
+): Promise<Map<string, { rate: Prisma.Decimal; typed: boolean }>> {
   const rows = await tx.auditLog.findMany({
     where: {
       tenant_id: scope.tenantId,
@@ -242,7 +252,10 @@ async function lastCustomerPrices(
       .flatMap((row) =>
         customerPricesOf((row.after ?? {}) as PriceHistory, scope.taskId),
       )
-      .map((line) => [line.id, new Prisma.Decimal(line.unit_price)]),
+      .map((line) => [
+        line.id,
+        { rate: new Prisma.Decimal(line.unit_price), typed: !!line.typed },
+      ]),
   );
 }
 
@@ -257,16 +270,21 @@ async function laborPrices(
   if (lines.length === 0) return [];
   const forCustomer = target.costBearer === CostBearer.CUSTOMER;
   let rateOf: (line: PayerPriceLine) => Prisma.Decimal | null;
+  let typed: (line: PayerPriceLine) => boolean = () => false;
   if (forCustomer) {
     const current = await customerRates(tx, scope, task, lines);
-    const former = lines.every((line) => current(line))
-      ? new Map<string, Prisma.Decimal>()
-      : await lastCustomerPrices(tx, scope);
-    rateOf = (line) => current(line) ?? former.get(line.id) ?? null;
+    const former = await lastCustomerPrices(tx, scope);
+    typed = (line) => !!former.get(line.id)?.typed;
+    rateOf = (line) =>
+      (typed(line) ? null : current(line)) ?? former.get(line.id)?.rate ?? null;
   } else {
     const rate = await payerRate(tx, scope, task, target);
     rateOf = () => rate;
   }
+  const sourceOf = (line: PayerPriceLine) => {
+    if (!forCustomer) return 'GROUP_RULE';
+    return typed(line) ? 'MANUAL' : 'COMMON_PRICE';
+  };
   return lines.flatMap((line) => {
     const rate = rateOf(line);
     return rate
@@ -280,7 +298,7 @@ async function laborPrices(
               line_discount_value: line.line_discount_value,
               reason: linePriceFields(
                 {
-                  source: forCustomer ? 'COMMON_PRICE' : 'GROUP_RULE',
+                  source: sourceOf(line),
                   groupCode: null,
                   ruleId: null,
                   ruleName: null,
