@@ -7939,6 +7939,8 @@ model WorkshopOrder {
   billing_round Int                 @default(0)
   /// AUT-4590: when billing recall work to the customer was confirmed; asked once per order.
   recall_billing_confirmed_at DateTime?
+  /// AUT-3911: "Wer zahlt?" at intake; new tasks of the order start with it.
+  default_cost_bearer CostBearer @default(CUSTOMER)
   /// AUT-3885: asked once at send ("was the customer in the shop?"); REMOTE_ONLY blocks online ordering.
   intake_channel              WorkshopIntakeChannel?
 
@@ -7989,6 +7991,8 @@ model WorkshopOrder {
   notes                           String?
   /// AUT-3207: note from the office to the mechanic (task and job card, never customer documents).
   workshop_note                   String?
+  /// AUT-4041: number or hook of the key tag; null = not set.
+  key_tag                         String?              @db.VarChar(20)
   scheduled_start_at              DateTime?
   scheduled_end_at                DateTime?
   /// AUT-4622: when the customer brings the car; null = start of the work.
@@ -9826,6 +9830,8 @@ model WorkshopCheckIn {
   damage_markers_json     Json                  @default("[]")
   items_left              String                @default("")
   key_count               Int                   @default(0)
+  /// AUT-4041: copy of the order's key tag while the Annahme is a draft; '' = not set.
+  key_tag                 String                @default("") @db.VarChar(20)
   warning_lights          String[]              @default([])
   /// AUT-1815: null until the Annahme records it; completing requires both.
   odometer                Int?

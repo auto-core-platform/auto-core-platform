@@ -148,6 +148,29 @@ describe('WorkshopCheckInService', () => {
     expect(mockPrisma.workshopCheckIn.create).toHaveBeenCalled();
   });
 
+  it('starts the draft with the key tag of the order (AUT-4041)', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: ORDER_ID,
+      status: WorkshopOrderStatus.INTAKE,
+      key_tag: '12',
+    });
+    mockPrisma.workshopCheckIn.findFirst.mockResolvedValue(null);
+    mockPrisma.workshopCheckIn.create.mockResolvedValue({
+      id: CHECK_IN_ID,
+      workshop_order_id: ORDER_ID,
+      key_tag: '12',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const result = await service.create(ORDER_ID, { id: CHECK_IN_ID });
+
+    expect(mockPrisma.workshopCheckIn.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ key_tag: '12' }),
+    });
+    expect(result.body.key_tag).toBe('12');
+  });
+
   it('maps concurrent create unique violations to CHECK_IN_EXISTS', async () => {
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       id: ORDER_ID,

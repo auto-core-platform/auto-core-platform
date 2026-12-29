@@ -1376,7 +1376,8 @@
         "vehicle": "Ein Fahrzeug",
         "other": "Filter: {{value}}"
       },
-      "approvalExpired": "Zusage abgelaufen"
+      "approvalExpired": "Zusage abgelaufen",
+      "keyTag": "Anhänger {{keyTag}}"
     },
     "peek": {
       "mechanic": "Mechaniker",
@@ -1669,6 +1670,7 @@
     "promisedTime": "Zugesagter Termin",
     "vin": "FIN",
     "mileage": "Kilometerstand",
+    "keyTag": "Schlüsselanhänger",
     "fuel": "Tankfüllung",
     "pickup": {
       "label": "Abholung zugesagt",
@@ -4014,6 +4016,7 @@
       "fuelLevel": "Tankfüllung (%)",
       "itemsLeft": "Gegenstände im Fahrzeug",
       "keyCount": "Schlüsselanzahl",
+      "keyTag": "Schlüsselanhänger",
       "warningLights": "Warnleuchten",
       "warningLightsPlaceholder": "z. B. ABS, Motoröl (kommagetrennt)",
       "tyreSeason": "Bereifung",
@@ -5502,6 +5505,34 @@
       "CLARIFICATION": "In Klärung",
       "RETURNING": "Geht zurück nach {{site}}"
     }
+  },
+  "whoPays": {
+    "title": "Wer zahlt?",
+    "info": "Gilt für neue Arbeiten im Auftrag. Je Arbeit änderbar. Bei Versicherungsschäden die Versicherung als Rechnungsempfänger wählen.",
+    "missing": "Kein Zahler hinterlegt.",
+    "ambiguous": "Mehrere Zahler hinterlegt. An der Arbeit wählen.",
+    "settingsLink": "In den Einstellungen hinterlegen",
+    "askAdmin": "Die Verwaltung hinterlegt ihn.",
+    "recipient": "Anderer Rechnungsempfänger (z. B. Versicherung)",
+    "recipientNone": "Wie beim Kunden hinterlegt",
+    "recipientClear": "Rechnungsempfänger entfernen"
+  },
+  "orderPayers": {
+    "label": "Zahler",
+    "customer": "Kunde: {{name}}",
+    "bearer": "{{bearer}}: {{name}}",
+    "unknown": "Zahler offen",
+    "open": "Offene Punkte",
+    "noClaim": "Garantiepositionen ohne Antrag: {{count}}",
+    "missingFor": "Zahler fehlt für {{bearer}}",
+    "onlyInternal": "Nur interne Arbeit: keine Rechnung.",
+    "close": "Ohne Rechnung abschließen",
+    "confirmTitle": "Ohne Rechnung abschließen?",
+    "confirmBody": "Der Auftrag gilt danach als abgerechnet und ist gesperrt.",
+    "confirm": "Abschließen",
+    "cancel": "Abbrechen",
+    "closed": "Auftrag ohne Rechnung abgeschlossen",
+    "closeFailed": "Abschluss fehlgeschlagen"
   },
   "orderPage": {
     "back": "Zurück zu den Werkstattaufträgen",

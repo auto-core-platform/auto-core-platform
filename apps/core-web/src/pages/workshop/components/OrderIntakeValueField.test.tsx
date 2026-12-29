@@ -51,6 +51,7 @@ describe('OrderIntakeValueField (AUT-3909)', () => {
     ['approvalLimitCents', '250,50', 25050],
     ['odometer', '51.200', 51200],
     ['fuelLevel', '75', 75],
+    ['keyTag', ' Haken 12 ', 'Haken 12'],
   ] as const)('adds an unset %s', async (field, text, sent) => {
     const mutateAsync = mockApi()
     await edit(field, base, text)
@@ -65,6 +66,19 @@ describe('OrderIntakeValueField (AUT-3909)', () => {
     expect(screen.getByTestId('order-intake-edit-approvalLimitCents')).toHaveAccessibleName(new RegExp(`: ${copy.edit}$`))
     fireEvent.click(screen.getByRole('button', { name: copy.clear }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'o1', approvalLimitCents: null }))
+  })
+
+  it('says "offen" for a key tag nobody entered (AUT-4041)', () => {
+    mockApi()
+    render(<OrderIntakeValueField order={base} field="keyTag" canEdit />)
+    expect(screen.getByTestId('order-intake-value-keyTag')).toHaveTextContent(deWorkshop.orderPage.facts.none)
+  })
+
+  it('removes a set key tag (AUT-4041)', async () => {
+    const mutateAsync = mockApi()
+    await edit('keyTag', { ...base, key_tag: '12' }, '12')
+    fireEvent.click(screen.getByRole('button', { name: copy.clear }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'o1', keyTag: null }))
   })
 
   it('shows an error for an invalid value and sends nothing', async () => {

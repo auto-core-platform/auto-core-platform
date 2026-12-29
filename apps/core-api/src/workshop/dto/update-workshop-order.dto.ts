@@ -1,5 +1,6 @@
 import { AllowPastStartField } from './allow-past-start.decorator.js';
 import { BringTimeFieldsDto } from './bring-time.fields.js';
+import { KEY_TAG_MAX_LENGTH } from '../workshop-key-tag.js';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
@@ -101,6 +102,17 @@ export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsString()
   @MaxLength(40)
   callbackPhone?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    maxLength: KEY_TAG_MAX_LENGTH,
+    description: 'Key tag number or hook (AUT-4041); null or blank clears it.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(KEY_TAG_MAX_LENGTH)
+  keyTag?: string | null;
 
   @ApiPropertyOptional({
     nullable: true,

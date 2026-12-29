@@ -44,6 +44,9 @@ export const workshopKeys = {
   taskLaborEntries: (orderId: string, taskId: string) =>
     [...workshopKeys.all, 'taskLaborEntries', orderId, taskId] as const,
   taskLineItemsSave: () => [...workshopKeys.all, 'task-line-items'] as const,
+  /** AUT-3911 */
+  payerAvailability: (bearer: string | null, vehicleId: string | undefined) =>
+    [...workshopKeys.all, 'payer-availability', bearer, vehicleId ?? null] as const,
   payerProposal: (vehicleId: string, customerId: string) =>
     [...workshopKeys.all, 'payer-proposal', vehicleId, customerId] as const,
   search: (query: string) => [...workshopKeys.all, 'search', query] as const,

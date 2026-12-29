@@ -1,4 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
 import { CostBearer } from '@prisma/client';
 
 export class PayerProposalDto {
@@ -61,4 +62,20 @@ export class WarrantyPayerOptionsDto {
     description: 'Customers marked as possible payers, offered first.',
   })
   possible_payers!: PossiblePayerDto[];
+}
+
+export class PayerAvailabilityQueryDto {
+  @ApiProperty({ enum: ['WARRANTY', 'GOODWILL'] })
+  @IsIn(['WARRANTY', 'GOODWILL'])
+  cost_bearer!: 'WARRANTY' | 'GOODWILL';
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  vehicle_id?: string;
+}
+
+export class PayerAvailabilityDto {
+  @ApiProperty({ enum: ['OK', 'MISSING', 'AMBIGUOUS'] })
+  status!: 'OK' | 'MISSING' | 'AMBIGUOUS';
 }

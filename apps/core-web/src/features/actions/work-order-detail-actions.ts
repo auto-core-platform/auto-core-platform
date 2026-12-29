@@ -3,6 +3,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import {
   CircleCheckBig,
   Eye,
+  FileCheck2,
   FilePlus2,
   FileText,
   ListPlus,
@@ -47,7 +48,7 @@ export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoi
   /** AUT-3915: the order came from an accepted appointment that can be put back. */
   intakeUndoOffered?: boolean
   cancelReopenOffered?: boolean
-  tasks?: (Pick<WorkshopTask, 'id' | 'title'> & Partial<Pick<WorkshopTask, 'status'>>)[] | null
+  tasks?: (Pick<WorkshopTask, 'id' | 'title'> & Partial<Pick<WorkshopTask, 'status' | 'cost_bearer' | 'lineItems'>>)[] | null
   /** Status of the linked invoice once the page loaded it. Unknown (undefined) in the palette. */
   invoiceStatus?: string | null
   /** Draft invoice created in the checkout before the order refetch links it. */
@@ -69,6 +70,7 @@ export type WorkOrderDetailPageHandlers = {
   requestAbort?: () => void
   createDraftInvoice?: () => void
   requestSupplementaryBilling?: () => void
+  requestCloseWithoutInvoice?: () => void
   issueInvoice?: () => void
   regenerateDraftInvoice?: () => void
   discardDraftInvoice?: () => void
@@ -124,6 +126,15 @@ export function canCreateWorkOrderDraftInvoice(record: WorkOrderDetailRecord): b
 /** AUT-4049: an invoiced customer order can be reopened for an additional invoice. */
 export function canBillWorkOrderExtras(record: WorkOrderDetailRecord): boolean {
   return record.status === 'INVOICED' && record.purpose !== 'STOCK_PREP'
+}
+
+/** AUT-3911: a completed order whose every line the dealership pays itself. Unknown in the palette. */
+export function canCloseWorkOrderWithoutInvoice(record: WorkOrderDetailRecord): boolean {
+  if (record.status !== 'COMPLETED' || linkedInvoiceId(record)) return false
+  const bearers = (record.tasks ?? []).flatMap((task) =>
+    (task.lineItems ?? []).map((line) => line.costBearer ?? task.cost_bearer),
+  )
+  return bearers.length > 0 && bearers.every((bearer) => bearer === 'INTERNAL')
 }
 
 /** The page knows the invoice status; the palette offers it for any linked invoice and the page checks again. */
@@ -282,6 +293,15 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       isAllowed: canInvoiceWorkshopOrder,
       isEnabled: canBillWorkOrderExtras,
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderSupplementaryBilling, (page) => page.requestSupplementaryBilling),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderCloseWithoutInvoice,
+      kind: 'dialog',
+      label: t('orderPayers.close'),
+      icon: FileCheck2,
+      isAllowed: canInvoiceWorkshopOrder,
+      isEnabled: canCloseWorkOrderWithoutInvoice,
+      run: pageOrLink(ENTITY_ACTION_IDS.workOrderCloseWithoutInvoice, (page) => page.requestCloseWithoutInvoice),
     },
     {
       id: ENTITY_ACTION_IDS.workOrderIssueInvoice,

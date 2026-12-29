@@ -79,3 +79,22 @@ describe('CheckInReviewStep shows what the signed record contains (AUT-3918)', (
     expect(screen.getByRole('alert')).toHaveTextContent('Fotos konnten nicht geladen werden.')
   })
 })
+
+describe('CheckInReviewStep key tag (AUT-4041)', () => {
+  it('lists the key tag of the Annahme', () => {
+    renderStep('', {
+      draft: {
+        damage_markers: [],
+        odometer: null,
+        fuel_level: null,
+        items_left: '',
+        key_count: 1,
+        key_tag: 'Haken 12',
+        warning_lights: [],
+        condition: { tyre_season: 'WINTER', exterior_notes: '', interior_notes: '' },
+      },
+    })
+    expect(screen.getByText('Schlüsselanhänger')).toBeInTheDocument()
+    expect(screen.getByText('Haken 12')).toBeInTheDocument()
+  })
+})
