@@ -1,5 +1,7 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { TFunction } from 'i18next'
+import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,10 +10,13 @@ import type { Access } from '@/access/access'
 import { downloadSalesOrderDocument } from '@/api/sales-order-documents'
 import type { SalesOrder } from '@/api/types'
 import { buildPaletteContextSection } from '@/components/global-search/build-palette-context-section'
+import { RecordPage } from '@/components/page/RecordPage'
 import { createSalesOrderPrintActions } from '@/features/actions/sales-order-print-actions'
 import { triggerBlobDownload } from '@/lib/download'
 import { changeUiLanguage, ensureNamespaceLoaded, i18n } from '@/lib/i18n'
-import { SalesOrderPrintMenu } from './SalesOrderPrintMenu'
+import { deCommon } from '@/test/de-common'
+import { deSales } from '@/test/de-sales'
+import { useSalesOrderSteps } from './use-sales-order-steps'
 
 const mocks = vi.hoisted(() => ({ access: null as unknown as Access }))
 vi.mock('@/access/use-access', () => ({ useRetryAccess: () => vi.fn(), useAccess: () => mocks.access }))
@@ -27,10 +32,34 @@ const order = (overrides: Record<string, unknown> = {}) =>
     id: 'so-1',
     order_number: 'SO-2026-0149',
     status: 'CONFIRMED',
+    scanner_number: 'S:SO-2026-0149',
+    customer: { email: null },
     items: [{ id: 'line-1', is_labor: false }],
     ...overrides,
   }) as unknown as SalesOrder
 
+const checkout = { reason: null } as unknown as Parameters<typeof useSalesOrderSteps>[1]['checkout']
+
+/** The title line with the steps of the order. */
+function Page({ value }: { value: SalesOrder }) {
+  const { actions, documentsExtra } = useSalesOrderSteps(value, {
+    next: { main: 'createInvoice', beside: null, reason: null },
+    checkout,
+    pending: false,
+    editorBlocked: false,
+    onCreateInvoice: vi.fn(),
+    onCreatePartialInvoice: vi.fn(),
+  })
+  return <RecordPage back={{ to: '/sales-orders', label: 'back' }} title={value.order_number} actions={actions} documentsExtra={documentsExtra}>lines</RecordPage>
+}
+const show = (value: SalesOrder) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter><Page value={value} /></MemoryRouter>
+    </QueryClientProvider>,
+  )
+
+const documentsButton = () => screen.queryByRole('button', { name: deCommon.recordPage.documents })
 const openMenu = (name = 'Belege') => fireEvent.keyDown(screen.getByRole('button', { name }), { key: 'Enter' })
 const choose = (name: string) => fireEvent.click(screen.getByRole('menuitem', { name }))
 const entries = () => screen.queryAllByRole('menuitem').map((item) => item.textContent)
@@ -49,7 +78,7 @@ describe('sales order print menu (AUT-3371)', () => {
     [DELIVERY_NOTE, 'delivery-note'],
     [CONFIRMATION, 'order-confirmation'],
   ])('WHEN "%s" is chosen THEN that PDF is downloaded', async (label, kind) => {
-    render(<SalesOrderPrintMenu order={order()} />)
+    show(order())
 
     openMenu()
     choose(label)
@@ -62,7 +91,7 @@ describe('sales order print menu (AUT-3371)', () => {
   it('WHEN the server refuses THEN a message is shown and nothing is saved', async () => {
     const error = vi.spyOn(toast, 'error')
     vi.mocked(downloadSalesOrderDocument).mockRejectedValue(new Error('network'))
-    render(<SalesOrderPrintMenu order={order()} />)
+    show(order())
 
     openMenu()
     choose(DELIVERY_NOTE)
@@ -76,7 +105,7 @@ describe('sales order print menu (AUT-3371)', () => {
     ['on a draft invoice', { invoice: { id: 'inv-1', status: 'DRAFT' } }, [DELIVERY_NOTE, CONFIRMATION]],
     ['labor only', { items: [{ id: 'l', is_labor: true }] }, [CONFIRMATION]],
   ])('WHEN the order is %s THEN only the fitting documents are offered', async (_name, overrides, expected) => {
-    render(<SalesOrderPrintMenu order={order(overrides)} />)
+    show(order(overrides))
 
     openMenu()
 
@@ -84,23 +113,23 @@ describe('sales order print menu (AUT-3371)', () => {
   })
 
   it.each([
-    ['cancelled', 'SALES', { status: 'CANCELLED' }],
-    ['without lines', 'SALES', { items: [] }],
+    ['cancelled', 'SALES', { status: 'CANCELLED', scanner_number: null }],
+    ['without lines', 'SALES', { items: [], scanner_number: null }],
     ['still a quote', 'SALES', { status: 'QUOTE' }],
     ['a rejected quote', 'SALES', { status: 'QUOTE_REJECTED' }],
-    ['opened by a mechanic', 'TECH', {}],
+    ['opened by a mechanic', 'TECH', { scanner_number: null }],
   ] as const)('WHEN the order is %s THEN there is no print button', (_name, role, overrides) => {
     mocks.access = accessForRole(role)
 
-    render(<SalesOrderPrintMenu order={order(overrides)} />)
+    show(order(overrides))
 
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(documentsButton()).not.toBeInTheDocument()
   })
 
   it('WHEN the language is English THEN button and entries are English', async () => {
     await changeUiLanguage('en')
     await ensureNamespaceLoaded('sales')
-    render(<SalesOrderPrintMenu order={order()} />)
+    show(order())
 
     openMenu('Documents')
 
@@ -128,4 +157,45 @@ describe('sales order print menu (AUT-3371)', () => {
 
     expect(ids).toEqual(['salesOrder.printPickList', 'salesOrder.printDeliveryNote', 'salesOrder.printOrderConfirmation'])
   })
+})
+
+describe('Scanner code in the documents menu (AUT-1205, AUT-4741)', () => {
+  const NUMBER = 'S:SO-2026-0001'
+
+  it('shows a QR code of the scanner number with the number as text, below the documents', () => {
+    show(order({ items: [{ id: 'l', is_labor: true }], scanner_number: NUMBER }))
+    openMenu()
+
+    const code = screen.getByTestId('sales-order-barcode')
+    expect(screen.getByRole('menuitem', { name: CONFIRMATION }).compareDocumentPosition(code)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getByText(deSales.orders.detail.scannerCode)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: NUMBER })).toHaveAttribute('data-qr-value', NUMBER)
+    expect(screen.getByText(NUMBER, { selector: 'div' })).toBeInTheDocument()
+  })
+
+  it('stays when there is no document to print', () => {
+    show(order({ status: 'CANCELLED', scanner_number: NUMBER }))
+    openMenu()
+
+    expect(screen.queryAllByRole('menuitem')).toEqual([])
+    expect(screen.getByRole('img', { name: NUMBER })).toBeInTheDocument()
+  })
+
+  it.each([undefined, 'S:AUFTRAG-Ä'])('shows no code for the scanner number %s', (scanner_number) => {
+    show(order({ scanner_number }))
+    openMenu()
+    expect(screen.queryByTestId('sales-order-barcode')).not.toBeInTheDocument()
+    cleanup()
+
+    show(order({ status: 'CANCELLED', scanner_number }))
+    expect(documentsButton()).not.toBeInTheDocument()
+  })
+})
+
+it('cancelling stands last at the status, in red', () => {
+  const page = show(order())
+  const status = page.container.querySelector<HTMLElement>('header button[aria-haspopup="menu"]')!
+  fireEvent.keyDown(status, { key: 'Enter' })
+  expect(entries()).toEqual([deSales.orders.detail.advance.start, deSales.orders.detail.cancel.action])
+  expect(screen.getByRole('menuitem', { name: deSales.orders.detail.cancel.action })).toHaveClass('text-destructive')
 })

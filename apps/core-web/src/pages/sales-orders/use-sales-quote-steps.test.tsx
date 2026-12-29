@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchSalesQuotePdf } from '@/api/sales-quotes'
 import { accessForRole } from '@/access/test-access'
 import type { SalesOrder } from '@/api/types'
+import { RecordPage } from '@/components/page/RecordPage'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { createSalesOrderCheckoutAction } from '@/features/actions/sales-order-row-actions'
 import { i18n } from '@/lib/i18n'
@@ -12,7 +13,7 @@ import { viennaToday } from '@/lib/remaining-days'
 import { deSales } from '@/test/de-sales'
 import { salesOrderMainAction } from './sales-order-main-action'
 import { SalesOrderTotalsBar } from './SalesOrderTotalsBar'
-import { SalesQuoteActions } from './SalesQuoteActions'
+import { useSalesQuoteSteps } from './use-sales-quote-steps'
 import { registerOrderFlush } from './sales-order-edit-flush'
 import { summarizeTax } from './sales-order-tax'
 import { defaultQuoteValidUntil, salesOrderDisplayStatus } from './sales-quote'
@@ -48,6 +49,11 @@ const expired = () => {
   return { quote_valid_until: day.toISOString() }
 }
 
+/** The title line as the page builds it. */
+function Header({ order, blocked = false }: { order: SalesOrder; blocked?: boolean }) {
+  return <RecordPage back={{ to: '/sales-orders', label: 'back' }} title={order.order_number} actions={useSalesQuoteSteps(order, blocked)}>lines</RecordPage>
+}
+
 /** Header and totals bar as the page puts them: converting is the main action of the page (AUT-4741). */
 const renderActions = (order: SalesOrder, pending = false) => {
   const may = { update: auth.role === 'SALES', invoice: false, purchase: false, openSupplierOrder: false, takePayment: false }
@@ -58,7 +64,7 @@ const renderActions = (order: SalesOrder, pending = false) => {
   const none = vi.fn()
   render(
     <MemoryRouter>
-      <SalesQuoteActions order={order} editorBlocked={pending} />
+      <Header order={order} blocked={pending} />
       <SalesOrderTotalsBar
         order={order}
         totals={{ summary: summarizeTax([]), subtotal: 0, discount: 0 }}
@@ -83,7 +89,7 @@ const openMenu = () => {
 const entry = (name: string) => screen.queryByRole('menuitem', { name })
 const text = deSales.orders.quote
 
-describe('SalesQuoteActions (AUT-3370)', () => {
+describe('useSalesQuoteSteps (AUT-3370)', () => {
   beforeEach(() => {
     auth.role = 'SALES'
     running.value = false
@@ -109,7 +115,7 @@ describe('SalesQuoteActions (AUT-3370)', () => {
   })
 
   it('WHEN the record is an order THEN no quote action is shown', () => {
-    render(<SalesQuoteActions order={quote({ status: 'DRAFT' })} />)
+    render(<MemoryRouter><Header order={quote({ status: 'DRAFT' })} /></MemoryRouter>)
     expect(screen.queryAllByRole('button')).toEqual([])
   })
 

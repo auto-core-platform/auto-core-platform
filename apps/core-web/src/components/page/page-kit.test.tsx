@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EmptyValue } from '@/components/ui/empty-value'
@@ -51,12 +51,51 @@ describe('RecordPage', () => {
     expect(run).toHaveBeenCalledTimes(1)
   })
 
+  it('saves unsaved input first when Ctrl+Enter meets a waiting main step, then runs it once', async () => {
+    const run = vi.fn()
+    const save = vi.fn().mockResolvedValue(true)
+    const page = (pending: boolean) => (
+      <MemoryRouter><RecordPage back={back} title="R-1" unsaved={() => save} actions={[step('send', 'main', { run, pending, disabled: pending })]}>x</RecordPage></MemoryRouter>
+    )
+    const { rerender } = render(page(true))
+    fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true })
+    expect(save).toHaveBeenCalledTimes(1)
+    expect(run).not.toHaveBeenCalled()
+    await act(async () => {})
+    rerender(page(false))
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
   it('renders a step that opens another page as a link, as main button and in a menu', async () => {
     show(<RecordPage back={back} title="R-1" actions={[step('open', 'main', { href: '/a' }), step('order', 'new', { href: '/b' })]}>x</RecordPage>)
     expect(screen.getByRole('link', { name: 'open' })).toHaveAttribute('href', '/a')
     fireEvent.keyDown(screen.getByRole('button', { name: 'recordPage.create' }), { key: 'Enter' })
     fireEvent.click(await screen.findByRole('menuitem', { name: 'order' }))
     expect(screen.getByRole('status')).toHaveTextContent('/b')
+  })
+
+  const documents = () => screen.queryByRole('button', { name: 'recordPage.documents' })
+
+  it('shows a single document as a button with its own name, several in the menu', () => {
+    const run = vi.fn()
+    const { unmount } = show(<RecordPage back={back} title="R-1" actions={[step('pdf', 'documents', { run })]}>x</RecordPage>)
+    expect(documents()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'pdf' }))
+    expect(run).toHaveBeenCalledTimes(1)
+    unmount()
+    show(<RecordPage back={back} title="R-1" actions={[step('pdf', 'documents'), step('print', 'documents')]}>x</RecordPage>)
+    expect(documents()).toBeInTheDocument()
+  })
+
+  it('shows extra content below the documents, also without a document', () => {
+    show(<RecordPage back={back} title="R-1" documentsExtra={<p>Code</p>}>x</RecordPage>)
+    fireEvent.keyDown(documents()!, { key: 'Enter' })
+    expect(screen.getByRole('menu')).toHaveTextContent('Code')
+  })
+
+  it('says below the buttons why a step is blocked that asks for it', () => {
+    show(<RecordPage back={back} title="R-1" actions={[step('send', 'more', { disabled: true, reason: 'Adresse fehlt', reasonOnPage: true })]}>x</RecordPage>)
+    expect(screen.getByText('Adresse fehlt')).toBeInTheDocument()
   })
 
   it('leaves out empty facts and shows no empty side panel', () => {
@@ -101,6 +140,15 @@ describe('RecordPage', () => {
   })
 })
 
+it('a list gives every side card its own panel', () => {
+  show(<RecordPage back={back} title="R-1" side={[<PageCard key="a" title="Eins" />, null, <PageCard key="b" title="Zwei" />]}>x</RecordPage>)
+  const panels = screen.getAllByTestId('document-side-panel')
+  expect(panels).toHaveLength(2)
+  const [first, last] = panels
+  expect(first).toHaveTextContent('Eins')
+  expect(last).toHaveTextContent('Zwei')
+})
+
 describe('RecordTable', () => {
   type Row = { id: string; name: string }
   const columns: RecordColumn<Row>[] = [
@@ -143,9 +191,11 @@ describe('RecordTabs', () => {
 })
 
 it('RecordTabs never scrolls the page on opening', () => {
+  const original = Element.prototype.scrollIntoView
   const scroll = vi.fn()
   Element.prototype.scrollIntoView = scroll
   show(<RecordTabs label="Kunde" tabs={[{ id: 'a', label: 'Verlauf', content: 'eins' }]} />)
+  Element.prototype.scrollIntoView = original
   expect(scroll).not.toHaveBeenCalled()
 })
 

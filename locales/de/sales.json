@@ -335,7 +335,6 @@
       "notFound": "Auftrag nicht gefunden",
       "breadcrumbFallback": "Kundenauftrag",
       "print": {
-        "menu": "Belege",
         "pickList": "Kommissionierschein drucken",
         "deliveryNote": "Lieferschein drucken",
         "orderConfirmation": "Auftragsbestätigung drucken",

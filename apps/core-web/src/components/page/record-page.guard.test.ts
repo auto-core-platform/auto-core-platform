@@ -17,7 +17,6 @@ const RECORD_PAGES_TO_CONVERT = [
   'pages/purchase-orders/PurchaseOrderCreate.tsx',
   'pages/purchase-orders/PurchaseOrderHeader.tsx',
   'pages/sales-orders/SalesOrderCreate.tsx',
-  'pages/sales-orders/SalesOrderDetail.tsx',
   'pages/sales/InvoiceDetailHeader.tsx',
   'pages/sales/InvoiceDraftHeader.tsx',
   'pages/sales/InvoiceDraftStatus.tsx',
@@ -142,7 +141,8 @@ describe('record page guard', () => {
     expect(withOwnHeader.filter((path) => !known.includes(path))).toEqual([])
   })
 
-  it('a converted page leaves the list', () => {
-    expect(RECORD_PAGES_TO_CONVERT.filter((path) => !withOwnHeader.includes(path))).toEqual([])
+  it('a converted or deleted page leaves its list', () => {
+    const known = [...RECORD_PAGES_TO_CONVERT, ...NOT_A_RECORD_PAGE]
+    expect(known.filter((path) => !withOwnHeader.includes(path))).toEqual([])
   })
 })

@@ -18,7 +18,8 @@ const PLACE: Record<CardPlace, Record<CardPart, string>> = {
     card: "rounded-none border-0 bg-transparent shadow-none",
     header: "min-h-11 flex-row flex-nowrap items-center justify-between gap-2 space-y-0 px-4 py-1",
     title: "text-sm leading-5 font-semibold",
-    content: "px-4 pt-0 pb-3 text-sm",
+    // Without a title line the content is the line.
+    content: "px-4 pt-0 pb-3 text-sm first:py-1",
     footer: "px-4 pt-0 pb-3",
   },
 }

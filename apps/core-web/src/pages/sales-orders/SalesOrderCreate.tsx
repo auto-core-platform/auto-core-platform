@@ -642,7 +642,7 @@ export function SalesOrderLinesCard({
           {headerAction}
         </div>
       </CardHeader>
-      <CardContent className="@container p-0">
+      <CardContent flush className="@container">
         <div role="table" aria-label={t('orders.create.tableAria')} data-quiet-lines={quiet}>
           <LineHeaderRow columns={columns} state={showState} tax={mixedRates} editable />
           {fields.length === 0 ? <NoLinesRow /> : null}

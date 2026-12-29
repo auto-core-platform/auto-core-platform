@@ -335,7 +335,6 @@
       "notFound": "Order not found",
       "breadcrumbFallback": "Sales order",
       "print": {
-        "menu": "Documents",
         "pickList": "Print pick list",
         "deliveryNote": "Print delivery note",
         "orderConfirmation": "Print order confirmation",

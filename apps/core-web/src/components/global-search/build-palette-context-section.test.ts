@@ -33,6 +33,7 @@ import {
 import { triggerBlobDownload } from '@/lib/download'
 import { i18n } from '@/lib/i18n'
 import { toast } from 'sonner'
+import type { PaletteContextAction } from './global-search-context-actions'
 import { buildPaletteContextSection } from './build-palette-context-section'
 
 vi.mock('@/features/actions/action-confirm-host', () => ({ requestEntityActionConfirm: vi.fn() }))
@@ -94,7 +95,7 @@ function buildSection(role: TestRole, record: TyreSet = tyreSet, query = '') {
 afterEach(cleanup)
 
 describe('vendor palette context (AUT-1836)', () => {
-  function vendorSection(linkedRecordsCount: number) {
+  function vendorSection(linkedRecordsCount: number, mounted: PaletteContextAction[] = []) {
     const navigate = vi.fn()
     const vendor = { id: 'vendor-1', name: 'Hella', linked_records_count: linkedRecordsCount } as never
     return buildPaletteContextSection(
@@ -104,8 +105,16 @@ describe('vendor palette context (AUT-1836)', () => {
       { vendor },
       translations,
       { vendor: { navigate, onDelete: vi.fn() } } as never,
+      mounted,
     )
   }
+
+  it('lists a step once that the open page offers too, and adds what only the page has', () => {
+    const own = vendorSection(0)!.items
+    const ids = (items: PaletteContextAction[] = []) => items.map((item) => item.id)
+    const pageOnly = { ...own[0]!, id: 'vendor.onlyOnPage' }
+    expect(ids(vendorSection(0, [...own, pageOnly])?.items)).toEqual([...ids(own), 'vendor.onlyOnPage'])
+  })
 
   it.each([
     [0, true],

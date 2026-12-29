@@ -254,7 +254,7 @@ export function SalesOrderItemsCard({
         </div>
         {headerAction}
       </CardHeader>
-      <CardContent className="@container p-0">
+      <CardContent flush className="@container">
         <div role="table" aria-label={t('orders.detail.tableAria')}>
           <LineHeaderRow columns={columns} state={showState} tax={showTax} editable={false} />
           <SalesOrderItemRows
