@@ -20,15 +20,12 @@ const NO_CONTEXT: StepContext = { run: () => {} }
 
 /** Which payment steps the invoice allows. Without the settlement read the open amount is unknown: the server decides. */
 function offeredDialogs(invoice: Invoice, access: Access, settlement: SettlementResponse | undefined, { atRegister, isWaiting }: { atRegister: boolean; isWaiting: boolean }): PaymentDialog[] {
-  const mayRecord = can(access, 'invoice.transfer.record')
-  const open = !isWaiting && (settlement?.outstanding === undefined || Number(settlement.outstanding) > 0)
-  const offered: Record<PaymentDialog, boolean> = {
-    register: atRegister,
-    transfer: mayRecord && isSettleableStatus(invoice.status) && open,
-    payout: mayRecord && Number(settlement?.invoiceCredit) > 0,
-    offset: mayRecord && Number(settlement?.invoiceCredit) > 0,
-  }
-  return (Object.keys(offered) as PaymentDialog[]).filter((dialog) => offered[dialog])
+  const register: PaymentDialog[] = atRegister ? ['register'] : []
+  if (!can(access, 'invoice.transfer.record')) return register
+  const isOpen = isSettleableStatus(invoice.status) && Number(settlement?.outstanding ?? 1) > 0
+  const transfer: PaymentDialog[] = isOpen && !isWaiting ? ['transfer'] : []
+  const credit: PaymentDialog[] = Number(settlement?.invoiceCredit) > 0 ? ['payout', 'offset'] : []
+  return [...register, ...transfer, ...credit]
 }
 
 /** The steps that open a dialog. The texts of `finance` load without blanking the page. */
@@ -70,21 +67,39 @@ function canTakeAtRegister(invoice: Invoice, access: Access, { rksvMode, outstan
   )
 }
 
+interface PaymentScope {
+  readable: boolean
+  visible: boolean
+}
+
+/** What was paid and what the register says, from the source the member may read. */
+function usePaymentReads(invoice: Invoice, siteId: string | null, { readable, visible }: PaymentScope, access: Access) {
+  const query = useInvoiceSettlement(readable ? invoice.id : undefined)
+  const settlement = query.data
+  const register = useRegisterInvoice(visible ? siteId : null, invoice.id, access, settlement)
+  const failed = visible ? failedRead(query, register.read) : undefined
+  return {
+    settlement,
+    register,
+    state: settlementState(invoice.status, settlement?.payment, register.outstanding),
+    isLoading: query.isLoading || register.read.isLoading,
+    /** Set when the payments could not be read: loads them again. */
+    retry: failed ? () => void failed.refetch() : null,
+  }
+}
+
 /**
  * Everything about the payment of an invoice: what is open, the steps the member may run, and which dialog is open.
  * `visible` is false where the endpoints would answer 404 (another site) or nothing can be paid yet (a draft).
  */
-export function useInvoicePayments(invoice: Invoice, siteId: string | null, { readable, visible }: { readable: boolean; visible: boolean }) {
+export function useInvoicePayments(invoice: Invoice, siteId: string | null, scope: PaymentScope) {
+  const { visible } = scope
   const access = useAccess()
-  const query = useInvoiceSettlement(readable ? invoice.id : undefined)
-  const settlement = query.data
-  const register = useRegisterInvoice(visible ? siteId : null, invoice.id, access, settlement)
+  const { settlement, register, state, retry, ...reads } = usePaymentReads(invoice, siteId, scope, access)
   const atRegister = Boolean(visible && siteId) && canTakeAtRegister(invoice, access, register)
   const canOpenBank = useCanOpenBank(access)
   const [dialog, setDialog] = useState<PaymentDialog | null>(null)
-  const state = settlementState(invoice.status, settlement?.payment, register.outstanding)
-  const failed = visible ? failedRead(query, register.read) : undefined
-  const isUsable = visible && !failed
+  const isUsable = visible && !retry
   const offered = isUsable ? offeredDialogs(invoice, access, settlement, { atRegister, isWaiting: state.isWaiting }) : []
   const { actions, isLoading } = usePaymentSteps(invoice.id, offered, setDialog)
   const manual = settlementVisibility({
@@ -109,9 +124,8 @@ export function useInvoicePayments(invoice: Invoice, siteId: string | null, { re
     atRegister,
     actions,
     offered,
-    isLoading: visible && [isLoading, query.isLoading, register.read.isLoading].some(Boolean),
-    /** Set when the payments could not be read: loads them again. */
-    retry: failed ? () => void failed.refetch() : null,
+    isLoading: visible && (isLoading || reads.isLoading),
+    retry,
     dialog,
     closeDialog: () => setDialog(null),
   }
