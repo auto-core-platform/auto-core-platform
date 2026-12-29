@@ -1210,6 +1210,7 @@
       "progress": {
         "quantity": "{{picked}} von {{required}} bereitgelegt",
         "done": "{{done}}/{{total}} bereitgelegt",
+        "started": "{{done}} von {{total}} Positionen fertig, {{started}} begonnen",
         "shortage": "Fehlmenge",
         "tote": "Behälter {{code}}",
         "state": {

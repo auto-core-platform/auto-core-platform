@@ -60,7 +60,7 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
   const api = () => request(app.getHttpServer());
   const bearer = () => `Bearer ${authToken}`;
 
-  async function createPlannedOrder(start: Date) {
+  async function createPlannedOrder(start: Date, quantity = 1) {
     const stamp = `${Date.now()}-${(sequence += 1)}`;
     const vehicleId = await createWorkshopVehicle(prisma, customerId);
     const order = await prisma.workshopOrder.create({
@@ -98,7 +98,7 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
         part_execution_status: 'PENDING_PICK',
         item_no: catalogItem.sku,
         description: catalogItem.name,
-        quantity: 1,
+        quantity,
         unit_price: 20,
         catalog_item_id: catalogItem.id,
       },
@@ -189,6 +189,20 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
       .query({ when: 'next-week' })
       .set('Authorization', bearer())
       .expect(400);
+  });
+
+  it('counts a partly filled box as partial, not open (AUT-4093)', async () => {
+    const fixture = await createPlannedOrder(tomorrow(), 2);
+    const inState = (pickState: string) =>
+      listRow(fixture.orderId, undefined, { pickState });
+
+    expect(await inState('open')).toBeDefined();
+    expect(await inState('partial')).toBeUndefined();
+
+    await pick(fixture).expect(201);
+
+    expect(await inState('partial')).toBeDefined();
+    expect(await inState('open')).toBeUndefined();
   });
 
   it('keeps orders beyond the next working day out and refuses to pick them', async () => {

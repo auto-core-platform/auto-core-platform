@@ -19979,7 +19979,7 @@
             "name": "pickState",
             "required": false,
             "in": "query",
-            "description": "Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged)",
+            "description": "Pick progress facet, comma-separated: open (nothing picked yet), partial (something picked, also part of a line)",
             "schema": {
               "example": "open,partial",
               "type": "string"

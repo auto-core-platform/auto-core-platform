@@ -81,6 +81,48 @@ describe('workshop pick list (AUT-2051)', () => {
     expect(queueRows).toContain('"notIn":["STAGED","CONSUMED","CANCELLED"]');
   });
 
+  it.each(['partial', 'open'])(
+    'counts a partly staged line, tenant-scoped, for the %s pick state (AUT-4093)',
+    (pickState) => {
+      const where = buildPickListWhere('tenant-1', 'site-1', window, {
+        pickState,
+      });
+      const facet = JSON.stringify((where.AND as unknown[])[1]);
+      expect(facet).toContain(
+        '"parts_reservations":{"some":{"tenant_id":"tenant-1","status":{"not":"CANCELLED"}',
+      );
+      expect(facet).toContain('"quantity_staged":{"gt":0}');
+    },
+  );
+
+  it.each([
+    ['asc', 'begun'],
+    ['desc', 'untouched'],
+  ] as const)(
+    'ranks a begun order as further along than an untouched one, %s (AUT-4093)',
+    async (sortDirection, first) => {
+      const created = new Date('2026-01-01T00:00:00Z');
+      const row = (id: string) => ({
+        id,
+        createdAt: created,
+        tasks: [{ line_items: [{ id: `${id}-line` }] }],
+      });
+      const { prisma, findMany } = makePrisma();
+      findMany
+        .mockResolvedValueOnce([{ id: 'begun' }])
+        .mockResolvedValueOnce([row('untouched'), row('begun')])
+        .mockResolvedValueOnce([]);
+      await executePickList(prisma, 'tenant-1', 'site-1', {
+        sortField: 'pickProgress',
+        sortDirection,
+        pageSize: 1,
+      });
+      expect(findMany.mock.calls[2][0].where).toMatchObject({
+        id: { in: [first] },
+      });
+    },
+  );
+
   it.each([undefined, '', 'open,partial'])(
     'keeps every order for the pick state %p',
     (pickState) => {
@@ -153,6 +195,7 @@ describe('workshop pick list (AUT-2051)', () => {
     ];
     const findMany = jest
       .fn()
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce(ranking)
       .mockResolvedValueOnce([
         { id: 'small', tasks: [], customer: null, vehicle: null },
@@ -173,7 +216,7 @@ describe('workshop pick list (AUT-2051)', () => {
     });
     expect(result.data.map((order) => order.id)).toEqual(['big']);
     expect(result.meta.total).toBe(2);
-    expect(findMany.mock.calls[1][0].where).toMatchObject({
+    expect(findMany.mock.calls[2][0].where).toMatchObject({
       tenant_id: 'tenant-1',
       site_id: 'site-1',
       id: { in: ['big'] },
