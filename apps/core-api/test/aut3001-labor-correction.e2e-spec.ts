@@ -39,6 +39,11 @@ describe('Auftragszeit nach korrigiertem automatischem Gehen (AUT-3001, e2e)', (
     const auth = app.get(AuthService);
     const tenant = await createTestTenant(prisma, 'aut3001-labor');
     tenantId = tenant.tenantId;
+    // Per-person figures are part of what this spec checks (AUT-3975).
+    await prisma.tenant.update({
+      where: { id: tenant.tenantId },
+      data: { person_report_enabled_at: new Date() },
+    });
     tenantFixture = tenant;
     ownerToken = createTestAuthToken(auth, tenant);
 

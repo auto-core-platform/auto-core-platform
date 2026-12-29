@@ -62,7 +62,8 @@
         "avgNetPerOrder": "Avg. net/order",
         "effectiveHourlyRate": "Avg. hourly rate",
         "revenuePerClockedHour": "Revenue/clocked hr",
-        "openTimes": "Open time entries"
+        "openTimes": "Open time entries",
+        "netRevenue": "Net revenue"
       },
       "hintLabel": "Explanation: {{column}}",
       "cardsFormulas": "Formulas",
@@ -154,7 +155,8 @@
         "article": "Article",
         "quantity": "Quantity",
         "stockValueEur": "Stock value (EUR)",
-        "daysSinceIssue": "Days since issue"
+        "daysSinceIssue": "Days since issue",
+        "netRevenueEur": "Total net revenue (EUR)"
       }
     },
     "compare": {
@@ -175,7 +177,8 @@
       "sold": "Invoiced hours",
       "laborNet": "Labor net",
       "orders": "Orders",
-      "error": "Not loaded"
+      "error": "Not loaded",
+      "netRevenue": "Net revenue"
     },
     "matrix": {
       "title": "Mechanic × period",
@@ -204,6 +207,13 @@
       "set": "Set target"
     },
     "apprentice": "Apprentice {{percent}} %",
-    "notProductive": "not productive"
+    "notProductive": "not productive",
+    "personFigures": {
+      "off": "Per-person evaluation is off.",
+      "hidden": "Hidden: fewer than 3 people.",
+      "hintLabel": "Explain empty fields",
+      "info": "Performance figures appear only from 3 people per week, so no one is assessed individually. Total revenue and orders stay visible.",
+      "settings": "Open setting"
+    }
   }
 }

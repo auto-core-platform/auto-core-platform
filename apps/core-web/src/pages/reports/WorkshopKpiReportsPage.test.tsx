@@ -25,11 +25,13 @@ vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
 vi.mock('@/api/workshop-kpi-targets', () => ({ useWorkshopKpiTargets: vi.fn() }))
+const personReport = vi.hoisted(() => ({ enabled: true }))
+vi.mock('@/api/workshop-kpi-person-report', () => ({ useWorkshopKpiPersonReport: () => ({ data: { enabled: personReport.enabled } }) }))
 
 const reportsT = i18n.getFixedT('de', 'reports')
 
 const row: WorkshopKpiReportRow = {
-  key: 'm1', period: '2026-01', period_start: '2026-01-01', period_end: '2026-01-31', period_partial: false, mechanic_id: 'm1', mechanic_name: 'Müller', mechanic_inactive: false, mechanic_apprentice: false, mechanic_productive_percent: 100, utilisation_clocked_hours: '100',
+  key: 'm1', period: '2026-01', period_start: '2026-01-01', period_end: '2026-01-31', period_partial: false, mechanic_id: 'm1', mechanic_name: 'Müller', mechanic_inactive: false, mechanic_apprentice: false, figures_hidden: false, net_revenue: '156.50', mechanic_productive_percent: 100, utilisation_clocked_hours: '100',
   available_hours: '10.00', attended_hours: '12.50', clocked_hours: '7.50', sold_hours: '6.00', labor_net_revenue: '100.00', parts_net_revenue: '25.50', fees_net_revenue: '31.00',
   utilisation_percent: '75.00', productivity_percent: '80.00', presence_utilisation_percent: '60.00', missing_attendance_days: 3, closed_orders: 2,
   average_net_revenue_per_order: '125.50', effective_hourly_rate: '16.67', revenue_per_clocked_hour: '13.33', open_labor_entry_count: 0,
@@ -162,7 +164,7 @@ describe('WorkshopKpiReportsPage', () => {
     render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
     expect(screen.getByTestId('kpi-tile-utilisation')).toHaveTextContent('75,00 %')
     expect(screen.getAllByText('75,00 %').length).toBeGreaterThanOrEqual(2)
-    expect(serializeWorkshopKpiCsv(reportData, reportsT)).toContain('10,00;7,50;6,00;100,00;25,50;31,00;75,00;80,00')
+    expect(serializeWorkshopKpiCsv(reportData, reportsT)).toContain('10,00;7,50;6,00;100,00;25,50;31,00;156,50;75,00;80,00')
   })
 
   it('shows attended hours, time per attendance and the missing clock-in note with explanation', () => {
@@ -337,9 +339,9 @@ describe('WorkshopKpiReportsPage', () => {
   it('WHEN the work CSV is built THEN it has only the work columns and no stock or report-info rows', () => {
     const lines = serializeWorkshopKpiCsv(reportData, reportsT).split('\r\n')
 
-    expect(lines[0].split(';')).toHaveLength(17)
+    expect(lines[0].split(';')).toHaveLength(18)
     expect(lines[0]).toMatch(/^Mechaniker;Zeitraum;Periodenbeginn;Periodenende;Verfügbare Stunden;/)
-    expect(lines.every((line) => line.split(';').length === 17)).toBe(true)
+    expect(lines.every((line) => line.split(';').length === 18)).toBe(true)
     const csv = lines.join('\n')
     for (const stockOnly of ['Datentyp', 'Lagerumschlag', 'Langsamläufer', 'Berichtsinfo', 'FILTER-1', 'Standortzeitzone']) expect(csv).not.toContain(stockOnly)
   })
@@ -888,5 +890,70 @@ describe('WorkshopKpiReportsPage without purchase prices (AUT-3137)', () => {
     expect(screen.getByTestId('kpi-parts-turnover')).toBeInTheDocument()
     openExportMenu()
     expect(screen.getByRole('menuitem', { name: deReports.workshopKpi.exportStock })).toBeInTheDocument()
+  })
+})
+
+describe('WorkshopKpiReportsPage person figures (AUT-3975)', () => {
+  const hiddenRow: WorkshopKpiReportRow = {
+    ...row, key: '2026-01', mechanic_id: null, mechanic_name: null, figures_hidden: true, utilisation_clocked_hours: null,
+    available_hours: null, attended_hours: null, clocked_hours: null, sold_hours: null, labor_net_revenue: null, parts_net_revenue: null,
+    fees_net_revenue: null, utilisation_percent: null, productivity_percent: null, presence_utilisation_percent: null,
+    missing_attendance_days: null, effective_hourly_rate: null, revenue_per_clocked_hour: null,
+  }
+  const hiddenReport: WorkshopKpiReport = { ...reportData, data: [hiddenRow], totals: { ...hiddenRow, key: 'total' }, meta: { ...reportData.meta, groupBy: 'month' } }
+
+  function renderPage(data: WorkshopKpiReport, url = '/workshop/reports/kpis') {
+    vi.mocked(useWorkshopKpiTargets).mockReturnValue({ data: undefined } as never)
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Graz' }] } as never)
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data } as never)
+    render(<MemoryRouter initialEntries={[url]}><WorkshopKpiReportsPage /></MemoryRouter>)
+  }
+
+  const escapedThinClocked = deReports.workshopKpi.thinClocked.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+  it('shows total revenue and orders and says why the other fields are empty', () => {
+    accessRole.current = 'SALES'
+    try {
+      renderPage(hiddenReport)
+      expect(screen.getByTestId('kpi-person-notice')).toHaveTextContent(deReports.workshopKpi.personFigures.hidden)
+      expect(screen.getByTestId('kpi-tile-netRevenue')).toHaveTextContent('156,50')
+      expect(screen.getByTestId('kpi-tile-orders')).toHaveTextContent('2')
+      expect(screen.queryByTestId('kpi-tile-laborNet')).not.toBeInTheDocument()
+      expect(screen.getByTestId('kpi-tile-sold')).toHaveTextContent('—')
+      expect(screen.getByRole('columnheader', { name: deReports.workshopKpi.laborPerformance.columns.netRevenue })).toBeInTheDocument()
+      expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
+      // The reason is too few people, never too little clocked time.
+      expect(screen.queryByRole('button', { name: new RegExp(escapedThinClocked) })).not.toBeInTheDocument()
+      expect(screen.getByTestId('kpi-tile-productivity')).toHaveTextContent('—')
+    } finally {
+      accessRole.current = 'ADMIN'
+    }
+  })
+
+  it('has no notice and no extra revenue column when all figures are visible', () => {
+    renderPage(reportData)
+    expect(screen.queryByTestId('kpi-person-notice')).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: deReports.workshopKpi.laborPerformance.columns.netRevenue })).not.toBeInTheDocument()
+  })
+
+  it('offers no mechanic grouping while the evaluation is off, also to roles with the right', () => {
+    personReport.enabled = false
+    try {
+      renderPage(hiddenReport, '/workshop/reports/kpis?groupBy=mechanic')
+      expect(useWorkshopKpiReport).toHaveBeenLastCalledWith(expect.objectContaining({ groupBy: 'month' }), expect.anything(), { mechanicDetail: false })
+      expect(screen.getByTestId('kpi-person-notice')).toHaveTextContent(deReports.workshopKpi.personFigures.off)
+      fireEvent.click(screen.getByLabelText(deReports.workshopKpi.groupBy))
+      expect(screen.queryByRole('option', { name: deReports.workshopKpi.groupByOptions.mechanic })).not.toBeInTheDocument()
+    } finally {
+      personReport.enabled = true
+    }
+  })
+
+  it('keeps total revenue in the CSV and leaves hidden cells empty', () => {
+    const lines = serializeWorkshopKpiCsv(hiddenReport, reportsT).split(/\r?\n/)
+    expect(lines[0]).toContain(deReports.workshopKpi.csv.headers.netRevenueEur)
+    expect(lines[1]).toContain('156,50')
+    expect(lines[1]).not.toContain('100,00')
   })
 })

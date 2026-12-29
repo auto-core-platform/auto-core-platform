@@ -57,6 +57,11 @@ describe('UI audit seed labor time for workshop KPIs (AUT-2087, e2e)', () => {
   beforeAll(async () => {
     ({ app, basePrisma: prisma } = await bootstrapE2eApp());
     tenant = await createTestTenant(prisma, 'aut2087');
+    // Per-person figures are part of what this spec checks (AUT-3975).
+    await prisma.tenant.update({
+      where: { id: tenant.tenantId },
+      data: { person_report_enabled_at: new Date() },
+    });
     token = createTestAuthToken(app.get(AuthService), tenant);
     const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
     await seedReadySellerAndAccountingProfile(tenantPrisma, tenant.tenantId);

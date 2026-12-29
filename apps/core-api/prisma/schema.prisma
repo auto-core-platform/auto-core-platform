@@ -69,6 +69,10 @@ model Tenant {
   attendance_rules          Json?
   /// AUT-4520: payment mode of new customers. "sofort" for new companies; companies from before got ON_ACCOUNT.
   default_customer_payment_mode CustomerPaymentMode    @default(IMMEDIATE)
+  /// AUT-3975: per-person workshop KPIs; off while null. Who confirmed the works-council hint, when and which choice.
+  person_report_enabled_at      DateTime?
+  person_report_enabled_by      String?
+  person_report_basis           String?                  @db.VarChar(32)
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]

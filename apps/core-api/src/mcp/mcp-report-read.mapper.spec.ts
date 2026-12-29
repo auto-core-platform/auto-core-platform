@@ -269,6 +269,29 @@ describe('toMcpWorkshopKpiReport', () => {
   });
 });
 
+describe('toMcpWorkshopKpiReport with hidden figures (AUT-3975)', () => {
+  it('passes hidden figures through as null and keeps total revenue and orders', () => {
+    const report = {
+      meta: { from: '2026-10-01', to: '2026-10-31', timezone: 'UTC' },
+      totals: {
+        figures_hidden: true,
+        net_revenue: '500.00',
+        closed_orders: 3,
+        sold_hours: null,
+        labor_net_revenue: null,
+      },
+    } as unknown as Awaited<ReturnType<WorkshopKpiReportsService['getReport']>>;
+
+    expect(toMcpWorkshopKpiReport(report, SITE_ID)).toMatchObject({
+      figures_hidden: true,
+      net_revenue: '500.00',
+      closed_orders: 3,
+      sold_hours: null,
+      labor_net_revenue: null,
+    });
+  });
+});
+
 describe('stock report shapes', () => {
   const scope = { siteId: SITE_ID, offset: 0, pageSize: 1 };
 
