@@ -19,6 +19,7 @@ import { PickDrawerOrderBadges, PickDrawerVehicleLine } from '@/features/worksho
 import { usePickBinChoices } from '@/features/workshop/components/PickLineBins'
 import { applyPickBins } from '@/features/workshop/pick-bins'
 import { PickLineSuccessor } from '@/features/workshop/components/PickLineSuccessor'
+import { PickDrawerFreeParts } from '@/features/workshop/components/PickDrawerFreeParts'
 import { SuccessorPalette } from '@/features/workshop/SuccessorPalette'
 import type { WorkshopOrder } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
@@ -729,6 +730,7 @@ function WorkshopOrderPickDrawerBody({
 
       <div className='px-4 sm:px-6 py-4 flex-1 min-h-0 flex flex-col gap-4'>
         <PickDrawerApprovalNotice order={order} />
+        <PickDrawerFreeParts order={order} />
 
         <PickToteField
           assignedId={assignedStagingLocationId}

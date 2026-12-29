@@ -1311,7 +1311,8 @@
         "partialStock": "Bestand reicht nicht"
       },
       "waitingApproval": "KVA noch nicht freigegeben.",
-      "declined": "KVA abgelehnt: nicht kommissionieren."
+      "declined": "KVA abgelehnt: nicht kommissionieren.",
+      "noArticle": "Ohne Artikelnummer"
     },
     "requests": {
       "title": "Teileanforderungen",
@@ -1331,10 +1332,17 @@
       "cancelledAt": "storniert {{date}}",
       "noMatch": "Kein passender Artikel. Suchtext ändern.",
       "typeToSearch": "Suchtext eingeben.",
-      "undo": "Rückgängig",
       "undone": "Anforderung wiederhergestellt.",
       "undoFailed": "Rückgängig fehlgeschlagen.",
-      "searchFailed": "Suche fehlgeschlagen."
+      "searchFailed": "Suche fehlgeschlagen.",
+      "exclude": "Ausnehmen",
+      "excluded": "Ausgenommen (Fremdteil/Kosten).",
+      "undo": "Rückgängig",
+      "excludeFailed": "Ausnehmen fehlgeschlagen.",
+      "source": {
+        "SERVICE_ADVISOR": "Serviceberatung",
+        "MECHANIC": "Mechaniker"
+      }
     }
   },
   "orders": {

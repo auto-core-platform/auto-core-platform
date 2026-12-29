@@ -1311,7 +1311,8 @@
         "partialStock": "not enough stock"
       },
       "waitingApproval": "Estimate not approved yet.",
-      "declined": "Estimate declined: do not pick."
+      "declined": "Estimate declined: do not pick.",
+      "noArticle": "Without part number"
     },
     "requests": {
       "title": "Part requests",
@@ -1331,10 +1332,17 @@
       "cancelledAt": "cancelled {{date}}",
       "noMatch": "No matching article. Change the search.",
       "typeToSearch": "Enter a search term.",
-      "undo": "Undo",
       "undone": "Request restored.",
       "undoFailed": "Undo failed.",
-      "searchFailed": "Search failed."
+      "searchFailed": "Search failed.",
+      "exclude": "Exclude",
+      "excluded": "Excluded (external/cost line).",
+      "undo": "Undo",
+      "excludeFailed": "Excluding failed.",
+      "source": {
+        "SERVICE_ADVISOR": "Service advisor",
+        "MECHANIC": "Mechanic"
+      }
     }
   },
   "orders": {

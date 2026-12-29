@@ -118,6 +118,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderApplyClockedHours: 'workOrder.applyClockedHours',
   workshopPartRequestAssign: 'workshopPartRequest.assign',
   workshopPartRequestCancel: 'workshopPartRequest.cancel',
+  workshopPartRequestExclude: 'workshopPartRequest.exclude',
   workOrderCoreLines: 'workOrder.coreLines',
   workshopPartLineIssue: 'workshopPartLine.issue',
   workshopPartLineReturnStaged: 'workshopPartLine.returnStaged',

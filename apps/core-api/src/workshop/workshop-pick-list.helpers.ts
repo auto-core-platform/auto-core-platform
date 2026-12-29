@@ -15,6 +15,7 @@ import {
   normalizeWorkshopOrder,
   type WorkshopOrderWithRelations,
 } from './workshop-order.helpers.js';
+import { OPEN_FREE_PART_LINE_WHERE } from './workshop-free-part-lines.js';
 import {
   loadPickApprovals,
   type PickApproval,
@@ -57,6 +58,11 @@ const OPEN_PICK_LINE_WHERE: Prisma.WorkshopTaskLineItemWhereInput = {
     { part_execution_status: null },
     { part_execution_status: { notIn: [...CLOSED_PART_STATUSES] } },
   ],
+};
+
+/** Lines the queue shows as still to do: catalog lines to pick and free-text parts without an article (AUT-4089). */
+const OPEN_QUEUE_LINE_WHERE: Prisma.WorkshopTaskLineItemWhereInput = {
+  OR: [OPEN_PICK_LINE_WHERE, OPEN_FREE_PART_LINE_WHERE],
 };
 
 /** A catalog PART line that is already staged or issued. */
@@ -195,7 +201,9 @@ function queueRowsWhere(
     tasks: {
       some: {
         tenant_id: tenantId,
-        line_items: { some: { tenant_id: tenantId, ...OPEN_PICK_LINE_WHERE } },
+        line_items: {
+          some: { tenant_id: tenantId, ...OPEN_QUEUE_LINE_WHERE },
+        },
       },
     },
   };
@@ -337,7 +345,7 @@ async function pageIdsByAggregate(
         where: { tenant_id: tenantId },
         select: {
           line_items: {
-            where: { tenant_id: tenantId, ...OPEN_PICK_LINE_WHERE },
+            where: { tenant_id: tenantId, ...OPEN_QUEUE_LINE_WHERE },
             select: { id: true },
           },
         },

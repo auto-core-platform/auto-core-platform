@@ -3,7 +3,6 @@ import {
   PartsReservationKind,
   Prisma,
   WorkshopLineItemType,
-  WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import type { AtpService } from '../inventory/atp.service.js';
@@ -14,6 +13,7 @@ import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { syncLinkedCoreLines } from './workshop-core-lines.js';
 import { syncLineReservationQuantity } from './workshop-line-reservation.helpers.js';
 import { writePartLineAudit } from './workshop-part-line-audit.js';
+import { PICK_WRITE_ORDER_STATUSES } from './workshop-pick-window.js';
 import { lockReservationRows } from './workshop-task.helpers.js';
 
 export const WORKSHOP_PART_ASSIGNMENT_NOT_UNDOABLE =
@@ -28,6 +28,7 @@ export const ASSIGNMENT_COLUMNS = {
   requested_text: true,
   part_execution_status: true,
   line_kind: true,
+  pick_excluded: true,
   unit_price: true,
   line_discount_type: true,
   line_discount_value: true,
@@ -179,8 +180,7 @@ export async function undoPartRequestAssignment(
     line.catalog_item_id !== record.after.catalog_item_id ||
     line.part_execution_status !==
       WorkshopPartLineExecutionStatus.PENDING_PICK ||
-    (orderStatus !== WorkshopOrderStatus.INTAKE &&
-      orderStatus !== WorkshopOrderStatus.IN_PROGRESS)
+    !PICK_WRITE_ORDER_STATUSES.includes(orderStatus)
   ) {
     throw notUndoable();
   }

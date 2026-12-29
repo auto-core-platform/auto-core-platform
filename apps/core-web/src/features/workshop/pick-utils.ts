@@ -3,6 +3,7 @@ import type {
   WorkshopOrderStatus,
 } from '@/api/types'
 import { i18n } from '@/lib/i18n'
+import { getFreePartLines } from './free-part-lines'
 
 // SCHEDULED: planned up to the next working day (AUT-4079); the server decides the day window.
 export const PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES = new Set<WorkshopOrderStatus>([
@@ -72,7 +73,8 @@ export function isWorkshopOrderPickEligible(order: WorkshopOrder | null | undefi
   if (!PICK_ELIGIBLE_WORKSHOP_ORDER_STATUSES.has(order.status)) return false
   // AUT-3875: parts of a declined estimate are not picked.
   if (order.pick_approval === 'DECLINED') return false
-  return getRequiredPartLines(order).length > 0
+  // Free-text parts alone still open the drawer, which names them (AUT-4089).
+  return getRequiredPartLines(order).length > 0 || getFreePartLines(order).length > 0
 }
 
 /** Lines whose pick is already done (STAGED), issued (CONSUMED) or cancelled need no further picking (AUT-2042). */
@@ -101,5 +103,6 @@ export function getPickNeededFrom(order: WorkshopOrder): string | null {
 
 /** Pick progress of one order: open pick lines out of all pickable lines (never a sum over different parts). */
 export function getPickProgress(order: WorkshopOrder): { open: number; total: number } {
-  return { open: getOpenPickPartLines(order).length, total: getRequiredPartLines(order).length }
+  const free = getFreePartLines(order).length
+  return { open: getOpenPickPartLines(order).length + free, total: getRequiredPartLines(order).length + free }
 }

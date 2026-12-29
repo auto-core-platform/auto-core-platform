@@ -237,4 +237,38 @@ test.describe('Open part requests on the pick list (AUT-2048)', () => {
     expect(errors).toEqual([])
     await testInfo.attach('part-requests-cancelled-filter-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
   })
+
+  test('WHEN the advisor typed a part without article THEN panel, queue and drawer show it at 375px (AUT-4089)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const errors = collectBrowserErrors(page)
+    const advisor = { ...REQUEST, itemNo: '', description: 'Keilriemen', mechanicName: null, source: 'SERVICE_ADVISOR' }
+    const order = createMockWorkshopOrder({
+      ...ASSIGNED_ORDER,
+      tasks: [
+        {
+          ...ASSIGNED_ORDER.tasks[0],
+          lineItems: [
+            { ...ASSIGNED_ORDER.tasks[0].lineItems[0], id: 'line-staged', partExecutionStatus: 'STAGED', pickedQty: 1 },
+            { id: 'line-1', type: 'PART', catalogItemId: null, itemNo: '', description: 'Keilriemen', qty: 1, unitPrice: 20, partExecutionStatus: null },
+          ],
+        },
+      ],
+    })
+    await mockPickList(page, [advisor], undefined, [order])
+    await page.route(/\/api\/workshop\/orders\/order-1\/pick-availability/, (route) => route.fulfill({ json: { lines: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
+    await page.route(/\/api\/workshop\/orders\/order-1\/staging-totes/, (route) => route.fulfill({ json: { totes: [], suggestedLocationId: null } }))
+    await page.route(/\/api\/workshop\/orders\/order-1(\?.*)?$/, (route) => route.fulfill({ json: order }))
+
+    await page.goto('/workshop/pick-list')
+    await expect(page.getByText(new RegExp(`WO-2026-0003 · ${R.source.SERVICE_ADVISOR} · `))).toBeVisible()
+    const exclude = page.getByRole('button', { name: R.exclude })
+    await expect.poll(async () => Math.round((await exclude.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await expect(page.getByTestId('pick-queue-progress')).toContainText('1/2 bereitgelegt')
+
+    await page.getByTestId('pick-queue-progress').click()
+    await expect(page.getByTestId('pick-free-parts')).toContainText('Keilriemen × 1')
+    await testInfo.attach('pick-drawer-free-part-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
 })

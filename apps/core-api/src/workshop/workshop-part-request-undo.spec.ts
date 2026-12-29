@@ -23,6 +23,7 @@ const before = {
   requested_text: null,
   part_execution_status: 'REQUESTED' as const,
   line_kind: null,
+  pick_excluded: false,
   unit_price: '0',
   line_discount_type: null,
   line_discount_value: null,
@@ -125,6 +126,25 @@ describe('undoPartRequestAssignment (AUT-4110)', () => {
     tx.partsReservation.findMany.mockResolvedValue([reservation]);
     await expect(undo(tx)).rejects.toBeInstanceOf(ConflictException);
     expect(tx.workshopTaskLineItem.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('gives an advisor free-text line back without a status and with its own price (AUT-4089)', async () => {
+    const tx = makeTx();
+    const advisorLine = {
+      ...before,
+      part_execution_status: null,
+      unit_price: '42.5',
+      pick_excluded: true,
+    };
+    tx.auditLog.findFirst.mockResolvedValue({
+      before: advisorLine,
+      after: { catalog_item_id: 'c-1', core_line_ids: [] },
+    });
+    await undo(tx);
+    expect(tx.workshopTaskLineItem.updateMany.mock.calls[0][0].data).toEqual({
+      ...advisorLine,
+      catalog_item_id: null,
+    });
   });
 
   it('refuses without a recorded assignment', async () => {

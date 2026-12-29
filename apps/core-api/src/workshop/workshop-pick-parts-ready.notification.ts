@@ -81,6 +81,8 @@ export async function enqueuePartsReadyNotices(
         where: {
           tenant_id: tenantId,
           type: WorkshopLineItemType.PART,
+          // AUT-4089: an excluded free-text part is not waiting for the parts desk.
+          NOT: { catalog_item_id: null, pick_excluded: true },
           OR: [
             { part_execution_status: null },
             {
