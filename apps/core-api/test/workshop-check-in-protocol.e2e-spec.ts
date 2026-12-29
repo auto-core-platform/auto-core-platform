@@ -637,20 +637,24 @@ describe('Workshop check-in protocol for the customer (e2e, AUT-3907)', () => {
       const png = { filename: 'delle.png', contentType: 'image/png' };
       await add(same).attach('photos', photoBytes, png).expect(200);
       const otherPhoto = Buffer.concat([photoBytes, Buffer.from([0])]);
+      // Built one by one: supertest binds the server when a request is created.
       for (const changed of [
-        add({ ...same, text: 'Anders' }).attach('photos', photoBytes, png),
-        add({ ...same, damage_type: 'SCRATCH' }).attach(
-          'photos',
-          photoBytes,
-          png,
-        ),
-        add(same),
-        add(same).attach('photos', otherPhoto, png),
-        add(same)
-          .attach('photos', photoBytes, png)
-          .attach('photos', photoBytes, png),
+        () =>
+          add({ ...same, text: 'Anders' }).attach('photos', photoBytes, png),
+        () =>
+          add({ ...same, damage_type: 'SCRATCH' }).attach(
+            'photos',
+            photoBytes,
+            png,
+          ),
+        () => add(same),
+        () => add(same).attach('photos', otherPhoto, png),
+        () =>
+          add(same)
+            .attach('photos', photoBytes, png)
+            .attach('photos', photoBytes, png),
       ]) {
-        const res = await changed.expect(409);
+        const res = await changed().expect(409);
         expect(res.body.code).toBe('CHECK_IN_ADDENDUM_CHANGED');
       }
       for (const method of ['patch', 'delete'] as const) {
