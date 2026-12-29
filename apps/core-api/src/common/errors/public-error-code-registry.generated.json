@@ -9080,6 +9080,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_LINE_COPY_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_LINE_DISCOUNT_AMBIGUOUS": {
       "public": true,
       "params": []
@@ -9423,6 +9427,10 @@
       "structuredParams": [
         "field_issues"
       ]
+    },
+    "WORKSHOP_SORT_STALE": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_STOCK_PREP_FEE_COST_MISSING": {
       "public": true,

@@ -18,6 +18,7 @@ export const WORKSHOP_MUTATION_SOURCE_FILES = [
   'apps/core-web/src/api/workshop/request.ts',
   'apps/core-web/src/api/workshop/search.ts',
   'apps/core-web/src/api/workshop/tasks.ts',
+  'apps/core-web/src/api/workshop/sorting.ts',
   'apps/core-web/src/api/workshop-check-in.ts',
   'apps/core-web/src/api/workshop-estimates.ts',
   'apps/core-web/src/api/workshop-part-requests.ts',

@@ -155,12 +155,14 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'cost_bearer',
     'scheduled_date',
     'sequence',
+    'position',
     'line_items_version',
     ...TIMESTAMPS,
   ],
   /** AUT-2656: description, item number and request/fitment texts stay out; the line's description is read live. */
   WorkshopTaskLineItem: [
     'type',
+    'position',
     'part_execution_status',
     'quantity',
     'unit_price',

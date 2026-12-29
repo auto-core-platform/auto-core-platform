@@ -3,6 +3,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsEnum,
+  IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
@@ -16,6 +17,7 @@ import { EXPECTED_TASK_NOTES_MAX_LENGTH } from '../workshop-task-notes-conflict.
 
 export class UpdateWorkshopTaskDto {
   @IsString()
+  @IsNotEmpty()
   @IsOptional()
   title?: string;
 

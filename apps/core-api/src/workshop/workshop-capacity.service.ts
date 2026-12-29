@@ -49,6 +49,7 @@ import {
 } from './workshop-planner.time.js';
 import { WORKSHOP_DATE_OUT_OF_RANGE } from './workshop-board-handover.helpers.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
+import { WORKSHOP_TASK_ORDER } from './workshop-line-item-order.js';
 
 /**
  * Read-only capacity grid for the active site: bays x days with planned labor
@@ -170,7 +171,7 @@ export class WorkshopCapacityService {
           mechanic: { select: { name: true } },
           tasks: {
             where: { tenant_id: tenantId },
-            orderBy: { createdAt: 'asc' },
+            orderBy: WORKSHOP_TASK_ORDER,
             select: {
               title: true,
               mechanic_id: true,

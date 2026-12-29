@@ -3322,7 +3322,12 @@
       "parts": "Matching parts",
       "package": "Package",
       "deduction": "Deduction"
-    }
+    },
+    "moveTaskUp": "Move up",
+    "moveTaskDown": "Move down",
+    "titleAria": "Change title of {{title}}",
+    "moveTaskAction": "Move task",
+    "titleEdit": "Change title"
   },
   "taskLineEditor": {
     "mergedQty": "Quantity raised to {{qty}}",
@@ -3457,7 +3462,11 @@
     "discountAmountAria": "Discount in EUR for {{name}}",
     "discountModeAria": "Discount type for {{name}}",
     "discountAmountValue": "Discount {{amount}}",
-    "discountMax": "At most {{max}}"
+    "discountMax": "At most {{max}}",
+    "copy": "Copy",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "descriptionAria": "Change description of {{name}}"
   },
   "estimateCard": {
     "versionMenu": "More for version {{version}}",
@@ -5724,5 +5733,8 @@
       "INVOICE": "Invoice exists – can no longer be changed",
       "VEHICLE_RECORDS": "Vehicle data recorded – car stays"
     }
+  },
+  "sort": {
+    "failed": "Change not saved."
   }
 }

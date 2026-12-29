@@ -9487,6 +9487,8 @@ model WorkshopTask {
   // Scheduling and queue ordering
   scheduled_date DateTime? @db.Date
   sequence       Int       @default(0)
+  /// AUT-4061: place chosen by the service advisor; null = never moved, sorts after the moved ones.
+  position       Int?
 
   inspections        WorkshopInspection[]
   line_items         WorkshopTaskLineItem[]
@@ -9524,6 +9526,8 @@ model WorkshopTaskLineItem {
   /// Generated: item_no without separators (AUT-2050); never written by the app.
   item_no_search            String?                          @default(dbgenerated())
   description               String
+  /// AUT-4061: place within the task chosen by the service advisor; null = capture order, after the moved ones.
+  position                  Int?
   /// AUT-2309: the mechanic's own words of a part request, kept when the line links a catalog article.
   requested_text            String?
   /// AUT-4581: part number this line was ordered as before the supplier replaced it.

@@ -3,7 +3,7 @@ import { syncStandardFees } from '../standard-fee/standard-fee.sync.js';
 import { releaseNoticesForDeletedTask } from '../vehicle/vehicle-notice-order-completion.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { Inject, Injectable } from '@nestjs/common';
-import { WorkshopTaskStatus } from '@prisma/client';
+import { type Prisma, WorkshopTaskStatus } from '@prisma/client';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -45,6 +45,11 @@ import {
   validateLaborOperationIds,
   validateTaskForLineItemReplacement,
 } from './workshop-task.helpers.js';
+import {
+  copyWorkshopTaskLine,
+  reorderWorkshopTaskLines,
+  reorderWorkshopTasks,
+} from './workshop-line-sort.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
 export type WorkshopTaskServiceDeps = {
@@ -338,6 +343,30 @@ export async function runWorkshopTaskLineItemReplacement(
   return deps.orders.findOne(orderId);
 }
 
+/** AUT-4061: a change of order or a copied line, under the role, site and overrun rules of line writes. */
+async function runSortedWrite(
+  deps: WorkshopTaskServiceDeps,
+  orderId: string,
+  action: string,
+  write: (
+    tx: Prisma.TransactionClient,
+    scope: { tenantId: string; siteId: string; orderId: string },
+  ) => Promise<void>,
+) {
+  assertWorkshopTaskWriteRole(deps.tenantContext, action);
+  const { tenantId, siteId } = await resolveScopedContext(deps);
+  await deps.prisma.$transaction((tx) =>
+    write(tx, { tenantId, siteId, orderId }),
+  );
+  await syncWorkshopEstimateOverrunAfterWrite(
+    deps.prisma,
+    deps.siteContext,
+    tenantId,
+    orderId,
+  );
+  return deps.orders.findOne(orderId);
+}
+
 export type NewTaskWithLines = {
   title: string;
   items: ReplaceWorkshopTaskLineItemsDto['items'];
@@ -499,6 +528,24 @@ export class WorkshopTaskService {
 
   createTasksWithLines(orderId: string, tasks: NewTaskWithLines[]) {
     return runWorkshopTasksWithLinesCreate(this.deps(), orderId, tasks);
+  }
+
+  reorderTasks(orderId: string, taskIds: string[]) {
+    return runSortedWrite(this.deps(), orderId, 'Sorting tasks', (tx, scope) =>
+      reorderWorkshopTasks(tx, scope, taskIds),
+    );
+  }
+
+  reorderTaskLines(orderId: string, taskId: string, lineIds: string[]) {
+    return runSortedWrite(this.deps(), orderId, 'Sorting lines', (tx, scope) =>
+      reorderWorkshopTaskLines(tx, { ...scope, taskId }, lineIds),
+    );
+  }
+
+  copyTaskLine(orderId: string, taskId: string, lineId: string) {
+    return runSortedWrite(this.deps(), orderId, 'Copying a line', (tx, scope) =>
+      copyWorkshopTaskLine(tx, this.atp, { ...scope, taskId }, lineId),
+    );
   }
 
   deleteTask(orderId: string, taskId: string) {
