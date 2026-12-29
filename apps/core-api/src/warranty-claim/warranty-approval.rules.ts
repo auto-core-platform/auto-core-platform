@@ -132,8 +132,7 @@ type AppliedShare = {
 
 /**
  * AUT-4749: applying reprices lines, so the shares are worked out again from the new prices; these are the ones
- * to write again. A shared line never becomes a whole one: it keeps its share, so no line alternates between two
- * prices and the manufacturer never pays more than approved.
+ * to write again, so the stored share always fits the price the line has.
  */
 export function changedShares<T extends AppliedShare>(
   applied: T[],
@@ -142,17 +141,35 @@ export function changedShares<T extends AppliedShare>(
   const before = new Map(applied.map((share) => [share.lineItemId, share]));
   return next.filter((share) => {
     const old = before.get(share.lineItemId);
-    if (!old) return false;
-    if (old.customerSharePct?.gt(0) && !share.customerSharePct?.gt(0)) {
-      return false;
-    }
     return (
-      old.costBearer !== share.costBearer ||
-      !new Prisma.Decimal(old.customerSharePct ?? 0).equals(
-        share.customerSharePct ?? 0,
-      )
+      !!old &&
+      (old.costBearer !== share.costBearer ||
+        !new Prisma.Decimal(old.customerSharePct ?? 0).equals(
+          share.customerSharePct ?? 0,
+        ))
     );
   });
+}
+
+/**
+ * The lines that were shared and are whole now: the work fits the maximum at the shop price but not at the
+ * payer's. They keep the shop price, so the payer takes all of it without alternating between two prices.
+ */
+export function keptAtShopPrice(
+  applied: AppliedShare[],
+  changed: AppliedShare[],
+): Set<string> {
+  const shared = new Set(
+    applied
+      .filter((share) => share.customerSharePct?.gt(0))
+      .map((share) => share.lineItemId),
+  );
+  return new Set(
+    changed
+      .filter((share) => !share.customerSharePct?.gt(0))
+      .map((share) => share.lineItemId)
+      .filter((id) => shared.has(id)),
+  );
 }
 
 /** The bearer an approved line gets when the customer pays the rest. */

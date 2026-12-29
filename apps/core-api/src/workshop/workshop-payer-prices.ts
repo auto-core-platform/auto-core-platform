@@ -720,11 +720,14 @@ export async function repriceApprovedLines(
   scope: TaskPriceScope,
   lineIds: string[],
   former: Map<string, CostBearer>,
+  /** Lines whose payer takes over the price they have: nothing reprices them. */
+  kept: ReadonlySet<string>,
 ): Promise<void> {
   const task = await requireTask(tx, scope);
-  const changed = task.line_items.filter(
+  const affected = task.line_items.filter(
     (line) => lineIds.includes(line.id) && followsItsPayer(line),
   );
+  const changed = affected.filter((line) => !kept.has(line.id));
   const lines = changed.filter(
     (line) => line.type === WorkshopLineItemType.LABOR,
   );
@@ -763,6 +766,15 @@ export async function repriceApprovedLines(
     former,
   )) {
     writes.set(id, columns);
+  }
+  // A decided labor price (`priced_at`): neither the rate sync nor invoicing replaces it.
+  for (const line of affected) {
+    if (!kept.has(line.id) || line.type !== WorkshopLineItemType.LABOR)
+      continue;
+    writes.set(line.id, {
+      price_source: line.price_source ?? PriceSource.COMMON_PRICE,
+      priced_at: new Date(),
+    });
   }
   await writeLines(tx, scope.tenantId, writes);
 }

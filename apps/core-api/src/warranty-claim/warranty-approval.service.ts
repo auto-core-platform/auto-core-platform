@@ -46,6 +46,7 @@ import {
   WARRANTY_APPROVAL_ERROR_CODES,
   bearerForCustomerShare,
   changedShares,
+  keptAtShopPrice,
   isApprovedStatus,
   isOrderSettled,
   supersededIds,
@@ -207,14 +208,16 @@ export class WarrantyApprovalService {
       // Repricing changes what a share is worked out from, so the shares are settled on the new prices.
       let applied = targets;
       let changed = targets;
+      let kept = new Set<string>();
       while (changed.length > 0) {
-        await this.applyToOrder(tx, { ...scope, orderId }, changed);
+        await this.applyToOrder(tx, { ...scope, orderId }, changed, kept);
         const next = applyTargets(
           row,
           await this.loadOrderLines(tx, scope.tenantId, orderId),
           dto.restPayer,
         );
         changed = changedShares(applied, next);
+        kept = keptAtShopPrice(applied, changed);
         const written = new Map(changed.map((t) => [t.lineItemId, t]));
         applied = applied.map((t) => written.get(t.lineItemId) ?? t);
       }
@@ -292,6 +295,7 @@ export class WarrantyApprovalService {
     tx: Prisma.TransactionClient,
     scope: Scope & { orderId: string },
     targets: Target[],
+    kept: ReadonlySet<string>,
   ): Promise<void> {
     await assertSplitInvoicingAllowedFor(
       tx,
@@ -304,6 +308,7 @@ export class WarrantyApprovalService {
         scope,
         taskId,
         targets.filter((target) => target.taskId === taskId),
+        kept,
       );
     }
     await syncPayerLaborRates(tx, scope);
@@ -314,6 +319,7 @@ export class WarrantyApprovalService {
     scope: Scope & { orderId: string },
     taskId: string,
     targets: Target[],
+    kept: ReadonlySet<string>,
   ): Promise<void> {
     const task = await tx.workshopTask.findFirst({
       where: { id: taskId, tenant_id: scope.tenantId },
@@ -347,6 +353,7 @@ export class WarrantyApprovalService {
         { ...scope, taskId },
         targets.map((target) => target.lineItemId),
         former,
+        kept,
       );
     });
   }

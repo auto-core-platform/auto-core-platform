@@ -512,6 +512,43 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
     expect(await invoicePrices(orderId, taskId)).toEqual(['20.00', '80.00']);
   });
 
+  it('bills nothing to the customer when a discounted part fits the approved maximum', async () => {
+    const group = await prisma.partsPriceGroup.create({
+      data: { tenant_id: tenantId, code: 'TEN', name: 'Ten percent off' },
+    });
+    await prisma.partsPriceRule.create({
+      data: {
+        tenant_id: tenantId,
+        group_id: group.id,
+        sequence: 1,
+        name: 'Ten percent off',
+        basis: 'SALES_PRICE',
+        discount_percent: 10,
+      },
+    });
+    const customerId = (await seedInvoiceReadyCustomer(basePrisma, tenantId))
+      .id;
+    await prisma.customer.update({
+      where: { id: customerId },
+      data: { parts_price_group_id: group.id },
+    });
+
+    // 100 less 10 %: the customer's 90 is the approved maximum, the goodwill price of 100 is above it.
+    const { orderId, taskId } = await answered({
+      type: 'KULANZ',
+      answer: { ...approval('APPROVED', 100), maxAmountNet: 90 },
+      items: [part()],
+      customerId,
+    });
+
+    expect(await invoicePrices(orderId, taskId)).toEqual(['90.00']);
+    expect(
+      await prisma.invoice.count({
+        where: { workshop_order_id: orderId, cost_bearer: 'CUSTOMER' },
+      }),
+    ).toBe(0);
+  });
+
   it('splits a goodwill share at the shop prices and the goodwill rate', async () => {
     const { orderId, taskId } = await answered({
       type: 'KULANZ',
