@@ -11,6 +11,7 @@ const auth = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
 vi.mock('./OrderIntakeValueField', () => ({ OrderIntakeValueField: () => <span>51.200 km</span> }))
 vi.mock('./OrderPickupField', () => ({ OrderPickupField: () => <span>Do., 24.12.</span> }))
+vi.mock('./OrderPartyChange', () => ({ OrderPartyChange: () => null }))
 
 registerGermanUiForTests()
 

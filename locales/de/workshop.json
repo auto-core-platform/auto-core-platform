@@ -1337,9 +1337,12 @@
       "emptyViewElsewhere_one": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
       "emptyViewElsewhere_other": "Nichts in dieser Ansicht. {{formatted}} Treffer in allen Aufträgen.",
       "showAll": "Alle anzeigen",
+      "noMechanic": "Ohne Mechaniker",
       "filterMarks": {
         "remove": "{{label}} – Filter entfernen",
         "status": "Status: {{value}}",
+        "mechanic": "Mechaniker: {{value}}",
+        "oneMechanic": "ausgewählt",
         "scheduledFrom": "Geplant ab: {{value}}",
         "scheduledBefore": "Geplant vor: {{value}}",
         "today": "heute",
@@ -1743,6 +1746,7 @@
     "deleteTask": "Aufgabe löschen",
     "deleting": "Wird gelöscht…",
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
+    "saveAgain": "Erneut speichern",
     "fieldLabels": {
       "workshopNote": "Hinweis an die Werkstatt",
       "notes": "Interne Notizen",
@@ -1778,6 +1782,7 @@
       "mechanicNotesUpdateFailed": "Mechanikernotizen konnten nicht aktualisiert werden",
       "taskDeleted": "Aufgabe gelöscht",
       "taskDeleteFailed": "Aufgabe konnte nicht gelöscht werden",
+      "jobCardFileName": "werkstattkarte-{{orderNo}}",
       "jobCardPdfGenerating": "Werkstattkarte (PDF) wird erstellt…",
       "jobCardPdfDownloaded": "Werkstattkarte (PDF) heruntergeladen",
       "jobCardPdfFailed": "PDF konnte nicht erstellt werden",
@@ -2081,6 +2086,8 @@
       "staffingNone": "Keine Mechaniker",
       "staffingHours": "{{hours}} verfügbar",
       "staffingAway": "Abwesend: {{names}}",
+      "pendingLeave_one": "{{count}} Antrag offen",
+      "pendingLeave_other": "{{count}} Anträge offen",
       "total": "Gesamt",
       "totalBooked": "{{booked}} / {{available}}",
       "totalFree": "{{hours}} frei · {{percent}}",
@@ -2882,7 +2889,8 @@
       "invalidRange": "Ende muss nach dem Beginn liegen.",
       "loadFailed": "Verfügbarkeit konnte nicht geladen werden.",
       "loading": "Lädt…",
-      "overdueAt": "Überfällig bei {{customer}} seit {{date}}"
+      "overdueAt": "Überfällig bei {{customer}} seit {{date}}",
+      "openOrder": "Auftrag {{orderNumber}}"
     },
     "extend": "Verlängern",
     "extendDialog": {
@@ -2987,7 +2995,24 @@
       },
       "photoShow": "Foto anzeigen",
       "photoLoadFailed": "Foto nicht ladbar",
-      "orderFailed": "Auftrag konnte nicht angelegt werden"
+      "orderFailed": "Auftrag konnte nicht angelegt werden",
+      "costBearer": "Kostenträger *",
+      "bearer": {
+        "CUSTOMER": "Kunde",
+        "INSURANCE": "Versicherung",
+        "COMPANY": "Betrieb"
+      },
+      "costBearerRequired": "Kostenträger wählen",
+      "costBearerLine": "Kostenträger: {{value}}",
+      "linkFailed": "Kostenträger nicht gespeichert",
+      "repaired": "Repariert",
+      "repairedConfirmTitle": "Schaden als repariert markieren?",
+      "repairFailed": "Schaden nicht gespeichert",
+      "releaseQuestion": "Schaden repariert? Wagen wieder verfügbar?",
+      "releaseOpen": "Prüfen",
+      "releaseConfirm": "Ja, freigeben",
+      "released": "Wagen freigegeben",
+      "repairSaved": "Schaden repariert"
     },
     "fees": {
       "title": "Noch zu verrechnen",
@@ -5671,6 +5696,29 @@
       "INSURANCE": "Versicherung",
       "PHOTO": "Foto",
       "OTHER": "Sonstiges"
+      }
+    },
+  "orderPartyChange": {
+    "changeCustomer": "Kunde ändern",
+    "changeVehicle": "Fahrzeug ändern",
+    "chooseCustomer": "Kunde suchen",
+    "missingCustomer": "Neuen Kunden wählen",
+    "missingVehicle": "Neues Fahrzeug wählen",
+    "checkingHolder": "Halter wird geprüft …",
+    "notHolder": "Kunde ist nicht Halter. Trotzdem ändern?",
+    "openOrder": "Zum Fahrzeug ist Auftrag {{orderNumber}} offen.",
+    "openOrderLink": "Auftrag öffnen",
+    "save": "Ändern",
+    "confirm": "Trotzdem ändern",
+    "exception": "Mit Ausnahme ändern",
+    "cancel": "Abbrechen",
+    "saved": "Geändert",
+    "failed": "Änderung fehlgeschlagen",
+    "block": {
+      "SIGNED": "Unterschrieben – nicht mehr änderbar",
+      "ESTIMATE_SENT": "KVA gesendet oder freigegeben – nicht änderbar",
+      "INVOICE": "Rechnung angelegt – nicht mehr änderbar",
+      "VEHICLE_RECORDS": "Fahrzeugdaten erfasst – Auto bleibt"
     }
   }
 }

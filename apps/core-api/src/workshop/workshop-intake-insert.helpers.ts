@@ -368,11 +368,21 @@ export async function insertWorkshopOrder(
       reason: 'NEW_INTERACTION',
     });
   }
+  // AUT-4030: an accepted order overwrites the car's mileage right after this; an appointment does not.
+  const vehicle = booked
+    ? null
+    : await tx.vehicle.findFirst({
+        where: { id: dto.vehicleId, tenant_id: tenantId },
+        select: { mileage: true },
+      });
   return tx.workshopOrder.create({
     data: {
       tenant_id: tenantId,
       site_id: siteId,
       order_number: orderNumber,
+      ...(vehicle
+        ? { mileage_before_intake: { mileage: vehicle.mileage } }
+        : {}),
       purpose,
       customer_id:
         purpose === WorkshopOrderPurpose.CUSTOMER_REPAIR

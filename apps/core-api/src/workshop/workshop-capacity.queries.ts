@@ -1,4 +1,5 @@
 import {
+  LeaveDayPart,
   LeaveRequestStatus,
   WorkshopOrderStatus,
   type Prisma,
@@ -144,7 +145,9 @@ export async function loadCapacityMechanics(
         where: {
           tenant_id: tenantId,
           employee_id: { in: shown.map((mechanic) => mechanic.id) },
-          status: LeaveRequestStatus.BOOKED,
+          status: {
+            in: [LeaveRequestStatus.BOOKED, LeaveRequestStatus.REQUESTED],
+          },
           start_on: {
             lte: new Date(`${dates[dates.length - 1]}T00:00:00.000Z`),
           },
@@ -155,17 +158,30 @@ export async function loadCapacityMechanics(
           start_on: true,
           end_on: true,
           day_part: true,
+          status: true,
         },
       })
     : [];
-  return shown.map((mechanic) => ({
-    ...mechanic,
-    leaves: leaves
-      .filter((leave) => leave.employee_id === mechanic.id)
-      .map((leave) => ({
-        startOn: formatUtcDate(leave.start_on),
-        endOn: formatUtcDate(leave.end_on),
-        dayPart: leave.day_part,
-      })),
-  }));
+  return shown.map((mechanic) => {
+    const own = leaves.filter((leave) => leave.employee_id === mechanic.id);
+    const isOpen = (leave: (typeof own)[number]) =>
+      leave.status === LeaveRequestStatus.REQUESTED;
+    return {
+      ...mechanic,
+      leaves: own.filter((leave) => !isOpen(leave)).map(toCapacityLeave),
+      pendingLeaves: own.filter(isOpen).map(toCapacityLeave),
+    };
+  });
+}
+
+function toCapacityLeave(leave: {
+  start_on: Date;
+  end_on: Date;
+  day_part: LeaveDayPart;
+}) {
+  return {
+    startOn: formatUtcDate(leave.start_on),
+    endOn: formatUtcDate(leave.end_on),
+    dayPart: leave.day_part,
+  };
 }
