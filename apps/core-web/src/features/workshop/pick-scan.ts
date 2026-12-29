@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { parseLocalizedNumber } from '@/lib/localized-number'
 import { compactSearchText } from '@/lib/search-normalize'
 import type { WorkshopPickDrawerLine } from './pick-quantities'
 
@@ -18,9 +19,9 @@ export function findScanLines(lines: WorkshopPickDrawerLine[], code: string): Wo
   )
 }
 
-const parseCount = (value: string | undefined): number => {
-  const parsed = Number(value)
-  return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : 0
+const parseCount = (value: string | undefined, language: string): number => {
+  const parsed = parseLocalizedNumber(value ?? '', language)
+  return parsed.status === 'ok' && parsed.value > 0 ? Math.trunc(parsed.value) : 0
 }
 
 /** Counts +1 onto the first matching line that still has open quantity; `quantities` is the visible field state. */
@@ -28,11 +29,12 @@ export function resolveScan(
   lines: WorkshopPickDrawerLine[],
   quantities: Record<string, string>,
   code: string,
+  language: string,
 ): PickScanResult {
   const matches = findScanLines(lines, code)
   if (matches.length === 0) return { kind: 'unknown', code: code.trim() }
   for (const line of matches) {
-    const current = parseCount(quantities[line.workshopTaskLineItemId])
+    const current = parseCount(quantities[line.workshopTaskLineItemId], language)
     if (line.openQuantity > 0 && current < line.openQuantity) return { kind: 'counted', line, count: current + 1 }
   }
   return { kind: 'complete', line: matches[0] }
@@ -74,6 +76,7 @@ export function usePickScan(
   edits: Record<string, string>,
   setEdits: (update: Record<string, string>) => void,
   texts: PickScanTexts,
+  language: string,
 ) {
   const [started, setStarted] = useState(false)
   const [feedback, setFeedback] = useState<PickScanFeedback>(null)
@@ -84,7 +87,7 @@ export function usePickScan(
         ? defaults
         : Object.fromEntries(lines.map((line) => [line.workshopTaskLineItemId, '0']))
       const base: Record<string, string> = { ...untouched, ...typed }
-      const result = resolveScan(lines, base, code)
+      const result = resolveScan(lines, base, code, language)
       if (result.kind === 'counted') {
         setStarted(true)
         setEdits({ ...base, [result.line.workshopTaskLineItemId]: String(result.count) })
@@ -94,7 +97,7 @@ export function usePickScan(
       playErrorTone()
       setFeedback({ ok: false, text: result.kind === 'complete' ? texts.complete(result.line) : texts.unknown(result.code) })
     },
-    [started, defaults, edits, lines, setEdits, texts],
+    [started, defaults, edits, lines, setEdits, texts, language],
   )
 
   return { scan, feedback }
@@ -109,7 +112,7 @@ export function usePickScanMode(
   edits: Record<string, string>,
   onQuantities: (quantities: Record<string, string>) => void,
 ) {
-  const { t } = useTranslation('workshop')
+  const { t, i18n } = useTranslation('workshop')
   const texts = useMemo<PickScanTexts>(
     () => ({
       counted: ({ line, count }) =>
@@ -119,5 +122,5 @@ export function usePickScanMode(
     }),
     [t],
   )
-  return usePickScan(lines, defaults, edits, onQuantities, texts)
+  return usePickScan(lines, defaults, edits, onQuantities, texts, i18n.language)
 }
