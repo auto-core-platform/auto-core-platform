@@ -45,7 +45,7 @@ export default function WorkshopPickList() {
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { setPagination } = tableState
   const [when, setWhen] = usePickQueueWhen(() => setPagination((current) => ({ ...current, pageIndex: 0 })))
-  const { data: responseData, isLoading } = useWorkshopPickList(queryParams, when)
+  const { data: responseData, isLoading, isError, refetch } = useWorkshopPickList(queryParams, when)
 
   const pageOrderIds = useMemo(() => (responseData?.data ?? []).map((order) => order.id), [responseData])
   const { data: shortages } = useWorkshopPickShortages(pageOrderIds, can(access, 'workshop.parts.pick'))
@@ -240,6 +240,12 @@ export default function WorkshopPickList() {
         saveViewTitle={t('pick.queue.saveViewTitle')}
         pageCount={responseData?.meta?.pageCount ?? 1}
         isLoading={isLoading}
+        // A failed load is not an empty queue (AUT-4103): the empty text needs an answer from the API.
+        isError={isError}
+        hasUsableData={responseData !== undefined}
+        fetchErrorMessage={isError ? t('pick.queue.loadFailed') : undefined}
+        onRetry={() => void refetch()}
+        emptyState={{ message: t('pick.queue.allStaged') }}
         searchPlaceholder={t('pick.queue.searchPlaceholder')}
         rowBehaviour={{
           // Read-only roles cannot pick: no click target without a reaction (the drawer renders nothing for them).

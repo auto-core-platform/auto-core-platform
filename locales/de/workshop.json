@@ -1191,6 +1191,8 @@
     "queue": {
       "progressValue": "{{open}} / {{total}}",
       "title": "Teile-Kommissionierung",
+      "loadFailed": "Liste konnte nicht geladen werden",
+      "allStaged": "Alle Teile sind bereitgelegt",
       "openRequests": "Anforderungen ({{count}})",
       "orderShortages": "Teilebedarf",
       "manageContainers": "Behälter",
@@ -1293,6 +1295,7 @@
       "binSuggested": "Vorschlag",
       "binOption": "{{bin}} · {{qty}} verfügbar",
       "locationNone": "Kein Lagerplatz",
+      "stockUnavailable": "Bestand nicht abrufbar",
       "reserved": "Reserviert",
       "available": "Verfügbar",
       "sortByLocation": "Nach Lagerplatz",

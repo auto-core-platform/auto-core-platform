@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Route } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_WORKSHOP } from './helpers/de-workshop';
@@ -900,6 +900,38 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
+  });
+
+  test('WHEN list and stock requests fail THEN both say so and reload at 375px (AUT-4103)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockPickQueueBaseRoutes(page);
+    await mockSettingsBootstrap(page);
+    let fail = true;
+    const failWhileBroken = (route: Route) =>
+      fail ? route.fulfill({ status: 500, json: { message: 'boom' } }) : route.fallback();
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), failWhileBroken);
+    await page.route(/.*\/api\/workshop\/orders\/ws-123\/pick-availability(\?.*)?$/, failWhileBroken);
+
+    await page.goto('/workshop/pick-list');
+    const listError = page.getByRole('alert').filter({ hasText: PICK.queue.loadFailed });
+    await expect(listError).toBeVisible();
+    await expect(page.getByText(PICK.queue.allStaged)).toHaveCount(0);
+    fail = false;
+    await listError.getByRole('button', { name: DE_COMMON.dataTable.loading.retry }).click();
+    await expect(listError).toHaveCount(0);
+
+    fail = true;
+    await page.getByText('WO-2026-0099').click();
+    const stockError = page.getByRole('alert').filter({ hasText: PICK.drawer.stockUnavailable });
+    await expect(stockError).toBeVisible();
+    await testInfo.attach('aut-4103-pick-drawer-stock-error-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    fail = false;
+    await stockError.getByRole('button', { name: DE_COMMON.dataTable.loading.retry }).click();
+    await expect(stockError).toHaveCount(0);
+    await expect(page.getByTestId('pick-line-stock')).toBeVisible();
   });
 
   // AUT-2051: one request per list page, none to the order list, search and sort reach the API.
