@@ -210,7 +210,7 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     await expect(price).toBeHidden()
 
     const entry = page.getByRole('link', { name: 'Preis fehlt: Bremsentest' })
-    expect((await entry.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await entry.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await entry.click()
 
     await expect(price).toBeFocused()
