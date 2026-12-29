@@ -16,17 +16,39 @@ export function linesToSend(
   return rebaseServerLines(edit, saved.lineItems)
 }
 
-/** The values a user can change on a fee line. */
-const USER_FIELDS = ['qty', 'unitPrice', 'grossUnitPrice', 'description', 'taxRate', 'taxReason', 'costBearer', 'customerSharePct'] as const
+/** The values a user can change on a fee line; those of one group only make sense together. */
+const USER_FIELDS = [
+  ['qty'],
+  ['unitPrice', 'grossUnitPrice'],
+  ['description'],
+  ['taxRate', 'taxReason'],
+  ['costBearer', 'customerSharePct'],
+  ['lineDiscountPercent', 'lineDiscountAmount'],
+] as const
 
-/** A cleared kind (undefined) and a stored 0 are the same: no discount (AUT-3889). */
-const DISCOUNT_FIELDS = ['lineDiscountPercent', 'lineDiscountAmount'] as const
+export type FeeField = (typeof USER_FIELDS)[number][number]
 
-function isUnchanged(seen: TaskLineItemInput, next: TaskLineItemInput): boolean {
-  return (
-    USER_FIELDS.every((field) => (seen[field] ?? null) === (next[field] ?? null)) &&
-    DISCOUNT_FIELDS.every((field) => (seen[field] ?? 0) === (next[field] ?? 0))
-  )
+function valueOf(line: TaskLineItemInput, field: FeeField) {
+  // A cleared discount (undefined) and a stored 0 are the same: no discount (AUT-3889).
+  return line[field] ?? (field === 'lineDiscountPercent' || field === 'lineDiscountAmount' ? 0 : null)
+}
+
+/**
+ * The values of a fee line the user changed since the running saves started, `next` included. They stay marked, so
+ * they are sent again also after the save that carried them has failed.
+ */
+export function editedFeeFields(before: TaskLineItemInput, next: TaskLineItemInput): FeeField[] | undefined {
+  if (!before.standardFeeId) return undefined
+  const changed = USER_FIELDS.filter((group) => group.some((field) => valueOf(before, field) !== valueOf(next, field))).flat()
+  return [...new Set([...(before.feeEdits ?? []), ...changed])]
+}
+
+/** The saved fee line with what the user changed on it. */
+function withFeeEdits(line: TaskLineItemInput, current: TaskLineItemInput): TaskLineItemInput {
+  const edited = new Set(line.feeEdits)
+  if (edited.size === 0) return current
+  const untouched = USER_FIELDS.flat().filter((field) => !edited.has(field))
+  return { ...line, ...Object.fromEntries(untouched.map((field) => [field, current[field]])) }
 }
 
 /**
@@ -50,7 +72,7 @@ function rebaseServerLines(
     const before = seenById.get(line.id)
     if (!line.id || !before?.standardFeeId) return [line]
     const current = savedById.get(line.id)
-    if (current) return [isUnchanged(before, line) ? current : line]
+    if (current) return [withFeeEdits(line, current)]
     // Gone on the server: an automatic fee whose trigger was removed.
     return before.standardFeeAuto ? [] : [line]
   })

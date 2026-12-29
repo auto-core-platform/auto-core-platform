@@ -1149,6 +1149,45 @@ describe('useWorkshopTaskLineItems', () => {
       expect(ids(sent(2))).toEqual([KEYS[0]])
     })
 
+    it.each([
+      { name: 'quantity, edit before the first answer', patch: { qty: 9 }, editAfterAnswer: false, expected: { qty: 9, unitPrice: 1 } },
+      { name: 'quantity, edit after the first answer', patch: { qty: 9 }, editAfterAnswer: true, expected: { qty: 9, unitPrice: 1 } },
+      { name: 'price, edit before the first answer', patch: { unitPrice: 3 }, editAfterAnswer: false, expected: { qty: 5, unitPrice: 3 } },
+      { name: 'price, edit after the first answer', patch: { unitPrice: 3 }, editAfterAnswer: true, expected: { qty: 5, unitPrice: 3 } },
+      { name: 'discount, edit after the first answer', patch: { lineDiscountPercent: 10 }, editAfterAnswer: true, expected: { qty: 5, lineDiscountPercent: 10 } },
+    ])('keeps a changed fee value when the save of the change fails: $name', async ({ patch, editAfterAnswer, expected }) => {
+      const start = { ...fee, qty: 4 }
+      const { edit, answer, sent } = slowSaves([stored(1), start])
+      const set =
+        (id: string, values: object): Edit =>
+        (lines) => lines.map((row) => (row.id === id ? { ...row, ...values } : row))
+      const firstAnswer = [stored(1, { qty: 5 }), { ...start, qty: 5 }]
+
+      await edit(set(KEYS[0], { qty: 5 }))
+      await edit(set(fee.id, patch))
+      if (editAfterAnswer) await answer(firstAnswer)
+      await edit(set(KEYS[0], { qty: 6 }))
+      if (!editAfterAnswer) await answer(firstAnswer)
+      await answer(null)
+
+      expect(sent(2)[1]).toMatchObject({ id: fee.id, ...expected })
+    })
+
+    it('keeps a fee quantity set back during the saves, also when that save fails', async () => {
+      const { edit, answer, sent } = slowSaves([fee])
+      const setQty =
+        (qty: number): Edit =>
+        (lines) => lines.map((row) => ({ ...row, qty }))
+
+      await edit(setQty(9))
+      await edit(setQty(1))
+      await edit(setQty(1))
+      await answer([{ ...fee, qty: 9 }])
+      await answer(null)
+
+      expect(sent(2)).toEqual([expect.objectContaining({ id: fee.id, qty: 1 })])
+    })
+
     it('removes a part taken off during the save together with its core line', async () => {
       const { edit, answer, sent } = slowSaves()
       await edit(add(1))

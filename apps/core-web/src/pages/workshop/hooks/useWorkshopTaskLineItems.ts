@@ -18,7 +18,7 @@ import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { detectLineEdit, markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
 import { markPriceEdits, withSavedPrices } from './line-price-edits'
 import { adoptSavedIds, clientKeyFields, isClientTempLineItemId } from './line-client-keys'
-import { linesToSend, nextSavedLines, type SavedLines } from './rebaseStandardFeeLines'
+import { linesToSend, nextSavedLines, type FeeField, type SavedLines } from './rebaseStandardFeeLines'
 
 export interface TaskLineItemInput {
   id?: string
@@ -44,6 +44,7 @@ export interface TaskLineItemInput {
   bearerEdited?: boolean
   priceEdited?: boolean
   discountEdited?: boolean
+  feeEdits?: FeeField[]
   /** Kept on the optimistic row, so a package text line is not flagged while it saves. */
   packageVersionId?: string | null
   taxRate?: number
@@ -72,6 +73,7 @@ export type UiTaskLineItem = WorkshopTaskLineItem & {
   bearerEdited?: boolean
   priceEdited?: boolean
   discountEdited?: boolean
+  feeEdits?: FeeField[]
 }
 
 export function buildUiLineItems(
@@ -97,6 +99,7 @@ export function buildUiLineItems(
     bearerEdited: item.bearerEdited,
     priceEdited: item.priceEdited,
     discountEdited: item.discountEdited,
+    feeEdits: item.feeEdits,
     taxRate: item.taxRate,
     taxReason: item.taxReason,
     standardFeeId: item.standardFeeId ?? undefined,
