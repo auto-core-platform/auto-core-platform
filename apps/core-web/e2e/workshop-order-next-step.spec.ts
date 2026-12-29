@@ -4,8 +4,8 @@ import { mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
 import { trackErrors } from './utils/track-errors'
 
 /**
- * AUT-2720: the "Nächster Schritt" line under the work order header: what happens next, since when, and one secondary
- * action. The page keeps exactly one primary action in the footer. Screenshots at 1440, 1280 and 375.
+ * AUT-2720 / AUT-4032: the footer of the work order offers the next step as its one main action and says in a few words
+ * what the order waits for. Screenshots at 1440, 1280 and 375.
  */
 test.use({ deviceScaleFactor: 2 })
 
@@ -90,82 +90,85 @@ async function openOrder(page: Page, viewport: (typeof VIEWPORTS)[number]) {
   }
 }
 
-/** One line, above the progress steps, and the page still has one primary action in the footer. */
-async function expectLineAboveProgress(page: Page) {
-  const line = page.getByTestId('order-next-step')
-  await expect(line).toHaveCount(1)
-  const lineBox = (await line.boundingBox())!
-  const progressBox = (await page.getByTestId('order-progress').boundingBox())!
-  expect(lineBox.y + lineBox.height).toBeLessThanOrEqual(progressBox.y + 1)
-  await expect(page.locator('[data-action-id="workOrder.checkout"], [data-action-id="workOrder.checkIn"]')).toHaveCount(1)
-  await expect(line.locator('[data-action-id]')).toHaveCount(0)
+const mainAction = (page: Page) => page.getByTestId('workshop-order-main-action')
+const reason = (page: Page) => page.locator('#workshop-order-main-reason')
+const footerShot = (page: Page) => page.locator('#order-checkout').screenshot()
+
+/** One main action, on phones a 44 px target, and nothing wider than the screen. */
+async function expectOneMainAction(page: Page) {
+  const action = mainAction(page).locator('a, button')
+  await expect(action).toHaveCount(1)
+  if ((page.viewportSize()?.width ?? 1440) < 768) {
+    await expect.poll(async () => (await action.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+  }
   const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
   expect(fits, 'page scrolls horizontally').toBe(true)
-  // Phones and tablets below 768px: the line's action is a 44px touch target.
-  const action = line.getByTestId('next-step-action')
-  if ((page.viewportSize()?.width ?? 1440) < 768 && (await action.count()) > 0) {
-    expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-  }
-  return line
 }
 
-const headerShot = (page: Page) => page.locator('header').filter({ hasText: 'WO-2026-0007' }).screenshot()
-
-test.describe('AUT-2720: next step line in the work order header', () => {
+test.describe('AUT-2720: next step in the work order footer', () => {
   for (const viewport of VIEWPORTS) {
-    test(`WHEN the check-in is open THEN the line asks to complete it and links there (${viewport.name})`, async ({ page }, testInfo) => {
+    test(`WHEN the check-in is open THEN the main action leads there (${viewport.name})`, async ({ page }, testInfo) => {
       const { errors, open } = await openOrder(page, viewport)
       await mockOrder(page, { status: 'INTAKE', taskStatus: 'IN_PROGRESS', checkInCompleted: false })
       await open()
 
-      const line = await expectLineAboveProgress(page)
-      await expect(line).toContainText('Fahrzeugannahme abschließen')
-      await expect(line.getByRole('link', { name: 'Zur Annahme' })).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}/check-in`)
+      await expect(mainAction(page).getByRole('link', { name: 'Fahrzeugannahme' })).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}/check-in`)
+      await expectOneMainAction(page)
       await expect(page.locator('[data-action-id="workOrder.checkIn"]')).toHaveCount(1)
-      await testInfo.attach(`aut2720-next-step-check-in-open-de-${viewport.name}`, { body: await headerShot(page), contentType: 'image/png' })
+      await testInfo.attach(`aut2720-next-step-check-in-open-de-${viewport.name}`, { body: await footerShot(page), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
 
-    test(`WHEN the estimate waits for approval THEN the line shows the waiting time and opens the estimate (${viewport.name})`, async ({ page }, testInfo) => {
+    test(`WHEN work runs although the check-in is open THEN a notice leads back to it (${viewport.name})`, async ({ page }, testInfo) => {
+      const { errors, open } = await openOrder(page, viewport)
+      await mockOrder(page, { status: 'IN_PROGRESS', taskStatus: 'IN_PROGRESS', checkInCompleted: false })
+      await open()
+
+      const notices = page.getByTestId('document-notices')
+      await expect(notices).toContainText('Fahrzeugannahme noch offen')
+      await expect(notices.getByRole('link', { name: 'Annahme abschließen' })).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}/check-in`)
+      await expect(mainAction(page).getByRole('button', { name: 'Fertigmelden' })).toBeVisible()
+      await expectOneMainAction(page)
+      await testInfo.attach(`aut2720-notice-check-in-open-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+      expect(errors).toEqual([])
+    })
+
+    test(`WHEN the estimate waits for approval THEN the footer says so and opens the estimate (${viewport.name})`, async ({ page }, testInfo) => {
       const { errors, open } = await openOrder(page, viewport)
       const sentAt = new Date(Date.now() - 2 * 3_600_000 - 60_000).toISOString()
       await mockOrder(page, { status: 'IN_PROGRESS', taskStatus: 'IN_PROGRESS', checkInCompleted: true, estimates: [sentEstimate(sentAt)] })
       await open()
 
-      const line = await expectLineAboveProgress(page)
-      await expect(line).toContainText('Wartet auf Freigabe vom Kunden, seit 2 Std.')
-      await expect(line.getByTestId('next-step-since')).toHaveAttribute('title', /\d{2}\.\d{2}\.\d{4}/)
-      await expect(line.getByRole('link', { name: 'KVA öffnen' })).toHaveAttribute('href', /#estimate-version-1$/)
-      await expect(page.locator('[data-action-id="workOrder.checkout"]')).toHaveCount(1)
-      await testInfo.attach(`aut2720-next-step-approval-pending-de-${viewport.name}`, { body: await headerShot(page), contentType: 'image/png' })
+      await expect(reason(page)).toHaveText('Wartet auf Freigabe vom Kunden')
+      const link = mainAction(page).getByRole('link', { name: 'Freigabe öffnen' })
+      await expect(link).toHaveAttribute('href', /#estimate-version-1$/)
+      await expectOneMainAction(page)
+      await testInfo.attach(`aut2720-next-step-approval-pending-de-${viewport.name}`, { body: await footerShot(page), contentType: 'image/png' })
+      await link.click()
+      await expect(page.getByTestId('estimate-version-1')).toBeInViewport()
       expect(errors).toEqual([])
     })
 
-    test(`WHEN all tasks are done THEN the line jumps to billing in the footer (${viewport.name})`, async ({ page }, testInfo) => {
+    test(`WHEN all tasks are done THEN the main action is the billing (${viewport.name})`, async ({ page }, testInfo) => {
       const { errors, open } = await openOrder(page, viewport)
       await mockOrder(page, { status: 'IN_PROGRESS', taskStatus: 'DONE', checkInCompleted: true })
       await open()
 
-      const line = await expectLineAboveProgress(page)
-      await expect(line).toContainText('Alle Aufgaben erledigt')
-      await line.getByRole('link', { name: 'Zum Abrechnen' }).click()
-      await expect(page.locator('[data-action-id="workOrder.checkout"]')).toBeFocused()
-      await expect(page.locator('#order-checkout')).toBeInViewport()
-      await expect(page.locator('[data-action-id="workOrder.checkout"]')).toHaveCount(1)
-      // Back to the top for the header close-up.
-      await page.getByRole('heading', { name: 'WO-2026-0007' }).scrollIntoViewIfNeeded()
-      await testInfo.attach(`aut2720-next-step-ready-for-billing-de-${viewport.name}`, { body: await headerShot(page), contentType: 'image/png' })
+      await expect(mainAction(page).getByRole('button', { name: 'Abrechnung' })).toBeVisible()
+      await expectOneMainAction(page)
+      await expect(reason(page)).toHaveCount(0)
+      await testInfo.attach(`aut2720-next-step-ready-for-billing-de-${viewport.name}`, { body: await footerShot(page), contentType: 'image/png' })
       expect(errors).toEqual([])
     })
   }
 
-  test('WHEN the order is invoiced THEN there is no next-step line', async ({ page }, testInfo) => {
+  test('WHEN the order is cancelled THEN there is no main action and the footer says why', async ({ page }, testInfo) => {
     const { errors, open } = await openOrder(page, VIEWPORTS[1])
-    await mockOrder(page, { status: 'INVOICED', taskStatus: 'DONE', checkInCompleted: true })
+    await mockOrder(page, { status: 'CANCELLED', taskStatus: 'IN_PROGRESS', checkInCompleted: true })
     await open()
-    await expect(page.getByTestId('order-next-step')).toHaveCount(0)
-    await expect(page.getByTestId('order-progress')).toBeVisible()
-    await testInfo.attach('aut2720-next-step-invoiced-none-de-1280', { body: await headerShot(page), contentType: 'image/png' })
+    await expect(reason(page)).toHaveText('Auftrag ist storniert')
+    await expect(mainAction(page).locator('a, button')).toHaveCount(0)
+    await testInfo.attach('aut2720-next-step-cancelled-none-de-1280', { body: await footerShot(page), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 })

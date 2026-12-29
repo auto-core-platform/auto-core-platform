@@ -3,11 +3,12 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
 import { createMockWorkshopOrder } from './utils/mock-factories'
-import { expectNoPageScroll } from './utils/phone-layout'
+import { expectNoPageScroll, pageOverflow } from './utils/phone-layout'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
+import { addOrderNote } from './utils/workshop-order-page'
 
 /** AUT-4018: two advisors on one order. The mock holds the stored order and refuses saves like the API does. */
 const ORDER_ID = 'wo-4018'
@@ -119,7 +120,7 @@ for (const { language, locale, width, height } of [
 test('WHEN the own note is discarded THEN the colleague note stays and nothing more is saved', async ({ page }, testInfo) => {
   const errors = trackErrors(page, { status: 409, urlSuffix: PATCH_URL })
   const { stored, patches } = await openOrder(page)
-  await page.getByRole('button').filter({ hasText: deWorkshop.taskList.internalNotesEmpty }).click()
+  await addOrderNote(page, deWorkshop.taskList.internalNotes)
   const editor = page.getByLabel(deWorkshop.taskList.internalNotesAria)
   stored.notes = 'Kunde wartet'
   await editor.fill('Teile bestellt')
@@ -169,7 +170,7 @@ test('WHEN a colleague changed the pickup time THEN the own input stays next to 
   const { stored } = await openOrder(page)
   await page.getByTestId('order-pickup-trigger').click()
   stored.pickup_promised_at = '2031-03-04T15:00:00.000Z'
-  const input = page.getByLabel(deWorkshop.orderHeader.pickup.label)
+  const input = page.getByLabel(deWorkshop.orderHeader.pickup.label, { exact: true })
   await input.fill('2031-03-05T09:30')
   await page.getByRole('button', { name: deWorkshop.orderHeader.pickup.save, exact: true }).click()
 
@@ -210,3 +211,59 @@ test('WHEN the page is left before the refusal arrives THEN a toast leads back t
   await expect(page.getByTestId('order-field-conflict').getByTestId('conflict-mine')).toContainText('Auspuff laut')
   await testInfo.attach('workshop-order-conflict-left-page-return-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
+
+/** AUT-4035: the text must not get lost on browser back, and a failed save keeps it on screen. */
+for (const { field, fieldLabel } of [
+  { field: 'reportedIssue', fieldLabel: deWorkshop.orderDetail.fieldLabels.reportedIssue },
+  { field: 'notes', fieldLabel: deWorkshop.orderDetail.fieldLabels.notes },
+] as const) {
+  test(`WHEN the browser goes back while ${field} is typed and the save fails THEN the own text waits with "Erneut speichern"`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackErrors(page)
+    const { stored, patches } = await openOrder(page)
+    // The order list the test goes back to.
+    await mockCursorList(page, { path: '/api/workshop/orders', rows: [] })
+    let offline = true
+    await page.route(AutoCorePage.apiRouteMatcher(PATCH_URL), (route) =>
+      offline && route.request().method() === 'PATCH' ? route.abort() : route.fallback(),
+    )
+    // An earlier history entry of the same app, so that "back" stays in this document.
+    await page.evaluate((orderPath) => {
+      window.history.replaceState({ idx: 0 }, '', '/workshop/orders')
+      window.history.pushState({ idx: 1 }, '', orderPath)
+    }, `/workshop/orders/${ORDER_ID}`)
+
+    let editor
+    if (field === 'notes') {
+      await addOrderNote(page, deWorkshop.taskList.internalNotes)
+      editor = page.getByLabel(deWorkshop.taskList.internalNotesAria)
+    } else {
+      await page.getByRole('button').filter({ hasText: OLD_TEXT }).click()
+      editor = page.getByLabel(deWorkshop.taskList.reportedIssueAria)
+    }
+    await editor.fill(MY_TEXT)
+    const refused = page.waitForEvent('requestfailed', (request) => request.method() === 'PATCH')
+    await page.evaluate(() => window.history.back())
+    await refused
+    await expect(page.getByRole('heading', { name: /WO-2026-4018/ })).toHaveCount(0)
+
+    await page.evaluate(() => window.history.forward())
+    const marker = page.getByRole('alert').filter({ hasText: `${fieldLabel} nicht gespeichert` })
+    await expect(marker.getByTestId('unsaved-text')).toHaveText(MY_TEXT)
+    await marker.scrollIntoViewIfNeeded()
+    // Only the marker is measured: the failure toast has its own place over the page.
+    await expect.poll(async () => { const box = await marker.boundingBox(); return box ? box.x + box.width : Infinity }).toBeLessThanOrEqual(375)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach(`workshop-order-save-failed-own-text-${field}-de-375`, { body: await page.screenshot(), contentType: 'image/png' })
+
+    offline = false
+    await marker.getByRole('button', { name: deWorkshop.orderDetail.saveAgain }).click()
+    await expect.poll(() => stored[field]).toBe(MY_TEXT)
+    await expect(marker).toHaveCount(0)
+    expect(patches).toHaveLength(1)
+    // Expected: the one refused PATCH, and the order list requests that "forward" cancels while they are still under way.
+    const patch = `requestfailed: ${new URL(PATCH_URL, page.url()).href}`
+    const list = /^requestfailed: .*\/api\/workshop\/orders(\/capped-count)?\?/
+    expect(errors.filter((error) => error !== patch && !list.test(error) && !error.includes('net::ERR_FAILED'))).toEqual([])
+  })
+}

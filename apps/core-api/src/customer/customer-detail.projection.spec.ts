@@ -51,6 +51,26 @@ describe('projectCustomerDetail', () => {
     });
   });
 
+  it('keeps the intake snapshot out of every order row (AUT-3915)', () => {
+    const row = { id: 'order-1', intake_snapshot: { order: {} } };
+
+    const result = projectCustomerDetail(
+      { id: 'customer-1', workshop_orders: [row] } as never,
+      { page: 1, limit: 10, skip: 0 },
+      { workshopOrders: 1, invoices: 0 },
+      [],
+      { salesOrders: [], workshopOrders: [row] },
+    );
+
+    expect([
+      ...(result.workshop_orders ?? []),
+      ...(result.open_workshop_orders ?? []),
+    ]).toEqual([
+      expect.not.objectContaining({ intake_snapshot: expect.anything() }),
+      expect.not.objectContaining({ intake_snapshot: expect.anything() }),
+    ]);
+  });
+
   it('projects vehicle parties with day strings and the active flag', () => {
     const result = projectCustomerDetail(
       {

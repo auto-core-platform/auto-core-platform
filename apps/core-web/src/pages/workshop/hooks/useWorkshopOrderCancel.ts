@@ -6,6 +6,8 @@ import {
   type CancelWorkshopOrderInput,
 } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
+import { useIntakeUndoStatus } from '@/api/workshop-intake-undo'
+import { isIntakeUndoOffered } from '@/features/workshop/intake-undo'
 import { useOnOrderWish } from '@/features/part-cancellations/use-on-order-wish'
 import { getErrorMessage } from '@/lib/error-utils'
 import { useOrderReturnParts } from './useOrderReturnParts'
@@ -51,8 +53,31 @@ function useCancelCustomerNotice(email: string | undefined) {
   }
 }
 
+type AcceptedAppointment = {
+  order: { status: string; intakeUndoOffered?: boolean }
+  run: () => Promise<boolean>
+}
+
+/** AUT-3915: cancelling an accepted appointment asks whether the appointment stays; staying is preselected. */
+function useKeepAppointment(orderId: string, open: boolean, accepted?: AcceptedAppointment) {
+  const [checked, setChecked] = useState(true)
+  const offered = open && accepted?.order.status === 'INTAKE' && isIntakeUndoOffered(accepted.order)
+  const status = useIntakeUndoStatus(orderId, offered)
+  const keepable = offered && status.data?.available === true && status.data.block === null
+  return {
+    choice: keepable ? { checked, onChange: setChecked } : null,
+    reset: () => setChecked(true),
+    run: keepable && checked ? accepted.run : null,
+  }
+}
+
 /** Confirm-then-cancel state of the order page (AUT-2499, AUT-3124). A refusal of the server is shown as its message. */
-export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false, initiallyOpen = false) {
+export function useWorkshopOrderCancel(
+  orderId: string,
+  hasStagedParts = false,
+  initiallyOpen = false,
+  accepted?: AcceptedAppointment,
+) {
   const { t } = useTranslation('workshop')
   const [open, setOpen] = useState(initiallyOpen)
   const { mutateAsync, isPending } = useCancelWorkshopOrder()
@@ -62,10 +87,12 @@ export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false, 
   const parts = useOrderReturnParts(orderId, open, hasStagedParts)
   const customerNotice = useCancelCustomerNotice(parts.previewQuery.data?.customerNotice?.email)
   const onOrder = useOnOrderWish({ workshopOrderId: orderId }, open)
+  const keepAppointment = useKeepAppointment(orderId, open, accepted)
 
   const request = () => {
     parts.resetReturnLocations()
     customerNotice.reset()
+    keepAppointment.reset()
     setOpen(true)
   }
 
@@ -75,6 +102,11 @@ export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false, 
   }
 
   const confirm = async () => {
+    if (keepAppointment.run) {
+      close()
+      await keepAppointment.run()
+      return
+    }
     if (submitting.current) return
     submitting.current = true
     try {
@@ -100,6 +132,7 @@ export function useWorkshopOrderCancel(orderId: string, hasStagedParts = false, 
     confirm,
     isCancelling: isPending,
     hasStagedParts,
+    keepAppointment: keepAppointment.choice,
     stagedParts: parts.stagedParts,
     bins: parts.bins,
     selectedLocations: parts.selectedLocations,

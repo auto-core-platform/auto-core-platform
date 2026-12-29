@@ -4,11 +4,20 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import {
+  LOANER_PROTOCOL_ALREADY_SIGNED,
+  LOANER_PROTOCOL_NOT_SIGNABLE,
+  LOANER_DEDUCTIBLE_ACK_REQUIRED,
+  LOANER_SIGNATURE_INVALID,
+  LOANER_ABROAD_COUNTRIES_REQUIRED,
+  LOANER_DRIVER_DETAILS_REQUIRED,
+  LOANER_LICENCE_EXPIRED,
+  LOANER_LICENCE_VALIDITY_REQUIRED,
   LOANER_ALREADY_RETURNED,
   LOANER_BOOKING_OVERLAP,
   LOANER_FEE_NOT_CUSTOMER_BORNE,
   LOANER_FEE_NOT_OPEN,
   LOANER_FEE_REASON_REQUIRED,
+  LOANER_RATE_REASON_REQUIRED,
   LOANER_FLEET_DELETE_BLOCKED,
   LOANER_FLEET_NOT_BOOKABLE,
   LOANER_FORBIDDEN_WRITE,
@@ -22,6 +31,9 @@ import {
   LOANER_CORRECTION_EMPTY,
   LOANER_CORRECTION_ABOVE_NEXT_HANDOVER,
   LOANER_PERIOD_END_IN_PAST,
+  LOANER_HANDOVER_END_REQUIRED,
+  LOANER_LONG_PERIOD_CONFIRM_REQUIRED,
+  LOANER_PICKERL_EXPIRED,
   LOANER_RETURN_TIME_BEFORE_HANDOVER,
   LOANER_TIME_IN_FUTURE,
   LOANER_TIME_OVERLAP,
@@ -263,7 +275,39 @@ export function loanerOrderNotOpenException(): BadRequestException {
 export function loanerPeriodEndInPastException(): BadRequestException {
   return new BadRequestException({
     code: LOANER_PERIOD_END_IN_PAST,
-    message: 'The planned end of a new loaner booking must not be in the past.',
+    message: 'The planned end of a loaner booking must not be in the past.',
+  });
+}
+
+export function loanerHandOverEndRequiredException(
+  plannedTo: Date,
+): ConflictException {
+  return new ConflictException({
+    code: LOANER_HANDOVER_END_REQUIRED,
+    message: 'The planned end has passed; a new planned end is required.',
+    plannedTo: formatLoanerPeriodBound(plannedTo),
+  });
+}
+
+export function loanerLongPeriodConfirmRequiredException(
+  maxDays: number,
+): ConflictException {
+  return new ConflictException({
+    code: LOANER_LONG_PERIOD_CONFIRM_REQUIRED,
+    message: 'This loan is unusually long; confirm to proceed.',
+    maxDays: String(maxDays),
+  });
+}
+
+/** `latestValidUntil` is YYYY-MM-DD, the last day of the tolerance period. */
+export function loanerPickerlExpiredException(
+  latestValidUntil: string,
+): ConflictException {
+  const validUntil = latestValidUntil.split('-').reverse().join('.');
+  return new ConflictException({
+    code: LOANER_PICKERL_EXPIRED,
+    message: `The Pickerl expired; hand-over was possible until ${validUntil}.`,
+    params: { validUntil },
   });
 }
 
@@ -355,5 +399,73 @@ export function loanerTimeOverlapException(from: Date): ConflictException {
     code: LOANER_TIME_OVERLAP,
     message: 'The time overlaps another loan of this vehicle.',
     bookedFrom: formatLoanerPeriodBound(from),
+  });
+}
+
+export function loanerProtocolAlreadySignedException(): ConflictException {
+  return new ConflictException({
+    code: LOANER_PROTOCOL_ALREADY_SIGNED,
+    message: 'This protocol is already signed.',
+  });
+}
+
+export function loanerProtocolNotSignableException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_PROTOCOL_NOT_SIGNABLE,
+    message: 'The protocol can only be signed after the handover or return.',
+  });
+}
+
+export function loanerDeductibleAckRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_DEDUCTIBLE_ACK_REQUIRED,
+    message: 'The deductible must be acknowledged before signing.',
+  });
+}
+
+export function loanerSignatureInvalidException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_SIGNATURE_INVALID,
+    message: 'The signature image is not a valid PNG.',
+  });
+}
+
+export function loanerLicenceExpiredException(
+  validUntil: string,
+): BadRequestException {
+  const [year, month, day] = validUntil.split('-');
+  return new BadRequestException({
+    code: LOANER_LICENCE_EXPIRED,
+    message: 'A driving licence has expired.',
+    validUntil: `${day}.${month}.${year}`,
+  });
+}
+
+export function loanerLicenceValidityRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_LICENCE_VALIDITY_REQUIRED,
+    message:
+      'Every driver needs a licence expiry date or the choice "no expiry".',
+  });
+}
+
+export function loanerDriverDetailsRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_DRIVER_DETAILS_REQUIRED,
+    message: 'Every driver other than the customer needs name and address.',
+  });
+}
+
+export function loanerAbroadCountriesRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_ABROAD_COUNTRIES_REQUIRED,
+    message: 'A trip abroad needs the countries.',
+  });
+}
+
+export function loanerRateReasonRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_RATE_REASON_REQUIRED,
+    message: 'A reason is required for a free loan.',
   });
 }

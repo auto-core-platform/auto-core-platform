@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { TASK_COST_BEARERS as COST_BEARERS } from '@/features/actions/task-cost-bearer-actions'
 import { hasThirdPartyWork } from '@/features/actions/third-party-work'
 import { getErrorMessage } from '@/lib/error-utils'
+import { TASK_FACT_LABEL } from './task-detail-look'
 
 type TaskCostBearerControlProps = {
   workshopOrderId: string
@@ -40,9 +41,9 @@ export function TaskCostBearerControl({ workshopOrderId, task, readOnly }: TaskC
   const bearer = task.cost_bearer ?? 'CUSTOMER'
 
   return (
-    <div className="space-y-2" data-testid={`task-cost-bearer-${task.id}`}>
+    <div className="flex flex-wrap items-start gap-x-2 gap-y-1" data-testid={`task-cost-bearer-${task.id}`}>
       <div className="flex items-center gap-1">
-        <span className="text-sm font-semibold">{t('workshop:taskList.costBearer')}</span>
+        <span className={TASK_FACT_LABEL}>{t('workshop:taskList.costBearer')}</span>
         <InfoHint label={t('workshop:taskList.costBearer')}>{t('workshop:taskList.costBearerHint')}</InfoHint>
       </div>
       <Select
@@ -50,7 +51,7 @@ export function TaskCostBearerControl({ workshopOrderId, task, readOnly }: TaskC
         disabled={readOnly || updateTask.isPending}
         onValueChange={(value) => void change(value as CostBearer)}
       >
-        <SelectTrigger className="min-h-11 max-w-xs sm:min-h-9" aria-label={t('workshop:taskList.costBearer')}>
+        <SelectTrigger className="h-11 w-auto gap-2 pointer-fine:h-8" aria-label={t('workshop:taskList.costBearer')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

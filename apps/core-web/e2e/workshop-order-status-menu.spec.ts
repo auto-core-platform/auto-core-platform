@@ -1,11 +1,12 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
 import { trackErrors } from './utils/track-errors'
 
 /**
- * AUT-2499: the status badge of the order header opens a menu that dispatches to the existing actions (check-in,
- * billing, cancel). Blocked entries say why; read-only roles get a plain badge; the server keeps the final say.
+ * AUT-2499: the status badge of the order header opens a menu that dispatches to the existing actions (billing,
+ * cancel). Blocked entries say why; read-only roles get a plain badge; the server keeps the final say.
  */
 test.use({ deviceScaleFactor: 2 })
 
@@ -61,11 +62,10 @@ test.describe('AUT-2499: status menu in the work order header', () => {
 
       const { trigger, menu } = await openMenu(page)
       if (viewport.width < 768) expect((await trigger.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-      await expect(menu.getByTestId('order-status-item-check-in')).toHaveAttribute('href', `/workshop/orders/${ORDER_ID}/check-in`)
-      // Billing follows the same registry action as the footer button.
+      // Billing follows the same registry action as Cmd+K; the check-in is the main action of the page.
       await expect(menu.getByTestId('order-status-item-workOrder.checkout')).not.toHaveAttribute('aria-disabled', 'true')
       await expect(menu.getByTestId('order-status-item-workOrder.cancel')).not.toHaveAttribute('aria-disabled', 'true')
-      await expect(menu.getByRole('menuitem')).toHaveCount(3)
+      await expect(menu.getByRole('menuitem')).toHaveCount(2)
       const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
       expect(fits, 'page scrolls horizontally').toBe(true)
       await testInfo.attach(`aut2499-status-menu-intake-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -126,6 +126,41 @@ test.describe('AUT-2499: status menu in the work order header', () => {
     expect(cancelCalls).toEqual(['POST'])
     await expect(page.getByTestId('order-status-trigger')).toBeVisible()
     await testInfo.attach('aut2499-status-cancel-refused-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the old slot is taken on take-back THEN new times are offered and the picked one is booked (AUT-3915)', async ({ page }, testInfo) => {
+    await mockOrder(page, { status: 'INTAKE', taskStatus: 'NOT_STARTED' })
+    // Registered after the shared mocks, so these answer first.
+    const accepted = createMockWorkshopOrder({ id: ORDER_ID, order_number: ORDER_NUMBER, status: 'INTAKE', tasks: task('NOT_STARTED') })
+    let current: Record<string, unknown> = { ...accepted, intakeUndoOffered: true }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill({ status: 200, json: current }))
+    const posted: unknown[] = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/intake-undo`), (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ status: 200, json: { available: true, block: null } })
+      const body = route.request().postDataJSON() as { slot?: unknown }
+      posted.push(body)
+      if (!body.slot) return route.fulfill({ status: 409, json: { code: 'WORKSHOP_BAY_OCCUPIED', message: 'taken' } })
+      current = { ...accepted, status: 'SCHEDULED' }
+      return route.fulfill({ status: 200, json: current })
+    })
+    const slot = { bayId: 'bay-2', bayName: 'Bühne 2', startAt: '2030-01-08T07:00:00Z', endAt: '2030-01-08T09:00:00Z' }
+    await page.route(/\/api\/workshop\/planner\/slots/, (route) =>
+      route.fulfill({ status: 200, json: { timezone: 'Europe/Vienna', durationMinutes: 120, workdayMinutes: 480, hasMore: false, slots: [slot] } }),
+    )
+    await open(page, VIEWPORTS[1])
+
+    const { menu } = await openMenu(page)
+    await menu.getByTestId('order-status-item-workOrder.intakeUndo').click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText('Neue Zeit wählen')
+    const pick = dialog.getByRole('button', { name: /Bühne 2/ })
+    await expect.poll(async () => Math.round((await pick.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('aut3915-intake-undo-new-time-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await pick.click()
+
+    await expect(dialog).toHaveCount(0)
+    await expect(header(page)).toContainText('Geplant')
+    expect(posted).toEqual([{}, { slot: { bayId: slot.bayId, startAt: slot.startAt, endAt: slot.endAt } }])
   })
 
   test('WHEN the role may only read THEN the badge is not clickable', async ({ page }, testInfo) => {

@@ -123,29 +123,19 @@ function CashFields({
   )
 }
 
-export function RegisterPaymentFields({
-  invoices,
-  values,
-  update,
-  summary,
-}: {
-  invoices: RegisterPaymentOptions['invoices']
+type FieldsProps = {
   values: PaymentFormValues
   update: Update
   summary: ReturnType<typeof readPaymentForm>
-}) {
+}
+
+/** Cash, card or both, with the money handed over and the money laundering reminder. */
+export function TenderFields({ values, update, summary }: FieldsProps) {
   const { t } = useTranslation('finance')
   const amlId = useId()
-  const stillOpen = invoices.reduce((sum, invoice) => sum + cents(invoice.outstanding), 0) - summary.total
 
   return (
-    <div className="space-y-3">
-      <InvoiceRows invoices={invoices} values={values} update={update} />
-      {stillOpen > 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t('register.stillOpen', { amount: formatCurrency(stillOpen / 100) })}
-        </p>
-      ) : null}
+    <>
       <ToggleGroup
         type="single"
         variant="outline"
@@ -177,6 +167,26 @@ export function RegisterPaymentFields({
           </label>
         </div>
       ) : null}
+    </>
+  )
+}
+
+export function RegisterPaymentFields({
+  invoices,
+  ...tender
+}: FieldsProps & { invoices: RegisterPaymentOptions['invoices'] }) {
+  const { t } = useTranslation('finance')
+  const stillOpen = invoices.reduce((sum, invoice) => sum + cents(invoice.outstanding), 0) - tender.summary.total
+
+  return (
+    <div className="space-y-3">
+      <InvoiceRows invoices={invoices} values={tender.values} update={tender.update} />
+      {stillOpen > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {t('register.stillOpen', { amount: formatCurrency(stillOpen / 100) })}
+        </p>
+      ) : null}
+      <TenderFields {...tender} />
     </div>
   )
 }

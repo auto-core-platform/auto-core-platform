@@ -45,6 +45,8 @@ import { WorkshopEstimateFollowUpCallService } from './workshop-estimate-follow-
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
 import { WorkshopMechanicFindingService } from './workshop-mechanic-finding.service.js';
 import { WorkshopCheckInController } from './workshop-check-in.controller.js';
+import { WorkshopCheckInAddendumController } from './workshop-check-in-addendum.controller.js';
+import { WorkshopCheckInAddendumService } from './workshop-check-in-addendum.service.js';
 import { WorkshopCheckInProtocolController } from './workshop-check-in-protocol.controller.js';
 import { WorkshopCheckInProtocolService } from './workshop-check-in-protocol.service.js';
 import { NotificationSenderModule } from '../notifications/notification-sender.module.js';
@@ -109,6 +111,8 @@ import { WorkshopCapacityService } from './workshop-capacity.service.js';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
 import { WorkshopKpiReportsController } from './workshop-kpi-reports.controller.js';
 import { WorkshopKpiReportsService } from './workshop-kpi-reports.service.js';
+import { WorkshopKpiPersonReportController } from './workshop-kpi-person-report.controller.js';
+import { WorkshopKpiPersonReportService } from './workshop-kpi-person-report.service.js';
 import { WorkshopKpiTargetsController } from './workshop-kpi-targets.controller.js';
 import { WorkshopKpiTargetsService } from './workshop-kpi-targets.service.js';
 import { RegistrationIntakeModule } from '../registration-intake/registration-intake.module.js';
@@ -161,6 +165,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopOrderTasksController,
     WorkshopOrderPdfController,
     WorkshopKpiReportsController,
+    WorkshopKpiPersonReportController,
     WorkshopKpiTargetsController,
     WorkshopEstimateController,
     WorkshopDeclinedWorkController,
@@ -174,6 +179,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopAppointmentConfirmationController,
     WorkshopCheckInController,
     WorkshopCheckInProtocolController,
+    WorkshopCheckInAddendumController,
     WorkshopEstimateDecidedConsumerWorkerController,
   ],
   providers: [
@@ -193,6 +199,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopMechanicFindingService,
     WorkshopCheckInService,
     WorkshopCheckInProtocolService,
+    WorkshopCheckInAddendumService,
     WorkshopCheckInMediaService,
     WorkshopCheckInOrphanUploadCleanupService,
     MechanicMediaStorage,
@@ -246,6 +253,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopCapacityService,
     WorkshopScheduleService,
     WorkshopKpiReportsService,
+    WorkshopKpiPersonReportService,
     WorkshopKpiTargetsService,
     WorkshopBookingPackageService,
     WorkshopOrderCompletionService,
@@ -274,6 +282,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     MechanicMcpModule,
     McpWorkshopOrderDetailReadService,
     WorkshopEstimateService,
+    WorkshopEstimateApprovalService,
     WorkshopEstimatePreviewThrottlerGuard,
     WorkshopEstimateListService,
     WorkshopEstimateSiteVersionListService,

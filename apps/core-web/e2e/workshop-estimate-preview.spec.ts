@@ -353,9 +353,9 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     })
   }
 
-  for (const { status, versionBadge, headerBadge } of [
-    { status: 'SENT', versionBadge: 'Gesendet', headerBadge: 'Kunde ausstehend' },
-    { status: 'APPROVED', versionBadge: 'Freigegeben', headerBadge: 'Freigegeben' },
+  for (const { status, versionBadge } of [
+    { status: 'SENT', versionBadge: 'Gesendet' },
+    { status: 'APPROVED', versionBadge: 'Beauftragt' },
   ] as const) {
     test(`AUT-2625 DE 1280px: a ${status} estimate shows its status once and never Noch nicht gesendet`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1280, height: 900 })
@@ -369,7 +369,6 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
       await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
       const version = page.getByTestId('estimate-version-1')
       await expect(version.getByText(versionBadge, { exact: true })).toHaveCount(1)
-      await expect(page.getByTestId('estimate-derived-badge')).toContainText(headerBadge)
       await expect(page.getByText('Noch nicht gesendet')).toHaveCount(0)
       await expect(page.getByText('Entwurf', { exact: true })).toHaveCount(0)
       await version.scrollIntoViewIfNeeded()

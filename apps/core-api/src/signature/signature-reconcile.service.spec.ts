@@ -75,6 +75,7 @@ function setup(
     db.prisma as never,
     transitions,
     { enqueue: jest.fn() } as never,
+    registry,
   );
   const refresher = new SignatureFolderRefreshService(
     db.prisma as never,

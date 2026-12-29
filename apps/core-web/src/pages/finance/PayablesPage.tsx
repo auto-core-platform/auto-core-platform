@@ -28,7 +28,7 @@ import { usePayablesColumns } from './payables-columns'
 import { PayablesSummary } from './PayablesSummary'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
 import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
-import { usePageWithinList } from './use-page-within-list'
+import { usePageWithinList } from '@/hooks/use-page-within-list'
 import { PayablesTypeSwitch } from './PayablesTypeSwitch'
 import { VehiclePayablesView } from './vehicle-payables/VehiclePayablesView'
 

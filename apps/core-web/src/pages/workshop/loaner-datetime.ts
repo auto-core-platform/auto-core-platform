@@ -79,7 +79,43 @@ export function assessLoanerPeriod(fromInput: string, toInput: string, now: Date
   const to = new Date(toInput)
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return null
   if (to < now) return 'endInPast'
+  if (isLongLoanerPeriod(fromInput, toInput)) return 'tooLong'
   if (now.getTime() - from.getTime() > PAST_START_GRACE_MS) return 'startInPast'
-  if (to.getTime() - from.getTime() > LONG_BOOKING_DAYS * DAY_MS) return 'tooLong'
   return null
+}
+
+const durationMs = (from: string, to: string) => new Date(to).getTime() - new Date(from).getTime()
+
+/** A loan the API only accepts with a confirmation (`LOANER_LONG_PERIOD_DAYS`). */
+export function isLongLoanerPeriod(from: string, to: string): boolean {
+  return durationMs(from, to) > LONG_BOOKING_DAYS * DAY_MS
+}
+
+/** As the API does for a saved booking: only a loan that gets longer asks again. */
+export function needsLongPeriodConfirm(next: LoanerPeriod, previous: LoanerPeriod): boolean {
+  return isLongLoanerPeriod(next.from, next.to) && durationMs(next.from, next.to) > durationMs(previous.from, previous.to)
+}
+
+/** Why a new return date of a booking cannot be saved, as a translation key. */
+export function returnDateProblem(next: string, plannedFrom: string, now: number) {
+  const time = new Date(next).getTime()
+  if (Number.isNaN(time) || time <= new Date(plannedFrom).getTime()) return 'loaner.extendDialog.invalidDate' as const
+  return time <= now ? ('loaner.period.endInPast' as const) : null
+}
+
+/** "+1 day" counts from the booked end, or from now once that has passed. */
+export function oneDayAfter(plannedTo: string, now: number): Date {
+  return new Date(Math.max(new Date(plannedTo).getTime(), now) + DAY_MS)
+}
+
+/** Whether `next` is an earlier minute than `saved`. */
+export function isEarlierReturn(next: string, saved: string): boolean {
+  const minute = (value: string) => Math.floor(new Date(value).getTime() / 60_000)
+  return minute(next) < minute(saved)
+}
+
+/** New end offered at a late hand-over: the booked duration from now, as a `datetime-local` value. */
+export function proposedHandOverEnd(plannedFrom: string, plannedTo: string, now: number): string {
+  const end = new Date(now + durationMs(plannedFrom, plannedTo))
+  return toLocalDateTimeInput(roundToQuarter(end, 'up').toISOString())
 }

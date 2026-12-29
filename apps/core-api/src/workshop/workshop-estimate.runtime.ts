@@ -15,7 +15,10 @@ import type {
 import type { WorkshopOrderCommunicationsResponseDto } from './dto/workshop-order-communications.dto.js';
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 import { WorkshopEstimateOverrunService } from './workshop-estimate-overrun.service.js';
-import { resolveEstimateScope } from './workshop-estimate-scope.js';
+import {
+  resolveEstimateReadScope,
+  resolveEstimateScope,
+} from './workshop-estimate-scope.js';
 import {
   WorkshopEstimatePdfService,
   type WorkshopEstimatePdfRequestResponse,
@@ -97,7 +100,7 @@ export class WorkshopEstimateService {
   async listForOrder(
     orderId: string,
   ): Promise<WorkshopEstimateListResponseDto> {
-    const scope = await this.resolveScope();
+    const scope = await this.resolveReadScope();
     return listEstimatesForOrder(this.prisma, this.overruns, scope, orderId);
   }
 
@@ -126,7 +129,7 @@ export class WorkshopEstimateService {
   async getVersion(
     versionId: string,
   ): Promise<WorkshopEstimateVersionDetailDto> {
-    const scope = await this.resolveScope();
+    const scope = await this.resolveReadScope();
     return readWorkshopEstimateVersion(this.prisma, scope, versionId);
   }
 
@@ -162,20 +165,28 @@ export class WorkshopEstimateService {
   }
 
   async getVersionPdf(versionId: string): Promise<WorkshopEstimatePdfStream> {
-    const scope = await this.resolveScope();
+    const scope = await this.resolveReadScope();
     return this.pdf.getPdf(scope, versionId);
   }
 
   async getDraftPreview(versionId: string): Promise<Buffer> {
-    const scope = await this.resolveScope();
+    const scope = await this.resolveReadScope();
     return this.pdf.renderDraftPreview(scope, versionId);
   }
 
   private async resolveScope() {
-    return resolveEstimateScope({
+    return resolveEstimateScope(this.scopeDeps());
+  }
+
+  private async resolveReadScope() {
+    return resolveEstimateReadScope(this.scopeDeps());
+  }
+
+  private scopeDeps() {
+    return {
       prisma: this.prisma,
       tenantContext: this.tenantContext,
       siteContext: this.siteContext,
-    });
+    };
   }
 }

@@ -78,7 +78,7 @@ export function useEstimateSelection(
     declinedKeys,
     lines: quote?.lines ?? view.lines,
     totals: quote?.totals ?? view.totals,
-    selectable: !view.decision && taskCount > 1,
+    selectable: !view.decision && view.online_order_available !== false && taskCount > 1,
     nothingSelected,
     pending,
     error: failure ? describeError(failure.cause) : null,

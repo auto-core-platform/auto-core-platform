@@ -71,7 +71,7 @@ describe('intake form helpers', () => {
       fuelLevel: '',
     }
     expect(intakeSubmitReason({ ...base, tab: 'registration-document' })).toBe('registration')
-    expect(intakeSubmitReason({ ...base, newVehicle: emptyVehicleForm() })).toBe('vehicleData')
+    expect(intakeSubmitReason({ ...base, newVehicle: emptyVehicleForm() })).toBe('vehicleId')
     expect(intakeSubmitReason(base)).toBe('names')
     const onlyFirst = { ...base, newCustomer: { ...emptyCustomerForm(), firstName: 'Pilot' } }
     expect(intakeSubmitReason(onlyFirst)).toBe('names')
@@ -167,7 +167,7 @@ describe('intake form helpers', () => {
   it('builds the registration payload from the form', () => {
     const payload = buildRegisterPayload(
       { vin: ' VIN ', plate: ' P ', make: 'VW', model: 'Golf', year: '2019' },
-      { firstName: 'Max', lastName: 'M', email: ' ', phone: '', addressStreet: ' Hauptstraße 1 ', addressZip: '1010', addressCity: 'Wien' },
+      { ...emptyCustomerForm(), firstName: 'Max', lastName: 'M', email: ' ', phone: '', addressStreet: ' Hauptstraße 1 ', addressZip: '1010', addressCity: 'Wien' },
       'new',
     )
     expect(payload).toMatchObject({
@@ -182,6 +182,16 @@ describe('intake form helpers', () => {
     })
     expect(payload.email).toBeUndefined()
     expect(payload.phone).toBeUndefined()
+  })
+
+  it('sends a company with its name and only the filled optional fields (AUT-3925)', () => {
+    const company = { ...emptyCustomerForm(), type: 'COMPANY' as const, companyName: ' Muster GmbH ', lastName: ' Leitner ' }
+    expect(missingNewCustomerFields(company)).toEqual(['addressStreet', 'addressZip', 'addressCity'])
+    expect(missingNewCustomerFields({ ...company, companyName: ' ' })).toContain('companyName')
+    const payload = buildRegisterPayload(emptyVehicleForm(), company, 'new')
+    expect(payload).toMatchObject({ customerType: 'COMPANY', companyName: 'Muster GmbH', lastName: 'Leitner' })
+    expect(payload).not.toHaveProperty('firstName')
+    expect(payload).not.toHaveProperty('vatId')
   })
 
   it('accepts plate or VIN alone and leaves the blank one out of the payload (AUT-1948)', () => {
@@ -225,4 +235,21 @@ describe('intake form helpers', () => {
     expect(canSubmitOrder(input)).toBe(false)
     expect(canSubmitOrder({ ...input, pickerlMode: true })).toBe(true)
   })
+  it('AUT-3912: "nicht ablesbar" sends the flag instead of a number and needs none', () => {
+    const unreadable = { odometer: true, fuel: true }
+    expect(buildIntakeValuesPayload('', '', false, unreadable)).toEqual({ odometerUnreadable: true, fuelLevelUnreadable: true })
+    const input = {
+      tab: 'existing' as const,
+      selectedVehicleId: 'veh-1',
+      selectedVehicleCustomerId: 'c-1',
+      newVehicle: emptyVehicleForm(),
+      newCustomer: emptyCustomerForm(),
+      customerMode: 'existing' as const,
+      odometer: '',
+      fuelLevel: '',
+    }
+    expect(intakeSubmitReason({ ...input, unreadable })).toBeNull()
+    expect(intakeSubmitReason({ ...input, unreadable: { odometer: true } })).toBe('fuel')
+  })
+
 })

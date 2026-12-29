@@ -816,7 +816,8 @@ describe('SalesOrderCreate as a quote (AUT-3370)', () => {
     await fill()
     await screen.findByText(deCommon.documentSave.saved, undefined, { timeout: 3000 })
 
-    fireEvent.click(screen.getByRole('button', { name: /^Position .* entfernen$/ }))
+    fireEvent.keyDown(screen.getByRole('button', { name: /\(Position 1\): weitere Aktionen$/ }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('menuitem', { name: deSales.orders.create.removeLineAction }))
     await waitFor(() => expect(update).toHaveBeenCalled(), { timeout: 3000 })
     await screen.findByText(deCommon.documentSave.saved)
     fireEvent.click(screen.getByRole('link', { name: deSales.shared.cancel }))

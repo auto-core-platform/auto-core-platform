@@ -4,6 +4,7 @@ import {
   EstimateApprovalChannel,
   EstimateApprovalDecision,
   EstimateCustomerReaction,
+  EstimateDeclineReason,
   EstimateNotificationChannel,
   WorkshopEstimateStatus,
   WorkshopLineItemType,
@@ -128,6 +129,35 @@ export class WorkshopEstimateApprovalDto {
       'Name the customer entered on the link, the signature or at the counter.',
   })
   customer_name!: string | null;
+
+  @ApiProperty({
+    description:
+      'Agreed by phone or in person on a version that was never sent (AUT-4737).',
+  })
+  without_send!: boolean;
+
+  @ApiProperty({
+    enum: EstimateDeclineReason,
+    enumName: 'EstimateDeclineReason',
+    nullable: true,
+    description: 'Why the customer declined on the link, if they said so.',
+  })
+  decline_reason!: EstimateDeclineReason | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  decline_comment!: string | null;
+}
+
+/** A question the customer asked on the approval link; its text is also the advisor's task (AUT-3887). */
+export class WorkshopEstimateCustomerQuestionDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  text!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  asked_at!: string;
 }
 
 /** A decision that staff withdrew (AUT-3892). It stays in the history of the version. */
@@ -232,6 +262,9 @@ export class WorkshopEstimateVersionSummaryDto {
   @ApiProperty({ type: WorkshopEstimateApprovalDto, nullable: true })
   approval!: WorkshopEstimateApprovalDto | null;
 
+  @ApiProperty({ type: [WorkshopEstimateCustomerQuestionDto] })
+  customer_questions!: WorkshopEstimateCustomerQuestionDto[];
+
   @ApiProperty({
     type: [WorkshopEstimateRevokedApprovalDto],
     description: 'Withdrawn decisions, newest first.',
@@ -269,6 +302,18 @@ export class WorkshopEstimateResponseDto {
       'False until CUSTOMER_ESTIMATE_SEND_ENABLED is on (legal copy approval pending). Sending is refused with 503 while false.',
   })
   send_enabled!: boolean;
+
+  @ApiProperty({
+    description:
+      'The send dialog must ask whether the customer was in the shop: private recipient, car never in the shop, not answered yet (AUT-3885).',
+  })
+  intake_question_required!: boolean;
+
+  @ApiProperty({
+    description:
+      'AUT-3885: a private customer who was never in the shop, so no signing link may be created.',
+  })
+  remote_link_blocked!: boolean;
 
   @ApiProperty({ type: String })
   overrun_threshold_pct!: string;

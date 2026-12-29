@@ -314,12 +314,24 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.customerContactPoint.deleteMany(),
   },
   {
+    table: 'loaner_booking_drivers',
+    clean: (p) => p.loanerBookingDriver.deleteMany(),
+  },
+  {
     table: 'loaner_driver_records',
     clean: (p) => p.loanerDriverRecord.deleteMany(),
   },
   {
     table: 'loaner_vehicle_damages',
     clean: (p) => p.loanerVehicleDamage.deleteMany(),
+  },
+  {
+    table: 'loaner_protocol_signatures',
+    clean: (p) => p.loanerProtocolSignature.deleteMany(),
+  },
+  {
+    table: 'loaner_terms_versions',
+    clean: (p) => p.loanerTermsVersion.deleteMany(),
   },
   { table: 'loaner_bookings', clean: (p) => p.loanerBooking.deleteMany() },
   { table: 'loaner_vehicles', clean: (p) => p.loanerVehicle.deleteMany() },
@@ -1029,6 +1041,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.inspectionTemplateItem.deleteMany(),
   },
   { table: 'workshop_media', clean: (p) => p.workshopMedia.deleteMany() },
+  {
+    table: 'workshop_check_in_addenda',
+    clean: (p) => p.workshopCheckInAddendum.deleteMany(),
+  },
   { table: 'workshop_check_ins', clean: (p) => p.workshopCheckIn.deleteMany() },
   {
     table: 'workshop_inspections',

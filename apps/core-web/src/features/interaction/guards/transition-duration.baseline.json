@@ -2,8 +2,6 @@
   "schemaVersion": 1,
   "guard": "transition-duration",
   "violations": [
-    "components/workshop/TaskLineItemEditor.tsx::js::duration=240ms",
-    "components/workshop/TaskLineItemEditor.tsx::tailwind::duration-500",
     "pages/inventory/InventoryLedgerPage.tsx::js::duration=250ms",
     "pages/inventory/InventoryLedgerPage.tsx::js::duration=300ms",
     "pages/inventory/InventoryLedgerPage.tsx::js::duration=350ms",

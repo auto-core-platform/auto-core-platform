@@ -78,7 +78,7 @@ describe('WorkshopEstimateConfirmationService (AUT-3882)', () => {
     async (channel) => {
       const { run, outbox } = build();
 
-      await expect(run({ ...INPUT, channel })).resolves.toBe('outbox-1');
+      await expect(run({ ...INPUT, channel })).resolves.toEqual({ id: 'outbox-1', recipientEmail: 'erika@example.at' });
 
       expect(outbox.enqueueInTx).toHaveBeenCalledTimes(1);
       const [, row] = outbox.enqueueInTx.mock.calls[0];
@@ -103,7 +103,7 @@ describe('WorkshopEstimateConfirmationService (AUT-3882)', () => {
     await run();
 
     expect(outbox.enqueueInTx.mock.calls[0][1].email.text).toContain(
-      'thank you for approving estimate KV-2026-0001 (version 2)',
+      'thank you for your order on estimate KV-2026-0001 (version 2)',
     );
   });
 

@@ -38,7 +38,7 @@ test.describe('Abrechnung: reason for disabled draft button (AUT-2029)', () => {
     await expect(openedTask.getByRole('button', { expanded: true })).toBeVisible()
     await expect(openedTask).toBeInViewport()
     await expect(openedTask).toBeFocused()
-    await expect(openedTask.getByRole('checkbox')).toBeVisible()
+    await expect(openedTask.getByTestId('task-status-picker-T2')).toBeVisible()
     await testInfo.attach('aut-2029-open-task-from-checkout-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

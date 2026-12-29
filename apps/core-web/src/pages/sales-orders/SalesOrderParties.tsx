@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { useAccess } from '@/access/use-access'
 import type { SalesOrder } from '@/api/types'
 import { useCompanyCountry } from '@/components/customers/use-company-country'
-import { OverdueInvoicesHint } from '@/components/customers/OverdueInvoicesHint'
 import { DocumentFactsBar, type DocumentFact } from '@/components/document/DocumentFactsBar'
 import { Button } from '@/components/ui/button'
 import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
@@ -16,8 +15,7 @@ import { useStableRun } from '@/features/actions/use-stable-run'
 import { formatCountryName } from '@/pages/customers/customer-country'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
 import { vehicleOptionLabel } from './sales-order-form'
-import { SalesOrderBillToEditor, SalesOrderBillToWarnings } from './SalesOrderBillTo'
-import { SalesOrderBlockNotice } from './SalesOrderBlockNotice'
+import { SalesOrderBillToEditor } from './SalesOrderBillTo'
 import { isSalesOrderEditable } from './SalesOrderLinesEditor'
 import { SalesOrderRecipientControls } from './SalesOrderRecipientControls'
 import { WalkInCompanyInvoice } from './WalkInCompanyInvoice'
@@ -25,7 +23,7 @@ import { WalkInCompanyInvoice } from './WalkInCompanyInvoice'
 type Field = 'customer' | 'billTo'
 
 /** The button stays at the end; a long payer address takes a second row. */
-const BAR = 'sm:flex-nowrap [&>dl]:gap-x-5'
+const BAR = 'sm:flex-nowrap md:py-1 [&>dl]:gap-x-5 md:[&>dl]:gap-y-0.5'
 
 function FactLink({ to, children }: { to: string; children: ReactNode }) {
   return (
@@ -148,7 +146,7 @@ function EditableParties({ order, facts }: { order: SalesOrder; facts: DocumentF
         label={t('orders.detail.partiesAria')}
         action={
           field ? (
-            <Button variant="outline" size="sm" className="min-h-11 sm:pointer-fine:min-h-9" data-action-exempt="ui-state" onClick={close}>
+            <Button variant="outline" size="sm" className="min-h-11 sm:pointer-fine:h-8 sm:pointer-fine:min-h-8" data-action-exempt="ui-state" onClick={close}>
               {t('orders.detail.partiesClose')}
             </Button>
           ) : (
@@ -157,7 +155,7 @@ function EditableParties({ order, facts }: { order: SalesOrder; facts: DocumentF
               {...change}
               size="sm"
               showIcon={false}
-              className="min-h-11 sm:pointer-fine:min-h-9"
+              className="min-h-11 sm:pointer-fine:h-8 sm:pointer-fine:min-h-8"
               aria-label={t('orders.detail.partiesChange')}
             />
           )
@@ -196,15 +194,11 @@ export function SalesOrderParties({ order }: { order: SalesOrder }) {
       ) : (
         <DocumentFactsBar
           facts={facts}
+          className={BAR}
           label={t('orders.detail.partiesAria')}
           action={customer.is_walk_in ? <WalkInCompanyInvoice order={order} /> : null}
         />
       )}
-      <div className="flex flex-col items-start gap-2 empty:hidden">
-        <OverdueInvoicesHint customerId={customer.id} />
-        <SalesOrderBlockNotice blockLevel={customer.block_level} blockReason={customer.block_reason} />
-        <SalesOrderBillToWarnings billTo={order.bill_to_customer} />
-      </div>
     </div>
   )
 }

@@ -9,6 +9,11 @@
     "de": "Der Betrag stimmt nicht mit dem Gesamtbetrag des Kostenvoranschlags überein.",
     "public": true
   },
+  "ESTIMATE_APPROVAL_NUMBER_REQUIRED": {
+    "en": "Enter the approval number of the payer.",
+    "de": "Bitte tragen Sie die Freigabenummer des Zahlers ein.",
+    "public": true
+  },
   "ESTIMATE_APPROVAL_CONFIRMATION_INCOMPLETE": {
     "en": "Bitte bestätigen Sie die Hinweise und die Erklärung und geben Sie Ihren vollständigen Namen an.",
     "de": "Bitte bestätigen Sie noch die Hinweise und die Erklärung und tragen Sie Ihren vollständigen Namen ein.",
@@ -38,6 +43,18 @@
     "de": "Zu viele Anfragen – bitte versuchen Sie es später erneut.",
     "public": true,
     "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_QUESTION_EMPTY": {
+    "en": "Please write your question.",
+    "de": "Bitte schreiben Sie Ihre Frage.",
+    "public": true,
+    "note": "Public estimate approval link (AUT-3887). The page maps these codes to German copy."
+  },
+  "ESTIMATE_QUESTION_LIMIT_REACHED": {
+    "en": "Many questions were already asked about this estimate. Please call the workshop.",
+    "de": "Zu diesem Kostenvoranschlag wurden schon viele Fragen gestellt. Bitte rufen Sie die Werkstatt an.",
+    "public": true,
+    "note": "Public estimate approval link (AUT-3887). The page maps these codes to German copy."
   },
   "ESTIMATE_APPROVAL_SUPERSEDED": {
     "en": "This estimate was replaced by a new version. Please use the link in the new email.",
@@ -184,7 +201,7 @@
     "note": "Estimate send gates from before the email send, and the order and role gates a send can hit. The send dialog maps these codes too."
   },
   "ESTIMATE_NOT_DECIDABLE": {
-    "en": "Dieser Kostenvoranschlag kann nicht mehr angenommen oder abgelehnt werden.",
+    "en": "Dieser Kostenvoranschlag kann nicht mehr beauftragt oder abgelehnt werden.",
     "de": "Über diesen Kostenvoranschlag kann nicht mehr entschieden werden (Annahme oder Ablehnung).",
     "public": true,
     "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
@@ -217,6 +234,12 @@
     "de": "Dieser Kostenvoranschlag ist nicht mehr gültig, weil der Auftrag storniert oder abgerechnet ist.",
     "public": true,
     "note": "Public estimate approval link (ADR-0025 §7). The page maps these codes to German copy."
+  },
+  "ESTIMATE_ORDER_REMOTE_ONLY": {
+    "en": "This work cannot be ordered online. Please call us or bring the vehicle in.",
+    "de": "Online kann dieser Auftrag nicht erteilt werden. Bitte rufen Sie uns an oder bringen Sie das Fahrzeug.",
+    "public": true,
+    "note": "Public estimate approval link: private customer whose car was not in the shop (AUT-3885)."
   },
   "ESTIMATE_PDF_NOT_GENERATED": {
     "en": "This estimate has no PDF yet.",

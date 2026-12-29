@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { TFunction } from 'i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import * as estimateApi from '@/api/workshop-estimates'
 import { createWorkOrderDetailActions } from '@/features/actions/work-order-detail-actions'
+import { renderWithQueryClient } from '@/test/render-with-query-client'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { CheckoutFooter } from './CheckoutFooter'
 import { overApprovedAmount } from '@/features/workshop/estimate-over-approval'
@@ -19,9 +20,11 @@ vi.mock('@/api/workshop-estimates', async () => {
   return { ...actual, useWorkshopOrderEstimate: vi.fn() }
 })
 vi.mock('./CheckoutSummary', () => ({
+  hasOpenInvoiceStep: () => false,
   CheckoutSummary: () => (
     <>
-      <input aria-label="discount" />
+      <input aria-label="discount" data-checkout-discount="" />
+      <input aria-label="reason" />
       <button type="button">other</button>
     </>
   ),
@@ -46,7 +49,7 @@ function renderFooter(
   status: 'COMPLETED' | 'INVOICED' = 'COMPLETED',
   checkout: { isCheckoutOpen?: boolean; onCommitDiscounts?: () => void } = {},
 ) {
-  return render(
+  return renderWithQueryClient(
     <MemoryRouter>
       <CheckoutFooter
         isCheckoutOpen={checkout.isCheckoutOpen ?? false}
@@ -142,7 +145,14 @@ describe('CheckoutFooter overrun hint (AUT-2719)', () => {
     expect(screen.queryByTestId('checkout-overrun-hint')).not.toBeInTheDocument()
   })
 
-  it('does not read the estimate for a role that may not manage estimates', () => {
+  it('shows accounting the amount above the approval before billing (AUT-3896)', () => {
+    authRole.role = 'ACCOUNTING'
+    mockEstimate(overrun())
+    renderFooter()
+    expect(screen.getByTestId('checkout-overrun-hint')).toHaveTextContent(/54,00/)
+  })
+
+  it('does not read the estimate for a role that may not read estimates', () => {
     authRole.role = 'TECH'
     mockEstimate(overrun())
     renderFooter()
@@ -154,12 +164,13 @@ describe('CheckoutFooter overrun hint (AUT-2719)', () => {
 describe('CheckoutFooter discount fields (AUT-4046)', () => {
   afterEach(cleanup)
 
-  it('stores the discounts when a field is left, not when a button is', () => {
+  it('stores the discounts when a discount field is left, not another field or a button', () => {
     mockEstimate(null)
     const onCommitDiscounts = vi.fn()
     renderFooter('COMPLETED', { isCheckoutOpen: true, onCommitDiscounts })
 
     fireEvent.blur(screen.getByRole('button', { name: 'other' }))
+    fireEvent.blur(screen.getByRole('textbox', { name: 'reason' }))
     expect(onCommitDiscounts).not.toHaveBeenCalled()
 
     fireEvent.blur(screen.getByRole('textbox', { name: 'discount' }))

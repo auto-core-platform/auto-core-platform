@@ -1,6 +1,8 @@
 import {
   ADMINS,
+  ADMINS_ACCOUNTING,
   BACK_OFFICE,
+  BACK_OFFICE_ACCOUNTING,
   BACK_OFFICE_DEMO,
   BACK_OFFICE_DEMO_ACCOUNTING,
   BACK_OFFICE_TECH,
@@ -63,6 +65,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'WorkshopPlannerController.getPlanner': op(
+    'workshop.planner.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
+  'WorkshopPlannerController.getIntakeDay': op(
     'workshop.planner.read',
     BACK_OFFICE_DEMO,
     'site',
@@ -197,6 +204,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site', 'business_state'],
   ),
   'WorkshopOrdersController.cancelOrder': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrdersController.intakeUndoStatus': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrdersController.undoIntake': op(
     'workshop.order.update',
     BACK_OFFICE_DEMO,
     'site',
@@ -392,6 +411,17 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopKpiPersonReportController.getSetting': op(
+    'report.workshop_kpi.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  // AUT-3975: only the management confirms the works-council hint.
+  'WorkshopKpiPersonReportController.updateSetting': op(
+    'workshop.kpi_person_report.manage',
+    ['OWNER'],
+    'tenant',
+  ),
   'WorkshopKpiReportsController.getWorkshopKpis': op(
     'report.workshop_kpi.read',
     BACK_OFFICE,
@@ -426,7 +456,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopEstimateController.quoteTarget': op(
-    'workshop.estimate.read',
+    'workshop.estimate.create',
     BACK_OFFICE,
     'site',
     ['document_site'],
@@ -439,7 +469,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopEstimateController.list': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
@@ -456,7 +486,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopEstimateController.discardPreview': op(
-    'workshop.estimate.read',
+    'workshop.estimate.revise',
     BACK_OFFICE,
     'site',
     ['document_site'],
@@ -475,23 +505,23 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopEstimateController.listPage': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
   ),
   'WorkshopEstimateController.cappedCount': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
   ),
   'WorkshopEstimateController.getVersion': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
   'WorkshopEstimateController.followUpHistory': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
   ),
   'WorkshopEstimateController.recordFollowUp': op(
@@ -524,11 +554,23 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopEstimateController.listSignatureRequests': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
   'WorkshopEstimateController.recordAdvisorDecision': op(
+    'workshop.estimate.decide',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'FindingPhoneAnswerController.preview': op(
+    'workshop.estimate.decide',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'FindingPhoneAnswerController.approve': op(
     'workshop.estimate.decide',
     BACK_OFFICE,
     'site',
@@ -548,7 +590,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopDeclinedWorkController.list': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
   ),
   'WorkshopEstimateController.recordOverrunNotice': op(
@@ -577,13 +619,13 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopEstimateController.getPdf': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
   'WorkshopEstimateController.getPreview': op(
     'workshop.estimate.read',
-    BACK_OFFICE,
+    BACK_OFFICE_ACCOUNTING,
     'site',
     ['document_site'],
   ),
@@ -728,6 +770,24 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopCheckInController.completeWithoutCustomer': op(
+    'workshop.check_in.complete',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopCheckInAddendumController.list': op(
+    'workshop.check_in.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopCheckInAddendumController.create': op(
+    'workshop.check_in.complete',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopCheckInProtocolController.getPdf': op(
     'workshop.check_in.read',
     BACK_OFFICE,
@@ -860,6 +920,28 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'LoanerProtocolController.getProtocol': op(
+    'loaner.booking.read',
+    EVERY_ROLE_EXCEPT_TECH,
+    'site',
+  ),
+  'LoanerProtocolController.pdf': op(
+    'loaner.booking.read',
+    EVERY_ROLE_EXCEPT_TECH,
+    'site',
+  ),
+  'LoanerProtocolController.sign': op(
+    'loaner.booking.hand_over',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'LoanerTermsController.getCurrent': op(
+    'legal_entity.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LoanerTermsController.approve': op('legal_entity.update', ADMINS, 'tenant'),
   'LoanerBookingsController.list': op(
     'loaner.booking.read',
     EVERY_ROLE_EXCEPT_TECH,
@@ -898,6 +980,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'LoanerBookingsController.cancel': op(
     'loaner.booking.cancel',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'LoanerBookingsController.recordContact': op(
+    'loaner.booking.update',
     BACK_OFFICE,
     'site',
     ['business_state'],
@@ -1342,6 +1430,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['employee_identity', 'task_assignment'],
   ),
   'MechanicController.getTaskVehicleFile': op(
+    'mechanic.task.read',
+    TECH_ONLY,
+    'site',
+    ['employee_identity', 'task_assignment'],
+  ),
+  'MechanicController.getTaskCheckIn': op(
     'mechanic.task.read',
     TECH_ONLY,
     'site',

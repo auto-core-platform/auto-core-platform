@@ -3,12 +3,11 @@ import type { TFunction } from 'i18next'
 import { createOrderBillToAction } from '../bill-to-actions'
 import { createBoardReassignAction } from '../workshop-board-actions'
 import { createBookingRequestActions } from '../booking-request-actions'
-import { createMechanicFindingAdoptAction, createMechanicFindingAnswerActions } from '../mechanic-finding-actions'
+import { createMechanicFindingAdoptAction, createMechanicFindingAnswerActions, createMechanicFindingPhoneAction } from '../mechanic-finding-actions'
 import { createWorkOrderCreateAction, createWorkshopDiscountAllAction } from '../page-control-actions'
 import { createPayerApprovalActions } from '../payer-approval-actions'
 import { createPlannerNavActions } from '../planner-nav-actions'
 import { createCoreLinesAction } from '../core-line-actions'
-import { createFinishOrderAction } from '../../workshop/finish-order-action'
 import { createTaskCostBearerAction } from '../task-cost-bearer-actions'
 import { createTaskMandatoryAction } from '../task-mandatory-actions'
 import { createTaskMechanicAction } from '../task-mechanic-actions'
@@ -19,6 +18,7 @@ import { createWarrantyClaimActions } from '../warranty-claim-actions'
 import { createWorkOrderDetailActions } from '../work-order-detail-actions'
 import { createWorkOrderContactActions, createWorkOrderContactStepActions } from '../work-order-contact-actions'
 import { createWorkOrderCarAwayActions } from '../work-order-car-away-actions'
+import { createWorkOrderCheckoutPayAction } from '../work-order-checkout-pay-action'
 import { createWorkOrderHandoverActions } from '../work-order-handover-actions'
 import { createWorkOrderMeasurementActions } from '../work-order-measurement-actions'
 import { createWorkOrderReadyEmailActions } from '../work-order-ready-email-actions'
@@ -36,12 +36,12 @@ export const registeredWorkshopActions = () => [
   ...createBookingRequestActions(tWorkshop),
   createMechanicFindingAdoptAction('Adopt'),
   ...createMechanicFindingAnswerActions({ accept: 'Accept finding', reject: 'Reject finding' }),
+  createMechanicFindingPhoneAction('Answer by phone'),
   createOrderBillToAction(tWorkshop),
   createBoardReassignAction('Reassign orders', 'Reassign orders of a mechanic'),
   ...createPayerApprovalActions(tWorkshop),
   ...createPlannerNavActions(tWorkshop),
   createCoreLinesAction('Core / deposit'),
-  createFinishOrderAction('Finish order'),
   createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
   createTaskMandatoryAction([], false, { action: 'Required task', require: (title) => title, release: (title) => title }),
   createTaskMechanicAction([], false, [], { action: 'Task mechanic', likeOrder: 'Like order' }),
@@ -52,6 +52,7 @@ export const registeredWorkshopActions = () => [
   createWorkOrderCreateAction(tWorkshop),
   ...createWorkOrderDetailActions(tWorkshop),
   ...createWorkOrderHandoverActions(tWorkshop),
+  createWorkOrderCheckoutPayAction(tWorkshop('checkoutPay.pay')),
   ...createWorkOrderContactActions(tWorkshop),
   ...createWorkOrderContactStepActions(tWorkshop),
   ...createWorkOrderCarAwayActions(tWorkshop),

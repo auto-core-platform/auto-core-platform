@@ -1,4 +1,27 @@
 export const workshopDefaults: Readonly<Record<string, unknown>> = {
+  // AUT-4738: an open amount and no payment way, so "Abrechnen und kassieren" is not offered.
+  '/api/invoices/workshop-orders/:id/checkout': {
+    siteId: '',
+    recipientName: '',
+    recipientEmail: null,
+    gross: '1.00',
+    downPayments: '0.00',
+    amountToPay: '1.00',
+    paymentWay: null,
+    registers: [],
+    blockers: [],
+    invoice: null,
+    createsDrafts: false,
+    openDrafts: [],
+  },
+  // AUT-3975: the KPI report page and the labor settings ask whether per-person evaluation is on.
+  '/api/reports/workshop-kpi-person-report': {
+    enabled: true, basis: 'WORKS_AGREEMENT', enabled_at: null, enabled_by_name: null, countries: ['AT'],
+  },
+
+  // AUT-3999: the dashboard card for overdue loaners.
+  '/api/workshop/loaner-bookings/overdue': { data: [] },
+
   // The order page asks for the invoice surcharge (AUT-4048).
   '/api/workshop/orders/:id/billing-preview': { shop_supplies: null },
 

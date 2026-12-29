@@ -17,6 +17,11 @@ export function allowedRatesFor(knownRates: ReadonlyArray<number | undefined>): 
   return []
 }
 
+/** True when the lines carry different rates: only then the rate of a line says something. */
+export function hasMixedRates(rates: ReadonlyArray<number | undefined>): boolean {
+  return new Set(rates.filter((rate) => rate !== undefined).map(Number)).size > 1
+}
+
 export interface TaxLine {
   /** Net line amount (quantity × unit price). */
   net: number

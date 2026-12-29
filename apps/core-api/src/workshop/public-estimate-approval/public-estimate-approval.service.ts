@@ -15,6 +15,7 @@ import {
   AuditLogAction,
   EstimateApprovalChannel,
   EstimateApprovalDecision,
+  type EstimateDeclineReason,
   Prisma,
   TyreWheelPosition,
   WorkshopEstimateStatus,
@@ -34,18 +35,27 @@ import {
   WorkshopEstimatePdfService,
   type WorkshopEstimatePdfStream,
 } from '../workshop-estimate-pdf.service.js';
-import { WorkshopEstimateConfirmationService } from '../workshop-estimate-confirmation.service.js';
+import {
+  WorkshopEstimateConfirmationService,
+  type QueuedConfirmation,
+} from '../workshop-estimate-confirmation.service.js';
 import { WorkshopEstimateDecidedConsumerService } from '../workshop-estimate-decided-consumer.service.js';
 import {
   isOrderClosedForDecision,
   lockOrderAndCheckClosed,
 } from '../workshop-estimate-order-closed.js';
+import {
+  ONLINE_ORDER_FACTS_SELECT,
+  isOnlineOrderAllowed,
+  type OnlineOrderFacts,
+} from '../workshop-estimate-online-order.js';
 import { hashApprovalToken } from '../workshop-estimate-approval-token.helpers.js';
 import type { WorkshopEstimateSnapshot } from '../workshop-estimate-snapshot.js';
 import {
   ESTIMATE_APPROVAL_ERRORS,
   ESTIMATE_APPROVAL_TOKEN_DECISION_LIMIT,
   ESTIMATE_APPROVAL_TOKEN_PATTERN,
+  ESTIMATE_APPROVAL_TOKEN_QUESTION_LIMIT,
   ESTIMATE_APPROVAL_TOKEN_READ_LIMIT,
   ESTIMATE_APPROVAL_TOKEN_WINDOW_MS,
 } from './public-estimate-approval.constants.js';
@@ -53,6 +63,7 @@ import {
   PublicEstimateDecision,
   type PublicEstimateDecisionDto,
 } from './public-estimate-approval.dto.js';
+import { createEstimateQuestionTask } from './public-estimate-question.js';
 import {
   PublicEstimateApprovalLookup,
   type PublicEstimateApprovalTokenRow,
@@ -81,6 +92,8 @@ export type PublicApprovalRequestMeta = {
 export type PublicEstimateDecisionResult = {
   decision: 'APPROVED' | 'DECLINED';
   decided_at: string;
+  /** Where the confirmation mail goes, or null when none was written. */
+  confirmation_email: string | null;
 };
 
 type ResolvedApproval = {
@@ -89,7 +102,14 @@ type ResolvedApproval = {
   versionId: string;
   /** The customer already answered: the link only reads, and a decision is refused. */
   decided: boolean;
+  /** Read live on every request, so a car that arrives after the send unlocks the same link (AUT-3885). */
+  order: OnlineOrderFacts;
+  /** The phone of the company that runs the site, for "Werkstatt anrufen" (AUT-3887). */
+  workshopPhone: string | null;
 };
+
+/** What a link shows for calling the workshop, also when the link can no longer be used. */
+export type PublicEstimateWorkshopContact = { phone: string | null };
 
 /** The recorded answer, shown on a link that was already used. */
 export type PublicEstimateRecordedDecision = {
@@ -98,10 +118,13 @@ export type PublicEstimateRecordedDecision = {
 };
 
 export type PublicEstimateReadResult = PublicEstimateView & {
+  /** False for a private customer who was never in the shop: the page then asks to call or come by (AUT-3885). */
+  online_order_available: boolean;
   /** Null while the estimate can still be decided. */
   decision: PublicEstimateRecordedDecision | null;
   /** AUT-3886: keys of the tasks declined in a partial approval. */
   declined_task_keys: string[];
+  workshop_phone: string | null;
 };
 
 const MAX_IP_LENGTH = 64;
@@ -157,9 +180,83 @@ export class PublicEstimateApprovalService {
         snapshot,
         declined.map((task) => task.task_id),
       ),
+      online_order_available: isOnlineOrderAllowed(
+        snapshot.customer.type,
+        approval.order,
+      ),
       decision: approval.decided ? await this.loadDecision(approval) : null,
       declined_task_keys: declined.map((task) => task.key),
+      workshop_phone: approval.workshopPhone,
     };
+  }
+
+  /**
+   * The workshop's phone for any link that was ever issued, so that an expired or used link can still offer a call.
+   * It tells nothing about the estimate.
+   */
+  async contact(
+    rawToken: string,
+    now = new Date(),
+  ): Promise<PublicEstimateWorkshopContact> {
+    this.assertWellFormed(rawToken);
+    this.consumeTokenRate(
+      rawToken,
+      'read',
+      ESTIMATE_APPROVAL_TOKEN_READ_LIMIT,
+      now,
+    );
+    const row = await this.findLink(rawToken);
+    const version = await this.prisma.workshopEstimateVersion.findFirst({
+      where: {
+        tenant_id: row.tenant_id,
+        id: row.workshop_estimate_version_id,
+      },
+      select: {
+        estimate: {
+          select: {
+            site: { select: { legal_entity: { select: { phone: true } } } },
+          },
+        },
+      },
+    });
+    if (!version) {
+      throw this.notFound();
+    }
+    return { phone: phoneOrNull(version.estimate.site.legal_entity.phone) };
+  }
+
+  /** A question keeps the estimate open: it files a task for the advisor and changes nothing else. */
+  async ask(
+    rawToken: string,
+    question: string,
+    now = new Date(),
+  ): Promise<void> {
+    this.assertWellFormed(rawToken);
+    this.consumeTokenRate(
+      rawToken,
+      'question',
+      ESTIMATE_APPROVAL_TOKEN_QUESTION_LIMIT,
+      now,
+    );
+    const text = question.trim();
+    if (!text) {
+      throw new UnprocessableEntityException(
+        ESTIMATE_APPROVAL_ERRORS.questionEmpty,
+      );
+    }
+    const approval = await this.resolve(rawToken, now);
+    await this.prisma.$transaction((tx) =>
+      createEstimateQuestionTask(tx, this.audit, {
+        tenantId: approval.tenantId,
+        versionId: approval.versionId,
+        question: text,
+        now,
+      }),
+    );
+    await this.estimateRealtime.emitVersion(
+      approval.tenantId,
+      approval.versionId,
+    );
   }
 
   /** The amounts of a selection, computed as the decision and the invoice compute them. Changes nothing. */
@@ -324,7 +421,7 @@ export class PublicEstimateApprovalService {
       version.snapshot,
       input.approve ? dto.declined_task_keys : undefined,
     );
-    const confirmationId = await this.prisma.$transaction(async (tx) => {
+    const confirmation = await this.prisma.$transaction(async (tx) => {
       const closed = await lockOrderAndCheckClosed(
         tx,
         approval.tenantId,
@@ -332,6 +429,9 @@ export class PublicEstimateApprovalService {
       );
       if (closed) {
         throw this.orderClosed();
+      }
+      if (input.approve) {
+        await this.assertOnlineOrderAllowed(tx, approval, version);
       }
       return this.recordDecision(
         tx,
@@ -342,7 +442,10 @@ export class PublicEstimateApprovalService {
         now,
       );
     });
-    await this.confirmations.wakeUp(confirmationId, approval.tenantId);
+    await this.confirmations.wakeUp(
+      confirmation?.id ?? null,
+      approval.tenantId,
+    );
     await this.estimateRealtime.emitVersion(
       approval.tenantId,
       approval.versionId,
@@ -356,7 +459,23 @@ export class PublicEstimateApprovalService {
     return {
       decision: input.approve ? 'APPROVED' : 'DECLINED',
       decided_at: now.toISOString(),
+      confirmation_email: confirmation?.recipientEmail ?? null,
     };
+  }
+
+  /** Checked again under the order lock: the page's answer may be older than the order. */
+  private async assertOnlineOrderAllowed(
+    tx: Prisma.TransactionClient,
+    approval: ResolvedApproval,
+    version: DecidableVersion,
+  ): Promise<void> {
+    const order = await tx.workshopOrder.findFirstOrThrow({
+      where: { id: version.workshop_order_id, tenant_id: approval.tenantId },
+      select: ONLINE_ORDER_FACTS_SELECT,
+    });
+    if (!isOnlineOrderAllowed(version.snapshot.customer.type, order)) {
+      throw new ConflictException(ESTIMATE_APPROVAL_ERRORS.remoteOnly);
+    }
   }
 
   /**
@@ -370,7 +489,7 @@ export class PublicEstimateApprovalService {
     input: DecisionInput & { selection: PartialApproval },
     request: PublicApprovalRequestMeta,
     now: Date,
-  ): Promise<string | null> {
+  ): Promise<QueuedConfirmation | null> {
     await this.consumeToken(tx, approval, now);
     await this.moveVersion(tx, approval, input.approve);
     await this.signatures?.cancelDecidedInTx(tx, {
@@ -529,6 +648,8 @@ export class PublicEstimateApprovalService {
         amount_quoted_gross: input.selection.declinedTaskIds.length
           ? new Prisma.Decimal(input.selection.approvedGross)
           : version.total_gross,
+        decline_reason: input.declineReason,
+        decline_comment: input.declineComment,
       },
       select: { id: true },
     });
@@ -556,6 +677,9 @@ export class PublicEstimateApprovalService {
           channel: EstimateApprovalChannel.LINK,
           decided_at: now.toISOString(),
           content_sha256: version.snapshot_sha256,
+          ...(input.declineReason
+            ? { decline_reason: input.declineReason }
+            : {}),
         },
       },
       tx,
@@ -573,6 +697,16 @@ export class PublicEstimateApprovalService {
     });
   }
 
+  /** The issued link of a token; from here on the request runs in its tenant. Unknown tokens answer 404. */
+  private async findLink(rawToken: string) {
+    const row = await this.lookup.findByTokenHash(hashApprovalToken(rawToken));
+    if (!row) {
+      throw this.notFound();
+    }
+    this.tenantContext.setPublicEstimateApprovalTenant(row.tenant_id);
+    return row;
+  }
+
   /**
    * Finds the token, sets the tenant for the rest of the request, and checks that the link can still be used.
    * Unknown tokens and tokens of a deactivated tenant answer 404. An expired version or token, a superseded version and a used or invalidated token
@@ -585,11 +719,7 @@ export class PublicEstimateApprovalService {
     now: Date,
     allowDecided = false,
   ): Promise<ResolvedApproval> {
-    const row = await this.lookup.findByTokenHash(hashApprovalToken(rawToken));
-    if (!row) {
-      throw this.notFound();
-    }
-    this.tenantContext.setPublicEstimateApprovalTenant(row.tenant_id);
+    const row = await this.findLink(rawToken);
 
     const version = await this.prisma.workshopEstimateVersion.findFirst({
       where: {
@@ -599,7 +729,12 @@ export class PublicEstimateApprovalService {
       select: {
         status: true,
         valid_until: true,
-        estimate: { select: { workshop_order: { select: { status: true } } } },
+        estimate: {
+          select: {
+            workshop_order: { select: ONLINE_ORDER_FACTS_SELECT },
+            site: { select: { legal_entity: { select: { phone: true } } } },
+          },
+        },
       },
     });
     if (!version) {
@@ -611,6 +746,8 @@ export class PublicEstimateApprovalService {
       tokenId: row.id,
       tenantId: row.tenant_id,
       versionId: row.workshop_estimate_version_id,
+      order: version.estimate.workshop_order,
+      workshopPhone: phoneOrNull(version.estimate.site.legal_entity.phone),
     };
     // A decided link ends with the token, at the version's valid_until (ADR-0025 §7).
     if (row.expires_at.getTime() <= now.getTime()) {
@@ -691,7 +828,7 @@ export class PublicEstimateApprovalService {
 
   private consumeTokenRate(
     rawToken: string,
-    kind: 'read' | 'quote' | 'decision',
+    kind: 'read' | 'quote' | 'decision' | 'question',
     limit: number,
     now: Date,
   ): void {
@@ -747,6 +884,8 @@ type DecisionInput = {
   approve: boolean;
   typedFullName: string;
   legalLanguage: DisplayLanguage | null;
+  declineReason: EstimateDeclineReason | null;
+  declineComment: string | null;
 };
 
 /**
@@ -777,6 +916,11 @@ type DecidableVersion = {
   site_id: string;
 };
 
+/** Vorname and Nachname (AUT-3885); a single word such as "xx" is no proof of who ordered. */
+function isFirstAndLastName(name: string): boolean {
+  return name.split(/\s+/).filter((part) => part.length >= 2).length >= 2;
+}
+
 /** The customer's answer. Approval needs both confirmations and a typed name (ADR-0025 §7). */
 function decisionInput(dto: PublicEstimateDecisionDto): DecisionInput {
   const approve = dto.decision === PublicEstimateDecision.APPROVE;
@@ -785,11 +929,31 @@ function decisionInput(dto: PublicEstimateDecisionDto): DecisionInput {
     approve &&
     (!dto.legal_blocks_accepted ||
       !dto.b2c_declaration_accepted ||
-      typedFullName.length < 2)
+      !isFirstAndLastName(typedFullName))
   ) {
     throw new UnprocessableEntityException(ESTIMATE_APPROVAL_ERRORS.incomplete);
   }
-  return { approve, typedFullName, legalLanguage: dto.legal_language ?? null };
+  return {
+    approve,
+    typedFullName,
+    legalLanguage: dto.legal_language ?? null,
+    ...declineOf(dto, approve),
+  };
+}
+
+/** The optional reason and comment are only kept with a decline. */
+function declineOf(dto: PublicEstimateDecisionDto, approve: boolean) {
+  if (approve) {
+    return { declineReason: null, declineComment: null };
+  }
+  return {
+    declineReason: dto.decline_reason ?? null,
+    declineComment: dto.decline_comment?.trim() || null,
+  };
+}
+
+function phoneOrNull(phone: string | null): string | null {
+  return phone?.trim() || null;
 }
 
 function decisionOf(input: DecisionInput): EstimateApprovalDecision {

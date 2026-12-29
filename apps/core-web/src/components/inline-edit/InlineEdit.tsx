@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { TruncatedValueTooltip } from '@/components/ui/tooltip'
 import type { ZodType } from 'zod'
 import { Textarea } from '@/components/ui/textarea'
+import { useSaveOnLeave } from './use-save-on-leave'
 
 type InlineEditMode = 'text' | 'textarea'
 
@@ -25,6 +26,10 @@ type InlineEditProps = {
   emptyText?: string
   rows?: number
   readOnly?: boolean
+  /** Opens the editor right away, e.g. after "add a note". */
+  startEditing?: boolean
+  /** An open draft is also saved when the page is left without a blur (browser back), for `onSave` that does not throw. */
+  saveOnLeave?: boolean
   className?: string
   displayClassName?: string
   inputClassName?: string
@@ -137,6 +142,7 @@ function focusActiveEditor(mode: InlineEditMode, inputRef: InputRef, textareaRef
 }
 
 type InlineEditSessionOptions = {
+  startEditing?: boolean
   mode: InlineEditMode
   readOnly: boolean
   value?: string | null
@@ -145,10 +151,12 @@ type InlineEditSessionOptions = {
   onEditStart?: (value: string) => void
   schema?: ZodType<string>
   describeSaveError?: (error: unknown) => React.ReactNode
+  saveOnLeave?: boolean
 }
 
 /** Owns the draft value, focus, saving flag and validation error of an edit session. */
 function useInlineEditSession({
+  startEditing = false,
   mode,
   readOnly,
   value,
@@ -157,10 +165,11 @@ function useInlineEditSession({
   onEditStart,
   schema,
   describeSaveError,
+  saveOnLeave = false,
 }: InlineEditSessionOptions) {
   const { t } = useTranslation('common')
   const normalizedValue = value ?? ''
-  const [isEditing, setIsEditing] = React.useState(false)
+  const [isEditing, setIsEditing] = React.useState(startEditing && !readOnly)
   const [draftValue, setDraftValue] = React.useState(normalizedValue)
   const [isSaving, setIsSaving] = React.useState(false)
   const [validationError, setValidationError] = React.useState<React.ReactNode>(null)
@@ -260,6 +269,10 @@ function useInlineEditSession({
       setIsSaving(false)
     }
   }, [closeEditor, draftValue, keepRefusedDraft, normalizedValue, onSave, rejectDraft, schema, t])
+
+  useSaveOnLeave(saveOnLeave && isEditing && !isSaving && draftValue !== normalizedValue, () => {
+    if (draftValue !== startValueRef.current) void onSave(draftValue, startValueRef.current)
+  })
 
   const handleBlur = () => {
     if (skipBlurCommitRef.current) {
@@ -586,6 +599,8 @@ export function InlineEdit({
   phone,
   formatDisplay,
   describeSaveError,
+  startEditing,
+  saveOnLeave,
   ...extras
 }: InlineEditProps) {
   const session = useInlineEditSession({
@@ -597,6 +612,8 @@ export function InlineEdit({
     onEditStart,
     schema,
     describeSaveError,
+    startEditing,
+    saveOnLeave,
   })
   const editorProps = buildEditorProps(session, extras)
   const displayRef = React.useRef<HTMLButtonElement>(null)

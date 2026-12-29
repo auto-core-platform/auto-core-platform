@@ -328,14 +328,14 @@
       "removePickedHint": "{{quantity}} kommissioniert: geht zurück ins Fach.",
       "removePickedConfirm": "Entfernen",
       "shortage": {
-        "title": "Teile fehlen",
+        "title": "Fehlt",
         "line": "{{part}}: {{required}} benötigt, {{available}} verfügbar"
       },
       "loading": "Auftrag wird geladen…",
       "notFound": "Auftrag nicht gefunden",
       "breadcrumbFallback": "Kundenauftrag",
       "print": {
-        "menu": "Drucken",
+        "menu": "Belege",
         "pickList": "Kommissionierschein drucken",
         "deliveryNote": "Lieferschein drucken",
         "orderConfirmation": "Auftragsbestätigung drucken",
@@ -347,7 +347,6 @@
       "scannerCode": "Scanner-Code",
       "createInvoice": "Rechnung erstellen",
       "createInvoiceTitle": "Rechnungsentwurf erstellen?",
-      "createInvoiceNoItems": "Erst Positionen erfassen",
       "createInvoiceDraftConfirm": "Der Kundenauftrag wird bestätigt und ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",
       "createInvoiceLinkedConfirm": "Zu diesem Kundenauftrag wird ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",
       "openInvoice": "Rechnung öffnen",
@@ -375,9 +374,9 @@
       "columns": {
         "qty": "Menge",
         "price": "Einzelpreis",
-        "picked": "Bereit",
         "total": "Summe netto",
-        "tax": "USt."
+        "tax": "USt.",
+        "state": "Stand"
       },
       "advance": {
         "confirm": "Bestätigen",
@@ -414,8 +413,6 @@
       "lockedTitle": "Bereits verrechnet",
       "lockedAria": "Hinweis zu gesperrten Positionen",
       "lockedHint": "Positionen sind nach der Rechnung nicht mehr änderbar. Änderungen laufen über eine Gutschrift.",
-      "subtotal": "Zwischensumme",
-      "discountTotal": "Rabatt gesamt",
       "retrySave": "Erneut speichern",
       "createInvoiceBlocked": "Kundensperre: Ausstellen wird abgelehnt",
       "conflict": {
@@ -459,13 +456,57 @@
         "saveException": "Mit Ausnahme speichern",
         "blocked": "Empfänger ist gesperrt"
       },
-      "pickedOf": "{{picked}} von {{quantity}}",
-      "pickedComplete": "Vollständig bereit",
       "moreActions": "Weitere Aktionen",
       "partiesAria": "Kunde, Fahrzeug und Rechnungsempfänger",
       "partiesChange": "Kunde, Fahrzeug und Rechnungsempfänger ändern",
       "partiesClose": "Schließen",
-      "asideAria": "Rechnung, Notizen und Scanner-Code"
+      "asideAria": "Teile, Zahlung, Notizen und Aufgaben",
+      "lineMenu": "{{label}}: weitere Aktionen",
+      "changeStatus": "Status: {{status}}, ändern",
+      "lineState": {
+        "missing_one": "{{quantity}} fehlt",
+        "missing_other": "{{quantity}} fehlen",
+        "partly": "{{picked}} von {{quantity}} bereit",
+        "late": "Bestellt, überfällig",
+        "ordered": "Bestellt",
+        "arrives": "Bestellt, {{date}}",
+        "collected": "Abgeholt",
+        "ready": "Bereit",
+        "prepared": "Bestellung vorbereitet",
+        "waiting": "Noch nicht bereit"
+      },
+      "next": {
+        "openDownPayment": "Anzahlung öffnen",
+        "openSupplierOrder": "Bestellung öffnen",
+        "recordPayment": "Zahlung erfassen",
+        "reason": {
+          "noItems": "Erst Positionen erfassen",
+          "partsMissing": "Es fehlen Teile",
+          "supplyUnknown": "Teilestand nicht geladen",
+          "amountUnknown": "Offener Betrag nicht geladen",
+          "notSent": "Bestellung ist noch nicht abgeschickt",
+          "onTheWay": "Teile sind bestellt, kein Termin",
+          "arrives": "Teile kommen {{date}}",
+          "late": "Lieferung überfällig seit {{date}}",
+          "downPaymentOpen": "Erst die Anzahlung bezahlen oder stornieren",
+          "draftElsewhere": "Rechnungsentwurf liegt bei der Buchhaltung",
+          "paymentOpen": "Zahlung ist offen",
+          "settled": "Nichts mehr offen",
+          "ordered": "Teile sind bestellt"
+        }
+      },
+      "lockedDraftTitle": "Rechnungsentwurf vorhanden",
+      "lockedDraftHint": "Solange der Rechnungsentwurf besteht, sind die Positionen hier gesperrt.",
+      "checkout": {
+        "action": "Kassieren",
+        "reason": {
+          "parts": "Teile fehlen",
+          "CUSTOMER_BLOCKED": "Rechnungssperre beim Empfänger",
+          "DOWN_PAYMENT_UNPAID": "Anzahlung noch offen",
+          "DOWN_PAYMENT_EXCEEDS_TOTAL": "Anzahlung höher als der Auftrag",
+          "NO_REGISTER": "Keine Kasse verfügbar"
+        }
+      }
     },
     "create": {
       "payerBlock": {
@@ -519,7 +560,6 @@
       "searchPartsBySku": "Teile nach Artikelnummer oder Name suchen…",
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
       "fieldAria": "{{field}}: {{label}}",
-      "removeLineAria": "Position {{label}} entfernen",
       "rowNumber": "#",
       "tableAria": "Positionen",
       "errors": {
@@ -546,14 +586,20 @@
       "taxRateAria": "USt.-Satz Zeile {{index}}",
       "removeLineAction": "Position entfernen",
       "lineOption": "Position {{index}}: {{label}}",
-      "doneQuote": "Angebot anlegen"
+      "doneQuote": "Angebot anlegen",
+      "addLineHint": "Teilenummer, Text oder Scan …"
     },
     "totals": {
       "net": "Netto",
       "tax": "USt. {{rate}} %",
       "gross": "Brutto",
       "grossPending": "Brutto folgt nach dem Speichern (USt. noch offen)",
-      "grossPendingLine": "Brutto folgt, sobald die neue Position gespeichert ist"
+      "grossPendingLine": "Brutto folgt, sobald die neue Position gespeichert ist",
+      "label": "Summen und nächster Schritt",
+      "downPayment": "Anzahlung",
+      "downPaymentOpen": "Anzahlung offen",
+      "due": "Noch zu zahlen",
+      "credit": "Guthaben"
     },
     "block": {
       "noNewOrder": "Vollsperre: kein neuer Auftrag",
@@ -715,12 +761,12 @@
     "cancel": "Abbrechen",
     "created": "Bestellung {{number}} angelegt",
     "state": {
+      "PREPARED": "Bestellung vorbereitet",
       "ORDERED": "Bestellt",
       "READY": "Abholbereit",
       "COLLECTED": "Abgeholt"
     },
     "readyQuantity": "Da: {{quantity}}",
-    "missingQuantity": "Fehlt: {{quantity}}",
     "storagePlace": "Lagerplatz: {{place}}",
     "allThere": "Alles da",
     "sendEmail": "Kunde per E-Mail informieren",
@@ -751,7 +797,11 @@
       "RETURN_TO_VENDOR": "Zurücksenden"
     },
     "lineCancelled": "Position storniert",
-    "requestCancellation": "Storno anfragen"
+    "requestCancellation": "Storno anfragen",
+    "notReadyQuantity": "Noch nicht bereit: {{quantity}}",
+    "showCosts": "Einkaufspreise anzeigen",
+    "confirmAndOrder": "Bestätigen und bestellen",
+    "notPrepared": "Auftrag bestätigt. Bestellung konnte nicht vorbereitet werden."
   },
   "taxCase": {
     "title": "Steuerfall",

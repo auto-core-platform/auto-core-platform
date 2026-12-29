@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { ArrowRight, Ban, FileText, PackageCheck, RotateCcw, Trash2, Undo2 } from 'lucide-react'
+import { ArrowRight, Ban, Banknote, FileText, PackageCheck, RotateCcw, Trash2, Undo2 } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { Invoice, SalesOrder } from '@/api/types'
@@ -141,6 +141,21 @@ export function createSalesOrderInvoiceAction(
     },
   }
   return action
+}
+
+/** AUT-4731: invoice and payment in one dialog; offered by the page, which knows the amount. */
+export function createSalesOrderCheckoutAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<{ id: string }, { run: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderCheckout,
+    kind: 'dialog',
+    label: t('orders.detail.checkout.action'),
+    icon: Banknote,
+    isAllowed: canInvoiceSalesOrder,
+    isEnabled: () => true,
+    run: (_order, { run }) => run(),
+  }
 }
 
 /** Bills what is in stock; the rest moves to a linked follow-up order (AUT-3373). */

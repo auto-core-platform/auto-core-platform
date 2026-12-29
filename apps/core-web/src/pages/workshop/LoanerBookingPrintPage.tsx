@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useLoanerBooking, useLoanerBookingDamages, getLoanerBookingCustomerLabel, type LoanerBooking } from '@/api/loaner-vehicles'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
+import { useLoanerProtocol } from '@/api/loaner-protocol'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -18,11 +19,12 @@ import {
   formatOdometer,
   LoanerLicenceText,
   LoanerPrintCustomer,
+  LoanerPrintDrivers,
   LoanerPrintLetterhead,
-  LoanerPrintSignature,
   LoanerPrintTerms,
   LoanerPrintVehicle,
 } from './loaner-print-sections'
+import { LoanerClaimDeadline, LoanerPrintDeductible, LoanerPrintSignatureArea, LoanerPrintSignDialog } from './LoanerPrintProtocol'
 import { LoanerPrintDamagePhotos, LoanerPrintKnownDamages, LoanerPrintReturnDamages } from './LoanerPrintDamages'
 
 function getLoanerBookingTitle(booking: LoanerBooking): string | undefined {
@@ -62,6 +64,7 @@ export default function LoanerBookingPrintPage() {
   const { data: booking, isLoading, isError } = useLoanerBooking(id)
 
   const damages = useLoanerBookingDamages(id)
+  const { data: protocol } = useLoanerProtocol(id)
 
   useDocumentTitle(booking ? getLoanerBookingTitle(booking) : undefined)
 
@@ -103,9 +106,12 @@ export default function LoanerBookingPrintPage() {
           </div>
         </header>
 
+        <LoanerPrintDeductible protocol={protocol} />
+
         <LoanerPrintVehicle booking={booking} />
 
         <LoanerPrintCustomer booking={booking} name={getLoanerBookingCustomerLabel(booking)} />
+        <LoanerPrintDrivers booking={booking} customerName={getLoanerBookingCustomerLabel(booking)} />
         {booking.workshopOrderId ? (
           <p className='text-sm text-muted-foreground'>
             {t('loanerPrint.workshopOrderLabel')}{' '}
@@ -118,7 +124,7 @@ export default function LoanerBookingPrintPage() {
           </p>
         ) : null}
 
-        <LoanerPrintTerms booking={booking} />
+        <LoanerPrintTerms booking={booking} protocol={protocol} />
 
         <section className='grid gap-6 sm:grid-cols-2'>
           <div className='space-y-3 rounded-lg border border-border p-4'>
@@ -150,7 +156,7 @@ export default function LoanerBookingPrintPage() {
                 <dd className='mt-1 whitespace-pre-wrap'>{booking.damageNotesOut || emDash}</dd>
               </div>
             </dl>
-            <LoanerPrintSignature label={t('loanerPrint.signatureHandover')} />
+            <LoanerPrintSignatureArea booking={booking} protocol={protocol} phase='HANDOVER' />
           </div>
 
           <div className='space-y-3 rounded-lg border border-border p-4'>
@@ -171,16 +177,18 @@ export default function LoanerBookingPrintPage() {
                 <dd>{formatFuelPercent(booking.fuelIn) ?? emDash}</dd>
               </div>
               <LoanerPrintReturnDamages damages={damages} returned={Boolean(booking.returnedAt)} />
+              <LoanerClaimDeadline booking={booking} />
               <div>
                 <dt className='text-muted-foreground'>{t('loanerPrint.damageNotes')}</dt>
                 <dd className='mt-1 whitespace-pre-wrap'>{booking.damageNotesIn || emDash}</dd>
               </div>
             </dl>
-            <LoanerPrintSignature label={t('loanerPrint.signatureReturn')} />
+            <LoanerPrintSignatureArea booking={booking} protocol={protocol} phase='RETURN' />
           </div>
         </section>
 
         <LoanerPrintDamagePhotos damages={damages} />
+        <LoanerPrintSignDialog booking={booking} protocol={protocol} />
 
         {booking.notes ? (
           <section className='space-y-2'>

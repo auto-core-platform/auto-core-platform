@@ -80,7 +80,7 @@ describe('WorkshopOrderList peek sheet', () => {
     asMock(workshopApi.useWorkshopOrders).mockReturnValue({
       data: {
         data: [orderRow],
-        meta: { pageCount: 1, total: 1, page: 2, pageSize: 10 },
+        meta: { pageCount: 2, total: 11, page: 2, pageSize: 10 },
       },
       isLoading: false,
       isError: false,

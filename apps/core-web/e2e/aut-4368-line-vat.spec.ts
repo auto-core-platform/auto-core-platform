@@ -4,6 +4,7 @@ import { WorkshopPOM } from './pom/WorkshopPOM'
 import { checkoutTask } from './utils/checkout-abrechnung'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+import { openLineDetails } from './utils/workshop-order-page'
 import { revealSettled } from './utils/reveal'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -12,8 +13,9 @@ import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 const ORDER_ID = 'WS-AUT-4368'
 const tle = deWorkshop.taskLineEditor
 const vehicle = { make: 'Skoda', model: 'Octavia' }
-const fee = { id: 'li-fee', type: 'FEE', itemNo: 'G-1', description: 'Zulassung', qty: 1, unitPrice: 50, taxRate: 20, taxReason: null }
-const part = { id: 'li-part', type: 'PART', itemNo: 'P-100', description: 'Handbuch', qty: 1, unitPrice: 100, taxRate: 10, taxReason: null, catalogItemId: null }
+// Not "li-…": the page takes that for a line that is not saved yet and sends it without its id.
+const fee = { id: 'line-fee', type: 'FEE', itemNo: 'G-1', description: 'Zulassung', qty: 1, unitPrice: 50, taxRate: 20, taxReason: null }
+const part = { id: 'line-part', type: 'PART', itemNo: 'P-100', description: 'Handbuch', qty: 1, unitPrice: 100, taxRate: 10, taxReason: null, catalogItemId: null }
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const named = (template: string, name: string) => template.replace('{{name}}', name)
@@ -48,6 +50,8 @@ for (const width of [375, 1280]) {
 
     test(`WHEN the order opens THEN each line shows its rate and only country rates are offered (de ${width})`, async ({ page }, testInfo) => {
       await openLines(page)
+      await openLineDetails(page, part.description)
+      await openLineDetails(page, fee.description)
       const rate = page.getByRole('combobox', { name: named(tle.vatAria, part.description) })
       await expect(rate).toHaveValue('10')
       await expect(page.getByRole('combobox', { name: named(tle.vatAria, fee.description) })).toHaveValue('20')
@@ -59,6 +63,7 @@ for (const width of [375, 1280]) {
 
     test(`WHEN 0 % is chosen and a reason entered THEN both are saved (de ${width})`, async ({ page }, testInfo) => {
       const { saves } = await openLines(page)
+      await openLineDetails(page, fee.description)
       await page.getByRole('combobox', { name: named(tle.vatAria, fee.description) }).selectOption('0')
       await expect.poll(() => saves.length).toBe(1)
       const reason = page.getByRole('combobox', { name: named(tle.vatReasonAria, fee.description) })
@@ -101,7 +106,8 @@ for (const width of [375, 1280]) {
       // 200 at 20 % = 40, 100 at 10 % = 10, gross 350.
       const gross = page.getByTestId('checkout-gross')
       await expect(gross).toContainText('350,00')
-      const vatRows = page.getByTestId('checkout-summary-vat')
+      // Beside the total in the bar; a phone has no room there and lists them in the checkout.
+      const vatRows = page.getByTestId(width < 768 ? 'checkout-summary-vat' : /^checkout-vat-\d+$/)
       await expect(vatRows).toHaveCount(2)
       await expect(vatRows.nth(0)).toContainText('10,00')
       await expect(vatRows.nth(1)).toContainText('40,00')

@@ -617,5 +617,8 @@ export function useInventoryStockAtSite(siteId: string, itemIds: string[], enabl
             return (await Promise.all(batches)).flat()
         },
         enabled: enabled && Boolean(siteId) && ids.length > 0,
+        // Another choice of parts at the same site: the known figures stay right, a new part has none yet (AUT-4741).
+        placeholderData: (previous, query) =>
+            query?.queryKey.join().startsWith(inventoryKeys.stockAtSite(siteId, []).join()) ? previous : undefined,
     })
 }

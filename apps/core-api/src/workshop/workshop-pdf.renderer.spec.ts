@@ -206,7 +206,7 @@ describe('WorkshopPdfRenderer', () => {
       'Warning triangle present',
       'Test Signer',
       'ABS',
-      '45120 km',
+      '45 120 km',
     ]) {
       expect(text).toContain(expected);
     }

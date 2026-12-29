@@ -145,6 +145,17 @@ export interface EstimateSignatureSectionProps {
   estimate: WorkshopEstimate | null
 }
 
+/** Without a connection or a way to start a request, and without earlier ones, there is nothing to do: no dead buttons. */
+function hasSignatureWork(
+  actions: ReturnType<typeof createEstimateSignatureActions>,
+  record: ReturnType<typeof useSignatureRecord>['record'],
+  canRequest: boolean,
+  byVersion: ReturnType<typeof useSignatureRecord>['history']['byVersion'],
+): boolean {
+  if ([...byVersion.values()].some((requests) => requests.length > 0)) return true
+  return canRequest && actions.some((action) => CREATE_ACTIONS.some((id) => id === action.id) && action.isEnabled(record))
+}
+
 /**
  * "Unterschrift (autosign)" of the KVA card (AUT-2735): the status of the last sent version's request, the warning
  * banner, the registered actions with their reasons and the history of all requests. The status follows the
@@ -164,12 +175,11 @@ export function EstimateSignatureSection(props: EstimateSignatureSectionProps) {
   useRegistryActionParam(actions, ready && record.version ? record : null, context, access)
 
   const versions = props.estimate?.versions ?? []
-  const hasHistory = [...history.byVersion.values()].some((requests) => requests.length > 0)
-  if (!record.version || (!canRequest && !hasHistory)) return null
+  if (!record.version || !hasSignatureWork(actions, record, canRequest, history.byVersion)) return null
   const buttonProps = { actions, record, context, access, busy: handlers.busy, reasonIdPrefix: 'signature-reason' }
 
   return (
-    <section aria-labelledby='estimate-signature-heading' className='space-y-3 rounded-md border p-3' data-testid='estimate-signature'>
+    <section aria-labelledby='estimate-signature-heading' className='space-y-2 border-t pt-3' data-testid='estimate-signature'>
       <div className='flex items-center gap-2'>
         <h3 id='estimate-signature-heading' className='text-sm font-semibold'>
           {t('estimateSignature.title')}
@@ -178,9 +188,7 @@ export function EstimateSignatureSection(props: EstimateSignatureSectionProps) {
       </div>
       {record.request ? (
         <SignatureStatusBlock request={record.request} />
-      ) : (
-        <p className='text-sm text-muted-foreground'>{t('estimateSignature.none')}</p>
-      )}
+      ) : null}
       <SignatureWarningBanner request={record.request} />
       <div className='flex flex-wrap items-start gap-2' data-testid='signature-actions'>
         <RegistryActionRow {...buttonProps} ids={CREATE_ACTIONS} />

@@ -11,6 +11,8 @@ export type CreditLimitWarning = {
   status?: SalesOrder['status']
   /** AUT-3373: "create invoice" was for the in-stock quantities only. */
   partial?: boolean
+  /** What follows the refused step once it went through with a reason. */
+  onDone?: () => Promise<void>
   limit: string
   used: string
   documentAmount: string
@@ -32,7 +34,7 @@ function subscribe(listener: () => void) {
 }
 
 /** The server's refusal as a warning; false for every other error. */
-export function openCreditLimitWarning(error: unknown, step: Pick<CreditLimitWarning, 'orderId' | 'status' | 'partial'>): boolean {
+export function openCreditLimitWarning(error: unknown, step: Pick<CreditLimitWarning, 'orderId' | 'status' | 'partial' | 'onDone'>): boolean {
   const apiError = normalizeApiError(error)
   if (apiError?.code !== 'CUSTOMER_CREDIT_LIMIT_EXCEEDED') return false
   const { limit = '', used = '', documentAmount = '' } = apiError.params

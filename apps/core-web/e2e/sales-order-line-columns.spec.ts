@@ -4,7 +4,9 @@ import { heightOf } from './utils/height-of'
 import { createMockSalesOrder } from './utils/mock-factories'
 import { mockPartPrices } from './utils/mock-part-prices'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { openLineMenu } from './utils/sales-order-more-menu'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { settledBoxes } from './utils/settled-boxes'
 import { trackErrors } from './utils/track-errors'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
@@ -76,7 +78,8 @@ async function openPage(page: Page, order: typeof openOrder) {
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/invoices/inv-columns/credit-notes'), (route) => route.fulfill({ json: { creditNotes: [] } }))
   await new AutoCorePage(page, order.order_number).navigate(`/sales-orders/${ORDER_ID}`)
-  await expect(page.getByText(/^1[23] verfügbar$/).or(page.getByText('−100,00 €'))).toBeVisible()
+  await expect(page.getByTestId('document-totals')).toBeVisible()
+  if (!('invoice' in order && order.invoice)) await expect(page.locator('#line-0-price')).toBeVisible()
   return patches
 }
 
@@ -95,7 +98,8 @@ const textEnd = (target: Locator) =>
 const headers = (page: Page) => page.getByRole('columnheader').filter({ hasText: /./ })
 const header = (page: Page, name: string) => page.getByRole('columnheader', { name, exact: true })
 const columns = deSales.orders.create.columns
-const picked = deSales.orders.detail.columns.picked
+const state = deSales.orders.detail.columns.state
+const states = deSales.orders.detail.lineState
 /** The frame of a field, "none" while it looks like text. */
 const frame = (field: Locator) =>
   field.evaluate((element) => (/, 0\)$|\/ 0\)$|^transparent$/.test(getComputedStyle(element).borderTopColor) ? 'none' : 'visible'))
@@ -104,19 +108,26 @@ test('WHEN an open order shows at 1440px THEN numbers end under their headers an
   const problems = trackErrors(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await openPage(page, openOrder)
-  await expect(headers(page)).toHaveText(['#', columns.description, columns.qty, columns.price, columns.discount, picked, columns.tax, columns.total])
+  await expect(headers(page)).toHaveText(['#', columns.description, columns.qty, columns.price, columns.discount, state, columns.total])
 
   const row = page.getByRole('row').filter({ has: page.locator('#line-1-price') })
   await expect(row.getByText('l', { exact: true })).toBeVisible()
   await expect(page.getByRole('row').filter({ has: page.locator('#line-0-price') })).toContainText('Stk.')
   await expect(page.getByRole('row').filter({ has: page.locator('#line-2-price') })).not.toContainText('Stk.')
   expect(Math.abs((await textEnd(page.locator('#line-1-price'))) - (await textEnd(header(page, columns.price))))).toBeLessThanOrEqual(1)
-  expect(Math.abs((await textEnd(page.getByTestId('sales-order-picked-c1'))) - (await textEnd(header(page, picked))))).toBeLessThanOrEqual(1)
   expect(Math.abs((await textEnd(row.getByText('5.555,25', { exact: true }))) - (await textEnd(header(page, columns.total))))).toBeLessThanOrEqual(1)
   expect(await textEnd(page.locator('#line-0-quantity'))).toBe(await textEnd(page.locator('#line-1-quantity')))
-  // Colour only where something is missing.
-  await expect(page.locator('[data-stock-state="in-stock"]').first()).toHaveClass(/text-muted-foreground/)
-  await expect(page.locator('[data-stock-state="short"]')).toHaveClass(/text-destructive/)
+  // One statement per part, and none below the description.
+  for (const [id, text, colour] of [
+    ['c0', states.waiting, /text-muted-foreground/],
+    ['c1', states.ready, /text-success/],
+    ['c2', '–', /text-muted-foreground/],
+    ['c3', states.missing_other.replace('{{quantity}}', '17'), /text-destructive/],
+  ] as const) {
+    await expect(page.getByTestId(`sales-order-line-state-${id}`)).toHaveText(text)
+    await expect(page.getByTestId(`sales-order-line-state-${id}`)).toHaveClass(colour)
+  }
+  await expect(page.locator('[data-stock-state]')).toHaveCount(0)
   await expectNoPageScroll(page)
   await testInfo.attach('sales-order-line-columns-open-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
   // A quantity with three decimals is readable in full.
@@ -128,11 +139,11 @@ test('WHEN an open order shows at 1440px THEN numbers end under their headers an
   expect(problems).toEqual([])
 })
 
-test('WHEN the same order is invoiced THEN it keeps the columns of the open order without "Bereit"', async ({ page }, testInfo) => {
+test('WHEN the same order is invoiced THEN it keeps the columns of the open order without "Stand"', async ({ page }, testInfo) => {
   const problems = trackErrors(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await openPage(page, invoicedOrder)
-  await expect(headers(page)).toHaveText(['#', columns.description, columns.qty, columns.price, columns.discount, columns.tax, columns.total])
+  await expect(headers(page)).toHaveText(['#', columns.description, columns.qty, columns.price, columns.discount, columns.total])
   await expect(page.getByTestId('sales-order-discount-c0')).toContainText('−100,00 €')
   await expect(page.getByTestId('sales-order-discount-c1')).toContainText('–')
   const row = page.getByRole('row').filter({ hasText: 'OIL-5W30' })
@@ -190,7 +201,10 @@ test('@mobile WHEN the table is used by touch at 1024px THEN every field keeps i
   }
   // A three-digit discount stays readable in the larger touch font.
   await expect.poll(() => page.locator('#line-0-discount').evaluate((input) => input.scrollWidth - input.clientWidth)).toBeLessThanOrEqual(0)
-  await expect.poll(heightOf(page.getByRole('button', { name: deSales.orders.detail.releaseLinePicks }))).toBeGreaterThanOrEqual(44)
+  const lineMenu = await openLineMenu(page, 'Ölfilter Modell 1')
+  await expect.poll(heightOf(lineMenu.getByRole('menuitem', { name: deSales.orders.detail.releaseLinePicks }))).toBeGreaterThanOrEqual(44)
+  await page.keyboard.press('Escape')
+  await expect(lineMenu).toHaveCount(0)
   await expect.poll(heightOf(page.getByRole('button', { name: deSales.orders.detail.pickLine }).first())).toBeGreaterThanOrEqual(44)
   await expectNoPageScroll(page)
   expect(problems).toEqual([])
@@ -208,7 +222,7 @@ const crowdedOrder = {
 }
 
 for (const width of [1440, 1060, 390]) {
-  test(`WHEN a line is crowded at ${width}px THEN its whole description, "Bereit" and the stock stay readable`, async ({ page }, testInfo) => {
+  test(`WHEN a line is crowded at ${width}px THEN its whole description and "Stand" stay readable`, async ({ page }, testInfo) => {
     const problems = trackErrors(page)
     await page.setViewportSize({ width, height: 900 })
     await openPage(page, crowdedOrder)
@@ -223,30 +237,17 @@ for (const width of [1440, 1060, 390]) {
     await page.keyboard.press('Tab')
     await expect(page.locator('#line-0-quantity')).toBeFocused()
 
+    // c0 is partly set aside, c1 and c3 lack parts: text and button of each stay inside their cell, beside each other.
     for (const id of ['c0', 'c1', 'c3']) {
-      const picked = page.getByTestId(`sales-order-picked-${id}`)
+      const state = page.getByTestId(`sales-order-line-state-${id}`)
+      const cell = page.getByRole('cell').filter({ has: state })
       await expect(async () => {
-        const text = (await picked.boundingBox())!
-        const cell = page.getByRole('cell').filter({ has: picked })
-        const boxes = await Promise.all((await cell.getByRole('button').all()).map((button) => button.boundingBox()))
-        expect(boxes.length).toBeGreaterThan(0)
-        for (const box of boxes) {
-          expect(Math.abs(box!.y + box!.height / 2 - text.y - text.height / 2), `${id}: button level with the text`).toBeLessThan(4)
-          expect(box!.x + box!.width, `${id}: button beside the text`).toBeLessThanOrEqual(text.x + 1)
-        }
-        const price = (await page.getByRole('row').filter({ has: picked }).locator('[id$="-price"]').boundingBox())!
-        // Two buttons may use the free space of the price field's padding, never its number.
-        if (width > 390) expect(Math.min(...boxes.map((box) => box!.x))).toBeGreaterThanOrEqual(price.x + price.width - 8)
+        const boxes = await settledBoxes(page, { state, cell, button: cell.getByRole('button') })
+        expect(boxes.button.x, `${id}: button beside the text`).toBeGreaterThanOrEqual(boxes.state.x + boxes.state.width - 1)
+        expect(boxes.button.x + boxes.button.width, `${id}: button inside the cell`).toBeLessThanOrEqual(boxes.cell.x + boxes.cell.width + 1)
+        expect(await state.evaluate((text) => text.scrollWidth - text.clientWidth), `${id}: text in full`).toBeLessThanOrEqual(0)
       }).toPass({ timeout: 10_000 })
     }
-
-    // The dot stands between number and stock; where the stock starts a new row it is out of sight.
-    const [sku, stock] = [page.getByTestId('sales-order-line-sku-2'), page.locator('[data-stock-state="short"]').last()]
-    await expect(async () => {
-      const [skuBox, stockBox] = [(await sku.boundingBox())!, (await stock.boundingBox())!]
-      if (stockBox.y > skuBox.y + 4) expect(Math.abs(stockBox.x - skuBox.x)).toBeLessThanOrEqual(1)
-      else expect(stockBox.x).toBeGreaterThan(skuBox.x + skuBox.width)
-    }).toPass({ timeout: 10_000 })
 
     await expectNoPageScroll(page)
     expect(problems).toEqual([])

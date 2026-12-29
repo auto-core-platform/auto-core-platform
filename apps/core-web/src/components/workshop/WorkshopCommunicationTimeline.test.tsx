@@ -50,13 +50,37 @@ describe('WorkshopCommunicationTimeline', () => {
     cleanup()
   })
 
-  it('says the timeline is loading while the first read is pending', () => {
-    useCommunications.mockReturnValue(queryState({ isPending: true }))
+  it('says who agreed on the phone and that the estimate was not sent', () => {
+    useCommunications.mockReturnValue(
+      queryState({
+        data: [
+          entry({
+            id: 'approval-phone',
+            kind: 'ESTIMATE_APPROVAL',
+            channel: 'PHONE',
+            status: null,
+            decision: 'APPROVED',
+            customer_name: 'Erika Musterfrau',
+            without_send: true,
+          }),
+        ],
+      }),
+    )
 
     render(<WorkshopCommunicationTimeline orderId="order-1" />)
 
-    expect(screen.getByText('Kommunikation mit dem Kunden')).toBeInTheDocument()
-    expect(screen.getByText('Kommunikation wird geladen …')).toBeInTheDocument()
+    expect(screen.getByRole('listitem')).toHaveTextContent(/Erika Musterfrau hat .*zugestimmt, ohne Versand/)
+  })
+
+  it.each([
+    ['the first read is pending', { isPending: true }],
+    ['the customer has not been written to or decided yet', { data: [] }],
+  ])('shows no card while %s', (_case, state) => {
+    useCommunications.mockReturnValue(queryState(state))
+
+    const { container } = render(<WorkshopCommunicationTimeline orderId="order-1" />)
+
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('offers a retry when the timeline cannot be read', () => {
@@ -71,15 +95,6 @@ describe('WorkshopCommunicationTimeline', () => {
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(refetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('says so when the customer has not been written to or decided yet', () => {
-    useCommunications.mockReturnValue(queryState({ data: [] }))
-
-    render(<WorkshopCommunicationTimeline orderId="order-1" />)
-
-    expect(screen.getByText('Noch keine Kommunikation mit dem Kunden.')).toBeInTheDocument()
-    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
   })
 
   it('lists each entry in German, in the order it was given, with the time in Vienna', () => {
@@ -103,7 +118,7 @@ describe('WorkshopCommunicationTimeline', () => {
 
     const items = screen.getAllByRole('listitem')
     expect(items).toHaveLength(2)
-    expect(within(items[0]).getByText('Der Kunde hat den Kostenvoranschlag (Version 1) über den Link freigegeben')).toBeInTheDocument()
+    expect(within(items[0]).getByText('Der Kunde hat den Kostenvoranschlag (Version 1) über den Link beauftragt')).toBeInTheDocument()
     expect(items[0]).toHaveTextContent('11.10.2026, 09:30')
     expect(within(items[1]).getByText('Der Kostenvoranschlag (Version 1) wurde per E-Mail gesendet')).toBeInTheDocument()
     expect(items[1]).toHaveTextContent('10.10.2026, 10:05')
@@ -175,7 +190,7 @@ describe('describeCommunication', () => {
     [entry({ status: 'SENT', version: null }), 'Der Kostenvoranschlag wurde per E-Mail gesendet'],
     [
       entry({ kind: 'ESTIMATE_APPROVAL', channel: 'LINK', decision: 'APPROVED', status: null }),
-      'Der Kunde hat den Kostenvoranschlag (Version 1) über den Link freigegeben',
+      'Der Kunde hat den Kostenvoranschlag (Version 1) über den Link beauftragt',
     ],
     [
       entry({ kind: 'ESTIMATE_APPROVAL', channel: 'LINK', decision: 'DECLINED', status: null }),
@@ -187,7 +202,7 @@ describe('describeCommunication', () => {
     ],
     [
       entry({ kind: 'ESTIMATE_APPROVAL', channel: 'ADVISOR_RECORDED', decision: 'APPROVED', status: null }),
-      'Die Freigabe des Kostenvoranschlags (Version 1) wurde vom Berater erfasst',
+      'Die Beauftragung des Kostenvoranschlags (Version 1) wurde vom Berater erfasst',
     ],
     [
       entry({ kind: 'ESTIMATE_APPROVAL', channel: 'ADVISOR_RECORDED', decision: 'DECLINED', status: null }),
@@ -220,7 +235,7 @@ describe('describeCommunication for AUT-355 entries', () => {
           decision: 'APPROVED',
         }),
       ),
-    ).toBe('Die Freigabe des Kostenvoranschlags (Version 2) wurde vom Berater erfasst (Telefon)')
+    ).toBe('Die Beauftragung des Kostenvoranschlags (Version 2) wurde vom Berater erfasst (Telefon)')
   })
 
   it('names the customer who confirmed on the device at the counter', () => {
@@ -234,7 +249,7 @@ describe('describeCommunication for AUT-355 entries', () => {
           customer_name: 'Maria Muster',
         }),
       ),
-    ).toBe('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät freigegeben')
+    ).toBe('Der Kunde Maria Muster hat den Kostenvoranschlag (Version 1) am Gerät beauftragt')
     expect(
       describeCommunication(
         entry({

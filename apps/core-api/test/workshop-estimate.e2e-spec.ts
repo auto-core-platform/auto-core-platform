@@ -329,7 +329,7 @@ describe('Workshop estimates (e2e)', () => {
       sent_channel: 'IN_PERSON',
       version: 1,
       total_gross: '192.00',
-      legal_text_version: 'kv-legal-de-v1',
+      legal_text_version: 'kv-legal-de-v2',
     });
     expect(sent.body.snapshot_sha256).toMatch(/^[a-f0-9]{64}$/);
     expect(sent.body.snapshot.document).toMatchObject({

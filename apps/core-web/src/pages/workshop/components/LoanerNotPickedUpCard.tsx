@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next'
 
-import { getLoanerBookingCustomerLabel, type LoanerBooking, type LoanerBookingListResponse } from '@/api/loaner-vehicles'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import type { LoanerBooking, LoanerBookingListResponse } from '@/api/loaner-vehicles'
 import { formatDateTime } from '@/lib/format'
-import { LoanerBookingNote } from '../LoanerBookingNote'
 import { LoanerBookingActionButtons, type LoanerBookingButtonProps } from '../use-loaner-page-actions'
+import { LoanerTodayRow } from './LoanerTodayRow'
+import { LoanerTodaySection } from './LoanerTodaySection'
 
-/** Reservations whose planned pickup has passed: hand over, record a no-show or cancel. */
+/** Reservations whose planned pickup has passed: call, hand over, record a no-show or cancel. */
 export function LoanerNotPickedUpCard({
   data,
   buttonProps,
@@ -19,29 +19,16 @@ export function LoanerNotPickedUpCard({
   if (bookings.length === 0) return null
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('loaner.notPickedUpTitle')}</CardTitle>
-      </CardHeader>
-      <CardContent className='space-y-2'>
-        {bookings.map((booking) => (
-          <div
-            key={booking.id}
-            className='flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-base md:text-sm'
-          >
-            <div className='min-w-0 space-y-1'>
-              <span>
-                {t('loaner.notPickedUpSince', {
-                  customer: getLoanerBookingCustomerLabel(booking),
-                  date: formatDateTime(booking.plannedFrom),
-                })}
-              </span>
-              <LoanerBookingNote booking={booking} />
-            </div>
-            <LoanerBookingActionButtons booking={booking} buttonProps={buttonProps(booking)} />
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+    <LoanerTodaySection title={t('loaner.notPickedUpTitle')}>
+      {bookings.map((booking) => (
+        <LoanerTodayRow
+          key={booking.id}
+          testId='loaner-not-picked-up-row'
+          booking={booking}
+          due={<p>{t('loaner.notPickedUpDue', { date: formatDateTime(booking.plannedFrom) })}</p>}
+          actions={<LoanerBookingActionButtons booking={booking} buttonProps={buttonProps(booking)} />}
+        />
+      ))}
+    </LoanerTodaySection>
   )
 }

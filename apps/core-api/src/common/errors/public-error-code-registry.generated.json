@@ -941,6 +941,26 @@
       "public": true,
       "params": []
     },
+    "CHECK_IN_ADDENDUM_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_ADDENDUM_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_ADDENDUM_LIMIT": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_ADDENDUM_NOT_COMPLETED": {
+      "public": true,
+      "params": []
+    },
+    "CHECK_IN_ADDENDUM_ORDER_CANCELLED": {
+      "public": true,
+      "params": []
+    },
     "CHECK_IN_CHECKLIST_INCOMPLETE": {
       "public": true,
       "params": []
@@ -1728,6 +1748,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_APPROVAL_NUMBER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_APPROVAL_RATE_LIMITED": {
       "public": true,
       "params": []
@@ -1861,6 +1885,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_ORDER_REMOTE_ONLY": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_PDF_NOT_GENERATED": {
       "public": true,
       "params": []
@@ -1874,6 +1902,14 @@
       "params": []
     },
     "ESTIMATE_PREVIEW_NOT_DRAFT": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_QUESTION_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_QUESTION_LIMIT_REACHED": {
       "public": true,
       "params": []
     },
@@ -4233,6 +4269,10 @@
       "public": true,
       "params": []
     },
+    "LOANER_ABROAD_COUNTRIES_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "LOANER_ALREADY_RETURNED": {
       "public": true,
       "params": []
@@ -4260,6 +4300,14 @@
       "params": []
     },
     "LOANER_DAILY_RATE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_DEDUCTIBLE_ACK_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_DRIVER_DETAILS_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -4297,9 +4345,31 @@
       "public": true,
       "params": []
     },
+    "LOANER_HANDOVER_END_REQUIRED": {
+      "public": true,
+      "params": [
+        "plannedTo"
+      ]
+    },
     "LOANER_INVALID_HANDOVER_STATE": {
       "public": true,
       "params": []
+    },
+    "LOANER_LICENCE_EXPIRED": {
+      "public": true,
+      "params": [
+        "validUntil"
+      ]
+    },
+    "LOANER_LICENCE_VALIDITY_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_LONG_PERIOD_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": [
+        "maxDays"
+      ]
     },
     "LOANER_NOT_PERMITTED": {
       "public": true,
@@ -4350,6 +4420,24 @@
       "public": true,
       "params": []
     },
+    "LOANER_PICKERL_EXPIRED": {
+      "public": true,
+      "params": [
+        "validUntil"
+      ]
+    },
+    "LOANER_PROTOCOL_ALREADY_SIGNED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_PROTOCOL_NOT_SIGNABLE": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_RATE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "LOANER_RETURN_BEFORE_HANDOVER": {
       "public": true,
       "params": []
@@ -4359,6 +4447,10 @@
       "params": []
     },
     "LOANER_RETURN_TIME_BEFORE_HANDOVER": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_SIGNATURE_INVALID": {
       "public": true,
       "params": []
     },
@@ -7373,6 +7465,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_IDENTITY_PROVIDER_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_KAUFVERTRAG_PDF_NOT_GENERATED": {
       "public": true,
       "params": []
@@ -8858,6 +8954,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_CHECKOUT_NO_CUSTOMER": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_CLOSE_BEFORE_OPEN": {
       "public": true,
       "params": [],
@@ -8957,6 +9057,18 @@
         "candidatePhone",
         "candidateEmailMatch"
       ]
+    },
+    "WORKSHOP_INTAKE_UNDO_SIGNED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_INTAKE_UNDO_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_INTAKE_UNDO_WORK_STARTED": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_INVALID_CATALOG_ITEM": {
       "public": true,

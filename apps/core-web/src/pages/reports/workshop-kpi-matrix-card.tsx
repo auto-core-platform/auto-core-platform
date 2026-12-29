@@ -33,7 +33,7 @@ function CellDetails({ selected, missing, onClose }: { selected: Selected | null
   const entries: Array<[string, ReactNode]> = row
     ? [
         [t('workshopKpi.laborPerformance.columns.utilisation'), number(row.utilisation_percent, ' %', missing)],
-        [t('workshopKpi.laborPerformance.columns.productivity'), <ClockedRatioValue key="p" value={row.productivity_percent} formatted={number(row.productivity_percent, ' %', missing)} missing={missing} />],
+        [t('workshopKpi.laborPerformance.columns.productivity'), <ClockedRatioValue hidden={row.figures_hidden} key="p" value={row.productivity_percent} formatted={number(row.productivity_percent, ' %', missing)} missing={missing} />],
         [t('workshopKpi.laborPerformance.columns.sold'), number(row.sold_hours, '', missing)],
         [t('workshopKpi.laborPerformance.columns.available'), number(row.available_hours, '', missing)],
         [t('workshopKpi.laborPerformance.columns.clocked'), number(row.clocked_hours, '', missing)],

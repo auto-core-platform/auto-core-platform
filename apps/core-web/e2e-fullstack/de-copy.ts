@@ -63,6 +63,7 @@ export const DE_FULLSTACK_WORKSHOP = {
   checkout: workshopDe.checkout,
   checkoutSummary: workshopDe.checkoutSummary,
   issueConfirm: workshopDe.issueConfirm,
+  costBearers: workshopDe.costBearers,
 } as const
 
 export const DE_FULLSTACK_STATUS = deEnums.status

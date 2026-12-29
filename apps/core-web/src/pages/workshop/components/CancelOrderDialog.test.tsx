@@ -170,3 +170,26 @@ describe('CancelOrderDialog parts on order (AUT-4593)', () => {
     expect(onWishChange).toHaveBeenCalledWith('ANY')
   })
 })
+
+describe('CancelOrderDialog for an accepted appointment (AUT-3915)', () => {
+  const renderDialog = (checked: boolean, onChange = vi.fn()) =>
+    render(
+      <CancelOrderDialog open isCancelling={false} isLoadingPreview keepAppointment={{ checked, onChange }} onClose={vi.fn()} onConfirm={vi.fn()} />,
+    )
+
+  it('asks whether the appointment stays; staying needs no preview and takes the intake back', () => {
+    const onChange = vi.fn()
+    renderDialog(true, onChange)
+
+    expect(screen.getByRole('radio', { name: 'intakeUndo.keepYes' })).toBeChecked()
+    expect(screen.getByRole('button', { name: 'intakeUndo.action' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('radio', { name: 'intakeUndo.keepNo' }))
+    expect(onChange).toHaveBeenCalledWith(false)
+  })
+
+  it('cancels as before once the appointment is given up', () => {
+    renderDialog(false)
+
+    expect(screen.getByRole('button', { name: 'statusMenu.dialog.confirm' })).toBeDisabled()
+  })
+})

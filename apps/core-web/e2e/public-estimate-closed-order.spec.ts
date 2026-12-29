@@ -25,11 +25,14 @@ async function checkClosedLink(page: Page, message: string, approveLabel: string
   const errors = trackErrors(page, CLOSED)
   await open375(page)
   await page.route('**/api/public/estimate-approvals/**', (route) =>
-    route.fulfill({ status: 410, contentType: 'application/json', body: closedBody }),
+    route.request().url().endsWith('/contact')
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ phone: '+43 1 234 56 78' }) })
+      : route.fulfill({ status: 410, contentType: 'application/json', body: closedBody }),
   )
   await page.goto(`/approve/${TOKEN}`)
   await expect(page.getByRole('alert')).toContainText(message)
   await expect(page.getByRole('button', { name: approveLabel })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /\+43 1 234 56 78/ })).toHaveAttribute('href', 'tel:+4312345678')
   expect(errors).toEqual([])
 }
 
@@ -41,14 +44,14 @@ test.describe('Approval link of a cancelled or invoiced order (AUT-3873)', () =>
     await checkClosedLink(
       page,
       'Dieser Kostenvoranschlag ist nicht mehr gültig. Bitte wenden Sie sich an die Werkstatt.',
-      'Kostenvoranschlag annehmen',
+      'Zahlungspflichtig beauftragen',
     )
     await attach(page, testInfo, 'approval-link-order-closed-de-375')
   })
 
   test('the same message in English', async ({ page }, testInfo) => {
     await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
-    await checkClosedLink(page, 'This estimate is no longer valid. Please contact the workshop.', 'Accept estimate')
+    await checkClosedLink(page, 'This estimate is no longer valid. Please contact the workshop.', 'Order with obligation to pay')
     await attach(page, testInfo, 'approval-link-order-closed-en-375')
   })
 
@@ -64,12 +67,13 @@ test.describe('Approval link of a cancelled or invoiced order (AUT-3873)', () =>
     await page.goto(`/approve/${TOKEN}`)
     await page.getByRole('checkbox', { name: /Hinweise gelesen/ }).click()
     await page.getByRole('checkbox', { name: /unverbindliche Erklärung/ }).click()
-    await page.getByLabel('Vollständiger Name').fill('Max Mustermann')
-    await page.getByRole('button', { name: 'Kostenvoranschlag annehmen' }).click()
+    await page.getByLabel('Vorname').fill('Max')
+    await page.getByLabel('Nachname').fill('Mustermann')
+    await page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' }).click()
 
     await expect(page.getByRole('alert')).toContainText('Dieser Kostenvoranschlag ist nicht mehr gültig.')
-    await expect(page.getByRole('button', { name: 'Kostenvoranschlag annehmen' })).toHaveCount(0)
-    await expect(page.getByText('Vielen Dank')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' })).toHaveCount(0)
+    await expect(page.getByText('Danke, Ihr Auftrag')).toHaveCount(0)
     expect(errors).toEqual([])
     await attach(page, testInfo, 'approval-accept-refused-order-closed-de-375')
   })

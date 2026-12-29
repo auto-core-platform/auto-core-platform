@@ -165,7 +165,7 @@ export function useRegistrationIntakeOrder() {
       if (!response.ok) {
         throw await parseWorkshopApiError(response, 'Failed to create workshop order')
       }
-      return response.json() as Promise<{ workshopOrderId: string }>
+      return response.json() as Promise<{ workshopOrderId: string; pickerlTaskSkipped?: boolean }>
     },
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })

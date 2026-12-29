@@ -4,6 +4,7 @@ export function splitQueuedPhotos(photos: CheckInQueuedPhotoRecord[]) {
   const rejectedPhotos = photos.filter((p) => p.status === 'rejected')
   return {
     waitingPhotoIds: photos.filter((p) => p.status !== 'rejected').map((p) => p.clientUploadId),
+    failedPhotoIds: photos.filter((p) => p.status === 'failed').map((p) => p.clientUploadId),
     rejectedPhotos,
     rejectedPhotoIds: rejectedPhotos.map((p) => p.clientUploadId),
   }

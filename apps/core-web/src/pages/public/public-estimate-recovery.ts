@@ -16,7 +16,7 @@ export type FailedDecisionOutcome =
   | { kind: 'form'; error: unknown }
 
 /** Work on a declined task has started (409): the customer can tick it again, so that one is not terminal. */
-const isTerminal = (error: unknown) =>
+export const isTerminal = (error: unknown) =>
   error instanceof PublicEstimateApprovalError &&
   error.code !== 'ESTIMATE_TASK_ALREADY_STARTED' &&
   TERMINAL_STATUSES.has(error.status)

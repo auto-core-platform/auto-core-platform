@@ -74,6 +74,7 @@ export async function seedUiAuditLoaners(
     odometerOut: 18450,
     fuelOut: 100,
     driverLicenceChecked: true,
+    drivers: [{ isCustomer: true, licenceClass: 'B', licenceNoExpiry: true }],
   });
   // An early hand-over needs a confirmation: run the clock to the booking start so the seed is time-of-day independent.
   setLoanerNowForTests(viennaDateTime(0, 7, 30));
@@ -89,6 +90,7 @@ export async function seedUiAuditLoaners(
     odometerOut: 9320,
     fuelOut: 75,
     driverLicenceChecked: true,
+    drivers: [{ isCustomer: true, licenceClass: 'B', licenceNoExpiry: true }],
     damageNotesOut: 'Kratzer Stoßstange hinten links (bekannt)',
   });
   setLoanerNowForTests(undefined);

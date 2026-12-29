@@ -38,6 +38,9 @@ export type EstimateConfirmationInput = {
   approvedAt: Date;
 };
 
+/** The mail written for this decision: the outbox row to wake and the address it goes to. */
+export type QueuedConfirmation = { id: string; recipientEmail: string };
+
 /**
  * The customer's confirmation of an approved estimate (AUT-3882). The outbox row is written in the decision's
  * transaction, so a repeated decision, which never commits, adds no second mail. Without a confirmed address no
@@ -54,11 +57,11 @@ export class WorkshopEstimateConfirmationService {
     private readonly wakeUps: NotificationCloudTasksService,
   ) {}
 
-  /** Returns the outbox row to wake after the commit, or null when no mail was written. */
+  /** Returns the written mail, or null when no mail was written. */
   async queueInTx(
     tx: Prisma.TransactionClient,
     input: EstimateConfirmationInput,
-  ): Promise<string | null> {
+  ): Promise<QueuedConfirmation | null> {
     if (
       !isCustomerEstimateSendEnabled() ||
       !CONFIRMED_CHANNELS.has(input.channel)
@@ -143,7 +146,7 @@ export class WorkshopEstimateConfirmationService {
       await this.recordSkipped(tx, input, enqueued.reason);
       return null;
     }
-    return enqueued.id;
+    return { id: enqueued.id, recipientEmail: recipient.recipientEmail };
   }
 
   async wakeUp(outboxId: string | null, tenantId: string): Promise<void> {

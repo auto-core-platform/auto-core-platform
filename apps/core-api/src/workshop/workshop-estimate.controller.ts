@@ -324,6 +324,7 @@ export class WorkshopEstimateController {
       notifyCustomerByEmail: body?.notifyCustomerByEmail === true,
       signature: body?.signature,
       expectedTotalGross: body?.expectedTotalGross,
+      intakeChannel: body?.intakeChannel,
     });
   }
 

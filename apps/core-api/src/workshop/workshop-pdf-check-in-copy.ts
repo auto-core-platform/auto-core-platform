@@ -10,6 +10,7 @@ export type WorkshopCheckInPdfCopy = {
   itemsLeftLabel: string;
   keyCountLabel: string;
   odometerLabel: string;
+  notReadable: string;
   fuelLevelLabel: string;
   warningLightsLabel: string;
   damageMarkersTitle: string;
@@ -26,6 +27,11 @@ export type WorkshopCheckInPdfCopy = {
   signedByLabel: string;
   signedAtLabel: string;
   acknowledgementLabel: string;
+  customerAbsentTitle: string;
+  absenceReasonLabel: string;
+  absenceReasonLabelValue: (reason: string) => string;
+  recordedByLabel: string;
+  recordedAtLabel: string;
   zoneLabel: (zoneId: string) => string;
   damageTypeLabel: (type: string) => string;
   tyreSeasonLabelValue: (season: string) => string;
@@ -105,6 +111,18 @@ const TYRE_SEASON_LABELS_EN: Record<string, string> = {
   UNKNOWN: 'Unknown',
 };
 
+const ABSENCE_REASON_LABELS_DE: Record<string, string> = {
+  KEY_DROP: 'Schlüsseleinwurf',
+  TOWING: 'Abschleppdienst',
+  DRIVER: 'Fahrer',
+};
+
+const ABSENCE_REASON_LABELS_EN: Record<string, string> = {
+  KEY_DROP: 'Key drop box',
+  TOWING: 'Towing service',
+  DRIVER: 'Driver',
+};
+
 function labelFromMap(
   map: Record<string, string>,
   key: string,
@@ -127,6 +145,7 @@ const WORKSHOP_CHECK_IN_PDF_COPY: Record<
     itemsLeftLabel: 'Gegenstände im Fahrzeug',
     keyCountLabel: 'Schlüsselanzahl',
     odometerLabel: 'Kilometerstand',
+    notReadable: 'nicht ablesbar',
     fuelLevelLabel: 'Tankfüllung',
     warningLightsLabel: 'Warnleuchten',
     damageMarkersTitle: 'Schäden',
@@ -143,6 +162,12 @@ const WORKSHOP_CHECK_IN_PDF_COPY: Record<
     signedByLabel: 'Name',
     signedAtLabel: 'Zeitpunkt',
     acknowledgementLabel: 'Bestätigungstext',
+    customerAbsentTitle: 'Kunde nicht anwesend',
+    absenceReasonLabel: 'Grund',
+    absenceReasonLabelValue: (reason) =>
+      labelFromMap(ABSENCE_REASON_LABELS_DE, reason, reason),
+    recordedByLabel: 'Aufgenommen von',
+    recordedAtLabel: 'Zeitpunkt',
     zoneLabel: (zoneId) =>
       labelFromMap(ZONE_LABELS_DE, zoneId, zoneId.replaceAll('_', ' ')),
     damageTypeLabel: (type) => labelFromMap(DAMAGE_TYPE_LABELS_DE, type, type),
@@ -159,6 +184,7 @@ const WORKSHOP_CHECK_IN_PDF_COPY: Record<
     itemsLeftLabel: 'Items in vehicle',
     keyCountLabel: 'Number of keys',
     odometerLabel: 'Odometer',
+    notReadable: 'not readable',
     fuelLevelLabel: 'Fuel level',
     warningLightsLabel: 'Warning lights',
     damageMarkersTitle: 'Damage markers',
@@ -175,6 +201,12 @@ const WORKSHOP_CHECK_IN_PDF_COPY: Record<
     signedByLabel: 'Name',
     signedAtLabel: 'Signed at',
     acknowledgementLabel: 'Acknowledgement',
+    customerAbsentTitle: 'Customer not present',
+    absenceReasonLabel: 'Reason',
+    absenceReasonLabelValue: (reason) =>
+      labelFromMap(ABSENCE_REASON_LABELS_EN, reason, reason),
+    recordedByLabel: 'Recorded by',
+    recordedAtLabel: 'Recorded at',
     zoneLabel: (zoneId) =>
       labelFromMap(ZONE_LABELS_EN, zoneId, zoneId.replaceAll('_', ' ')),
     damageTypeLabel: (type) => labelFromMap(DAMAGE_TYPE_LABELS_EN, type, type),

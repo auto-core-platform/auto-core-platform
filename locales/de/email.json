@@ -12,12 +12,13 @@
       "validity": "Der Kostenvoranschlag ist gültig bis {{validUntil}} Uhr. Bitte prüfen Sie ihn in Ruhe. {{contactSentence}}",
       "revisedSubject": "Aktualisierter Kostenvoranschlag {{estimateNumber}} (Version {{version}})",
       "revisedIntro": "Ihr Kostenvoranschlag {{estimateNumber}} für Ihr Fahrzeug {{vehicleLabel}} wurde aktualisiert (Version {{version}}, ersetzt Version {{replacesVersion}} vom {{replacesSentAt}}). Neuer Betrag: {{totalGross}} brutto.",
-      "revisedLink": "Die aktualisierte Version können Sie unter folgendem Link einsehen: {{approvalUrl}}"
+      "revisedLink": "Die aktualisierte Version können Sie unter folgendem Link einsehen: {{approvalUrl}}",
+      "call": "Werkstatt anrufen: {{phone}}"
     },
     "estimateApprovalConfirmed": {
-      "subject": "Bestätigung Ihrer Freigabe: Kostenvoranschlag {{estimateNumber}}",
-      "thanks": "vielen Dank für Ihre Freigabe des Kostenvoranschlags {{estimateNumber}} (Version {{version}}) über {{totalGross}} brutto am {{approvedAt}} Uhr.",
-      "confirm": "Wir bestätigen Ihre Freigabe hiermit. {{contactSentence}}"
+      "subject": "Bestätigung Ihrer Beauftragung: Kostenvoranschlag {{estimateNumber}}",
+      "thanks": "vielen Dank für Ihre Beauftragung zum Kostenvoranschlag {{estimateNumber}} (Version {{version}}) über {{totalGross}} brutto am {{approvedAt}} Uhr.",
+      "confirm": "Wir bestätigen Ihre Beauftragung hiermit. {{contactSentence}}"
     },
     "orderReady": {
       "subject": "{{orderNumber}}",

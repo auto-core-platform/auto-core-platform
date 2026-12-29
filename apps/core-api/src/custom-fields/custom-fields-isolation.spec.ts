@@ -117,6 +117,8 @@ describe('Custom fields secondary-use isolation (Anti-criterion 3)', () => {
         count: jest.fn().mockResolvedValue(1),
       },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      inspectionExchangeImport: { findMany: jest.fn().mockResolvedValue([]) },
+      externalInspectionResult: { findMany: jest.fn().mockResolvedValue([]) },
     };
 
     const searchRes = await executeSearchWorkshop(

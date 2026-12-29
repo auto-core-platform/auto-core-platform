@@ -237,18 +237,20 @@ describe('waiting rule (AUT-3746)', () => {
     expect(isWaitingOrder(o({ status: 'INVOICED', partsStatus: 'SHORTAGE' }))).toBe(false)
   })
 
-  it('counts an open part request as missing even before anything is picked', () => {
-    const requested = o({
+  it('leaves it to the server which parts are missing (AUT-4742)', () => {
+    const leftOnDoneTask = o({
       partsStatus: 'WAITING',
       tasks: [
         task({
+          status: 'DONE',
           lineItems: [
             { id: 'l', type: 'PART', itemNo: 'X', description: 'Teil', quantity: 1, unitPrice: 0, partExecutionStatus: 'REQUESTED' },
           ],
         }),
       ],
     })
-    expect(waitingReasonsOf(requested)).toEqual(['partsMissing'])
+    expect(waitingReasonsOf(leftOnDoneTask)).toEqual([])
+    expect(waitingReasonsOf(o({ partsStatus: 'SHORTAGE' }))).toEqual(['partsMissing'])
   })
 
   it('names every reason of a waiting order', () => {

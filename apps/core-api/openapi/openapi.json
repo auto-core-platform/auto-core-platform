@@ -18276,6 +18276,87 @@
         ]
       }
     },
+    "/api/public/estimate-approvals/{token}/contact": {
+      "get": {
+        "description": "Also answers for expired, used and replaced links, so that the customer can still call.",
+        "operationId": "PublicEstimateApprovalController_contact",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The phone number, or null."
+          },
+          "404": {
+            "description": "The link is not valid."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Read the phone number of the workshop behind an approval link",
+        "tags": [
+          "public-estimate-approvals"
+        ]
+      }
+    },
+    "/api/public/estimate-approvals/{token}/questions": {
+      "post": {
+        "description": "The estimate keeps its status and the link stays usable. The advisor gets a task with the question.",
+        "operationId": "PublicEstimateApprovalController_ask",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicEstimateQuestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The question was received."
+          },
+          "404": {
+            "description": "The link is not valid."
+          },
+          "409": {
+            "description": "The estimate can no longer be decided."
+          },
+          "410": {
+            "description": "The link has expired or was used."
+          },
+          "422": {
+            "description": "The question is empty."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Ask the workshop a question about a sent estimate",
+        "tags": [
+          "public-estimate-approvals"
+        ]
+      }
+    },
     "/api/public/estimate-approvals/{token}/tyre-photos/{position}": {
       "get": {
         "description": "Validates the approval token and redirects to a short-lived signed read URL for the frozen wheel photo.",
@@ -18771,6 +18852,54 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PlannerGridResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/planner/intake-day": {
+      "get": {
+        "operationId": "WorkshopPlannerController_getIntakeDay",
+        "parameters": [
+          {
+            "name": "bayId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeDayResponseDto"
                 }
               }
             }
@@ -19298,12 +19427,21 @@
             "name": "matchExactNumber",
             "required": false,
             "in": "query",
-            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.",
+            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state, mechanic or waiting tasks.",
             "schema": {
               "type": "string",
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "mechanicIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4025: comma-separated mechanic ids of the order; `none` stands for orders without a mechanic.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -19391,7 +19529,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search term for order number, customer, plate, or vehicle",
+            "description": "Free-text search: every word must match number, customer, vehicle, reported issue, task, mechanic or open part line",
             "schema": {
               "type": "string"
             }
@@ -19413,7 +19551,7 @@
             "name": "sortField",
             "required": false,
             "in": "query",
-            "description": "Field name to sort by",
+            "description": "Field name to sort by; an unknown one answers 400 `LIST_SORT_UNSUPPORTED`. `scheduledStartAt`, `plate` and `mechanicId` list empty values last.",
             "schema": {
               "type": "string"
             }
@@ -19588,12 +19726,21 @@
             "name": "matchExactNumber",
             "required": false,
             "in": "query",
-            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.",
+            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state, mechanic or waiting tasks.",
             "schema": {
               "type": "string",
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "mechanicIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4025: comma-separated mechanic ids of the order; `none` stands for orders without a mechanic.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -20073,6 +20220,76 @@
           }
         },
         "summary": "Shop supplies surcharge the invoice of this order would carry (AUT-4048)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/intake-undo": {
+      "get": {
+        "operationId": "WorkshopController_getIntakeUndoStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopIntakeUndoStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether the intake of an appointment can be taken back (AUT-3915)",
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopController_undoIntake",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoWorkshopIntakeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take back the intake of an appointment (AUT-3915)",
         "tags": [
           "Workshop"
         ]
@@ -21580,6 +21797,58 @@
           }
         },
         "summary": "Read workshop KPIs including per-employee rows",
+        "tags": [
+          "Workshop reports"
+        ]
+      }
+    },
+    "/api/reports/workshop-kpi-person-report": {
+      "get": {
+        "operationId": "WorkshopKpiPersonReportController_getSetting",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiPersonReportResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read whether per-person workshop KPIs are on",
+        "tags": [
+          "Workshop reports"
+        ]
+      },
+      "put": {
+        "operationId": "WorkshopKpiPersonReportController_updateSetting",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkshopKpiPersonReportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopKpiPersonReportResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Turn per-person workshop KPIs on or off",
         "tags": [
           "Workshop reports"
         ]
@@ -23757,6 +24026,46 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/check-in/complete-without-customer": {
+      "post": {
+        "operationId": "WorkshopCheckInController_completeWithoutCustomer",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteWorkshopCheckInWithoutCustomerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/check-in/protocol/pdf": {
       "get": {
         "operationId": "WorkshopCheckInProtocolController_getPdf",
@@ -23808,6 +24117,84 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkshopCheckInProtocolEmailResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/check-in/addenda": {
+      "get": {
+        "operationId": "WorkshopCheckInAddendumController_list",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInAddendumListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopCheckInAddendumController_create",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkshopCheckInAddendumBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInAddendumDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCheckInAddendumDto"
                 }
               }
             }
@@ -24871,6 +25258,46 @@
         ]
       }
     },
+    "/api/workshop/loaner-bookings/{id}/contact": {
+      "post": {
+        "operationId": "LoanerBookingsController_recordContact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordLoanerContactDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerBookingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-bookings/{id}/no-show": {
       "post": {
         "operationId": "LoanerBookingsController_markNoShow",
@@ -25132,6 +25559,174 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LoanerDriverRecordDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-bookings/{id}/protocol": {
+      "get": {
+        "operationId": "LoanerProtocolController_getProtocol",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerProtocolResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-bookings/{id}/signatures": {
+      "post": {
+        "operationId": "LoanerProtocolController_sign",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignLoanerProtocolDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerProtocolResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-bookings/{id}/signatures/{phase}/pdf": {
+      "get": {
+        "operationId": "LoanerProtocolController_pdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phase",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-terms": {
+      "get": {
+        "operationId": "LoanerTermsController_getCurrent",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerTermsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "LoanerTermsController_approve",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanerTermsInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerTermsResponseDto"
                 }
               }
             }
@@ -31183,6 +31778,37 @@
         ]
       }
     },
+    "/api/mechanic/tasks/{taskId}/check-in": {
+      "get": {
+        "operationId": "MechanicController_getTaskCheckIn",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicCheckInResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Vehicle state recorded at check-in (no signature or customer data)",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
     "/api/mechanic/tasks/{taskId}/checklist": {
       "get": {
         "operationId": "MechanicController_getTaskChecklist",
@@ -35598,7 +36224,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VehicleResponseDto"
+                  "$ref": "#/components/schemas/VehicleIdentityResolveResponseDto"
                 }
               }
             }
@@ -49927,6 +50553,68 @@
         ]
       }
     },
+    "/api/sales-orders/{id}/checkout": {
+      "get": {
+        "operationId": "SalesOrderCheckoutController_checkout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesOrderCheckoutDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What \"Kassieren\" takes for this order: recipient, gross, down payments, amount and payment way (AUT-4731)",
+        "tags": [
+          "SalesOrderCheckout"
+        ]
+      }
+    },
+    "/api/invoices/workshop-orders/{orderId}/checkout": {
+      "get": {
+        "operationId": "WorkshopOrderCheckoutController_checkout",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderCheckoutDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What \"Abrechnen und kassieren\" does for a workshop order: customer share, payment way, open drafts and checks (AUT-4738)",
+        "tags": [
+          "WorkshopOrderCheckout"
+        ]
+      }
+    },
     "/api/search": {
       "get": {
         "operationId": "SearchController_search",
@@ -51269,6 +51957,102 @@
         "summary": "Send a new confirmation code",
         "tags": [
           "public-online-booking"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/findings/{proposalId}/phone-approval/preview": {
+      "post": {
+        "operationId": "FindingPhoneAnswerController_preview",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "proposalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindingPhonePreviewDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingPhonePreviewResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/findings/{proposalId}/phone-approval": {
+      "post": {
+        "operationId": "FindingPhoneAnswerController_approve",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "proposalId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveFindingByPhoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingPhoneApprovalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
         ]
       }
     },
@@ -69100,6 +69884,11 @@
             "example": "5000.00",
             "description": "Money on this down payment invoice, settled or still pending."
           },
+          "paid": {
+            "type": "string",
+            "example": "5000.00",
+            "description": "Settled money only, as in the open amount of the invoice; pending payments are left out."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -69123,6 +69912,7 @@
           "tax",
           "gross",
           "received",
+          "paid",
           "status",
           "deductedOnNumber"
         ]
@@ -79712,10 +80502,12 @@
             "type": "string",
             "nullable": true,
             "enum": [
+              "PREPARED",
               "ORDERED",
               "READY",
               "COLLECTED"
-            ]
+            ],
+            "description": "PREPARED: on a supplier order that has not been sent to the supplier yet."
           },
           "quantity": {
             "type": "string"
@@ -79725,6 +80517,15 @@
           },
           "missingQuantity": {
             "type": "string"
+          },
+          "onOrderQuantity": {
+            "type": "string",
+            "description": "Still expected from the supplier, prepared orders included."
+          },
+          "preparedOrderId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The supplier order that still has to be sent."
           },
           "storagePlace": {
             "type": "string",
@@ -79738,6 +80539,8 @@
           "quantity",
           "readyQuantity",
           "missingQuantity",
+          "onOrderQuantity",
+          "preparedOrderId",
           "storagePlace"
         ]
       },
@@ -79930,10 +80733,30 @@
             "items": {
               "$ref": "#/components/schemas/PartSupplyLineDto"
             }
+          },
+          "missingLineIds": {
+            "description": "Open part lines that free stock of the site cannot cover (requested or on order); empty for sales orders.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
-          "lines"
+          "lines",
+          "missingLineIds"
+        ]
+      },
+      "PublicEstimateQuestionDto": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 400
+          }
+        },
+        "required": [
+          "question"
         ]
       },
       "PublicEstimateSelectionDto": {
@@ -79956,6 +80779,15 @@
           "APPROVE",
           "DECLINE"
         ]
+      },
+      "EstimateDeclineReason": {
+        "type": "string",
+        "enum": [
+          "TOO_EXPENSIVE",
+          "LATER",
+          "ELSEWHERE"
+        ],
+        "description": "Optional reason, only kept with DECLINE."
       },
       "PublicEstimateDecisionDto": {
         "type": "object",
@@ -79985,6 +80817,19 @@
           "b2c_declaration_accepted": {
             "type": "boolean",
             "description": "The customer has accepted the B2C non-binding declaration (KSchG § 5 Abs 2). Must be true to approve."
+          },
+          "decline_reason": {
+            "description": "Optional reason, only kept with DECLINE.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EstimateDeclineReason"
+              }
+            ]
+          },
+          "decline_comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Optional free text, only kept with DECLINE."
           },
           "legal_language": {
             "type": "string",
@@ -80961,6 +81806,10 @@
             "type": "string",
             "description": "Reason for the visit as reported on the order; absent when empty."
           },
+          "loanerCar": {
+            "type": "boolean",
+            "description": "A loaner car is booked for the order."
+          },
           "warnings": {
             "description": "Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).",
             "type": "array",
@@ -81076,6 +81925,13 @@
           "carWithCustomer": {
             "type": "boolean",
             "description": "True while the customer has the car although the order stays open (AUT-4621); absent otherwise."
+          },
+          "reportedIssue": {
+            "type": "string"
+          },
+          "loanerCar": {
+            "type": "boolean",
+            "description": "A loaner car is booked for the order."
           }
         },
         "required": [
@@ -81156,6 +82012,70 @@
           "onlineRequests",
           "unassignedOrders",
           "unassignedTotal"
+        ]
+      },
+      "IntakeDayOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "description": "When the car was accepted (AUT-3923)."
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerCustomerDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/PlannerVehicleDto"
+          },
+          "reportedIssue": {
+            "type": "string"
+          },
+          "checkInOpen": {
+            "type": "boolean",
+            "description": "The check-in can still be done and is not completed."
+          },
+          "loanerCar": {
+            "type": "boolean",
+            "description": "A loaner car is booked for the order."
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "acceptedAt",
+          "vehicle",
+          "checkInOpen",
+          "loanerCar"
+        ]
+      },
+      "IntakeDayResponseDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntakeDayOrderDto"
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "orders"
         ]
       },
       "PlannerFreeSlotDto": {
@@ -81788,8 +82708,24 @@
           "createNewCustomer": {
             "type": "boolean"
           },
+          "customerType": {
+            "type": "string",
+            "enum": [
+              "PRIVATE",
+              "COMPANY"
+            ]
+          },
+          "companyName": {
+            "type": "string",
+            "description": "Required for a new company customer"
+          },
+          "vatId": {
+            "type": "string",
+            "maxLength": 32
+          },
           "firstName": {
-            "type": "string"
+            "type": "string",
+            "description": "Required for a private customer; a company’s contact person"
           },
           "lastName": {
             "type": "string"
@@ -83108,6 +84044,27 @@
           "vehicles"
         ]
       },
+      "WorkshopSearchHitsDto": {
+        "type": "object",
+        "properties": {
+          "vehicles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopSearchVehicleDto"
+            }
+          },
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopSearchCustomerDto"
+            }
+          }
+        },
+        "required": [
+          "vehicles",
+          "customers"
+        ]
+      },
       "WorkshopSearchDataDto": {
         "type": "object",
         "properties": {
@@ -83122,6 +84079,14 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopSearchCustomerDto"
             }
+          },
+          "suggestions": {
+            "description": "Only when nothing matched: up to five similar records (\"Did you mean\").",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopSearchHitsDto"
+              }
+            ]
           }
         },
         "required": [
@@ -84031,6 +84996,10 @@
             "type": "boolean",
             "description": "Adds the §57a Begutachtung task and the tenant preparation checklist."
           },
+          "pickerlWithIntake": {
+            "type": "boolean",
+            "description": "With createPickerlTask: the car is here (intake). Km and fuel stay required, no existing order is returned instead, and no task is added when an open order of the vehicle already has §57a."
+          },
           "confirmPickerlOtherSite": {
             "type": "boolean",
             "description": "Confirms creating a §57a order although one is already open for the vehicle at another site."
@@ -84096,6 +85065,14 @@
           "fuelLevel": {
             "type": "number"
           },
+          "odometerUnreadable": {
+            "type": "boolean",
+            "description": "The odometer cannot be read; no number is then required."
+          },
+          "fuelLevelUnreadable": {
+            "type": "boolean",
+            "description": "The fuel level cannot be read; no number is then required."
+          },
           "appointmentTypeId": {
             "type": "string",
             "format": "uuid",
@@ -84160,6 +85137,7 @@
               "WAITING_PARTS",
               "WAITING_CUSTOMER",
               "PARTS_MISSING",
+              "PARTS_TO_PICK",
               "READY_FOR_BILLING",
               "PICKUP_OVERDUE",
               "NO_MECHANIC",
@@ -84719,6 +85697,11 @@
               "DONE"
             ]
           },
+          "status_changed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the task got its current status."
+          },
           "mechanic_notes": {
             "type": "string",
             "nullable": true
@@ -85244,6 +86227,12 @@
             "type": "number",
             "nullable": true
           },
+          "odometer_unreadable": {
+            "type": "boolean"
+          },
+          "fuel_level_unreadable": {
+            "type": "boolean"
+          },
           "reported_issue": {
             "type": "string",
             "nullable": true
@@ -85450,6 +86439,10 @@
           "payer_approval_document_name": {
             "type": "string",
             "nullable": true
+          },
+          "intakeUndoOffered": {
+            "type": "boolean",
+            "description": "AUT-3915: the order came from an accepted appointment that can be put back."
           },
           "vehicle": {
             "$ref": "#/components/schemas/WorkshopVehicleSummaryDto"
@@ -86090,6 +87083,63 @@
         "required": [
           "shop_supplies"
         ]
+      },
+      "WorkshopIntakeUndoStatusDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "The order is an accepted appointment that could be restored."
+          },
+          "block": {
+            "type": "string",
+            "enum": [
+              "WORK_STARTED",
+              "SIGNED"
+            ],
+            "nullable": true,
+            "description": "Why taking it back is locked."
+          }
+        },
+        "required": [
+          "available",
+          "block"
+        ]
+      },
+      "UndoIntakeSlotDto": {
+        "type": "object",
+        "properties": {
+          "bayId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "bayId",
+          "startAt",
+          "endAt"
+        ]
+      },
+      "UndoWorkshopIntakeDto": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "description": "New time, when the old one has been booked meanwhile.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UndoIntakeSlotDto"
+              }
+            ]
+          }
+        }
       },
       "CancelWorkshopOrderPreviewLocationDto": {
         "type": "object",
@@ -87485,8 +88535,17 @@
             "nullable": true,
             "description": "Productive share at the end of the row period; null for rows without a person."
           },
+          "figures_hidden": {
+            "type": "boolean",
+            "description": "True when fewer than 3 people stand behind the figures and the caller may not see them per person: hours, percentages, labor, parts and fee revenue and hourly rates are null."
+          },
+          "net_revenue": {
+            "type": "string",
+            "description": "Total net revenue of the row; shown to every report reader."
+          },
           "utilisation_clocked_hours": {
             "type": "string",
+            "nullable": true,
             "description": "Clocked hours of days with a productive share: the basis of utilisation_percent."
           },
           "period": {
@@ -87505,7 +88564,8 @@
             "description": "True when the report range cuts the week or month short."
           },
           "available_hours": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "attended_hours": {
             "type": "string",
@@ -87513,19 +88573,24 @@
             "description": "Present hours from attendance events (clock-in until the next event, breaks excluded) on days scheduled at the site. Null without hr.attendance.read."
           },
           "clocked_hours": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "sold_hours": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "labor_net_revenue": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "parts_net_revenue": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "fees_net_revenue": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "utilisation_percent": {
             "type": "string",
@@ -87574,6 +88639,8 @@
           "mechanic_inactive",
           "mechanic_apprentice",
           "mechanic_productive_percent",
+          "figures_hidden",
+          "net_revenue",
           "utilisation_clocked_hours",
           "period",
           "period_start",
@@ -87923,7 +88990,8 @@
           },
           "labor_hours": {
             "type": "string",
-            "description": "Labor hours on the orders, 2 decimals."
+            "nullable": true,
+            "description": "Labor hours on the orders, 2 decimals. Null when the report totals hide person figures."
           },
           "estimated_net": {
             "type": "string",
@@ -87985,6 +89053,69 @@
           "throughput",
           "open_labor_entries",
           "unbilled_work"
+        ]
+      },
+      "WorkshopKpiPersonReportResponseDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "WORKS_AGREEMENT",
+              "NO_WORKS_COUNCIL_CONSENT"
+            ],
+            "nullable": true
+          },
+          "enabled_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "enabled_by_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name (or e-mail) of the user who turned it on."
+          },
+          "countries": {
+            "type": "array",
+            "description": "Countries of the active legal entities: which hint applies.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AT",
+                "DE"
+              ]
+            }
+          }
+        },
+        "required": [
+          "enabled",
+          "basis",
+          "enabled_at",
+          "enabled_by_name",
+          "countries"
+        ]
+      },
+      "UpdateWorkshopKpiPersonReportDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "WORKS_AGREEMENT",
+              "NO_WORKS_COUNCIL_CONSENT"
+            ],
+            "description": "Required to turn the evaluation on."
+          }
+        },
+        "required": [
+          "enabled"
         ]
       },
       "WorkshopKpiTargetsResponseDto": {
@@ -88566,6 +89697,23 @@
             "type": "string",
             "nullable": true,
             "description": "Name the customer entered on the link, the signature or at the counter."
+          },
+          "without_send": {
+            "type": "boolean",
+            "description": "Agreed by phone or in person on a version that was never sent (AUT-4737)."
+          },
+          "decline_reason": {
+            "nullable": true,
+            "description": "Why the customer declined on the link, if they said so.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EstimateDeclineReason"
+              }
+            ]
+          },
+          "decline_comment": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -88579,7 +89727,30 @@
           "recorded_by_user_id",
           "recorded_by_name",
           "recorded_at",
-          "customer_name"
+          "customer_name",
+          "without_send",
+          "decline_reason",
+          "decline_comment"
+        ]
+      },
+      "WorkshopEstimateCustomerQuestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "asked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "asked_at"
         ]
       },
       "WorkshopEstimateRevokedApprovalDto": {
@@ -88739,6 +89910,12 @@
               }
             ]
           },
+          "customer_questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopEstimateCustomerQuestionDto"
+            }
+          },
           "revoked_approvals": {
             "description": "Withdrawn decisions, newest first.",
             "type": "array",
@@ -88774,6 +89951,7 @@
           "pdf_generated_at",
           "pdf_generation_error",
           "approval",
+          "customer_questions",
           "revoked_approvals"
         ]
       },
@@ -88920,6 +90098,14 @@
             "type": "boolean",
             "description": "False until CUSTOMER_ESTIMATE_SEND_ENABLED is on (legal copy approval pending). Sending is refused with 503 while false."
           },
+          "intake_question_required": {
+            "type": "boolean",
+            "description": "The send dialog must ask whether the customer was in the shop: private recipient, car never in the shop, not answered yet (AUT-3885)."
+          },
+          "remote_link_blocked": {
+            "type": "boolean",
+            "description": "AUT-3885: a private customer who was never in the shop, so no signing link may be created."
+          },
           "overrun_threshold_pct": {
             "type": "string"
           },
@@ -88958,6 +90144,8 @@
           "versions",
           "overrun_warning",
           "send_enabled",
+          "intake_question_required",
+          "remote_link_blocked",
           "overrun_threshold_pct",
           "live_total_gross",
           "current_total_gross",
@@ -89059,7 +90247,11 @@
           "customer_name": {
             "type": "string",
             "nullable": true,
-            "description": "Name the customer typed on the device at the counter. Set for an in-person approval only."
+            "description": "Who decided: the name typed on the device at the counter, or recorded with a phone approval."
+          },
+          "without_send": {
+            "type": "boolean",
+            "description": "Agreed on a version that was never sent (AUT-4737)."
           }
         },
         "required": [
@@ -89447,6 +90639,12 @@
               }
             ]
           },
+          "customer_questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopEstimateCustomerQuestionDto"
+            }
+          },
           "revoked_approvals": {
             "description": "Withdrawn decisions, newest first.",
             "type": "array",
@@ -89516,6 +90714,7 @@
           "pdf_generated_at",
           "pdf_generation_error",
           "approval",
+          "customer_questions",
           "revoked_approvals",
           "tasks",
           "estimate_id",
@@ -89721,6 +90920,12 @@
                 "$ref": "#/components/schemas/FollowUpEntryResponseDto"
               }
             ]
+          },
+          "customer_questions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -89749,7 +90954,8 @@
           "phone_contact",
           "requested_by_customer",
           "follow_up_call_block_reason",
-          "follow_up"
+          "follow_up",
+          "customer_questions"
         ]
       },
       "WorkshopEstimateListPageMetaDto": {
@@ -89876,6 +91082,13 @@
           "channel"
         ]
       },
+      "WorkshopIntakeChannel": {
+        "type": "string",
+        "enum": [
+          "IN_PERSON",
+          "REMOTE_ONLY"
+        ]
+      },
       "SendWorkshopEstimateVersionDto": {
         "type": "object",
         "properties": {
@@ -89889,6 +91102,13 @@
           },
           "signature": {
             "$ref": "#/components/schemas/EstimateSignatureInputDto"
+          },
+          "intakeChannel": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopIntakeChannel"
+              }
+            ]
           }
         }
       },
@@ -90710,6 +91930,14 @@
           "id"
         ]
       },
+      "WorkshopCheckInAbsenceReason": {
+        "type": "string",
+        "enum": [
+          "KEY_DROP",
+          "TOWING",
+          "DRIVER"
+        ]
+      },
       "WorkshopCheckInResponseDto": {
         "type": "object",
         "properties": {
@@ -90760,6 +91988,12 @@
             "type": "number",
             "nullable": true
           },
+          "odometer_unreadable": {
+            "type": "boolean"
+          },
+          "fuel_level_unreadable": {
+            "type": "boolean"
+          },
           "inspection_id": {
             "type": "string",
             "nullable": true,
@@ -90792,6 +92026,18 @@
             "nullable": true,
             "format": "uuid"
           },
+          "customer_absent_reason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCheckInAbsenceReason"
+              }
+            ]
+          },
+          "recorded_by_name": {
+            "type": "string",
+            "nullable": true
+          },
           "created_at": {
             "type": "string"
           },
@@ -90811,6 +92057,8 @@
           "warning_lights",
           "odometer",
           "fuel_level",
+          "odometer_unreadable",
+          "fuel_level_unreadable",
           "created_at",
           "updated_at"
         ]
@@ -90954,6 +92202,14 @@
             "minimum": 0,
             "maximum": 100,
             "nullable": false
+          },
+          "odometer_unreadable": {
+            "type": "boolean",
+            "description": "The odometer cannot be read; clears the number."
+          },
+          "fuel_level_unreadable": {
+            "type": "boolean",
+            "description": "The fuel level cannot be read; clears the number."
           }
         },
         "required": [
@@ -91113,6 +92369,39 @@
           "acknowledged"
         ]
       },
+      "CompleteWorkshopCheckInWithoutCustomerDto": {
+        "type": "object",
+        "properties": {
+          "expected_revision": {
+            "type": "number",
+            "minimum": 1
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCheckInAbsenceReason"
+              }
+            ]
+          },
+          "acknowledgement_version": {
+            "type": "string",
+            "example": "check-in-customer-absent-v1"
+          },
+          "acknowledgement_locale": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          }
+        },
+        "required": [
+          "expected_revision",
+          "reason",
+          "acknowledgement_version",
+          "acknowledgement_locale"
+        ]
+      },
       "WorkshopCheckInProtocolEmailResponseDto": {
         "type": "object",
         "properties": {
@@ -91122,6 +92411,148 @@
         },
         "required": [
           "sentTo"
+        ]
+      },
+      "WorkshopCheckInAddendumDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "zone_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "damage_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by_name": {
+            "type": "string"
+          },
+          "signed_by_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "photo_urls": {
+            "description": "Short-lived photo URLs.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "zone_id",
+          "damage_type",
+          "created_at",
+          "created_by_name",
+          "signed_by_name",
+          "photo_urls"
+        ]
+      },
+      "WorkshopCheckInAddendumListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCheckInAddendumDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateWorkshopCheckInAddendumBodyDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "zone_id": {
+            "type": "string",
+            "enum": [
+              "FRONT_BUMPER",
+              "BONNET",
+              "WINDSCREEN",
+              "ROOF",
+              "REAR_WINDOW",
+              "BOOT",
+              "REAR_BUMPER",
+              "LEFT_FRONT_WING",
+              "LEFT_FRONT_DOOR",
+              "LEFT_REAR_DOOR",
+              "LEFT_REAR_WING",
+              "RIGHT_FRONT_WING",
+              "RIGHT_FRONT_DOOR",
+              "RIGHT_REAR_DOOR",
+              "RIGHT_REAR_WING",
+              "LEFT_FRONT_WHEEL",
+              "LEFT_REAR_WHEEL",
+              "RIGHT_FRONT_WHEEL",
+              "RIGHT_REAR_WHEEL",
+              "OTHER"
+            ]
+          },
+          "damage_type": {
+            "type": "string",
+            "enum": [
+              "SCRATCH",
+              "DENT",
+              "CRACK",
+              "OTHER"
+            ]
+          },
+          "signed_by_name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "acknowledgement_version": {
+            "type": "string",
+            "example": "check-in-addendum-signature-v1"
+          },
+          "acknowledgement_locale": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "binary"
+            },
+            "maxItems": 5
+          },
+          "signature": {
+            "type": "string",
+            "format": "binary"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "acknowledgement_locale"
         ]
       },
       "PreviewInspectionCatalogueDto": {
@@ -91747,6 +93178,24 @@
           "createdAt"
         ]
       },
+      "LoanerPickerlDto": {
+        "type": "object",
+        "properties": {
+          "dueMonth": {
+            "type": "string",
+            "description": "Sticker month, YYYY-MM."
+          },
+          "latestValidUntil": {
+            "type": "string",
+            "format": "date",
+            "description": "Last tolerated day; no hand-over after it."
+          }
+        },
+        "required": [
+          "dueMonth",
+          "latestValidUntil"
+        ]
+      },
       "LoanerVehicleResponseDto": {
         "type": "object",
         "properties": {
@@ -91781,6 +93230,20 @@
             "type": "string",
             "nullable": true
           },
+          "insuranceValidUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "pickerl": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerPickerlDto"
+              }
+            ]
+          },
           "active": {
             "type": "boolean"
           },
@@ -91802,6 +93265,8 @@
           "vehicleId",
           "displayName",
           "status",
+          "insuranceValidUntil",
+          "pickerl",
           "active",
           "prepareAfterReturn",
           "createdAt",
@@ -91948,6 +93413,79 @@
         "required": [
           "odometer",
           "recordedAt"
+        ]
+      },
+      "LoanerDriverResponseDto": {
+        "type": "object",
+        "properties": {
+          "isCustomer": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCountry": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceClass": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenceValidUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "licenceNoExpiry": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "isCustomer",
+          "name",
+          "addressStreet",
+          "addressZip",
+          "addressCity",
+          "addressCountry",
+          "licenceClass",
+          "licenceValidUntil",
+          "licenceNoExpiry"
+        ]
+      },
+      "LoanerBookingContactDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "note"
         ]
       },
       "LoanerFeeCorrectionDto": {
@@ -92130,6 +93668,16 @@
             "type": "string",
             "nullable": true
           },
+          "pickerl": {
+            "nullable": true,
+            "description": "Only on the booking detail.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerPickerlDto"
+              }
+            ]
+          },
           "vehicle": {
             "nullable": true,
             "type": "object",
@@ -92240,6 +93788,21 @@
             "type": "string",
             "nullable": true
           },
+          "damageClaimDueOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Deadline for a damage claim after the return."
+          },
+          "damageClaimRule": {
+            "type": "string",
+            "enum": [
+              "AT_NOTIFY_30_DAYS",
+              "AT_COURT_1_YEAR",
+              "DE_6_MONTHS"
+            ],
+            "nullable": true
+          },
           "driverLicenceChecked": {
             "type": "boolean"
           },
@@ -92254,6 +93817,39 @@
           "notes": {
             "type": "string",
             "nullable": true
+          },
+          "abroadAllowed": {
+            "type": "boolean"
+          },
+          "abroadCountries": {
+            "type": "string",
+            "nullable": true
+          },
+          "drivers": {
+            "description": "Only on the detail, with loaner.booking.update.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerDriverResponseDto"
+            }
+          },
+          "dailyRateCents": {
+            "type": "number",
+            "nullable": true,
+            "description": "Agreed daily rate incl. VAT; 0 = free."
+          },
+          "dailyRateReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "contact": {
+            "nullable": true,
+            "description": "Latest contact with the customer since the hand-over. Omitted without customer.read.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerBookingContactDto"
+              }
+            ]
           },
           "createdAt": {
             "format": "date-time",
@@ -92321,6 +93917,8 @@
           "fuelIn",
           "damageNotesOut",
           "damageNotesIn",
+          "damageClaimDueOn",
+          "damageClaimRule",
           "createdAt",
           "updatedAt"
         ]
@@ -92369,6 +93967,12 @@
           "insuranceNote": {
             "type": "string"
           },
+          "insuranceValidUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "Last day of the insurance cover, YYYY-MM-DD."
+          },
           "active": {
             "type": "boolean"
           }
@@ -92403,6 +94007,12 @@
           "insuranceNote": {
             "type": "string",
             "nullable": true
+          },
+          "insuranceValidUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "Last day of the insurance cover, YYYY-MM-DD."
           },
           "active": {
             "type": "boolean"
@@ -92457,6 +94067,16 @@
       "CreateLoanerBookingDto": {
         "type": "object",
         "properties": {
+          "dailyRateCents": {
+            "type": "number",
+            "maximum": 100000,
+            "description": "Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover."
+          },
+          "dailyRateReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the rate differs; required to make a loan free (0)."
+          },
           "loanerVehicleId": {
             "type": "string"
           },
@@ -92474,6 +94094,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "confirmLongPeriod": {
+            "type": "boolean",
+            "description": "Confirms a loan longer than 14 days."
+          },
           "notes": {
             "type": "string"
           }
@@ -92488,6 +94112,16 @@
       "UpdateLoanerBookingDto": {
         "type": "object",
         "properties": {
+          "dailyRateCents": {
+            "type": "number",
+            "maximum": 100000,
+            "description": "Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover."
+          },
+          "dailyRateReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Why the rate differs; required to make a loan free (0)."
+          },
           "plannedFrom": {
             "type": "string",
             "format": "date-time"
@@ -92495,6 +94129,10 @@
           "plannedTo": {
             "type": "string",
             "format": "date-time"
+          },
+          "confirmLongPeriod": {
+            "type": "boolean",
+            "description": "Confirms a loan longer than 14 days."
           },
           "workshopOrderId": {
             "type": "object"
@@ -92504,6 +94142,16 @@
           },
           "notes": {
             "type": "object"
+          }
+        }
+      },
+      "RecordLoanerContactDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "What was agreed, e.g. \"comes at 4 pm\"."
           }
         }
       },
@@ -92542,6 +94190,47 @@
           "note"
         ]
       },
+      "LoanerHandOverDriverDto": {
+        "type": "object",
+        "properties": {
+          "isCustomer": {
+            "type": "boolean",
+            "description": "The booking customer takes the car; only allowed for the first entry, name and address are then known."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "addressStreet": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "addressZip": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "addressCity": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "addressCountry": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "licenceClass": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "licenceValidUntil": {
+            "type": "string",
+            "format": "date"
+          },
+          "licenceNoExpiry": {
+            "type": "boolean",
+            "description": "Old licences without an expiry date."
+          }
+        }
+      },
       "HandOverLoanerBookingDto": {
         "type": "object",
         "properties": {
@@ -92564,6 +94253,15 @@
               "OTHER"
             ],
             "description": "Required for a time more than 15 minutes back."
+          },
+          "plannedTo": {
+            "type": "string",
+            "format": "date-time",
+            "description": "New planned end; required when the hand-over is at or after the planned one."
+          },
+          "confirmLongPeriod": {
+            "type": "boolean",
+            "description": "Confirms a loan longer than 14 days."
           },
           "odometerOut": {
             "type": "number",
@@ -92590,12 +94288,27 @@
           },
           "damageNotesOut": {
             "type": "string"
+          },
+          "drivers": {
+            "description": "The first entry takes the car, further ones may drive it.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerHandOverDriverDto"
+            }
+          },
+          "abroadAllowed": {
+            "type": "boolean"
+          },
+          "abroadCountries": {
+            "type": "string",
+            "maxLength": 200
           }
         },
         "required": [
           "odometerOut",
           "fuelOut",
-          "driverLicenceChecked"
+          "driverLicenceChecked",
+          "drivers"
         ]
       },
       "LoanerReturnCostPreviewDto": {
@@ -92878,6 +94591,309 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "LoanerProtocolTermsDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "returnPlace": {
+            "type": "string",
+            "nullable": true
+          },
+          "deductibleCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "dailyRateCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "freeKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "pricePerKmCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "insuranceNote": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "version",
+          "language",
+          "text",
+          "returnPlace",
+          "deductibleCents",
+          "dailyRateCents",
+          "freeKm",
+          "pricePerKmCents",
+          "insuranceNote"
+        ]
+      },
+      "LoanerProtocolSignatureDto": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": [
+              "HANDOVER",
+              "RETURN"
+            ]
+          },
+          "signedByName": {
+            "type": "string"
+          },
+          "signedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phase",
+          "signedByName",
+          "signedAt"
+        ]
+      },
+      "LoanerProtocolResponseDto": {
+        "type": "object",
+        "properties": {
+          "terms": {
+            "nullable": true,
+            "description": "Terms frozen at hand-over; before it the current approved version.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerProtocolTermsDto"
+              }
+            ]
+          },
+          "signatures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerProtocolSignatureDto"
+            }
+          },
+          "damageClaimDueOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "damageClaimRule": {
+            "type": "string",
+            "enum": [
+              "AT_NOTIFY_30_DAYS",
+              "AT_COURT_1_YEAR",
+              "DE_6_MONTHS"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "terms",
+          "signatures",
+          "damageClaimDueOn",
+          "damageClaimRule"
+        ]
+      },
+      "SignLoanerProtocolDto": {
+        "type": "object",
+        "properties": {
+          "phase": {
+            "type": "string",
+            "enum": [
+              "HANDOVER",
+              "RETURN"
+            ]
+          },
+          "signedByName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "signature": {
+            "type": "string",
+            "description": "PNG data URL from the signature pad."
+          },
+          "deductibleAcknowledged": {
+            "type": "boolean",
+            "description": "Required at hand-over when the terms carry a deductible."
+          }
+        },
+        "required": [
+          "phase",
+          "signedByName",
+          "signature"
+        ]
+      },
+      "LoanerTermsVersionDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "returnPlace": {
+            "type": "string",
+            "nullable": true
+          },
+          "deductibleCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "fineProcessingCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "fuelSurchargeCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "freeKm": {
+            "type": "number",
+            "nullable": true
+          },
+          "pricePerKmCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "accidentPhone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vignette": {
+            "type": "boolean"
+          },
+          "casco": {
+            "type": "boolean"
+          },
+          "approvedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "language",
+          "body",
+          "returnPlace",
+          "deductibleCents",
+          "fineProcessingCents",
+          "fuelSurchargeCents",
+          "freeKm",
+          "pricePerKmCents",
+          "accidentPhone",
+          "vignette",
+          "casco",
+          "approvedAt"
+        ]
+      },
+      "LoanerTermsResponseDto": {
+        "type": "object",
+        "properties": {
+          "current": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerTermsVersionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "current"
+        ]
+      },
+      "LoanerTermsInputDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ]
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "returnPlace": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "deductibleCents": {
+            "type": "number",
+            "nullable": true,
+            "maximum": 10000000
+          },
+          "fineProcessingCents": {
+            "type": "number",
+            "nullable": true,
+            "maximum": 10000000
+          },
+          "fuelSurchargeCents": {
+            "type": "number",
+            "nullable": true,
+            "maximum": 10000000
+          },
+          "freeKm": {
+            "type": "number",
+            "nullable": true,
+            "maximum": 1000000
+          },
+          "pricePerKmCents": {
+            "type": "number",
+            "nullable": true,
+            "maximum": 10000
+          },
+          "accidentPhone": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 50
+          },
+          "vignette": {
+            "type": "boolean"
+          },
+          "casco": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "language",
+          "body",
+          "vignette",
+          "casco"
         ]
       },
       "CreateVehiclePurchaseDto": {
@@ -98310,6 +100326,14 @@
       "CreateRegistrationIntakeOrderDto": {
         "type": "object",
         "properties": {
+          "createPickerlTask": {
+            "type": "boolean",
+            "description": "Adds the §57a Begutachtung task and the tenant preparation checklist."
+          },
+          "pickerlWithIntake": {
+            "type": "boolean",
+            "description": "With createPickerlTask: the car is here (intake). Km and fuel stay required, no existing order is returned instead, and no task is added when an open order of the vehicle already has §57a."
+          },
           "billToCustomerId": {
             "type": "string",
             "format": "uuid",
@@ -98339,6 +100363,14 @@
           },
           "fuelLevel": {
             "type": "number"
+          },
+          "odometerUnreadable": {
+            "type": "boolean",
+            "description": "The odometer cannot be read; no number is then required."
+          },
+          "fuelLevelUnreadable": {
+            "type": "boolean",
+            "description": "The fuel level cannot be read; no number is then required."
           },
           "reportedIssue": {
             "type": "string"
@@ -100501,6 +102533,87 @@
           "fuelType",
           "powerKw",
           "visits"
+        ]
+      },
+      "MechanicCheckInDamageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string",
+            "example": "BONNET"
+          },
+          "type": {
+            "type": "string",
+            "example": "SCRATCH"
+          },
+          "note": {
+            "type": "string"
+          },
+          "photoUrls": {
+            "description": "Short-lived signed read URLs of the damage photos.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "zoneId",
+          "type",
+          "note",
+          "photoUrls"
+        ]
+      },
+      "MechanicCheckInDto": {
+        "type": "object",
+        "properties": {
+          "warningLights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keyCount": {
+            "type": "number"
+          },
+          "odometer": {
+            "type": "number",
+            "nullable": true
+          },
+          "damages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicCheckInDamageDto"
+            }
+          }
+        },
+        "required": [
+          "warningLights",
+          "keyCount",
+          "odometer",
+          "damages"
+        ]
+      },
+      "MechanicCheckInResponseDto": {
+        "type": "object",
+        "properties": {
+          "checkIn": {
+            "nullable": true,
+            "description": "Null until the check-in is completed.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicCheckInDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "checkIn"
         ]
       },
       "StartTaskDto": {
@@ -105954,6 +108067,378 @@
           "suggestion"
         ]
       },
+      "VehicleIdentityDifferenceDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "make",
+              "model",
+              "year",
+              "engine_code",
+              "fuel_type",
+              "power_kw",
+              "hsn",
+              "tsn"
+            ]
+          },
+          "current": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Value the car keeps."
+          },
+          "suggested": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Value the data provider reports."
+          }
+        },
+        "required": [
+          "field",
+          "current",
+          "suggested"
+        ]
+      },
+      "VehicleIdentityResolveResponseDto": {
+        "type": "object",
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "description": "Indicates whether the request was executed in dry-run mode",
+            "example": true
+          },
+          "would_change": {
+            "description": "List of changes that would occur if executed without dry_run",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WouldChangeItemDto"
+            }
+          },
+          "legacy_ids": {
+            "readOnly": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyIdDto"
+            }
+          },
+          "open_pickerl_order": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenPickerlOrderDto"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number"
+          },
+          "engine_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "make_brand_id": {
+            "type": "number",
+            "nullable": true
+          },
+          "hsn": {
+            "type": "string",
+            "nullable": true
+          },
+          "tsn": {
+            "type": "string",
+            "nullable": true
+          },
+          "identity_keys": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true
+          },
+          "identity_input_fingerprint": {
+            "type": "string",
+            "nullable": true
+          },
+          "identity_resolved_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "vehicle_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "national_code": {
+            "type": "string",
+            "nullable": true
+          },
+          "fuel_type": {
+            "type": "string",
+            "nullable": true
+          },
+          "power_kw": {
+            "type": "number",
+            "nullable": true
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_registration_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "warnings": {
+            "description": "Non-blocking hints after create or update, e.g. FIRST_REGISTRATION_BEFORE_PRODUCTION_YEAR.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "mileage_reading": {
+            "nullable": true,
+            "description": "Detail only: the mileage with date and origin.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleMileageReadingDto"
+              }
+            ]
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "co2_wltp_g_km": {
+            "type": "number",
+            "nullable": true
+          },
+          "co2_nedc_g_km": {
+            "type": "number",
+            "nullable": true
+          },
+          "typenschein_no": {
+            "type": "string",
+            "nullable": true
+          },
+          "nova_class": {
+            "type": "string",
+            "nullable": true
+          },
+          "pickerl_annual": {
+            "type": "boolean",
+            "description": "Pickerl due every year (AUT-3664)."
+          },
+          "decommissioned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Set while the vehicle is decommissioned."
+          },
+          "decommission_reason": {
+            "type": "string",
+            "enum": [
+              "SCRAPPED",
+              "EXPORTED",
+              "SOLD"
+            ],
+            "nullable": true
+          },
+          "emission_class": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerResponseDto"
+              }
+            ]
+          },
+          "inventory_role": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "USED",
+              "NEW",
+              "DEMO"
+            ],
+            "nullable": true,
+            "description": "CUSTOMER, or dealer stock (USED/NEW/DEMO). Null when the stock location is outside the caller sites."
+          },
+          "pickerl_due": {
+            "$ref": "#/components/schemas/PickerlDueDto"
+          },
+          "other_customers": {
+            "description": "Detail only: customers other than the holder on documents of this vehicle.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOtherCustomerDto"
+            }
+          },
+          "parties": {
+            "description": "Detail only: parties active today, each with role and customer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehiclePartyResponseDto"
+            }
+          },
+          "open_due_dates": {
+            "description": "Detail only: open service-due notices, soonest first (read only).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenDueDateDto"
+            }
+          },
+          "open_notices": {
+            "description": "Detail only: open campaigns, recalls, remarks and warnings for the intake banner.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenNoticeDto"
+            }
+          },
+          "workshop_orders_meta": {
+            "description": "Detail only: paging of the workshop order history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
+          "invoices_meta": {
+            "description": "Detail only: paging of the invoice history.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerHistoryMetaDto"
+              }
+            ]
+          },
+          "last_contacted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "last_contact_channel": {
+            "type": "string",
+            "enum": [
+              "PHONE",
+              "EMAIL",
+              "SMS",
+              "IN_PERSON",
+              "POST"
+            ],
+            "nullable": true
+          },
+          "last_contact_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "last_contact_outcome": {
+            "type": "string",
+            "enum": [
+              "REACHED",
+              "NO_ANSWER",
+              "APPOINTMENT_BOOKED",
+              "DECLINED"
+            ],
+            "nullable": true
+          },
+          "last_contact_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "follow_up_on": {
+            "type": "string",
+            "nullable": true,
+            "description": "Follow-up day (YYYY-MM-DD) of the latest contact."
+          },
+          "phone_consent_allowed": {
+            "type": "boolean"
+          },
+          "phone_contact": {
+            "type": "string",
+            "enum": [
+              "GRANTED",
+              "UNKNOWN",
+              "BLOCKED"
+            ],
+            "description": "UNKNOWN: never asked. BLOCKED: objected or restricted."
+          },
+          "customer_hint": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerContactHintDto"
+              }
+            ]
+          },
+          "pickerl_hidden": {
+            "nullable": true,
+            "description": "Set when the vehicle is hidden from the Pickerl due list.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlHiddenDto"
+              }
+            ]
+          },
+          "custom_fields": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "differences": {
+            "description": "Filled fields the lookup left unchanged.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleIdentityDifferenceDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "make",
+          "model",
+          "year",
+          "differences"
+        ]
+      },
       "VehicleValuationResponseDto": {
         "type": "object",
         "properties": {
@@ -106195,6 +108680,14 @@
             "type": "string",
             "nullable": true
           },
+          "hsn": {
+            "type": "string",
+            "nullable": true
+          },
+          "tsn": {
+            "type": "string",
+            "nullable": true
+          },
           "first_registration_date": {
             "type": "string",
             "nullable": true
@@ -106341,6 +108834,14 @@
             "nullable": true
           },
           "vin": {
+            "type": "string",
+            "nullable": true
+          },
+          "hsn": {
+            "type": "string",
+            "nullable": true
+          },
+          "tsn": {
             "type": "string",
             "nullable": true
           },
@@ -124379,6 +126880,224 @@
           "to"
         ]
       },
+      "CheckoutInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "FINALIZED",
+              "ISSUED",
+              "PAID",
+              "CANCELLED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status"
+        ]
+      },
+      "SalesOrderCheckoutDto": {
+        "type": "object",
+        "properties": {
+          "recipientName": {
+            "type": "string"
+          },
+          "recipientEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "gross": {
+            "type": "string",
+            "description": "Gross before down payments, two decimals."
+          },
+          "downPayments": {
+            "type": "string",
+            "description": "Down payments the invoice deducts."
+          },
+          "amountToPay": {
+            "type": "string",
+            "description": "Open amount after down payments and payments."
+          },
+          "paymentWay": {
+            "type": "string",
+            "enum": [
+              "REGISTER",
+              "EXTERNAL_KASSE",
+              "SIGNED"
+            ],
+            "nullable": true,
+            "description": "Null: the company takes no cash or card in ACP."
+          },
+          "registers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentRegisterDto"
+            }
+          },
+          "blocker": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_BLOCKED",
+              "DOWN_PAYMENT_UNPAID",
+              "DOWN_PAYMENT_EXCEEDS_TOTAL",
+              "NO_REGISTER"
+            ],
+            "nullable": true
+          },
+          "invoice": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutInvoiceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "recipientName",
+          "recipientEmail",
+          "gross",
+          "downPayments",
+          "amountToPay",
+          "paymentWay",
+          "registers",
+          "blocker",
+          "invoice"
+        ]
+      },
+      "WorkshopCheckoutOpenDraftDto": {
+        "type": "object",
+        "properties": {
+          "costBearer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "gross": {
+            "type": "string",
+            "description": "Gross, two decimals."
+          }
+        },
+        "required": [
+          "costBearer",
+          "gross"
+        ]
+      },
+      "WorkshopOrderCheckoutDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "description": "The order's site; its register takes cash."
+          },
+          "recipientName": {
+            "type": "string"
+          },
+          "recipientEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "gross": {
+            "type": "string",
+            "description": "The customer's share before down payments."
+          },
+          "downPayments": {
+            "type": "string",
+            "description": "Down payments the invoice deducts."
+          },
+          "amountToPay": {
+            "type": "string",
+            "description": "Open amount of the customer."
+          },
+          "paymentWay": {
+            "type": "string",
+            "enum": [
+              "REGISTER",
+              "EXTERNAL_KASSE",
+              "SIGNED"
+            ],
+            "nullable": true,
+            "description": "Null: the company takes no cash or card in ACP."
+          },
+          "registers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegisterPaymentRegisterDto"
+            }
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PARTS_INCOMPLETE",
+                "ESTIMATE_NOT_APPROVED",
+                "EXTRA_WORK_UNCONFIRMED",
+                "PAYER_MISSING",
+                "CUSTOMER_BLOCKED",
+                "ORDER_NUMBER_MISSING",
+                "APPROVAL_MISSING",
+                "CUSTOMER_DATA_INCOMPLETE",
+                "BILL_TO_CHANGED",
+                "DRAFT_STALE",
+                "DRAFT_BEARER_MISSING",
+                "DOWN_PAYMENT_UNPAID",
+                "DOWN_PAYMENT_EXCEEDS_TOTAL",
+                "NO_REGISTER"
+              ]
+            }
+          },
+          "invoice": {
+            "nullable": true,
+            "description": "The customer's invoice of this billing round.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutInvoiceDto"
+              }
+            ]
+          },
+          "createsDrafts": {
+            "type": "boolean",
+            "description": "Creating the drafts is still to be done."
+          },
+          "openDrafts": {
+            "description": "Warranty and goodwill invoices that stay drafts.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCheckoutOpenDraftDto"
+            }
+          }
+        },
+        "required": [
+          "siteId",
+          "recipientName",
+          "recipientEmail",
+          "gross",
+          "downPayments",
+          "amountToPay",
+          "paymentWay",
+          "registers",
+          "blockers",
+          "invoice",
+          "createsDrafts",
+          "openDrafts"
+        ]
+      },
       "SearchResultDto": {
         "type": "object",
         "properties": {
@@ -124883,7 +127602,8 @@
                 "workshopKpi",
                 "revenue",
                 "receivables",
-                "workshopSites"
+                "workshopSites",
+                "loanerOverdue"
               ]
             }
           }
@@ -124908,7 +127628,8 @@
               "workshopKpi",
               "revenue",
               "receivables",
-              "workshopSites"
+              "workshopSites",
+              "loanerOverdue"
             ]
           },
           "hidden": {
@@ -126369,6 +129090,141 @@
           "slotStartAt",
           "slotEndAt",
           "holdExpiresAt"
+        ]
+      },
+      "FindingPhonePreviewDto": {
+        "type": "object",
+        "properties": {
+          "line_items": {
+            "description": "The task lines including the proposed ones. Left out when the task has them already.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplaceWorkshopTaskLineItemDto"
+            }
+          },
+          "line_items_version": {
+            "type": "number",
+            "description": "Required with line_items."
+          }
+        }
+      },
+      "FindingPhonePreviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "current_total_gross": {
+            "type": "string"
+          },
+          "extra_gross": {
+            "type": "string"
+          },
+          "new_total_gross": {
+            "type": "string"
+          },
+          "approver_name": {
+            "type": "string",
+            "description": "Who approves for the order (AUT-4588)."
+          },
+          "approver_phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "approval_number_required": {
+            "type": "boolean",
+            "description": "The payer approves and needs a number."
+          },
+          "approval_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "task_waiting": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current_total_gross",
+          "extra_gross",
+          "new_total_gross",
+          "approver_name",
+          "approver_phone",
+          "approval_number_required",
+          "approval_number",
+          "task_waiting"
+        ]
+      },
+      "ApproveFindingByPhoneDto": {
+        "type": "object",
+        "properties": {
+          "line_items": {
+            "description": "The task lines including the proposed ones. Left out when the task has them already.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplaceWorkshopTaskLineItemDto"
+            }
+          },
+          "line_items_version": {
+            "type": "number",
+            "description": "Required with line_items."
+          },
+          "expected_total_gross": {
+            "type": "string",
+            "example": "420.00",
+            "description": "The new gross total the dialog showed."
+          },
+          "amount_gross": {
+            "type": "string",
+            "example": "420.00",
+            "description": "The gross amount agreed."
+          },
+          "customer_name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "PHONE",
+              "IN_PERSON",
+              "EMAIL"
+            ]
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "approval_number": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "resume_task": {
+            "type": "boolean",
+            "description": "Let the waiting task of the finding go on."
+          }
+        },
+        "required": [
+          "expected_total_gross",
+          "amount_gross",
+          "customer_name",
+          "channel"
+        ]
+      },
+      "FindingPhoneApprovalResponseDto": {
+        "type": "object",
+        "properties": {
+          "version_id": {
+            "type": "string"
+          },
+          "total_gross": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_id",
+          "total_gross"
         ]
       },
       "WorkshopCommandPositionLineDto": {

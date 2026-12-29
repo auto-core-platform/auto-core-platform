@@ -1,21 +1,22 @@
 import type { ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import type { Access } from '@/access/access'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
 import type { WorkshopOrder } from '@/api/types'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { focusCheckout } from '@/components/workshop/EstimateNextSteps'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useIntakeUndoStatus } from '@/api/workshop-intake-undo'
+import { isIntakeUndoOffered } from '@/features/workshop/intake-undo'
 import {
-  canCheckInWorkshopOrder,
   canManageWorkshopTasks,
   canOpenBackOfficeDetail,
   canUpdateWorkshopOrder,
 } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { createWorkOrderDetailActions } from '@/features/actions/work-order-detail-actions'
 import {
   cancelBlock,
@@ -23,10 +24,11 @@ import {
   isAbortOffered,
   type OrderMenuBlock,
 } from '@/features/workshop/order-status-menu'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
 const ITEM_CLASS = 'min-h-11 flex-col items-start gap-0.5'
 
-function ReasonItem({ actionId, label, block, onSelect }: { actionId: string; label: string; block: OrderMenuBlock | null; onSelect: () => void }) {
+function ReasonItem({ actionId, label, block, onSelect }: { actionId: string; label: string; block: OrderMenuBlock | 'SIGNED' | null; onSelect: () => void }) {
   const { t } = useTranslation('workshop')
   return (
     <DropdownMenuItem
@@ -46,7 +48,15 @@ function ReasonItem({ actionId, label, block, onSelect }: { actionId: string; la
   )
 }
 
-type MenuContext = { order: WorkshopOrder; access: Access; checkInHref: string | null; onRequestCancel: () => void; onRequestAbort: () => void }
+type MenuContext = {
+  order: WorkshopOrder
+  access: Access
+  openCheckout: () => void
+  onRequestCancel: () => void
+  onRequestAbort: () => void
+  onRequestIntakeUndo: () => void
+  intakeUndoBlock: 'WORK_STARTED' | 'SIGNED' | null
+}
 
 function LinkItem({ to, label, testId }: { to: string; label: string; testId: string }) {
   return (
@@ -56,11 +66,8 @@ function LinkItem({ to, label, testId }: { to: string; label: string; testId: st
   )
 }
 
-function linkItems({ order, access, checkInHref }: MenuContext, t: TFunction<'workshop'>): ReactNode[] {
+function linkItems({ order, access }: MenuContext, t: TFunction<'workshop'>): ReactNode[] {
   const items: ReactNode[] = []
-  if (checkInHref && canCheckInWorkshopOrder(access)) {
-    items.push(<LinkItem key="check-in" to={checkInHref} label={t('orderHeader.startCheckIn')} testId="order-status-item-check-in" />)
-  }
   if (order.invoice?.id && order.status === 'INVOICED' && canOpenBackOfficeDetail(access)) {
     items.push(<LinkItem key="invoice" to={`/sales/invoices/${order.invoice.id}`} label={t('checkout.openInvoice')} testId="order-status-item-invoice" />)
   }
@@ -73,13 +80,18 @@ function isBillingOffered(order: WorkshopOrder, access: Access, t: TFunction<'wo
   return Boolean(action?.isAllowed(access) && action.isEnabled(record))
 }
 
-function actionItems({ order, access, onRequestCancel, onRequestAbort }: MenuContext, t: TFunction<'workshop'>): ReactNode[] {
+function actionItems({ order, access, openCheckout, onRequestCancel, onRequestAbort, onRequestIntakeUndo, intakeUndoBlock }: MenuContext, t: TFunction<'workshop'>): ReactNode[] {
   const input = { status: order.status, purpose: order.purpose, tasks: order.tasks }
   const items: ReactNode[] = []
+  if (canManageWorkshopTasks(access) && isIntakeUndoOffered(order)) {
+    items.push(
+      <ReasonItem key="intake-undo" actionId={ENTITY_ACTION_IDS.workOrderIntakeUndo} label={t('intakeUndo.action')} block={intakeUndoBlock} onSelect={onRequestIntakeUndo} />,
+    )
+  }
   // Billing follows the registry action of the same id, so footer, Cmd+K and badge always agree.
   if (isBillingOffered(order, access, t)) {
     items.push(
-      <ReasonItem key="billing" actionId={ENTITY_ACTION_IDS.workOrderCheckout} label={t('statusMenu.billing')} block={null} onSelect={focusCheckout} />,
+      <ReasonItem key="billing" actionId={ENTITY_ACTION_IDS.workOrderCheckout} label={t('statusMenu.billing')} block={null} onSelect={openCheckout} />,
     )
   }
   if (canManageWorkshopTasks(access) && isAbortOffered(input)) {
@@ -95,32 +107,42 @@ function actionItems({ order, access, onRequestCancel, onRequestAbort }: MenuCon
   return items
 }
 
-type MenuRequests = Pick<MenuContext, 'onRequestCancel' | 'onRequestAbort'>
+type MenuRequests = Pick<MenuContext, 'onRequestCancel' | 'onRequestAbort' | 'onRequestIntakeUndo'>
 
-function useMenuItems(order: WorkshopOrder, checkInHref: string | null, requests: MenuRequests): ReactNode[] {
+/** Why the way back is locked; started work is known from the order, a signature only from the server. */
+function useIntakeUndoBlock(order: WorkshopOrder, access: Access): MenuContext['intakeUndoBlock'] {
+  const status = useIntakeUndoStatus(order.id, isIntakeUndoOffered(order) && canUpdateWorkshopOrder(access))
+  return order.status === 'IN_PROGRESS' ? 'WORK_STARTED' : (status.data?.block ?? null)
+}
+
+function useMenuItems(order: WorkshopOrder, requests: MenuRequests): ReactNode[] {
   const { t } = useTranslation('workshop')
   const access = useAccess()
+  const navigate = useNavigate()
+  const intakeUndoBlock = useIntakeUndoBlock(order, access)
   // Read-only roles (no order update) get a plain badge, whatever else they may open.
   if (!canUpdateWorkshopOrder(access)) return []
-  const context = { order, access, checkInHref, ...requests }
+  const openCheckout = () =>
+    navigate(buildActionDialogHref(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', order.id), ENTITY_ACTION_IDS.workOrderCheckout), { replace: true })
+  const context = { order, access, openCheckout, intakeUndoBlock, ...requests }
   return [...linkItems(context, t), ...actionItems(context, t)]
 }
 
 /**
  * The status badge of the order header (AUT-2499). The status is derived, so the badge opens a menu that dispatches to
- * the existing actions (check-in, billing, cancel) and says why one is blocked. Without any action for the member, or
+ * the existing actions (billing, cancel) and says why one is blocked. Without any action for the member, or
  * for a cancelled order, it stays a plain badge.
  */
-export function OrderStatusMenu({ order, checkInHref, ...requests }: { order: WorkshopOrder; checkInHref: string | null } & MenuRequests) {
-  const { t } = useTranslation('workshop')
-  const items = useMenuItems(order, checkInHref, requests)
+export function OrderStatusMenu({ order, ...requests }: { order: WorkshopOrder } & MenuRequests) {
+  const { t } = useTranslation(['workshop', 'enums'])
+  const items = useMenuItems(order, requests)
   const badge = <StatusBadge className="shrink-0" status={order.status} />
   if (!hasStatusMenu(order.status) || items.length === 0) return badge
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="inline-flex min-h-11 min-w-11 shrink-0 items-center gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={t('statusMenu.trigger')}
+        className="inline-flex min-h-8 shrink-0 max-md:min-h-11 pointer-coarse:min-h-11 items-center gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={t('workshop:orderPage.changeStatus', { status: t(`enums:status.${order.status}`) })}
         data-testid="order-status-trigger"
       >
         {badge}

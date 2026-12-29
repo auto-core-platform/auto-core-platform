@@ -66,6 +66,8 @@ export interface EstimateSentInput extends CustomerMessageContext {
   approvalUrl: string;
   /** The instant the estimate expires (valid_until). */
   validUntil: Date;
+  /** AUT-3887: the workshop's phone; without one the message has no call line. */
+  workshopPhone?: string | null;
 }
 
 export interface EstimateSignatureLinkInput extends CustomerMessageContext {
@@ -171,6 +173,7 @@ export function renderEstimateSentEmail(input: EstimateSentInput): EmailDraft {
     documentLocale,
   );
   const revision = input.revision ?? null;
+  const workshopPhone = input.workshopPhone?.trim();
   const revisionParams =
     revision === null
       ? null
@@ -209,6 +212,9 @@ export function renderEstimateSentEmail(input: EstimateSentInput): EmailDraft {
         validUntil: validUntilLabel,
         contactSentence,
       }),
+      ...(workshopPhone
+        ? [t('customer.estimateSent.call', { phone: workshopPhone })]
+        : []),
     ],
   });
 }

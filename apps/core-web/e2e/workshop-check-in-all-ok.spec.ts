@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { mockCheckInPage } from './utils/check-in-mocks'
+import { openDocumentsMenu } from './utils/workshop-order-page'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 const ORDER_ID = 'ws-check-in-all-ok-1'
@@ -217,3 +219,60 @@ for (const width of [375, 1280]) {
     })
   })
 }
+
+test.describe('AUT-3913: customer not present', () => {
+  test.use({ viewport: { width: 375, height: 900 } })
+
+  test('WHEN the advisor completes with "Schlüsseleinwurf" THEN the order no longer says "Check-in offen"', async ({ page }, testInfo) => {
+    const problems: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') problems.push(message.text())
+    })
+    page.on('pageerror', (error) => problems.push(error.message))
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-3913', status: 'INTAKE' })
+    // The check-in-only mocks answer the order page too; the record below changes on completion.
+    await mockCheckInPage(page, order, order.vehicle)
+    let record: Record<string, unknown> = {
+      id: CHECK_IN_ID, workshop_order_id: ORDER_ID, status: 'DRAFT', revision: 1,
+      condition_json: { schema_version: 1, tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
+      damage_markers_json: [], items_left: '', key_count: 1, warning_lights: [], odometer: 88000, fuel_level: 60,
+    }
+    const requests: unknown[] = []
+    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    const route = (path: string) => AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in${path}`)
+    await page.route(route(''), (r) => r.fulfill(json(record)))
+    await page.route(/\/api\/workshop-check-ins\/[^/]+\/tyre-measurements/, (r) => r.fulfill(json({ data: [] })))
+    await page.route(route('/complete-without-customer'), (r) => {
+      requests.push(r.request().postDataJSON())
+      record = {
+        ...record, status: 'COMPLETED', revision: 2, completed_at: new Date().toISOString(),
+        customer_absent_reason: 'KEY_DROP', recorded_by_name: 'Sam Berater',
+      }
+      return r.fulfill(json(record))
+    })
+
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+    await page.getByRole('button', { name: deWorkshop.checkIn.steps.review.nav }).click()
+    await page.getByRole('checkbox', { name: deWorkshop.checkIn.absent.toggle }).click()
+    const reason = page.getByText(deWorkshop.checkIn.absent.reasons.KEY_DROP, { exact: true })
+    await expect.poll(async () => Math.round((await page.locator('label').filter({ has: page.getByRole('radio') }).first().boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await reason.click()
+    await page.getByRole('button', { name: deWorkshop.checkIn.complete.action }).click()
+
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+    // Done: the page asks for the Annahme neither as main action nor as a notice, and offers its protocol.
+    const documents = await openDocumentsMenu(page)
+    const { title, print } = deWorkshop.checkIn.protocol
+    await expect(documents.getByRole('menuitem', { name: `${title}: ${print}` })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(documents).toBeHidden()
+    await expect(page.getByTestId('workshop-order-check-in-link')).toHaveCount(0)
+    await expect(page.getByTestId('order-check-in-open')).toHaveCount(0)
+    expect(requests).toEqual([expect.objectContaining({ reason: 'KEY_DROP' })])
+    expect(problems).toEqual([])
+    await testInfo.attach('check-in-customer-absent-order-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})

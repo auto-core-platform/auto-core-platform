@@ -60,6 +60,21 @@ const marginV2SnapshotBase = {
 };
 
 describe('omitInvoiceSnapshot', () => {
+  it.each(['DRAFT', 'ISSUED'] as const)(
+    'keeps the intake snapshot of the order out of a %s answer (AUT-3915)',
+    (status) => {
+      const invoice = {
+        id: 'invoice-1',
+        status,
+        snapshot: null,
+        workshop_order: { id: 'order-1', intake_snapshot: { order: {} } },
+      };
+      expect(omitInvoiceSnapshot(invoice)).toHaveProperty('workshop_order', {
+        id: 'order-1',
+      });
+    },
+  );
+
   it('exposes issued rounding separately while keeping the invoice snapshot private', () => {
     const response = omitInvoiceSnapshot({
       id: 'invoice-rounded',

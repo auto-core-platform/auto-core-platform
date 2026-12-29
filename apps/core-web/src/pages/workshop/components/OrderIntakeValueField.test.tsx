@@ -54,7 +54,7 @@ describe('OrderIntakeValueField (AUT-3909)', () => {
   ] as const)('adds an unset %s', async (field, text, sent) => {
     const mutateAsync = mockApi()
     await edit(field, base, text)
-    expect(screen.getByTestId(`order-intake-edit-${field}`)).toHaveTextContent(copy.add)
+    expect(screen.getByTestId(`order-intake-edit-${field}`)).toHaveAccessibleName(new RegExp(`: ${copy.add}$`))
     save()
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'o1', [field]: sent }))
   })
@@ -62,7 +62,7 @@ describe('OrderIntakeValueField (AUT-3909)', () => {
   it('changes and removes a set approval limit', async () => {
     const mutateAsync = mockApi()
     await edit('approvalLimitCents', { ...base, approval_limit_cents: 20000 }, '300')
-    expect(screen.getByTestId('order-intake-edit-approvalLimitCents')).toHaveTextContent(copy.edit)
+    expect(screen.getByTestId('order-intake-edit-approvalLimitCents')).toHaveAccessibleName(new RegExp(`: ${copy.edit}$`))
     fireEvent.click(screen.getByRole('button', { name: copy.clear }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'o1', approvalLimitCents: null }))
   })
@@ -151,5 +151,29 @@ describe('OrderIntakeHistory (AUT-3909)', () => {
     open({ isError: true, refetch })
     fireEvent.click(screen.getByRole('button', { name: copy.history.retry }))
     expect(refetch).toHaveBeenCalledTimes(1)
+  })
+  it('AUT-3912: WHEN km were not readable THEN the order says they are missing and offers "Nachtragen"', async () => {
+    const mutateAsync = mockApi()
+    await edit('odometer', { ...base, odometer_unreadable: true, odometer: null }, '91.000')
+    expect(screen.getByTestId('order-intake-value-odometer')).toHaveTextContent(copy.missingOdometer)
+    expect(screen.getByTestId('order-intake-edit-odometer')).toHaveAccessibleName(new RegExp(`: ${copy.addLater}$`))
+    save()
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'o1', odometer: 91000 }))
+  })
+
+  it('AUT-3912: WHEN fuel was not readable THEN the order says it is missing', () => {
+    mockApi()
+    render(<OrderIntakeValueField order={{ ...base, fuel_level_unreadable: true, fuel_level: null }} field="fuelLevel" canEdit />)
+    expect(screen.getByTestId('order-intake-value-fuelLevel')).toHaveTextContent(copy.missingFuel)
+  })
+
+  it('AUT-3912: WHEN 0 km is typed THEN it needs a confirmation', async () => {
+    const mutateAsync = mockApi()
+    await edit('odometer', base, '0')
+    save()
+    expect(await screen.findByRole('alert')).toHaveTextContent(deWorkshop.orderIntake.odometerZero)
+    expect(mutateAsync).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: copy.saveAnyway }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'o1', odometer: 0, confirmLowerOdometer: true }))
   })
 })

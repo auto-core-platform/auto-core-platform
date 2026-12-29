@@ -109,19 +109,48 @@ export async function createCompletedWorkshopOrder(
   return order
 }
 
-export async function openWorkshopCheckout(page: Page, orderId: string) {
+/** The billing panel is titled with the draft and its number once there is one. */
+export async function openWorkshopCheckout(page: Page, orderId: string, { hasDraft = false } = {}) {
+  const { title, titleDraft } = DE_FULLSTACK_WORKSHOP.checkoutSummary
+  const heading = hasDraft ? new RegExp(`^${titleDraft.replace('{{number}}', '\\S+')}$`) : title
   await page.goto(`/workshop/orders/${orderId}`)
   await page
     .getByRole('button', { name: DE_FULLSTACK_WORKSHOP.checkout.primaryAction, exact: true })
     .click()
   await expect(
-    page.getByRole('heading', { level: 2, name: DE_FULLSTACK_WORKSHOP.checkout.title, exact: true }),
+    page.getByRole('heading', { level: 2, name: heading, exact: true }),
   ).toBeVisible()
 }
 
-export async function readCheckoutSummaryAmount(page: Page, label: string) {
-  const row = page.locator('div.flex.items-center.justify-between').filter({
-    has: page.getByText(label, { exact: true }),
+type TotalsCopy = { checkoutSummary: { net: string; vat: string }; costBearers: { customerPays: string } }
+
+/** "18,00" of a formatted amount, whatever its currency sign and separators. */
+const cents = (text: string) => Number(text.replace(/\D/g, ''))
+
+/**
+ * One amount of the open checkout as "18,00", read under its label. The totals bar of the order names net, VAT per rate
+ * and what the customer pays; on a phone it only has room for the last one, so net and VAT stand in the checkout itself.
+ */
+export async function readCheckoutAmount(page: Page, amount: 'net' | 'vat' | 'gross', copy: TotalsCopy = DE_FULLSTACK_WORKSHOP) {
+  const rows = {
+    net: page.getByTestId('checkout-net'),
+    vat: page.getByTestId(/^checkout-(summary-)?vat(-\d+)?$/).filter({ visible: true }),
+    gross: page.getByTestId('checkout-gross'),
+  }[amount]
+  const label = { net: copy.checkoutSummary.net, vat: copy.checkoutSummary.vat, gross: copy.costBearers.customerPays }[amount]
+  await expect(rows.first()).toBeVisible()
+  await expect(rows.first()).toContainText(label)
+  // The label comes first ("USt. 20 %"), the amount second.
+  const amounts = await rows.locator('dd:first-of-type, span:last-child').allTextContents()
+  expect(amounts.length).toBeGreaterThan(0)
+  const total = amounts.reduce((sum, text) => sum + cents(text), 0)
+  return (total / 100).toFixed(2).replace('.', ',')
+}
+
+/** "Gesamt" in the open checkout of a phone. */
+export async function readPhoneCheckoutTotal(page: Page) {
+  const row = page.locator('#order-checkout div.flex.items-center.justify-between').filter({
+    has: page.getByText(DE_FULLSTACK_WORKSHOP.checkoutSummary.total, { exact: true }),
   })
   await expect(row).toBeVisible()
   return (await row.locator('span').last().textContent())?.trim() ?? ''
@@ -182,5 +211,5 @@ export async function switchToEnglishViaAccountMenu(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 }
 
-export const EN_CHECKOUT_SUMMARY = workshopEn.checkoutSummary
+export const EN_WORKSHOP = workshopEn
 export const EN_CHECKOUT = workshopEn.checkout

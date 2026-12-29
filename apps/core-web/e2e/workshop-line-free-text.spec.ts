@@ -55,7 +55,7 @@ for (const { lang, copy, text, option, width } of cases) {
       getOrder: () => order,
     })
 
-    await page.getByPlaceholder(copy.taskLineEditor.searchPlaceholder).fill(text)
+    await page.getByRole('combobox', { name: copy.taskLineEditor.searchPlaceholder }).fill(text)
     await expect(page.getByText(copy.taskLineEditor.noResults)).toBeVisible()
     await expect(page.getByRole('option', { name: option })).toBeVisible()
     await expect(page.getByText(copy.taskLineEditor.freeTextGroup)).toBeVisible()
@@ -150,7 +150,7 @@ test('WHEN a part that is on the order at a special price is added again THEN it
   )
 
   const addPartAgain = async () => {
-    await page.getByPlaceholder(deWorkshop.taskLineEditor.searchPlaceholder).fill('OF-1025')
+    await page.getByRole('combobox', { name: deWorkshop.taskLineEditor.searchPlaceholder }).fill('OF-1025')
     await page.getByRole('option', { name: /Bestand/ }).click()
     await expect(page.getByTestId('staged-part-price')).toBeVisible()
     await page.getByRole('button', { name: deWorkshop.taskLineEditor.add }).click()

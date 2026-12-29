@@ -1,5 +1,9 @@
-import { Transform } from 'class-transformer';
+import { LoanerPickerlDto } from './loaner-vehicle.dto.js';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -10,9 +14,11 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  LoanerClaimRule,
   CostBearer,
   LoanerBookingStatus,
   LoanerTimeReason,
@@ -20,8 +26,15 @@ import {
 } from '@prisma/client';
 import { LoanerDamageListInputDto } from './loaner-damage.dto.js';
 import {
+  LoanerDriverResponseDto,
+  LoanerHandOverDriverDto,
+} from './loaner-driver.dto.js';
+import { MAX_LOANER_DRIVERS } from '../loaner.constants.js';
+import {
+  MAX_LOANER_DAILY_RATE_CENTS,
   MAX_LOANER_FEE_CENTS,
   MAX_LOANER_ODOMETER_KM,
+  MaxLoanerDailyRate,
   MaxLoanerFee,
   MaxLoanerOdometer,
 } from '../loaner-limits.js';
@@ -36,7 +49,31 @@ function trimIfString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
 }
 
-export class CreateLoanerBookingDto {
+/** AUT-3994: the daily rate agreed for one loan. */
+class LoanerAgreedRateInputDto {
+  @ApiPropertyOptional({
+    maximum: MAX_LOANER_DAILY_RATE_CENTS,
+    description:
+      'Agreed daily rate incl. VAT; omit to keep the default. Fixed from handover.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @MaxLoanerDailyRate()
+  dailyRateCents?: number;
+
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description: 'Why the rate differs; required to make a loan free (0).',
+  })
+  @IsOptional()
+  @Transform(({ value }) => trimIfString(value as unknown))
+  @IsString()
+  @MaxLength(500)
+  dailyRateReason?: string;
+}
+
+export class CreateLoanerBookingDto extends LoanerAgreedRateInputDto {
   @ApiProperty()
   @IsUUID()
   loanerVehicleId!: string;
@@ -58,6 +95,13 @@ export class CreateLoanerBookingDto {
   @IsISO8601()
   plannedTo!: string;
 
+  @ApiPropertyOptional({
+    description: 'Confirms a loan longer than 14 days.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmLongPeriod?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @Transform(({ value }) => trimIfString(value as unknown))
@@ -65,7 +109,7 @@ export class CreateLoanerBookingDto {
   notes?: string;
 }
 
-export class UpdateLoanerBookingDto {
+export class UpdateLoanerBookingDto extends LoanerAgreedRateInputDto {
   @ApiPropertyOptional({ format: 'date-time' })
   @IsOptional()
   @IsISO8601()
@@ -75,6 +119,13 @@ export class UpdateLoanerBookingDto {
   @IsOptional()
   @IsISO8601()
   plannedTo?: string;
+
+  @ApiPropertyOptional({
+    description: 'Confirms a loan longer than 14 days.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmLongPeriod?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -109,6 +160,22 @@ export class HandOverLoanerBookingDto extends LoanerDamageListInputDto {
   @IsOptional()
   @IsIn(Object.values(LoanerTimeReason))
   timeReason?: LoanerTimeReason;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'New planned end; required when the hand-over is at or after the planned one.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  plannedTo?: string;
+
+  @ApiPropertyOptional({
+    description: 'Confirms a loan longer than 14 days.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmLongPeriod?: boolean;
 
   @ApiProperty({ maximum: MAX_LOANER_ODOMETER_KM })
   @IsInt()
@@ -151,6 +218,29 @@ export class HandOverLoanerBookingDto extends LoanerDamageListInputDto {
   @IsOptional()
   @IsString()
   damageNotesOut?: string;
+
+  @ApiProperty({
+    type: () => [LoanerHandOverDriverDto],
+    description: 'The first entry takes the car, further ones may drive it.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_LOANER_DRIVERS)
+  @ValidateNested({ each: true })
+  @Type(() => LoanerHandOverDriverDto)
+  drivers!: LoanerHandOverDriverDto[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  abroadAllowed?: boolean;
+
+  @ApiPropertyOptional({ maxLength: 200 })
+  @IsOptional()
+  @Transform(({ value }) => trimIfString(value as unknown))
+  @IsString()
+  @MaxLength(200)
+  abroadCountries?: string;
 }
 
 export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
@@ -351,6 +441,28 @@ export class LoanerReturnCostPreviewDto {
   splitInvoicingEnabled!: boolean;
 }
 
+export class RecordLoanerContactDto {
+  @ApiPropertyOptional({
+    maxLength: 200,
+    description: 'What was agreed, e.g. "comes at 4 pm".',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  note?: string;
+}
+
+export class LoanerBookingContactDto {
+  @ApiProperty()
+  at!: Date;
+
+  @ApiProperty({ type: String, nullable: true })
+  by!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  note!: string | null;
+}
+
 export class LoanerOverdueQueryDto {
   @ApiPropertyOptional({
     description:
@@ -474,6 +586,13 @@ export class LoanerBookingVehicleSummaryDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   insuranceNote?: string | null;
 
+  @ApiPropertyOptional({
+    type: () => LoanerPickerlDto,
+    nullable: true,
+    description: 'Only on the booking detail.',
+  })
+  pickerl?: LoanerPickerlDto | null;
+
   @ApiProperty({ type: () => LoanerBookingFleetVehicleDto, nullable: true })
   vehicle!: LoanerBookingFleetVehicleDto | null;
 
@@ -540,6 +659,17 @@ export class LoanerBookingResponseDto {
   @ApiProperty({ type: String, nullable: true })
   damageNotesIn!: string | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description: 'Deadline for a damage claim after the return.',
+  })
+  damageClaimDueOn!: string | null;
+
+  @ApiProperty({ enum: LoanerClaimRule, nullable: true })
+  damageClaimRule!: LoanerClaimRule | null;
+
   @ApiPropertyOptional()
   driverLicenceChecked?: boolean;
 
@@ -551,6 +681,36 @@ export class LoanerBookingResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   notes?: string | null;
+
+  @ApiPropertyOptional()
+  abroadAllowed?: boolean;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  abroadCountries?: string | null;
+
+  @ApiPropertyOptional({
+    type: () => [LoanerDriverResponseDto],
+    description: 'Only on the detail, with loaner.booking.update.',
+  })
+  drivers?: LoanerDriverResponseDto[];
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'Agreed daily rate incl. VAT; 0 = free.',
+  })
+  dailyRateCents?: number | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  dailyRateReason?: string | null;
+
+  @ApiPropertyOptional({
+    type: () => LoanerBookingContactDto,
+    nullable: true,
+    description:
+      'Latest contact with the customer since the hand-over. Omitted without customer.read.',
+  })
+  contact?: LoanerBookingContactDto | null;
 
   @ApiProperty()
   createdAt!: Date;

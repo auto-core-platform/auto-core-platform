@@ -94,14 +94,14 @@ exports[`customer email templates golden text (AUT-588) renders approval confirm
   "recipientEmail": "max.muster@example.at",
   "replyToEmail": "werkstatt@example.at",
   "senderName": "Werkstatt Muster",
-  "subject": "Bestätigung Ihrer Freigabe: Kostenvoranschlag KV-2026-0001",
+  "subject": "Bestätigung Ihrer Beauftragung: Kostenvoranschlag KV-2026-0001",
   "templateId": "customer.estimate_approval_confirmed",
   "templateVersion": 1,
   "text": "Sehr geehrte Damen und Herren,
 
-vielen Dank für Ihre Freigabe des Kostenvoranschlags KV-2026-0001 (Version 2) über 264,00 € brutto am 14.10.2026, 00:30 Uhr.
+vielen Dank für Ihre Beauftragung zum Kostenvoranschlag KV-2026-0001 (Version 2) über 264,00 € brutto am 14.10.2026, 00:30 Uhr.
 
-Wir bestätigen Ihre Freigabe hiermit. Bei Fragen stehen wir Ihnen gerne zur Verfügung.
+Wir bestätigen Ihre Beauftragung hiermit. Bei Fragen stehen wir Ihnen gerne zur Verfügung.
 
 Mit freundlichen Grüßen
 Werkstatt Muster",
@@ -114,14 +114,14 @@ exports[`customer email templates golden text (AUT-588) renders approval confirm
   "recipientEmail": "max.muster@example.at",
   "replyToEmail": "werkstatt@example.at",
   "senderName": "Werkstatt Muster",
-  "subject": "Confirmation of your approval: estimate KV-2026-0001",
+  "subject": "Confirmation of your order: estimate KV-2026-0001",
   "templateId": "customer.estimate_approval_confirmed",
   "templateVersion": 1,
   "text": "Dear Sir or Madam,
 
-thank you for approving estimate KV-2026-0001 (version 2) for €264.00 gross on 14 October 2026, 00:30 (Vienna time).
+thank you for your order on estimate KV-2026-0001 (version 2) for €264.00 gross on 14 October 2026, 00:30 (Vienna time).
 
-We hereby confirm your approval. If you have any questions, we will be happy to help.
+We hereby confirm your order. If you have any questions, we will be happy to help.
 
 Kind regards
 Werkstatt Muster",

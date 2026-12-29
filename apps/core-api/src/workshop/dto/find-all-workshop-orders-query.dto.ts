@@ -6,12 +6,15 @@ import {
   IsString,
   IsUUID,
   Matches,
+  MaxLength,
 } from 'class-validator';
 import { LIST_STATUS_INVALID_CONTEXT } from '../../common/validation/list-status-invalid.js';
 import {
   ESTIMATE_STATES_PATTERN,
   WORKSHOP_ORDER_ESTIMATE_STATES,
 } from '../workshop-order-estimate-state.js';
+import { MECHANIC_IDS_PATTERN } from '../workshop-order-list-sort.js';
+import { MAX_WORKSHOP_ORDER_SEARCH_LENGTH } from '../workshop-order-list-search.helpers.js';
 
 const WORKSHOP_ORDER_STATUSES_PATTERN =
   /^(SCHEDULED|INTAKE|IN_PROGRESS|COMPLETED|INVOICED|CANCELLED)(,(SCHEDULED|INTAKE|IN_PROGRESS|COMPLETED|INVOICED|CANCELLED))*$/;
@@ -71,6 +74,14 @@ export class WorkshopOrderStatusScheduleFilterDto {
   estimateStates?: string;
 
   @ApiPropertyOptional({
+    description:
+      'AUT-4025: comma-separated mechanic ids of the order; `none` stands for orders without a mechanic.',
+  })
+  @IsOptional()
+  @Matches(MECHANIC_IDS_PATTERN)
+  mechanicIds?: string;
+
+  @ApiPropertyOptional({
     enum: ['true'],
     description:
       'AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered.',
@@ -100,7 +111,7 @@ export class WorkshopOrderStatusScheduleFilterDto {
   @ApiPropertyOptional({
     enum: ['true'],
     description:
-      'AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.',
+      'AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state, mechanic or waiting tasks.',
   })
   @IsOptional()
   @IsIn(['true'])
@@ -110,10 +121,11 @@ export class WorkshopOrderStatusScheduleFilterDto {
 export class FindAllWorkshopOrdersQueryDto extends WorkshopOrderStatusScheduleFilterDto {
   @ApiPropertyOptional({
     description:
-      'Free-text search term for order number, customer, plate, or vehicle',
+      'Free-text search: every word must match number, customer, vehicle, reported issue, task, mechanic or open part line',
   })
   @IsOptional()
   @IsString()
+  @MaxLength(MAX_WORKSHOP_ORDER_SEARCH_LENGTH)
   search?: string;
 
   @ApiPropertyOptional({ type: String, description: 'Page number' })
@@ -129,7 +141,10 @@ export class FindAllWorkshopOrdersQueryDto extends WorkshopOrderStatusScheduleFi
   @IsString()
   pageSize?: string;
 
-  @ApiPropertyOptional({ description: 'Field name to sort by' })
+  @ApiPropertyOptional({
+    description:
+      'Field name to sort by; an unknown one answers 400 `LIST_SORT_UNSUPPORTED`. `scheduledStartAt`, `plate` and `mechanicId` list empty values last.',
+  })
   @IsOptional()
   @IsString()
   sortField?: string;
@@ -187,6 +202,7 @@ export class WorkshopOrdersCappedCountQueryDto extends WorkshopOrderStatusSchedu
   })
   @IsOptional()
   @IsString()
+  @MaxLength(MAX_WORKSHOP_ORDER_SEARCH_LENGTH)
   search?: string;
 
   @ApiPropertyOptional({

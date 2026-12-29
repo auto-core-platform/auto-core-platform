@@ -45,14 +45,18 @@ export function validateCreateOrderInput(
 ): void {
   // A phone-booked §57a order is opened before the car is there: the real intake records km and fuel.
   // An estimate-only order (AUT-1918) has no intake at all.
-  if (isScheduled || dto.createPickerlTask || omitIntakeValues) {
+  const phoneBookedPickerl = dto.createPickerlTask && !dto.pickerlWithIntake;
+  if (isScheduled || phoneBookedPickerl || omitIntakeValues) {
     return;
   }
   // Nobody measures the fuel level of a stock prep; it is not invented by the caller.
   const fuelLevelRequired = dto.purpose !== WorkshopOrderPurpose.STOCK_PREP;
+  // AUT-3912: a value ticked "not readable" is not required.
   if (
-    dto.odometer === undefined ||
-    (fuelLevelRequired && dto.fuelLevel === undefined)
+    (dto.odometer === undefined && !dto.odometerUnreadable) ||
+    (fuelLevelRequired &&
+      dto.fuelLevel === undefined &&
+      !dto.fuelLevelUnreadable)
   ) {
     throw new BadRequestException(
       fuelLevelRequired
@@ -137,7 +141,7 @@ export async function findPickerlDuplicate(
   siteId: string,
   dto: CreateWorkshopOrderDto,
 ): Promise<WorkshopOrderWithRelations | null> {
-  if (!dto.createPickerlTask) {
+  if (!dto.createPickerlTask || dto.pickerlWithIntake) {
     return null;
   }
   return prisma.workshopOrder.findFirst({
@@ -162,7 +166,11 @@ export async function assertNoPickerlOrderAtOtherSite(
   siteId: string,
   dto: CreateWorkshopOrderDto,
 ): Promise<void> {
-  if (!dto.createPickerlTask || dto.confirmPickerlOtherSite) {
+  if (
+    !dto.createPickerlTask ||
+    dto.pickerlWithIntake ||
+    dto.confirmPickerlOtherSite
+  ) {
     return;
   }
   const authorizedSiteIds = (

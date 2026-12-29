@@ -299,6 +299,10 @@ test.describe("Settings pages show no subtitle under the title (AUT-2617)", () =
             }),
           ),
         );
+        // AUT-3975: the labor tab reads this setting; the catch-all shape above does not fit it.
+        await page.route(AutoCorePage.apiRouteMatcher("/api/reports/workshop-kpi-person-report"), (route) =>
+          route.fulfill(json({ enabled: false, basis: null, enabled_at: null, enabled_by_name: null, countries: ["AT"] })),
+        );
         await openAs(page, "OWNER", `/settings/${path}`);
 
         await expect(page.getByRole("heading", { level: 1, name: DE_SETTINGS.tabs[path] })).toBeVisible();

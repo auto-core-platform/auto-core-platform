@@ -22,6 +22,7 @@ import {
   WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
   WorkshopTaskStatus,
+  PartsReservationStatus,
 } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { AtpService } from '../inventory/atp.service.js';
@@ -420,12 +421,26 @@ export class WorkshopPositionPlanService {
         tenant_id: tenantId,
         deferred_part_reservation: true,
         workshop_task: { workshop_order_id: orderId },
+        // A removed part stays as a CANCELLED line and takes no reservation. No status is not cancelled.
+        OR: [
+          { part_execution_status: null },
+          {
+            part_execution_status: {
+              not: WorkshopPartLineExecutionStatus.CANCELLED,
+            },
+          },
+        ],
       },
       select: {
         id: true,
         catalog_item_id: true,
         quantity: true,
-        parts_reservations: { select: { id: true }, take: 1 },
+        // A released slice stays as CANCELLED (e.g. after AUT-3915 take-back) and does not count.
+        parts_reservations: {
+          where: { status: { not: PartsReservationStatus.CANCELLED } },
+          select: { id: true },
+          take: 1,
+        },
       },
     });
     const catalogIds = lines

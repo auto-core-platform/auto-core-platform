@@ -1,5 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { WorkshopCheckInStatus } from '@prisma/client';
+import {
+  WorkshopCheckInAbsenceReason,
+  WorkshopCheckInStatus,
+} from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -35,7 +38,10 @@ import {
   CHECK_IN_MIN_SIGNED_BY_NAME_LENGTH,
   CHECK_IN_TYRE_SEASONS,
 } from '../workshop-check-in.rules.js';
-import { CHECK_IN_ACKNOWLEDGEMENT_VERSION } from '../workshop-check-in-acknowledgement.js';
+import {
+  CHECK_IN_ABSENT_ACKNOWLEDGEMENT_VERSION,
+  CHECK_IN_ACKNOWLEDGEMENT_VERSION,
+} from '../workshop-check-in-acknowledgement.js';
 import { CHECK_IN_ZONE_IDS } from '../workshop-check-in-zones.js';
 
 export class CheckInConditionDto {
@@ -131,6 +137,31 @@ export class CompleteWorkshopCheckInDto {
   acknowledged!: boolean;
 }
 
+export class CompleteWorkshopCheckInWithoutCustomerDto {
+  @ApiProperty({ minimum: 1 })
+  @IsInt()
+  @Min(1)
+  @Max(2_147_483_647)
+  expected_revision!: number;
+
+  @ApiProperty({
+    enum: WorkshopCheckInAbsenceReason,
+    enumName: 'WorkshopCheckInAbsenceReason',
+  })
+  @IsIn(Object.values(WorkshopCheckInAbsenceReason))
+  reason!: WorkshopCheckInAbsenceReason;
+
+  @ApiProperty({ example: CHECK_IN_ABSENT_ACKNOWLEDGEMENT_VERSION })
+  @IsString()
+  @MaxLength(64)
+  @Equals(CHECK_IN_ABSENT_ACKNOWLEDGEMENT_VERSION)
+  acknowledgement_version!: string;
+
+  @ApiProperty({ enum: ['de', 'en'] })
+  @IsIn(['de', 'en'])
+  acknowledgement_locale!: 'de' | 'en';
+}
+
 export class UpdateWorkshopCheckInDto {
   @ApiProperty({ minimum: 1 })
   @IsInt()
@@ -205,6 +236,20 @@ export class UpdateWorkshopCheckInDto {
   @Min(0)
   @Max(100)
   fuel_level?: number;
+
+  @ApiPropertyOptional({
+    description: 'The odometer cannot be read; clears the number.',
+  })
+  @ValidateIf((_obj, value) => value !== undefined)
+  @IsBoolean()
+  odometer_unreadable?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'The fuel level cannot be read; clears the number.',
+  })
+  @ValidateIf((_obj, value) => value !== undefined)
+  @IsBoolean()
+  fuel_level_unreadable?: boolean;
 }
 
 export class WorkshopCheckInResponseDto {
@@ -241,6 +286,12 @@ export class WorkshopCheckInResponseDto {
   @ApiProperty({ type: Number, nullable: true })
   fuel_level!: number | null;
 
+  @ApiProperty()
+  odometer_unreadable!: boolean;
+
+  @ApiProperty()
+  fuel_level_unreadable!: boolean;
+
   @ApiPropertyOptional({ type: String, nullable: true, format: 'uuid' })
   inspection_id!: string | null;
 
@@ -269,6 +320,17 @@ export class WorkshopCheckInResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true, format: 'uuid' })
   signature_media_id!: string | null;
+
+  @ApiPropertyOptional({
+    enum: WorkshopCheckInAbsenceReason,
+    enumName: 'WorkshopCheckInAbsenceReason',
+    nullable: true,
+  })
+  customer_absent_reason!: WorkshopCheckInAbsenceReason | null;
+
+  /** Staff member who completed without the customer. */
+  @ApiPropertyOptional({ type: String, nullable: true })
+  recorded_by_name!: string | null;
 
   @ApiProperty()
   created_at!: string;

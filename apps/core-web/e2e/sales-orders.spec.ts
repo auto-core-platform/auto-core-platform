@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from './fixtures/test'
+import { openLineMenu, removeLine } from './utils/sales-order-more-menu'
 import { AutoCorePage } from './pom/AutoCorePage'
 import {
   createMockCreditNote,
@@ -10,6 +11,8 @@ import {
 } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { ensureDefaultScopeContextHandshake, mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { heightOf } from './utils/height-of'
+import { settledBoxes } from './utils/settled-boxes'
 import { pageOverflow } from './utils/phone-layout'
 import { expectPaletteActions } from './utils/palette'
 import { draftTitlePattern } from './utils/invoice-draft'
@@ -22,14 +25,19 @@ import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
-import { mockPartPrices } from './utils/mock-part-prices'
+import { mockSalesOrderSurroundings } from './utils/mock-sales-order-surroundings'
 
-test.beforeEach(({ page }) => mockPartPrices(page))
+test.beforeEach(({ page }) => mockSalesOrderSurroundings(page))
 
-// AUT-3359: order lines ask for the site stock; an empty answer leaves the figures of the part search.
-test.beforeEach(async ({ page }) => {
-  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
-})
+async function expectTouchSize(target: Locator) {
+  await expect.poll(heightOf(target)).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await target.boundingBox())?.width ?? 0)).toBeGreaterThanOrEqual(44)
+}
+
+const rightEdgeOf = (target: Locator) => async () => {
+  const box = await target.boundingBox()
+  return box ? box.x + box.width : Infinity
+}
 
 /** Mirrors DOCUMENT_AUTOSAVE_DEBOUNCE_MS (not importable into the e2e runner). */
 const AUTOSAVE_DEBOUNCE_MS = 750
@@ -39,6 +47,7 @@ test.describe('Sales orders delete (AUT-933)', () => {
   test.use({ viewport: PHONE })
 
   test('delete via sheet at 375px', async ({ page }) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/capped-count'), (route) => route.fulfill({ json: { count: 0, isCapped: false } }))
     const order = createMockSalesOrder({ id: 'so-phone-1', order_number: 'SO-2026-0901', status: 'DRAFT' })
     let deleted = false
 
@@ -71,9 +80,7 @@ test.describe('Sales orders delete (AUT-933)', () => {
     const trigger = row.getByRole('button', {
       name: deCommon.dataTable.rowActions,
     })
-    const box = await trigger.boundingBox()
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44)
+    await expectTouchSize(trigger)
 
     await trigger.click()
     await page.getByRole('menuitem', { name: deSales.shared.delete }).click()
@@ -82,9 +89,7 @@ test.describe('Sales orders delete (AUT-933)', () => {
     const cancelButton = dialog.getByRole('button', { name: deCommon.actions.cancel })
     const confirmButton = dialog.getByRole('button', { name: deSales.shared.delete, exact: true })
     for (const button of [cancelButton, confirmButton]) {
-      const buttonBox = await button.boundingBox()
-      expect(buttonBox?.height ?? 0).toBeGreaterThanOrEqual(44)
-      expect(buttonBox?.width ?? 0).toBeGreaterThanOrEqual(44)
+      await expectTouchSize(button)
     }
 
     await confirmButton.click()
@@ -266,9 +271,8 @@ test.describe('Sales orders infinite list (AUT-944)', () => {
     for (const card of [plateCard, makeCard, dateCard]) {
       const target = card.locator('[data-row-primary]')
       await expect(target).toBeVisible()
-      const box = await target.boundingBox()
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
-      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375)
+      await expect.poll(heightOf(target)).toBeGreaterThanOrEqual(44)
+      await expect.poll(rightEdgeOf(target)).toBeLessThanOrEqual(375)
     }
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-orders-card-date-vehicle-de-375', {
@@ -278,9 +282,9 @@ test.describe('Sales orders infinite list (AUT-944)', () => {
 
     await page.setViewportSize({ width: 320, height: 700 })
     await expect(plateCard.getByText(`${CARD_DATE_LABEL} · W-1001`)).toBeVisible()
-    const narrow = await plateCard.locator('[data-row-primary]').boundingBox()
-    expect(narrow?.height ?? 0).toBeGreaterThanOrEqual(44)
-    expect((narrow?.x ?? 0) + (narrow?.width ?? 0)).toBeLessThanOrEqual(320)
+    const narrow = plateCard.locator('[data-row-primary]')
+    await expect.poll(heightOf(narrow)).toBeGreaterThanOrEqual(44)
+    await expect.poll(rightEdgeOf(narrow)).toBeLessThanOrEqual(320)
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
   })
 
@@ -313,7 +317,7 @@ test.describe('Sales orders infinite list (AUT-944)', () => {
 
       const loadMore = page.getByRole('button', { name: deCommon.dataTable.infinite.loadMore })
       await expect(loadMore).toBeVisible()
-      if (viewport.width < 768) expect((await loadMore.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      if (viewport.width < 768) await expect.poll(heightOf(loadMore)).toBeGreaterThanOrEqual(44)
 
       await expect(async () => {
         await page.evaluate(() => {
@@ -447,7 +451,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
   const addOilFilterLine = async (page: Page) => {
     await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
     await page.getByRole('option', { name: /OF-1007-MAH/ }).click()
-    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(4) // quantity, price, discount and the discount for all lines
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3) // quantity, price, discount; one for all lines comes with the second line
   }
 
   const openSidebarCustomers = async (page: Page) => {
@@ -468,7 +472,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
     await page.getByRole('button', { name: deSales.orders.create.leave.stay }).click()
-    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(4)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
 
     await openSidebarCustomers(page)
@@ -495,7 +499,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
       contentType: 'image/png',
     })
     await page.getByRole('button', { name: deSales.orders.create.leave.stay }).click()
-    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(4)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
 
     const reloadPrompted = await page.evaluate(() => {
@@ -589,7 +593,7 @@ test.describe('Sales order editor save (AUT-1202)', () => {
 
     await expect(page.getByText(deSales.orders.create.customerRequired)).toBeVisible()
     await expect(page.getByRole('combobox').first()).toBeFocused()
-    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(4)
+    await expect(page.locator('input[inputmode="decimal"]')).toHaveCount(3)
     await expect(page).toHaveURL(/\/sales-orders\/new$/)
     expect(writes).toEqual([])
     expect(errors).toEqual([])
@@ -633,6 +637,7 @@ test.describe('Sales order draft without lines (AUT-1619)', () => {
     },
   ]) {
     test(`${scenario.name} sends no POST and Cancel leaves no draft at 375px`, async ({ page }, testInfo) => {
+      await page.clock.install()
       const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Ada', last_name: 'Lovelace' })
       const writes: string[] = []
       const errors: string[] = []
@@ -667,7 +672,7 @@ test.describe('Sales order draft without lines (AUT-1619)', () => {
         await page.getByRole('option', { name: /Ada Lovelace/i }).click()
       }
 
-      await page.waitForTimeout(AUTOSAVE_DEBOUNCE_MS * 2)
+      await page.clock.runFor(AUTOSAVE_DEBOUNCE_MS * 2)
       expect(writes).toEqual([])
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       const body = await page.screenshot()
@@ -742,7 +747,7 @@ test.describe('Sales order emptied draft (AUT-1619)', () => {
     await created
 
     const emptied = page.waitForResponse((res) => res.request().method() === 'PATCH')
-    await page.getByRole('button', { name: /entfernen/ }).first().click()
+    await removeLine(page, 'Oil Filter')
     await emptied
     await testInfo.attach('sales-order-line-removed-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -769,6 +774,7 @@ test.describe('Sales order line validation (AUT-1616)', () => {
     { name: 'price', value: '-10', error: deSales.orders.create.errors.priceNegative },
   ]) {
     test(`invalid ${scenario.name} shows a field error and sends no PATCH at 375px`, async ({ page }, testInfo) => {
+      await page.clock.install()
       const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Ada', last_name: 'Lovelace' })
       const part = createMockInventoryItem({ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 })
       const patchBodies: unknown[] = []
@@ -821,7 +827,7 @@ test.describe('Sales order line validation (AUT-1616)', () => {
       await input.fill(scenario.value)
       await expect(page.getByRole('alert').filter({ hasText: scenario.error })).toBeVisible()
       await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
-      await page.waitForTimeout(AUTOSAVE_DEBOUNCE_MS * 2)
+      await page.clock.runFor(AUTOSAVE_DEBOUNCE_MS * 2)
       expect(patchBodies).toHaveLength(0)
       expect(consoleErrors, 'console errors').toEqual([])
       expect(pageErrors, 'page errors').toEqual([])
@@ -925,7 +931,7 @@ test.describe('Sales order free line (AUT-1623)', () => {
     await expect(page.getByText(deSales.orders.create.noParts)).toBeVisible()
     const freeOption = page.getByRole('option', { name: /Freie Position „Altbatterie Pfand“/ })
     await expect(freeOption).toBeVisible()
-    expect((await freeOption.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(heightOf(freeOption)).toBeGreaterThanOrEqual(44)
     await testInfo.attach('sales-order-free-line-offer-no-hits-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -1038,6 +1044,7 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     })
 
     test('WHEN an unreadable price is typed THEN the field says so and nothing is saved', async ({ page }, testInfo) => {
+      await page.clock.install()
       const errors = watchErrors(page)
       const patchBodies: unknown[] = []
       await openOrderWithLine(page, patchBodies)
@@ -1047,7 +1054,7 @@ test.describe('Sales order line discount (AUT-1624)', () => {
 
       await expect(page.getByRole('alert').filter({ hasText: deSales.lineNumber.format })).toBeVisible()
       await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
-      await page.waitForTimeout(AUTOSAVE_DEBOUNCE_MS * 2)
+      await page.clock.runFor(AUTOSAVE_DEBOUNCE_MS * 2)
       expect(patchBodies).toHaveLength(0)
       expect(errors, 'console, page and API errors').toEqual([])
       await testInfo.attach('sales-order-typed-price-rejected-de-375', {
@@ -1080,13 +1087,14 @@ test.describe('Sales order line discount (AUT-1624)', () => {
   })
 
   test('a discount above 100 percent shows a field error and sends no PATCH', async ({ page }, testInfo) => {
+    await page.clock.install()
     const errors = watchErrors(page)
     const patchBodies: unknown[] = []
     await openOrderWithLine(page, patchBodies)
 
     await page.getByLabel(deSales.orders.create.discountValueAria.replace('{{index}}', '1')).fill('150')
     await expect(page.getByRole('alert').filter({ hasText: deSales.orders.create.errors.discountInvalid })).toBeVisible()
-    await page.waitForTimeout(AUTOSAVE_DEBOUNCE_MS * 2)
+    await page.clock.runFor(AUTOSAVE_DEBOUNCE_MS * 2)
     expect(patchBodies).toHaveLength(0)
     expect(errors, 'console, page and API errors').toEqual([])
     await testInfo.attach('sales-order-line-discount-invalid-de-375', {
@@ -1121,7 +1129,7 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     await mockOrderInvoice(page, 'inv-disc-1', () => ({ id: 'inv-disc-1', status: 'ISSUED' }))
     await page.goto(`/sales-orders/${order.id}`)
     await expect(page.getByTestId('sales-order-discount-line-d1')).toContainText('10 %')
-    await expect(page.getByTestId('sales-order-discount-summary')).toContainText('10,00')
+    await expect(page.getByTestId('sales-order-discount-total')).toContainText('10,00')
     expect(errors, 'console, page and API errors').toEqual([])
     await testInfo.attach('sales-order-detail-line-discount-de-375', {
       body: await page.screenshot({ fullPage: true }),
@@ -1410,12 +1418,17 @@ test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
       )
       await page.goto(`/sales-orders/${order.id}`)
 
-      const totals = page.getByTestId('order-totals')
-      await expect(totals).toContainText(deSales.orders.totals.net)
-      await expect(page.getByTestId('order-total-net')).toContainText('99,00')
+      const totals = page.getByTestId('document-totals')
+      await expect(page.getByTestId('order-total-net')).toHaveText(new RegExp(`^${deSales.orders.totals.net}.*99,00`))
       await expect(page.getByTestId('order-total-tax-20')).toContainText('19,80')
+      // A phone has room for one amount beside the button: the one to pay.
+      for (const id of ['order-total-net', 'order-total-tax-20']) {
+        await expect(page.getByTestId(id)).toBeVisible({ visible: label === '1280' })
+      }
+      await expect(page.getByTestId('order-total-gross')).toBeInViewport({ ratio: 1 })
       await expect(page.getByTestId('order-total-gross')).toContainText('118,80')
-      await expect(page.getByRole('cell').filter({ hasText: /^USt\.\s*20 %$/ }).or(page.getByRole('cell', { name: '20 %', exact: true }))).toHaveCount(2)
+      // All lines have the same rate: it stands with the totals, not in every line (AUT-4741).
+      await expect(page.getByTestId(/^sales-order-tax-rate-/)).toHaveCount(0)
       if (label === '1280') {
         // AUT-3375: at a desk the editable lines are one table row, not a card per line.
         await expect(page.getByRole('columnheader', { name: deSales.orders.create.columns.discount })).toBeVisible()
@@ -1446,13 +1459,17 @@ test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
       route.fulfill({ json: order }),
     )
     await page.goto(`/sales-orders/${order.id}`)
-    const table = (await page.getByRole('table', { name: deSales.orders.detail.tableAria }).boundingBox())!
-    const net = (await page.getByRole('columnheader', { name: deSales.orders.detail.columns.total, exact: true }).boundingBox())!
-    expect(net.x + net.width).toBeLessThanOrEqual(table.x + table.width)
+    await expect(async () => {
+      const { table, net } = await settledBoxes(page, {
+        table: page.getByRole('table', { name: deSales.orders.detail.tableAria }),
+        net: page.getByRole('columnheader', { name: deSales.orders.detail.columns.total, exact: true }),
+      })
+      expect(net.x + net.width).toBeLessThanOrEqual(table.x + table.width)
+    }).toPass({ timeout: 10_000 })
     await testInfo.attach('sales-order-detail-read-only-columns-de-1200', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('editor shows the VAT column and gross once the server assigned the rate', async ({ page }, testInfo) => {
+  test('editor shows gross once the server assigned the rate, which the line menu changes', async ({ page }, testInfo) => {
     await page.setViewportSize(PHONE)
     const customer = createMockCustomer({ id: 'cust-tax', first_name: 'Ada', last_name: 'Lovelace' })
     const part = createMockInventoryItem({ id: 'part-tax', sku: 'OIL-1', name: 'Oil', price: 63 })
@@ -1481,20 +1498,18 @@ test.describe('Sales order net / VAT / gross (AUT-1625)', () => {
 
     await expect(page.getByTestId('order-total-gross')).toContainText('75,60')
     await expect(page.getByTestId('order-total-tax-20')).toContainText('12,60')
-    const rate = page.getByTestId('sales-order-tax-rate-0')
-    await expect(rate).toContainText('20 %')
-    await rate.click()
-    await expect(page.getByRole('option')).toHaveText(['20 %', '13 %', '10 %', '0 %'])
-    await page.getByRole('option', { name: '0 %', exact: true }).click()
-    await expect(rate).toContainText('0 %')
-    await rate.click()
-    await expect(page.getByRole('option')).toHaveText(['20 %', '13 %', '10 %', '0 %'])
+    const menu = await openLineMenu(page, 'Oil')
+    await expect(menu.getByRole('menuitemradio')).toHaveText(['20 %', '13 %', '10 %', '0 %'])
+    await expect(menu.getByRole('menuitemradio', { name: '20 %', exact: true })).toBeChecked()
+    await menu.getByRole('menuitemradio', { name: '0 %', exact: true }).click()
+    await expect(page.getByTestId('order-total-gross')).toContainText('63,00')
+    // 0 % exists in every country: the list of the one that was assigned first stays.
+    await expect((await openLineMenu(page, 'Oil')).getByRole('menuitemradio')).toHaveText(['20 %', '13 %', '10 %', '0 %'])
     await page.keyboard.press('Escape')
-    expect((await rate.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(88)
     const price = page.locator('input[inputmode="decimal"]').nth(1)
     await expect(price).toHaveValue('63,00')
-    expect((await price.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(80)
-    await testInfo.attach('sales-order-editor-vat-column-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await expect.poll(async () => (await price.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(80)
+    await testInfo.attach('sales-order-editor-vat-menu-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 
@@ -1554,7 +1569,7 @@ test.describe('Sales order vehicle (AUT-1626)', () => {
     await expect(page.getByRole('option', { name: /W-67890B/ })).toBeVisible()
     await page.getByRole('option', { name: /W-12345A/ }).click()
     await expect(vehicleSelect).toContainText('W-12345A')
-    expect((await vehicleSelect.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(heightOf(vehicleSelect)).toBeGreaterThanOrEqual(44)
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-order-vehicle-picked-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -1566,7 +1581,7 @@ test.describe('Sales order vehicle (AUT-1626)', () => {
     await expect(page).toHaveURL(/\/sales-orders\/so-veh-1$/)
     const vehicleLink = page.getByRole('link', { name: /W-12345A/ })
     await expect(vehicleLink).toHaveAttribute('href', '/vehicles/veh-golf')
-    expect((await vehicleLink.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(heightOf(vehicleLink)).toBeGreaterThanOrEqual(44)
     await testInfo.attach('sales-order-detail-vehicle-link-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await mockCursorList(page, {
@@ -1661,11 +1676,12 @@ test.describe('Sales order part search stock (AUT-1622)', () => {
     await expect(inStockOption).toContainText('Lagerplatz A-01')
     await expect(page.getByRole('option', { name: /OF-1007-MAH/ })).toContainText('Lagerplatz Regal A, Fach 01')
     await expect(outOfStockOption).toContainText(deSales.orders.create.stock.none)
-    expect((await inStockOption.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-    const popover = await page.locator('[data-radix-popper-content-wrapper] > *').first().boundingBox()
-    expect(popover).not.toBeNull()
-    expect(popover!.x).toBeGreaterThanOrEqual(0)
-    expect(popover!.x + popover!.width).toBeLessThanOrEqual(PHONE.width)
+    await expect.poll(heightOf(inStockOption)).toBeGreaterThanOrEqual(44)
+    await expect(async () => {
+      const { popover } = await settledBoxes(page, { popover: page.locator('[data-radix-popper-content-wrapper] > *').first() })
+      expect(popover.x).toBeGreaterThanOrEqual(0)
+      expect(popover.x + popover.width).toBeLessThanOrEqual(PHONE.width)
+    }).toPass({ timeout: 10_000 })
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach('sales-order-part-search-stock-de-375', {
       body: await page.screenshot(),

@@ -4,7 +4,11 @@ import { fetchWithAuth } from '@/api/client'
 import { CHECK_IN_INSPECTION_SAVE_KEY } from '@/api/workshop-check-in-inspection-save'
 import { workshopKeys } from '@/api/workshop'
 import { createCheckInHttpError } from '@/features/workshop/check-in/check-in-errors'
-import { CHECK_IN_ACKNOWLEDGEMENT_VERSION } from '@/features/workshop/check-in/check-in-signature'
+import {
+  CHECK_IN_ABSENT_ACKNOWLEDGEMENT_VERSION,
+  CHECK_IN_ACKNOWLEDGEMENT_VERSION,
+  CHECK_IN_ADDENDUM_ACKNOWLEDGEMENT_VERSION,
+} from '@/features/workshop/check-in/check-in-signature'
 
 const WORKSHOP_API = '/api/workshop'
 
@@ -35,6 +39,8 @@ export const workshopCheckInKeys = {
     [...workshopCheckInKeys.all, 'inspection', orderId] as const,
   media: (orderId: string) =>
     [...workshopCheckInKeys.all, 'media', orderId] as const,
+  addenda: (orderId: string) =>
+    [...workshopCheckInKeys.all, 'addenda', orderId] as const,
 }
 
 async function parseCheckInErrorResponse(response: Response): Promise<never> {
@@ -100,32 +106,54 @@ export async function updateWorkshopCheckInDraft(
   return response.json() as Promise<WorkshopCheckIn>
 }
 
+export type CheckInAbsenceReason = components['schemas']['WorkshopCheckInAbsenceReason']
+
 export type CompleteWorkshopCheckInPayload = {
   expectedRevision: number
-  signatureMediaId: string
-  signedByName: string
   acknowledgementLocale: 'de' | 'en'
+} & (
+  | { signatureMediaId: string; signedByName: string }
+  /** The customer is not there: a reason replaces name and signature. */
+  | { absenceReason: CheckInAbsenceReason }
+)
+
+function completionRequest(payload: CompleteWorkshopCheckInPayload) {
+  const common = {
+    expected_revision: payload.expectedRevision,
+    acknowledgement_locale: payload.acknowledgementLocale,
+  }
+  if ('absenceReason' in payload) {
+    return {
+      url: (orderId: string) => `${WORKSHOP_API}/orders/${orderId}/check-in/complete-without-customer`,
+      body: {
+        ...common,
+        reason: payload.absenceReason,
+        acknowledgement_version: CHECK_IN_ABSENT_ACKNOWLEDGEMENT_VERSION,
+      },
+    }
+  }
+  return {
+    url: (orderId: string) => `${WORKSHOP_API}/orders/${orderId}/check-in/complete`,
+    body: {
+      ...common,
+      signature_media_id: payload.signatureMediaId,
+      signed_by_name: payload.signedByName,
+      acknowledgement_version: CHECK_IN_ACKNOWLEDGEMENT_VERSION,
+      acknowledged: true,
+    },
+  }
 }
 
 export async function completeWorkshopCheckIn(
   orderId: string,
   payload: CompleteWorkshopCheckInPayload,
 ): Promise<WorkshopCheckIn> {
-  const response = await fetchWithAuth(
-    `${WORKSHOP_API}/orders/${orderId}/check-in/complete`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        expected_revision: payload.expectedRevision,
-        signature_media_id: payload.signatureMediaId,
-        signed_by_name: payload.signedByName,
-        acknowledgement_version: CHECK_IN_ACKNOWLEDGEMENT_VERSION,
-        acknowledgement_locale: payload.acknowledgementLocale,
-        acknowledged: true,
-      }),
-    },
-  )
+  const { url, body } = completionRequest(payload)
+  const response = await fetchWithAuth(url(orderId), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
   if (!response.ok) {
     return parseCheckInErrorResponse(response)
   }
@@ -259,19 +287,8 @@ export function useUpdateWorkshopCheckInDraft() {
 export function useCompleteWorkshopCheckIn() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (payload: {
-      orderId: string
-      expectedRevision: number
-      signatureMediaId: string
-      signedByName: string
-      acknowledgementLocale: 'de' | 'en'
-    }) =>
-      completeWorkshopCheckIn(payload.orderId, {
-        expectedRevision: payload.expectedRevision,
-        signatureMediaId: payload.signatureMediaId,
-        signedByName: payload.signedByName,
-        acknowledgementLocale: payload.acknowledgementLocale,
-      }),
+    mutationFn: (payload: CompleteWorkshopCheckInPayload & { orderId: string }) =>
+      completeWorkshopCheckIn(payload.orderId, payload),
     onSuccess: (data, payload) => {
       queryClient.setQueryData(workshopCheckInKeys.record(payload.orderId), data)
     },
@@ -381,5 +398,70 @@ export function useSendCheckInProtocolEmail() {
       }
       return response.json()
     },
+  })
+}
+
+export type WorkshopCheckInAddendum = components['schemas']['WorkshopCheckInAddendumDto']
+
+export function useCheckInAddenda(orderId: string) {
+  return useQuery<WorkshopCheckInAddendum[]>({
+    queryKey: workshopCheckInKeys.addenda(orderId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/check-in/addenda`)
+      if (!response.ok) {
+        return parseCheckInErrorResponse(response)
+      }
+      return ((await response.json()) as { data: WorkshopCheckInAddendum[] }).data
+    },
+  })
+}
+
+export type CreateCheckInAddendumPayload = {
+  orderId: string
+  /** Stable for one dialog, so a repeated request is stored once. */
+  id: string
+  text: string
+  damage: { zoneId: string; type: string } | null
+  photos: File[]
+  signature: { name: string; image: Blob } | null
+  acknowledgementLocale: 'de' | 'en'
+}
+
+function addendumForm(payload: CreateCheckInAddendumPayload): FormData {
+  const form = new FormData()
+  form.append('id', payload.id)
+  form.append('text', payload.text)
+  form.append('acknowledgement_locale', payload.acknowledgementLocale)
+  if (payload.damage) {
+    form.append('zone_id', payload.damage.zoneId)
+    form.append('damage_type', payload.damage.type)
+  }
+  payload.photos.forEach((photo) => form.append('photos', photo))
+  if (payload.signature) {
+    form.append('signed_by_name', payload.signature.name)
+    form.append('acknowledgement_version', CHECK_IN_ADDENDUM_ACKNOWLEDGEMENT_VERSION)
+    form.append('signature', payload.signature.image, 'signature.png')
+  }
+  return form
+}
+
+export function useCreateCheckInAddendum() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...workshopCheckInKeys.all, 'addenda', 'create'],
+    mutationFn: async (payload: CreateCheckInAddendumPayload): Promise<WorkshopCheckInAddendum> => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${payload.orderId}/check-in/addenda`, {
+        method: 'POST',
+        body: addendumForm(payload),
+        timeoutMs: UPLOAD_TIMEOUT_MS,
+      })
+      if (!response.ok) {
+        return parseCheckInErrorResponse(response)
+      }
+      return response.json() as Promise<WorkshopCheckInAddendum>
+    },
+    // Also after an error: a request whose response was lost may have been stored.
+    onSettled: (_data, _error, payload) =>
+      queryClient.invalidateQueries({ queryKey: workshopCheckInKeys.addenda(payload.orderId) }),
   })
 }

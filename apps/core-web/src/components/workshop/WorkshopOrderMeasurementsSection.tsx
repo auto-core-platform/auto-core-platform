@@ -18,7 +18,7 @@ import {
   MEASUREMENT_WHEEL_SIDE_LABELS,
 } from '@/api/measurement-labels'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { DocumentRow, ROW_ACTION } from '@/components/document/DocumentRows'
 import {
   Dialog,
   DialogContent,
@@ -279,128 +279,136 @@ function MeasurementImportBody({
   )
 }
 
+/** Import of one brake or shaker test: choose the result, look at it, take it over. */
+function MeasurementImportDialog({
+  orderId,
+  deviceSources,
+  open,
+  onOpenChange,
+}: {
+  orderId: string
+  deviceSources: MeasurementImportBodyProps['deviceSources']
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const { t } = useTranslation('workshop')
+  const previewMutation = usePreviewWorkshopMeasurement(orderId)
+  const applyMutation = useApplyWorkshopMeasurement(orderId)
+  const [reference, setReference] = useState('')
+  const [deviceSourceId, setDeviceSourceId] = useState('')
+  const [preview, setPreview] = useState<MeasurementPreview | null>(null)
+  const selectedDeviceId = deviceSourceId || deviceSources[0]?.id || ''
+
+  const changeOpen = (next: boolean) => {
+    if (!next) {
+      setPreview(null)
+      previewMutation.reset()
+      applyMutation.reset()
+    }
+    onOpenChange(next)
+  }
+
+  const showPreview = async () => {
+    const result = await previewMutation.mutateAsync({
+      device_source_id: selectedDeviceId,
+      native_measurement_reference: reference.trim(),
+    })
+    setPreview(result)
+  }
+
+  const apply = async () => {
+    if (!preview?.fingerprint) return
+    await applyMutation.mutateAsync({ importId: preview.id, fingerprint: preview.fingerprint, version: preview.version })
+    changeOpen(false)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('measurementsSection.dialogTitle')}</DialogTitle>
+          <DialogDescription>{t('measurementsSection.dialogDescription')}</DialogDescription>
+        </DialogHeader>
+
+        <MeasurementImportBody
+          preview={preview}
+          deviceSources={deviceSources}
+          selectedDeviceId={selectedDeviceId}
+          onDeviceChange={setDeviceSourceId}
+          reference={reference}
+          onReferenceChange={setReference}
+          previewError={previewMutation.error}
+          applyError={applyMutation.error}
+        />
+
+        <DialogFooter className='gap-2'>
+          {preview ? (
+            <Button
+              disabled={applyMutation.isPending || preview.state !== 'READY_FOR_REVIEW' || !preview.fingerprint}
+              onClick={apply}
+            >
+              {t('measurementsSection.apply')}
+            </Button>
+          ) : (
+            <Button disabled={previewMutation.isPending || !reference.trim() || !selectedDeviceId} onClick={showPreview}>
+              {t('measurementsSection.preview')}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function WorkshopOrderMeasurementsSection({
   orderId,
 }: WorkshopOrderMeasurementsSectionProps) {
   const { t } = useTranslation('workshop')
   const [page, setPage] = useState(1)
   const { measurementsQuery, deviceSourcesQuery } = usePermittedMeasurementReads(orderId, page)
-  const previewMutation = usePreviewWorkshopMeasurement(orderId)
-  const applyMutation = useApplyWorkshopMeasurement(orderId)
-
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [reference, setReference] = useState('SYNTH-NATIVE-RESULT-1')
-  const [deviceSourceId, setDeviceSourceId] = useState('')
-  const [preview, setPreview] = useState<
-    Awaited<ReturnType<typeof previewMutation.mutateAsync>> | null
-  >(null)
-
+  const openImport = useCallback(() => setDialogOpen(true), [])
   const deviceSources = deviceSourcesQuery.data?.data ?? []
-  const selectedDeviceId = deviceSourceId || deviceSources[0]?.id || ''
-  const meta = measurementsQuery.data?.meta
-  const totalPages = meta?.pageCount ?? 1
-
-  const resetDialog = useCallback(() => {
-    setPreview(null)
-    previewMutation.reset()
-    applyMutation.reset()
-  }, [applyMutation, previewMutation])
-
-  const openImport = useCallback(() => {
-    resetDialog()
-    setDialogOpen(true)
-  }, [resetDialog])
+  const totalPages = measurementsQuery.data?.meta?.pageCount ?? 1
 
   const { access, measurementActions, measurementRecord, measurementRunContext } =
     useMeasurementSectionAction(orderId, t, openImport)
 
+  const rows = measurementsQuery.data?.data ?? []
+  // Without a test bench at this site there is nothing to import.
+  if (rows.length === 0 && deviceSources.length === 0) return null
+
   return (
-    <Card className='min-w-0 overflow-hidden'>
-      <CardHeader className='flex flex-col gap-3 space-y-0 sm:flex-row sm:items-center sm:justify-between'>
-        <div className='min-w-0'>
-          <CardTitle>{t('measurementsSection.title')}</CardTitle>
-        </div>
-        <RegistryActionButton
-          action={measurementActions[0]}
-          record={measurementRecord}
-          runContext={measurementRunContext}
-          access={access}
-          variant='outline'
-          showIcon={false}
-          className='shrink-0 self-start sm:self-center'
-        />
-      </CardHeader>
-      <CardContent className='space-y-2'>
-        <MeasurementList rows={measurementsQuery.data?.data ?? []} />
-        <MeasurementPagination page={page} totalPages={totalPages} setPage={setPage} />
-      </CardContent>
-
-      <Dialog
-        open={dialogOpen}
-        onOpenChange={(open) => {
-          if (!open) resetDialog()
-          setDialogOpen(open)
-        }}
+    <>
+      <DocumentRow
+        title={t('orderMeasurements.brakes')}
+        testId='order-brakes-row'
+        action={
+          deviceSources.length > 0 ? (
+            <RegistryActionButton
+              action={measurementActions[0]}
+              record={measurementRecord}
+              runContext={measurementRunContext}
+              access={access}
+              label={t('orderMeasurements.import')}
+              aria-label={t('measurementsSection.import')}
+              variant='outline'
+              size='sm'
+              showIcon={false}
+              className={ROW_ACTION}
+            />
+          ) : null
+        }
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('measurementsSection.dialogTitle')}</DialogTitle>
-            <DialogDescription>{t('measurementsSection.dialogDescription')}</DialogDescription>
-          </DialogHeader>
+        {rows.length > 0 ? (
+          <>
+            <MeasurementList rows={rows} />
+            <MeasurementPagination page={page} totalPages={totalPages} setPage={setPage} />
+          </>
+        ) : null}
+      </DocumentRow>
 
-          <MeasurementImportBody
-            preview={preview}
-            deviceSources={deviceSources}
-            selectedDeviceId={selectedDeviceId}
-            onDeviceChange={setDeviceSourceId}
-            reference={reference}
-            onReferenceChange={setReference}
-            previewError={previewMutation.error}
-            applyError={applyMutation.error}
-          />
-
-          <DialogFooter className='gap-2'>
-            {!preview ? (
-              <Button
-                disabled={
-                  previewMutation.isPending ||
-                  !reference.trim() ||
-                  !selectedDeviceId
-                }
-                onClick={async () => {
-                  const result = await previewMutation.mutateAsync({
-                    device_source_id: selectedDeviceId,
-                    native_measurement_reference: reference.trim(),
-                  })
-                  setPreview(result)
-                }}
-              >
-                {t('measurementsSection.preview')}
-              </Button>
-            ) : (
-              <Button
-                disabled={
-                  applyMutation.isPending ||
-                  preview.state !== 'READY_FOR_REVIEW' ||
-                  !preview.fingerprint
-                }
-                onClick={async () => {
-                  if (!preview.fingerprint) return
-                  await applyMutation.mutateAsync({
-                    importId: preview.id,
-                    fingerprint: preview.fingerprint,
-                    version: preview.version,
-                  })
-                  setDialogOpen(false)
-                  resetDialog()
-                }}
-              >
-                {t('measurementsSection.apply')}
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </Card>
+      <MeasurementImportDialog orderId={orderId} deviceSources={deviceSources} open={dialogOpen} onOpenChange={setDialogOpen} />
+    </>
   )
 }

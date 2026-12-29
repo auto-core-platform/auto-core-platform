@@ -1,4 +1,4 @@
-import type { PlannerBooking, PlannerGridResponse } from '@/api/workshop'
+import type { IntakeDayOrder, PlannerBooking, PlannerGridResponse } from '@/api/workshop'
 import { formatDate, formatTimeInZone } from '@/lib/format/display'
 
 export type IntakeTodayState = 'expected' | 'overdue' | 'accepted'
@@ -17,12 +17,26 @@ export interface IntakeTodayRow {
   state: IntakeTodayState
   /** The customer comes back for the rest: arrival is checked in on the order, not accepted again (AUT-4621). */
   secondVisit: boolean
+  /** Short reason for the visit; empty when none was noted. */
+  concern: string
+  loanerCar: boolean
+  checkInOpen: boolean
 }
 
 /** What a day-list row is built from: a bay booking, or a timed order that has no bay yet. */
 export type IntakeAppointment = Pick<
   PlannerBooking,
-  'orderId' | 'orderNumber' | 'status' | 'occupancyKind' | 'scheduledStartAt' | 'bringAt' | 'overdueSince' | 'customer' | 'carWithCustomer'
+  | 'orderId'
+  | 'orderNumber'
+  | 'status'
+  | 'occupancyKind'
+  | 'scheduledStartAt'
+  | 'bringAt'
+  | 'overdueSince'
+  | 'customer'
+  | 'carWithCustomer'
+  | 'reportedIssue'
+  | 'loanerCar'
 > & {
   vehicle: PlannerBooking['vehicle'] | null
 }
@@ -83,7 +97,30 @@ function toRow(booking: IntakeAppointment, now: number, timeZone: string): Intak
     ...vehicleColumns(booking.vehicle),
     state: stateOf(booking, now),
     secondVisit: Boolean(booking.carWithCustomer),
+    concern: booking.reportedIssue ?? '',
+    loanerCar: Boolean(booking.loanerCar),
+    checkInOpen: false,
   }
+}
+
+/** AUT-3923: who was accepted that day, open check-ins first, each group by the time of acceptance. */
+export function buildIntakeAcceptedRows(orders: IntakeDayOrder[], timeZone: string): IntakeTodayRow[] {
+  return [...orders]
+    .sort((a, b) => Number(b.checkInOpen) - Number(a.checkInOpen) || Date.parse(a.acceptedAt) - Date.parse(b.acceptedAt))
+    .map((order) => ({
+      orderId: order.orderId,
+      orderNumber: order.orderNumber,
+      time: formatTimeInZone(order.acceptedAt, timeZone) ?? '',
+      date: formatDate(order.acceptedAt, { timeZone }),
+      customerId: order.customer?.id ?? null,
+      customerName: order.customer?.displayName ?? '',
+      ...vehicleColumns(order.vehicle),
+      state: 'accepted',
+      secondVisit: false,
+      concern: order.reportedIssue ?? '',
+      loanerCar: order.loanerCar,
+      checkInOpen: order.checkInOpen,
+    }))
 }
 
 /** Today's appointments by start time. Floor occupancy and bookings that merely overlap today (started before `fromMs`) are left out. */

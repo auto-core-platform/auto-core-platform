@@ -40,6 +40,7 @@ function makeVersion(
     legal_hold: false,
     pdf_generated_at: null,
     pdf_generation_error: null,
+    customer_questions: [],
     ...overrides,
   }
 }
@@ -83,6 +84,8 @@ function makeEstimate(
     current_total_gross: null,
     deviation_pct: null,
     deviates: false,
+    intake_question_required: false,
+    remote_link_blocked: false,
     overrun_threshold_pct: '15.00',
     ...overrides,
   }

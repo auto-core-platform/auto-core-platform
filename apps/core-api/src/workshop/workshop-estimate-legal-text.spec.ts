@@ -49,12 +49,23 @@ describe('workshop estimate legal block', () => {
     expect(later.text_sha256).not.toBe(first.text_sha256);
   });
 
+  it('says under a new version id that the estimate is non-binding and an order costs money (AUT-3885)', () => {
+    const block = buildWorkshopEstimateLegalBlock({
+      freeOfCharge: false,
+      validUntilLabel: '24.10.2026',
+    });
+
+    expect(block.text_version).toBe('kv-legal-de-v2');
+    expect(block.paragraphs[0]).toContain('unverbindlich');
+    expect(block.paragraphs[0]).toContain('zahlungspflichtig');
+  });
+
   it('translates the block, ends with the one translation notice and keeps its own checksum (AUT-3884)', () => {
     const params = { freeOfCharge: true, validUntilLabel: '24.10.2026, 10:00' };
     const de = buildWorkshopEstimateLegalBlock(params);
     const en = buildWorkshopEstimateLegalBlockEn(params);
 
-    expect(en.text_version).toBe('kv-legal-en-v1');
+    expect(en.text_version).toBe('kv-legal-en-v2');
     expect(en.text_sha256).not.toBe(de.text_sha256);
     expect(en.paragraphs).toHaveLength(de.paragraphs.length + 1);
     expect(en.paragraphs.at(-1)).toBe(

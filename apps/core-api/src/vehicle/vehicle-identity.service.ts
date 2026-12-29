@@ -17,15 +17,49 @@ import type {
   VehicleIdentityProviderResult,
 } from './vehicle-identity.provider.js';
 import {
-  VEHICLE_IDENTITY_RESET,
   createIdentityInputFingerprint,
   normalizeVehicleIdentityValue,
   normalizeVehicleVin,
   stripVehicleIdentityResolutionState,
 } from './vehicle-identity.util.js';
 import { isValidVinFormat } from '../import/vin.validation.js';
+import { vehicleIdentityProviderUnavailable } from './vehicle-identity.errors.js';
+import {
+  mergeVehicleIdentity,
+  type VehicleIdentityDifference,
+} from './vehicle-identity-merge.js';
+import { loadVehicleMakeKey } from './vehicle-make-brand.js';
 
 const MAX_IDENTITY_TRANSACTION_ATTEMPTS = 2;
+
+const RESOLUTION_SELECT = {
+  id: true,
+  vin: true,
+  plate: true,
+  make: true,
+  model: true,
+  year: true,
+  engine_code: true,
+  fuel_type: true,
+  power_kw: true,
+  hsn: true,
+  tsn: true,
+  make_brand_id: true,
+  identity_resolution_generation: true,
+  identity_resolution_token: true,
+} satisfies Prisma.VehicleSelect;
+
+type ResolutionVehicle = Prisma.VehicleGetPayload<{
+  select: typeof RESOLUTION_SELECT;
+}>;
+
+/** Every value the lookup was compared against, so a concurrent edit is never overwritten. */
+function buildResolutionGuard(
+  tenantId: string,
+  vehicle: ResolutionVehicle,
+): Prisma.VehicleWhereInput {
+  return { ...vehicle, tenant_id: tenantId };
+}
 
 /** AUT-3647: data providers only know 17-character VINs, not the short chassis numbers of old vehicles. */
 function assertProviderVin(vin: string | null): void {
@@ -61,77 +95,39 @@ export class VehicleIdentityService {
     }
   }
 
+  /** Fills empty fields from the provider; differing filled fields are only reported. */
   async resolveIdentity(vehicleId: string) {
     const tenantId = await this.tenantContext.getTenantId();
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { id: vehicleId, tenant_id: tenantId },
-      select: {
-        id: true,
-        vin: true,
-        plate: true,
-        identity_resolution_generation: true,
-        identity_resolution_token: true,
-      },
+      select: RESOLUTION_SELECT,
     });
 
     if (!vehicle) {
       throw new NotFoundException(`Vehicle with ID ${vehicleId} not found`);
     }
 
-    const originalVin = vehicle.vin;
-    const vin = normalizeVehicleIdentityValue(originalVin);
+    const vin = normalizeVehicleIdentityValue(vehicle.vin);
     if (!vin) {
       throw new BadRequestException(
         'Vehicle VIN is required for identity resolution',
       );
     }
 
-    assertProviderVin(originalVin);
+    assertProviderVin(vehicle.vin);
 
-    const originalPlate = vehicle.plate;
-    const previousResolutionGeneration =
-      vehicle.identity_resolution_generation ?? null;
-    const previousResolutionToken = vehicle.identity_resolution_token ?? null;
-    const resolutionToken = randomUUID();
-    const plate = normalizeVehicleIdentityValue(originalPlate) || null;
-    const reset = await this.prisma.vehicle.updateMany({
-      where: {
-        id: vehicleId,
-        tenant_id: tenantId,
-        vin: originalVin,
-        plate: originalPlate,
-        identity_resolution_generation: previousResolutionGeneration,
-        identity_resolution_token: previousResolutionToken,
-      },
-      data: {
-        ...VEHICLE_IDENTITY_RESET,
-        make_brand_id: null,
-        identity_resolution_generation: resolutionToken,
-        identity_resolution_token: resolutionToken,
-      },
-    });
-
-    if (reset.count !== 1) {
-      throw new ConflictException(
-        'Vehicle VIN or plate changed before identity resolution; please retry',
-      );
+    if (!this.provider.isAvailable()) {
+      throw vehicleIdentityProviderUnavailable();
     }
 
+    // Nothing is written before the provider answered, so a failed lookup changes nothing.
     let resolvedIdentity: VehicleIdentityProviderResult;
     try {
-      resolvedIdentity = await this.provider.resolve({ vin, plate });
-    } catch (error: unknown) {
-      await this.prisma.vehicle.updateMany({
-        where: {
-          id: vehicleId,
-          tenant_id: tenantId,
-          vin: originalVin,
-          plate: originalPlate,
-          identity_resolution_generation: resolutionToken,
-          identity_resolution_token: resolutionToken,
-        },
-        data: { identity_resolution_token: null },
+      resolvedIdentity = await this.provider.resolve({
+        vin,
+        plate: normalizeVehicleIdentityValue(vehicle.plate) || null,
       });
+    } catch (error: unknown) {
       const message =
         error instanceof Error
           ? error.message
@@ -139,13 +135,9 @@ export class VehicleIdentityService {
       throw new BadGatewayException(message);
     }
 
-    await this.persistResolvedIdentity(
+    const differences = await this.persistResolvedIdentity(
       tenantId,
-      vehicleId,
-      originalVin,
-      vin,
-      originalPlate,
-      resolutionToken,
+      vehicle,
       resolvedIdentity,
     );
 
@@ -166,6 +158,7 @@ export class VehicleIdentityService {
     return {
       ...stripVehicleIdentityResolutionState(updatedVehicle),
       customer,
+      differences,
     };
   }
 
@@ -237,88 +230,69 @@ export class VehicleIdentityService {
     });
   }
 
+  /**
+   * Writes the lookup only while the car still holds what was read before the provider call.
+   * The audit extension records the old and new values of this update.
+   */
   private async persistResolvedIdentity(
     tenantId: string,
-    vehicleId: string,
-    originalVin: string | null,
-    vin: string,
-    originalPlate: string | null,
-    resolutionToken: string,
+    vehicle: ResolutionVehicle,
     resolvedIdentity: VehicleIdentityProviderResult,
     attempt = 1,
-  ): Promise<void> {
+  ): Promise<VehicleIdentityDifference[]> {
     try {
-      await this.prisma.$transaction(async (tx) => {
-        const makeBrand = await this.resolveMakeBrand(
-          tenantId,
-          resolvedIdentity.make,
-          tx,
+      return await this.prisma.$transaction(async (tx) => {
+        const makeKey = await loadVehicleMakeKey(tx, tenantId);
+        const { fill, differences } = mergeVehicleIdentity(
+          vehicle,
+          resolvedIdentity,
+          makeKey,
         );
-        const identityResolvedAt = new Date();
+        const makeAgrees = !differences.some(({ field }) => field === 'make');
+        const linkBrand =
+          makeAgrees &&
+          (fill.make !== undefined || vehicle.make_brand_id === null);
+        const makeBrand = linkBrand
+          ? await this.resolveMakeBrand(tenantId, resolvedIdentity.make, tx)
+          : null;
         const updated = await tx.vehicle.updateMany({
-          where: {
-            id: vehicleId,
-            tenant_id: tenantId,
-            vin: originalVin,
-            plate: originalPlate,
-            identity_resolution_generation: resolutionToken,
-            identity_resolution_token: resolutionToken,
-          },
+          where: buildResolutionGuard(tenantId, vehicle),
           data: {
-            make: resolvedIdentity.make,
-            model: resolvedIdentity.model,
-            ...(resolvedIdentity.year !== undefined
-              ? { year: resolvedIdentity.year }
+            ...fill,
+            ...(makeBrand ? { make_brand_id: makeBrand.id } : {}),
+            ...(resolvedIdentity.identity_keys
+              ? { identity_keys: resolvedIdentity.identity_keys }
               : {}),
-            ...(resolvedIdentity.engine_code !== undefined
-              ? { engine_code: resolvedIdentity.engine_code }
-              : {}),
-            ...(resolvedIdentity.fuel_type !== undefined
-              ? { fuel_type: resolvedIdentity.fuel_type }
-              : {}),
-            ...(resolvedIdentity.power_kw !== undefined
-              ? { power_kw: resolvedIdentity.power_kw }
-              : {}),
-            make_brand_id: makeBrand.id,
-            hsn: resolvedIdentity.hsn ?? null,
-            tsn: resolvedIdentity.tsn ?? null,
-            identity_keys: resolvedIdentity.identity_keys ?? Prisma.JsonNull,
             identity_input_fingerprint: createIdentityInputFingerprint(
-              vin,
-              originalPlate,
+              vehicle.vin,
+              vehicle.plate,
             ),
-            identity_resolved_at: identityResolvedAt,
+            identity_resolved_at: new Date(),
+            identity_resolution_generation: randomUUID(),
             identity_resolution_token: null,
           },
         });
 
         if (updated.count !== 1) {
           throw new ConflictException(
-            'Vehicle VIN or plate changed while resolving identity; please retry',
+            'Vehicle changed while resolving identity; please retry',
           );
         }
+        return differences;
       });
     } catch (error: unknown) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002' &&
-        attempt < MAX_IDENTITY_TRANSACTION_ATTEMPTS
-      ) {
-        return this.persistResolvedIdentity(
-          tenantId,
-          vehicleId,
-          originalVin,
-          vin,
-          originalPlate,
-          resolutionToken,
-          resolvedIdentity,
-          attempt + 1,
-        );
-      }
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
       ) {
+        if (attempt < MAX_IDENTITY_TRANSACTION_ATTEMPTS) {
+          return this.persistResolvedIdentity(
+            tenantId,
+            vehicle,
+            resolvedIdentity,
+            attempt + 1,
+          );
+        }
         throw new ConflictException(
           'Vehicle identity conflicted with another update; please retry',
         );

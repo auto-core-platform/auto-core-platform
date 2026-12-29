@@ -14,6 +14,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { missingReading } from '@/features/workshop/intake-values'
 import { useZeroTotalConfirm } from '../hooks/useZeroTotalConfirm'
 import { UnpricedLinesNote } from './UnpricedLinesNote'
 import { unpricedInvoiceLines } from './unpriced-lines'
@@ -47,6 +48,8 @@ interface IssueInvoiceConfirmDialogProps {
   loanerStatus?: string
   /** The order's tasks, to tell its package text lines from lines without a price. */
   orderTasks?: WorkshopTask[]
+  /** The order's km and fuel, to remind of values ticked "not readable" (AUT-3912). */
+  readings?: Parameters<typeof missingReading>[0]
   onCancel: () => void
   onConfirm: () => void
 }
@@ -79,6 +82,27 @@ function ZeroTotalConfirm({ confirmed, onChange }: { confirmed: boolean; onChang
       />
       {t('issueConfirm.zeroTotal')}
     </label>
+  )
+}
+
+/** What to check before issuing: a loaner still out, and km or fuel still missing (AUT-3912). */
+function PreIssueReminders({ loanerStatus, readings }: Pick<IssueInvoiceConfirmDialogProps, 'loanerStatus' | 'readings'>) {
+  const { t } = useTranslation('workshop')
+  const missing = [
+    readings && missingReading(readings, 'odometer') && t('orderHeader.intakeValues.missingOdometer'),
+    readings && missingReading(readings, 'fuelLevel') && t('orderHeader.intakeValues.missingFuel'),
+  ].filter(Boolean)
+  return (
+    <>
+      {loanerStatus === 'HANDED_OVER' && (
+        <Alert data-testid='issue-confirm-loaner-out'>{t('issueConfirm.loanerOut')}</Alert>
+      )}
+      {missing.length > 0 && (
+        <Alert data-testid='issue-confirm-missing-readings'>
+          {t('issueConfirm.readingsMissing', { values: missing.join(', ') })}
+        </Alert>
+      )}
+    </>
   )
 }
 
@@ -134,6 +158,7 @@ export function IssueInvoiceConfirmDialog({
   numberTaken,
   loanerStatus,
   orderTasks,
+  readings,
   onCancel,
   onConfirm,
 }: IssueInvoiceConfirmDialogProps) {
@@ -158,9 +183,7 @@ export function IssueInvoiceConfirmDialog({
         </dl>
         <UnpricedLinesNote lines={unpricedInvoiceLines(invoice, orderTasks)} testId='issue-confirm-unpriced-lines' />
         {zero.isZero && <ZeroTotalConfirm confirmed={zero.confirmed} onChange={zero.setConfirmed} />}
-        {loanerStatus === 'HANDED_OVER' && (
-          <Alert data-testid='issue-confirm-loaner-out'>{t('workshop:issueConfirm.loanerOut')}</Alert>
-        )}
+        <PreIssueReminders loanerStatus={loanerStatus} readings={readings} />
         <IssueFailureNotes missingFields={missingFields} customerId={invoice?.customer?.id} numberTaken={numberTaken} />
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isIssuing} className='max-sm:min-h-11'>

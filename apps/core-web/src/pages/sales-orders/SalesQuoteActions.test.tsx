@@ -1,23 +1,32 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fetchSalesQuotePdf } from '@/api/sales-quotes'
 import { accessForRole } from '@/access/test-access'
 import type { SalesOrder } from '@/api/types'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import { createSalesOrderCheckoutAction } from '@/features/actions/sales-order-row-actions'
+import { i18n } from '@/lib/i18n'
 import { viennaToday } from '@/lib/remaining-days'
 import { deSales } from '@/test/de-sales'
+import { salesOrderMainAction } from './sales-order-main-action'
+import { SalesOrderTotalsBar } from './SalesOrderTotalsBar'
 import { SalesQuoteActions } from './SalesQuoteActions'
 import { registerOrderFlush } from './sales-order-edit-flush'
+import { summarizeTax } from './sales-order-tax'
 import { defaultQuoteValidUntil, salesOrderDisplayStatus } from './sales-quote'
 
 const auth = vi.hoisted(() => ({ role: 'SALES' as 'SALES' | 'ACCOUNTING' }))
 const step = vi.hoisted(() => vi.fn())
+const running = vi.hoisted(() => ({ value: false }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
 vi.mock('@/api/sales-quotes', () => ({
-  useSalesQuoteStep: () => ({ mutateAsync: step, isPending: false }),
+  useSalesQuoteStep: () => ({ mutateAsync: step }),
+  useIsSalesQuoteStepRunning: () => running.value,
   fetchSalesQuotePdf: vi.fn(),
 }))
+vi.mock('@/api/down-payments', () => ({ useDownPayments: () => ({ data: [] }) }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -39,13 +48,30 @@ const expired = () => {
   return { quote_valid_until: day.toISOString() }
 }
 
-const renderActions = (order: SalesOrder) =>
+/** Header and totals bar as the page puts them: converting is the main action of the page (AUT-4741). */
+const renderActions = (order: SalesOrder, pending = false) => {
+  const may = { update: auth.role === 'SALES', invoice: false, purchase: false, openSupplierOrder: false, takePayment: false }
+  const next = salesOrderMainAction({
+    status: order.status, invoiceStatus: null, outstanding: 'none', loading: false, hasItems: true, downPaymentOpen: false,
+    supply: 'available', anyInStock: true, orderable: false, may,
+  })
+  const none = vi.fn()
   render(
-    <>
-      <SalesQuoteActions order={order} />
+    <MemoryRouter>
+      <SalesQuoteActions order={order} editorBlocked={pending} />
+      <SalesOrderTotalsBar
+        order={order}
+        totals={{ summary: summarizeTax([]), subtotal: 0, discount: 0 }}
+        actions={{
+          next, supply: { kind: 'available' }, outstanding: 'none', confirming: false, preparedOrderId: null, openDownPaymentId: null, pending,
+          checkout: { action: createSalesOrderCheckoutAction(i18n.getFixedT('de', 'sales')), record: order, context: { run: none }, reason: null },
+          onCreateInvoice: none, onCreatePartialInvoice: none, onOrderParts: none, onConfirmAndOrder: none,
+        }}
+      />
       <EntityActionConfirmHost />
-    </>,
+    </MemoryRouter>,
   )
+}
 
 const button = (name: string) => screen.queryByRole('button', { name })
 const moreButton = () => button(deSales.orders.detail.moreActions)
@@ -60,6 +86,7 @@ const text = deSales.orders.quote
 describe('SalesQuoteActions (AUT-3370)', () => {
   beforeEach(() => {
     auth.role = 'SALES'
+    running.value = false
     step.mockReset()
     vi.mocked(fetchSalesQuotePdf).mockReset()
     step.mockResolvedValue({ recipient: 'kunde@example.com' })
@@ -73,8 +100,16 @@ describe('SalesQuoteActions (AUT-3370)', () => {
     for (const name of [text.send, text.reject]) expect(entry(name)).not.toHaveAttribute('aria-disabled')
   })
 
+  it('WHEN a step runs THEN header and bar are locked together', () => {
+    running.value = true
+    renderActions(quote())
+    for (const name of [text.pdf, text.convert]) expect(button(name)).toBeDisabled()
+    openMenu()
+    for (const name of [text.send, text.reject]) expect(entry(name)).toHaveAttribute('aria-disabled', 'true')
+  })
+
   it('WHEN the record is an order THEN no quote action is shown', () => {
-    renderActions(quote({ status: 'DRAFT' }))
+    render(<SalesQuoteActions order={quote({ status: 'DRAFT' })} />)
     expect(screen.queryAllByRole('button')).toEqual([])
   })
 
@@ -177,7 +212,7 @@ describe('SalesQuoteActions (AUT-3370)', () => {
   )
 
   it('WHEN the line editor is blocked THEN no quote action can be started', () => {
-    render(<SalesQuoteActions order={quote()} editorBlocked />)
+    renderActions(quote(), true)
     for (const name of [text.pdf, text.convert]) expect(button(name)).toBeDisabled()
     openMenu()
     for (const name of [text.send, text.reject]) expect(entry(name)).toHaveAttribute('aria-disabled', 'true')

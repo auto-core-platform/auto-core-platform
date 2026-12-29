@@ -19,6 +19,8 @@ interface PickupDateTimeFieldProps {
   describedBy?: string
   /** Reports a date or time text that is not valid, so the caller can refuse to submit the previous value. */
   onTextInvalidChange?: (invalid: boolean) => void
+  /** Reports a time typed without a date: it is not part of `value` yet, but it is input. */
+  onPendingTimeChange?: (pending: boolean) => void
   /** Accessible name of the time input; defaults to the pickup one. */
   timeLabel?: string
 }
@@ -27,7 +29,7 @@ interface PickupDateTimeFieldProps {
  * Date (`TT.MM.JJJJ`) and 24-hour time of the promised pickup; unlike a native `datetime-local` the format does not
  * depend on the browser locale. The date label is the visible `<Label htmlFor={id}>` of the caller.
  */
-export function PickupDateTimeField({ id, value, onChange, invalid, describedBy, onTextInvalidChange, timeLabel }: PickupDateTimeFieldProps) {
+export function PickupDateTimeField({ id, value, onChange, invalid, describedBy, onTextInvalidChange, onPendingTimeChange, timeLabel }: PickupDateTimeFieldProps) {
   const { t } = useTranslation('workshop')
   const { date, time } = splitDateTime(value)
   const [pendingTime, setPendingTime] = useState('')
@@ -39,6 +41,11 @@ export function PickupDateTimeField({ id, value, onChange, invalid, describedBy,
   useEffect(() => {
     onTextInvalidChange?.(textInvalid)
   }, [textInvalid, onTextInvalidChange])
+
+  const timePending = !date && pendingTime !== ''
+  useEffect(() => {
+    onPendingTimeChange?.(timePending)
+  }, [timePending, onPendingTimeChange])
 
   const changeDate = (nextDate: string) => {
     if (!nextDate) {

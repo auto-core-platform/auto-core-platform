@@ -25,6 +25,10 @@ export interface NewVehicleForm {
 }
 
 export interface NewCustomerForm {
+  /** AUT-3925: "Privat / Firma"; a company needs its name, the person fields are its optional contact. */
+  type: 'PRIVATE' | 'COMPANY'
+  companyName: string
+  vatId: string
   firstName: string
   lastName: string
   email: string
@@ -70,7 +74,7 @@ export function emptyVehicleForm(): NewVehicleForm {
 }
 
 export function emptyCustomerForm(): NewCustomerForm {
-  return { firstName: '', lastName: '', email: '', phone: '', addressStreet: '', addressZip: '', addressCity: '' }
+  return { type: 'PRIVATE', companyName: '', vatId: '', firstName: '', lastName: '', email: '', phone: '', addressStreet: '', addressZip: '', addressCity: '' }
 }
 
 /** A fuel level is a whole percentage: 0 to 100 (the API refuses anything else). */
@@ -96,18 +100,32 @@ export function buildIntakeValuesPayload(
   odometer: string,
   fuelLevel: string,
   pickerlMode: boolean,
-): { odometer?: number; fuelLevel?: number } {
+  unreadable: UnreadableReadings = {},
+): { odometer?: number; fuelLevel?: number; odometerUnreadable?: true; fuelLevelUnreadable?: true } {
   if (pickerlMode) return {}
-  const parsedOdometer = parseOdometer(odometer).value
-  return {
-    ...(parsedOdometer !== undefined ? { odometer: parsedOdometer } : {}),
-    ...(isFuelLevelInRange(fuelLevel) ? { fuelLevel: Number(fuelLevel) } : {}),
-  }
+  return { ...odometerPayload(odometer, unreadable.odometer), ...fuelPayload(fuelLevel, unreadable.fuel) }
 }
 
-/** The required fields of a new quick-intake customer that are still blank (names and Straße, PLZ, Ort). */
-export function missingNewCustomerFields(customer: NewCustomerForm): (keyof NewCustomerForm)[] {
-  return (['firstName', 'lastName', 'addressStreet', 'addressZip', 'addressCity'] as const).filter(
+/** AUT-3912: ticked "not readable" at intake; then no number is asked for or sent. */
+export type UnreadableReadings = { odometer?: boolean; fuel?: boolean }
+
+function odometerPayload(odometer: string, unreadable?: boolean) {
+  if (unreadable) return { odometerUnreadable: true as const }
+  const value = parseOdometer(odometer).value
+  return value !== undefined ? { odometer: value } : {}
+}
+
+function fuelPayload(fuelLevel: string, unreadable?: boolean) {
+  if (unreadable) return { fuelLevelUnreadable: true as const }
+  return isFuelLevelInRange(fuelLevel) ? { fuelLevel: Number(fuelLevel) } : {}
+}
+
+export type NewCustomerTextField = Exclude<keyof NewCustomerForm, 'type'>
+
+/** The required fields of a new quick-intake customer that are still blank (name or company name, and Straße, PLZ, Ort). */
+export function missingNewCustomerFields(customer: NewCustomerForm): NewCustomerTextField[] {
+  const nameFields = customer.type === 'COMPANY' ? (['companyName'] as const) : (['firstName', 'lastName'] as const)
+  return [...nameFields, 'addressStreet' as const, 'addressZip' as const, 'addressCity' as const].filter(
     (field) => customer[field].trim() === '',
   )
 }
@@ -126,24 +144,38 @@ export type CanSubmitInput = {
   pickerlMode?: boolean
   /** AUT-2836: a planned order (future appointment): km and fuel may stay empty until the car is accepted. */
   planned?: boolean
+  /** AUT-3912 */
+  unreadable?: UnreadableReadings
   /** The picked existing customer still lacks names or address (AUT-2479): completed inline first. */
   customerIncomplete?: boolean
 }
 
 /** Key below `orderIntake.reason` of the first thing the user must still fix, or null when the order can be created. */
-export type IntakeSubmitReason = 'registration' | 'vehicle' | 'noCustomer' | 'vehicleData' | 'customer' | 'incomplete' | 'names' | 'address' | 'odometer' | 'odometerInvalid' | 'fuel' | 'fuelRange'
+export type IntakeSubmitReason = 'registration' | 'vehicle' | 'noCustomer' | 'vehicleData' | 'vehicleId' | 'make' | 'model' | 'year' | 'customer' | 'incomplete' | 'names' | 'companyName' | 'address' | 'odometer' | 'odometerInvalid' | 'fuel' | 'fuelRange'
 
-function newVehicleProblem(newVehicle: NewVehicleForm): boolean {
-  const complete = Boolean((newVehicle.vin.trim() || newVehicle.plate.trim()) && newVehicle.make.trim() && newVehicle.model.trim())
+/** First missing or wrong field of a new quick-intake vehicle, in form order. */
+function newVehicleReason({ vin, plate, make, model, year }: NewVehicleForm): IntakeSubmitReason | null {
+  if (!vin.trim() && !plate.trim()) return 'vehicleId'
+  if (!make.trim()) return 'make'
+  if (!model.trim()) return 'model'
   // The year may stay empty (AUT-2836); a typed one must be plausible.
-  return !complete || vehicleYearProblem(newVehicle.year) === 'range'
+  return vehicleYearProblem(year) === 'range' ? 'year' : null
 }
 
 function intakeValuesReason(input: CanSubmitInput): IntakeSubmitReason | null {
   if (input.pickerlMode) return null
+  return odometerReason(input) ?? fuelReason(input)
+}
+
+function odometerReason(input: CanSubmitInput): IntakeSubmitReason | null {
+  if (input.unreadable?.odometer) return null
   const odometer = parseOdometer(input.odometer)
   if (!odometer.valid) return 'odometerInvalid'
-  if (odometer.value === undefined && !input.planned) return 'odometer'
+  return odometer.value === undefined && !input.planned ? 'odometer' : null
+}
+
+function fuelReason(input: CanSubmitInput): IntakeSubmitReason | null {
+  if (input.unreadable?.fuel) return null
   if (isFuelLevelOutOfRange(input.fuelLevel)) return 'fuelRange'
   return input.planned || isFuelLevelInRange(input.fuelLevel) ? null : 'fuel'
 }
@@ -153,7 +185,8 @@ function selectionReason(input: CanSubmitInput): IntakeSubmitReason | null {
     return input.selectedVehicleId ? existingVehicleReason(input) : 'registration'
   }
   if (input.tab === 'existing') return existingVehicleReason(input)
-  if (newVehicleProblem(input.newVehicle)) return 'vehicleData'
+  const vehicleReason = newVehicleReason(input.newVehicle)
+  if (vehicleReason) return vehicleReason
   if (input.customerMode === 'existing') return existingCustomerReason(input)
   return newCustomerReason(input.newCustomer)
 }
@@ -173,6 +206,7 @@ function existingCustomerReason(input: CanSubmitInput): IntakeSubmitReason | nul
 function newCustomerReason(customer: NewCustomerForm): IntakeSubmitReason | null {
   const missing = missingNewCustomerFields(customer)
   if (missing.length === 0) return null
+  if (missing.includes('companyName')) return 'companyName'
   return missing.some((field) => field === 'firstName' || field === 'lastName') ? 'names' : 'address'
 }
 
@@ -182,6 +216,20 @@ export function intakeSubmitReason(input: CanSubmitInput): IntakeSubmitReason | 
 
 export function canSubmitOrder(input: CanSubmitInput): boolean {
   return intakeSubmitReason(input) === null
+}
+
+function newCustomerIdentity(customer: NewCustomerForm) {
+  const firstName = customer.firstName.trim()
+  const lastName = customer.lastName.trim()
+  if (customer.type !== 'COMPANY') return { firstName, lastName }
+  const vatId = customer.vatId.trim()
+  return {
+    customerType: 'COMPANY' as const,
+    companyName: customer.companyName.trim(),
+    ...(vatId ? { vatId } : {}),
+    ...(firstName ? { firstName } : {}),
+    ...(lastName ? { lastName } : {}),
+  }
 }
 
 export function buildRegisterPayload(
@@ -202,8 +250,7 @@ export function buildRegisterPayload(
     payload.customerId = selectedCustomerId
     return payload
   }
-  payload.firstName = newCustomer.firstName.trim()
-  payload.lastName = newCustomer.lastName.trim()
+  Object.assign(payload, newCustomerIdentity(newCustomer))
   payload.email = newCustomer.email.trim() || undefined
   payload.phone = newCustomer.phone.trim() || undefined
   payload.addressStreet = newCustomer.addressStreet.trim()

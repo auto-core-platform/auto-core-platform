@@ -9,6 +9,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import type { AbortWorkshopOrderDto } from './dto/abort-workshop-order.dto.js';
 import type { CancelWorkshopOrderDto } from './dto/cancel-workshop-order.dto.js';
+import type { UndoWorkshopIntakeDto } from './dto/undo-workshop-intake.dto.js';
+import {
+  executeGetIntakeUndoStatus,
+  executeUndoIntake,
+} from './workshop-order-intake-undo.helpers.js';
 import { executeAbortWorkshopOrder } from './workshop-order-abort.helpers.js';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
 import { assertVehicleYear } from '../vehicle/vehicle-year.validation.js';
@@ -48,6 +53,7 @@ import {
   generateNextWorkshopOrderNumber,
   type WorkshopIntakeServices,
 } from './workshop-intake.helpers.js';
+import { findSimilarIntakeHits } from './workshop-search-suggestions.js';
 import { loadIntakeValueChanges } from './workshop-intake-values-history.helpers.js';
 import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
 import {
@@ -361,6 +367,16 @@ export class WorkshopIntakeService {
     return this.withDetailExtras(normalizeWorkshopOrder(updated));
   }
 
+  async getIntakeUndoStatus(id: string) {
+    return executeGetIntakeUndoStatus(this.getServices(), id);
+  }
+
+  /** AUT-3915: an accepted appointment goes back to SCHEDULED, as it was before intake. */
+  async undoIntake(id: string, dto: UndoWorkshopIntakeDto) {
+    const restored = await executeUndoIntake(this.getServices(), id, dto);
+    return this.withDetailExtras(normalizeWorkshopOrder(restored));
+  }
+
   async getCancelPreview(id: string) {
     return executeGetCancelPreview(this.getServices(), id);
   }
@@ -389,6 +405,13 @@ export class WorkshopIntakeService {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
     const siteId = await services.siteContext.getSiteId();
-    return executeSearchWorkshop(services.prisma, tenantId, siteId, query);
+    return executeSearchWorkshop(services.prisma, tenantId, siteId, query, () =>
+      findSimilarIntakeHits(services.prisma, {
+        tenantId,
+        siteId,
+        role: services.tenantContext.getAuthenticatedUser()?.role ?? '',
+        query,
+      }),
+    );
   }
 }

@@ -29,7 +29,7 @@ test.describe('Approval link after the decision (AUT-1924)', () => {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ decision: 'APPROVED', decided_at: DECIDED_AT }),
+          body: JSON.stringify({ decision: 'APPROVED', decided_at: DECIDED_AT, confirmation_email: 'max.mustermann@example.at' }),
         })
       }
       const view = createMockPublicEstimateView(
@@ -41,9 +41,11 @@ test.describe('Approval link after the decision (AUT-1924)', () => {
     await page.goto(`/approve/${TOKEN}`)
     await page.getByRole('checkbox', { name: /Hinweise gelesen/ }).click()
     await page.getByRole('checkbox', { name: /unverbindliche Erklärung/ }).click()
-    await page.getByLabel('Vollständiger Name').fill('Max Mustermann')
-    await page.getByRole('button', { name: 'Kostenvoranschlag annehmen' }).click()
-    await expect(page.getByText('Vielen Dank. Ihre Entscheidung wurde gespeichert.')).toBeVisible()
+    await page.getByLabel('Vorname').fill('Max')
+    await page.getByLabel('Nachname').fill('Mustermann')
+    await page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' }).click()
+    await expect(page.getByText('Danke, Ihr Auftrag ist bei uns.')).toBeVisible()
+    await expect(page.getByText('Eine Bestätigung haben wir an max.mustermann@example.at geschickt.')).toBeVisible()
     // AUT-3882: the next step and the PDF are there right after the approval.
     await expect(page.getByText('Wir melden uns wegen des Termins.')).toBeVisible()
     const download = page.waitForEvent('download')
@@ -56,13 +58,13 @@ test.describe('Approval link after the decision (AUT-1924)', () => {
 
     await page.reload()
     const banner = page.getByTestId('recorded-decision')
-    await expect(banner).toContainText('Sie haben diesen Kostenvoranschlag am')
-    await expect(banner).toContainText('angenommen')
+    await expect(banner).toContainText('Sie haben die Arbeiten am')
+    await expect(banner).toContainText('beauftragt')
     await expect(page.getByText('Sommerreifen 205/55 R16')).toBeVisible()
     await expect(page.getByText('264,00').first()).toBeVisible()
     await expect(page.getByText(/abgelaufen oder wurde bereits verwendet/)).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Kostenvoranschlag annehmen' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Ablehnen' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Nicht beauftragen' })).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('approval-link-decided-approved-de-375', {
       body: await page.screenshot({ fullPage: true }),
@@ -90,13 +92,14 @@ test.describe('Approval link after the decision (AUT-1924)', () => {
     await page.goto(`/approve/${TOKEN}`)
     await page.getByRole('checkbox', { name: /Hinweise gelesen/ }).click()
     await page.getByRole('checkbox', { name: /unverbindliche Erklärung/ }).click()
-    await page.getByLabel('Vollständiger Name').fill('Max Mustermann')
-    await page.getByRole('button', { name: 'Kostenvoranschlag annehmen' }).click()
+    await page.getByLabel('Vorname').fill('Max')
+    await page.getByLabel('Nachname').fill('Mustermann')
+    await page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' }).click()
 
-    await expect(page.getByTestId('recorded-decision')).toContainText('angenommen')
+    await expect(page.getByTestId('recorded-decision')).toContainText('beauftragt')
     await expect(page.getByTestId('recorded-decision')).toBeInViewport({ ratio: 1 })
     await expect(page.getByText(/konnte nicht geladen werden/)).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Kostenvoranschlag annehmen' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Zahlungspflichtig beauftragen' })).toHaveCount(0)
     await testInfo.attach('approval-lost-response-recovered-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

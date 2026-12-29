@@ -39,10 +39,13 @@ export const WORKSHOP_ESTIMATE_APPROVAL_SELECT = {
   customer_reaction: true,
   note: true,
   recorded_by_user_id: true,
+  decline_reason: true,
+  decline_comment: true,
   recorded_by_user: { select: PERSON_NAME_USER_SELECT },
   typed_full_name: true,
   createdAt: true,
   tenant_id: true,
+  without_send: true,
   revoked_at: true,
   revoke_reason: true,
   revoked_by_customer: true,
@@ -71,6 +74,10 @@ export const WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT = {
   approvals: {
     select: WORKSHOP_ESTIMATE_APPROVAL_SELECT,
     orderBy: { decided_at: 'desc' },
+  },
+  customer_questions: {
+    select: { id: true, text: true, created_at: true },
+    orderBy: { created_at: 'asc' },
   },
 } satisfies Prisma.WorkshopEstimateVersionSelect;
 
@@ -127,6 +134,9 @@ function toWorkshopEstimateApprovalDto(
       : null,
     recorded_at: approval.createdAt.toISOString(),
     customer_name: approval.typed_full_name,
+    without_send: approval.without_send,
+    decline_reason: approval.decline_reason,
+    decline_comment: approval.decline_comment,
   };
 }
 
@@ -174,6 +184,11 @@ export function toWorkshopEstimateVersionSummaryDto(
       row.total_gross,
     ),
     revoked_approvals: toRevokedApprovalDtos(row.approvals),
+    customer_questions: row.customer_questions.map((question) => ({
+      id: question.id,
+      text: question.text,
+      asked_at: question.created_at.toISOString(),
+    })),
   };
 }
 
@@ -199,6 +214,8 @@ export function toWorkshopEstimateDto(params: {
     current_total_gross: string;
   } | null;
   sendEnabled: boolean;
+  intakeQuestionRequired: boolean;
+  remoteLinkBlocked: boolean;
   thresholdPct: string;
   liveTotalGross: string;
   customerSendBlockers: EstimateCustomerSendBlocker[];
@@ -224,6 +241,8 @@ export function toWorkshopEstimateDto(params: {
     })),
     overrun_warning: toWorkshopEstimateOverrunDto(params.overrun),
     send_enabled: params.sendEnabled,
+    intake_question_required: params.intakeQuestionRequired,
+    remote_link_blocked: params.remoteLinkBlocked,
     overrun_threshold_pct: params.thresholdPct,
     live_total_gross: params.liveTotalGross,
     customer_send_blockers: params.customerSendBlockers,

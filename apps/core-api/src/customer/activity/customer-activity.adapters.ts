@@ -439,6 +439,20 @@ function createVehicleNoticeAdapter(
   };
 }
 
+/** A signed protocol is the record of the loan; otherwise the order or the fleet page. */
+function loanerActivityLink(row: {
+  id: string;
+  workshop_order_id: string | null;
+  protocol_signatures?: { id: string }[];
+}): string {
+  if (row.protocol_signatures?.length) {
+    return `/workshop/loaner-bookings/${row.id}/print`;
+  }
+  return row.workshop_order_id
+    ? `/workshop/orders/${row.workshop_order_id}`
+    : '/workshop/loaner-vehicles';
+}
+
 function createLoanerBookingAdapter(
   prisma: PrismaService,
 ): CustomerActivitySourceAdapter {
@@ -470,6 +484,7 @@ function createLoanerBookingAdapter(
           workshop_order_id: true,
           createdAt: true,
           loaner_vehicle: { select: { display_name: true } },
+          protocol_signatures: { select: { id: true }, take: 1 },
         },
       });
       return rows.map((row) => ({
@@ -478,9 +493,7 @@ function createLoanerBookingAdapter(
         occurred_at: row.createdAt.toISOString(),
         title: row.loaner_vehicle.display_name,
         ref_id: row.id,
-        ref_link: row.workshop_order_id
-          ? `/workshop/orders/${row.workshop_order_id}`
-          : '/workshop/loaner-vehicles',
+        ref_link: loanerActivityLink(row),
         summary: {
           status: row.status,
           planned_from: row.planned_from.toISOString(),

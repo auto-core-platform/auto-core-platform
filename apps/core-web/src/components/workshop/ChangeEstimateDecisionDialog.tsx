@@ -51,7 +51,8 @@ function useRevoke(orderId: string, version: WorkshopEstimateVersionSummary, onC
     setError(null)
     try {
       await revoke.mutateAsync({ orderId, versionId: version.id, body })
-      toast.success(t('estimateCard.toast.decisionRevoked', { version: version.version }))
+      const toastKey = version.approval?.without_send ? 'decisionRevokedUnsent' : 'decisionRevoked'
+      toast.success(t(`estimateCard.toast.${toastKey}`, { version: version.version }))
       onClose()
     } catch (caught: unknown) {
       setError(
@@ -95,7 +96,7 @@ function ChangeForm({
       <DialogHeader>
         <div className="flex items-center gap-2">
           <DialogTitle>{title}</DialogTitle>
-          <InfoHint label={t('estimateDecision.change.hintLabel')}>{t('estimateDecision.change.effect')}</InfoHint>
+          <InfoHint label={t('estimateDecision.change.hintLabel')}>{t(approval.without_send ? 'estimateDecision.change.effectUnsent' : 'estimateDecision.change.effect')}</InfoHint>
         </div>
       </DialogHeader>
       <p className="text-sm">{describeApproval(approval)}</p>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useAddWorkshopCoreLine, useSetWorkshopCoreValue, type CoreLineKind } from '@/api/workshop-core-lines'
+import { SIDE_ACTION } from '@/components/document/SideCardHeader'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -27,6 +28,8 @@ type Props = {
   readOnly: boolean
   orderId: string
   taskId: string
+  /** Cmd+K opened the panel: whatever hides it has to show it. */
+  onOpen?: () => void
 }
 
 type PanelProps = Omit<Props, 'readOnly'> & { settings: CoreLineSettings }
@@ -176,7 +179,8 @@ function BatteryDepositOffer({ item, orderId, taskId }: Omit<PanelProps, 'settin
     <Button
       type='button'
       variant='outline'
-      className='min-h-11 text-xs whitespace-normal'
+      size='sm'
+      className={cn(SIDE_ACTION, 'whitespace-normal')}
       data-action-id={ENTITY_ACTION_IDS.workOrderCoreLines}
       disabled={add.isPending}
       onClick={() => void submit()}
@@ -188,13 +192,21 @@ function BatteryDepositOffer({ item, orderId, taskId }: Omit<PanelProps, 'settin
 
 /** Opens and closes the panel of one part line; also offered in Cmd+K. */
 function PartLineCore(props: PanelProps) {
-  const { item, settings, orderId } = props
+  const { item, settings, orderId, onOpen } = props
   const { t } = useTranslation('workshop')
   const [open, setOpen] = useState(false)
   const access = useActionAccess()
   const name = item.description || item.itemNo
   const record = useMemo(() => ({ id: orderId }), [orderId])
-  const context = useMemo(() => ({ openCoreLines: () => setOpen(true) }), [])
+  const context = useMemo(
+    () => ({
+      openCoreLines: () => {
+        setOpen(true)
+        onOpen?.()
+      },
+    }),
+    [onOpen],
+  )
   const definitions = useMemo(
     () => [createCoreLinesAction(t('coreLines.paletteLabel', { name }), `${ENTITY_ACTION_IDS.workOrderCoreLines}.${sanitizeActionIdSegment(item.id)}`)],
     [item.id, name, t],
@@ -213,8 +225,9 @@ function PartLineCore(props: PanelProps) {
       {settings.country === 'DE' && item.starterBattery && <BatteryDepositOffer {...props} />}
       <Button
         type='button'
-        variant='ghost'
-        className='min-h-11 px-2 text-xs'
+        variant='outline'
+        size='sm'
+        className={SIDE_ACTION}
         data-action-exempt='ui-state'
         aria-expanded={open}
         aria-label={t('coreLines.toggleAria', { name })}

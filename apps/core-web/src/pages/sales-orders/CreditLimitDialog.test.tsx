@@ -1,8 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { deSales } from '@/test/de-sales'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { CreditLimitDialog } from './CreditLimitDialog'
 import { openCreditLimitWarning, setCreditLimitWarning } from './credit-limit-warning-store'
+import { registerOrderFlush } from './sales-order-edit-flush'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 
 const mutateAsync = vi.fn()
@@ -26,11 +28,12 @@ const overLimit = Object.assign(new Error('over'), {
   },
 })
 
+const onDone = vi.fn(async () => undefined)
 function Confirm() {
   const advance = useSalesOrderAdvanceStatusHandler()
   return (
     <>
-      <button type="button" onClick={() => void advance('so-1', 'CONFIRMED')}>
+      <button type="button" onClick={() => void advance('so-1', 'CONFIRMED', onDone)}>
         confirm
       </button>
       <CreditLimitDialog />
@@ -52,6 +55,27 @@ describe('CreditLimitDialog (AUT-4520)', () => {
   afterEach(() => {
     act(() => setCreditLimitWarning(null))
     cleanup()
+  })
+
+  it('WHEN the step goes through with a reason THEN what follows it runs, not before', async () => {
+    const dialog = await openWarning()
+    expect(onDone).not.toHaveBeenCalled()
+    mutateAsync.mockResolvedValueOnce('so-1')
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Stammkunde' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: deSales.orders.creditLimit.submit }))
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
+    expect(mutateAsync).toHaveBeenLastCalledWith({ orderId: 'so-1', status: 'CONFIRMED', creditLimitReason: 'Stammkunde' })
+  })
+
+  it.each([[true, 1], [false, 0]])('WHEN saving the open lines answers %s THEN the status is sent %i times', async (saved, times) => {
+    mutateAsync.mockResolvedValueOnce('so-1')
+    const unregister = registerOrderFlush('so-1', async () => saved)
+    render(<Confirm />)
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'confirm' })))
+    expect(mutateAsync).toHaveBeenCalledTimes(times)
+    expect(onDone).toHaveBeenCalledTimes(times)
+    unregister()
+    mutateAsync.mockReset()
   })
 
   it('shows limit, used amount and this document', async () => {

@@ -37,6 +37,13 @@ describe('OrderLoanerBookDialog', () => {
     availability = { isError: false, isLoading: false, data: { data: [free('v1', 'Polo'), { vehicle: vehicle('v2', 'Golf'), available: false }] } }
   })
 
+  it('names each free car with its plate (AUT-4000)', () => {
+    availability.data = { data: [{ vehicle: { ...vehicle('v1', 'VW Polo'), vehicle: { plate: 'W-ERS1UA' } }, available: true }] }
+    render(<OrderLoanerBookDialog target={target} onClose={vi.fn()} />)
+
+    expect(screen.getByRole('button', { name: 'W-ERS1UA · VW Polo' })).toBeInTheDocument()
+  })
+
   // WHEN the dialog opens THEN only free cars are listed and booking needs a choice.
   it('lists only free cars and books the chosen one for the order and its customer', async () => {
     const onClose = vi.fn()
@@ -102,6 +109,38 @@ describe('OrderLoanerBookDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
     expect(screen.getByRole('button', { name: 'orderLoaner.book' })).toBeEnabled()
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
+  // AUT-3997: the booking warns about an expired Pickerl and still books.
+  it('warns about an expired Pickerl of the chosen car without blocking', () => {
+    const pickerl = { dueMonth: '2024-01', latestValidUntil: '2024-05-31' }
+    availability = { isError: false, isLoading: false, data: { data: [{ vehicle: { ...vehicle('v1', 'Polo'), pickerl }, available: true }] } }
+    render(<OrderLoanerBookDialog target={target} onClose={vi.fn()} />)
+    expect(screen.queryByTestId('loaner-pickerl-notice')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
+    expect(screen.getByTestId('loaner-pickerl-notice').textContent).toBe('loaner.pickerl.expired · loaner.pickerl.handOverClosed')
+    expect(screen.getByRole('button', { name: 'orderLoaner.book' })).toBeEnabled()
+  })
+
+  // AUT-4002: a loan over 14 days needs a confirmation before the API accepts it.
+  it('blocks a long period until confirmed, sends the confirmation and asks again for another date', async () => {
+    mutateAsync.mockResolvedValue({})
+    const long = { ...target, schedule: { scheduledStartAt: '2099-01-02T08:00:00.000Z', scheduledEndAt: '2099-01-30T17:00:00.000Z' } }
+    render(<OrderLoanerBookDialog target={long} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
+    const book = screen.getByRole('button', { name: 'orderLoaner.book' })
+    expect(book).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason').textContent).toBe('loaner.longPeriod.required')
+
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(book).toBeEnabled()
+    fireEvent.change(screen.getByLabelText('loaner.plannedTo'), { target: { value: '2101-01-30T17:00' } })
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'orderLoaner.book' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ confirmLongPeriod: true })))
   })
 
   it('renders nothing without a target', () => {

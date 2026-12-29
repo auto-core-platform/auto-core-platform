@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { registerGermanUiForTests } from "@/test/german-ui";
 import {
   CheckoutSummary,
@@ -54,7 +54,7 @@ function renderCheckout(lines: ReturnType<typeof row>[]) {
   } as unknown as CheckoutSummaryProps & CheckoutActionBindingProps;
   render(
     <MemoryRouter>
-      <CheckoutSummary {...props} />
+      <CheckoutSummary {...props} onClose={vi.fn()} />
     </MemoryRouter>,
   );
 }
