@@ -36,7 +36,7 @@ declare module 'i18next' {
    * is reported by the i18next signature.
    */
   interface TFunction<Ns extends Namespace = DefaultNamespace, KPrefix = undefined> {
-    (key: ParseKeys<Ns, {}, KPrefix>, options?: PlainOptions): string
+    (key: ParseKeys<Ns, PlainOptions, KPrefix>, options?: PlainOptions): string
     <const N extends FlatNamespace>(key: ParseKeys<N>, options: PlainOptions<N> & { ns: N }): string
     (key: string, options: PlainOptions<Namespace> & { defaultValue: string }): string
     (key: string, defaultValue: string): string
