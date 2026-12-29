@@ -34,43 +34,54 @@ export function useOrderDocuments(orderId: string, enabled: boolean) {
   })
 }
 
-function useDocumentMutation<TInput>(orderId: string, run: (input: TInput) => Promise<unknown>) {
+function useRefreshDocuments(orderId: string) {
   const queryClient = useQueryClient()
-  return useMutation({
-    mutationKey: ['workshop', 'order', 'documents'],
-    mutationFn: run,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: documentsKey(orderId) }),
-  })
+  return () => queryClient.invalidateQueries({ queryKey: documentsKey(orderId) })
 }
 
 export function useUploadOrderDocument(orderId: string) {
-  return useDocumentMutation(orderId, (file: File) => {
-    const body = new FormData()
-    body.set('file', file)
-    return request(documentsUrl(orderId), 'Failed to upload the file', { method: 'POST', body })
+  const onSettled = useRefreshDocuments(orderId)
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'documents', 'upload'],
+    mutationFn: (file: File) => {
+      const body = new FormData()
+      body.set('file', file)
+      return request(documentsUrl(orderId), 'Failed to upload the file', { method: 'POST', body })
+    },
+    onSettled,
   })
 }
 
 export function useSetOrderDocumentCategory(orderId: string) {
-  return useDocumentMutation(orderId, ({ id, category }: { id: string; category: OrderDocumentCategory }) =>
-    request(`${documentsUrl(orderId)}/${id}`, 'Failed to change the kind', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ category }),
-    }),
-  )
+  const onSettled = useRefreshDocuments(orderId)
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'documents', 'category'],
+    mutationFn: ({ id, category }: { id: string; category: OrderDocumentCategory }) =>
+      request(`${documentsUrl(orderId)}/${id}`, 'Failed to change the kind', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category }),
+      }),
+    onSettled,
+  })
 }
 
 export function useDeleteOrderDocument(orderId: string) {
-  return useDocumentMutation(orderId, (id: string) =>
-    request(`${documentsUrl(orderId)}/${id}`, 'Failed to delete the file', { method: 'DELETE' }),
-  )
+  const onSettled = useRefreshDocuments(orderId)
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'documents', 'delete'],
+    mutationFn: (id: string) => request(`${documentsUrl(orderId)}/${id}`, 'Failed to delete the file', { method: 'DELETE' }),
+    onSettled,
+  })
 }
 
 export function useRestoreOrderDocument(orderId: string) {
-  return useDocumentMutation(orderId, (id: string) =>
-    request(`${documentsUrl(orderId)}/${id}/restore`, 'Failed to restore the file', { method: 'POST' }),
-  )
+  const onSettled = useRefreshDocuments(orderId)
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'documents', 'restore'],
+    mutationFn: (id: string) => request(`${documentsUrl(orderId)}/${id}/restore`, 'Failed to restore the file', { method: 'POST' }),
+    onSettled,
+  })
 }
 
 export async function fetchOrderDocument(orderId: string, documentId: string): Promise<Blob> {
