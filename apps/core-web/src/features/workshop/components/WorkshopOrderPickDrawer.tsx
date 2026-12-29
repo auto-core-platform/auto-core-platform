@@ -20,6 +20,7 @@ import { SuccessorPalette } from '@/features/workshop/SuccessorPalette'
 import type { WorkshopOrder } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 import { Badge } from '@/components/ui/badge'
+import { OrderPriorityBadge } from '@/components/workshop/OrderPriorityBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -457,11 +458,12 @@ function PickToteField({ assignedId, isLoading, ...picker }: PickToteFieldProps)
   )
 }
 
-function PickDrawerOrderBadges({ orderNumber, statusLabel }: { orderNumber: string | undefined; statusLabel: string }) {
-  if (!orderNumber) return null
+function PickDrawerOrderBadges({ order, statusLabel }: { order: WorkshopOrder | null | undefined; statusLabel: string }) {
+  if (!order?.order_number) return null
   return (
     <>
-      <Badge variant='outline'>{orderNumber}</Badge>
+      <Badge variant='outline'>{order.order_number}</Badge>
+      <OrderPriorityBadge priority={order.priority} />
       <Badge variant='outline' className='max-w-full whitespace-normal text-left break-words'>
         {statusLabel}
       </Badge>
@@ -709,7 +711,7 @@ function WorkshopOrderPickDrawerBody({
               {t('pick.drawer.title')}
             </SheetTitle>
             <div className='mt-2 flex flex-wrap items-center gap-2'>
-              <PickDrawerOrderBadges orderNumber={order?.order_number} statusLabel={statusLabel} />
+              <PickDrawerOrderBadges order={order} statusLabel={statusLabel} />
               <PickDrawerLinesBadge
                 isOrderLoading={isOrderLoading}
                 hasOrder={Boolean(order)}

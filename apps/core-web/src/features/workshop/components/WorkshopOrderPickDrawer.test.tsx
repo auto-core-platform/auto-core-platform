@@ -405,6 +405,20 @@ describe('WorkshopOrderPickDrawer', () => {
     })
   })
 
+  it.each([
+    ['URGENT', 1],
+    [null, 0],
+  ])('shows the Dringend badge in the drawer for priority %s (AUT-4087)', (priority, expected) => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: { ...createOrder('tote-1'), priority }, isLoading: false })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.queryAllByText(deWorkshop.orderPriorityBadge.URGENT)).toHaveLength(expected)
+  })
+
   it('shows fully picked lines greyed with a check, without an input, and blocks confirm', () => {
     mocked(workshopApi.useWorkshopOrder).mockReturnValue({
       data: createOrder('tote-1', 2, 'IN_PROGRESS', 2),

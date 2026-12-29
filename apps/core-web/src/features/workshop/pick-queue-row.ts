@@ -8,6 +8,7 @@ type PickQueueOrder = NonNullable<ReturnType<typeof useWorkshopPickList>['data']
 export interface WorkshopPickQueueRow {
   id: string
   orderNo: string
+  priority: PickQueueOrder['priority']
   customer: string
   vehicle: string
   plate: string
@@ -27,6 +28,7 @@ export function toPickQueueRow(order: PickQueueOrder): WorkshopPickQueueRow {
   return {
     id: order.id,
     orderNo: order.order_number ?? order.id,
+    priority: order.priority ?? null,
     customer: getWorkshopCustomerDisplayName(order),
     vehicle: `${formatVehicleLabel(order.vehicle)}`,
     plate: order.vehicle.plate ?? '',

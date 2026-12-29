@@ -1205,7 +1205,8 @@
         "mechanic": "Mechaniker",
         "progress": "Offen / Positionen",
         "staging": "Kommissionierung",
-        "approval": "Freigabe"
+        "approval": "Freigabe",
+        "priority": "Priorität"
       },
       "progress": {
         "quantity": "{{picked}} von {{required}} bereitgelegt",

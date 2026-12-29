@@ -17,8 +17,8 @@ export function useWorkshopPickList(queryParams?: DataTableQueryParams, when: Pi
     queryFn: async () => {
       const url = buildDataTableUrl(`${WORKSHOP_API}/pick-list`, queryParams, {
         searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
-        // Pick progress (open, partial) and estimate approval (waiting) facets: the API filters them.
-        exactFilterMap: { pickState: 'pickState', approval: 'approval' },
+        // Pick progress, estimate approval (waiting) and priority facets: the API filters them.
+        exactFilterMap: { pickState: 'pickState', approval: 'approval', priority: 'priority' },
         extraParams: when === 'all' ? undefined : { when },
       })
       const response = await fetchWithAuth(url)
