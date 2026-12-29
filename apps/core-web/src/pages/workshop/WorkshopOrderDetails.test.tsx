@@ -2252,6 +2252,36 @@ describe("WorkshopOrderDetails Characterization", () => {
       );
     });
 
+    // AUT-4060: the "Was fehlt noch?" hint never blocks the invoice.
+    it("still creates the draft while more time is clocked than billed", async () => {
+      setupDefaultMocks({
+        ...completedOrder,
+        tasks: [
+          {
+            id: "task-over",
+            title: "Bremsen",
+            done: true,
+            status: "DONE",
+            trackedHours: 2.5,
+            lineItems: [{ id: "line-over", type: "LABOR", itemNo: "AW-1", description: "Bremsen", qty: 1, unitPrice: 50 }],
+          },
+        ],
+      });
+      const mockCreate = vi.fn().mockResolvedValue({ id: "inv-draft-1", invoice_number: "RE-2026-0099" });
+      asMock(invoicesApi.useCreateDraftInvoice).mockReturnValue(createMutationMock({ mutateAsync: mockCreate }));
+      renderComponent();
+
+      fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
+
+      expect(screen.getByTestId("checkout-missing-work")).toHaveTextContent("Bremsen: 2,50 h gestempelt, 1,00 h verrechnet");
+      const createDraft = screen.getByRole("button", { name: checkoutSummaryCopy.createDraft });
+      expect(createDraft).toBeEnabled();
+      fireEvent.click(createDraft);
+      await waitFor(() => {
+        expect(mockCreate).toHaveBeenCalledWith("order-1");
+      });
+    });
+
     it("shows the product draft number rather than a UUID in the Abrechnung invoice label", () => {
       const invoiceId = "70aa2593-fe13-493b-bb44-632d4fbf8b8b";
       setupDefaultMocks({ ...completedOrder, invoice: { id: invoiceId } });
