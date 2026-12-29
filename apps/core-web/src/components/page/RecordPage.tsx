@@ -11,7 +11,7 @@ import { useMainActionShortcut } from '@/components/document/use-main-action-sho
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
-import { CardPlaceContext } from '@/components/ui/card-place'
+import { CardPlaceContext } from '@/lib/utils'
 import { placePageActions, type PageAction } from './page-actions'
 
 export type PageFact = DocumentFact & {

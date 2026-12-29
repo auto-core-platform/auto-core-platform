@@ -1,7 +1,6 @@
 import * as React from "react"
 
-import { cn } from "@/lib/utils"
-import { useCardPlace, type CardPlace } from "./card-place"
+import { CardPlaceContext, cn, type CardPlace } from "@/lib/utils"
 
 type CardPart = "card" | "header" | "title" | "content" | "footer"
 
@@ -24,7 +23,7 @@ const PLACE: Record<CardPlace, Record<CardPart, string>> = {
   },
 }
 
-const usePlaceClass = (part: CardPart) => PLACE[useCardPlace()][part]
+const usePlaceClass = (part: CardPart) => PLACE[React.useContext(CardPlaceContext)][part]
 
 const Card = React.forwardRef<
   HTMLDivElement,
