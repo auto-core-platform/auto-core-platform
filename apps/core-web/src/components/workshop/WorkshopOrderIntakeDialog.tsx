@@ -442,6 +442,7 @@ export function WorkshopOrderIntakeDialog({
       textsChanged: texts.changed,
       loanerRequested: loaner.requested,
       payerChanged: payer.changed,
+      whoPaysChanged: whoPays.changed,
       blockOverride: blockOverride.overrideEnabled,
       blockOverrideReason: blockOverride.overrideReason,
       payerBlockOtherPayer: blockOverride.payer.otherPayer,

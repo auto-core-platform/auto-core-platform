@@ -16,6 +16,7 @@ const RESTORED_COLUMNS = {
   callback_phone: true,
   approval_limit_cents: true,
   bill_to_customer_id: true,
+  default_cost_bearer: true,
   approver_kind: true,
   approver_customer_id: true,
   payer_order_number: true,

@@ -19,10 +19,21 @@ type Takeover = Pick<ScheduledOrderDecision, 'takesOver' | 'order'>
 function useBearerChoice(taken: Takeover['order']) {
   const orderId = taken?.id ?? null
   const [picked, setPicked] = useState<{ orderId: string | null; bearer: CostBearer } | null>(null)
+  const stored = taken?.default_cost_bearer ?? 'CUSTOMER'
+  const bearer = picked && picked.orderId === orderId ? picked.bearer : stored
   return {
-    bearer: picked && picked.orderId === orderId ? picked.bearer : (taken?.default_cost_bearer ?? 'CUSTOMER'),
+    bearer,
+    changed: bearer !== stored,
     select: (bearer: CostBearer) => setPicked({ orderId, bearer }),
     reset: () => setPicked(null),
+  }
+}
+
+/** What the create sends: a takeover always names the shown payer, a new order only another one than the customer. */
+function whoPaysPayload(bearer: CostBearer | null, recipient: Recipient | null, takesOver: boolean) {
+  return {
+    ...(bearer && (takesOver || bearer !== 'CUSTOMER') ? { defaultCostBearer: bearer } : {}),
+    ...(recipient ? { billToCustomerId: recipient.id } : {}),
   }
 }
 
@@ -52,10 +63,9 @@ export function useIntakeWhoPays(
     recipient,
     setRecipient,
     payerStatus: availability.data?.status,
-    payload: {
-      ...(splitEnabled && (decision.takesOver || bearer !== 'CUSTOMER') ? { defaultCostBearer: bearer } : {}),
-      ...(!hidden && recipient ? { billToCustomerId: recipient.id } : {}),
-    },
+    /** A choice that closing the dialog would lose (AUT-3921). */
+    changed: (splitEnabled && choice.changed) || recipient !== null,
+    payload: whoPaysPayload(splitEnabled ? bearer : null, hidden ? null : recipient, decision.takesOver),
     reset: () => {
       choice.reset()
       setRecipient(null)

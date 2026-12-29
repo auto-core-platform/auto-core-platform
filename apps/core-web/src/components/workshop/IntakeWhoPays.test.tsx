@@ -51,6 +51,7 @@ function Harness({ hidden = false, decision = NEW_ORDER }: { hidden?: boolean; d
     <MemoryRouter>
       <IntakeWhoPays state={whoPays} customerId="cust-1" />
       <output data-testid="payload">{JSON.stringify(whoPays.payload)}</output>
+      <output data-testid="changed">{String(whoPays.changed)}</output>
     </MemoryRouter>
   )
 }
@@ -145,6 +146,16 @@ describe('IntakeWhoPays (AUT-3911)', () => {
     fireEvent.click(radio(deEnums.costBearer.INTERNAL))
     view.rerender(<Harness decision={takeover('GOODWILL')} />)
     expect(radio(deEnums.costBearer.GOODWILL)).toBeChecked()
+  })
+
+  it('WHEN another payer is picked THEN closing has something to lose, and not after picking the shown one again', () => {
+    render(<Harness decision={takeover('WARRANTY')} />)
+    const changed = () => screen.getByTestId('changed').textContent
+    expect(changed()).toBe('false')
+    fireEvent.click(radio(deEnums.costBearer.CUSTOMER))
+    expect(changed()).toBe('true')
+    fireEvent.click(radio(deEnums.costBearer.WARRANTY))
+    expect(changed()).toBe('false')
   })
 
   it('WHEN the dialog is reset THEN Kunde is preselected again', () => {
