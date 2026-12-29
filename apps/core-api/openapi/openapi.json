@@ -21273,6 +21273,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/part-successors": {
+      "get": {
+        "operationId": "WorkshopController_getPartSuccessors",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Last part of the supersession chain for each superseded part on the order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPartSuccessorsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/pick-lines/{lineId}/release-ordered": {
       "post": {
         "operationId": "WorkshopController_releaseOrderedPickLine",
@@ -89018,6 +89049,126 @@
           "lines"
         ]
       },
+      "CatalogPartSupersededByDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierPartNumber": {
+            "type": "string"
+          },
+          "quantityOnHand": {
+            "type": "number",
+            "description": "Stock of the successor at the active site"
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "supplierPartNumber",
+          "quantityOnHand"
+        ]
+      },
+      "CatalogPartSearchItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Stock item id when the hit is a stock item; null for a master-part hit (free text when added)."
+          },
+          "supplierPartNumber": {
+            "type": "string"
+          },
+          "oemNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantityOnHand": {
+            "type": "number"
+          },
+          "binLocation": {
+            "type": "string",
+            "nullable": true
+          },
+          "costPrice": {
+            "type": "number",
+            "nullable": true
+          },
+          "retailPrice": {
+            "type": "number",
+            "nullable": true
+          },
+          "discontinued": {
+            "type": "boolean",
+            "description": "Deactivated stock item with stock left (AUT-3143)"
+          },
+          "supersededBy": {
+            "description": "Last part of the supersession chain of a superseded stock item (AUT-4058)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CatalogPartSupersededByDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "catalogItemId",
+          "supplierPartNumber",
+          "oemNumber",
+          "description",
+          "brand",
+          "quantityOnHand",
+          "binLocation",
+          "costPrice",
+          "retailPrice"
+        ]
+      },
+      "WorkshopPartSuccessorDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The superseded stock item on the order"
+          },
+          "successor": {
+            "$ref": "#/components/schemas/CatalogPartSearchItemDto"
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "successor"
+        ]
+      },
+      "WorkshopPartSuccessorsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopPartSuccessorDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "ReleaseOrderedPickLineResponseDto": {
         "type": "object",
         "properties": {
@@ -108685,66 +108836,6 @@
           "standardHours",
           "hourlyRate",
           "categoryName"
-        ]
-      },
-      "CatalogPartSearchItemDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "catalogItemId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "Stock item id when the hit is a stock item; null for a master-part hit (free text when added)."
-          },
-          "supplierPartNumber": {
-            "type": "string"
-          },
-          "oemNumber": {
-            "type": "string",
-            "nullable": true
-          },
-          "description": {
-            "type": "string"
-          },
-          "brand": {
-            "type": "string",
-            "nullable": true
-          },
-          "quantityOnHand": {
-            "type": "number"
-          },
-          "binLocation": {
-            "type": "string",
-            "nullable": true
-          },
-          "costPrice": {
-            "type": "number",
-            "nullable": true
-          },
-          "retailPrice": {
-            "type": "number",
-            "nullable": true
-          },
-          "discontinued": {
-            "type": "boolean",
-            "description": "Deactivated stock item with stock left (AUT-3143)"
-          }
-        },
-        "required": [
-          "id",
-          "catalogItemId",
-          "supplierPartNumber",
-          "oemNumber",
-          "description",
-          "brand",
-          "quantityOnHand",
-          "binLocation",
-          "costPrice",
-          "retailPrice"
         ]
       },
       "CatalogSearchMetaDto": {

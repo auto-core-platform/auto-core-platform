@@ -22,7 +22,7 @@ function PickHere({ orderId }: { orderId: string }) {
       <Button type='button' variant='outline' size='sm' className={SIDE_ACTION} data-action-exempt='ui-state' onClick={() => setOpen(true)}>
         {t('partBlockers.pick')}
       </Button>
-      <WorkshopOrderPickDrawer open={open} orderId={orderId} onOpenChange={setOpen} />
+      <WorkshopOrderPickDrawer open={open} orderId={orderId} onOpenChange={setOpen} successorCommandsOnPage />
     </>
   )
 }

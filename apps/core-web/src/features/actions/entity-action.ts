@@ -120,6 +120,7 @@ export const ENTITY_ACTION_IDS = {
   workshopPartLineReturnStaged: 'workshopPartLine.returnStaged',
   workshopPartLineUndoIssue: 'workshopPartLine.undoIssue',
   workshopPartLineTakeFromStock: 'workshopPartLine.takeFromStock',
+  workshopPartLineReplaceSuccessor: 'workshopPartLine.replaceSuccessor',
   workshopPickBoxReturned: 'workshopPickQueue.boxReturned',
   partsShortageOrder: 'partsShortage.order',
   partsShortageReserve: 'partsShortage.reserve',

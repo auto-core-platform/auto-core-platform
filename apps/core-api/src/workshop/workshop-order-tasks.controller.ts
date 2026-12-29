@@ -50,6 +50,7 @@ import {
   WorkshopTaskResponseDto,
 } from './dto/index.js';
 import { WorkshopDeductionAccountDto } from './dto/workshop-deduction-account.dto.js';
+import { WorkshopPartSuccessorsResponseDto } from './dto/workshop-part-successors.dto.js';
 import * as line from './workshop-catalog-line.service.js';
 import * as pick from './workshop-pick-parts.service.js';
 import * as task from './workshop-task.service.js';
@@ -304,6 +305,18 @@ export class WorkshopOrderTasksController {
   getPickAvailability(@Param('id') orderId: string) {
     this.logAction('getPickAvailability');
     return this.pickPartsService.getPickAvailability(orderId);
+  }
+
+  @Get('orders/:id/part-successors')
+  @ApiOperation({ operationId: 'WorkshopController_getPartSuccessors' })
+  @ApiOkResponse({
+    description:
+      'Last part of the supersession chain for each superseded part on the order.',
+    type: WorkshopPartSuccessorsResponseDto,
+  })
+  getPartSuccessors(@Param('id') orderId: string) {
+    this.logAction('getPartSuccessors');
+    return this.pickPartsService.getPartSuccessors(orderId);
   }
 
   @Post('orders/:id/pick-lines/:lineId/release-ordered')
