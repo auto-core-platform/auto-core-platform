@@ -64,6 +64,7 @@ const NOT_A_RECORD_PAGE = [
   'pages/inventory-value/InventoryValuePage.tsx',
   'pages/login/LoginMarketingPanel.tsx',
   'pages/mechanic/MechanicLeavePage.tsx',
+  'pages/mechanic/MechanicOrderTasks.tsx',
   'pages/mechanic/MechanicQueuePage.tsx',
   'pages/mechanic/MechanicTimesPage.tsx',
   'pages/platform/PlatformTenantsPage.tsx',
