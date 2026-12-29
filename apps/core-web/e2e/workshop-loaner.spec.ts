@@ -719,6 +719,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
 
   test('AUT-2014 AUT-3996: WHEN a damage order is opened THEN the cost bearer is chosen first, the car goes to the workshop and the order opens (de, 375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackBrowserErrors(page, 400)
     await setupReturnRoutes(page, costPreview, () => ({
       status: 201,
       body: { ...mockBookings.data[0], status: 'RETURNED', customerId: 'cust-pilot', newDamageCount: 1 },
@@ -746,6 +747,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(create).toBeDisabled()
     await expect(followUp.getByTestId('disabled-reason')).toHaveText('Kostenträger wählen')
     await testInfo.attach('loaner-damage-order-cost-bearer-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
     await followUp.getByRole('radio', { name: 'Versicherung' }).click()
     await create.click()
     await expect.poll(() => orderBody).toEqual({
