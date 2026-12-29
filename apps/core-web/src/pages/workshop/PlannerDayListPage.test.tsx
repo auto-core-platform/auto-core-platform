@@ -101,22 +101,23 @@ describe('PlannerDayListPage (AUT-4145)', () => {
     query.current = baseQuery({ bookings: [], employeesAway: [] })
     renderPage()
 
-    expect(screen.getByText('Keine Termine an diesem Tag.')).toBeTruthy()
-    expect(screen.getByText('Abwesend: niemand')).toBeTruthy()
+    expect(screen.getByRole('heading').parentElement?.textContent).toContain('Abwesend: niemandKeine Termine an diesem Tag.')
+    expect(screen.queryByRole('table')).toBeNull()
   })
 
   it('warns when appointments without a bay are left out', () => {
     query.current = baseQuery({ unassignedTotal: 25 })
     renderPage()
 
-    expect(screen.getByText('Nicht alle Termine ohne Arbeitsplatz sind gelistet.')).toBeTruthy()
+    expect(screen.getByRole('heading').parentElement?.textContent).toContain('Nicht alle Termine ohne Arbeitsplatz sind gelistet.')
+    expect(screen.getAllByRole('row')).toHaveLength(2)
   })
 
   it('offers retry instead of printing when loading fails', () => {
     query.current = baseQuery({ hasLoadError: true })
     renderPage()
 
-    expect(screen.getByRole('alert')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toContain('Erneut versuchen')
     expect(screen.queryByRole('button', { name: 'Drucken' })).toBeNull()
   })
 })
