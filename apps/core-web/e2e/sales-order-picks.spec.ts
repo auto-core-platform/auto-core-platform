@@ -143,7 +143,9 @@ for (const { name, width, height } of SIZES) {
       await expect(page.getByTestId('sales-order-line-state-line-wiper')).toHaveText(stateOf(sales, 0, 1))
       expect(releases).toEqual([{}])
       // Nothing is picked any more, so the step goes.
-      await new RecordPagePOM(page).expectNotOffered('salesOrder.releasePicks')
+      const recordPage = new RecordPagePOM(page)
+      await recordPage.expectNotOffered('salesOrder.releasePicks')
+      await expect(page.getByRole('menu')).toHaveCount(0)
       expect(await pageOverflow(page)).toBe(0)
 
       await page.getByTestId('sales-order-line-state-line-brake').scrollIntoViewIfNeeded()
@@ -215,7 +217,9 @@ test('WHEN the member is in accounting THEN the loaded order offers no reset act
   // The order is rendered before the absence of the buttons means anything.
   await expect(page.getByTestId('sales-order-line-state-line-brake')).toHaveText(stateOf(deSales, 2, 3))
 
-  await new RecordPagePOM(page).expectNotOffered('salesOrder.releasePicks')
+  const recordPage = new RecordPagePOM(page)
+  await expect(recordPage.header).toBeVisible()
+  await recordPage.expectNotOffered('salesOrder.releasePicks')
   await expect(page.getByRole('button', { name: deSales.orders.detail.releaseLinePicks })).toHaveCount(0)
   await testInfo.attach('sales-order-no-reset-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })

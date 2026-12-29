@@ -67,6 +67,7 @@ for (const { language, sales } of [
     for (const [index, step] of steps.entries()) {
       const entry = await recordPage.step('salesOrder.advanceStatus')
       await expect(entry).toHaveText(step.label)
+      await expect(entry).toBeEnabled()
       await expect.poll(async () => Math.round((await entry.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await entry.click()
       await expect.poll(() => patches.length).toBe(index + 1)
@@ -80,6 +81,7 @@ for (const { language, sales } of [
         contentType: 'image/png',
       })
       await recordPage.close()
+      await expect(page.getByRole('menu')).toHaveCount(0)
     }
 
     expect(patches).toEqual([{ status: 'CONFIRMED' }, { status: 'IN_PROGRESS' }, { status: 'COMPLETED' }])
@@ -99,7 +101,9 @@ test('WHEN the backend rejects the step with 400 THEN a translated error shows a
   const toast = page.locator('[data-sonner-toast]').first()
   await expect(toast).toBeVisible()
   await expect(toast).not.toContainText('Cannot transition')
-  await expect(await recordPage.step('salesOrder.advanceStatus')).toHaveText(deSales.orders.detail.advance.complete)
+  const offered = await recordPage.step('salesOrder.advanceStatus')
+  await expect(offered).toHaveText(deSales.orders.detail.advance.complete)
+  await expect(offered).toBeEnabled()
   await testInfo.attach('sales-order-status-rejected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
@@ -110,11 +114,14 @@ test('WHEN Cmd+K opens on a confirmed order THEN "In Arbeit setzen" runs from th
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
   const recordPage = new RecordPagePOM(page)
+  await expect(recordPage.header).toContainText('SO-2026-21')
   await recordPage.expectOffered('salesOrder.advanceStatus')
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('option').and(page.locator('[data-action-id="salesOrder.advanceStatus"]')).click()
 
-  await expect(await recordPage.step('salesOrder.advanceStatus')).toHaveText(deSales.orders.detail.advance.complete)
+  const next = await recordPage.step('salesOrder.advanceStatus')
+  await expect(next).toHaveText(deSales.orders.detail.advance.complete)
+  await expect(next).toBeEnabled()
   expect(patches).toEqual([{ status: 'IN_PROGRESS' }])
   await testInfo.attach('sales-order-status-from-palette-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
@@ -127,6 +134,7 @@ test('WHEN the member is in accounting THEN the loaded order offers no status ac
 
   await expect(page.getByText('SO-2026-21').first()).toBeVisible()
   const recordPage = new RecordPagePOM(page)
+  await expect(recordPage.header).toBeVisible()
   await recordPage.expectNotOffered('salesOrder.advanceStatus')
   await recordPage.expectNotOffered('salesOrder.cancel')
   await testInfo.attach('sales-order-status-no-action-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })

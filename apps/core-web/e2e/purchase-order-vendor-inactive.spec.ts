@@ -18,8 +18,11 @@ for (const width of [375, 1280]) {
     for (const id of ["purchaseOrder.send", "purchaseOrder.markAsSent"]) {
       await new RecordPagePOM(page).expectBlocked(id, detail.vendorInactiveReason);
     }
+    // One reason line for both buttons, not one each.
+    await expect(page.getByText(detail.vendorInactiveReason)).toHaveCount(1);
     if (width < 768) await expectNoPageScroll(page);
     await reason.scrollIntoViewIfNeeded();
+    await expect(reason).toBeInViewport();
     await testInfo.attach(`po-vendor-inactive-send-disabled-de-${width}`, {
       body: await page.screenshot(),
       contentType: "image/png",

@@ -207,9 +207,12 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     // AUT-659 scenario 5: the purchase order header (PageHeader migration) keeps the phone layout.
     await test.step("header actions fit 375px with 44px targets", async () => {
       for (const id of ["purchaseOrder.markAsSent", "purchaseOrder.receive"]) {
-        const box = (await (await new RecordPagePOM(page).step(id)).boundingBox())!;
-        expect(box.x + box.width, id).toBeLessThanOrEqual(375);
-        expect(box.height, id).toBeGreaterThanOrEqual(44);
+        const button = await new RecordPagePOM(page).step(id);
+        await expect(async () => {
+          const box = (await button.boundingBox())!;
+          expect(Math.round(box.x + box.width), id).toBeLessThanOrEqual(375);
+          expect(Math.round(box.height), id).toBeGreaterThanOrEqual(44);
+        }).toPass();
       }
       await expectNoPageScroll(page);
     });

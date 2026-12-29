@@ -164,7 +164,7 @@ test.describe('Sales order for a blocked customer (AUT-3361)', () => {
     await shot(page, testInfo, 'sales-order-block-none-create-de-375')
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await new RecordPagePOM(page).expectOffered('salesOrder.createInvoice')
+    await expect(await new RecordPagePOM(page).step('salesOrder.createInvoice')).toBeEnabled()
     await expect(page.getByTestId('sales-order-customer-block')).toHaveCount(0)
     await expect(page.locator('#sales-order-main-action-reason')).toHaveCount(0)
     expect(errors).toEqual([])

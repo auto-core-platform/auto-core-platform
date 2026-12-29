@@ -87,6 +87,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
         await expect(page.getByRole('heading', { name: 'PO-2026-0101', exact: true })).toBeVisible()
         await expect(page.getByText('OF-1043').first()).toBeVisible()
         const recordPage = new RecordPagePOM(page)
+        await expect(recordPage.header).toContainText('PO-2026-0101')
         for (const id of ['send', 'markAsSent', 'receive', 'createBill', 'cancel', 'delete']) {
           await recordPage.expectNotOffered(`purchaseOrder.${id}`)
         }
