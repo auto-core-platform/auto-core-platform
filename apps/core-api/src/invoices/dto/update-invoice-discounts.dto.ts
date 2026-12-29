@@ -6,6 +6,8 @@ import {
   IsEnum,
   IsNumber,
   IsOptional,
+  Max,
+  Min,
   IsUUID,
   ValidateNested,
 } from 'class-validator';
@@ -44,6 +46,18 @@ export class UpdateInvoiceDiscountsDto {
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   globalDiscountValue?: number | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'Final gross price; the server computes the invoice discount. Not with the global discount fields.',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(99_999_999.99)
+  targetGross?: number | null;
 
   @ApiPropertyOptional({ type: [UpdateInvoiceDiscountLineDto] })
   @IsOptional()

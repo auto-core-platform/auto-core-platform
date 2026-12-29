@@ -137,7 +137,7 @@ export const useUpdateWorkshopTask = () => {
             ...current,
             tasks: current.tasks?.map((task) =>
               task.id === variables.taskId
-                ? { ...task, mechanicNotes: variables.mechanicNotes ?? task.mechanicNotes }
+                ? { ...task, title: variables.title ?? task.title, mechanicNotes: variables.mechanicNotes ?? task.mechanicNotes }
                 : task,
             ),
           }
@@ -177,6 +177,8 @@ export const useDeleteWorkshopTask = () => {
 
 export type ReplaceWorkshopTaskLineItemPayload = {
   id?: string
+  /** AUT-4068: fixed key of a new line; the server creates the line with it as id. */
+  clientKey?: string
   type: WorkshopLineItemType
   itemNo: string
   description: string

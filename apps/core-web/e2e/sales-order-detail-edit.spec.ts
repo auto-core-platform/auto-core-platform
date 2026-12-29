@@ -7,6 +7,7 @@ import { heightOf } from './utils/height-of'
 import { mockSalesOrderSurroundings } from './utils/mock-sales-order-surroundings'
 import { settledBoxes } from './utils/settled-boxes'
 import { removeLine } from './utils/sales-order-more-menu'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -532,7 +533,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
     await page.locator('input[inputmode="decimal"]').first().fill('5')
-    await page.locator('[data-action-id="salesOrder.createInvoice"]').click()
+    await new RecordPagePOM(page).run('salesOrder.createInvoice')
     await testInfo.attach('sales-order-detail-invoice-confirm-after-edit-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

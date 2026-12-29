@@ -956,6 +956,40 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   }
 
+  // AUT-4081: a real browser would read "1.200" in a number field as 1.2.
+  test('books a typed "1.200" as 1200 pieces at 375px', async ({ page }, testInfo) => {
+    const flowErrors = trackFlowErrors(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page, 'ws-123', undefined, { qty: 1500, unit: 'pcs' });
+    const requestBodies: Array<Record<string, unknown>> = [];
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
+      async (route) => {
+        requestBodies.push(JSON.parse(route.request().postData() ?? '{}'));
+        await route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.getByText(mockedOrder.order_number).first().click();
+    const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+    await expectScanFieldFocused(page);
+
+    await dialog.getByRole('textbox', { name: /06J-115-403-Q/ }).fill('1.200');
+    await expect(dialog.getByTestId('pick-quantity-readback')).toContainText('= 1.200');
+    await testInfo.attach('aut-4081-pick-drawer-thousands-readback-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    await dialog.getByRole('button', { name: PICK.drawer.confirm, exact: true }).click();
+    await expect(page.getByText(PICK.drawer.success)).toBeVisible();
+    expect(requestBodies[0]).toMatchObject({ items: [{ workshopTaskLineItemId: 'line-1', quantity: 1200 }] });
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
+  });
+
   test('should handle 409 conflict with refetch and submit normalized payload on retry', { tag: ['@golden-stock'] }, async ({ page }) => {
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
 
@@ -1164,7 +1198,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
 
     await page.reload();
 
-    await expect(dialog.getByRole('spinbutton', { name: /06J-115-403-Q/ })).toHaveValue('1');
+    await expect(dialog.getByRole('textbox', { name: /06J-115-403-Q/ })).toHaveValue('1');
     await expect(dialog.getByTestId('pick-line-counted')).toHaveText(PICK.drawer.counted);
     await expect(dialog.getByRole('button', { name: PICK.drawer.discard })).toBeVisible();
     await testInfo.attach('pick-drawer-draft-after-reload-de-375', {
@@ -1666,7 +1700,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
 
       await expect(feedback).toHaveText('WB-1034-BOS: 20 von 20');
       await expect(dialog.getByRole('textbox', { name: /06J-115-403-Q/ })).toHaveValue('4,5');
-      await expect(dialog.getByRole('spinbutton', { name: /WB-1034-BOS/ })).toHaveValue('20');
+      await expect(dialog.getByRole('textbox', { name: /WB-1034-BOS/ })).toHaveValue('20');
       expect(flowErrors.consoleErrors).toEqual([]);
       expect(flowErrors.failedResponses).toEqual([]);
       await testInfo.attach('pick-drawer-scan-bulk-quantities-de-375', {
@@ -1697,8 +1731,8 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         return {
           dialog,
           requestBodies,
-          filter: dialog.getByRole('spinbutton', { name: /06J-115-403-Q/ }),
-          pads: dialog.getByRole('spinbutton', { name: /WB-1034-BOS/ }),
+          filter: dialog.getByRole('textbox', { name: /06J-115-403-Q/ }),
+          pads: dialog.getByRole('textbox', { name: /WB-1034-BOS/ }),
         };
       }
 
@@ -1839,14 +1873,14 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
 
     await expect(page.getByTestId('pick-line-blocked')).toBeVisible();
-    await expect(dialog.getByRole('spinbutton', { name: /06J-115-403-Q/ })).toHaveValue('38');
+    await expect(dialog.getByRole('textbox', { name: /06J-115-403-Q/ })).toHaveValue('38');
     await testInfo.attach('pick-drawer-fehlmenge-prefilled-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
 
     // "Alles kommissionieren" resets an over-typed value to the bookable quantity, not the open one.
-    const quantityInput = dialog.getByRole('spinbutton', { name: /06J-115-403-Q/ });
+    const quantityInput = dialog.getByRole('textbox', { name: /06J-115-403-Q/ });
     await expectScanFieldFocused(page);
     await quantityInput.fill('39');
     await dialog.getByRole('button', { name: PICK.drawer.pickAll, exact: true }).click();
@@ -2320,7 +2354,6 @@ test.describe('Parts pick queue — shortfall errors (mocked)', () => {
         PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
       );
       const open = await quantityInput.inputValue();
-      await expect(quantityInput).toHaveAttribute('max', open);
       await expectScanFieldFocused(page);
       await quantityInput.fill('99');
       await page

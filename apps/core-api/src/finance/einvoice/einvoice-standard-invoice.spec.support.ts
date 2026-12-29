@@ -25,6 +25,8 @@ export type FixtureLine = {
 export type FixtureOptions = {
   lines?: FixtureLine[];
   globalDiscount?: string;
+  /** AUT-4064: agreed final gross price. */
+  targetGross?: string;
   /** Extra properties copied onto the Prisma rows the snapshot is built from. */
   invoice?: Record<string, unknown>;
   seller?: Record<string, unknown>;
@@ -90,6 +92,7 @@ export function invoiceInput(
   const globalValue = options.globalDiscount
     ? decimal(options.globalDiscount)
     : null;
+  const targetGross = options.targetGross ? decimal(options.targetGross) : null;
   const committed = new Date('2027-01-11T10:00:00Z');
   const snapshot: InvoiceSnapshotV2 = buildInvoiceSnapshotV2({
     invoice: {
@@ -100,8 +103,13 @@ export function invoiceInput(
       supply_date_to: new Date('2027-01-08T00:00:00Z'),
       global_discount_type: globalType,
       global_discount_value: globalValue,
-      total_gross: computeStandardInvoiceTotals(lines, globalType, globalValue)
-        .totalGross,
+      global_discount_target_gross: targetGross,
+      total_gross: computeStandardInvoiceTotals(
+        lines,
+        globalType,
+        globalValue,
+        targetGross,
+      ).totalGross,
       notes: null,
       items: [],
       vehicle: null,
@@ -177,6 +185,7 @@ export function invoiceInput(
     globalDiscount: options.globalDiscount
       ? { type: DiscountType.FLAT_AMOUNT, value: options.globalDiscount }
       : null,
+    ...(options.targetGross ? { targetGross: options.targetGross } : {}),
   };
   return { profile, invoiceNumber: 'RE-2027-0001', snapshot, facts };
 }

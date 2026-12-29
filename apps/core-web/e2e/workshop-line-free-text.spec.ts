@@ -161,7 +161,7 @@ test('WHEN a part that is on the order at a special price is added again THEN it
     route.fulfill(
       json({
         labor: [],
-        parts: [{ id: 'cat-1', catalogItemId: 'cat-1', supplierPartNumber: 'OF-1025-VAL', oemNumber: null, brand: null, description: 'Ölfilter', quantityOnHand: 14, retailPrice: 85 }],
+        parts: [{ id: 'cat-1', catalogItemId: 'cat-1', supplierPartNumber: 'OF-1025-VAL', oemNumber: null, brand: null, description: 'Ölfilter', quantityOnHand: 14, quantityFree: 14, retailPrice: 85 }],
         meta: { laborCount: 0, partCount: 1, limit: 20 },
       }),
     ),
@@ -172,7 +172,7 @@ test('WHEN a part that is on the order at a special price is added again THEN it
 
   const addPartAgain = async () => {
     await page.getByRole('combobox', { name: deWorkshop.taskLineEditor.searchPlaceholder }).fill('OF-1025')
-    await page.getByRole('option', { name: /Bestand/ }).click()
+    await page.getByRole('option', { name: /frei/ }).click()
     await expect(page.getByTestId('staged-part-price')).toBeVisible()
     await page.getByRole('button', { name: deWorkshop.taskLineEditor.add }).click()
   }

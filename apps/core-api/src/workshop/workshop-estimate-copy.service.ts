@@ -13,7 +13,10 @@ import { WorkshopEstimateQuoteService } from './workshop-estimate-quote.service.
 import { WorkshopTaskService } from './workshop-task.service.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopEstimateDiscardService } from './workshop-estimate-discard.service.js';
-import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import {
+  WORKSHOP_LINE_ITEM_ORDER,
+  WORKSHOP_TASK_ORDER,
+} from './workshop-line-item-order.js';
 import {
   resolveEstimateScope,
   scopedVersionWhere,
@@ -133,7 +136,7 @@ export class WorkshopEstimateCopyService {
         tenant_id: scope.tenantId,
         workshop_order_id: version.estimate.workshop_order_id,
       },
-      orderBy: { sequence: 'asc' },
+      orderBy: WORKSHOP_TASK_ORDER,
       select: {
         title: true,
         cost_bearer: true,

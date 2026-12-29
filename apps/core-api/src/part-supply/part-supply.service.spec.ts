@@ -74,7 +74,14 @@ function workshopOrder(over: {
   };
 }
 
-function setup(rows: { workshop?: object | null; sales?: object | null }) {
+function setup(rows: {
+  workshop?: object | null;
+  sales?: object | null;
+  transferLines?: object[];
+}) {
+  const findTransferLines = jest
+    .fn<(args: object) => Promise<object[]>>()
+    .mockResolvedValue(rows.transferLines ?? []);
   const findWorkshop = jest
     .fn<(args: object) => Promise<object | null>>()
     .mockResolvedValue(rows.workshop ?? null);
@@ -85,6 +92,7 @@ function setup(rows: { workshop?: object | null; sales?: object | null }) {
     {
       workshopOrder: { findFirst: findWorkshop },
       salesOrder: { findFirst: findSales },
+      stockTransferLine: { findMany: findTransferLines },
     } as never,
     { getTenantId: () => Promise.resolve('tenant-1') } as never,
     {
@@ -92,7 +100,7 @@ function setup(rows: { workshop?: object | null; sales?: object | null }) {
       listAuthorizedSiteIds: () => Promise.resolve(['site-1']),
     } as never,
   );
-  return { service, findWorkshop, findSales };
+  return { service, findWorkshop, findSales, findTransferLines };
 }
 
 describe('PartSupplyService', () => {
@@ -120,6 +128,60 @@ describe('PartSupplyService', () => {
       findSales.mock.calls,
     ]);
     expect(queries).not.toMatch(/unit_cost|unit_price|cost_price/);
+  });
+
+  it('names the requested transfer of a missing part, read in tenant and site scope', async () => {
+    const workshop = workshopOrder({});
+    Object.assign(workshop.tasks[0].line_items[0], {
+      type: 'PART',
+      part_execution_status: 'REQUESTED',
+      quantity: qty(2),
+    });
+    const { service, findTransferLines } = setup({
+      workshop,
+      transferLines: [
+        {
+          catalog_item_id: 'item-1',
+          requested_qty: qty(2),
+          transfer: {
+            id: 'tr-2',
+            transfer_number: 'TR-0002',
+            status: 'REQUESTED',
+            workshop_order_id: 'wo-1',
+            from_site: { name: 'Graz' },
+          },
+        },
+      ],
+    });
+
+    const { stock } = await service.forWorkshopOrder('wo-1', NOW);
+
+    expect(stock).toEqual([
+      {
+        lineId: 'line-1',
+        state: 'MISSING',
+        missingQty: 2,
+        openTransfers: [
+          {
+            transferId: 'tr-2',
+            transferNumber: 'TR-0002',
+            fromSiteName: 'Graz',
+            status: 'REQUESTED',
+          },
+        ],
+      },
+    ]);
+    expect(findTransferLines.mock.calls[0]?.[0]).toMatchObject({
+      where: {
+        tenant_id: 'tenant-1',
+        catalog_item_id: { in: ['item-1'] },
+        transfer: {
+          tenant_id: 'tenant-1',
+          to_site_id: 'site-1',
+          workshop_order_id: { in: ['wo-1'] },
+        },
+      },
+    });
   });
 
   it('answers 404 for an order outside the scope', async () => {
@@ -192,6 +254,7 @@ describe('PartSupplyService', () => {
         },
       ],
       missingLineIds: [],
+      stock: [],
     });
   });
 
@@ -205,6 +268,7 @@ describe('PartSupplyService', () => {
     await expect(service.forWorkshopOrder('wo-1', NOW)).resolves.toEqual({
       lines: [],
       missingLineIds: [],
+      stock: [],
     });
   });
 
@@ -221,6 +285,7 @@ describe('PartSupplyService', () => {
       await expect(service.forSalesOrder('so-1', NOW)).resolves.toEqual({
         lines: [],
         missingLineIds: [],
+        stock: [],
       });
     },
   );

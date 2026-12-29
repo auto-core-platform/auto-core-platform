@@ -78,6 +78,7 @@ import {
   findDoubleBookedOrderIds,
   findMechanicOverlaps,
 } from './workshop-board-overlap.helpers.js';
+import { WORKSHOP_TASK_ORDER } from './workshop-line-item-order.js';
 
 /** Cap for the "ready for pickup" list so a backlog of uncollected orders cannot bloat the board payload. */
 const COMPLETED_BOARD_LIMIT = 50;
@@ -322,7 +323,7 @@ export class WorkshopBoardService {
         customer: true,
         vehicle: true,
         tasks: {
-          orderBy: { createdAt: 'asc' },
+          orderBy: WORKSHOP_TASK_ORDER,
           include: {
             line_items: {
               include: {

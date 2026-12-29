@@ -6749,6 +6749,8 @@ model Invoice {
 
   global_discount_type  DiscountType?
   global_discount_value Decimal?      @db.Decimal(10, 2)
+  /// AUT-4064: agreed final price; the cent VAT rounding cannot reach goes into the rounding row.
+  global_discount_target_gross Decimal? @db.Decimal(10, 2)
 
   total_net   Decimal @db.Decimal(10, 2)
   total_tax   Decimal @db.Decimal(10, 2)
@@ -9520,6 +9522,8 @@ model WorkshopTask {
   // Scheduling and queue ordering
   scheduled_date DateTime? @db.Date
   sequence       Int       @default(0)
+  /// AUT-4061: place chosen by the service advisor; null = never moved, sorts after the moved ones.
+  position       Int?
 
   inspections        WorkshopInspection[]
   line_items         WorkshopTaskLineItem[]
@@ -9557,6 +9561,8 @@ model WorkshopTaskLineItem {
   /// Generated: item_no without separators (AUT-2050); never written by the app.
   item_no_search            String?                          @default(dbgenerated())
   description               String
+  /// AUT-4061: place within the task chosen by the service advisor; null = capture order, after the moved ones.
+  position                  Int?
   /// AUT-2309: the mechanic's own words of a part request, kept when the line links a catalog article.
   requested_text            String?
   /// AUT-4581: part number this line was ordered as before the supplier replaced it.

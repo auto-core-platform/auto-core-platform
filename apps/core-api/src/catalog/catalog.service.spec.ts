@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { NotFoundException } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { LocationType } from '@prisma/client';
+import { LocationType, Prisma } from '@prisma/client';
 import { inventoryTermWhere } from '../inventory/inventory-search-where.js';
 
 describe('CatalogService Search (Mocked)', () => {
@@ -504,8 +504,16 @@ describe('CatalogService Search (Mocked)', () => {
         retail_price: 10,
         brand: null,
         stocks: [
-          { quantity_on_hand: 2, location: { code: 'A-01' } },
-          { quantity_on_hand: 3, location: { code: 'B-01' } },
+          {
+            quantity_on_hand: new Prisma.Decimal(2),
+            quantity_reserved: new Prisma.Decimal(2),
+            location: { code: 'A-01', type: 'bin', deletedAt: null },
+          },
+          {
+            quantity_on_hand: new Prisma.Decimal(3),
+            quantity_reserved: new Prisma.Decimal(1),
+            location: { code: 'B-01', type: 'bin', deletedAt: null },
+          },
         ],
       },
       {
@@ -544,6 +552,7 @@ describe('CatalogService Search (Mocked)', () => {
       expect.objectContaining({
         id: 'cat-1',
         quantityOnHand: 5,
+        quantityFree: 2,
         binLocation: 'A-01',
         brand: null,
       }),

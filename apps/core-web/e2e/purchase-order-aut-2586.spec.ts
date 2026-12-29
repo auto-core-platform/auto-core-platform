@@ -12,6 +12,7 @@ import {
   createMockPurchaseOrder,
   createMockVendor,
 } from "./utils/mock-factories";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 /** AUT-2586: purchase order detail terms, links, PDF, quantity message; phone layout of order, bill and vendor lists. */
 const PO_ID = "po-aut-2586";
@@ -166,13 +167,13 @@ test.describe("AUT-2586 PDF ansehen", () => {
     });
     await openOrder(page, { status: "COMPLETED" });
 
-    await page.getByTestId("po-more-menu").click();
-    await expect(page.getByRole("menuitem", { name: detail.viewPdf })).toBeVisible();
+    const viewPdf = await new RecordPagePOM(page).step("purchaseOrder.viewPdf");
+    await expect(viewPdf).toHaveText(detail.viewPdf);
     await testInfo.attach("purchase-order-view-pdf-menu-open-de-1280", { body: await page.screenshot(), contentType: "image/png" });
     // Headless Chromium has no PDF viewer: the blob navigation of the new tab becomes a download. It can start before the
     // click returns, so the listener is attached the moment the tab opens.
     const downloadEvent = context.waitForEvent("page").then((popup) => popup.waitForEvent("download"));
-    await page.getByRole("menuitem", { name: detail.viewPdf }).click();
+    await viewPdf.click();
     const download = await downloadEvent;
     await expect.poll(() => pdfRequests.length).toBe(1);
     expect(pdfRequests[0]).toContain("language=de");
@@ -187,8 +188,7 @@ test.describe("AUT-2586 PDF ansehen", () => {
       route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ message: "boom" }) }),
     );
     await openOrder(page, { status: "COMPLETED" });
-    await page.getByTestId("po-more-menu").click();
-    await page.getByRole("menuitem", { name: detail.viewPdf }).click();
+    await new RecordPagePOM(page).run("purchaseOrder.viewPdf");
     await expect(page.locator("[data-sonner-toast]")).toBeVisible();
     // The tab opened for the PDF is closed again.
     expect(page.context().pages()).toHaveLength(1);

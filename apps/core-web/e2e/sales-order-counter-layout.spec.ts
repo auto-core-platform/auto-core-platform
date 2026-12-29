@@ -3,10 +3,11 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockSalesOrder, createMockVehicle } from './utils/mock-factories'
 import { mockPartPrices } from './utils/mock-part-prices'
 import { expectNoPageScroll } from './utils/phone-layout'
-import { openLineMenu, openOrderMenu } from './utils/sales-order-more-menu'
+import { openLineMenu } from './utils/sales-order-more-menu'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { settledBoxes } from './utils/settled-boxes'
 import { trackErrors } from './utils/track-errors'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
 /** AUT-4741: the sales order at the counter: amounts and one main action stay in view, one statement per part, one line of notices. */
@@ -202,7 +203,7 @@ test('WHEN a missing part is on the way THEN line and bar name the day, nothing 
   await expect(filled(page)).toHaveCount(0)
   await expect(bar(page).getByRole('button', { name: detail.partial.action })).toBeVisible()
   // Billing everything stays possible, away from the counter's next step.
-  await expect((await openOrderMenu(page)).getByRole('menuitem', { name: detail.createInvoice, exact: true })).toBeVisible()
+  await expect(await new RecordPagePOM(page).step('salesOrder.createInvoice')).toHaveText(detail.createInvoice)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('menu')).toHaveCount(0)
   expect(problems).toEqual([])

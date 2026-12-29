@@ -6904,6 +6904,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/task-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["WorkshopController_reorderTasks"];
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["WorkshopController_reorderTaskLines"];
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_copyTaskLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/tasks/{taskId}": {
         parameters: {
             query?: never;
@@ -22821,6 +22869,8 @@ export interface components {
         UpdateInvoiceDiscountsDto: {
             globalDiscountType?: components["schemas"]["DiscountType"] | null;
             globalDiscountValue?: number | null;
+            /** @description Final gross price; the server computes the invoice discount. Not with the global discount fields. */
+            targetGross?: number | null;
             lineItems?: components["schemas"]["UpdateInvoiceDiscountLineDto"][];
         };
         TaxCaseOptionDto: {
@@ -26244,11 +26294,32 @@ export interface components {
             orders: components["schemas"]["PartSupplyOrderDto"][];
             transfers: components["schemas"]["PartSupplyTransferDto"][];
         };
+        PartSupplyOpenTransferDto: {
+            transferId: string;
+            transferNumber: string;
+            fromSiteName: string;
+            /** @enum {string} */
+            status: "REQUESTED" | "APPROVED" | "SHIPPED";
+        };
+        PartLineStockDto: {
+            lineId: string;
+            /**
+             * @description RESERVED: held for the line. PARTIAL: only part is covered. MISSING: nothing is.
+             * @enum {string}
+             */
+            state: "RESERVED" | "PARTIAL" | "MISSING";
+            /** @description Quantity neither reservation nor free stock of the site covers. */
+            missingQty: number;
+            /** @description Open transfers of this work order for the article; empty for a covered line. */
+            openTransfers: components["schemas"]["PartSupplyOpenTransferDto"][];
+        };
         PartSupplyDto: {
             /** @description Only lines with something on the way. */
             lines: components["schemas"]["PartSupplyLineDto"][];
             /** @description Open part lines that free stock of the site cannot cover (requested or on order); empty for sales orders. */
             missingLineIds: string[];
+            /** @description Where open part lines of a work order stand (AUT-4057); empty for sales orders. */
+            stock: components["schemas"]["PartLineStockDto"][];
         };
         PublicEstimateQuestionDto: {
             question: string;
@@ -28676,6 +28747,8 @@ export interface components {
             description: string;
             brand: string | null;
             quantityOnHand: number;
+            /** @description Unreserved stock in the bins of the active site (AUT-4057). */
+            quantityFree: number;
             binLocation: string | null;
             costPrice: number | null;
             retailPrice: number | null;
@@ -28751,6 +28824,14 @@ export interface components {
             /** @example WO-PICK-<order-id>-<timestamp> */
             transferGroupId: string;
             movedLines: components["schemas"]["PickWorkshopPartMovedLineResponseDto"][];
+        };
+        ReorderWorkshopTasksDto: {
+            /** @description All task ids of the order in their new order. */
+            taskIds: string[];
+        };
+        ReorderWorkshopTaskLinesDto: {
+            /** @description All line ids of the task in their new order; cancelled lines may be left out. */
+            lineIds: string[];
         };
         WorkshopPriceDecisionDto: {
             /** @enum {string} */
@@ -28904,6 +28985,11 @@ export interface components {
              * @description Existing line id for in-place update; omit to insert.
              */
             id?: string;
+            /**
+             * Format: uuid
+             * @description Caller key of a new line: it becomes the line id, so sending the line again updates it instead of adding another.
+             */
+            clientKey?: string;
             /** @enum {string} */
             type: "LABOR" | "PART" | "FEE";
             /** @description Empty only for an existing line stored without a number (open part request). */
@@ -54852,6 +54938,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PickWorkshopPartsResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_reorderTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderWorkshopTasksDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_reorderTaskLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderWorkshopTaskLinesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_copyTaskLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
                 };
             };
         };

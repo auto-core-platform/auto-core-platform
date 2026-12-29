@@ -3679,6 +3679,12 @@
       "public": true,
       "params": []
     },
+    "INVOICE_DISCOUNT_TARGET_TOO_HIGH": {
+      "public": true,
+      "params": [
+        "max"
+      ]
+    },
     "INVOICE_DRAFT_COST_BEARER_MISSING": {
       "public": true,
       "params": []
@@ -9120,6 +9126,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_LINE_COPY_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_LINE_DISCOUNT_AMBIGUOUS": {
       "public": true,
       "params": []
@@ -9475,6 +9485,10 @@
       "structuredParams": [
         "field_issues"
       ]
+    },
+    "WORKSHOP_SORT_STALE": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_STOCK_PREP_FEE_COST_MISSING": {
       "public": true,

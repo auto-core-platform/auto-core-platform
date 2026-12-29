@@ -7,7 +7,7 @@ import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 import { mockSalesOrderSurroundings } from './utils/mock-sales-order-surroundings'
-import { openStatusMenu, statusButtonName } from './utils/sales-order-more-menu'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 
 test.beforeEach(({ page }) => mockSalesOrderSurroundings(page))
 
@@ -63,25 +63,25 @@ for (const { language, sales } of [
       { label: sales.orders.detail.advance.start, shot: 'in-progress' },
       { label: sales.orders.detail.advance.complete, shot: 'completed' },
     ]
+    const recordPage = new RecordPagePOM(page)
     for (const [index, step] of steps.entries()) {
-      const entry = (await openStatusMenu(page, sales)).getByRole('menuitem', { name: step.label, exact: true })
-      await expect(entry).toBeVisible()
+      const entry = await recordPage.step('salesOrder.advanceStatus')
+      await expect(entry).toHaveText(step.label)
+      await expect(entry).toBeEnabled()
       await expect.poll(async () => Math.round((await entry.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await entry.click()
       await expect.poll(() => patches.length).toBe(index + 1)
       // The refetched order is on screen: the next step is offered, or after the last step none is.
       const next = steps[index + 1]
       await expect(page.getByText(sales.orders.detail.advance.done)).toHaveCount(index + 1)
-      const menu = await openStatusMenu(page, sales)
-      await expect(menu).toBeVisible()
-      if (next) await expect(menu.getByRole('menuitem', { name: next.label, exact: true })).toBeVisible()
-      else await expect(menu.locator('[data-action-id="salesOrder.advanceStatus"]')).toHaveCount(0)
+      if (next) await expect(await recordPage.step('salesOrder.advanceStatus')).toHaveText(next.label)
+      else await recordPage.expectNotOffered('salesOrder.advanceStatus')
       await testInfo.attach(`sales-order-status-${step.shot}-${language}-375`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
-      await page.keyboard.press('Escape')
-      await expect(menu).toHaveCount(0)
+      await recordPage.close()
+      await expect(page.getByRole('menu')).toHaveCount(0)
     }
 
     expect(patches).toEqual([{ status: 'CONFIRMED' }, { status: 'IN_PROGRESS' }, { status: 'COMPLETED' }])
@@ -95,12 +95,15 @@ test('WHEN the backend rejects the step with 400 THEN a translated error shows a
   await mockOrder(page, 'IN_PROGRESS', { reject: true })
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
-  await (await openStatusMenu(page)).getByRole('menuitem', { name: deSales.orders.detail.advance.complete, exact: true }).click()
+  const recordPage = new RecordPagePOM(page)
+  await recordPage.run('salesOrder.advanceStatus')
 
   const toast = page.locator('[data-sonner-toast]').first()
   await expect(toast).toBeVisible()
   await expect(toast).not.toContainText('Cannot transition')
-  await expect((await openStatusMenu(page)).getByRole('menuitem', { name: deSales.orders.detail.advance.complete, exact: true })).toBeVisible()
+  const offered = await recordPage.step('salesOrder.advanceStatus')
+  await expect(offered).toHaveText(deSales.orders.detail.advance.complete)
+  await expect(offered).toBeEnabled()
   await testInfo.attach('sales-order-status-rejected-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
@@ -110,11 +113,15 @@ test('WHEN Cmd+K opens on a confirmed order THEN "In Arbeit setzen" runs from th
   const patches = await mockOrder(page, 'CONFIRMED')
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
-  await expect(page.getByRole('button', { name: statusButtonName() })).toBeVisible()
+  const recordPage = new RecordPagePOM(page)
+  await expect(recordPage.header).toContainText('SO-2026-21')
+  await recordPage.expectOffered('salesOrder.advanceStatus')
   await page.keyboard.press('ControlOrMeta+k')
   await page.getByRole('option').and(page.locator('[data-action-id="salesOrder.advanceStatus"]')).click()
 
-  await expect((await openStatusMenu(page)).getByRole('menuitem', { name: deSales.orders.detail.advance.complete, exact: true })).toBeVisible()
+  const next = await recordPage.step('salesOrder.advanceStatus')
+  await expect(next).toHaveText(deSales.orders.detail.advance.complete)
+  await expect(next).toBeEnabled()
   expect(patches).toEqual([{ status: 'IN_PROGRESS' }])
   await testInfo.attach('sales-order-status-from-palette-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
@@ -126,10 +133,10 @@ test('WHEN the member is in accounting THEN the loaded order offers no status ac
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
   await expect(page.getByText('SO-2026-21').first()).toBeVisible()
-  for (const name of [deSales.orders.detail.moreActions, statusButtonName()]) {
-    await expect(page.getByRole('button', { name })).toHaveCount(0)
-  }
-  await expect(page.locator('[data-action-id="salesOrder.advanceStatus"]')).toHaveCount(0)
+  const recordPage = new RecordPagePOM(page)
+  await expect(recordPage.header).toBeVisible()
+  await recordPage.expectNotOffered('salesOrder.advanceStatus')
+  await recordPage.expectNotOffered('salesOrder.cancel')
   await testInfo.attach('sales-order-status-no-action-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
@@ -192,7 +199,7 @@ test('WHEN confirming exceeds the credit limit THEN a dialog shows the amounts a
   })
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
-  await (await openStatusMenu(page)).getByRole('menuitem', { name: deSales.orders.detail.advance.confirm, exact: true }).click()
+  await new RecordPagePOM(page).run('salesOrder.advanceStatus')
 
   const dialog = page.getByTestId('credit-limit-dialog')
   await expect(dialog).toContainText('2.000,00')

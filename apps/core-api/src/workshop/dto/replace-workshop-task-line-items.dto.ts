@@ -40,6 +40,15 @@ export class ReplaceWorkshopTaskLineItemDto {
   @IsUUID()
   id?: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Caller key of a new line: it becomes the line id, so sending the line again updates it instead of adding another.',
+  })
+  @IsOptional()
+  @IsUUID()
+  clientKey?: string;
+
   @ApiProperty({ enum: WorkshopLineItemType })
   @IsEnum(WorkshopLineItemType)
   type!: WorkshopLineItemType;

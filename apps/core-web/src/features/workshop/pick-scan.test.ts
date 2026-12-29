@@ -109,3 +109,16 @@ describe('pick scan with ordered quantity (AUT-4080)', () => {
     expect(resolveTypedQuantity([ordered], 'a', '2')?.kind).toBe('complete')
   })
 })
+
+describe('pick scan with a thousands dot (AUT-4081)', () => {
+  const screws = [{ ...line('s', 'SCREW-1', 1500), unit: 'pcs' }]
+
+  it('counts on from 1200, not from 1.2', () => {
+    expect(resolveScan(screws, { s: '1.200' }, 'SCREW-1')).toMatchObject({ count: 1201 })
+  })
+
+  it('reads a quantity typed after a scan the same way', () => {
+    expect(resolveTypedQuantity(screws, 's', '1.200')).toMatchObject({ kind: 'counted', count: 1200 })
+    expect(resolveTypedQuantity([{ ...screws[0], unit: 'l' }], 's', '1.200,5')).toMatchObject({ kind: 'counted', count: 1200.5 })
+  })
+})

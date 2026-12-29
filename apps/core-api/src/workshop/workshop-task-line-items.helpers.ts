@@ -217,24 +217,37 @@ export async function validateSubmittedLineItemIds(
       },
     })) ?? [];
 
-  const submittedIds = dto.items
+  const existingIds = new Set(existingItems.map((item) => item.id));
+  const resolved = resolveClientKeys(dto, existingIds);
+  const submittedIds = resolved.items
     .map((item) => item.id)
     .filter((id): id is string => id !== undefined);
-
-  if (new Set(submittedIds).size !== submittedIds.length) {
-    throw new UnprocessableEntityException(
-      'Duplicate line-item IDs are not allowed',
-    );
-  }
-
-  const existingIds = new Set(existingItems.map((item) => item.id));
   if (submittedIds.some((id) => !existingIds.has(id))) {
     throw new UnprocessableEntityException(
       'One or more line-item IDs were not found for this task',
     );
   }
 
-  return { submittedIds, existingItems };
+  return { submittedIds, existingItems, dto: resolved };
+}
+
+/** AUT-4068: once a save has created a new line, its caller key is its id, so it is updated from then on. */
+function resolveClientKeys(
+  dto: ReplaceWorkshopTaskLineItemsDto,
+  existingIds: ReadonlySet<string>,
+): ReplaceWorkshopTaskLineItemsDto {
+  const items = dto.items.map((item) =>
+    !item.id && item.clientKey && existingIds.has(item.clientKey)
+      ? { ...item, id: item.clientKey }
+      : item,
+  );
+  const keys = items.flatMap((item) => item.id ?? item.clientKey ?? []);
+  if (new Set(keys).size !== keys.length) {
+    throw new UnprocessableEntityException(
+      'Duplicate line-item IDs are not allowed',
+    );
+  }
+  return { ...dto, items };
 }
 
 function buildConsumedQuantitiesMap(
@@ -815,7 +828,7 @@ export function buildNewTaskLineItemRecord(
       ? (item.catalogItemId ?? null)
       : null;
   return {
-    id: item.id ?? randomUUID(),
+    id: item.id ?? item.clientKey ?? randomUUID(),
     ...(createdAt ? { createdAt } : {}),
     tenant_id: tenantId,
     workshop_task_id: taskId,
@@ -1154,6 +1167,17 @@ export function handleTaskLineItemsError(error: unknown): never {
       ? error.meta?.field_name
       : undefined;
   const fieldNameText = computeFieldNameText(fieldName);
+
+  // AUT-4068: a client key that is already the id of a line elsewhere.
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002' &&
+    error.meta?.modelName === 'WorkshopTaskLineItem'
+  ) {
+    throw new UnprocessableEntityException(
+      'Duplicate line-item IDs are not allowed',
+    );
+  }
 
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&

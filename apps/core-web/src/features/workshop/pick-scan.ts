@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { parseDecimalInput } from '@/lib/decimal-input'
-import { formatQuantityInput, formatQuantityLocalized } from '@/lib/format/display'
+import { formatQuantity, formatQuantityInput } from '@/lib/format/display'
+import { parseGermanQuantity } from '@/lib/german-quantity'
 import { compactSearchText } from '@/lib/search-normalize'
 import { isFractionalUnit, parsePickQuantity } from './pick-units'
 import type { WorkshopPickDrawerLine } from './pick-quantities'
@@ -21,7 +21,7 @@ export function findScanLines(lines: WorkshopPickDrawerLine[], code: string): Wo
   )
 }
 
-const parseCount = (value: string | undefined): number => Math.max(0, parseDecimalInput(value ?? '') ?? 0)
+const parseCount = (value: string | undefined): number => Math.max(0, parseGermanQuantity(value ?? '') || 0)
 
 /** The most a scan or a typed number may set: the "Offen" quantity (without ordered parts), in whole units for pieces. */
 const scanLimit = (line: WorkshopPickDrawerLine) =>
@@ -50,8 +50,8 @@ export function resolveScan(
   return { kind: 'counted', line: next.line, count: nextCount(next.line, next.current) }
 }
 
-/** A quantity has at most four digits before the comma; barcodes (EAN) are longer. */
-const TYPED_QUANTITY_PATTERN = /^\d{1,4}([.,]\d*)?$/
+/** A quantity is short ("1500", "1.200,5"); barcodes (EAN) are longer. */
+const TYPED_QUANTITY_PATTERN = /^(\d{1,4}([.,]\d*)?|[1-9]\d{0,2}\.\d{3},\d+)$/
 
 export type PickTypedQuantity = CountedResult | { kind: 'complete' | 'invalid'; line: WorkshopPickDrawerLine }
 
@@ -162,14 +162,14 @@ export function usePickScanMode(
   started: boolean,
   onQuantities: SetScannedQuantities,
 ) {
-  const { t, i18n } = useTranslation('workshop')
+  const { t } = useTranslation('workshop')
   const texts = useMemo<PickScanTexts>(
     () => ({
       counted: ({ line, count }) =>
         t('pick.drawer.scanCounted', {
           itemNo: line.itemNo,
-          counted: formatQuantityLocalized(count, i18n.language),
-          open: formatQuantityLocalized(line.displayOpenQuantity, i18n.language),
+          counted: formatQuantity(count),
+          open: formatQuantity(line.displayOpenQuantity),
         }),
       complete: (line) => t('pick.drawer.scanComplete', { itemNo: line.itemNo }),
       unknown: (code) => t('pick.drawer.scanUnknown', { code }),
@@ -178,7 +178,7 @@ export function usePickScanMode(
           itemNo: line.itemNo,
         }),
     }),
-    [t, i18n.language],
+    [t],
   )
   return usePickScan(lines, defaults, edits, onQuantities, texts, started)
 }

@@ -49,6 +49,7 @@ describe('Invoice Snapshot Integrity', () => {
     vehicle_id: null,
     global_discount_type: null,
     global_discount_value: null,
+    global_discount_target_gross: null,
     internal_notes: null,
     snapshot: null,
     tax_mode: InvoiceTaxMode.STANDARD,
