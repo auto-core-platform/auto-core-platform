@@ -1984,7 +1984,12 @@ describe('invoice and part providers', () => {
             defaultLocations: [],
             vendorArticles: [],
           } as never,
-          { sumAtp: () => ({ quantityAvailable: dec(1) }) } as never,
+          {
+            sumAtp: () => ({
+              quantityOnHand: dec(1),
+              quantityAvailable: dec(1),
+            }),
+          } as never,
           'site-a',
         );
 

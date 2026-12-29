@@ -355,23 +355,12 @@ describe('Partial estimate approval (e2e, AUT-3886)', () => {
       .get('/api/workshop/pick-list')
       .set(adminAuth())
       .expect(200);
-    const rows = pickList.body.data as Array<{
-      id: string;
-      tasks: Array<{
-        line_items: Array<{
-          description: string;
-          part_execution_status: string | null;
-          quantity: string;
-        }>;
-      }>;
-    }>;
-    // A declined part with a reservation stays as a cancelled line of quantity 0: history, nothing to pick.
-    const toPick = rows
-      .filter((row) => row.id === sent.orderId)
-      .flatMap((row) => row.tasks.flatMap((task) => task.line_items))
-      .filter((line) => line.part_execution_status === 'PENDING_PICK')
-      .map((line) => line.description);
-    expect(toPick).toEqual(['Bremsen Teil']);
+    // A declined part with a reservation stays as a cancelled line of quantity 0: only the approved one is open.
+    expect(
+      (pickList.body.data as Array<{ id: string; progress: unknown }>).find(
+        (row) => row.id === sent.orderId,
+      )?.progress,
+    ).toEqual({ open: 1, total: 1 });
 
     // The approved part is issued; the declined one is cancelled and blocks nothing.
     await prisma.workshopTaskLineItem.updateMany({

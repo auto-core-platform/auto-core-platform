@@ -11,6 +11,7 @@ import { trackErrors } from './utils/track-errors'
 const TEMPLATES = workshopDe.dashboard.templates
 const TITLES = [TEMPLATES.partsShortages, TEMPLATES.purchaseOrdersOverdue, TEMPLATES.pickingToday, TEMPLATES.stockTransfersOpen]
 const SITE = 'e2e-site-id'
+import { createMockPickListResponse } from './utils/pick-list-rows'
 
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const list = (rows: unknown[]) => json(createMockListResponse(rows as never[]))
@@ -101,7 +102,8 @@ async function mockDashboard(page: Page, data: Data = FULL, store: { widgets?: W
   await page.route(/.*\/api\/workshop\/pick-shortages(\?.*)?$/, (route) => route.fulfill(json({ shortageOrderIds: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-list'), (route) => {
     const today = new URL(route.request().url()).searchParams.get('when') === 'today'
-    return route.fulfill(list(today ? data.picks.filter((pick) => pick.id !== TOMORROW_PICK.id) : data.picks))
+    const picks = today ? data.picks.filter((pick) => pick.id !== TOMORROW_PICK.id) : data.picks
+    return route.fulfill(json(createMockPickListResponse(picks)))
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) => route.fulfill(json(data.transfers)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers/open-steps'), (route) => route.fulfill(json({ count: 0 })))

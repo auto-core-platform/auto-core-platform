@@ -117,6 +117,16 @@ describe('PlannerCreateSheet next free times (AUT-4131)', () => {
     expect(within(suggestions()).getAllByRole('button')[0]).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('WHEN the sheet is closed after a free time was clicked THEN it asks before dropping it', () => {
+    renderSheet()
+    pick(hours(3))
+    fireEvent.click(within(suggestions()).getAllByRole('button')[0])
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
+
   it('WHEN a start time is typed after the duration THEN the end follows on the viewed day', () => {
     renderSheet()
     pick(hours(2))

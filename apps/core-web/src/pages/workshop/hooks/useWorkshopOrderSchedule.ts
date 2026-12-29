@@ -20,6 +20,7 @@ import {
   timesEditorDates,
   workshopScheduleDateOptions,
 } from '../workshop-schedule-date'
+import { useAppointmentSaved } from './useAppointmentSaved'
 
 function instant(value: string | null | undefined) {
   return value ?? null
@@ -70,17 +71,16 @@ export function useWorkshopOrderSchedule(order: WorkshopOrder) {
     canEditWorkshopOrderTimes({ status: order.status, bayId, scheduledStartAt: start, scheduledEndAt: end }) &&
     !dates.sameDayOnly
 
+  const before = moveTargetOf(order, { bayId, start, end })
+  const appointment = useAppointmentSaved(before)
+
   const saveTimes = async (startTime: string, endTime: string, nextEndDate: string) => {
     if (!timesEditable || !start || !bayId) return false
     const next = scheduleFromLocalTimes(start, startTime, endTime, DEFAULT_TIME_ZONE, nextEndDate)
     if (!next) return false
     try {
-      await updateOrder.mutateAsync({
-        id: order.id,
-        bayId,
-        ...next,
-        ...(endOnly ? { scheduledStartAt: start } : {}),
-      })
+      const sent = { ...next, ...(endOnly ? { scheduledStartAt: start } : {}) }
+      appointment.confirm(sent, await updateOrder.mutateAsync({ id: order.id, bayId, ...sent }))
       return true
     } catch (error: unknown) {
       toast.error(
@@ -95,14 +95,16 @@ export function useWorkshopOrderSchedule(order: WorkshopOrder) {
     if (!canEdit || !start || !end || !bayId) return
     await runRescheduleWorkshopOrder(
       { orderId: order.id, bayId, startIso: start, endIso: end, date },
-      updateOrder.mutateAsync,
+      async (payload) => appointment.confirm(payload, await updateOrder.mutateAsync(payload)),
       t,
     )
   }
 
   return {
     label,
-    moveTarget: canEdit ? moveTargetOf(order, { bayId, start, end }) : null,
+    moveTarget: canEdit ? before : null,
+    notice: appointment.notice,
+    closeNotice: appointment.closeNotice,
     canEdit,
     pending: updateOrder.isPending,
     currentDate,
