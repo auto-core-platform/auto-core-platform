@@ -23,32 +23,29 @@ export function asksForPayment(invoice: Invoice) {
   return isSettleableStatus(invoice.status) && invoice.payment_terms?.days === 0 && Number(invoice.outstanding_amount ?? 0) > 0
 }
 
-/** The order the invoice was created from; the workshop order wins. */
-function useOriginOrder(invoice: Invoice, workshopOrderNumber: string | undefined): PageFact | null {
-  const { t } = useTranslation('sales')
+/** The number of the sales order behind the invoice; null when there is none or the member may not read it. */
+function useSalesOrderNumber(invoice: Invoice): string | null {
   const access = useAccess()
   const { isOtherSite } = useInvoiceSite(invoice)
   const { workshop_order_id: workshopId, sales_order_id: salesId } = invoice
-  const canReadSales = can(access, 'sales.order.read')
-  const ownSalesId = !workshopId && salesId && canReadSales && !isFreeInvoice(invoice) ? salesId : null
+  const isReadable = Boolean(salesId) && !workshopId && !isFreeInvoice(invoice) && can(access, 'sales.order.read')
   // The order lives at the invoice's site: from another one the number comes with the invoice (AUT-2848).
-  const salesOrder = useSalesOrder(isOtherSite ? '' : (ownSalesId ?? '')).data
-  if (workshopId) {
-    if (!can(access, 'workshop.order.read')) return null
-    return {
-      id: 'order',
-      label: t('invoices.detail.order'),
-      value: workshopOrderNumber ?? invoice.workshop_order?.order_number ?? '–',
-      to: at(APP_ROUTE_PATHS.workshopOrderDetail, workshopId),
-    }
+  const { data } = useSalesOrder(isReadable && !isOtherSite && salesId ? salesId : '')
+  return isReadable ? (data?.order_number ?? invoice.sales_order?.order_number ?? '–') : null
+}
+
+/** The order the invoice was created from; the workshop order wins. */
+function useOriginOrder(invoice: Invoice, workshopOrderNumber: string | undefined): PageFact | null {
+  const { t } = useTranslation('sales')
+  const canReadWorkshop = can(useAccess(), 'workshop.order.read')
+  const salesOrderNumber = useSalesOrderNumber(invoice)
+  const fact = { id: 'order', label: t('invoices.detail.order') }
+  if (invoice.workshop_order_id) {
+    const value = workshopOrderNumber ?? invoice.workshop_order?.order_number ?? '–'
+    return canReadWorkshop ? { ...fact, value, to: at(APP_ROUTE_PATHS.workshopOrderDetail, invoice.workshop_order_id) } : null
   }
-  if (!ownSalesId) return null
-  return {
-    id: 'order',
-    label: t('invoices.detail.order'),
-    value: salesOrder?.order_number ?? invoice.sales_order?.order_number ?? '–',
-    to: at(APP_ROUTE_PATHS.salesOrderDetail, ownSalesId),
-  }
+  if (!invoice.sales_order_id || salesOrderNumber === null) return null
+  return { ...fact, value: salesOrderNumber, to: at(APP_ROUTE_PATHS.salesOrderDetail, invoice.sales_order_id) }
 }
 
 function DueDate({ invoice }: { invoice: Invoice }) {

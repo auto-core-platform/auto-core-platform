@@ -104,7 +104,8 @@ function usePayments(invoice: Invoice, site: InvoiceSiteState) {
   return useInvoicePayments(invoice, site.siteId, { readable: !site.isOtherSite, visible: !site.isOtherSite && isIssued })
 }
 
-function InvoiceView({ invoice, title, back }: { invoice: Invoice; title: string; back: { to: string; label: string } }) {
+/** Everything the page knows about the invoice, and the steps that follow from it. */
+function useInvoiceRecord(invoice: Invoice) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const site = useInvoiceSite(invoice)
@@ -128,6 +129,13 @@ function InvoiceView({ invoice, title, back }: { invoice: Invoice; title: string
     onRequestCreditNote: useCallback(() => setRequestOpen(true), [setRequestOpen]),
     onOpenPreview: useCallback(() => setPreviewOpen(true), []),
   })
+  const preview = { open: isPreviewOpen, onClose: () => setPreviewOpen(false) }
+  return { access, site, creditNotes, payments, send, lines, preview, actions, mainId }
+}
+
+function InvoiceView({ invoice, title, back }: { invoice: Invoice; title: string; back: { to: string; label: string } }) {
+  const { t } = useTranslation('sales')
+  const { access, site, creditNotes, payments, send, lines, preview, actions, mainId } = useInvoiceRecord(invoice)
   const facts = useInvoiceFacts(invoice, lines.order?.order_number)
   const totals = useInvoiceTotals(invoice)
   const notices = useInvoiceNotices(invoice, { site, payments, groupsFailed: lines.groupsFailed })
@@ -160,7 +168,7 @@ function InvoiceView({ invoice, title, back }: { invoice: Invoice; title: string
       </RecordPage>
       <InvoicePaymentDialogs payments={payments} />
       <CreditNoteDialogs invoice={invoice} creditNotes={creditNotes} siteTimezone={payments.settlement?.siteTimezone} />
-      <InvoicePreviewDialog invoiceId={invoice.id} open={isPreviewOpen} onClose={() => setPreviewOpen(false)} />
+      <InvoicePreviewDialog invoiceId={invoice.id} {...preview} />
       <InvoiceSendDialog invoice={invoice} access={access} open={send.isOpen} onClose={send.close} />
     </>
   )

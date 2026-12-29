@@ -24,18 +24,24 @@ import { bankTransactionHref, useCanOpenBank } from '@/lib/bank-transaction-link
 import { formatCurrency, formatIsoDateOnlyLocalized } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-function paymentSourceLabel(item: BankPaymentHistoryItem, t: TFunction<'finance'>): string {
-  if (item.deposit) return t('settlement.payments.sourceDeposit')
-  if (item.method === 'CASH') return t('settlement.methodCash')
-  if (item.method === 'CARD') return t('settlement.methodCard')
-  if (item.method === 'CREDIT_REFUND') {
-    const way = item.payoutWay ? t(`settlement.credit.ways.${item.payoutWay as 'CASH'}`) : t('settlement.credit.wayNotRecorded')
-    return `${t('settlement.credit.sourcePayout')} (${way})`
-  }
-  if (item.method === 'CREDIT_OFFSET') return t('settlement.credit.sourceOffset')
-  if (item.method === 'TRADE_IN_OFFSET') return t('settlement.payments.sourceTradeIn')
-  if (item.method === 'PURCHASE_OFFSET') return t('settlement.payments.sourcePurchaseOffset')
-  return item.manual ? t('settlement.payments.sourceTransfer') : t('settlement.payments.sourceBank')
+const SOURCE_BY_METHOD = {
+  CASH: 'settlement.methodCash',
+  CARD: 'settlement.methodCard',
+  CREDIT_OFFSET: 'settlement.credit.sourceOffset',
+  TRADE_IN_OFFSET: 'settlement.payments.sourceTradeIn',
+  PURCHASE_OFFSET: 'settlement.payments.sourcePurchaseOffset',
+} as const
+
+function payoutLabel(payoutWay: BankPaymentHistoryItem['payoutWay'], t: TFunction<'finance'>): string {
+  const way = payoutWay ? t(`settlement.credit.ways.${payoutWay as 'CASH'}`) : t('settlement.credit.wayNotRecorded')
+  return `${t('settlement.credit.sourcePayout')} (${way})`
+}
+
+function paymentSourceLabel({ deposit, method, payoutWay, manual }: BankPaymentHistoryItem, t: TFunction<'finance'>): string {
+  if (deposit) return t('settlement.payments.sourceDeposit')
+  if (method === 'CREDIT_REFUND') return payoutLabel(payoutWay, t)
+  if (method && method in SOURCE_BY_METHOD) return t(SOURCE_BY_METHOD[method as keyof typeof SOURCE_BY_METHOD])
+  return t(manual ? 'settlement.payments.sourceTransfer' : 'settlement.payments.sourceBank')
 }
 
 /** The payment's source; a bank allocation links to exactly its transaction (AUT-2931). */
