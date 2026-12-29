@@ -38,6 +38,21 @@ export function getPickDrawerLines(
   })
 }
 
+/** Part lines that are in the box now: staged and not yet taken out (AUT-4092), unlike `pickedQuantity`. */
+export function getStagedPartLines(order: WorkshopOrder | null | undefined) {
+  const stagedById = new Map<string, number>()
+  for (const task of order?.tasks ?? []) {
+    for (const lineItem of task.lineItems ?? []) {
+      stagedById.set(lineItem.id, Number(lineItem.stagedQty ?? 0) || 0)
+    }
+  }
+
+  return getRequiredPartLines(order).flatMap((line) => {
+    const stagedQuantity = stagedById.get(line.workshopTaskLineItemId) ?? 0
+    return stagedQuantity > 0 ? [{ ...line, stagedQuantity }] : []
+  })
+}
+
 export function getTotalOpenQuantity(lines: WorkshopPickDrawerLine[]): number {
   return lines.reduce((sum, line) => sum + line.displayOpenQuantity, 0)
 }

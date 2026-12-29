@@ -2100,7 +2100,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
           ...mockedOrder,
           tasks: mockedOrder.tasks.map((task) => ({
             ...task,
-            lineItems: task.lineItems.map((line) => (picked ? { ...line, pickedQty: 2 } : line)),
+            lineItems: task.lineItems.map((line) => (picked ? { ...line, pickedQty: 2, stagedQty: 2 } : line)),
           })),
         }),
       }),

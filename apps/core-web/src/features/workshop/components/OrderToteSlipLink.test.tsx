@@ -1,12 +1,16 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
 import type { WorkshopOrder } from '@/api/types'
+import { getSelectionPaletteSections } from '@/features/actions/selection-palette-store'
 import { changeUiLanguage } from '@/lib/i18n'
 import { OrderToteSlipLink } from './OrderToteSlipLink'
 
-const order = (over: object = {}, pickedQty = 2) =>
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
+
+const order = (over: object = {}, stagedQty = 2) =>
   ({
     id: 'order-1',
     status: 'IN_PROGRESS',
@@ -15,7 +19,7 @@ const order = (over: object = {}, pickedQty = 2) =>
       {
         id: 'task-1',
         title: 'Service',
-        lineItems: [{ id: 'l1', type: 'PART', catalogItemId: 'c', itemNo: 'P-1', description: 'Ölfilter', qty: 2, pickedQty }],
+        lineItems: [{ id: 'l1', type: 'PART', catalogItemId: 'c', itemNo: 'P-1', description: 'Ölfilter', qty: 2, pickedQty: 2, stagedQty, consumedQty: 2 - stagedQty }],
       },
     ],
     ...over,
@@ -46,12 +50,24 @@ describe('OrderToteSlipLink (AUT-4092)', () => {
 
   it.each([
     ['has no box', order({ stagingLocationId: null })],
-    ['has nothing picked', order({}, 0)],
+    ['had all its parts taken out', order({}, 0)],
     ['is cancelled', order({ status: 'CANCELLED' })],
     ['was stopped', order({ aborted_at: '2026-03-01T08:00:00.000Z' })],
   ])('offers nothing when the order %s', (_case, value) => {
     renderLink(value)
 
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(getSelectionPaletteSections()).toEqual([])
+  })
+
+  it('offers the slip in Cmd+K while the button is shown', () => {
+    renderLink(order())
+
+    expect(getSelectionPaletteSections()).toMatchObject([
+      { heading: 'Behälterzettel', items: [{ id: 'workOrder.toteSlip', label: 'Zettel drucken' }] },
+    ])
+
+    cleanup()
+    expect(getSelectionPaletteSections()).toEqual([])
   })
 })

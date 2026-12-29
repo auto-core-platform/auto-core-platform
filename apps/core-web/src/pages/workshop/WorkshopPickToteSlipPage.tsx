@@ -11,7 +11,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { getPickDrawerLines } from '@/features/workshop/pick-quantities'
+import { getStagedPartLines } from '@/features/workshop/pick-quantities'
 import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
 import { useToteSlipLabels } from '@/features/workshop/use-tote-slip-labels'
 
@@ -73,7 +73,7 @@ function SlipParts({ order }: { order: WorkshopOrder }) {
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
   }, [])
-  const stagedLines = getPickDrawerLines(order).filter((line) => line.pickedQuantity > 0)
+  const stagedLines = getStagedPartLines(order)
   return (
     <section className='space-y-2'>
       <h2 className='text-base font-medium'>{t('toteSlip.parts')}</h2>
@@ -93,7 +93,7 @@ function SlipParts({ order }: { order: WorkshopOrder }) {
               <tr key={line.workshopTaskLineItemId} className='border-b border-border'>
                 <td className='py-1 pr-2'>{line.itemNo}</td>
                 <td className='py-1 pr-2'>{stripLeadingNoBrand(line.description)}</td>
-                <td className='py-1 text-right font-medium'>{withUnit(line.pickedQuantity, line.unit)}</td>
+                <td className='py-1 text-right font-medium'>{withUnit(line.stagedQuantity, line.unit)}</td>
               </tr>
             ))}
           </tbody>

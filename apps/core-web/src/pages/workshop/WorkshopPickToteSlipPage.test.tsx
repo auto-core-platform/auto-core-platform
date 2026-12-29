@@ -19,9 +19,9 @@ const order = {
       id: 'task-1',
       title: 'Service',
       lineItems: [
-        { id: 'l1', type: 'PART', catalogItemId: 'c', itemNo: 'P-1', description: 'Ölfilter', qty: 2, pickedQty: 2 },
-        { id: 'l3', type: 'PART', catalogItemId: 'c', itemNo: 'P-3', description: 'Motoröl', qty: 5, pickedQty: 4.5, unit: 'l' },
-        { id: 'l2', type: 'PART', catalogItemId: 'c', itemNo: 'P-2', description: 'Zündkerze', qty: 4, pickedQty: 0 },
+        { id: 'l1', type: 'PART', catalogItemId: 'c', itemNo: 'P-1', description: 'Ölfilter', qty: 2, pickedQty: 2, stagedQty: 2 },
+        { id: 'l3', type: 'PART', catalogItemId: 'c', itemNo: 'P-3', description: 'Motoröl', qty: 5, pickedQty: 4.5, stagedQty: 4.5, unit: 'l' },
+        { id: 'l2', type: 'PART', catalogItemId: 'c', itemNo: 'P-2', description: 'Zündkerze', qty: 4, pickedQty: 0, stagedQty: 0 },
       ],
     },
   ],
@@ -56,7 +56,7 @@ describe('WorkshopPickToteSlipPage', () => {
   it('hides a leading "N/A · " of a stored line text', () => {
     const legacy = {
       ...order,
-      tasks: [{ ...order.tasks[0], lineItems: [{ id: 'l9', type: 'PART', catalogItemId: 'c', itemNo: 'P-9', description: 'N/A · Dichtung', qty: 1, pickedQty: 1 }] }],
+      tasks: [{ ...order.tasks[0], lineItems: [{ id: 'l9', type: 'PART', catalogItemId: 'c', itemNo: 'P-9', description: 'N/A · Dichtung', qty: 1, pickedQty: 1, stagedQty: 1 }] }],
     }
     vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: legacy, isLoading: false, isError: false } as never)
     renderSlip()
@@ -74,6 +74,24 @@ describe('WorkshopPickToteSlipPage', () => {
     expect(screen.getByText('Ölfilter')).toBeInTheDocument()
     expect(screen.getByText('4,5 l')).toBeInTheDocument()
     expect(screen.queryByText('Zündkerze')).not.toBeInTheDocument()
+  })
+
+  it('lists only what is still in the box after parts were taken out (AUT-4092)', () => {
+    const line = { type: 'PART', catalogItemId: 'c' }
+    const issued = {
+      ...order,
+      tasks: [{
+        ...order.tasks[0],
+        lineItems: [
+          { ...line, id: 'a', itemNo: 'P-A', description: 'Luftfilter', qty: 2, pickedQty: 2, stagedQty: 0, consumedQty: 2 },
+          { ...line, id: 'b', itemNo: 'P-B', description: 'Bremsbelag', qty: 4, pickedQty: 4, stagedQty: 1, consumedQty: 3 },
+        ],
+      }],
+    }
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: issued, isLoading: false, isError: false } as never)
+    renderSlip()
+    expect(screen.queryByText('Luftfilter')).not.toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /Bremsbelag/ })).toHaveTextContent(/P-BBremsbelag1(?!\d)/)
   })
 
   it('shows dashes without mechanic and tote, and the empty state without staged parts', () => {
