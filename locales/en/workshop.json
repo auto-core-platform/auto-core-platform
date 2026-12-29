@@ -1177,11 +1177,16 @@
       }
     },
     "search": {
-      "placeholder": "Customer, plate, no.",
+      "placeholder": "Customer, plate, phone",
       "label": "Search bookings",
       "count_one": "{{count}} match",
       "count_other": "{{count}} matches",
-      "none": "No match"
+      "none": "No match",
+      "outside": "More appointments",
+      "opensOrder": "opens order",
+      "more": "More matches – refine search",
+      "searching": "Searching …",
+      "failed": "Only this view searched"
     },
     "peek": {
       "customer": "Customer",
