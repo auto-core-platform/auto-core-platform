@@ -228,6 +228,24 @@ function takeFromReservations(
   return remaining;
 }
 
+/** Pure function. What the pick takes from each reservation: named bins first, so the rest cannot use them up. */
+function takeForPick(
+  reservations: readonly ReservationSlice[],
+  pick: RequestedPick,
+): { taken: Map<ReservationSlice, Decimal>; missing: Decimal } {
+  const taken = new Map<ReservationSlice, Decimal>();
+  let unnamed = pick.quantity;
+  let missing = new Decimal(0);
+  for (const [binId, quantity] of pick.bins ?? []) {
+    missing = missing.add(
+      takeFromReservations(reservations, taken, quantity, binId),
+    );
+    unnamed = unnamed.sub(quantity);
+  }
+  missing = missing.add(takeFromReservations(reservations, taken, unnamed));
+  return { taken, missing };
+}
+
 /**
  * Pure function. Aggregates pick quantities by line item id.
  * Throws `BadRequestException` if any quantity is <= 0.
@@ -308,17 +326,7 @@ export function calculatePickAllocations(
       });
     }
 
-    const taken = new Map<ReservationSlice, Decimal>();
-    // Named bins first, so the unnamed rest cannot use up their reservations.
-    let unnamed = requestedPick.quantity;
-    let missing = new Decimal(0);
-    for (const [binId, quantity] of requestedPick.bins ?? []) {
-      missing = missing.add(
-        takeFromReservations(reservations, taken, quantity, binId),
-      );
-      unnamed = unnamed.sub(quantity);
-    }
-    missing = missing.add(takeFromReservations(reservations, taken, unnamed));
+    const { taken, missing } = takeForPick(reservations, requestedPick);
 
     if (missing.gt(0)) {
       throw pickStagingIncompleteError({
