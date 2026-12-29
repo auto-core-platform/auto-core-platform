@@ -1,5 +1,5 @@
 import { QueryClientProvider, onlineManager, type QueryClient } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useEffect } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,7 +10,8 @@ import { useCurrentRecordActions } from '@/features/actions/use-current-record-a
 import InvoiceDetailPage from './InvoiceDetailPage'
 
 // Only `fetch` is mocked: the request function, its error and the retry rules of the app are the real ones.
-vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') }))
+let role: 'OWNER' | 'SALES' = 'OWNER'
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role) }))
 
 const INVOICE = {
   id: 'inv-1', status: 'ISSUED', invoice_number: 'RE-2026-0001', customer_id: 'cust-1',
@@ -32,6 +33,8 @@ const OTHER_READS: Record<string, unknown> = {
 
 let answer: () => Promise<Response>
 let reads = 0
+/** Answers of other requests that differ from `OTHER_READS`. */
+let others: Record<string, () => Promise<Response>> = {}
 let palette: string[] = []
 let client: QueryClient
 
@@ -65,6 +68,8 @@ const expectInvoice = () => screen.findByRole('heading', { level: 1, name: 'RE-2
 
 beforeEach(() => {
   reads = 0
+  role = 'OWNER'
+  others = {}
   palette = []
   vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
     const path = new URL(String(input), 'http://localhost').pathname
@@ -72,6 +77,7 @@ beforeEach(() => {
       reads += 1
       return answer()
     }
+    if (path in others) return others[path]()
     return Promise.resolve(path in OTHER_READS ? json(OTHER_READS[path]) : json({ statusCode: 404 }, 404))
   }))
 })
@@ -138,6 +144,37 @@ describe('an invoice that does not load', () => {
       expect(screen.queryByText(/Rechnung (nicht gefunden|konnte nicht)/)).toBeNull()
     },
   )
+})
+
+const SETTLEMENT = '/api/invoices/inv-1/settlement'
+
+describe('an invoice whose payments do not load', () => {
+  it('WHEN they fail THEN it says so and offers no payment, and the second try brings both back', async () => {
+    answer = found
+    others = { [SETTLEMENT]: failure(500, 'HTTP_500') }
+    open()
+    expect(await screen.findByText('Zahlungen konnten nicht geladen werden.', undefined, PATIENT)).toBeInTheDocument()
+    await waitFor(() => expect(palette).toContain('invoice.send'))
+    expect(palette).not.toContain('invoice.recordTransfer')
+    expect(screen.queryByLabelText('Betrag (EUR)')).toBeNull()
+    others = {}
+    fireEvent.click(within(screen.getByTestId('document-notices')).getByRole('button', { name: 'Erneut laden' }))
+    await waitFor(() => expect(palette).toContain('invoice.recordTransfer'))
+    expect(screen.queryByText('Zahlungen konnten nicht geladen werden.')).toBeNull()
+  })
+
+  it('WHEN the register still loads for a member who only takes money THEN no other step is the main button yet', async () => {
+    role = 'SALES'
+    answer = () => Promise.resolve(json({ ...INVOICE, site_id: 'site-1', payment_terms: { days: 0 }, outstanding_amount: '120.00' }))
+    let arrive: (response: Response) => void = () => {}
+    others = { '/api/sites/site-1/register-payments': () => new Promise((resolve) => { arrive = resolve }) }
+    open()
+    await expectInvoice()
+    await waitFor(() => expect(palette).toContain('invoice.send'))
+    expect(screen.queryByTestId('page-main-action')).toBeNull()
+    act(() => arrive(json({ data: [], usesRegister: true, outstanding: '120.00', siteTimezone: 'Europe/Vienna' })))
+    await waitFor(() => expect(screen.getByTestId('page-main-action').querySelector('[data-action-id]')).toHaveAttribute('data-action-id', 'invoice.takeRegisterPayment'))
+  })
 })
 
 describe('the steps with the keyboard', () => {

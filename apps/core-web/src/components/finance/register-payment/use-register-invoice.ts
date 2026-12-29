@@ -16,12 +16,14 @@ export function useRegisterInvoice(
   const query = useRegisterPayments(siteId ?? '', invoiceId, Boolean(siteId) && fromRegister)
   // The list of receipts fills the same cache entry: it must not speak over a settlement that says the register is blocked.
   const register = fromRegister ? query.data : undefined
+  const read = { isLoading: query.isLoading, isError: query.isError, data: register, refetch: query.refetch }
   // 'REQUIRED_ACP_TSE' is what makes the invoice page offer the register dialog, for Austria too.
   if (!register?.usesRegister) {
     const usesRegister = settlement?.usesCashRegister ?? settlement?.rksvMode === 'REQUIRED_ACP_TSE'
     // A register that cannot take money yet keeps the manual view, which says why.
     const atDialog = usesRegister && !settlement?.fiscalisationBlocker
     return {
+      read,
       usesRegister,
       rksvMode: atDialog ? ('REQUIRED_ACP_TSE' as const) : settlement?.rksvMode,
       outstanding: settlement?.outstanding,
@@ -29,6 +31,7 @@ export function useRegisterInvoice(
     }
   }
   return {
+    read,
     usesRegister: true,
     rksvMode: 'REQUIRED_ACP_TSE' as const,
     outstanding: register.outstanding,

@@ -649,6 +649,8 @@
       }
     },
     "payments": {
+      "loadFailed": "Payments could not be loaded.",
+      "retry": "Load again",
       "title": "Payments",
       "sourceBank": "Bank reconciliation",
       "reversed": "Reversed",

@@ -649,6 +649,8 @@
       }
     },
     "payments": {
+      "loadFailed": "Zahlungen konnten nicht geladen werden.",
+      "retry": "Erneut laden",
       "title": "Zahlungen",
       "sourceBank": "Bankabgleich",
       "reversed": "Storniert",

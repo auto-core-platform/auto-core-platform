@@ -13,6 +13,8 @@ export interface InvoiceLineSummary {
 interface TaskRenderGroup {
   key: string
   title: string
+  /** A task of the order, not a collection of other lines. */
+  isTask?: boolean
   lines: InvoiceLineSummary[]
 }
 
@@ -72,6 +74,7 @@ function buildTaskGroups(
       groups.push({
         key: task.id,
         title: task.title,
+        isTask: true,
         lines: matched,
       })
     }

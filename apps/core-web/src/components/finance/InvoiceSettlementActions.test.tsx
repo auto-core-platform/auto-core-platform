@@ -505,6 +505,8 @@ describe('split payment (AUT-3318)', () => {
   it('WHEN a signing is still open THEN no further payment can be recorded', () => {
     renderWith({ ...fullEurPayment, status: 'PENDING' }, '700.00')
     expect(screen.queryByRole('button', { name: deFinance.actions.recordSettlement })).not.toBeInTheDocument()
+    // The server refuses a transfer too (TRANSFER_PAYMENT_PENDING).
+    expect(screen.queryByRole('button', { name: deFinance.settlement.transfer.record })).not.toBeInTheDocument()
   })
 
   const receipt = (receiptType: string, state: string) =>

@@ -3,6 +3,7 @@ import type { Invoice } from '@/api/types'
 import type { DocumentNotice } from '@/components/document/DocumentNotices'
 import { CustomerCreditLine, parseCustomerCredit } from '@/components/finance/CustomerCreditNotice'
 import { paymentBlocker, type InvoicePayments } from '@/components/finance/use-invoice-payments'
+import { Button } from '@/components/ui/button'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import type { InvoiceSiteState } from './use-invoice-site'
 
@@ -21,11 +22,22 @@ function noPaymentReason({ manual, canOpenBank, offered }: InvoicePayments) {
   return manual === 'fiscalOff' || manual === 'adminOnly' ? manual : null
 }
 
+function RetryButton({ label, onRetry }: { label: string; onRetry: () => void }) {
+  return (
+    <Button type="button" variant="outline" size="sm" className="max-sm:min-h-11 pointer-coarse:min-h-11" data-action-exempt="ui-state" onClick={onRetry}>
+      {label}
+    </Button>
+  )
+}
+
 function usePaymentNotices(payments: InvoicePayments): DocumentNotice[] {
   const { t } = useTranslation('finance', { useSuspense: false })
   const blocker = paymentBlocker(payments)
   const reason = noPaymentReason(payments)
   return [
+    ...(payments.retry
+      ? [{ id: 'payments-failed', content: <span role="alert">{t('settlement.payments.loadFailed')}</span>, action: <RetryButton label={t('settlement.payments.retry')} onRetry={payments.retry} /> }]
+      : []),
     ...(blocker ? [{ id: 'blocked', tone: 'warning' as const, content: t(`settlement.blocked.${blocker}`) }] : []),
     ...(reason ? [{ id: 'payment', tone: 'info' as const, content: t(`settlement.${reason}`) }] : []),
   ]

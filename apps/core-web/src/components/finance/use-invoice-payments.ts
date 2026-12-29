@@ -19,9 +19,9 @@ type StepContext = Parameters<PaymentAction['run']>[1]
 const NO_CONTEXT: StepContext = { run: () => {} }
 
 /** Which payment steps the invoice allows. Without the settlement read the open amount is unknown: the server decides. */
-function offeredDialogs(invoice: Invoice, access: Access, settlement: SettlementResponse | undefined, atRegister: boolean): PaymentDialog[] {
+function offeredDialogs(invoice: Invoice, access: Access, settlement: SettlementResponse | undefined, { atRegister, isWaiting }: { atRegister: boolean; isWaiting: boolean }): PaymentDialog[] {
   const mayRecord = can(access, 'invoice.transfer.record')
-  const open = settlement?.outstanding === undefined || Number(settlement.outstanding) > 0
+  const open = !isWaiting && (settlement?.outstanding === undefined || Number(settlement.outstanding) > 0)
   const offered: Record<PaymentDialog, boolean> = {
     register: atRegister,
     transfer: mayRecord && isSettleableStatus(invoice.status) && open,
@@ -56,6 +56,11 @@ function usePaymentSteps(invoiceId: string, offered: readonly PaymentDialog[], o
   return { actions, isLoading: status === 'loading' }
 }
 
+type PaymentRead = { data: unknown; isError: boolean; isLoading: boolean; refetch: () => unknown }
+
+/** The read that failed without an answer: what was paid is unknown, so the page offers no payment. */
+const failedRead = (...reads: PaymentRead[]) => reads.find(({ isError, data }) => isError && data === undefined)
+
 function canTakeAtRegister(invoice: Invoice, access: Access, { rksvMode, outstanding }: ReturnType<typeof useRegisterInvoice>) {
   return (
     rksvMode === 'REQUIRED_ACP_TSE' &&
@@ -77,9 +82,11 @@ export function useInvoicePayments(invoice: Invoice, siteId: string | null, { re
   const atRegister = Boolean(visible && siteId) && canTakeAtRegister(invoice, access, register)
   const canOpenBank = useCanOpenBank(access)
   const [dialog, setDialog] = useState<PaymentDialog | null>(null)
-  const offered = visible ? offeredDialogs(invoice, access, settlement, atRegister) : []
-  const { actions, isLoading } = usePaymentSteps(invoice.id, offered, setDialog)
   const state = settlementState(invoice.status, settlement?.payment, register.outstanding)
+  const failed = visible ? failedRead(query, register.read) : undefined
+  const isUsable = visible && !failed
+  const offered = isUsable ? offeredDialogs(invoice, access, settlement, { atRegister, isWaiting: state.isWaiting }) : []
+  const { actions, isLoading } = usePaymentSteps(invoice.id, offered, setDialog)
   const manual = settlementVisibility({
     canManage: can(access, 'invoice.settlement.record'),
     rksvMode: register.rksvMode,
@@ -98,11 +105,13 @@ export function useInvoicePayments(invoice: Invoice, siteId: string | null, { re
     canOpenBank,
     state,
     /** How cash and card are taken here; the register has its own dialog instead. */
-    manual: !visible || atRegister ? ('hidden' as const) : manual,
+    manual: !isUsable || atRegister ? ('hidden' as const) : manual,
     atRegister,
     actions,
     offered,
-    isLoading: visible && (isLoading || query.isLoading),
+    isLoading: visible && [isLoading, query.isLoading, register.read.isLoading].some(Boolean),
+    /** Set when the payments could not be read: loads them again. */
+    retry: failed ? () => void failed.refetch() : null,
     dialog,
     closeDialog: () => setDialog(null),
   }

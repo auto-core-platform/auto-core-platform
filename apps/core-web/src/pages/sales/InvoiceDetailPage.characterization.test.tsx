@@ -507,6 +507,16 @@ describe('InvoiceDetailPage characterization: workshop task groups', () => {
     expect(screen.getByLabelText(`${detail.taskSubtotal}: ${formatCurrency(120)}`, { normalizer: (text) => text })).toBeInTheDocument()
   })
 
+  it('names the only task without a sum, which would repeat the total', () => {
+    mockWorkshop = {
+      isLoading: false,
+      error: null,
+      data: { id: 'wo-1', tasks: [{ id: 't1', title: 'Service', lineItems: [{ description: 'Wiper', qty: 1, unitPrice: 15 }] }] },
+    }
+    renderPage(makeInvoice({ workshop_order_id: 'wo-1', items: workshopItems.slice(3) }))
+    expect(bodyRows()).toEqual([['Service'], ['Wiper', '1', formatCurrency(15), formatPercent(20), formatCurrency(15)]])
+  })
+
   it('needs no heading when tasks exist but none match', () => {
     mockWorkshop = {
       isLoading: false,

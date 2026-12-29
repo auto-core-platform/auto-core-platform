@@ -73,7 +73,7 @@ export function InvoiceLines({ invoice, state, remainingLines }: { invoice: Invo
   const { lines, groups } = state
   const columns = useLineColumns(invoice, lines, remainingLines)
   if (state.isLoading) return <Skeleton className="h-40 w-full rounded-xl" />
-  // One group needs no heading: it would only repeat the total.
+  // One group needs no sum: it would only repeat the total. The name of its task still says what was done.
   const shown: RecordGroup<InvoiceLineSummary>[] =
     groups.length > 1
       ? groups.map(({ key, title, lines: rows }) => ({
@@ -82,6 +82,6 @@ export function InvoiceLines({ invoice, state, remainingLines }: { invoice: Invo
           rows,
           total: { label: t('invoices.detail.taskSubtotal'), value: sumOf(rows) },
         }))
-      : [{ id: 'all', rows: lines }]
+      : [{ id: 'all', title: groups[0]?.isTask ? groups[0].title : undefined, rows: lines }]
   return <RecordTable label={t('invoices.detail.lineItems')} columns={columns} groups={shown} rowId={({ item }) => item.id} empty={t('invoices.detail.noLineItems')} />
 }
