@@ -7,24 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatNumber } from '@/lib/format'
 import { StockTransferCreateDialog } from '@/pages/stock-transfers/StockTransferCreateDialog'
-import { useStockTransferSubmit, type StockTransferCreateRequest } from '@/pages/stock-transfers/useStockTransferPendingCreate'
+import { useCreateAndOpenTransfer } from '@/pages/stock-transfers/useStockTransferPendingCreate'
 
 type Props = {
   item: Pick<InventoryItem, 'id' | 'sku' | 'name' | 'unit'>
   canRequest: boolean
-}
-
-/** Resolves to null once the transfer is open, else to the failure text the dialog shows. */
-function useCreateAndOpenTransfer() {
-  const submit = useStockTransferSubmit()
-  return async (request: StockTransferCreateRequest) => {
-    try {
-      submit.onCreated(await submit.create(request))
-      return null
-    } catch (failure: unknown) {
-      return submit.describeError(failure)
-    }
-  }
 }
 
 function OtherSiteRows({

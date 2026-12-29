@@ -26292,11 +26292,32 @@ export interface components {
             orders: components["schemas"]["PartSupplyOrderDto"][];
             transfers: components["schemas"]["PartSupplyTransferDto"][];
         };
+        PartSupplyOpenTransferDto: {
+            transferId: string;
+            transferNumber: string;
+            fromSiteName: string;
+            /** @enum {string} */
+            status: "REQUESTED" | "APPROVED" | "SHIPPED";
+        };
+        PartLineStockDto: {
+            lineId: string;
+            /**
+             * @description RESERVED: held for the line. PARTIAL: only part is covered. MISSING: nothing is.
+             * @enum {string}
+             */
+            state: "RESERVED" | "PARTIAL" | "MISSING";
+            /** @description Quantity neither reservation nor free stock of the site covers. */
+            missingQty: number;
+            /** @description Open transfers of this work order for the article; empty for a covered line. */
+            openTransfers: components["schemas"]["PartSupplyOpenTransferDto"][];
+        };
         PartSupplyDto: {
             /** @description Only lines with something on the way. */
             lines: components["schemas"]["PartSupplyLineDto"][];
             /** @description Open part lines that free stock of the site cannot cover (requested or on order); empty for sales orders. */
             missingLineIds: string[];
+            /** @description Where open part lines of a work order stand (AUT-4057); empty for sales orders. */
+            stock: components["schemas"]["PartLineStockDto"][];
         };
         PublicEstimateQuestionDto: {
             question: string;
@@ -28724,6 +28745,8 @@ export interface components {
             description: string;
             brand: string | null;
             quantityOnHand: number;
+            /** @description Unreserved stock in the bins of the active site (AUT-4057). */
+            quantityFree: number;
             binLocation: string | null;
             costPrice: number | null;
             retailPrice: number | null;
