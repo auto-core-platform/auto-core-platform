@@ -6,6 +6,7 @@ import { expectPaletteActions } from './utils/palette';
 import { DE_SHELL } from './helpers/de-shell';
 import { createMockInventoryItem, createMockSalesOrder, createMockListResponse, createMockVehicleListItem } from './utils/mock-factories';
 import { mockSetupStatus, routeSetupStatus, SETUP_STEP_IDS } from './utils/tenant-setup-mock';
+import { openListMenu } from './utils/list-menu'
 
 /**
  * Blueprint Validation Suite — Dashboard Page
@@ -579,6 +580,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
     });
     await page.goto('/workshop/orders?filter_status=INTAKE');
+    await openListMenu(page);
     await page.getByRole('button', { name: 'Zum Dashboard hinzufügen' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByLabel('Widget-Name')).toHaveValue('Werkstattaufträge · Annahme');
