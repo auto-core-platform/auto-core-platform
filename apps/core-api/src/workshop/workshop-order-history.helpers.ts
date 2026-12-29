@@ -164,10 +164,9 @@ export async function loadOrderHistory(
       entries.flatMap(({ changes }) => changes),
     ),
   ]);
+  // An empty name is a deleted employee; null stays "no mechanic".
   const shown = (change: RawChange, value: string | null) =>
-    change.field === 'mechanic' && value
-      ? (mechanics.get(value) ?? null)
-      : value;
+    change.field === 'mechanic' && value ? (mechanics.get(value) ?? '') : value;
   return {
     data: entries.map(({ row, changes }) => ({
       id: row.id,

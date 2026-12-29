@@ -20,7 +20,8 @@ export class WorkshopOrderHistoryChangeDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Status code, ISO time, mechanic name or text.',
+    description:
+      'Status code, ISO time, mechanic name or text. Null: no value. Empty: a mechanic whose record no longer exists.',
   })
   before!: string | null;
 

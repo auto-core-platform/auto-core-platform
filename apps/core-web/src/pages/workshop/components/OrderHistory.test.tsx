@@ -82,6 +82,37 @@ describe('OrderHistory (AUT-4037)', () => {
     expect(section).toHaveTextContent('Auftrag angelegt')
   })
 
+  it('says the old and the new value of a moved appointment', () => {
+    mockHistory({
+      data: [
+        entry({
+          changes: [
+            { field: 'appointmentStart', before: oldPickup, after: newPickup },
+            { field: 'appointmentEnd', before: newPickup, after: oldPickup },
+          ],
+        }),
+      ],
+    })
+    open()
+    const section = screen.getByTestId('order-history')
+    expect(section).toHaveTextContent(`Termin auf ${formatDateTime(newPickup)} gesetzt (vorher ${formatDateTime(oldPickup)})`)
+    expect(section).toHaveTextContent(`Terminende auf ${formatDateTime(oldPickup)} gesetzt (vorher ${formatDateTime(newPickup)})`)
+  })
+
+  it('says unknown, not removed, for a mechanic whose record is gone', () => {
+    mockHistory({
+      data: [
+        entry({ changes: [{ field: 'mechanic', before: null, after: '' }] }),
+        entry({ id: 'b', changes: [{ field: 'mechanic', before: '', after: 'Eva Berger' }] }),
+      ],
+    })
+    open()
+    const section = screen.getByTestId('order-history')
+    expect(section).toHaveTextContent(`Mechaniker: ${copy.unknown}`)
+    expect(section).toHaveTextContent(`Mechaniker: Eva Berger (vorher ${copy.unknown})`)
+    expect(section).not.toHaveTextContent('entfernt')
+  })
+
   it('names the system or an unknown person when there is no name', () => {
     mockHistory({ data: [entry({ actorName: null, bySystem: true }), entry({ id: 'b', actorName: null })] })
     open()

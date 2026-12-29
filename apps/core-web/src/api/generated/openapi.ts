@@ -27806,7 +27806,7 @@ export interface components {
         WorkshopOrderHistoryChangeDto: {
             /** @enum {string} */
             field: "status" | "appointmentStart" | "appointmentEnd" | "pickupTime" | "mechanic" | "reportedIssue" | "handover";
-            /** @description Status code, ISO time, mechanic name or text. */
+            /** @description Status code, ISO time, mechanic name or text. Null: no value. Empty: a mechanic whose record no longer exists. */
             before: string | null;
             after: string | null;
         };

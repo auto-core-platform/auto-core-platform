@@ -18,10 +18,12 @@ function valueText(field: WorkshopOrderHistoryChange['field'], value: string): s
 /** One change in plain words, with the old value where there was one. */
 export function historyChangeText(t: TFunction<'workshop'>, { field, before, after }: WorkshopOrderHistoryChange): string {
   if (field === 'status' && after === 'CANCELLED') return t('orderHistory.cancelled')
+  // Empty: the server could not find the name any more.
+  const shown = (value: string) => (value === '' ? t('orderHistory.unknown') : valueText(field, value))
   const sentence = after === null
     ? t(`orderHistory.removed.${field}`)
-    : t(`orderHistory.set.${field}`, { value: valueText(field, after) })
+    : t(`orderHistory.set.${field}`, { value: shown(after) })
   // The handover says by itself what it replaced.
   if (before === null || field === 'handover') return sentence
-  return `${sentence} ${t('orderHistory.previous', { value: valueText(field, before) })}`
+  return `${sentence} ${t('orderHistory.previous', { value: shown(before) })}`
 }

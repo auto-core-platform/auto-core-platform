@@ -25,9 +25,7 @@ function setup(options: {
   order?: object | null;
 }) {
   const findOrder = jest.fn((_args: unknown) =>
-    Promise.resolve(
-      options.order === undefined ? { id: 'o1' } : options.order,
-    ),
+    Promise.resolve(options.order === undefined ? { id: 'o1' } : options.order),
   );
   const findRows = jest.fn((args: { where: { action: string } }) =>
     Promise.resolve(
@@ -108,6 +106,45 @@ describe('loadOrderHistory (AUT-4037)', () => {
         bySystem: false,
         changes: [],
       },
+    ]);
+  });
+
+  it('lists start and end of a moved appointment with old and new value', async () => {
+    const start = {
+      before: '2026-03-02T07:00:00.000Z',
+      after: '2026-03-03T09:00:00.000Z',
+    };
+    const end = {
+      before: '2026-03-02T08:00:00.000Z',
+      after: '2026-03-03T11:00:00.000Z',
+    };
+    const { services } = setup({
+      updates: [row('a', { scheduled_start_at: start, scheduled_end_at: end })],
+    });
+
+    const { data } = await loadOrderHistory(services, 'o1');
+
+    expect(data[0]?.changes).toEqual([
+      { field: 'appointmentStart', ...start },
+      { field: 'appointmentEnd', ...end },
+    ]);
+  });
+
+  it('keeps a deleted mechanic apart from no mechanic', async () => {
+    const { services } = setup({
+      updates: [
+        row('a', { mechanic_id: { before: 'gone', after: 'e1' } }),
+        row('b', { mechanic_id: { before: null, after: 'gone' } }),
+        row('c', { mechanic_id: { before: 'gone', after: null } }),
+      ],
+    });
+
+    const { data } = await loadOrderHistory(services, 'o1');
+
+    expect(data.flatMap((entry) => entry.changes)).toEqual([
+      { field: 'mechanic', before: '', after: 'Eva Berger' },
+      { field: 'mechanic', before: null, after: '' },
+      { field: 'mechanic', before: '', after: null },
     ]);
   });
 
