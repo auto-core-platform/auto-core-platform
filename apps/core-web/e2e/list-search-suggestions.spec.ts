@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockCursorList } from './utils/cursor-list-mock';
-import { createMockSalesOrder } from './utils/mock-factories';
+import { createMockSalesOrder, createMockWorkshopOrder } from './utils/mock-factories';
+import { trackErrors } from './utils/track-errors';
 
 /** AUT-1249: an empty list search offers "Meinten Sie: …" with the similar records of the same entity. */
 
@@ -159,5 +160,36 @@ test.describe('Sales order search suggestion (AUT-3365)', () => {
 
     await expect(page.getByText('SO-2026-0001')).toBeVisible();
     await testInfo.attach('sales-order-search-suggestion-applied-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
+test.describe('Workshop order search suggestion (AUT-4024)', () => {
+  test.use({ viewport: { width: 375, height: 800 } });
+
+  test('WHEN "Wagnr" finds no work order THEN "Meinten Sie: Franz Wagner" searches the list and finds it', async ({ page }, testInfo) => {
+    const errors = trackErrors(page);
+    const order = createMockWorkshopOrder({ id: 'ws-wagner', order_number: 'WO-2026-0072' });
+    await mockEmptyList(page, '/api/workshop/orders');
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+      route.fulfill({ json: { mechanics: [], bays: [] } }),
+    );
+    await mockCursorList(page, {
+      path: '/api/workshop/orders',
+      rows: [order],
+      filterRows: (rows, params) => (params.get('search') === 'Franz Wagner' ? rows : []),
+    });
+    await mockSuggestions(page, 'customer', [
+      { type: 'customer', id: 'cust-1', title: 'Franz Wagner', subtitle: null, href: '/customers/cust-1', score: 0.3, fuzzy: true },
+    ]);
+    await new AutoCorePage(page, '/workshop/orders').navigate('/workshop/orders');
+    await typeSearch(page, 'Wagnr');
+
+    const suggestion = page.getByTestId('list-suggestions').getByRole('button', { name: 'Franz Wagner' });
+    expect((await suggestion.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await suggestion.click();
+
+    await expect(page.getByText('WO-2026-0072').first()).toBeVisible();
+    await testInfo.attach('workshop-order-search-suggestion-applied-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    expect(errors).toEqual([]);
   });
 });
