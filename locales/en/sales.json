@@ -111,6 +111,8 @@
       "preview": "Preview",
       "previewLoading": "Loading preview…",
       "previewError": "Preview could not be created.",
+      "print": "Print",
+      "mail": "Email",
       "previewTitle": "Invoice preview",
       "downloadPdf": "Download PDF",
       "pdfSuccess": "Invoice PDF downloaded successfully",

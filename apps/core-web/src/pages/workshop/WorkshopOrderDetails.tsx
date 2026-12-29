@@ -51,6 +51,8 @@ import { AbortOrderDialog } from "./components/AbortOrderDialog";
 import { OrderCancelDialog } from "./components/OrderCancelDialog";
 import { IntakeSlotDialog } from "./components/IntakeSlotDialog";
 import { IssueInvoiceConfirmDialog } from "./components/IssueInvoiceConfirmDialog";
+import { IssuePreviewButton } from "./components/IssuePreviewButton";
+import { IssuedInvoiceActions } from "./components/IssuedInvoiceActions";
 import { useWorkshopCheckout } from "./hooks/useWorkshopCheckout";
 import { InvoicePreviewDialog } from "@/pages/sales/InvoicePreviewDialog";
 import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard";
@@ -257,6 +259,13 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             reason={step.text}
             overApprovalInReason={step.step?.kind === "OVER_APPROVAL" && step.text !== null}
             outstanding={invoiceOutstanding(checkout.fetchedInvoice)}
+            issuedActions={
+              <IssuedInvoiceActions
+                orderId={order.id}
+                invoice={checkout.fetchedInvoice}
+                payStep={payStepBesideMain(checkout.isCheckoutOpen, step, payStep)}
+              />
+            }
             netStands={(order.bill_to_customer ?? order.customer)?.type === "COMPANY"}
             isLocked={isLocked}
             invoiceWarning={
@@ -318,13 +327,29 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
       </DocumentPageLayout>
 
       <WorkshopCheckoutDialog step={payStep} />
-      <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} intakeUndo={intakeUndo} />
+      <OrderDialogs order={order} actionBinding={actionBinding} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} intakeUndo={intakeUndo} />
       <AbortOrderDialog abort={abort} />
     </>
   );
 }
 
+/** The payment for the row of the issued invoice; null while the main button already takes it (AUT-4065). */
+function payStepBesideMain(
+  isCheckoutOpen: boolean,
+  step: Parameters<typeof isPayMainButton>[0],
+  payStep: ReturnType<typeof useWorkshopOrderCheckout>,
+) {
+  return isCheckoutOpen || !isPayMainButton(step, payStep) ? payStep : null;
+}
+
 /** Once the order is finished, "Abrechnen und kassieren" takes the place of the billing button (AUT-4738). */
+function isPayMainButton(
+  step: Parameters<typeof workshopOrderMainButton>[0]["step"],
+  payStep: ReturnType<typeof useWorkshopOrderCheckout>,
+) {
+  return payStep.offered && (step.main === "checkout" || step.main === "openInvoice");
+}
+
 function footerMainButton({
   payStep,
   toggleCheckout,
@@ -333,8 +358,7 @@ function footerMainButton({
   payStep: ReturnType<typeof useWorkshopOrderCheckout>;
   toggleCheckout: () => void;
 }) {
-  const billing = main.step.main === "checkout" || main.step.main === "openInvoice";
-  if (!billing || !payStep.offered) return workshopOrderMainButton(main);
+  if (!isPayMainButton(main.step, payStep)) return workshopOrderMainButton(main);
   return <WorkshopCheckoutButtons step={payStep} actionBinding={main.actionBinding} onToggleCheckout={toggleCheckout} />;
 }
 
@@ -365,6 +389,7 @@ function OrderVehicleSection({ order, isLocked }: { order: WorkshopOrder; isLock
 /** Dialogs of the order page: fitment search, Pickerl record, invoice issue confirmation and task deletion. */
 function OrderDialogs({
   order,
+  actionBinding,
   fitment,
   pickerl,
   checkout,
@@ -373,6 +398,7 @@ function OrderDialogs({
   intakeUndo,
 }: {
   order: WorkshopOrder;
+  actionBinding: ReturnType<typeof useWorkOrderDetailActionBinding>["actionBinding"];
   fitment: ReturnType<typeof useWorkshopFitmentSearch>;
   pickerl: ReturnType<typeof useWorkshopPickerlPrompt>;
   checkout: ReturnType<typeof useWorkshopCheckout>;
@@ -387,7 +413,7 @@ function OrderDialogs({
 
         <RecordPickerlDialog vehicleId={order.vehicle.id} {...pickerl.dialogProps} />
 
-        <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} loanerStatus={order.loanerBooking?.status} orderTasks={order.tasks} readings={order} />
+        <IssueInvoiceConfirmDialog {...checkout.issueDialogProps} loanerStatus={order.loanerBooking?.status} orderTasks={order.tasks} readings={order} previewButton={<IssuePreviewButton binding={actionBinding} disabled={checkout.issueDialogProps.isIssuing} />} />
 
         <InvoicePreviewDialog {...checkout.draftPreviewDialogProps} />
 
