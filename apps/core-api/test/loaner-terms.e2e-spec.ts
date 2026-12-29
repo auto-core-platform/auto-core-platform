@@ -109,7 +109,12 @@ describe('Loaner terms and signed protocol (e2e)', () => {
     const reserved = await book();
     await sign(reserved).expect(400);
     await api('post', `/api/workshop/loaner-bookings/${reserved}/hand-over`)
-      .send({ odometerOut: 1000, fuelOut: 80, driverLicenceChecked: true })
+      .send({
+        odometerOut: 1000,
+        fuelOut: 80,
+        driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+      })
       .expect(201);
 
     const missingAck = await sign(reserved, {
