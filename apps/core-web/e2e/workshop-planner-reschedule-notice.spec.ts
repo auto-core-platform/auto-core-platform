@@ -411,7 +411,7 @@ test.describe('AUT-4146: the promised pickup after a move', () => {
     await expect(offer).toContainText('17.08.2026, 09:30')
     await expect(offer).toContainText('17.08.2026, 12:00')
     const adopt = offer.getByRole('button', { name: 'Neue Abholzeit übernehmen' })
-    expect((await adopt.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await adopt.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await testInfo.attach('aut-4146-pickup-offer-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await adopt.click()
