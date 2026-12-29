@@ -37,6 +37,13 @@ describe('OrderLoanerBookDialog', () => {
     availability = { isError: false, isLoading: false, data: { data: [free('v1', 'Polo'), { vehicle: vehicle('v2', 'Golf'), available: false }] } }
   })
 
+  it('names each free car with its plate (AUT-4000)', () => {
+    availability.data = { data: [{ vehicle: { ...vehicle('v1', 'VW Polo'), vehicle: { plate: 'W-ERS1UA' } }, available: true }] }
+    render(<OrderLoanerBookDialog target={target} onClose={vi.fn()} />)
+
+    expect(screen.getByRole('button', { name: 'W-ERS1UA · VW Polo' })).toBeInTheDocument()
+  })
+
   // WHEN the dialog opens THEN only free cars are listed and booking needs a choice.
   it('lists only free cars and books the chosen one for the order and its customer', async () => {
     const onClose = vi.fn()

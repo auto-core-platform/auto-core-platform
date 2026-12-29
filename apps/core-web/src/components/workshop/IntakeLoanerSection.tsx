@@ -3,6 +3,7 @@ import { Checkbox } from '../ui/checkbox'
 import { Label } from '../ui/label'
 import { PickupDateTimeField } from './PickupDateTimeField'
 import type { useIntakeLoaner } from '@/features/workshop/intake-loaner'
+import { loanerVehicleOptionLabel } from '@/pages/workshop/loaner-vehicle-label'
 
 type IntakeLoaner = ReturnType<typeof useIntakeLoaner>
 
@@ -27,7 +28,7 @@ function LoanerList({ loaner, items }: { loaner: IntakeLoaner; items: Availabili
                 checked={loaner.vehicleId === vehicle.id}
                 onChange={() => loaner.setVehicleId(vehicle.id)}
               />
-              {vehicle.displayName}
+              {loanerVehicleOptionLabel(vehicle)}
             </span>
             <span className="text-xs text-muted-foreground">
               {available ? t('orderIntake.loaner.free') : t('orderIntake.loaner.occupied')}

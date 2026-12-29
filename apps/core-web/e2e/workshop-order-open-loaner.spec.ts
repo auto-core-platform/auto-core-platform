@@ -32,6 +32,17 @@ const loanerSummary = {
   vehiclePlate: 'W-ERS1UA',
 }
 
+const fullBooking = {
+  ...loanerSummary,
+  workshopOrderId: ORDER_ID,
+  customerId: 'customer-1',
+  customer: { id: 'customer-1', firstName: 'Gerhard', lastName: 'Moser', companyName: null },
+  loanerVehicle: { id: 'loaner-1', displayName: 'Polo Ersatz', vehicle: { make: 'VW', model: 'Polo', plate: 'W-ERS1UA' } },
+  odometerOut: 15000,
+  fuelOut: 80,
+  damageNotesOut: null,
+}
+
 /** Console errors (failed resource loads included), page errors, failed requests and HTTP >= 400 responses. */
 function collectBrowserErrors(page: Page) {
   const errors: string[] = []
@@ -94,6 +105,10 @@ async function openOrder(
   }
   await page.route(/\/api\/tyre-sets\/by-vehicle\//, (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => route.fulfill(json(createMockListResponse([]))))
+  // The work order only knows the booking id: the return and hand-over dialog read the booking.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}`), (route) =>
+    route.fulfill(json(fullBooking)),
+  )
   // The return dialog reads the booking list to name the next reservation of the car (AUT-2018).
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}/return-cost-preview`), (route) =>
@@ -143,7 +158,10 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
 
     await notice.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenReturn }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByTestId('loaner-booking-headline')).toContainText('W-ERS1UA · VW Polo · Gerhard Moser · bis')
     await fillReturn(page)
+    await expect(page.getByTestId('loaner-handover-summary')).toContainText('15.000 km · 80 %')
+    await expect(page.getByTestId('loaner-return-diff')).toContainText('100 km')
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
     await testInfo.attach('order-open-loaner-return-dialog-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
