@@ -5,6 +5,7 @@ import {
   UpdateLoanerVehicleDto,
 } from './loaner-vehicle.dto.js';
 import {
+  CreateLoanerBookingDto,
   HandOverLoanerBookingDto,
   ReturnLoanerBookingDto,
 } from './loaner-booking.dto.js';
@@ -19,6 +20,7 @@ const HANDOVER_BASE: Body = {
   odometerOut: 100,
   fuelOut: 50,
   driverLicenceChecked: true,
+  drivers: [{ isCustomer: true, licenceNoExpiry: true }],
 };
 
 async function run(cls: Ctor, body: Body): Promise<BadRequestException | null> {
@@ -41,6 +43,7 @@ const CASES: {
 }[] = [
   { name: 'POST daily rate', cls: CreateLoanerVehicleDto, base: { vehicleId: VEHICLE_ID, displayName: 'QA' }, field: 'dailyRateCents', max: 100_000, code: 'LOANER_DAILY_RATE_TOO_LARGE' },
   { name: 'PATCH daily rate', cls: UpdateLoanerVehicleDto, base: {}, field: 'dailyRateCents', max: 100_000, code: 'LOANER_DAILY_RATE_TOO_LARGE' },
+  { name: 'booking rate', cls: CreateLoanerBookingDto, base: { loanerVehicleId: VEHICLE_ID, customerId: VEHICLE_ID, plannedFrom: '2030-01-01T08:00:00.000Z', plannedTo: '2030-01-02T08:00:00.000Z' }, field: 'dailyRateCents', max: 100_000, code: 'LOANER_DAILY_RATE_TOO_LARGE' },
   { name: 'return fee', cls: ReturnLoanerBookingDto, base: RETURN_BASE, field: 'feeCents', max: 10_000_000, code: 'LOANER_FEE_TOO_LARGE' },
   { name: 'return odometer', cls: ReturnLoanerBookingDto, base: RETURN_BASE, field: 'odometerIn', max: 9_999_999, code: 'LOANER_ODOMETER_TOO_LARGE' },
   { name: 'hand-over odometer', cls: HandOverLoanerBookingDto, base: HANDOVER_BASE, field: 'odometerOut', max: 9_999_999, code: 'LOANER_ODOMETER_TOO_LARGE' },

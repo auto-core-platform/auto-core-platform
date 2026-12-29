@@ -13,6 +13,7 @@ const E2E_SITE_ID = 'e2e-site-1'
 test.beforeEach(async ({ page }) => {
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-123'), (route) => route.fulfill({ json: createMockWorkshopOrder({ id: ORDER_ID }).vehicle }))
   await page.route(/\/api\/workshop-(orders|check-ins)\/[^/]+\/tyre-measurements(\/media)?(\?.*)?$/, (route) => route.fulfill({ json: { data: [] } }))
+  await page.route(/\/api\/workshop\/orders\/[^/]+\/check-in\/addenda$/, (route) => route.fulfill({ json: { data: [] } }))
 })
 
 for (const width of [375, 834, 1280]) {

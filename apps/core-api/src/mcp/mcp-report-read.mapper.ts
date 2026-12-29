@@ -206,6 +206,9 @@ export function toMcpWorkshopKpiReport(
     productivity_percent: totals.productivity_percent,
     revenue_per_order: totals.average_net_revenue_per_order,
     closed_orders: totals.closed_orders,
+    net_revenue: totals.net_revenue,
+    // AUT-3975: null figures below are hidden (fewer than 3 people), not zero.
+    figures_hidden: totals.figures_hidden,
     labor_net_revenue: totals.labor_net_revenue,
     parts_net_revenue: totals.parts_net_revenue,
     available_hours: totals.available_hours,

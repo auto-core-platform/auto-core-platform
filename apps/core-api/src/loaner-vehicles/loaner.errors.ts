@@ -4,11 +4,16 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import {
+  LOANER_ABROAD_COUNTRIES_REQUIRED,
+  LOANER_DRIVER_DETAILS_REQUIRED,
+  LOANER_LICENCE_EXPIRED,
+  LOANER_LICENCE_VALIDITY_REQUIRED,
   LOANER_ALREADY_RETURNED,
   LOANER_BOOKING_OVERLAP,
   LOANER_FEE_NOT_CUSTOMER_BORNE,
   LOANER_FEE_NOT_OPEN,
   LOANER_FEE_REASON_REQUIRED,
+  LOANER_RATE_REASON_REQUIRED,
   LOANER_FLEET_DELETE_BLOCKED,
   LOANER_FLEET_NOT_BOOKABLE,
   LOANER_FORBIDDEN_WRITE,
@@ -355,5 +360,45 @@ export function loanerTimeOverlapException(from: Date): ConflictException {
     code: LOANER_TIME_OVERLAP,
     message: 'The time overlaps another loan of this vehicle.',
     bookedFrom: formatLoanerPeriodBound(from),
+  });
+}
+
+export function loanerLicenceExpiredException(
+  validUntil: string,
+): BadRequestException {
+  const [year, month, day] = validUntil.split('-');
+  return new BadRequestException({
+    code: LOANER_LICENCE_EXPIRED,
+    message: 'A driving licence has expired.',
+    validUntil: `${day}.${month}.${year}`,
+  });
+}
+
+export function loanerLicenceValidityRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_LICENCE_VALIDITY_REQUIRED,
+    message:
+      'Every driver needs a licence expiry date or the choice "no expiry".',
+  });
+}
+
+export function loanerDriverDetailsRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_DRIVER_DETAILS_REQUIRED,
+    message: 'Every driver other than the customer needs name and address.',
+  });
+}
+
+export function loanerAbroadCountriesRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_ABROAD_COUNTRIES_REQUIRED,
+    message: 'A trip abroad needs the countries.',
+  });
+}
+
+export function loanerRateReasonRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_RATE_REASON_REQUIRED,
+    message: 'A reason is required for a free loan.',
   });
 }

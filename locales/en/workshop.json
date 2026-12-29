@@ -1893,7 +1893,9 @@
     "asOfToday": "As of today, {{time}}",
     "previousMonthFailed": "Previous month could not be loaded",
     "empty": "No workshop data for this month yet.",
-    "reportLink": "Open workshop report"
+    "reportLink": "Open workshop report",
+    "netRevenue": "Net revenue",
+    "hidden": "Hidden: fewer than 3 people."
   },
   "quickRegister": {
     "error": "Failed to register vehicle",
@@ -2814,7 +2816,9 @@
       "freeVehicles": "Free vehicles in this period",
       "noneFree": "No vehicle free in this period",
       "switchTo": "Switch to {{name}}",
-      "conflictPeriodBy": "The vehicle is booked from {{from}} to {{to}} for {{customer}}"
+      "conflictPeriodBy": "The vehicle is booked from {{from}} to {{to}} for {{customer}}",
+      "freeHint": "0 = free",
+      "rateReason": "Reason for free loan *"
     },
     "createBookingAnyway": "Create anyway",
     "period": {
@@ -2881,7 +2885,8 @@
         "amountInvalid": "Invalid cost amount",
         "reasonRequired": "Reason needed for changed cost"
       },
-      "returnOrderInvoiced": "Return saved. Order invoiced: the amount is in \"Still to be billed\"."
+      "returnOrderInvoiced": "Return saved. Order invoiced: the amount is in \"Still to be billed\".",
+      "rateReasonRequired": "Give a reason for the free loan"
     },
     "availability": {
       "free": "Free",
@@ -2941,7 +2946,8 @@
         "WARRANTY": "Manufacturer"
       },
       "previewFailed": "Cost could not be calculated.",
-      "ownInvoice": "Create a separate invoice"
+      "ownInvoice": "Create a separate invoice",
+      "free": "free"
     },
     "discard": {
       "title": "Discard entries?",
@@ -3122,6 +3128,26 @@
         "beforeHandover": "Is before the handover",
         "reason": "Choose a reason"
       }
+    },
+    "drivers": {
+      "driver": "Driver",
+      "additional": "Additional driver {{number}}",
+      "customerDrives": "Customer drives",
+      "name": "Name",
+      "street": "Street",
+      "zip": "Postcode",
+      "city": "City",
+      "country": "Country",
+      "validUntil": "Valid until",
+      "noExpiry": "No expiry date",
+      "licenceClass": "Class",
+      "add": "Add another driver",
+      "remove": "Remove driver",
+      "abroad": "Trip abroad allowed",
+      "countries": "Countries",
+      "missing": "Entry missing",
+      "expired": "Licence expired",
+      "expiredReason": "Driving licence expired"
     }
   },
   "taskList": {
@@ -3596,6 +3622,7 @@
     "customerSection": "Customer",
     "selectExisting": "Select Existing",
     "createNew": "Create New",
+    "searchCustomersLabel": "Search customers",
     "searchCustomersPlaceholder": "Search customers by name, phone...",
     "noCustomers": "No customers found.",
     "noEmail": "No email",
@@ -3625,6 +3652,10 @@
       "registration": "Confirm the registration above",
       "vehicle": "Select a vehicle",
       "vehicleData": "Complete the vehicle data",
+      "vehicleId": "VIN or plate missing",
+      "make": "Make missing",
+      "model": "Model missing",
+      "year": "Check the year",
       "customer": "Select a customer",
       "noCustomer": "Customer missing",
       "names": "Enter first and last name",
@@ -3818,7 +3849,15 @@
     "newAtReturn": "New at return",
     "noNewDamages": "No new damage",
     "photos": "Damage photos",
-    "photoLoading": "Loading photo …"
+    "photoLoading": "Loading photo …",
+    "driversSection": "Drivers",
+    "additionalDriver": "Additional driver: {{name}}",
+    "licenceClass": "Class {{value}}",
+    "validUntil": "valid until {{date}}",
+    "noExpiry": "no expiry date",
+    "licenceDeleted": "Licence data deleted",
+    "driverDeleted": "Name deleted",
+    "abroad": "Trip abroad allowed"
   },
   "checkIn": {
     "absent": {
@@ -3847,7 +3886,7 @@
     "loading": "Loading check-in…",
     "initializing": "Preparing check-in…",
     "orderMissing": "Workshop order not found.",
-    "completedBanner": "This check-in is completed and can no longer be edited.",
+    "completedBanner": "This check-in is completed. Add changes as an addendum.",
     "stepNavAria": "Check-in steps",
     "damageListAria": "Damage markers",
     "damageEmpty": "No damage marked yet.",
@@ -4102,6 +4141,38 @@
       "undo": "Undo",
       "editAria": "Edit {{zone}}",
       "removeAria": "Remove {{zone}}"
+    },
+    "addendum": {
+      "title": "Addenda",
+      "add": "Add addendum",
+      "addPalette": "Add check-in addendum",
+      "empty": "No addenda yet.",
+      "recordNotice": "Addenda are part of the check-in record for the customer and cannot be changed.",
+      "hintAria": "About addenda",
+      "text": "Addendum",
+      "zone": "Area (optional)",
+      "type": "Damage type (optional)",
+      "noDamage": "No damage",
+      "addPhoto": "Add photo",
+      "removePhoto": "Remove photo {{number}}",
+      "photoAlt": "Addendum photo {{number}}",
+      "customerSigns": "Customer signs",
+      "name": "Customer name",
+      "signature": "Signature",
+      "clear": "Clear",
+      "acknowledgement": "I confirm that I have taken note of this addendum to the vehicle check-in. This is not approval of repairs or a cost estimate.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Addendum saved",
+      "failed": "The addendum could not be saved.",
+      "loadFailed": "Addenda could not be loaded.",
+      "retry": "Reload",
+      "unsigned": "Added without the customer’s signature",
+      "signedBy": "Signed by {{name}}",
+      "reasonText": "Enter the addendum",
+      "reasonDamage": "Select area and type",
+      "reasonName": "Enter the customer name",
+      "reasonSignature": "Signature missing"
     }
   },
   "publicEstimateApproval": {
@@ -5462,5 +5533,31 @@
     "open": "Open {{number}}",
     "failed": "The estimate could not be copied.",
     "pickTarget": "Choose customer and vehicle"
+  },
+  "checkoutPay": {
+    "pay": "Invoice and take payment",
+    "collect": "Take payment",
+    "close": "Finish",
+    "invoiceOnly": "Create invoice",
+    "staysDraft": "{{bearer}} {{amount}} stays a draft",
+    "solveFirst": "Solve the points above first",
+    "nothingToPay": "There is nothing to invoice to the customer.",
+    "failed": "Could not finish.",
+    "blocker": {
+      "PARTS_INCOMPLETE": "Parts still open",
+      "ESTIMATE_NOT_APPROVED": "Estimate not approved",
+      "EXTRA_WORK_UNCONFIRMED": "Extra work not approved",
+      "PAYER_MISSING": "Payer for warranty or goodwill missing",
+      "CUSTOMER_BLOCKED": "Payer blocked for invoices",
+      "ORDER_NUMBER_MISSING": "Order number missing",
+      "APPROVAL_MISSING": "Approval number missing",
+      "CUSTOMER_DATA_INCOMPLETE": "Customer data incomplete",
+      "BILL_TO_CHANGED": "Invoice recipient has changed",
+      "DRAFT_STALE": "Invoice draft no longer matches the order",
+      "DRAFT_BEARER_MISSING": "Warranty or goodwill draft missing",
+      "DOWN_PAYMENT_UNPAID": "Down payment still open",
+      "DOWN_PAYMENT_EXCEEDS_TOTAL": "Down payment exceeds the invoice",
+      "NO_REGISTER": "No register available"
+    }
   }
 }

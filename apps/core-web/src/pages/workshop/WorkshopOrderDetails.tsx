@@ -29,6 +29,9 @@ import { OrderWaitingTasksPanel } from "./components/OrderAdvisorPanels";
 import { WorkshopOrderFacts } from "./components/WorkshopOrderFacts";
 import { WorkshopOrderHeader } from "./components/WorkshopOrderHeader";
 import { workshopOrderMainButton } from "./components/WorkshopOrderMainArea";
+import { WorkshopCheckoutButtons } from "./components/WorkshopCheckoutButtons";
+import { WorkshopCheckoutDialog } from "./components/WorkshopCheckoutDialog";
+import { useWorkshopOrderCheckout } from "./hooks/useWorkshopOrderCheckout";
 import { WorkshopOrderNotices } from "./components/WorkshopOrderNotices";
 import { WorkshopOrderSide } from "./components/WorkshopOrderSide";
 import { OrderVehicleRows } from "./components/OrderVehicleRows";
@@ -199,6 +202,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, checkout, pickerl, orderActions,
     cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary,
   } = useWorkshopOrderPage(order);
+  const payStep = useWorkshopOrderCheckout(order, checkout.createDraftInvoice);
 
   return (
     <>
@@ -242,7 +246,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           <CheckoutFooter
             {...checkout.footerProps}
             actionBinding={actionBinding}
-            primaryAction={workshopOrderMainButton({ order, step, checkInHref, finish, actionBinding })}
+            primaryAction={footerMainButton({ order, step, checkInHref, finish, actionBinding, payStep, toggleCheckout: checkout.footerProps.onPrimaryAction })}
             reason={step.text}
             overApprovalInReason={step.step?.kind === "OVER_APPROVAL" && step.text !== null}
             outstanding={invoiceOutstanding(checkout.fetchedInvoice)}
@@ -297,10 +301,25 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         <OrderVehicleSection order={order} isLocked={isLocked} />
       </DocumentPageLayout>
 
+      <WorkshopCheckoutDialog step={payStep} />
       <OrderDialogs order={order} fitment={fitment} pickerl={pickerl} checkout={checkout} taskActions={taskActions} cancel={cancel} intakeUndo={intakeUndo} />
       <AbortOrderDialog abort={abort} />
     </>
   );
+}
+
+/** Once the order is finished, "Abrechnen und kassieren" takes the place of the billing button (AUT-4738). */
+function footerMainButton({
+  payStep,
+  toggleCheckout,
+  ...main
+}: Parameters<typeof workshopOrderMainButton>[0] & {
+  payStep: ReturnType<typeof useWorkshopOrderCheckout>;
+  toggleCheckout: () => void;
+}) {
+  const billing = main.step.main === "checkout" || main.step.main === "openInvoice";
+  if (!billing || !payStep.offered) return workshopOrderMainButton(main);
+  return <WorkshopCheckoutButtons step={payStep} actionBinding={main.actionBinding} onToggleCheckout={toggleCheckout} />;
 }
 
 /** AUT-3330: the Steuerfall of the order's invoice draft. */

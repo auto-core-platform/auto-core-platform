@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   canInvoiceSeparately,
+  formatAgreedDailyRate,
   loanerCostNeedsReason,
   type LoanerCostBearer,
   type LoanerReturnCostForm,
@@ -83,9 +84,7 @@ export function LoanerReturnCostSection({ preview, fuelIn, form, billing, amount
       <dl className='grid grid-cols-2 gap-x-3 gap-y-1 text-sm' data-testid='loaner-cost-breakdown'>
         <dt className='text-muted-foreground'>{t('loaner.cost.dailyRate')}</dt>
         <dd className='text-right tabular-nums'>
-          {preview.dailyRateCents == null
-            ? t('loaner.cost.noRate')
-            : formatCurrency(preview.dailyRateCents / 100)}
+          {formatAgreedDailyRate(preview.dailyRateCents, { none: t('loaner.cost.noRate'), free: t('loaner.cost.free') })}
         </dd>
         <dt className='text-muted-foreground'>{t('loaner.cost.days')}</dt>
         <dd className='text-right tabular-nums'>

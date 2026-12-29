@@ -169,6 +169,21 @@ describe('WorkshopKpiDashboardWidget', () => {
     })
   })
 
+  it('WHEN figures are hidden THEN total revenue and orders stay and the card says why (AUT-3975)', () => {
+    const totals = { figures_hidden: true, utilisation_percent: null, productivity_percent: null, sold_hours: null, labor_net_revenue: null, net_revenue: '4321.00', closed_orders: 7 }
+    vi.mocked(useAccess).mockReturnValue(accessForRole('SALES'))
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Graz' }] } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: { totals } } as never)
+
+    render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+
+    expect(screen.getByTestId('kpi-card-hidden')).toHaveTextContent('Ausgeblendet: weniger als 3 Personen.')
+    expect(screen.getByRole('link', { name: '7' })).toBeInTheDocument()
+    expect(screen.queryByText('Arbeit netto')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('kpi-next-step')).not.toBeInTheDocument()
+  })
+
   describe('absolute figures (AUT-2240)', () => {
     const current = { totals: { utilisation_percent: '15.37', productivity_percent: '108.58', labor_net_revenue: '11801.60', sold_hours: '92.20', closed_orders: 8 } }
     const previousData = { totals: { utilisation_percent: '83.1', productivity_percent: '102.5', labor_net_revenue: '58342.40', sold_hours: '455.80', closed_orders: 27 } }

@@ -1893,7 +1893,9 @@
     "asOfToday": "Stand: heute, {{time}}",
     "previousMonthFailed": "Vormonat konnte nicht geladen werden",
     "empty": "Noch keine Werkstattdaten für diesen Monat.",
-    "reportLink": "Zum Werkstatt-Bericht"
+    "reportLink": "Zum Werkstatt-Bericht",
+    "netRevenue": "Umsatz netto",
+    "hidden": "Ausgeblendet: weniger als 3 Personen."
   },
   "quickRegister": {
     "error": "Fahrzeug konnte nicht registriert werden",
@@ -2814,7 +2816,9 @@
       "freeVehicles": "Freie Wagen in diesem Zeitraum",
       "noneFree": "Kein Wagen frei in diesem Zeitraum",
       "switchTo": "Auf {{name}} wechseln",
-      "conflictPeriodBy": "Der Wagen ist von {{from}} bis {{to}} für {{customer}} gebucht"
+      "conflictPeriodBy": "Der Wagen ist von {{from}} bis {{to}} für {{customer}} gebucht",
+      "freeHint": "0 = kostenlos",
+      "rateReason": "Grund für kostenlos *"
     },
     "createBookingAnyway": "Trotzdem anlegen",
     "period": {
@@ -2881,7 +2885,8 @@
         "amountInvalid": "Ungültiger Kostenbetrag",
         "reasonRequired": "Grund für abweichende Kosten angeben"
       },
-      "returnOrderInvoiced": "Rückgabe gespeichert. Auftrag verrechnet: Betrag steht in „Noch zu verrechnen“."
+      "returnOrderInvoiced": "Rückgabe gespeichert. Auftrag verrechnet: Betrag steht in „Noch zu verrechnen“.",
+      "rateReasonRequired": "Grund für kostenlos angeben"
     },
     "availability": {
       "free": "Frei",
@@ -2941,7 +2946,8 @@
         "WARRANTY": "Hersteller"
       },
       "previewFailed": "Kosten konnten nicht berechnet werden.",
-      "ownInvoice": "Eigene Rechnung anlegen"
+      "ownInvoice": "Eigene Rechnung anlegen",
+      "free": "kostenlos"
     },
     "discard": {
       "title": "Eingaben verwerfen?",
@@ -3122,6 +3128,26 @@
         "beforeHandover": "Liegt vor der Übergabe",
         "reason": "Grund wählen"
       }
+    },
+    "drivers": {
+      "driver": "Fahrer",
+      "additional": "Weiterer Fahrer {{number}}",
+      "customerDrives": "Fahrer ist der Kunde",
+      "name": "Name",
+      "street": "Straße",
+      "zip": "PLZ",
+      "city": "Ort",
+      "country": "Land",
+      "validUntil": "Gültig bis",
+      "noExpiry": "Ohne Ablaufdatum",
+      "licenceClass": "Klasse",
+      "add": "Weiteren Fahrer hinzufügen",
+      "remove": "Fahrer entfernen",
+      "abroad": "Auslandsfahrt erlaubt",
+      "countries": "Länder",
+      "missing": "Angabe fehlt",
+      "expired": "Führerschein abgelaufen",
+      "expiredReason": "Führerschein abgelaufen"
     }
   },
   "taskList": {
@@ -3596,6 +3622,7 @@
     "customerSection": "Kunde",
     "selectExisting": "Bestand wählen",
     "createNew": "Neu anlegen",
+    "searchCustomersLabel": "Kunde suchen",
     "searchCustomersPlaceholder": "Kunden nach Name, Telefon…",
     "noCustomers": "Keine Kunden gefunden.",
     "noEmail": "Keine E-Mail",
@@ -3625,6 +3652,10 @@
       "registration": "Zulassungsschein oben bestätigen",
       "vehicle": "Fahrzeug wählen",
       "vehicleData": "Fahrzeugdaten ergänzen",
+      "vehicleId": "FIN oder Kennzeichen fehlt",
+      "make": "Marke fehlt",
+      "model": "Modell fehlt",
+      "year": "Baujahr prüfen",
       "customer": "Kunde wählen",
       "noCustomer": "Kunde fehlt",
       "names": "Vor- und Nachname ergänzen",
@@ -3818,7 +3849,15 @@
     "newAtReturn": "Neu bei Rückgabe",
     "noNewDamages": "Keine neuen Schäden",
     "photos": "Schadensfotos",
-    "photoLoading": "Foto wird geladen …"
+    "photoLoading": "Foto wird geladen …",
+    "driversSection": "Fahrer",
+    "additionalDriver": "Weiterer Fahrer: {{name}}",
+    "licenceClass": "Klasse {{value}}",
+    "validUntil": "gültig bis {{date}}",
+    "noExpiry": "ohne Ablaufdatum",
+    "licenceDeleted": "Führerscheindaten gelöscht",
+    "driverDeleted": "Name gelöscht",
+    "abroad": "Auslandsfahrt erlaubt"
   },
   "checkIn": {
     "absent": {
@@ -3847,7 +3886,7 @@
     "loading": "Annahme wird geladen…",
     "initializing": "Annahme wird vorbereitet…",
     "orderMissing": "Werkstattauftrag nicht gefunden.",
-    "completedBanner": "Diese Annahme ist abgeschlossen und kann nicht mehr bearbeitet werden.",
+    "completedBanner": "Diese Annahme ist abgeschlossen. Ergänzungen nur als Nachtrag.",
     "stepNavAria": "Annahme-Schritte",
     "damageListAria": "Schadensmarkierungen",
     "damageEmpty": "Noch keine Schäden markiert.",
@@ -4102,6 +4141,38 @@
       "undo": "Rückgängig",
       "editAria": "{{zone}} bearbeiten",
       "removeAria": "{{zone}} entfernen"
+    },
+    "addendum": {
+      "title": "Nachträge",
+      "add": "Nachtrag hinzufügen",
+      "addPalette": "Nachtrag zur Annahme hinzufügen",
+      "empty": "Noch keine Nachträge.",
+      "recordNotice": "Nachträge stehen im Annahmeprotokoll für den Kunden und lassen sich nicht mehr ändern.",
+      "hintAria": "Hinweis zu Nachträgen",
+      "text": "Nachtrag",
+      "zone": "Bereich (optional)",
+      "type": "Schadensart (optional)",
+      "noDamage": "Kein Schaden",
+      "addPhoto": "Foto hinzufügen",
+      "removePhoto": "Foto {{number}} entfernen",
+      "photoAlt": "Foto {{number}} zum Nachtrag",
+      "customerSigns": "Kunde unterschreibt",
+      "name": "Name des Kunden",
+      "signature": "Unterschrift",
+      "clear": "Löschen",
+      "acknowledgement": "Ich bestätige, dass ich diesen Nachtrag zur Fahrzeugannahme zur Kenntnis genommen habe. Dies ist keine Freigabe von Reparaturen oder eines Kostenvoranschlags.",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "saved": "Nachtrag gespeichert",
+      "failed": "Nachtrag konnte nicht gespeichert werden.",
+      "loadFailed": "Nachträge konnten nicht geladen werden.",
+      "retry": "Erneut laden",
+      "unsigned": "Ohne Unterschrift des Kunden ergänzt",
+      "signedBy": "Unterschrieben von {{name}}",
+      "reasonText": "Nachtrag eingeben",
+      "reasonDamage": "Bereich und Art wählen",
+      "reasonName": "Name des Kunden eingeben",
+      "reasonSignature": "Unterschrift fehlt"
     }
   },
   "publicEstimateApproval": {
@@ -5462,5 +5533,31 @@
     "open": "{{number}} öffnen",
     "failed": "Kostenvoranschlag konnte nicht kopiert werden.",
     "pickTarget": "Kunde und Fahrzeug wählen"
+  },
+  "checkoutPay": {
+    "pay": "Abrechnen und kassieren",
+    "collect": "Kassieren",
+    "close": "Abschließen",
+    "invoiceOnly": "Rechnung erstellen",
+    "staysDraft": "{{bearer}} {{amount}} bleibt als Entwurf",
+    "solveFirst": "Erst die Punkte oben klären",
+    "nothingToPay": "Für den Kunden ist nichts abzurechnen.",
+    "failed": "Abschließen fehlgeschlagen.",
+    "blocker": {
+      "PARTS_INCOMPLETE": "Teile noch offen",
+      "ESTIMATE_NOT_APPROVED": "Kostenvoranschlag nicht freigegeben",
+      "EXTRA_WORK_UNCONFIRMED": "Mehrarbeit ohne Freigabe",
+      "PAYER_MISSING": "Zahler für Garantie oder Kulanz fehlt",
+      "CUSTOMER_BLOCKED": "Zahler für Rechnungen gesperrt",
+      "ORDER_NUMBER_MISSING": "Bestellnummer fehlt",
+      "APPROVAL_MISSING": "Freigabenummer fehlt",
+      "CUSTOMER_DATA_INCOMPLETE": "Kundendaten unvollständig",
+      "BILL_TO_CHANGED": "Rechnungsempfänger wurde geändert",
+      "DRAFT_STALE": "Rechnungsentwurf passt nicht mehr zum Auftrag",
+      "DRAFT_BEARER_MISSING": "Entwurf für Garantie oder Kulanz fehlt",
+      "DOWN_PAYMENT_UNPAID": "Anzahlung noch offen",
+      "DOWN_PAYMENT_EXCEEDS_TOTAL": "Anzahlung höher als Rechnung",
+      "NO_REGISTER": "Keine Kasse verfügbar"
+    }
   }
 }

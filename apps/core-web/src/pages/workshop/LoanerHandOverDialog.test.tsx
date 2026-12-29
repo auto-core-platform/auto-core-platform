@@ -50,6 +50,7 @@ function fillProtocol() {
   fireEvent.change(document.getElementById('handover-odometer') as HTMLInputElement, { target: { value: '12000' } })
   fireEvent.click(screen.getAllByRole('radio')[0])
   fireEvent.click(screen.getByRole('checkbox', { name: 'Führerschein geprüft' }))
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Ohne Ablaufdatum' }))
 }
 
 const save = () => fireEvent.click(screen.getByRole('button', { name: 'Übergabe speichern' }))

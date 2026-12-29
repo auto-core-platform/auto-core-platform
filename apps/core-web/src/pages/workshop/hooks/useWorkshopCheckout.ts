@@ -199,6 +199,8 @@ export function useWorkshopCheckout({
     canCreateDraftInCheckout,
     canIssueInvoiceInCheckout,
     createDraftPending: createDraftInvoice.isPending,
+    /** Stores typed discounts on the new draft; "Abrechnen und kassieren" creates it with this too (AUT-4738). */
+    createDraftInvoice,
     issuePending: issueInvoice.isPending,
     checkoutSubtotal,
     checkoutDiscountTotal,

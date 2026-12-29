@@ -46,7 +46,7 @@ for (const [language, copy] of LANGUAGES) {
       )
       const dialog = await openIntakeNewVehicleDialog(page, copy.intakeDashboard.quickRegister, values)
 
-      await expect(dialog.getByPlaceholder(oi.yearPlaceholder, { exact: true })).toHaveValue('')
+      await expect(dialog.getByLabel(oi.yearPlaceholder, { exact: true })).toHaveValue('')
       await expect(dialog.getByRole('button', { name: oi.createOrder })).toBeEnabled()
       await expectNoPageScroll(page)
       expect(problems, 'console, page and network errors').toEqual([])
