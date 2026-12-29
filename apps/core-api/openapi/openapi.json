@@ -89468,6 +89468,46 @@
           "parentName"
         ]
       },
+      "WorkshopPickAvailabilityBinDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "A-01"
+          },
+          "name": {
+            "type": "string",
+            "example": "Regal A, Fach 01"
+          },
+          "parentName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the parent location (warehouse or shelf)."
+          },
+          "planned": {
+            "type": "string",
+            "example": "1",
+            "description": "Taken from this bin when the pick names none."
+          },
+          "available": {
+            "type": "string",
+            "example": "3",
+            "description": "The most the line can take from this bin."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "parentName",
+          "planned",
+          "available"
+        ]
+      },
       "WorkshopPickAvailabilityLineDto": {
         "type": "object",
         "properties": {
@@ -89524,6 +89564,13 @@
                 "$ref": "#/components/schemas/WorkshopPickAvailabilityLocationDto"
               }
             ]
+          },
+          "bins": {
+            "description": "Bins the line can be picked from; those with a planned quantity first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopPickAvailabilityBinDto"
+            }
           }
         },
         "required": [
@@ -89535,7 +89582,8 @@
           "ordered",
           "releasable",
           "purchaseOrder",
-          "location"
+          "location",
+          "bins"
         ]
       },
       "WorkshopPickAvailabilityResponseDto": {
@@ -89755,7 +89803,8 @@
           },
           "sourceLocationId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "description": "Storage bin to take this quantity from; one line may be listed once per bin. Without it the bin is chosen by the server."
           }
         },
         "required": [
