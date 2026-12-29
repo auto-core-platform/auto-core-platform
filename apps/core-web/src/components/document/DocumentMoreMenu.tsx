@@ -85,6 +85,24 @@ function EntryItem({ entry, onChoose }: { entry: MenuEntry; onChoose: (run: (() 
   )
 }
 
+/** The entries, with a line above the first one that ends something. */
+function EntryList({ entries, onChoose }: { entries: MenuEntry[]; onChoose: (run: (() => void) | null) => void }) {
+  const firstDanger = entries.findIndex((entry) => entry.danger)
+  return entries.map((entry, index) => (
+    <Fragment key={entry.id}>
+      {index > 0 && index === firstDanger ? <DropdownMenuSeparator /> : null}
+      <EntryItem entry={entry} onChoose={onChoose} />
+    </Fragment>
+  ))
+}
+
+/** Something above or below the entries, with a line between them. */
+function Beside({ line, above, children }: { line: boolean; above?: boolean; children?: ReactNode }) {
+  if (!children) return null
+  const separator = line ? <DropdownMenuSeparator /> : null
+  return above ? <>{children}{separator}</> : <>{separator}{children}</>
+}
+
 /** "⋯" of a document header or of a line: every step but the next one; what ends something stands last and in red. */
 export function DocumentMoreMenu({
   entries,
@@ -93,6 +111,7 @@ export function DocumentMoreMenu({
   triggerClassName,
   align = 'end',
   children,
+  below,
 }: {
   entries: MenuEntry[]
   /** Translated name of the button; "Weitere Aktionen" without it. */
@@ -103,13 +122,14 @@ export function DocumentMoreMenu({
   align?: 'start' | 'end'
   /** Choices above the entries. */
   children?: ReactNode
+  /** Something to look at under the entries, e.g. a scanner code. */
+  below?: ReactNode
 }) {
   const { t } = useTranslation('common')
   const trigger = useRef<HTMLButtonElement>(null)
   const chosen = useRef<(() => void) | null>(null)
-  if (entries.length === 0 && !children) return null
+  if (entries.length === 0 && !children && !below) return null
   const name = label ?? t('peek.moreActions')
-  const firstDanger = entries.findIndex((entry) => entry.danger)
 
   /** Runs the step from the button, not from the closing menu: its dialog then gives the focus back to the button. */
   const runChosen = (event: Event) => {
@@ -137,14 +157,9 @@ export function DocumentMoreMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} onCloseAutoFocus={runChosen}>
-        {children}
-        {children && entries.length > 0 ? <DropdownMenuSeparator /> : null}
-        {entries.map((entry, index) => (
-          <Fragment key={entry.id}>
-            {index > 0 && index === firstDanger ? <DropdownMenuSeparator /> : null}
-            <EntryItem entry={entry} onChoose={(run) => { chosen.current = run }} />
-          </Fragment>
-        ))}
+        <Beside line={entries.length > 0} above>{children}</Beside>
+        <EntryList entries={entries} onChoose={(run) => { chosen.current = run }} />
+        <Beside line={entries.length > 0}>{below}</Beside>
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import type { SalesOrder } from '@/api/types'
+import { RecordPage } from '@/components/page/RecordPage'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
@@ -12,7 +13,7 @@ import { deSales } from '@/test/de-sales'
 import { withCheckout, type SalesOrderMainActionKind } from './sales-order-main-action'
 import { summarizeTax } from './sales-order-tax'
 import { SalesOrderCheckoutDialog } from './SalesOrderCheckoutDialog'
-import { SalesOrderHeaderActions } from './SalesOrderHeaderActions'
+import { useSalesOrderSteps } from './use-sales-order-steps'
 import { SalesOrderTotalsBar } from './SalesOrderTotalsBar'
 import { useSalesOrderCheckout } from './use-sales-order-checkout'
 
@@ -137,9 +138,10 @@ function Page({ order, step }: { order: SalesOrder; step: SalesOrderMainActionKi
   const checkout = useSalesOrderCheckout(order, false)
   const next = withCheckout({ main: step, beside: null, reason: null }, checkout)
   const invoicing = { onCreateInvoice: vi.fn(), onCreatePartialInvoice: vi.fn(), pending: false }
+  const { actions } = useSalesOrderSteps(order, { next, checkout, editorBlocked: false, ...invoicing })
   return (
     <>
-      <SalesOrderHeaderActions order={order} next={next} checkout={checkout} {...invoicing} />
+      <RecordPage back={{ to: '/sales-orders', label: 'back' }} title="SO" statusLabel="Status" actions={actions}>lines</RecordPage>
       <SalesOrderTotalsBar
         order={order}
         totals={{ summary: summarizeTax([{ net: 36, rate: 20 }]), subtotal: 36, discount: 0 }}

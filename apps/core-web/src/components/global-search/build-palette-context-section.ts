@@ -849,8 +849,11 @@ export function buildPaletteContextSection(
   runContexts: PaletteContextRunContexts,
   mountedActions: PaletteContextAction[] = [],
 ): PaletteContextActionSection | null {
+  const ownItems = paletteItems({ ref, access, records, translations, runContexts })
+  const ownIds = new Set(ownItems.map(({ id }) => id))
   const filtered = filterPaletteContextActions(
-    [...paletteItems({ ref, access, records, translations, runContexts }), ...mountedActions],
+    // The open page offers its steps too (`useRecordActions`): a step of both lists stands here once.
+    [...ownItems, ...mountedActions.filter(({ id }) => !ownIds.has(id))],
     query,
   )
   if (filtered.length === 0) return null

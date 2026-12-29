@@ -7,6 +7,7 @@ import { expectNoPageScroll } from './utils/phone-layout'
 import { openOrderMenu, openStatusMenu, statusButtonName } from './utils/sales-order-more-menu'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
@@ -120,6 +121,12 @@ test('WHEN an open order shows THEN customer, vehicle and payer stand once, comp
     const [customer, vehicle] = [await boxOf(page, 'sales-order-customer'), await boxOf(page, 'sales-order-vehicle')]
     return Math.abs(customer.y - vehicle.y)
   }).toBeLessThanOrEqual(1)
+  // The documents stand in the title line, beside the order number.
+  const documents = page.getByRole('button', { name: deCommon.recordPage.documents, exact: true })
+  await expect.poll(async () => {
+    const [title, menu] = [(await page.getByRole('heading', { level: 1 }).boundingBox())!, (await documents.boundingBox())!]
+    return Math.abs(title.y + title.height / 2 - (menu.y + menu.height / 2))
+  }).toBeLessThanOrEqual(8)
   // The payer with its address may take a second row, not more.
   await expect.poll(async () => (await boxOf(page, 'document-facts')).height).toBeLessThan(70)
   await expect(page.getByTestId('sales-order-bill-to-value')).toContainText(`${detail.billTo.self} · Hauptstraße 1, 1010 Wien`)
@@ -337,6 +344,7 @@ test.describe('dark', () => {
       const problems = trackErrors(page)
       await openPage(page, 1440, 900, order)
       await expect(page.locator('html')).toHaveClass(/dark/)
+      await expect(page.locator('main').getByRole('button', { name: deCommon.recordPage.documents, exact: true })).toBeVisible()
       if (name === 'open') await expect(await openOrderMenu(page)).toBeVisible()
       else await expect(page.getByTestId('sales-order-invoice-card')).toContainText('RE-2026-0092')
       await expectNoPageScroll(page)

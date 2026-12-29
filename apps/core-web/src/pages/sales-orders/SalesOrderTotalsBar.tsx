@@ -28,7 +28,7 @@ import { saveOfUnsavedOrder } from './sales-order-edit-flush'
 import type { OrderSupply } from './sales-order-line-state'
 import type { TaxSummary } from './sales-order-tax'
 import { useAmountDue } from './use-amount-due'
-import { useSalesQuoteRunContext } from './SalesQuoteActions'
+import { useSalesQuoteRunContext } from './use-sales-quote-steps'
 import type { SalesOrderCheckoutStep } from './use-sales-order-checkout'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 
