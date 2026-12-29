@@ -1,25 +1,24 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { InvoiceStatus, Prisma, RksvMode } from '@prisma/client';
+import { InvoiceStatus, Prisma } from '@prisma/client';
 import { RegisterPaymentOptionsService } from '../../cash-register/payment/register-payment-options.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { isCustomerBlockedForAction } from '../../customer/customer-block.helpers.js';
 import {
-  computeInvoiceBalance,
-  invoiceBalanceSelect,
-} from '../../finance/receivables/invoice-balance.js';
-import { openDownPaymentWhere } from '../../invoices/down-payment-settlement.js';
+  checkoutInvoiceSelect,
+  checkoutPaymentWay,
+  checkoutRegisters,
+  issuedMoney,
+  payerName,
+  upcomingAmounts,
+} from '../../invoices/checkout/checkout-preview.helpers.js';
 import { orderPayerRecordOf } from '../../invoices/payer/order-payer.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { usesCashRegister } from '../../settlement/settlement-register-gate.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { salesOrderTotals } from '../helpers/sales-order-invoice.helpers.js';
 import type {
   CheckoutBlocker,
-  CheckoutPaymentWay,
   SalesOrderCheckoutDto,
 } from './dto/sales-order-checkout.dto.js';
-
-const ZERO = new Prisma.Decimal(0);
 
 type Money = {
   gross: Prisma.Decimal;
@@ -36,18 +35,7 @@ function orderSelect(tenantId: string) {
     customer: true,
     bill_to_customer: true,
     site: { select: { legal_entity: { select: { rksv_mode: true } } } },
-    invoice: {
-      select: {
-        id: true,
-        invoice_number: true,
-        status: true,
-        customer: true,
-        ...invoiceBalanceSelect(tenantId),
-        settled_down_payments: {
-          select: { invoice: { select: { total_gross: true } } },
-        },
-      },
-    },
+    invoice: { select: checkoutInvoiceSelect(tenantId) },
   } satisfies Prisma.SalesOrderSelect;
 }
 
@@ -55,33 +43,6 @@ type CheckoutOrder = Prisma.SalesOrderGetPayload<{
   select: ReturnType<typeof orderSelect>;
 }>;
 type Payer = CheckoutOrder['customer'];
-
-const sum = (values: Prisma.Decimal[]) =>
-  values.reduce((total, value) => total.add(value), ZERO);
-
-function payerName(payer: Payer): string {
-  return (
-    payer.company_name ||
-    [payer.first_name, payer.last_name].filter(Boolean).join(' ')
-  );
-}
-
-/** An issued invoice already deducted its down payments; only what is still open is taken. */
-function issuedMoney(
-  invoice: NonNullable<CheckoutOrder['invoice']>,
-): Omit<Money, 'blocker'> {
-  const downPayments = sum(
-    invoice.settled_down_payments.map((row) => row.invoice.total_gross),
-  );
-  return {
-    gross: invoice.total_gross.add(downPayments),
-    downPayments,
-    amountToPay:
-      invoice.status === InvoiceStatus.CANCELLED
-        ? ZERO
-        : computeInvoiceBalance(invoice).outstanding,
-  };
-}
 
 /** AUT-4731: what "Kassieren" on a sales order would take. Read only; every step runs through its own endpoint. */
 @Injectable()
@@ -108,8 +69,13 @@ export class SalesOrderCheckoutService {
     const money: Money = issued
       ? { ...issuedMoney(invoice), blocker: null }
       : await this.upcomingMoney(tenantId, orderId, order, payer);
-    const way = await this.paymentWay(tenantId, order);
-    const { registers, blocker } = await this.registersFor(
+    const way = await checkoutPaymentWay(this.prisma, {
+      tenantId,
+      siteId: order.site_id,
+      mode: order.site!.legal_entity.rksv_mode,
+    });
+    const { registers, blocker } = await checkoutRegisters(
+      this.registerOptions,
       tenantId,
       order.site_id,
       way,
@@ -134,21 +100,6 @@ export class SalesOrderCheckoutService {
     };
   }
 
-  /** Only a company with an ACP register needs one this person may take money at. */
-  private async registersFor(
-    tenantId: string,
-    siteId: string,
-    way: CheckoutPaymentWay | null,
-  ) {
-    if (way !== 'REGISTER') return { registers: [], blocker: null };
-    const registers = await this.registerOptions.registers(tenantId, siteId);
-    const blocker: CheckoutBlocker | null = registers.length
-      ? null
-      : 'NO_REGISTER';
-    return { registers, blocker };
-  }
-
-  /** Before issue: the invoice total less the down payments that issuing deducts. */
   private async upcomingMoney(
     tenantId: string,
     orderId: string,
@@ -161,43 +112,17 @@ export class SalesOrderCheckoutService {
         order.items,
         order.loaner_fee_booking?.fee_unit_price_cents,
       ).totalGross;
-    const open = await this.prisma.invoiceDownPayment.findMany({
-      where: openDownPaymentWhere(tenantId, { sales_order_id: orderId }),
-      select: {
-        invoice: {
-          select: { status: true, total_gross: true, customer_id: true },
-        },
-      },
+    const money = await upcomingAmounts(this.prisma, {
+      tenantId,
+      source: { sales_order_id: orderId },
+      payerId: payer.id,
+      gross,
     });
-    const downPayments = sum(open.map((row) => row.invoice.total_gross));
-    const rest = new Prisma.Decimal(gross).sub(downPayments);
-    const unpaid = open.some(
-      ({ invoice }) =>
-        invoice.status !== InvoiceStatus.PAID ||
-        invoice.customer_id !== payer.id,
-    );
     return {
-      gross: new Prisma.Decimal(gross),
-      downPayments,
-      amountToPay: Prisma.Decimal.max(rest, ZERO),
+      ...money,
       blocker: isCustomerBlockedForAction(payer.block_level, 'INVOICING')
         ? 'CUSTOMER_BLOCKED'
-        : unpaid
-          ? 'DOWN_PAYMENT_UNPAID'
-          : rest.isNegative()
-            ? 'DOWN_PAYMENT_EXCEEDS_TOTAL'
-            : null,
+        : money.blocker,
     };
-  }
-
-  private async paymentWay(
-    tenantId: string,
-    order: CheckoutOrder,
-  ): Promise<CheckoutPaymentWay | null> {
-    const mode = order.site!.legal_entity.rksv_mode;
-    const scope = { tenantId, siteId: order.site_id!, mode };
-    if (await usesCashRegister(this.prisma, scope)) return 'REGISTER';
-    if (mode === RksvMode.REQUIRED_EXTERNAL_KASSE) return 'EXTERNAL_KASSE';
-    return mode === RksvMode.REQUIRED_ACP_RKSV ? 'SIGNED' : null;
   }
 }
