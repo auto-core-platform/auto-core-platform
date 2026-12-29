@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { movedIds } from '@/features/workshop/move-item'
 import type { EntityActionDefinition } from './entity-action'
-import { createLineOrderActions, createTaskOrderActions, type LineOrderRunContext, type TaskOrderRunContext } from './task-order-actions'
+import { createLineMarkActions, createLineOrderActions, createTaskOrderActions, type LineMarkRunContext, type LineOrderRunContext, type TaskOrderRunContext } from './task-order-actions'
 
 const labels = { action: 'Aufgabe verschieben', up: 'Nach oben', down: 'Nach unten' }
 const tasks = [
@@ -92,5 +92,37 @@ describe('createLineOrderActions (AUT-4061)', () => {
       expect(action.isAllowed!(accessForRole('ADMIN'))).toBe(true)
       expect(action.isAllowed!(accessForRole('TECH'))).toBe(false)
     }
+  })
+})
+
+describe('createLineMarkActions (AUT-4775)', () => {
+  const lines = [
+    { id: 'l1', type: 'PART' as const, itemNo: 'P-1', description: 'Filter', fitmentNotes: 'ab FIN 1' },
+    { id: 'l2', type: 'LABOR' as const, itemNo: 'L-1', description: 'Bremsentest', isFreeOfCharge: true },
+    { id: 'l3', type: 'FEE' as const, itemNo: 'F-1', description: 'Kleinteile' },
+  ]
+  const [free, fitment] = createLineMarkActions([{ id: 'a', title: 'Bremsen', lines }], false, { free: 'Position kostenlos', fitment: 'Passung geprüft' })
+  const childrenOf = (action: typeof free) => action.children as EntityActionDefinition<typeof record, LineMarkRunContext>[]
+  const context = () => ({ setLineFree: vi.fn().mockResolvedValue(undefined), confirmFitment: vi.fn().mockResolvedValue(undefined) })
+
+  it('offers only labor and parts that are not free yet, and marks the chosen one', async () => {
+    const run = context()
+    expect(childrenOf(free).map((child) => child.label)).toEqual(['Filter · Bremsen'])
+    await childrenOf(free)[0].run!(record, run)
+    expect(run.setLineFree).toHaveBeenCalledWith('a', 'l1', true)
+  })
+
+  it('offers the unchecked fitment notes and confirms the part shown', async () => {
+    const run = context()
+    expect(childrenOf(fitment).map((child) => child.label)).toEqual(['Filter · Bremsen'])
+    await childrenOf(fitment)[0].run!(record, run)
+    expect(run.confirmFitment).toHaveBeenCalledWith('a', 'l1', 'P-1')
+  })
+
+  it('is off on a locked order and hidden from a role without the line right', () => {
+    const [locked] = createLineMarkActions([{ id: 'a', title: 'Bremsen', lines }], true, { free: 'f', fitment: 'p' })
+    expect(locked.isEnabled!(record)).toBe(false)
+    expect(free.isAllowed!(accessForRole('TECH'))).toBe(false)
+    expect(free.isAllowed!(accessForRole('SALES'))).toBe(true)
   })
 })

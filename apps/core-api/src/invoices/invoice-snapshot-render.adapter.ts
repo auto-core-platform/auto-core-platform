@@ -113,6 +113,7 @@ export function toRenderableInvoiceSnapshot(
         line_total: net,
         revenue_group_name: item.revenue_group_name,
         ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
+        ...(item.is_free_of_charge ? { is_free_of_charge: true } : {}),
         ...pickLineReferences(item),
         ...(item.nova_details ? { nova_details: item.nova_details } : {}),
       };

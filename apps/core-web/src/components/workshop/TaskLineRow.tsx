@@ -1,7 +1,7 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { motion } from 'framer-motion'
-import { ArrowDown, ArrowUp, Copy, Package, Receipt, SlidersHorizontal, Trash2, Wrench } from 'lucide-react'
+import { ArrowDown, ArrowUp, Copy, Gift, Package, Receipt, SlidersHorizontal, Trash2, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PartLineStock } from '@/api/part-supply'
 import { useUndoIssueWorkshopPartLine } from '@/api/workshop-part-lines'
@@ -54,6 +54,8 @@ import { StandardFeeAutoBadge } from './standard-fee-lines'
 import { formatLineNumberTwoDecimals } from './line-number-input'
 import { taskLineNet } from './task-line-item-edits'
 import type { LineArrangement } from './use-line-arrangement'
+import { LineFitmentNote } from './LineFitmentNote'
+import type { LineMarks } from './use-line-marks'
 import type { TaskLineItem } from './TaskLineItemEditor'
 import type { useLineItemFieldError } from './useLineItemFieldError'
 
@@ -91,6 +93,8 @@ interface TaskLineRowProps {
   updates: TaskLineUpdates
   /** AUT-4061: copy and move of this line. */
   arrangement: LineArrangement
+  /** AUT-4775: free of charge and fitment check of this line. */
+  marks: LineMarks
   /** The quantity was just raised by adding the same line again. */
   merged: boolean
   /** The lines of the task have different VAT rates, so each one says its own. */
@@ -145,7 +149,7 @@ function LineMeta({ item, mixedVat, taskCostBearer, onEnterPrice }: Pick<TaskLin
   const marks: ReactNode[] = [
     item.itemNo && item.itemNo !== description ? <span key="no" className="[overflow-wrap:anywhere]">{item.itemNo}</span> : null,
     isFreeText(item) ? <span key="free">{t('taskLineEditor.freeText')}</span> : null,
-    item.isFixedPrice ? <span key="fixed">{t(item.unitPrice === 0 ? 'taskLineEditor.freeOfCharge' : 'taskLineEditor.fixedPrice')}</span> : null,
+    item.isFixedPrice && !item.isFreeOfCharge ? <span key="fixed">{t(item.unitPrice === 0 ? 'taskLineEditor.freeOfCharge' : 'taskLineEditor.fixedPrice')}</span> : null,
     <DiscountMark key="discount" item={item} />,
     showVat ? <span key="vat">{t('taskLineEditor.vatLabel')} {formatNumber(item.taxRate ?? 0)} %{item.taxReason ? ` · ${item.taxReason}` : ''}</span> : null,
   ].filter(Boolean)
@@ -245,7 +249,10 @@ function QuantityCell({ item, readOnly, lineError, updates, merged }: CellProps 
 
 function PriceCell({ item, readOnly, lineError, updates }: CellProps) {
   const { t } = useTranslation('workshop')
-  if (readOnly) return <span className={cn(LINE_TEXT, 'tabular-nums line-table:justify-end')}>{formatCurrency(item.unitPrice)}</span>
+  if (readOnly) {
+    const price = item.isFreeOfCharge ? t('taskLineEditor.lineFree') : formatCurrency(item.unitPrice)
+    return <span className={cn(LINE_TEXT, 'tabular-nums line-table:justify-end')}>{price}</span>
+  }
   return (
     <LineNumberInput
       key={`${item.id}-${item.unitPrice}`}
@@ -471,7 +478,22 @@ function arrangementEntries(id: string, arrangement: LineArrangement, t: TFuncti
   ]
 }
 
-function useLineMenu({ item, readOnly, open, toggle, remove, arrangement }: { item: TaskLineItem; readOnly: boolean; open: boolean; toggle: () => void; remove: () => void; arrangement: LineArrangement }): MenuEntry[] {
+/** AUT-4775: labor and parts only. */
+function freeEntries(item: TaskLineItem, marks: LineMarks, t: TFunction<'workshop'>): MenuEntry[] {
+  if (item.type === 'FEE') return []
+  return [
+    {
+      id: `line-free-${item.id}`,
+      label: t(item.isFreeOfCharge ? 'taskLineEditor.removeFree' : 'taskLineEditor.markFree'),
+      icon: Gift,
+      disabled: !marks.canToggleFree,
+      danger: false,
+      run: marks.toggleFree,
+    },
+  ]
+}
+
+function useLineMenu({ item, readOnly, open, toggle, remove, arrangement, marks }: { item: TaskLineItem; readOnly: boolean; open: boolean; toggle: () => void; remove: () => void; arrangement: LineArrangement; marks: LineMarks }): MenuEntry[] {
   const { t } = useTranslation('workshop')
   const details: MenuEntry = {
     id: `line-details-${item.id}`,
@@ -489,7 +511,7 @@ function useLineMenu({ item, readOnly, open, toggle, remove, arrangement }: { it
     danger: true,
     run: remove,
   }
-  return readOnly ? [details] : [details, ...arrangementEntries(item.id, arrangement, t), removal]
+  return readOnly ? [details] : [details, ...freeEntries(item, marks, t), ...arrangementEntries(item.id, arrangement, t), removal]
 }
 
 /** The cell of the unit price, and the step that puts the cursor into its field. */
@@ -517,14 +539,14 @@ function LineState({ onShowDetails, lineError, updates, ...line }: Pick<TaskLine
 }
 
 /** One labor, part or fee of a task on the line grid of the documents: a table row, or a card in a narrow container. */
-export function TaskLineRow({ merged, mixedVat, arrangement, ...line }: TaskLineRowProps) {
+export function TaskLineRow({ merged, mixedVat, arrangement, marks, ...line }: TaskLineRowProps) {
   const { t } = useTranslation('workshop')
   const { item, readOnly, lineError, updates } = line
   const detailsId = useId()
   const [open, setOpen] = useState(false)
   const show = useCallback(() => setOpen(true), [])
   const [priceRef, enterPrice] = usePriceEntry()
-  const menu = useLineMenu({ item, readOnly, open, toggle: () => setOpen((shown) => !shown), remove: () => updates.onRemove(item.id), arrangement })
+  const menu = useLineMenu({ item, readOnly, open, toggle: () => setOpen((shown) => !shown), remove: () => updates.onRemove(item.id), arrangement, marks })
   // Amount of a deduction is changed by removing and adding it again.
   const cell = { item, lineError, updates, readOnly: readOnly || Boolean(item.deductionReason) }
   return (
@@ -545,6 +567,7 @@ export function TaskLineRow({ merged, mixedVat, arrangement, ...line }: TaskLine
         </div>
         <LineMeta item={item} mixedVat={mixedVat} taskCostBearer={line.taskCostBearer} onEnterPrice={cell.readOnly ? undefined : enterPrice} />
         <LineNotes item={item} />
+        <LineFitmentNote item={item} readOnly={readOnly} marks={marks} name={lineName(item)} />
         {line.readOnly ? null : <PartShortage item={item} orderId={line.orderId} />}
         <LineSuccessor item={item} readOnly={readOnly} orderId={line.orderId} />
       </div>
@@ -562,7 +585,7 @@ export function TaskLineRow({ merged, mixedVat, arrangement, ...line }: TaskLine
       <div role="cell" className={cn(LINE_NUMBER, 'min-w-0 text-right')}>
         <CardLabel>{t('taskLineEditor.colTotal')}</CardLabel>
         <span className={cn(LINE_TEXT, 'justify-end font-semibold')} data-testid={`line-net-${item.id}`}>
-          {formatCurrency(taskLineNet(item))}
+          {item.isFreeOfCharge ? t('taskLineEditor.lineFree') : formatCurrency(taskLineNet(item))}
         </span>
       </div>
       <div role="cell" className="absolute right-1 top-2 line-table:static">

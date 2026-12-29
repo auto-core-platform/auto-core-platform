@@ -13,6 +13,7 @@ import { LineConflictNotice } from './LineConflictNotice'
 import { sumLineItems } from './task-line-item-edits'
 import { TaskLineEntry } from './TaskLineEntry'
 import { useLineArrangement } from './use-line-arrangement'
+import { useLineMarks } from './use-line-marks'
 import { TaskLineHeader, TaskLineRow, type TaskLineUpdates } from './TaskLineRow'
 import { LineItemTableError, useLineItemFieldError } from './useLineItemFieldError'
 import { useLineItemUpdates } from './useLineItemUpdates'
@@ -44,6 +45,10 @@ export interface TaskLineItem {
   standardTimeFitmentId?: string | null
   /** AUT-4352: the unit price is the operation's fixed price; `standardAw` is the time of one unit. */
   isFixedPrice?: boolean
+  /** AUT-4775: given away on purpose, and the fitment note of the catalog with its check. */
+  isFreeOfCharge?: boolean
+  fitmentNotes?: string
+  fitmentConfirmedAt?: string
   actualHours?: number | null
   internalCostRate?: number | null
   /** Stock item of a part; a part without it is free text. */
@@ -192,6 +197,7 @@ export function TaskLineItemEditor({
   const lines = withoutCancelledLineItems(lineItems)
   const mixedVat = hasMixedVat(lines)
   const arrangementOf = useLineArrangement(workshopOrderId, taskId, lines)
+  const marksOf = useLineMarks(workshopOrderId, taskId)
 
   return (
     <div className="space-y-2" data-workshop-task-editor={taskId}>
@@ -209,6 +215,7 @@ export function TaskLineItemEditor({
               lineError={lineError}
               updates={updates}
               arrangement={arrangementOf(item)}
+              marks={marksOf(item)}
               merged={mergedId === item.id}
               mixedVat={mixedVat}
               taskDone={taskDone}

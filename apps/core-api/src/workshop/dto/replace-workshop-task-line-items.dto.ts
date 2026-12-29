@@ -203,6 +203,14 @@ export class ReplaceWorkshopTaskLineItemDto {
   isFixedPrice?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      'New LABOR or PART line given away on purpose; only with a price of 0. Saved lines use the free-of-charge route.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isFreeOfCharge?: boolean;
+
+  @ApiPropertyOptional({
     format: 'uuid',
     description:
       'Stock item of a new PART line (from the line search). Omit for a free-text part.',

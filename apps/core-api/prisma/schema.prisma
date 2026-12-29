@@ -6939,6 +6939,8 @@ model InvoiceItem {
   accounting_snapshot Json?
   /// AUT-4352: copied from the workshop line; documents mark the line as a fixed price.
   is_fixed_price      Boolean       @default(false)
+  /// AUT-4775: copied from the workshop line; documents print "kostenlos" instead of the amount.
+  is_free_of_charge   Boolean       @default(false)
   is_shop_supplies    Boolean       @default(false)
   /// Line position on the document (0-based); ties fall back to createdAt, id (AUT-1629).
   position            Int           @default(0)
@@ -9592,6 +9594,11 @@ model WorkshopTaskLineItem {
   hourly_rate_snapshot      Decimal?                         @db.Decimal(10, 2)
   /// AUT-4352: unit_price is the operation's fixed price; standard_aw keeps the hours of one unit.
   is_fixed_price            Boolean                          @default(false)
+  /// AUT-4775: given away on purpose. null = never marked; false = mark removed, so a price of 0 is missing.
+  free_of_charge            Boolean?
+  /// AUT-4775: who checked that the part fits, and when; a DB trigger clears it when the part changes.
+  fitment_confirmed_at         DateTime?
+  fitment_confirmed_by_user_id String?
   catalog_hit_jti           String?
   labor_operation_id        String?                          @db.Uuid
   labor_operation           LaborOperation?                  @relation(fields: [labor_operation_id], references: [id], onDelete: SetNull, onUpdate: Cascade)

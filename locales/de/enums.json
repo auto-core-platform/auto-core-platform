@@ -875,6 +875,8 @@
       "type": "Kundentyp"
     },
     "workshoporder": {
+      "line_free_of_charge": "Position kostenlos",
+      "line_fitment_confirmed": "Passung geprüft",
       "key_tag": "Schlüsselanhänger",
       "workshop_note": "Hinweis an die Werkstatt",
       "part_quantity": "Teilemenge",
@@ -937,6 +939,8 @@
       "acknowledgement_text": "Bestätigungstext"
     },
     "workshoptasklineitem": {
+      "free_of_charge": "Kostenlos",
+      "fitment_confirmed_at": "Passung geprüft am",
       "workshop_task_id": "Aufgabe",
       "part_execution_status": "Teilestatus",
       "item_no": "Artikelnummer",

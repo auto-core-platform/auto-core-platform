@@ -179,6 +179,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'pick_excluded',
     'cost_bearer',
     'customer_share_pct',
+    'free_of_charge',
+    'fitment_confirmed_at',
     ...TIMESTAMPS,
   ],
   /** AUT-4521: structured values of a task; its free text is never part of an audit payload. */

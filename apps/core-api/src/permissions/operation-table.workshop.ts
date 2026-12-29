@@ -502,6 +502,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.setLineFreeOfCharge': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.confirmLineFitment': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopOrderTasksController.addCoreLine': op(
     'workshop.task.lines.edit',
     BACK_OFFICE_DEMO,

@@ -161,6 +161,8 @@ export type InvoiceSnapshotV2Item = {
   tax_reason?: string;
   /** AUT-4352: the line is a fixed price; absent otherwise. */
   is_fixed_price?: boolean;
+  /** AUT-4775: the line is given away; absent otherwise. */
+  is_free_of_charge?: boolean;
   line_discount_type: string | null;
   line_discount_value: string | null;
   net: string;
@@ -303,6 +305,7 @@ type LineAllocationInput = InvoiceBilledLineInput & {
   description: string;
   taxReason?: string | null;
   isFixedPrice?: boolean;
+  isFreeOfCharge?: boolean;
   revenueGroupName: string | null;
   accountingAllocation: ResolvedAccountingAllocation;
   nonRevenue?: InvoiceItemNonRevenue | null;
@@ -1093,6 +1096,7 @@ export function buildInvoiceSnapshotV2(
         id: line.id,
         ...(line.taxReason ? { tax_reason: line.taxReason } : {}),
         ...(line.isFixedPrice ? { is_fixed_price: true } : {}),
+        ...(line.isFreeOfCharge ? { is_free_of_charge: true } : {}),
         position: index,
         description: line.description,
         quantity: quantityString(line.quantity),

@@ -82,6 +82,10 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import { LaborCostRateWriteGuard } from '../labor/labor-cost-rate-write.guard.js';
 import { TaskMechanicWriteGuard } from './workshop-task-mechanic-write.guard.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
+import {
+  ConfirmWorkshopLineFitmentDto,
+  SetWorkshopLineFreeOfChargeDto,
+} from './dto/workshop-line-mark.dto.js';
 
 @ApiTags('Workshop')
 @Controller('workshop')
@@ -463,6 +467,44 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('copyTaskLine');
     return this.taskService.copyTaskLine(orderId, taskId, lineId);
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/free-of-charge')
+  @ApiOperation({ operationId: 'WorkshopController_setLineFreeOfCharge' })
+  @ApiWorkshopOrderOkResponse()
+  @HttpCode(200)
+  setLineFreeOfCharge(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: SetWorkshopLineFreeOfChargeDto,
+  ) {
+    this.logAction('setLineFreeOfCharge');
+    return this.taskService.setLineFreeOfCharge(
+      orderId,
+      taskId,
+      lineId,
+      dto.freeOfCharge,
+    );
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/fitment-check')
+  @ApiOperation({ operationId: 'WorkshopController_confirmLineFitment' })
+  @ApiWorkshopOrderOkResponse()
+  @HttpCode(200)
+  confirmLineFitment(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: ConfirmWorkshopLineFitmentDto,
+  ) {
+    this.logAction('confirmLineFitment');
+    return this.taskService.confirmLineFitment(
+      orderId,
+      taskId,
+      lineId,
+      dto.itemNo,
+    );
   }
 
   @Patch('orders/:orderId/tasks/:taskId')
