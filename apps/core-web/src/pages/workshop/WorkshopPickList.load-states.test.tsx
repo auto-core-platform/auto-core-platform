@@ -20,7 +20,7 @@ const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 const refetch = vi.fn()
 const emptyPage = { data: [], meta: { total: 0, pageCount: 1 } }
 
-function renderList(result: { data?: unknown; isError?: boolean }, path = '/workshop/pick-list') {
+function renderList(result: { data?: unknown; isError?: boolean; isPlaceholderData?: boolean }, path = '/workshop/pick-list') {
   mocked(workshopApi.useWorkshopPickList).mockReturnValue({ isLoading: false, isError: false, refetch, ...result })
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -79,6 +79,12 @@ describe('WorkshopPickList load states (AUT-4103)', () => {
     renderList({ data }, `/workshop/pick-list${search}`)
 
     expect(screen.getByText('Keine Ergebnisse.')).toBeInTheDocument()
+    expect(screen.queryByText('Alle Teile sind bereitgelegt')).not.toBeInTheDocument()
+  })
+
+  it('WHEN "Alle" still shows the previous filter\'s empty answer THEN it does not claim that all parts are staged', () => {
+    renderList({ data: emptyPage, isPlaceholderData: true })
+
     expect(screen.queryByText('Alle Teile sind bereitgelegt')).not.toBeInTheDocument()
   })
 
