@@ -358,6 +358,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.lookupPickScanCode': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopOrderTasksController.pickParts': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
@@ -383,6 +389,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopOrderTasksController.assignPartRequest': op(
+    'workshop.parts.pick',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrderTasksController.setPartPickExclusion': op(
     'workshop.parts.pick',
     BACK_OFFICE,
     'site',

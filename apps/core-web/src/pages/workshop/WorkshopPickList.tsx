@@ -16,6 +16,7 @@ import { PickBoxReturnButton } from '@/features/workshop/components/PickBoxRetur
 import { WorkshopPartRequestsPanel } from '@/features/workshop/components/WorkshopPartRequestsPanel'
 import { PickQueueHeaderActions } from '@/features/workshop/components/PickQueueHeaderActions'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { cn } from '@/lib/utils'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
@@ -25,6 +26,9 @@ import { PickQueueViews } from '@/features/workshop/components/PickQueueViewTogg
 import { usePickQueueView } from '@/features/workshop/use-pick-queue-view'
 import { usePickBoxReturn } from '@/features/workshop/use-pick-box-return'
 import { usePickQueueWhen } from '@/features/workshop/use-pick-queue-when'
+
+/** Up to 1024 px the table columns do not fit next to the sidebar: rows are cards with every value in view (AUT-4102). */
+const LIST_BELOW_WIDTH = 1025
 
 /** Card rows have no column header: the label is a CSS pseudo-element (card mode only), not text in the table cell. */
 function CardValue({ label, children }: { label: string; children: ReactNode }) {
@@ -226,7 +230,7 @@ export default function WorkshopPickList() {
 
   return (
     <div className='space-y-6'>
-      <div className={PAGE_HEADER_ROW}>
+      <div className={cn(PAGE_HEADER_ROW, 'flex-wrap gap-4')}>
         <div className='min-w-0 max-sm:w-full'>
           <h1 className='text-2xl font-semibold tracking-tight'>{t('pick.queue.title')}</h1>
         </div>
@@ -238,19 +242,23 @@ export default function WorkshopPickList() {
       <PickQueueViews view={view} onViewChange={setView}>
         <PickQueueWhenFilter value={when} onChange={setWhen} />
 
-        <DataTable
-          columns={columns}
-          data={rows}
-          saveViewTitle={t('pick.queue.saveViewTitle')}
-          pageCount={responseData?.meta?.pageCount ?? 1}
-          isLoading={isLoading}
-          searchPlaceholder={t('pick.queue.searchPlaceholder')}
-          rowBehaviour={{
-            // Read-only roles cannot pick: no click target without a reaction (the drawer renders nothing for them).
-            onRowClick: canPick ? drawer.openRow : undefined,
-          }}
-          {...tableState}
-        />
+        {/* Search and filters take their own line, so the table buttons wrap below them instead of over them. */}
+        <div className='max-[1025px]:[&_[data-list-filter]]:basis-full'>
+          <DataTable
+            columns={columns}
+            data={rows}
+            listBelowWidth={LIST_BELOW_WIDTH}
+            saveViewTitle={t('pick.queue.saveViewTitle')}
+            pageCount={responseData?.meta?.pageCount ?? 1}
+            isLoading={isLoading}
+            searchPlaceholder={t('pick.queue.searchPlaceholder')}
+            rowBehaviour={{
+              // Read-only roles cannot pick: no click target without a reaction (the drawer renders nothing for them).
+              onRowClick: canPick ? drawer.openRow : undefined,
+            }}
+            {...tableState}
+          />
+        </div>
       </PickQueueViews>
 
       <WorkshopOrderPickDrawer

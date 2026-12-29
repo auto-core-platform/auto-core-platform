@@ -13,6 +13,7 @@ import {
   createWorkshopPartLineUndoIssueAction,
   createWorkshopPartRequestAssignAction,
   createWorkshopPartRequestCancelAction,
+  createWorkshopPartRequestExcludeAction,
 } from '../workshop-part-request-actions'
 import { createWorkshopPickBoxReturnedAction } from '../workshop-pick-box-actions'
 
@@ -29,5 +30,6 @@ export const registeredWorkshopPartsActions = () => [
   createWorkshopPartLineUndoIssueAction({ label: 'Undo issue', entries: [] }),
   createWorkshopPartRequestAssignAction({ label: 'Assign', entries: [] }),
   createWorkshopPartRequestCancelAction({ label: 'Cancel', entries: [] }),
+  createWorkshopPartRequestExcludeAction({ label: 'Exclude', entries: [] }),
   createWorkshopPickBoxReturnedAction({ label: 'Put back', entries: [] }),
 ]

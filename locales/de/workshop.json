@@ -1211,6 +1211,7 @@
       "progress": {
         "quantity": "{{picked}} von {{required}} bereitgelegt",
         "done": "{{done}}/{{total}} bereitgelegt",
+        "started": "{{done}} von {{total}} Positionen fertig, {{started}} begonnen",
         "shortage": "Fehlmenge",
         "tote": "Behälter {{code}}",
         "state": {
@@ -1257,7 +1258,6 @@
       "noToteHint": "Behälter unter Einstellungen → Lagerorte anlegen.",
       "createTote": "Behälter anlegen",
       "noToteNoAccess": "Behälter beim Admin anfragen.",
-      "selectedTote": "Gewählter Behälter {{code}}",
       "assignedTote": "Zugeordnet: {{tote}}",
       "toteOccupied": "belegt: {{order}}",
       "toteOccupiedError": "Behälter von {{order}} belegt. Anderen wählen.",
@@ -1266,10 +1266,16 @@
       "totalQty": "Gesamtmenge {{qty}}",
       "shortage": "Fehlmenge {{qty}}",
       "scanLabel": "Scannen",
-      "scanPlaceholder": "Teilenummer scannen",
+      "scanPlaceholder": "Teil oder Kiste scannen",
       "scanCounted": "{{itemNo}}: {{counted}} von {{open}}",
       "scanComplete": "{{itemNo}}: bereits komplett",
-      "scanUnknown": "{{code}}: nicht benötigt, nichts gebucht",
+      "scanUnknown": "{{code}}: Code unbekannt",
+      "scanForeign": "{{part}} gehört nicht zu diesem Auftrag",
+      "scanLookupFailed": "{{code}}: nicht geprüft, nichts gebucht",
+      "scanAmbiguous": "{{code}}: Welches Teil?",
+      "scanToteSelected": "Kiste {{code}} gewählt",
+      "scanToteOccupied": "Kiste {{code}}: belegt durch {{order}}",
+      "scanToteAssigned": "Auftrag liegt in Kiste {{code}}",
       "pickAll": "Alles kommissionieren",
       "colPart": "Teil",
       "colTask": "Aufgabe",
@@ -1316,7 +1322,8 @@
         "partialStock": "Bestand reicht nicht"
       },
       "waitingApproval": "KVA noch nicht freigegeben.",
-      "declined": "KVA abgelehnt: nicht kommissionieren."
+      "declined": "KVA abgelehnt: nicht kommissionieren.",
+      "noArticle": "Ohne Artikelnummer"
     },
     "requests": {
       "title": "Teileanforderungen",
@@ -1334,7 +1341,15 @@
         "open": "Offen",
         "cancelled": "Storniert (7 Tage)"
       },
-      "cancelledAt": "storniert {{date}}"
+      "cancelledAt": "storniert {{date}}",
+      "exclude": "Ausnehmen",
+      "excluded": "Ausgenommen (Fremdteil/Kosten).",
+      "undo": "Rückgängig",
+      "excludeFailed": "Ausnehmen fehlgeschlagen.",
+      "source": {
+        "SERVICE_ADVISOR": "Serviceberatung",
+        "MECHANIC": "Mechaniker"
+      }
     },
     "staged": {
       "search": "Kiste, Auftrag, Mechaniker",
@@ -3429,6 +3444,18 @@
   },
   "taskLineEditor": {
     "supersededBy": "Ersetzt durch {{sku}} · Bestand {{qty}}",
+    "conflict": {
+      "changed": "{{line}} – {{field}} gespeichert: {{saved}}. Ihre Eingabe: {{mine}}",
+      "removed": "Position wurde entfernt. Ihre Eingabe ({{field}}): {{mine}}",
+      "apply": "Übernehmen",
+      "discard": "Verwerfen",
+      "fields": {
+        "qty": "Menge",
+        "unitPrice": "Preis",
+        "actualHours": "Ist-Stunden",
+        "discount": "Rabatt"
+      }
+    },
     "bearer": {
       "label": "Kostenträger",
       "aria": "Kostenträger {{name}}",
@@ -4035,6 +4062,16 @@
     "partName": "Bezeichnung",
     "qty": "Menge",
     "noParts": "Keine bereitgestellten Teile.",
+    "vehicle": "Fahrzeug",
+    "appointment": "Termin",
+    "stagedBy": "Bereitgelegt von",
+    "printedAt": "Gedruckt",
+    "ofRequired": "{{picked}} von {{required}}",
+    "open": "Noch offen: {{parts}}",
+    "openItem": "{{qty}} {{part}}",
+    "qrAlt": "QR-Code zum Auftrag",
+    "qrHint": "Auftrag öffnen",
+    "page": "Seite {{page}} von {{total}}",
     "emDash": "–"
   },
   "loanerPrint": {

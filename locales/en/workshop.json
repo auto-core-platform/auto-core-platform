@@ -1211,6 +1211,7 @@
       "progress": {
         "quantity": "{{picked}} of {{required}} staged",
         "done": "{{done}}/{{total}} staged",
+        "started": "{{done}} of {{total}} lines done, {{started}} started",
         "shortage": "Shortage",
         "tote": "Tote {{code}}",
         "state": {
@@ -1257,7 +1258,6 @@
       "noToteHint": "Create totes in Settings → Storage locations.",
       "createTote": "Create tote",
       "noToteNoAccess": "Ask an admin to create totes.",
-      "selectedTote": "Selected tote {{code}}",
       "assignedTote": "Assigned: {{tote}}",
       "toteOccupied": "in use: {{order}}",
       "toteOccupiedError": "Tote is in use by {{order}}. Pick another.",
@@ -1266,10 +1266,16 @@
       "totalQty": "Total Qty {{qty}}",
       "shortage": "Shortage {{qty}}",
       "scanLabel": "Scan",
-      "scanPlaceholder": "Scan part number",
+      "scanPlaceholder": "Scan part or tote",
       "scanCounted": "{{itemNo}}: {{counted}} of {{open}}",
       "scanComplete": "{{itemNo}}: already complete",
-      "scanUnknown": "{{code}}: not needed, nothing booked",
+      "scanUnknown": "{{code}}: unknown code",
+      "scanForeign": "{{part}} is not part of this order",
+      "scanLookupFailed": "{{code}}: not checked, nothing booked",
+      "scanAmbiguous": "{{code}}: which part?",
+      "scanToteSelected": "Tote {{code}} selected",
+      "scanToteOccupied": "Tote {{code}}: used by {{order}}",
+      "scanToteAssigned": "This order is in tote {{code}}",
       "pickAll": "Pick All",
       "colPart": "Part",
       "colTask": "Task",
@@ -1316,7 +1322,8 @@
         "partialStock": "not enough stock"
       },
       "waitingApproval": "Estimate not approved yet.",
-      "declined": "Estimate declined: do not pick."
+      "declined": "Estimate declined: do not pick.",
+      "noArticle": "Without part number"
     },
     "requests": {
       "title": "Part requests",
@@ -1334,7 +1341,15 @@
         "open": "Open",
         "cancelled": "Cancelled (7 days)"
       },
-      "cancelledAt": "cancelled {{date}}"
+      "cancelledAt": "cancelled {{date}}",
+      "exclude": "Exclude",
+      "excluded": "Excluded (external/cost line).",
+      "undo": "Undo",
+      "excludeFailed": "Excluding failed.",
+      "source": {
+        "SERVICE_ADVISOR": "Service advisor",
+        "MECHANIC": "Mechanic"
+      }
     },
     "staged": {
       "search": "Box, order, mechanic",
@@ -3429,6 +3444,18 @@
   },
   "taskLineEditor": {
     "supersededBy": "Superseded by {{sku}} · Stock {{qty}}",
+    "conflict": {
+      "changed": "{{line}} – saved {{field}}: {{saved}}. Your entry: {{mine}}",
+      "removed": "The line was removed. Your entry ({{field}}): {{mine}}",
+      "apply": "Apply",
+      "discard": "Discard",
+      "fields": {
+        "qty": "quantity",
+        "unitPrice": "price",
+        "actualHours": "actual hours",
+        "discount": "discount"
+      }
+    },
     "bearer": {
       "label": "Cost bearer",
       "aria": "Cost bearer {{name}}",
@@ -4035,6 +4062,16 @@
     "partName": "Description",
     "qty": "Qty",
     "noParts": "No staged parts.",
+    "vehicle": "Vehicle",
+    "appointment": "Appointment",
+    "stagedBy": "Staged by",
+    "printedAt": "Printed",
+    "ofRequired": "{{picked}} of {{required}}",
+    "open": "Still open: {{parts}}",
+    "openItem": "{{qty}} {{part}}",
+    "qrAlt": "QR code to the order",
+    "qrHint": "Open order",
+    "page": "Page {{page}} of {{total}}",
     "emDash": "–"
   },
   "loanerPrint": {

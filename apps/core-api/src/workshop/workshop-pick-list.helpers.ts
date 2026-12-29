@@ -1,4 +1,8 @@
-import { Prisma, WorkshopOrderPriority } from '@prisma/client';
+import {
+  PartsReservationStatus,
+  Prisma,
+  WorkshopOrderPriority,
+} from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   buildLineReservationsInclude,
@@ -11,6 +15,7 @@ import {
   normalizeWorkshopOrder,
   type WorkshopOrderWithRelations,
 } from './workshop-order.helpers.js';
+import { OPEN_FREE_PART_LINE_WHERE } from './workshop-free-part-lines.js';
 import {
   loadPickApprovals,
   type PickApproval,
@@ -55,6 +60,11 @@ const OPEN_PICK_LINE_WHERE: Prisma.WorkshopTaskLineItemWhereInput = {
   ],
 };
 
+/** Lines the queue shows as still to do: catalog lines to pick and free-text parts without an article (AUT-4089). */
+const OPEN_QUEUE_LINE_WHERE: Prisma.WorkshopTaskLineItemWhereInput = {
+  OR: [OPEN_PICK_LINE_WHERE, OPEN_FREE_PART_LINE_WHERE],
+};
+
 /** A catalog PART line that is already staged or issued. */
 const STAGED_PICK_LINE_WHERE: Prisma.WorkshopTaskLineItemWhereInput = {
   type: 'PART',
@@ -63,7 +73,43 @@ const STAGED_PICK_LINE_WHERE: Prisma.WorkshopTaskLineItemWhereInput = {
   part_execution_status: { in: ['STAGED', 'CONSUMED'] },
 };
 
-/** AUT-2043: `partial` = at least one line staged, `open` = none staged; both or none keeps every order. */
+/**
+ * AUT-4093: a line with something in the box, although it is not fully staged yet. Same quantities as `pickedQty`
+ * in the answer, so the filter and the row agree.
+ */
+function begunPickLineWhere(
+  tenantId: string,
+): Prisma.WorkshopTaskLineItemWhereInput {
+  return {
+    ...OPEN_PICK_LINE_WHERE,
+    parts_reservations: {
+      some: {
+        tenant_id: tenantId,
+        status: { not: PartsReservationStatus.CANCELLED },
+        OR: [{ quantity_staged: { gt: 0 } }, { quantity_consumed: { gt: 0 } }],
+      },
+    },
+  };
+}
+
+/** Orders with at least one line staged, issued or begun ("Teilweise"). */
+function partlyPickedWhere(tenantId: string): Prisma.WorkshopOrderWhereInput {
+  return {
+    tasks: {
+      some: {
+        tenant_id: tenantId,
+        line_items: {
+          some: {
+            tenant_id: tenantId,
+            OR: [STAGED_PICK_LINE_WHERE, begunPickLineWhere(tenantId)],
+          },
+        },
+      },
+    },
+  };
+}
+
+/** AUT-2043: `partial` = something in the box, `open` = nothing yet; both or none keeps every order. */
 function pickStateWhere(
   tenantId: string,
   pickState?: string,
@@ -72,17 +118,8 @@ function pickStateWhere(
   if (states.size !== 1) {
     return {};
   }
-  const hasStagedLine: Prisma.WorkshopOrderWhereInput = {
-    tasks: {
-      some: {
-        tenant_id: tenantId,
-        line_items: {
-          some: { tenant_id: tenantId, ...STAGED_PICK_LINE_WHERE },
-        },
-      },
-    },
-  };
-  return states.has('partial') ? hasStagedLine : { NOT: hasStagedLine };
+  const partlyPicked = partlyPickedWhere(tenantId);
+  return states.has('partial') ? partlyPicked : { NOT: partlyPicked };
 }
 
 /** AUT-4087: an order without a priority counts as normal; none or all selected keeps every order. */
@@ -164,7 +201,9 @@ function queueRowsWhere(
     tasks: {
       some: {
         tenant_id: tenantId,
-        line_items: { some: { tenant_id: tenantId, ...OPEN_PICK_LINE_WHERE } },
+        line_items: {
+          some: { tenant_id: tenantId, ...OPEN_QUEUE_LINE_WHERE },
+        },
       },
     },
   };
@@ -275,7 +314,10 @@ export function buildPickListOrderBy(
   }
 }
 
-/** partLines / requiredQty are derived values: rank the (small) pick-eligible set in one narrow query. */
+/**
+ * partLines / pickProgress are derived values: rank the (small) pick-eligible set with narrow queries. Among equal
+ * open line counts, a partly picked order has less left to do (AUT-4093).
+ */
 async function pageIdsByAggregate(
   prisma: PrismaService,
   where: Prisma.WorkshopOrderWhereInput,
@@ -285,6 +327,15 @@ async function pageIdsByAggregate(
   skip: number,
   take: number,
 ) {
+  const partlyPicked = await prisma.workshopOrder.findMany({
+    where: {
+      AND: [where, partlyPickedWhere(tenantId)],
+      tenant_id: tenantId,
+      site_id: siteId,
+    },
+    select: { id: true },
+  });
+  const partlyPickedIds = new Set(partlyPicked.map((row) => row.id));
   const rows = await prisma.workshopOrder.findMany({
     where: { ...where, tenant_id: tenantId, site_id: siteId },
     select: {
@@ -294,7 +345,7 @@ async function pageIdsByAggregate(
         where: { tenant_id: tenantId },
         select: {
           line_items: {
-            where: { tenant_id: tenantId, ...OPEN_PICK_LINE_WHERE },
+            where: { tenant_id: tenantId, ...OPEN_QUEUE_LINE_WHERE },
             select: { id: true },
           },
         },
@@ -307,7 +358,7 @@ async function pageIdsByAggregate(
     return {
       id: row.id,
       createdAt: row.createdAt.getTime(),
-      metric: lines.length,
+      metric: lines.length - (partlyPickedIds.has(row.id) ? 0.5 : 0),
     };
   });
   ranked.sort(

@@ -3,9 +3,11 @@ title: "Teile-Kommissionierung"
 description: "Offene Werkstattaufträge kommissionieren, Bestand reservieren und bereitgelegte Teile quittieren."
 ---
 
-Unter **Werkstattaufträge** oben rechts **Teile-Kommissionierung**. Tooltip: *Zu kommissionierende Teile für offene Aufträge*. In der Warteschlange liegen nur offene Aufträge mit noch zu kommissionierenden Katalogteilen. Vollständig bereitgelegte Aufträge verschwinden aus der Liste. Freitext-Teile (zum Beispiel vom Mechaniker per **Teil anfordern**) stehen nicht in der Tabelle, sondern darüber unter **Offene Anforderungen**. **Artikel zuordnen** verknüpft einen Lagerartikel; danach lässt sich das Teil kommissionieren. Oben rechts, je nach Recht: **Anforderungen (…)**, **Fehlteile** und **Behälter**.
+Unter **Werkstattaufträge** oben rechts **Teile-Kommissionierung**. Tooltip: *Zu kommissionierende Teile für offene Aufträge*. In der Warteschlange liegen nur offene Aufträge mit noch zu kommissionierenden Katalogteilen. Vollständig bereitgelegte Aufträge verschwinden aus der Liste. Teile ohne Artikel (von der Serviceberatung frei getippt oder vom Mechaniker per **Teil anfordern**) stehen darüber unter **Teileanforderungen**, mit Quelle. **Artikel zuordnen** verknüpft einen Lagerartikel; danach lässt sich das Teil kommissionieren. Fremdteile und reine Kostenzeilen der Serviceberatung nehmen Sie mit **Ausnehmen** heraus (**Rückgängig** in der Meldung). Solange ein solches Teil offen ist, bleibt der Auftrag in der Warteschlange und gilt nicht als vollständig bereitgelegt; die Schublade nennt es unter **Ohne Artikelnummer**. Oben rechts, je nach Recht: **Anforderungen (…)**, **Fehlteile** und **Behälter**.
 
 Suche: **Kommissionierung durchsuchen…** Spalten: **Auftragsnr.**, **Kommissionierung**, **Benötigt ab**, **Kennzeichen**, **Mechaniker**, **Offen / Positionen**, **Freigabe**, **Kunde**, **Fahrzeug**.
+
+Liegt auch nur ein Teil der Menge im Behälter, steht der Auftrag in **Kommissionierung** unter **Teilweise**. Bei mehreren Positionen nennt die Zeile fertige und begonnene, zum Beispiel **0 von 3 Positionen fertig, 1 begonnen**.
 
 Oben stehen Aufträge mit Priorität **Dringend**, gekennzeichnet in der Liste und in der Schublade; danach zählen Termin und Anlagezeit. Der Filter **Priorität** schränkt die Liste ein.
 
@@ -13,10 +15,10 @@ Ist der Kostenvoranschlag noch nicht freigegeben, steht in **Freigabe** **Wartet
 
 <Steps>
   <Step title="Schublade öffnen">
-    Zeile anklicken öffnet **Teile kommissionieren**. Ist der Auftrag nicht in Annahme oder in Arbeit, steht **Dieser Auftrag ist nicht für Kommissionierung freigegeben.**
+    Zeile anklicken öffnet **Teile kommissionieren**. Ist der Auftrag nicht in Annahme oder in Arbeit, steht **Dieser Auftrag ist nicht für Kommissionierung freigegeben.** Im Kopf stehen Kennzeichen, Fahrzeug, Mechaniker und Termin; die Auftragsnummer führt zum Auftrag.
   </Step>
   <Step title="Behälter und Menge">
-    Als **Zielbehälter** ist der schon zugeordnete oder ein freier Behälter vorausgewählt; belegte Behälter zeigen **belegt: …**. Feld **Scannen** (**Teilenummer scannen**), Sortierung **Nach Lagerplatz**. Die Spalten zeigen **Benötigt**, **Bereitgelegt** und **Offen**. **Fehlmenge** nennt die Stückzahl, die nicht gedeckt ist. **Alles kommissionieren** füllt die offenen Mengen. **Kommissionierung bestätigen**. Toast: **Teile kommissioniert und bereitgestellt.** mit **Zettel drucken**.
+    Als **Zielbehälter** ist der schon zugeordnete oder ein freier Behälter vorausgewählt; belegte Behälter zeigen **belegt: …**. Feld **Scannen** (**Teil oder Kiste scannen**), Sortierung **Nach Lagerplatz**. Die Spalten zeigen **Benötigt**, **Bereitgelegt** und **Offen**. **Fehlmenge** nennt die Stückzahl, die nicht gedeckt ist. **Alles kommissionieren** füllt die offenen Mengen. **Kommissionierung bestätigen**. Toast: **Teile kommissioniert und bereitgestellt.** mit **Zettel drucken**. Das Kistenetikett wählt den Behälter. Teile zählen per Teilenummer, EAN, Karton-Code oder OE-Nummer; passt ein Code zu mehreren Teilen, fragt **Welches Teil?** nach. Fremde Teile melden **gehört nicht zu diesem Auftrag**, sonst **Code unbekannt**.
 
     Gescannte oder eingetippte Mengen bleiben je Auftrag auf dem Gerät gespeichert, auch nach Schließen oder Neuladen, und tragen **Gezählt**; die übrigen zeigen **Vorbelegt**. **Verwerfen** oder das Bestätigen löscht den Zwischenstand. Hat sich der Auftrag geändert, steht **Auftrag geändert. Mengen prüfen.**
   </Step>

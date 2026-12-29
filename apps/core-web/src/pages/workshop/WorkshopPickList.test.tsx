@@ -74,6 +74,7 @@ describe('WorkshopPickList Cmd+K entries (AUT-4079)', () => {
     mocked(workshopApi.useWorkshopPickShortages).mockReturnValue({ data: undefined })
     mocked(workshopApi.useConfirmPickBoxReturned).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     mocked(partLinesApi.useCancelWorkshopPartRequest).mockReturnValue({ mutateAsync: vi.fn() })
+    mocked(partRequestsApi.useSetWorkshopPartPickExclusion).mockReturnValue({ mutateAsync: vi.fn() })
   })
   afterEach(cleanup)
 

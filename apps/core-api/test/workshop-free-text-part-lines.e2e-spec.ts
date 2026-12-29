@@ -847,6 +847,74 @@ describe('Workshop free-text PART lines (AUT-972) (e2e)', () => {
     );
   });
 
+  it('an advisor free-text part shows in requests and pick list until excluded; assigning makes it pickable (AUT-4089)', async () => {
+    const { orderId, taskId } = await createOrderWithTask();
+    const createAdvisorLine = () =>
+      prisma.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_task_id: taskId,
+          type: 'PART',
+          item_no: 'MISC-FT',
+          description: 'Advisor drive belt',
+          quantity: 1,
+          unit_price: 40,
+        },
+      });
+    const line = await createAdvisorLine();
+    const get = async (url: string) =>
+      (
+        await request(app.getHttpServer())
+          .get(url)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200)
+      ).body.data as Array<Record<string, unknown>>;
+    const post = (url: string, body: object) =>
+      request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(body);
+    const requestRow = async () =>
+      (await get('/api/workshop/part-requests')).find(
+        (row) => row.lineItemId === line.id,
+      );
+    const inPickList = async () =>
+      (await get('/api/workshop/pick-list?pageSize=100')).some(
+        (row) => row.id === orderId,
+      );
+    const exclusion = `/api/workshop/part-requests/${line.id}/pick-exclusion`;
+
+    expect(await requestRow()).toMatchObject({ source: 'SERVICE_ADVISOR' });
+    expect(await inPickList()).toBe(true);
+
+    await post(exclusion, { excluded: 'yes' }).expect(400);
+    await post(exclusion, { excluded: true }).expect(200);
+    expect(await requestRow()).toBeUndefined();
+    expect(await inPickList()).toBe(false);
+
+    await post(exclusion, { excluded: false }).expect(200);
+    expect(await requestRow()).toBeDefined();
+
+    const item = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: `AUT4089-${Date.now()}`,
+        name: 'Drive belt',
+        retail_price: 25,
+      },
+    });
+    await post(`/api/workshop/part-requests/${line.id}/assign`, {
+      catalogItemId: item.id,
+    }).expect(200);
+    const assigned = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: line.id, tenant_id: tenantId },
+    });
+    expect(assigned.part_execution_status).toBe('PENDING_PICK');
+    expect(await requestRow()).toBeUndefined();
+    expect(await inPickList()).toBe(true);
+    await post(exclusion, { excluded: true }).expect(422);
+  });
+
   it.each(['PENDING_PICK', 'STAGED', 'CONSUMED'] as const)(
     'the database check still refuses %s on a part line without an article (AUT-4397)',
     async (status) => {

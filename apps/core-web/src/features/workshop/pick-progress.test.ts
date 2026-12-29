@@ -28,10 +28,10 @@ function orderWith(statuses: Array<string | null>): WorkshopOrder {
 
 describe('getPickStagingProgress', () => {
   it.each([
-    ['open when no line is staged', ['PENDING_PICK', null], { done: 0, total: 2, state: 'open' }],
-    ['partial when some lines are staged', ['STAGED', 'PENDING_PICK'], { done: 1, total: 2, state: 'partial' }],
-    ['ready when every line is staged or consumed', ['STAGED', 'CONSUMED'], { done: 2, total: 2, state: 'ready' }],
-    ['ignoring cancelled lines', ['STAGED', 'CANCELLED'], { done: 1, total: 1, state: 'ready' }],
+    ['open when no line is staged', ['PENDING_PICK', null], { done: 0, total: 2, started: 0, state: 'open' }],
+    ['partial when some lines are staged', ['STAGED', 'PENDING_PICK'], { done: 1, total: 2, started: 0, state: 'partial' }],
+    ['ready when every line is staged or consumed', ['STAGED', 'CONSUMED'], { done: 2, total: 2, started: 0, state: 'ready' }],
+    ['ignoring cancelled lines', ['STAGED', 'CANCELLED'], { done: 1, total: 1, started: 0, state: 'ready' }],
   ])('is %s', (_name, statuses, expected) => {
     expect(getPickStagingProgress(orderWith(statuses))).toEqual(expected)
   })
@@ -46,6 +46,17 @@ describe('getPickStagingProgress quantity (AUT-4076)', () => {
 
   it('shows 2 of 3 for a lone line that is staged in part', () => {
     expect(getPickStagingProgress(orderWithPicked(['PENDING_PICK'], 2)).quantity).toEqual({ picked: 2, required: 3 })
+  })
+
+  it.each([
+    ['a lone line', ['PENDING_PICK'], 1],
+    ['several lines', ['PENDING_PICK', 'PENDING_PICK'], 2],
+  ])('is partial when %s holds only part of its quantity (AUT-4093)', (_name, statuses, started) => {
+    expect(getPickStagingProgress(orderWithPicked(statuses, 1))).toMatchObject({ done: 0, started, state: 'partial' })
+  })
+
+  it('does not count a fully staged line as started (AUT-4093)', () => {
+    expect(getPickStagingProgress(orderWithPicked(['STAGED', 'PENDING_PICK'], 0))).toMatchObject({ done: 1, started: 0 })
   })
 
   it.each([

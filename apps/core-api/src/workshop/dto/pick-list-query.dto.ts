@@ -42,7 +42,7 @@ export class WorkshopPickListQueryDto {
 
   @ApiPropertyOptional({
     description:
-      'Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged)',
+      'Pick progress facet, comma-separated: open (nothing picked yet), partial (something picked, also part of a line)',
     example: 'open,partial',
   })
   @IsOptional()

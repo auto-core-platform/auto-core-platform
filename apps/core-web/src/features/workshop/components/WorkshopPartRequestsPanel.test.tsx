@@ -55,6 +55,7 @@ describe('WorkshopPartRequestsPanel', () => {
       data: { data: [{ id: 'catalog-1', sku: 'WB-1034-BOS', name: 'Wischerblatt Bosch' }] },
     })
     mocked(workshopApi.useAssignWorkshopPartRequest).mockReturnValue({ mutate: vi.fn(), isPending: false })
+    mocked(workshopApi.useSetWorkshopPartPickExclusion).mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue({}) })
   })
   afterEach(cleanup)
 
@@ -174,5 +175,45 @@ describe('WorkshopPartRequestsPanel', () => {
     }))
     renderPanel()
     expect(screen.getByText(/ · storniert /)).toBeInTheDocument()
+  })
+
+  // AUT-4089
+  const advisor = { ...request, lineItemId: 'line-7', itemNo: '', description: 'Keilriemen', source: 'SERVICE_ADVISOR' }
+
+  it('names the service advisor as source, without the mechanic name, and offers assign and exclude', () => {
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [advisor], isError: false })
+    renderPanel()
+    expect(screen.getByText(/^WO-2026-0003 · /).textContent).toMatch(new RegExp(`^WO-2026-0003 · ${R.source.SERVICE_ADVISOR} · [0-9.]+, [0-9:]+$`))
+    expect(screen.getByRole('button', { name: R.assign })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: R.exclude }).getAttribute('data-action-id')).toBe('workshopPartRequest.exclude')
+  })
+
+  it('names the mechanic as source and offers no exclude for their request', () => {
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [{ ...request, source: 'MECHANIC' }], isError: false })
+    renderPanel()
+    expect(screen.getByText(/^WO-2026-0003 · /).textContent).toContain(`${R.source.MECHANIC} · Lukas Hofer`)
+    expect(screen.queryByRole('button', { name: R.exclude })).toBeNull()
+  })
+
+  it('excludes the line and offers undo in the toast', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({})
+    mocked(workshopApi.useSetWorkshopPartPickExclusion).mockReturnValue({ mutateAsync })
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [advisor], isError: false })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: R.exclude }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(R.excluded, expect.anything()))
+    expect(mutateAsync).toHaveBeenCalledWith({ lineItemId: 'line-7', excluded: true })
+    const [, options] = mocked(toast.success).mock.calls[0]
+    expect(options.action.label).toBe(R.undo)
+    options.action.onClick()
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ lineItemId: 'line-7', excluded: false }))
+  })
+
+  it('reports a failed exclusion', async () => {
+    mocked(workshopApi.useSetWorkshopPartPickExclusion).mockReturnValue({ mutateAsync: vi.fn().mockRejectedValue(new Error('')) })
+    mocked(workshopApi.useWorkshopPartRequests).mockReturnValue({ data: [advisor], isError: false })
+    renderPanel()
+    fireEvent.click(screen.getByRole('button', { name: R.exclude }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(R.excludeFailed))
   })
 })

@@ -17,6 +17,7 @@ describe('WorkshopPartRequestsService', () => {
       updateMany: jest.fn(),
     },
     workshopTask: { updateMany: jest.fn() },
+    auditLog: { create: jest.fn() },
     workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
     catalogItem: {
       findFirst: jest.fn(),
@@ -83,9 +84,11 @@ describe('WorkshopPartRequestsService', () => {
 
     const where = prisma.workshopTaskLineItem.findMany.mock.calls[0][0].where;
     expect(where.tenant_id).toBe('tenant-1');
-    expect(where.part_execution_status).toBe(
-      WorkshopPartLineExecutionStatus.REQUESTED,
-    );
+    expect(where.OR).toEqual([
+      { part_execution_status: null },
+      { part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED },
+    ]);
+    expect(where.pick_excluded).toBe(false);
     expect(where.workshop_task.workshop_order.site_id).toBe('site-1');
     expect(result.data).toEqual([
       {
@@ -101,6 +104,7 @@ describe('WorkshopPartRequestsService', () => {
         requestedAt: createdAt.toISOString(),
         status: 'REQUESTED',
         cancelledAt: null,
+        source: 'MECHANIC',
       },
     ]);
   });
@@ -137,6 +141,99 @@ describe('WorkshopPartRequestsService', () => {
     expect(result.data[0]).toMatchObject({
       status: 'CANCELLED',
       cancelledAt: cancelledAt.toISOString(),
+    });
+  });
+
+  it('lists a free-text line of the service advisor with its source (AUT-4089)', async () => {
+    const createdAt = new Date('2026-03-01T08:00:00.000Z');
+    prisma.workshopTaskLineItem.findMany.mockResolvedValue([
+      {
+        id: 'li-2',
+        item_no: '',
+        description: 'Keilriemen laut Muster',
+        quantity: new Prisma.Decimal(1),
+        createdAt,
+        updatedAt: createdAt,
+        part_execution_status: null,
+        workshop_task: {
+          id: 't-1',
+          title: 'Service',
+          mechanic: null,
+          workshop_order: { id: 'wo-1', order_number: 'WO-1', mechanic: null },
+        },
+      },
+    ]);
+
+    const result = await service.list();
+
+    expect(result.data[0]).toMatchObject({
+      source: 'SERVICE_ADVISOR',
+      status: 'REQUESTED',
+    });
+    const where = prisma.workshopTaskLineItem.findMany.mock.calls[0][0].where;
+    expect(where).toMatchObject({
+      tenant_id: 'tenant-1',
+      catalog_item_id: null,
+      standard_fee_id: null,
+      workshop_task: {
+        workshop_order: { status: { in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'] } },
+      },
+    });
+  });
+
+  describe('setPickExclusion (AUT-4089)', () => {
+    const line = { id: 'li-2', description: 'Klima', workshop_task_id: 't-1' };
+
+    it.each([true, false])(
+      'stores excluded=%s on an advisor line, scoped to tenant and site, with audit',
+      async (excluded) => {
+        tx.workshopTaskLineItem.findFirst.mockResolvedValue(line);
+        tx.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 1 });
+
+        await expect(
+          service.setPickExclusion('li-2', excluded),
+        ).resolves.toEqual({ id: 'li-2', pickExcluded: excluded });
+
+        expect(
+          tx.workshopTaskLineItem.findFirst.mock.calls[0][0].where,
+        ).toMatchObject({
+          tenant_id: 'tenant-1',
+          workshop_task: { workshop_order: { site_id: 'site-1' } },
+        });
+        expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith({
+          where: {
+            id: 'li-2',
+            tenant_id: 'tenant-1',
+            catalog_item_id: null,
+            part_execution_status: null,
+          },
+          data: { pick_excluded: excluded },
+        });
+        expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('refuses a mechanic request or catalog line', async () => {
+      tx.workshopTaskLineItem.findFirst.mockResolvedValue(line);
+      tx.workshopTaskLineItem.updateMany.mockResolvedValue({ count: 0 });
+      await expect(
+        service.setPickExclusion('li-2', true),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+      expect(tx.auditLog.create).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 for a line of another tenant or site', async () => {
+      tx.workshopTaskLineItem.findFirst.mockResolvedValue(null);
+      await expect(
+        service.setPickExclusion('li-x', true),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it.each(['TECH', 'ACCOUNTING'])('refuses role %s with 403', async (role) => {
+      tenantContext.getAuthenticatedUser.mockReturnValue({ role });
+      await expect(
+        service.setPickExclusion('li-2', true),
+      ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 

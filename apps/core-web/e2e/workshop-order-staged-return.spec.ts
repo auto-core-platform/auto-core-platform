@@ -253,3 +253,52 @@ test.describe('Workshop order: 1-step remove and consumed rejections (AUT-3125)'
     })
   })
 })
+
+/** AUT-4067: a second session saved another price while this one still shows the old one. */
+test.describe('Workshop order: price saved by two sessions (AUT-4067)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN a colleague saved another price first THEN both values stay visible and Übernehmen saves the own one', async ({ page }, testInfo) => {
+    let unitPrice = 48
+    let version = 1
+    const sent: number[] = []
+    const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    const order = () => {
+      const base = buildOrder('STAGED')
+      const [task] = base.tasks
+      return { ...base, tasks: [{ ...task, lineItemsVersion: version, lineItems: [{ ...task.lineItems[0], unitPrice }] }] }
+    }
+    await setupRoutes(page, 'STAGED')
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) => route.fulfill(json(order())))
+    await page.route(LINE_ITEMS_PATCH, async (route) => {
+      const body = route.request().postDataJSON() as { expectedLineItemsVersion: number; items: Array<{ unitPrice: number }> }
+      sent.push(body.items[0].unitPrice)
+      if (body.expectedLineItemsVersion !== version) {
+        await route.fulfill(json({ statusCode: 409, code: 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT', message: 'Changed' }, 409))
+        return
+      }
+      unitPrice = body.items[0].unitPrice
+      version += 1
+      await route.fulfill(json(order()))
+    })
+    await openExpandedTask(page)
+
+    // The colleague saves 150; this page still shows 48.
+    unitPrice = 150
+    version = 2
+    const price = page.getByLabel('Einzelpreis für Position Bremsbelag vorne')
+    await price.fill('120')
+    await price.blur()
+
+    const notice = page.getByRole('alert').filter({ hasText: 'Ihre Eingabe' })
+    await expect(notice).toContainText(/gespeichert: .*150,00.*Ihre Eingabe: .*120,00/)
+    await expect(price).toHaveValue('150,00')
+    await notice.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('line-price-conflict-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await notice.getByRole('button', { name: 'Übernehmen' }).click()
+    await expect(price).toHaveValue('120,00')
+    await expect(notice).toHaveCount(0)
+    expect(sent).toEqual([120, 120])
+  })
+})

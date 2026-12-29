@@ -180,6 +180,14 @@ export class WorkshopTaskLineItemResponseDto {
   requestedText?: string | null;
 
   @ApiProperty({
+    type: Boolean,
+    required: false,
+    description:
+      'AUT-4089: free-text part taken out of picking (external part or cost line).',
+  })
+  pickExcluded?: boolean;
+
+  @ApiProperty({
     type: String,
     required: false,
     nullable: true,
@@ -258,6 +266,14 @@ export class WorkshopTaskLineItemResponseDto {
       'EAN of the linked catalog item (order detail and pick list); used to match scanner input.',
   })
   ean?: string | null;
+
+  @ApiProperty({
+    type: [String],
+    required: false,
+    description:
+      'OE numbers of the linked catalog item, upper case without separators (order detail and pick list); used to match scanner input.',
+  })
+  oemCodes?: string[];
 
   @ApiProperty()
   unitPrice!: number;

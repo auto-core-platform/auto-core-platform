@@ -19979,7 +19979,7 @@
             "name": "pickState",
             "required": false,
             "in": "query",
-            "description": "Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged)",
+            "description": "Pick progress facet, comma-separated: open (nothing picked yet), partial (something picked, also part of a line)",
             "schema": {
               "example": "open,partial",
               "type": "string"
@@ -20901,7 +20901,7 @@
             }
           }
         },
-        "summary": "Open mechanic part requests without a catalog article",
+        "summary": "Open parts without a catalog article (mechanic and advisor)",
         "tags": [
           "Workshop"
         ]
@@ -20936,6 +20936,40 @@
           }
         },
         "summary": "Link a part request to a catalog article so it can be picked",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/part-requests/{lineItemId}/pick-exclusion": {
+      "post": {
+        "operationId": "WorkshopController_setPartPickExclusion",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkshopPartPickExclusionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The exclusion is stored."
+          }
+        },
+        "summary": "Exclude a free-text part line from picking, or take it back",
         "tags": [
           "Workshop"
         ]
@@ -21419,6 +21453,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkshopStagingTotesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/pick-scan-code": {
+      "get": {
+        "operationId": "WorkshopController_lookupPickScanCode",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Article behind a scanned code, null when unknown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPickScanCodeResponseDto"
                 }
               }
             }
@@ -86759,6 +86833,10 @@
             "nullable": true,
             "description": "The mechanic's own request text kept after linking a catalog article."
           },
+          "pickExcluded": {
+            "type": "boolean",
+            "description": "AUT-4089: free-text part taken out of picking (external part or cost line)."
+          },
           "replacesItemNo": {
             "type": "string",
             "nullable": true,
@@ -86802,6 +86880,13 @@
             "type": "string",
             "nullable": true,
             "description": "EAN of the linked catalog item (order detail and pick list); used to match scanner input."
+          },
+          "oemCodes": {
+            "description": "OE numbers of the linked catalog item, upper case without separators (order detail and pick list); used to match scanner input.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "unitPrice": {
             "type": "number"
@@ -89309,6 +89394,15 @@
             "format": "date-time",
             "nullable": true,
             "description": "When the request was cancelled (CANCELLED rows only)."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "SERVICE_ADVISOR",
+              "MECHANIC"
+            ],
+            "nullable": true,
+            "description": "Who wrote the part (open rows only)."
           }
         },
         "required": [
@@ -89323,7 +89417,8 @@
           "mechanicName",
           "requestedAt",
           "status",
-          "cancelledAt"
+          "cancelledAt",
+          "source"
         ]
       },
       "WorkshopPartRequestListDto": {
@@ -89350,6 +89445,18 @@
         },
         "required": [
           "catalogItemId"
+        ]
+      },
+      "SetWorkshopPartPickExclusionDto": {
+        "type": "object",
+        "properties": {
+          "excluded": {
+            "type": "boolean",
+            "description": "true: external part or cost line, not picked; false: undo"
+          }
+        },
+        "required": [
+          "excluded"
         ]
       },
       "AddWorkshopCoreLineDto": {
@@ -89868,6 +89975,39 @@
         "required": [
           "totes",
           "suggestedLocationId"
+        ]
+      },
+      "WorkshopPickScanPartDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "brand"
+        ]
+      },
+      "WorkshopPickScanCodeResponseDto": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopPickScanPartDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "part"
         ]
       },
       "PickWorkshopPartsLineDto": {

@@ -9,8 +9,8 @@ import { mapRegistryActionsToPalette } from '@/components/global-search/global-s
 import { Button } from '@/components/ui/button'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { createToteSlipOpenAction } from '@/features/actions/tote-slip-open-action'
-import { getStagedPartLines } from '../pick-quantities'
 import { toteSlipHref } from '../tote-slip'
+import { getToteSlipLines } from '../tote-slip-lines'
 
 const PALETTE_KEY = 'tote-slip'
 
@@ -18,7 +18,7 @@ const PALETTE_KEY = 'tote-slip'
 function hasStagedBox(order: WorkshopOrder): boolean {
   if (!(order.stagingLocationId ?? order.staging_location_id)) return false
   if (order.status === 'CANCELLED' || order.aborted_at) return false
-  return getStagedPartLines(order).length > 0
+  return getToteSlipLines(order).some((line) => line.stagedQuantity > 0)
 }
 
 function SlipLink({ orderId }: { orderId: string }) {
