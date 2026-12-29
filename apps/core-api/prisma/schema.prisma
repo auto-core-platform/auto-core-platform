@@ -180,6 +180,7 @@ model Tenant {
   workshopInspectionItems          WorkshopInspectionItem[]
   workshopMedia                    WorkshopMedia[]
   workshopCheckIns                 WorkshopCheckIn[]
+  workshopCheckInAddenda           WorkshopCheckInAddendum[]
   workshopOrderVisits              WorkshopOrderVisit[]
   workshopVoiceNoteDrafts          WorkshopVoiceNoteDraft[]
   voiceNoteRateLimits              VoiceNoteRateLimit[]
@@ -8651,6 +8652,9 @@ model LoanerBooking {
   notes                  String?
   created_by_user_id     String?
   damages                LoanerVehicleDamage[]
+  /// AUT-3994: daily rate incl. VAT agreed for this loan (0 = free, null = no rate); fixed from handover.
+  agreed_daily_rate_cents Int?
+  daily_rate_reason      String?
   /// AUT-3985: loaner cost fixed at return (days x price incl. VAT); open until on an order line, invoiced or waived.
   fee_quantity_days      Int?
   fee_unit_price_cents   Int?
@@ -9737,6 +9741,7 @@ model WorkshopCheckIn {
   createdAt               DateTime              @default(now())
   updatedAt               DateTime              @updatedAt
   tyre_measurements       TyreMeasurement[]
+  addenda                 WorkshopCheckInAddendum[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, workshop_order_id])
@@ -9745,6 +9750,37 @@ model WorkshopCheckIn {
   @@index([tenant_id])
   @@index([tenant_id, inspection_id], map: "idx_workshop_check_ins_inspection")
   @@map("workshop_check_ins")
+}
+
+/// AUT-3916: added after completion, append-only. The signed check-in and its digest never change.
+model WorkshopCheckInAddendum {
+  id                      String          @id
+  tenant_id               String
+  tenant                  Tenant          @relation(fields: [tenant_id], references: [id])
+  check_in_id             String
+  check_in                WorkshopCheckIn @relation(fields: [tenant_id, check_in_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Cascade)
+  text                    String          @db.Text
+  zone_id                 String?         @db.VarChar(32)
+  damage_type             String?         @db.VarChar(16)
+  /// Digest of the request, so a repeat with changed content is refused.
+  content_sha256          String          @db.Char(64)
+  /// Array of {storage_bucket, storage_key, mime_type, size_bytes}.
+  photos_json             Json            @default("[]")
+  created_by_user_id      String?
+  created_by_name         String          @db.VarChar(200)
+  /// Null together with the other signature columns: added without the customer's signature.
+  signed_by_name          String?         @db.VarChar(200)
+  signature_bucket        String?
+  signature_key           String?
+  signature_sha256        String?         @db.Char(64)
+  acknowledgement_version String?         @db.VarChar(64)
+  acknowledgement_text    String?         @db.Text
+  createdAt               DateTime        @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id])
+  @@index([tenant_id, check_in_id], map: "idx_workshop_check_in_addenda_check_in")
+  @@map("workshop_check_in_addenda")
 }
 
 model WorkshopMedia {

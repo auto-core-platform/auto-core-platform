@@ -588,6 +588,45 @@ describe('Workshop Intake Module (e2e)', () => {
     ).toBe(1);
   });
 
+  it('adds the §57a task ticked at intake once, on a new order with km and fuel (AUT-3922)', async () => {
+    const takenInVehicleId = await createSpareVehicle('pickerl-intake');
+    const takeIn = (extra: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .post('/api/workshop/orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          customerId,
+          vehicleId: takenInVehicleId,
+          createPickerlTask: true,
+          pickerlWithIntake: true,
+          ...extra,
+        });
+
+    await takeIn({}).expect(400);
+
+    const first = await takeIn({ odometer: 18000, fuelLevel: 50 }).expect(201);
+    expect(first.body.odometer).toBe(18000);
+    expect(first.body.tasks).toHaveLength(1);
+    expect(first.body.tasks[0].is_pickerl).toBe(true);
+
+    const second = await takeIn({
+      odometer: 18001,
+      fuelLevel: 50,
+      confirmedOpenOrderIds: [first.body.id],
+    }).expect(201);
+    expect(second.body.id).not.toBe(first.body.id);
+    expect(second.body.tasks).toHaveLength(0);
+    expect(
+      await prisma.workshopTask.count({
+        where: {
+          tenant_id: tenantId,
+          is_pickerl: true,
+          workshop_order: { vehicle_id: takenInVehicleId },
+        },
+      }),
+    ).toBe(1);
+  });
+
   it('creates one §57a order, exposes its checklist, and records Pickerl after completion', async () => {
     await request(app.getHttpServer())
       .post('/api/workshop/orders')
@@ -1201,6 +1240,58 @@ describe('Workshop Intake Module (e2e)', () => {
 
     const used = await post({ customerId: owner.id }).expect(201);
     expect(used.body.customer.id).toBe(owner.id);
+  });
+
+  it('/api/workshop/register (POST) - AUT-3925: a company gets vehicle and order; same UID or name names it', async () => {
+    const body = {
+      vin: 'AUT3925VXN0000001',
+      plate: 'W-3925',
+      make: 'Fiat',
+      model: 'Ducato',
+      customerType: 'COMPANY',
+      companyName: 'Quickfirma Bau GmbH',
+      vatId: 'ATU39250001',
+      addressStreet: 'Teststraße 1',
+      addressZip: '1010',
+      addressCity: 'Wien',
+    };
+    const post = registerPoster(body);
+
+    const created = await post({}).expect(201);
+    expect(created.body.customer).toMatchObject({
+      tenant_id: tenantId,
+      type: 'COMPANY',
+      company_name: 'Quickfirma Bau GmbH',
+      vat_id: 'ATU39250001',
+      first_name: '',
+    });
+    const order = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId: created.body.customer.id,
+        vehicleId: created.body.id,
+        odometer: 1000,
+        fuelLevel: 50,
+      })
+      .expect(201);
+    expect(order.body.customer.company_name).toBe('Quickfirma Bau GmbH');
+
+    for (const twin of [
+      { companyName: 'Anderer Name GmbH' },
+      { vatId: undefined, companyName: 'quickfirma bau gmbh' },
+    ]) {
+      const conflict = await post({
+        vin: 'AUT3925VXN0000002',
+        plate: 'W-3926',
+        ...twin,
+      }).expect(409);
+      expect(conflict.body).toMatchObject({
+        code: 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH',
+        candidateCustomerId: created.body.customer.id,
+        candidateName: 'Quickfirma Bau GmbH',
+      });
+    }
   });
 });
 

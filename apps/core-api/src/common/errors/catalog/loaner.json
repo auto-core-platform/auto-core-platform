@@ -81,6 +81,11 @@
     "public": true,
     "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
   },
+  "LOANER_RATE_REASON_REQUIRED": {
+    "en": "Please give a reason for a free loan.",
+    "de": "Bitte einen Grund für die kostenlose Leihe angeben.",
+    "public": true
+  },
   "LOANER_FEE_TOO_LARGE": {
     "en": "Amount too high (max. €100,000.00).",
     "de": "Betrag zu hoch (max. 100.000,00 €).",

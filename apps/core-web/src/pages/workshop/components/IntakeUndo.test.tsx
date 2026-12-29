@@ -59,7 +59,7 @@ function SlotHarness() {
 async function openMenu(value: WorkshopOrder) {
   render(
     <MemoryRouter>
-      <OrderStatusMenu order={value} checkInHref={null} onRequestCancel={vi.fn()} onRequestAbort={vi.fn()} onRequestIntakeUndo={vi.fn()} />
+      <OrderStatusMenu order={value} onRequestCancel={vi.fn()} onRequestAbort={vi.fn()} onRequestIntakeUndo={vi.fn()} />
     </MemoryRouter>,
   )
   fireEvent.keyDown(screen.getByTestId('order-status-trigger'), { key: 'Enter' })

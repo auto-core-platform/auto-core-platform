@@ -64,6 +64,8 @@ import { MechanicPartHandoverService } from './mechanic-part-handover.service.js
 import { MechanicMediaService } from './mechanic-media.service.js';
 import { MechanicVehicleFileDto } from './dto/mechanic-vehicle-file.dto.js';
 import { MechanicVehicleFileService } from './mechanic-vehicle-file.service.js';
+import { MechanicCheckInResponseDto } from './dto/mechanic-check-in.dto.js';
+import { MechanicCheckInService } from './mechanic-check-in.service.js';
 import { MechanicVoiceNoteService } from './mechanic-voice-note.service.js';
 import { MechanicFindingService } from './mechanic-finding.service.js';
 import { MechanicPartSuggestionService } from './mechanic-part-suggestion.service.js';
@@ -89,6 +91,7 @@ export class MechanicController {
     private readonly partHandover: MechanicPartHandoverService,
     private readonly partSuggestions: MechanicPartSuggestionService,
     private readonly vehicleFiles: MechanicVehicleFileService,
+    private readonly checkIns: MechanicCheckInService,
   ) {}
 
   /**
@@ -139,6 +142,19 @@ export class MechanicController {
   ): Promise<MechanicVehicleFileDto> {
     const mechanicId = await this.identity.resolveMechanic();
     return this.vehicleFiles.getVehicleFile(mechanicId, taskId);
+  }
+
+  @Get('tasks/:taskId/check-in')
+  @ApiOperation({
+    summary:
+      'Vehicle state recorded at check-in (no signature or customer data)',
+  })
+  @ApiOkResponse({ type: MechanicCheckInResponseDto })
+  async getTaskCheckIn(
+    @Param('taskId', ResourceIdPipe) taskId: string,
+  ): Promise<MechanicCheckInResponseDto> {
+    const mechanicId = await this.identity.resolveMechanic();
+    return this.checkIns.getCheckIn(mechanicId, taskId);
   }
 
   @Get('tasks/:taskId/checklist')

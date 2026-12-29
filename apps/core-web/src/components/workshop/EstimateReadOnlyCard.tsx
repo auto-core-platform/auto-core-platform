@@ -12,9 +12,10 @@ import {
   type WorkshopEstimate,
   type WorkshopEstimateVersionSummary,
 } from '@/api/workshop-estimates'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { SIDE_ACTION, SideCardContent, SideCardHeader } from '@/components/document/SideCardHeader'
+import { Card } from '@/components/ui/card'
 import { EstimateCostFrame } from '@/components/workshop/EstimateCostFrame'
-import { EstimateLoadState, latestVersionOf, VersionDetails, VersionTotal } from '@/components/workshop/WorkshopEstimateCard'
+import { EstimateLoadError, latestVersionOf, VersionDetails, VersionTotal } from '@/components/workshop/WorkshopEstimateCard'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
@@ -70,17 +71,15 @@ function ReadOnlyVersions({ orderId, orderStatus, estimate }: { orderId: string;
   useRegistryActionParam(actions, record, contextFor(latestDownloadableEstimateVersion(estimate)), access)
 
   return (
-    <ul className='divide-y rounded-md border'>
+    <ul className='divide-y'>
       {[...estimate.versions].reverse().map((version) => (
         <li
           key={version.id}
           id={`estimate-version-${version.version}`}
           data-testid={`estimate-version-${version.version}`}
-          className='flex flex-wrap items-center justify-between gap-3 p-3'
+          className='space-y-2 py-2 last:pb-0'
         >
-          <VersionDetails version={version} />
-          <div className='flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:gap-4'>
-            <VersionTotal version={version} liveDraftTotal={draftPreviewState(draft.data).total} />
+          <VersionDetails version={version} total={<VersionTotal version={version} liveDraftTotal={draftPreviewState(draft.data).total} />} />
             {version.status !== 'DRAFT' && (
               <RegistryActionByIdButton
                 definitions={actions}
@@ -90,12 +89,12 @@ function ReadOnlyVersions({ orderId, orderStatus, estimate }: { orderId: string;
                 access={access}
                 size='sm'
                 variant='outline'
-                className='max-sm:min-h-11'
+                showIcon={false}
+                className={SIDE_ACTION}
                 loading={downloadingVersionId === version.id}
                 disabled={downloadingVersionId !== null}
               />
             )}
-          </div>
         </li>
       ))}
     </ul>
@@ -105,27 +104,18 @@ function ReadOnlyVersions({ orderId, orderStatus, estimate }: { orderId: string;
 /** The estimate of an order for members who read estimates but do not manage them: figures and versions (AUT-3896). */
 export function EstimateReadOnlyCard({ orderId, orderStatus }: { orderId: string; orderStatus: string }) {
   const { t } = useTranslation('workshop')
-  const { data, isLoading, isError, error } = useWorkshopOrderEstimate(orderId)
-  const estimate = data ?? null
-
+  const { data: estimate, isError, error } = useWorkshopOrderEstimate(orderId)
+  // Without an estimate there is nothing to read, so no empty card either.
+  if (!estimate && !isError) return null
   return (
     <Card className='min-w-0 max-w-full'>
-      <CardHeader className='space-y-0 pb-3'>
-        <CardTitle className='text-base font-semibold'>{t('estimateCard.title')}</CardTitle>
-        {estimate && <p className='text-xs text-muted-foreground'>{estimate.estimate_number}</p>}
-      </CardHeader>
-      <CardContent className='space-y-4'>
-        <EstimateLoadState
-          isLoading={isLoading}
-          isError={isError}
-          error={error}
-          hasEstimate={estimate !== null}
-          canEdit={false}
-          orderStatus={orderStatus}
-        />
-        <EstimateCostFrame estimate={estimate} />
-        {estimate && <ReadOnlyVersions orderId={orderId} orderStatus={orderStatus} estimate={estimate} />}
-      </CardContent>
+      <SideCardHeader title={t('estimateCard.title')} compact />
+      <SideCardContent compact empty={false} className='space-y-2'>
+        {estimate ? <p className='text-xs text-muted-foreground'>{estimate.estimate_number}</p> : null}
+        {isError ? <EstimateLoadError error={error} /> : null}
+        <EstimateCostFrame estimate={estimate ?? null} />
+        {estimate ? <ReadOnlyVersions orderId={orderId} orderStatus={orderStatus} estimate={estimate} /> : null}
+      </SideCardContent>
     </Card>
   )
 }

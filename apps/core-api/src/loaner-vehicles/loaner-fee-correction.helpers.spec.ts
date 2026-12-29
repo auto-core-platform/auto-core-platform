@@ -9,11 +9,6 @@ function setup(options: { rate: number | null; billedLine?: boolean }) {
   const taskUpdate = jest.fn().mockResolvedValue({ count: 1 });
   const tx = {
     workshopTask: { updateMany: taskUpdate },
-    loanerVehicle: {
-      findFirst: jest
-        .fn()
-        .mockResolvedValue({ daily_rate_cents: options.rate }),
-    },
     loanerBooking: { updateMany: bookingUpdate },
     workshopTaskLineItem: {
       findFirst: jest.fn().mockResolvedValue({
@@ -39,12 +34,12 @@ function setup(options: { rate: number | null; billedLine?: boolean }) {
     },
     invoice: { findMany: jest.fn().mockResolvedValue([]) },
   };
-  return { tx, bookingUpdate, lineUpdate, taskUpdate };
+  return { tx, rate: options.rate, bookingUpdate, lineUpdate, taskUpdate };
 }
 
 /** A 3-day loan corrected to 1 day. */
 function correct(
-  tx: ReturnType<typeof setup>['tx'],
+  { tx, rate }: ReturnType<typeof setup>,
   fee: { quantity: number; unit: number; lineId?: string },
 ) {
   return applyLoanerFeeCorrection(tx as unknown as Prisma.TransactionClient, {
@@ -59,6 +54,7 @@ function correct(
       fee_line_item_id: fee.lineId ?? null,
       fee_sales_order_id: null,
       fee_waived_at: null,
+      agreed_daily_rate_cents: rate,
     },
     before: { from: at(1), to: at(4) },
     after: { from: at(1), to: at(2) },
@@ -67,9 +63,10 @@ function correct(
 
 describe('applyLoanerFeeCorrection (AUT-4628)', () => {
   it('shows the calculated price next to a typed amount when the car has a daily rate', async () => {
-    const { tx, bookingUpdate } = setup({ rate: 3900 });
+    const loan = setup({ rate: 3900 });
+    const { bookingUpdate } = loan;
     await expect(
-      correct(tx, { quantity: 1, unit: 10000 }),
+      correct(loan, { quantity: 1, unit: 10000 }),
     ).resolves.toMatchObject({
       outcome: 'MANUAL',
       oldCents: 10000,
@@ -79,8 +76,9 @@ describe('applyLoanerFeeCorrection (AUT-4628)', () => {
   });
 
   it('names no new price for a typed amount on a car without a daily rate', async () => {
-    const { tx, bookingUpdate } = setup({ rate: null });
-    await expect(correct(tx, { quantity: 1, unit: 10000 })).resolves.toEqual({
+    const loan = setup({ rate: null });
+    const { bookingUpdate } = loan;
+    await expect(correct(loan, { quantity: 1, unit: 10000 })).resolves.toEqual({
       outcome: 'MANUAL',
       oldDays: 3,
       newDays: 1,
@@ -91,12 +89,13 @@ describe('applyLoanerFeeCorrection (AUT-4628)', () => {
   });
 
   it('keeps a line that is on an issued invoice of an earlier billing round', async () => {
-    const { tx, bookingUpdate, lineUpdate, taskUpdate } = setup({
+    const loan = setup({
       rate: 3900,
       billedLine: true,
     });
+    const { bookingUpdate, lineUpdate, taskUpdate } = loan;
     await expect(
-      correct(tx, { quantity: 3, unit: 3900, lineId: 'line-1' }),
+      correct(loan, { quantity: 3, unit: 3900, lineId: 'line-1' }),
     ).resolves.toMatchObject({ outcome: 'BILLED', newCents: 3900 });
     expect(bookingUpdate).not.toHaveBeenCalled();
     expect(lineUpdate).not.toHaveBeenCalled();
@@ -104,9 +103,10 @@ describe('applyLoanerFeeCorrection (AUT-4628)', () => {
   });
 
   it('changes an open line together with the booking', async () => {
-    const { tx, lineUpdate, taskUpdate } = setup({ rate: 3900 });
+    const loan = setup({ rate: 3900 });
+    const { lineUpdate, taskUpdate } = loan;
     await expect(
-      correct(tx, { quantity: 3, unit: 3900, lineId: 'line-1' }),
+      correct(loan, { quantity: 3, unit: 3900, lineId: 'line-1' }),
     ).resolves.toMatchObject({ outcome: 'UPDATED' });
     expect(lineUpdate).toHaveBeenCalledWith({
       where: { tenant_id: 't-1', id: 'line-1' },

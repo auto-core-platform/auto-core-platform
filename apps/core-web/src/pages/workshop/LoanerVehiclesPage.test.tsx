@@ -383,6 +383,63 @@ describe('LoanerVehiclesPage', () => {
     })
   })
 
+  function openNewBooking(dailyRateCents: number | null | undefined) {
+    vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
+      data: { data: [{ ...mockFleetVehicle, dailyRateCents }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerFleet>)
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: 'Buchung' }))
+    fireEvent.click(screen.getByTestId('customer-search'))
+    return within(screen.getByRole('dialog'))
+  }
+
+  it('AUT-3994: WHEN a booking is opened THEN the rate is prefilled and an untouched rate is not sent', async () => {
+    const dialog = openNewBooking(3900)
+    expect(dialog.getByLabelText('Tagessatz inkl. USt')).toHaveValue('39,00')
+    fireEvent.click(dialog.getByRole('button', { name: 'Buchung anlegen' }))
+
+    await waitFor(() => expect(createBookingMutate).toHaveBeenCalled())
+    expect(createBookingMutate.mock.calls[0]?.[0]).not.toHaveProperty('dailyRateCents')
+  })
+
+  it('AUT-3994: WHEN the loan is made free THEN a reason is required and sent with the booking', async () => {
+    const dialog = openNewBooking(3900)
+    fireEvent.change(dialog.getByLabelText('Tagessatz inkl. USt'), { target: { value: '0' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Buchung anlegen' }))
+    expect(toast.error).toHaveBeenCalledWith('Grund für kostenlos angeben')
+    expect(createBookingMutate).not.toHaveBeenCalled()
+
+    fireEvent.change(dialog.getByLabelText('Grund für kostenlos *'), { target: { value: 'Kulanz' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Buchung anlegen' }))
+    await waitFor(() =>
+      expect(createBookingMutate).toHaveBeenCalledWith(expect.objectContaining({ dailyRateCents: 0, dailyRateReason: 'Kulanz' })),
+    )
+  })
+
+  it('AUT-3994: WHEN the API hides rates THEN the booking dialog has no rate field', () => {
+    const dialog = openNewBooking(undefined)
+    expect(dialog.queryByLabelText('Tagessatz inkl. USt')).not.toBeInTheDocument()
+  })
+
+  it('AUT-3994: WHEN a reserved booking is edited THEN its agreed rate is shown and only the change is sent', async () => {
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [{ ...reservedBooking, dailyRateCents: 2500, dailyRateReason: null }] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByLabelText('Tagessatz inkl. USt')).toHaveValue('25,00')
+    fireEvent.change(dialog.getByLabelText('Tagessatz inkl. USt'), { target: { value: '30' } })
+    fireEvent.click(dialog.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() =>
+      expect(updateBookingMutate).toHaveBeenCalledWith({ id: 'booking-reserved', data: { dailyRateCents: 3000 } }),
+    )
+  })
+
   it('WHEN a reserved booking is edited THEN the dialog is prefilled and only the changed fields are sent', async () => {
     vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
       data: { data: [{ ...reservedBooking, notes: 'Alt' }] },

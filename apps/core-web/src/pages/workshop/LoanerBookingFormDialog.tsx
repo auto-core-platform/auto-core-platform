@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { LoanerBookingPeriodFields } from './LoanerBookingPeriodFields'
+import { LoanerBookingRateField } from './LoanerBookingRateField'
 import { LoanerBookingVehicleStatus } from './LoanerBookingVehicleStatus'
 import { LoanerBookingOrderField } from './LoanerBookingOrderField'
 import { LoanerOverlapAlert } from './loaner-overlap-conflict'
@@ -82,6 +83,7 @@ function LoanerBookingFormContent({
             onToChange={form.setTo}
             onQuickRange={form.periodState.applyQuickRange}
           />
+          <LoanerBookingRateField rate={form.rate} />
           {form.conflict ? <LoanerOverlapAlert conflict={form.conflict} /> : null}
           <div className='space-y-2'>
             <Label htmlFor='booking-notes'>{t('loaner.note.field')}</Label>

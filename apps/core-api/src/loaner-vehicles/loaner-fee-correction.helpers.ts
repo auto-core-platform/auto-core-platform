@@ -22,6 +22,7 @@ export type LoanerFeeBooking = {
   fee_line_item_id: string | null;
   fee_sales_order_id: string | null;
   fee_waived_at: Date | null;
+  agreed_daily_rate_cents: number | null;
 };
 
 type Period = { from: Date; to: Date };
@@ -110,15 +111,7 @@ export async function applyLoanerFeeCorrection(
   if (oldDays === newDays || !unit || !quantity || booking.fee_waived_at) {
     return undefined;
   }
-  const vehicle = await tx.loanerVehicle.findFirst({
-    where: {
-      tenant_id: tenantId,
-      site_id: params.siteId,
-      id: booking.loaner_vehicle_id,
-    },
-    select: { daily_rate_cents: true },
-  });
-  const rate = vehicle?.daily_rate_cents ?? null;
+  const rate = booking.agreed_daily_rate_cents;
   const line = await findFeeLine(tx, tenantId, booking.fee_line_item_id);
   // A typed amount is one line of quantity 1; with one day only the rate tells the two apart.
   const calculated =

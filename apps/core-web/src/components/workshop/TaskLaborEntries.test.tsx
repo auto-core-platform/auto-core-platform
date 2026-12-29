@@ -55,10 +55,10 @@ describe('TaskLaborEntries (AUT-3001)', () => {
     expect(screen.queryByText('Prüfen')).toBeNull()
   })
 
-  it('shows the empty state', () => {
+  it('shows nothing while no time is stamped', () => {
     state.entries = []
-    render(<TaskLaborEntries orderId='o1' taskId='t1' taskTitle='Bremsen' />)
-    expect(screen.getByText('Keine Zeit gestempelt.')).toBeInTheDocument()
+    const { container } = render(<TaskLaborEntries orderId='o1' taskId='t1' taskTitle='Bremsen' />)
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('shows the load error', () => {

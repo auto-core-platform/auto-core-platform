@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 
 import type { WorkshopOrder } from "@/api/types";
 import { useAccess } from "@/access/use-access";
+import { SIDE_ACTION, SideCardContent, SideCardHeader } from "@/components/document/SideCardHeader";
+import { StatusBadge } from "@/components/status/StatusBadge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,21 +41,28 @@ function DocumentRef({
   return (
     <Link
       to={to}
-      className="inline-flex min-h-11 items-center underline underline-offset-4"
+      className="inline-flex min-h-11 items-center underline sm:pointer-fine:min-h-6 underline-offset-4"
     >
       {children}
     </Link>
   );
 }
 
+/** Its status; a credited invoice already says so in its name. */
+function InvoiceState({ invoice }: { invoice: OrderInvoice }) {
+  return invoice.status && !invoice.fully_credited_at ? <StatusBadge status={invoice.status} /> : null;
+}
+
 function InvoiceRow({
   invoice,
   linked,
   showBearer,
+  showStatus,
 }: {
   invoice: OrderInvoice;
   linked: boolean;
   showBearer: boolean;
+  showStatus: boolean;
 }) {
   const { t } = useTranslation(["workshop", "enums"]);
   const number = invoice.invoice_number ?? "—";
@@ -72,6 +81,7 @@ function InvoiceRow({
           {t(`enums:costBearer.${invoice.cost_bearer ?? "CUSTOMER"}`)}
         </span>
       )}
+      {showStatus ? <InvoiceState invoice={invoice} /> : null}
       {(invoice.creditNotes ?? []).map((creditNote) => (
         <DocumentRef
           key={creditNote.id}
@@ -111,8 +121,12 @@ export function OrderBillingNotice({
     <section
       aria-label={t("billingNotice.label")}
       data-testid="order-billing-notice"
-      className="space-y-2 rounded-lg border bg-card p-4 text-sm"
+      className="rounded-xl border bg-card"
     >
+      <SideCardHeader title={t("costBearers.invoicesTitle")} compact>
+        {issued.length === 1 ? <InvoiceState invoice={issued[0]} /> : null}
+      </SideCardHeader>
+      <SideCardContent compact empty={false} className="space-y-2 text-sm">
       <ul>
         {issued.map((invoice) => (
           <InvoiceRow
@@ -120,6 +134,7 @@ export function OrderBillingNotice({
             invoice={invoice}
             linked={linked}
             showBearer={showBearer}
+            showStatus={issued.length > 1}
           />
         ))}
       </ul>
@@ -132,9 +147,12 @@ export function OrderBillingNotice({
           actionId={ENTITY_ACTION_IDS.workOrderSupplementaryBilling}
           page={{ requestSupplementaryBilling: supplementary.request }}
           variant="outline"
-          className="min-h-11"
+          size="sm"
+          showIcon={false}
+          className={SIDE_ACTION}
         />
       ) : null}
+      </SideCardContent>
       <AlertDialog
         open={supplementary.isOpen}
         onOpenChange={supplementary.setOpen}

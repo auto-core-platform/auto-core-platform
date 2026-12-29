@@ -112,5 +112,35 @@
     "de": "Dieses Foto wurde bereits zu einer anderen Annahme hochgeladen.",
     "public": true,
     "note": "Workshop vehicle check-in (AUT-555 / AUT-563)."
+  },
+  "CHECK_IN_ADDENDUM_CHANGED": {
+    "en": "An earlier version of this addendum is already saved (see the list). Saving again adds your changes as another addendum.",
+    "de": "Eine frühere Fassung dieses Nachtrags ist bereits gespeichert (siehe Liste). Erneutes Speichern legt die Änderungen als weiteren Nachtrag an.",
+    "public": true,
+    "note": "Addendum to a completed check-in (AUT-3916)."
+  },
+  "CHECK_IN_ADDENDUM_INVALID": {
+    "en": "The addendum is incomplete. Check the text, damage and signature.",
+    "de": "Der Nachtrag ist unvollständig. Bitte prüfen Sie Text, Schaden und Unterschrift.",
+    "public": true,
+    "note": "Addendum to a completed check-in (AUT-3916)."
+  },
+  "CHECK_IN_ADDENDUM_LIMIT": {
+    "en": "No more addenda can be added to this check-in.",
+    "de": "Zu dieser Annahme können keine weiteren Nachträge ergänzt werden.",
+    "public": true,
+    "note": "Addendum to a completed check-in (AUT-3916)."
+  },
+  "CHECK_IN_ADDENDUM_NOT_COMPLETED": {
+    "en": "An addendum is possible once the check-in is completed.",
+    "de": "Ein Nachtrag ist erst nach Abschluss der Annahme möglich.",
+    "public": true,
+    "note": "Addendum to a completed check-in (AUT-3916)."
+  },
+  "CHECK_IN_ADDENDUM_ORDER_CANCELLED": {
+    "en": "The order is cancelled. No addendum can be added.",
+    "de": "Der Auftrag ist storniert. Ein Nachtrag ist nicht möglich.",
+    "public": true,
+    "note": "Addendum to a completed check-in (AUT-3916)."
   }
 }

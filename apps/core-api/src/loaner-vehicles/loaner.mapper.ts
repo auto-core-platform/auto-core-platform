@@ -99,6 +99,8 @@ export type LoanerBookingResponse = {
   abroadAllowed?: boolean;
   abroadCountries?: string | null;
   drivers?: LoanerDriverResponseDto[];
+  dailyRateCents?: number | null;
+  dailyRateReason?: string | null;
   createdAt: Date;
   updatedAt: Date;
   feeOutcome?: 'ATTACHED' | 'NOT_CHARGED' | 'NO_ORDER' | 'ORDER_INVOICED';
@@ -205,6 +207,8 @@ type BookingCustomerData = Pick<
   | 'notes'
   | 'abroadAllowed'
   | 'abroadCountries'
+  | 'dailyRateCents'
+  | 'dailyRateReason'
   | 'customer'
 >;
 
@@ -220,6 +224,8 @@ function mapBookingCustomerData(
     notes: row.notes,
     abroadAllowed: row.abroad_allowed,
     abroadCountries: row.abroad_countries,
+    dailyRateCents: row.agreed_daily_rate_cents,
+    dailyRateReason: row.daily_rate_reason,
     ...(row.customer
       ? {
           customer: {

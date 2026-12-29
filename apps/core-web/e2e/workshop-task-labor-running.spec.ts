@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
 import { watchForErrors } from './utils/hr-employee-mocks'
+import { setTaskStatus, taskStatusPicker } from './utils/workshop-order-page'
 
 /**
  * Only the one expected refusal of the first status change may show up as an error. Side endpoints of the page that this
@@ -67,7 +68,7 @@ async function mockTaskPatch(page: Page, onDone: () => void) {
 
 async function checkOffKupplung(page: Page) {
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
-  await page.getByRole('checkbox', { name: 'Aufgabe „Kupplung“ als erledigt markieren' }).click()
+  await setTaskStatus(page)
 }
 
 for (const width of [375, 1280]) {
@@ -101,7 +102,7 @@ for (const width of [375, 1280]) {
       await dialog.getByRole('button', { name: 'Zeit beenden', exact: true }).click()
 
       await expect(dialog).toHaveCount(0)
-      await expect(page.getByRole('checkbox', { name: 'Aufgabe „Kupplung“ als offen markieren' })).toBeChecked()
+      await expect(taskStatusPicker(page)).toContainText('Erledigt')
       expect(bodies.map((body) => body.endOpenLabor ?? null)).toEqual([null, true])
       expect(unexpectedProblems(problems)).toEqual([])
       await testInfo.attach(`office-labor-running-ended-de-${width}`, {
@@ -121,7 +122,7 @@ for (const width of [375, 1280]) {
       await dialog.getByRole('button', { name: 'Abbrechen' }).click()
 
       await expect(dialog).toHaveCount(0)
-      await expect(page.getByRole('checkbox', { name: 'Aufgabe „Kupplung“ als erledigt markieren' })).not.toBeChecked()
+      await expect(taskStatusPicker(page)).toContainText('In Bearbeitung')
       expect(bodies).toHaveLength(1)
       expect(unexpectedProblems(problems)).toEqual([])
       await testInfo.attach(`office-labor-running-cancelled-de-${width}`, {

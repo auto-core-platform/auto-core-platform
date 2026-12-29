@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { queryOptions, useQuery } from '@tanstack/react-query'
 import { fetchWithAuth } from '../client'
 import { laborKeys } from '../labor'
 import type { CatalogSearchResponse, LaborOperationSearchResponse, WorkshopSearchResponse } from '../types'
@@ -50,14 +50,11 @@ export const useLaborSearch = (
   })
 }
 
-export const useCatalogSearch = (
-  query: string,
-  workshopOrderId: string,
-  enabled = true,
-) => {
+/** Labor and parts for one text on an order. The scan queue of the task lines reads the same cache as the search field. */
+export function catalogSearchQueryOptions(query: string, workshopOrderId: string) {
   const normalizedQuery = query.trim().toLowerCase()
   const normalizedWorkshopOrderId = workshopOrderId.trim()
-  return useQuery<CatalogSearchResponse>({
+  return queryOptions<CatalogSearchResponse>({
     queryKey: catalogKeys.search(normalizedQuery, normalizedWorkshopOrderId),
     queryFn: async () => {
       if (!normalizedQuery || !normalizedWorkshopOrderId) {
@@ -69,6 +66,11 @@ export const useCatalogSearch = (
       if (!response.ok) throw new Error('Failed to search catalog')
       return response.json()
     },
-    enabled: enabled && normalizedQuery.length >= 2 && !!normalizedWorkshopOrderId,
   })
 }
+
+export const useCatalogSearch = (query: string, workshopOrderId: string, enabled = true) =>
+  useQuery({
+    ...catalogSearchQueryOptions(query, workshopOrderId),
+    enabled: enabled && query.trim().length >= 2 && !!workshopOrderId.trim(),
+  })

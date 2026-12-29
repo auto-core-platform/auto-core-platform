@@ -22,6 +22,9 @@ import {
   type PlannerSlotsQueryDto,
   type PlannerSlotsResponseDto,
 } from './dto/workshop-planner-slots.dto.js';
+import type { IntakeDayResponseDto } from './dto/workshop-intake-day.dto.js';
+import { loadIntakeDay } from './workshop-intake-day.js';
+import { activeLoanerBookings } from './workshop-planner.bookings.js';
 import { findOccupyingHolds } from './workshop-booking-holds.js';
 import {
   buildPlannerGrid,
@@ -115,6 +118,7 @@ export class WorkshopPlannerService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
+    const loanerBookings = activeLoanerBookings(tenantId);
     const unassignedWhere = {
       tenant_id: tenantId,
       site_id: siteId,
@@ -151,6 +155,7 @@ export class WorkshopPlannerService {
           customer: true,
           vehicle: true,
           mechanic: true,
+          loaner_bookings: loanerBookings,
           tasks: {
             where: { tenant_id: tenantId },
             select: {
@@ -186,7 +191,12 @@ export class WorkshopPlannerService {
         ? Promise.resolve([])
         : this.prisma.workshopOrder.findMany({
             where: unassignedWhere,
-            include: { customer: true, vehicle: true, mechanic: true },
+            include: {
+              customer: true,
+              vehicle: true,
+              mechanic: true,
+              loaner_bookings: loanerBookings,
+            },
             orderBy: [{ scheduled_start_at: 'asc' }, { order_number: 'asc' }],
             take: PLANNER_UNASSIGNED_LIMIT,
           }),
@@ -242,6 +252,20 @@ export class WorkshopPlannerService {
       tyreSetsByVehicle,
       now,
     });
+  }
+
+  /** AUT-3923: who was accepted within the range, for the intake page. */
+  async getIntakeDay(query: PlannerQueryDto): Promise<IntakeDayResponseDto> {
+    const range = parsePlannerRange(query);
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const [settings, orders] = await Promise.all([
+      this.settingsService.getSettingsForSite(tenantId, siteId),
+      loadIntakeDay(this.prisma, { tenantId, siteId }, range),
+    ]);
+    return { timezone: settings.timezone, orders };
   }
 
   /** Deactivated bays that still carry planned orders stay on the grid, so those orders are never lost. */

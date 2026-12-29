@@ -7,6 +7,7 @@ import { mockPlannerApi } from './utils/planner-mocks'
 import { trackErrors, type ExpectedApiError } from './utils/track-errors'
 import { mockJson, mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
 import { mockEmptyPayerProposal } from './utils/start-service-mocks'
+import { openMoreDetails } from './utils/workshop-order-page'
 
 /** AUT-3662: "Termin planen" on the Pickerl due list books a scheduled §57a order and returns to the list. */
 const LIST = '/vehicles/pickerl-due?search=W-PL'
@@ -256,6 +257,7 @@ test.describe('Pickerl due: plan the §57a appointment (AUT-3662)', () => {
     await expect(page).toHaveURL(/\/workshop\/orders\/wo-9/)
     await expect(page.getByTestId('order-header-plate')).toHaveText('W-PL10')
     await expect(page.getByTestId('order-status-trigger')).toContainText('Geplant')
+    await openMoreDetails(page)
     await expect(page.getByTestId('order-date-picker')).toContainText(/8\. J[aä]n\.? 2027/)
     await expect(page.getByText('§57a Begutachtung').filter({ visible: true }).first()).toBeVisible()
     // The order page loads more than this spec mocks; its own reads are not part of the flow under test.

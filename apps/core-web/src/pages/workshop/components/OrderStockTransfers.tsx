@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useStockTransfers, type StockTransfer } from '@/api/stock-transfers'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { SideCardContent, SideCardHeader } from '@/components/document/SideCardHeader'
+import { Card } from '@/components/ui/card'
 import { formatNeededBy } from '@/pages/stock-transfers/stock-transfer-context-display'
 import { hasOutstanding, receiptProgress, returningQty } from '@/pages/stock-transfers/stock-transfer-progress'
 
@@ -27,16 +28,14 @@ function OrderStockTransfersCard({ orderId }: { orderId: string }) {
   if (!data?.length) return null
   return (
     <Card data-testid="order-stock-transfers">
-      <CardHeader>
-        <CardTitle>{t('orderTransfers.title')}</CardTitle>
-      </CardHeader>
-      <CardContent>
+      <SideCardHeader title={t('orderTransfers.title')} compact />
+      <SideCardContent compact empty={false}>
         <ul className="space-y-1">
           {data.map((transfer) => (
             <OrderStockTransferRow key={transfer.id} transfer={transfer} />
           ))}
         </ul>
-      </CardContent>
+      </SideCardContent>
     </Card>
   )
 }
@@ -45,7 +44,7 @@ function OrderStockTransferRow({ transfer }: { transfer: StockTransfer }) {
   const { t } = useTranslation('workshop')
   const neededBy = formatNeededBy(transfer.neededBy)
   return (
-    <li className="flex flex-wrap items-center gap-x-3 text-base md:text-sm">
+    <li className="flex flex-wrap items-center gap-x-3 text-sm">
       <Link
         to={`/stock-transfers/${transfer.id}`}
         className="inline-flex min-h-11 items-center whitespace-nowrap font-medium text-primary underline-offset-4 hover:underline md:min-h-0"

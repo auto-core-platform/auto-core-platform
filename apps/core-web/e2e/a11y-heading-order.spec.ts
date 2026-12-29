@@ -11,6 +11,7 @@ import { DE_SALES } from './helpers/de-sales'
 import { DE_CUSTOMERS } from './helpers/de-customers'
 import { DE_INVENTORY } from './helpers/de-inventory'
 import { DE_SETTINGS } from './helpers/de-settings'
+import { openBillingFromStatus } from './utils/workshop-order-page'
 import {
   createMockBrand,
   createMockFinanceSettings,
@@ -107,19 +108,23 @@ test.describe('Heading order on detail pages', () => {
   test('workshop order detail has no heading-order violations', async ({ page }) => {
     const order = createMockWorkshopOrder({ id: 'ws-heading-1', order_number: 'WO-2026-0901' })
     await mockWorkshopOrder(page, order)
+    // The line of stored tyre sets is only there when the car has one.
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/tyre-sets/by-vehicle/${order.vehicle.id}`), (route) =>
+      route.fulfill({
+        json: { data: [{ id: 'set-1', label: 'Winter 205/55 R16', status: 'IN_STORAGE', customerId: 'cus-1', locationCode: 'A1', binLabel: null, plannedSwapOn: null }] },
+      }),
+    )
 
     await page.goto(`/workshop/orders/${order.id}`)
     await page.waitForLoadState('networkidle')
 
     await expect(page.getByRole('heading', { level: 1, name: order.order_number })).toBeVisible()
-    // The empty measurement sections are collapsed into one row (AUT-2036); expand it to check its headings.
-    await page.getByTestId('order-measurements-group').getByRole('button', { name: /Messungen/ }).click()
-    // Tyre storage is a top-level section under the page h1, so it is h2 on this page.
+    // Each line of the vehicle card is a top-level subject under the page h1, so it is h2 on this page.
     await expect(
       page.getByRole('heading', { level: 2, name: DE_INVENTORY.tyreStorage.summary.title, exact: true }),
     ).toBeVisible()
     await expect(
-      page.getByRole('heading', { level: 2, name: DE_WORKSHOP.orderHeader.orderInfo, exact: true }),
+      page.getByRole('heading', { level: 2, name: DE_WORKSHOP.taskList.reportedIssue, exact: true }),
     ).toBeVisible()
     await expect(
       page.getByRole('heading', { level: 3, name: 'Kostenvoranschlag nicht verfügbar', exact: true }),
@@ -253,12 +258,10 @@ test.describe('Heading order on detail pages', () => {
     await page.goto(`/workshop/orders/${order.id}`)
     await page.waitForLoadState('networkidle')
 
-    await page.getByRole('button', { name: DE_WORKSHOP.checkout.primaryAction, exact: true }).click()
+    await openBillingFromStatus(page)
 
-    // The checkout section sits under its own h2, so the draft invoice card is h3 beneath it.
-    await expect(page.getByRole('heading', { level: 2, name: DE_WORKSHOP.checkout.title, exact: true })).toBeVisible()
     await expect(
-      page.getByRole('heading', { level: 3, name: DE_WORKSHOP.checkoutSummary.title, exact: true }),
+      page.getByRole('heading', { level: 2, name: DE_WORKSHOP.checkoutSummary.title, exact: true }),
     ).toBeVisible()
     await expectNoHeadingOrderViolations(page)
   })

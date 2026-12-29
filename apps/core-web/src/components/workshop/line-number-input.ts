@@ -36,6 +36,12 @@ export function formatLineNumberText(value: number): string {
   return String(value).replace('.', ',')
 }
 
+/** Like `formatLineNumberText` with at least two decimals; a third one is kept, never rounded away. */
+export function formatLineNumberTwoDecimals(value: number): string {
+  const decimals = String(value).split('.')[1] ?? ''
+  return decimals.length > 2 ? formatLineNumberText(value) : value.toFixed(2).replace('.', ',')
+}
+
 /** Validates a typed quantity, price or hours value (German or English style). Never corrects the value silently. */
 export function validateLineNumber(kind: LineNumberKind, raw: string): LineNumberResult {
   const text = raw.trim()

@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockBay, createMockCustomer, createMockEmployee, createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories'
+import { openMoreDetails } from './utils/workshop-order-page'
 
-/** AUT-2037: mechanic and promised-date pickers in "Auftragsinfo" show their value untruncated. */
+/** AUT-2037: the mechanic in the facts and the appointment in "Weitere Angaben" show their value untruncated. */
 const ORDER_ID = 'wo-info-width-2037'
 const MECHANIC_NAME = 'Lukas Hofer-Gruber'
 
@@ -86,11 +87,12 @@ for (const width of [1024, 1440]) {
   test.describe(`AUT-2037 at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 } })
 
-    test('WHEN the order info card is shown THEN mechanic and promised date are fully readable', async ({ page }, testInfo) => {
+    test('WHEN the order is shown THEN mechanic and promised date are fully readable', async ({ page }, testInfo) => {
       const errors = collectBrowserErrors(page)
       await openOrder(page)
       await expect(page.getByTestId('assigned-tech-select')).toContainText(MECHANIC_NAME)
       await expectUntruncated(page, 'assigned-tech-select')
+      await openMoreDetails(page)
       await expectUntruncated(page, 'order-date-picker')
       await page.waitForLoadState('networkidle')
       expect(errors).toEqual([])

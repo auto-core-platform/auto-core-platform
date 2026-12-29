@@ -6,12 +6,9 @@ import { ENTITY_ACTION_IDS, findEntityActionById } from '@/features/actions/enti
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 import { useReleaseEntry } from './sales-order-line-cells'
 import type { SalesOrderForm } from './sales-order-form'
+import { LINE_MENU_TRIGGER } from './sales-order-line-layout'
 import { menuEntry, SalesOrderMoreMenu } from './SalesOrderMoreMenu'
 import type { SalesOrderLineRemoval } from './useSalesOrderLineActions'
-
-/** Height of a field in the line; 44 px on touch. */
-export const LINE_MENU_TRIGGER =
-  'min-h-11 min-w-11 text-muted-foreground line-table:pointer-fine:size-8 line-table:pointer-fine:min-h-8 line-table:pointer-fine:min-w-8'
 
 function TaxChoice({ form, index, rates }: { form: UseFormReturn<SalesOrderForm>; index: number; rates: readonly number[] }) {
   const { t } = useTranslation('sales')

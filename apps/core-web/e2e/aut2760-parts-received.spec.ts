@@ -4,6 +4,7 @@ import { DE_WORKSHOP } from './helpers/de-workshop'
 import { collectFlowErrors } from './helpers/flow-errors'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import { setTaskStatus } from './utils/workshop-order-page'
 
 /**
  * AUT-2760: goods receipt into the job tote sets the line to "bereitgelegt". The API (mocked here) then returns the
@@ -190,7 +191,7 @@ for (const viewport of [
         await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${orderId}/${sub}`), (route) => route.fulfill(json({ data: [] })))
       }
       await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${orderId}`)
-      await page.getByRole('checkbox', { name: 'Aufgabe „Bremsen vorne“ als erledigt markieren' }).click()
+      await setTaskStatus(page)
 
       const dialog = page.getByRole('alertdialog')
       const blocker = dialog.getByTestId('part-blocker-l-1')

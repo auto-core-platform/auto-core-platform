@@ -56,7 +56,7 @@ for (const width of [375, 1280]) {
       await new AutoCorePage(page, deWorkshop.checkout.primaryAction).navigate(`/workshop/orders/${orderId}`)
       await page.getByRole('button', { name: deWorkshop.checkout.primaryAction, exact: true }).click()
 
-      await expect(page.getByRole('heading', { level: 3, name: deWorkshop.checkoutSummary.titleDraft.replace('{{number}}', draftNumber) })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 2, name: deWorkshop.checkoutSummary.titleDraft.replace('{{number}}', draftNumber) })).toBeVisible()
       await expect(page.getByTestId('checkout-draft-stale')).toHaveText(deWorkshop.checkoutSummary.draftStale)
       const regenerate = page.getByRole('button', { name: deWorkshop.checkoutSummary.regenerateDraft, exact: true })
       await regenerate.scrollIntoViewIfNeeded()
