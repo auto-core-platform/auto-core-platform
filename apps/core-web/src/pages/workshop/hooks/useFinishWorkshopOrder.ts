@@ -52,6 +52,11 @@ export function useFinishWorkshopOrder({
       const open = latest.current.tasks.filter(isOpen)
       if (open.length === 1) await latest.current.taskActions.changeTaskStatus(open[0].id, 'DONE')
       else if (open.length > 1) await completeAll()
+      // AUT-3886: declined work left only done tasks. Sending one as done again asks what is open and completes.
+      else {
+        const done = latest.current.tasks.find((task) => !task.customer_declined_at)
+        if (done) await latest.current.taskActions.changeTaskStatus(done.id, 'DONE')
+      }
     } finally {
       setRunning(false)
     }

@@ -169,6 +169,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'WorkshopOrdersController.history': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'WorkshopOrdersController.vatRates': op(
     'workshop.order.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -649,6 +654,17 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
     ['document_site', 'business_state'],
+  ),
+  'WorkshopEstimateController.quoteSelection': op(
+    'workshop.estimate.decide',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopDeclinedWorkController.list': op(
+    'workshop.estimate.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
   ),
   'WorkshopEstimateController.recordOverrunNotice': op(
     'workshop.overrun.notify',

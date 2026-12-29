@@ -257,8 +257,9 @@ export async function releaseOnHandReservationCommitment(
   });
   if (stock) {
     await lockRequisitionStock(tx, tenantId, stock.id);
+    // The site is passed on: a customer's partial approval releases without an active site (AUT-3886).
     await atpService.releaseOnHand(
-      { stockId: stock.id, quantity: quantityToRelease },
+      { stockId: stock.id, quantity: quantityToRelease, siteId },
       tx,
     );
   }

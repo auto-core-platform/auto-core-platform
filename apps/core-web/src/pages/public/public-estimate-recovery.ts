@@ -15,7 +15,11 @@ export type FailedDecisionOutcome =
   /** Nothing is recorded; the form stays and shows the error. */
   | { kind: 'form'; error: unknown }
 
-export const isTerminal = (error: unknown) => error instanceof PublicEstimateApprovalError && TERMINAL_STATUSES.has(error.status)
+/** Work on a declined task has started (409): the customer can tick it again, so that one is not terminal. */
+export const isTerminal = (error: unknown) =>
+  error instanceof PublicEstimateApprovalError &&
+  error.code !== 'ESTIMATE_TASK_ALREADY_STARTED' &&
+  TERMINAL_STATUSES.has(error.status)
 
 /** No answer from the server (lost response, offline) or a server error: the decision may be stored all the same. */
 export function mayHaveArrived(error: unknown): boolean {

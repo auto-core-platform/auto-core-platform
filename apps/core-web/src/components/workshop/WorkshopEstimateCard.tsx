@@ -511,6 +511,13 @@ function versionSubline(version: WorkshopEstimateVersionSummary, t: TFunction<'w
   })
 }
 
+/** What a partial approval covers, when the customer declined some tasks (AUT-3886). */
+function ApprovedPart({ amount }: { amount: string | null | undefined }) {
+  const { t } = useTranslation('workshop')
+  if (amount == null) return null
+  return <span className='ml-1 font-medium'>{t('estimateCard.approvedPart', { amount: formatEstimateMoney(amount) })}</span>
+}
+
 /** The gross total of a version. A draft shows the live preview, since its total is not fixed until it is sent. */
 export function VersionTotal({ version, liveDraftTotal }: { version: WorkshopEstimateVersionSummary; liveDraftTotal: string | null }) {
   const { t } = useTranslation('workshop')
@@ -518,6 +525,7 @@ export function VersionTotal({ version, liveDraftTotal }: { version: WorkshopEst
     return (
       <p className='text-sm font-medium tabular-nums'>
         {t('estimateCard.gross', { amount: formatEstimateMoney(version.total_gross) })}
+        <ApprovedPart amount={version.approved_total_gross} />
       </p>
     )
   }

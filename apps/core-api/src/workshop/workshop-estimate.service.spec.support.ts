@@ -69,6 +69,8 @@ export function laborLineOrder() {
     tasks: [
       {
         id: 'task-1',
+        title: 'Ölwechsel',
+        is_mandatory: false,
         line_items: [
           {
             id: 'line-1',
