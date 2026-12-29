@@ -33,6 +33,9 @@ function show(invoice: Invoice | null, { locked = false, saved = true } = {}) {
 const discountField = () => screen.getByRole('textbox', { name: 'Rabatt gesamt' })
 const priceField = () => screen.getByRole('textbox', { name: 'Endpreis brutto' })
 
+const modeSelect = () => screen.getByRole('combobox', { name: 'Art des Gesamtrabatts' })
+const chooseMode = (value: string) => fireEvent.change(modeSelect(), { target: { value } })
+
 function type(field: HTMLElement, value: string) {
   fireEvent.change(field, { target: { value } })
   fireEvent.blur(field)
@@ -55,7 +58,7 @@ describe('CheckoutInvoiceDiscount (AUT-4064)', () => {
   it('WHEN the draft stores a EUR discount THEN the field shows it, and emptying it removes it', () => {
     const onSave = show(draft({ global_discount_type: 'FLAT_AMOUNT', global_discount_value: '12.50' }))
     expect(discountField()).toHaveValue('12,5')
-    expect(screen.getByRole('combobox', { name: 'Art des Gesamtrabatts' })).toHaveTextContent('€')
+    expect(modeSelect()).toHaveValue('FLAT_AMOUNT')
     type(discountField(), '')
     expect(onSave).toHaveBeenCalledWith({ globalDiscountType: null, globalDiscountValue: null })
   })
@@ -101,8 +104,8 @@ describe('CheckoutInvoiceDiscount (AUT-4064)', () => {
         onSave={onSave}
       />,
     )
-    fireEvent.click(screen.getByRole('combobox', { name: 'Art des Gesamtrabatts' }))
-    fireEvent.click(screen.getByRole('option', { name: '%' }))
+    chooseMode('PERCENTAGE')
+    expect(modeSelect()).toHaveValue('PERCENTAGE')
     const stored = (over: Partial<Invoice>) => (
       <CheckoutInvoiceDiscount invoice={draft(over)} locked={false} onSave={onSave} />
     )
@@ -111,7 +114,18 @@ describe('CheckoutInvoiceDiscount (AUT-4064)', () => {
     onSave.mockClear()
     fireEvent.focus(discountField())
     fireEvent.blur(discountField())
-    expect(screen.getByRole('combobox', { name: 'Art des Gesamtrabatts' })).toHaveTextContent('€')
+    expect(modeSelect()).toHaveValue('FLAT_AMOUNT')
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the unit is switched and back THEN a valid stored discount is not left marked invalid', () => {
+    const onSave = show(draft({ global_discount_type: 'FLAT_AMOUNT', global_discount_value: '250' }))
+    chooseMode('PERCENTAGE')
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(onInvalid).toHaveBeenLastCalledWith(true)
+    chooseMode('FLAT_AMOUNT')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(onInvalid).toHaveBeenLastCalledWith(false)
     expect(onSave).not.toHaveBeenCalled()
   })
 

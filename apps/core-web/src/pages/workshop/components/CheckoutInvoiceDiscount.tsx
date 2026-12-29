@@ -59,7 +59,8 @@ function useEntry(stored: string, onSave: Props['onSave']) {
     if (await onSave(payload)) setTyped(null)
     else setError('refused')
   }
-  return { text: typed ?? stored, typed, error, type, send }
+  const clearError = () => setError(null)
+  return { text: typed ?? stored, typed, error, type, send, clearError }
 }
 
 /** AUT-4064: one discount over the whole draft, or the agreed final price; the server computes both. */
@@ -73,7 +74,8 @@ function DiscountFields({ invoice, onSave, onInvalid }: Props) {
   useBlockWhile(discount.error !== null || price.error !== null, onInvalid)
 
   const commitDiscount = (nextMode: DiscountMode) => {
-    if (discount.typed === null && nextMode === stored.mode) return
+    // Back on the stored value and unit: an error from another unit no longer applies.
+    if (discount.typed === null && nextMode === stored.mode) return discount.clearError()
     if (!discount.text.trim() && !invoice.global_discount_type) return
     void discount.send(invoiceDiscountPayload(nextMode, discount.text, i18n.language))
   }

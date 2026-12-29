@@ -21,7 +21,6 @@ export function DiscountModeSelect({ mode, label, onChange }: { mode: DiscountMo
   )
 }
 
-
 /**
  * The editable discount of a line, in percent or net EUR (AUT-4354, AUT-3889). Saves on blur or Enter; an
  * unreadable entry goes back, one above 100 % or above the line is refused with the limit.
