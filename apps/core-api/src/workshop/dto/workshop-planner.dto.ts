@@ -162,6 +162,14 @@ export class PlannerMechanicShareDto {
   share!: number;
 }
 
+export class PlannerBayRequirementDto {
+  @ApiProperty({ enum: BayKind, enumName: 'BayKind' })
+  kind!: BayKind;
+
+  @ApiProperty({ description: 'Appointment type that needs this bay kind.' })
+  typeName!: string;
+}
+
 export class PlannerBookingDto {
   @ApiProperty()
   orderId!: string;
@@ -262,6 +270,13 @@ export class PlannerBookingDto {
   warnings?: PlannerBookingWarningDto[];
 
   @ApiPropertyOptional({
+    type: PlannerBayRequirementDto,
+    description:
+      'Bay kind the appointment type of the order needs (AUT-4141); absent without one.',
+  })
+  bayRequirement?: PlannerBayRequirementDto;
+
+  @ApiPropertyOptional({
     type: [PlannerTyreSetDto],
     description: 'Stored tyre sets of the vehicle; only with tyre.set.read.',
   })
@@ -310,6 +325,13 @@ export class PlannerUnassignedOrderDto {
 
   @ApiPropertyOptional({ type: String })
   reportedIssue?: string;
+
+  @ApiPropertyOptional({
+    type: PlannerBayRequirementDto,
+    description:
+      'Bay kind the appointment type of the order needs (AUT-4141); absent without one.',
+  })
+  bayRequirement?: PlannerBayRequirementDto;
 
   @ApiPropertyOptional({ description: 'A loaner car is booked for the order.' })
   loanerCar?: boolean;

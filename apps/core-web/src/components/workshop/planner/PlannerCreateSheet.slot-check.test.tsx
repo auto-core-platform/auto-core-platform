@@ -8,7 +8,7 @@ import { accessForRole } from '@/access/test-access'
 import { usePlannerSlotDayData, type PlannerSlotCheckStatus } from '@/features/workshop/planner/usePlannerSlotDayData'
 import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import { deWorkshop } from '@/test/de-workshop'
-import { PlannerCreateSheet } from './PlannerCreateSheet'
+import { PlannerCreateSheet, type PlannerCreatePrefill } from './PlannerCreateSheet'
 
 vi.mock('@/api/workshop')
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
@@ -26,16 +26,16 @@ vi.mock('@/features/workshop/planner/usePlannerVehiclePrefill', () => ({
 const copy = deWorkshop.planner.createSheet
 const PREFILL = { bayId: 'bay-1', scheduledStartAt: '2026-12-11T08:00:00.000Z', scheduledEndAt: '2026-12-11T09:00:00.000Z' }
 
-function renderSheet(status: PlannerSlotCheckStatus) {
-  vi.mocked(usePlannerSlotDayData).mockReturnValue({ status, bookings: [], employeesAway: [], retry: vi.fn() })
+function renderSheet(status: PlannerSlotCheckStatus, prefill: PlannerCreatePrefill = PREFILL) {
+  vi.mocked(usePlannerSlotDayData).mockReturnValue({ status, bookings: [], employeesAway: [], onlineRequests: [], retry: vi.fn() })
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
         <PlannerCreateSheet
           open
           onOpenChange={vi.fn()}
-          prefill={PREFILL}
-          bays={[{ id: 'bay-1', name: 'Bühne 1' }]}
+          prefill={prefill}
+          bays={[{ id: 'bay-1', name: 'Bühne 1', kind: 'LIFT' }, { id: 'bay-2', name: 'Achse', kind: 'ALIGNMENT' }]}
           timezone="Europe/Vienna"
           openings={[]}
           holidays={[]}
@@ -47,19 +47,21 @@ function renderSheet(status: PlannerSlotCheckStatus) {
 
 const saveButtons = () => screen.getAllByRole('button', { name: copy.createButton })
 
+function mockSheetApi() {
+  vi.mocked(workshopApi.usePayerProposal).mockReturnValue({ data: undefined, isError: false } as never)
+  vi.mocked(workshopApi.useWorkshopResources).mockReturnValue({
+    data: { mechanics: [], bays: [] },
+  } as unknown as ReturnType<typeof workshopApi.useWorkshopResources>)
+  for (const hook of [workshopApi.useWorkshopOrder, workshopApi.useWorkshopOrders, workshopApi.useWorkshopSearch]) {
+    vi.mocked(hook).mockReturnValue({ data: undefined, isLoading: false } as never)
+  }
+  for (const hook of [workshopApi.useCreateWorkshopOrder, workshopApi.useAssignBoard, workshopApi.useUpdateWorkshopOrder]) {
+    vi.mocked(hook).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+  }
+}
+
 describe('PlannerCreateSheet while the chosen dates are checked (AUT-4119)', () => {
-  beforeEach(() => {
-    vi.mocked(workshopApi.usePayerProposal).mockReturnValue({ data: undefined, isError: false } as never)
-    vi.mocked(workshopApi.useWorkshopResources).mockReturnValue({
-      data: { mechanics: [], bays: [] },
-    } as unknown as ReturnType<typeof workshopApi.useWorkshopResources>)
-    for (const hook of [workshopApi.useWorkshopOrder, workshopApi.useWorkshopOrders, workshopApi.useWorkshopSearch]) {
-      vi.mocked(hook).mockReturnValue({ data: undefined, isLoading: false } as never)
-    }
-    for (const hook of [workshopApi.useCreateWorkshopOrder, workshopApi.useAssignBoard, workshopApi.useUpdateWorkshopOrder]) {
-      vi.mocked(hook).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
-    }
-  })
+  beforeEach(mockSheetApi)
 
   afterEach(cleanup)
 
@@ -164,9 +166,33 @@ describe('PlannerCreateSheet vehicle with an open order (AUT-4395)', () => {
   it('WHEN saving is off THEN the confirmation is off too', async () => {
     const confirm = await openWarning()
 
-    vi.mocked(usePlannerSlotDayData).mockReturnValue({ status: 'loading', bookings: [], employeesAway: [], retry: vi.fn() })
+    vi.mocked(usePlannerSlotDayData).mockReturnValue({ status: 'loading', bookings: [], employeesAway: [], onlineRequests: [], retry: vi.fn() })
     fireEvent.change(screen.getByLabelText(copy.reportedIssue), { target: { value: 'Bremsen' } })
 
     expect(confirm).toBeDisabled()
+  })
+})
+
+describe('PlannerCreateSheet on a bay the order cannot use (AUT-4141)', () => {
+  const requirement = { kind: 'ALIGNMENT' as const, typeName: 'Achsvermessung' }
+
+  beforeEach(mockSheetApi)
+  afterEach(cleanup)
+
+  it('WHEN an order needing the alignment stand is scheduled on a lift THEN it warns, offers the stand and still saves', () => {
+    renderSheet('ready', { ...PREFILL, orderId: 'order-1', bayRequirement: requirement })
+
+    expect(screen.getByTestId('planner-bay-fit')).toHaveTextContent('Achsvermessung braucht den Achsmessstand')
+    for (const button of screen.getAllByRole('button', { name: copy.scheduleButton })) expect(button).toBeEnabled()
+
+    fireEvent.click(screen.getByRole('button', { name: deWorkshop.planner.bayFit.switch }))
+
+    expect(screen.queryByTestId('planner-bay-fit')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the order needs no bay kind THEN the sheet shows no warning', () => {
+    renderSheet('ready', { ...PREFILL, orderId: 'order-1' })
+
+    expect(screen.queryByTestId('planner-bay-fit')).not.toBeInTheDocument()
   })
 })

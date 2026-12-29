@@ -80,6 +80,24 @@ import { WorkshopSettingsService } from './workshop-settings.service.js';
 /** Most unassigned orders listed on the planner; the response carries the real total. */
 export const PLANNER_UNASSIGNED_LIMIT = 20;
 
+/** Task fields of the planner: hour split by mechanic and the bay kind the order needs. */
+function plannerTasks(tenantId: string) {
+  return {
+    where: { tenant_id: tenantId },
+    select: {
+      title: true,
+      is_pickerl: true,
+      customer_declined_at: true,
+      mechanic_id: true,
+      mechanic: { select: { name: true } },
+      line_items: {
+        where: { tenant_id: tenantId, type: WorkshopLineItemType.LABOR },
+        select: { quantity: true, is_fixed_price: true, standard_aw: true },
+      },
+    },
+  };
+}
+
 type NextSlotSearch = {
   tenantId: string;
   siteId: string;
@@ -132,6 +150,7 @@ export class WorkshopPlannerService {
       holds,
       unassignedOrders,
       unassignedTotal,
+      appointmentTypes,
     ] = await Promise.all([
       this.prisma.bay.findMany({
         where: {
@@ -156,24 +175,7 @@ export class WorkshopPlannerService {
           vehicle: true,
           mechanic: true,
           loaner_bookings: loanerBookings,
-          tasks: {
-            where: { tenant_id: tenantId },
-            select: {
-              mechanic_id: true,
-              mechanic: { select: { name: true } },
-              line_items: {
-                where: {
-                  tenant_id: tenantId,
-                  type: WorkshopLineItemType.LABOR,
-                },
-                select: {
-                  quantity: true,
-                  is_fixed_price: true,
-                  standard_aw: true,
-                },
-              },
-            },
-          },
+          tasks: plannerTasks(tenantId),
         },
       }),
       // Names of online requesters follow online_booking.request.read, like the list page itself (AUT-1895).
@@ -196,6 +198,7 @@ export class WorkshopPlannerService {
               vehicle: true,
               mechanic: true,
               loaner_bookings: loanerBookings,
+              tasks: plannerTasks(tenantId),
             },
             orderBy: [{ scheduled_start_at: 'asc' }, { order_number: 'asc' }],
             take: PLANNER_UNASSIGNED_LIMIT,
@@ -203,6 +206,15 @@ export class WorkshopPlannerService {
       query.bayId
         ? Promise.resolve(0)
         : this.prisma.workshopOrder.count({ where: unassignedWhere }),
+      this.prisma.workshopAppointmentType.findMany({
+        where: {
+          tenant_id: tenantId,
+          is_active: true,
+          required_bay_kind: { not: null },
+        },
+        orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+        select: { name: true, seed_key: true, required_bay_kind: true },
+      }),
     ]);
 
     const bays = await this.withRetiredBays(
@@ -250,6 +262,7 @@ export class WorkshopPlannerService {
       holds,
       todayWindow,
       tyreSetsByVehicle,
+      appointmentTypes,
       now,
     });
   }

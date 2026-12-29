@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePlannerCreateSheet } from './usePlannerCreateSheet'
 import { usePlannerDragAndDrop } from './usePlannerDragAndDrop'
+import { usePlannerBayFitMove } from './usePlannerBayFitMove'
 import { usePlannerPendingReschedule } from './usePlannerPendingReschedule'
 import { usePlannerRescheduleNotice } from './usePlannerRescheduleNotice'
 import { persistPlannerViewMode } from '@/features/workshop/planner/planner-view-mode'
@@ -40,6 +41,12 @@ export function useWorkshopPlannerPage() {
     plannerTimezone: query.plannerTimezone,
   })
 
+  const bayFitContext = React.useMemo(
+    () => ({ bookings: query.bookings, bays: query.bays, onlineRequests: query.onlineRequests }),
+    [query.bookings, query.bays, query.onlineRequests],
+  )
+  const performDrop = usePlannerBayFitMove(bayFitContext, t, rescheduleNotice.performRescheduleWithNotice)
+
   const drag = usePlannerDragAndDrop({
     bookings: query.bookings,
     openings: query.openings,
@@ -48,7 +55,7 @@ export function useWorkshopPlannerPage() {
     plannerTimezone: query.plannerTimezone,
     t,
     bays: query.bays,
-    performReschedule: rescheduleNotice.performRescheduleWithNotice,
+    performReschedule: performDrop,
   })
 
   // One URL write: two separate updates would each start from the same old params and drop one.

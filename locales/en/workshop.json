@@ -973,6 +973,13 @@
         "WASH": "Wash bay"
       }
     },
+    "bayFit": {
+      "ALIGNMENT": "{{type}} needs the alignment stand",
+      "LIFT": "{{type}} needs a lift",
+      "WASH": "{{type}} needs the wash bay",
+      "OTHER": "{{type}} needs a different bay",
+      "switch": "Switch to a suitable bay"
+    },
     "page": {
       "title": "Workshop Planner",
       "previous": "Previous",

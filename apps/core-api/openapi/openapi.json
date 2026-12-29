@@ -83015,6 +83015,35 @@
           "mechanicName"
         ]
       },
+      "BayKind": {
+        "type": "string",
+        "enum": [
+          "LIFT",
+          "ALIGNMENT",
+          "WASH",
+          "OTHER"
+        ]
+      },
+      "PlannerBayRequirementDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BayKind"
+              }
+            ]
+          },
+          "typeName": {
+            "type": "string",
+            "description": "Appointment type that needs this bay kind."
+          }
+        },
+        "required": [
+          "kind",
+          "typeName"
+        ]
+      },
       "TyreSeason": {
         "type": "string",
         "enum": [
@@ -83174,6 +83203,14 @@
               "$ref": "#/components/schemas/PlannerBookingWarningDto"
             }
           },
+          "bayRequirement": {
+            "description": "Bay kind the appointment type of the order needs (AUT-4141); absent without one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerBayRequirementDto"
+              }
+            ]
+          },
           "tyreSets": {
             "description": "Stored tyre sets of the vehicle; only with tyre.set.read.",
             "type": "array",
@@ -83285,6 +83322,14 @@
           },
           "reportedIssue": {
             "type": "string"
+          },
+          "bayRequirement": {
+            "description": "Bay kind the appointment type of the order needs (AUT-4141); absent without one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerBayRequirementDto"
+              }
+            ]
           },
           "loanerCar": {
             "type": "boolean",

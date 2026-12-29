@@ -229,6 +229,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             onSchedule={(order) => {
               setCreatePrefill({
                 orderId: order.orderId,
+                bayRequirement: order.bayRequirement,
                 ...(order.scheduledStartAt ? { scheduledStartAt: order.scheduledStartAt } : {}),
                 ...(order.scheduledEndAt ? { scheduledEndAt: order.scheduledEndAt } : {}),
               })

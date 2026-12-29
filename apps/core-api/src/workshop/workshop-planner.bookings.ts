@@ -13,6 +13,7 @@ import {
   laborHoursOf,
   type MechanicTask,
 } from './workshop-mechanic-hours.js';
+import type { RequirementTask } from './workshop-planner.bay-requirement.js';
 import { withMechanicOverlapWarnings } from './workshop-planner.mechanic-overlaps.js';
 import type { TimeWindow } from './workshop-planner.window.js';
 
@@ -62,7 +63,7 @@ export type PlannerBookableOrder = {
   /** AUT-4621: set while the customer has the car. */
   car_with_customer_since?: Date | null;
   /** LABOR positions by task; loaded for the grid only. */
-  tasks?: MechanicTask[];
+  tasks?: Array<MechanicTask & RequirementTask>;
   /** Only the active ones are loaded. */
   loaner_bookings?: { id: string }[];
 };

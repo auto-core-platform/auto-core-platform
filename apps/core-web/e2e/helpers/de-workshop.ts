@@ -66,6 +66,7 @@ export const DE_WORKSHOP = {
   },
   orderPriorityBadge: deWorkshop.orderPriorityBadge,
   planner: {
+    bayFit: deWorkshop.planner.bayFit,
     page: deWorkshop.planner.page,
     createSheet: deWorkshop.planner.createSheet,
     quickRegister: deWorkshop.planner.quickRegister,

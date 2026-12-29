@@ -2350,6 +2350,83 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2077-duration-full-day-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  // AUT-4141: the appointment type names the bay kind; the planner warns and offers the fitting bay.
+  const alignmentBay = createMockBay({ id: 'bay-planner-align', name: 'Achsmessstand', kind: 'ALIGNMENT', isActive: true, sortOrder: 2 })
+  const liftBay = { ...mockBay, kind: 'LIFT' as const }
+
+  test('AUT-4141: WHEN a type needing the alignment stand is chosen on a lift THEN the sheet warns and one click switches to the stand', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await page.setViewportSize({ width: 375, height: 900 })
+    const alignmentType = { id: 'type-align', name: 'Achsvermessung', defaultDurationMinutes: 60, isOnlineBookable: true, isActive: true, sortOrder: 1, requiredBayKind: 'ALIGNMENT' }
+    await openCreateWithVehicle(page, 'SALES', [alignmentType])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) =>
+      route.fulfill({ json: { ...mockPlanner, bays: [liftBay, alignmentBay] } }),
+    )
+    await page.reload()
+    await page.getByRole('button', { name: P.grid.bookSlot.replace('{{label}}', '09:30') }).first().click()
+    await page.getByPlaceholder(P.createSheet.searchPlaceholder).fill('W-12345')
+    await page.getByText('2020 VW Golf').click()
+    await page.locator('#planner-appointment-type').click()
+    await page.getByRole('option', { name: 'Achsvermessung (60 min)' }).click()
+
+    const note = page.getByTestId('planner-bay-fit')
+    await expect(note).toContainText(P.bayFit.ALIGNMENT.replace('{{type}}', 'Achsvermessung'))
+    await expect(page.getByRole('button', { name: P.createSheet.createButton })).toBeEnabled()
+    const switchButton = note.getByRole('button', { name: P.bayFit.switch })
+    expect((await switchButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await note.scrollIntoViewIfNeeded()
+    await freezeTransitions(page)
+    await testInfo.attach('aut-4141-bay-fit-warning-create-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await switchButton.click()
+    await expect(note).toHaveCount(0)
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-4141: WHEN a booking is dragged onto a bay its type cannot use THEN it moves, warns and one click moves it to the free stand', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const problems = watchForErrors(page)
+    const orderPath = '/api/workshop/orders/0011'
+    const booking: PlannerBooking = {
+      ...overlapping[1]!,
+      bayId: alignmentBay.id,
+      bayRequirement: { kind: 'ALIGNMENT', typeName: 'Achsvermessung' },
+    }
+    const bookings = [booking]
+    await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+      if (route.request().method() === 'PATCH') Object.assign(booking, route.request().postDataJSON())
+      await route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
+    })
+    await setupPlannerRoutes(page, { ...mockPlanner, bays: [liftBay, alignmentBay], bookings, employeesAway: [] })
+    await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${monday}&view=day`)
+    const card = page.getByTestId('planner-booking-0011')
+    const target = page.getByTestId(`planner-slot-${liftBay.id}__${monday}T05:30:00.000Z`)
+    const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(target)])
+    const patch = () => page.waitForRequest((request) => new URL(request.url()).pathname === orderPath && request.method() === 'PATCH')
+
+    const drop = patch()
+    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+    await page.mouse.up()
+    expect((await drop).postDataJSON()).toMatchObject({ bayId: liftBay.id })
+
+    const warning = page.getByText(P.bayFit.ALIGNMENT.replace('{{type}}', 'Achsvermessung'))
+    await expect(warning).toBeVisible()
+    // A drop on another time also asks how to tell the customer; the warning waits behind that dialog.
+    const notice = page.getByRole('dialog')
+    if (await notice.isVisible()) await page.keyboard.press('Escape')
+    await freezeTransitions(page)
+    await page.getByRole('button', { name: P.bayFit.switch }).hover()
+    await testInfo.attach('aut-4141-bay-fit-warning-drag-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+
+    const switched = patch()
+    await page.getByRole('button', { name: P.bayFit.switch }).click()
+    expect((await switched).postDataJSON()).toMatchObject({ bayId: alignmentBay.id, expectedBayId: liftBay.id })
+    await expect(warning).toHaveCount(0)
+    expect(problems).toEqual([])
+  })
+
   for (const width of [1280, 375]) {
     test(`AUT-2654: WHEN no start time is chosen THEN the locked duration buttons say why (${width})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: width === 375 ? 800 : 900 })
