@@ -821,8 +821,7 @@ interface EstimateVersionsProps {
   sendEnabled: boolean
   sendFeatureEnabled: boolean
   draftHasNoLines: boolean
-  customerSendBlockers: SendBlockers['blockers']
-  tasks: SendBlockers['tasks']
+  sendBlockers: SendBlockers
   busy: boolean
   downloadingVersionId: string | null
   actions: WorkOrderEstimateActionDefinition[]
@@ -859,10 +858,10 @@ function EstimateOrderClosedNote({
   )
 }
 
-function EstimateSendAvailability({ enabled, blockers, tasks }: { enabled: boolean } & SendBlockers) {
+function EstimateSendAvailability({ enabled, sendBlockers }: { enabled: boolean; sendBlockers: SendBlockers }) {
   const { t } = useTranslation('workshop')
   if (enabled) {
-    return <EstimateSendBlockerNote blockers={blockers} tasks={tasks} testId='estimate-customer-send-blockers' />
+    return <EstimateSendBlockerNote {...sendBlockers} testId='estimate-customer-send-blockers' />
   }
   return (
     <div className='flex items-center gap-1.5'>
@@ -884,21 +883,21 @@ function EstimateDraftSendNotices({
   orderClosed,
   draftHasNoLines,
   sendFeatureEnabled,
-  blockers,
-  tasks,
+  sendBlockers,
 }: {
   latest: WorkshopEstimateVersionSummary | null
   orderStatus: string
   orderClosed: boolean
   draftHasNoLines: boolean
   sendFeatureEnabled: boolean
-} & SendBlockers) {
+  sendBlockers: SendBlockers
+}) {
   const showSendNotices = latest?.status === 'DRAFT' && !orderClosed
   return (
     <>
       <EstimateOrderClosedNote latest={latest} orderStatus={orderStatus} orderClosed={orderClosed} />
       {showSendNotices && draftHasNoLines && <EstimateNoLinesHint />}
-      {showSendNotices && <EstimateSendAvailability enabled={sendFeatureEnabled} blockers={blockers} tasks={tasks} />}
+      {showSendNotices && <EstimateSendAvailability enabled={sendFeatureEnabled} sendBlockers={sendBlockers} />}
     </>
   )
 }
@@ -912,8 +911,7 @@ function EstimateVersions({
   sendEnabled,
   sendFeatureEnabled,
   draftHasNoLines,
-  customerSendBlockers,
-  tasks,
+  sendBlockers,
   busy,
   downloadingVersionId,
   actions,
@@ -936,8 +934,7 @@ function EstimateVersions({
         orderClosed={orderClosed}
         draftHasNoLines={draftHasNoLines}
         sendFeatureEnabled={sendFeatureEnabled}
-        blockers={customerSendBlockers}
-        tasks={tasks}
+        sendBlockers={sendBlockers}
       />
 
       {newestFirst.length > 0 && (
@@ -1481,8 +1478,7 @@ export function WorkshopEstimateCard({
           sendEnabled={sendEnabled}
           sendFeatureEnabled={sendFeatureEnabled}
           draftHasNoLines={draftHasNoLines}
-          customerSendBlockers={customerSendBlockers}
-          tasks={tasks}
+          sendBlockers={{ blockers: customerSendBlockers, tasks }}
           busy={busy}
           downloadingVersionId={downloadingVersionId}
           actions={estimateActions}
