@@ -308,6 +308,15 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+      if (viewport.width === 390) {
+        await page.getByTestId('loaner-overdue-row').getByRole('button', { name: 'Anruf vermerken' }).click()
+        const dialog = page.getByRole('dialog', { name: 'Anruf vermerken' })
+        await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeInViewport()
+        await testInfo.attach('loaner-contact-dialog-de-390', {
+          body: await page.screenshot({ animations: 'disabled' }),
+          contentType: 'image/png',
+        })
+      }
       expect(errors).toEqual([])
     })
   }
