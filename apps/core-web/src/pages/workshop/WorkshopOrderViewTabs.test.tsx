@@ -42,7 +42,7 @@ describe('workshop order view tabs with counts (AUT-4033)', () => {
   it('counts every view with the search and keeps the other numbers when one request fails', async () => {
     vi.mocked(fetchCursorListCount).mockImplementation(async (path: string) => {
       if (path.includes('readyForPickup')) throw new Error('offline')
-      return { count: path.includes('statuses=COMPLETED') ? 3 : 7, isCapped: false }
+      return { count: path.includes('statuses=COMPLETED') ? 3 : 7, isCapped: false, scopeContextDigest: 'digest' }
     })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const wrapper = ({ children }: { children: ReactNode }) => (
