@@ -1644,7 +1644,6 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     );
 
     await page.goto('/workshop/pick-list');
-    await page.waitForLoadState('networkidle');
     await page.getByText(mockedOrder.order_number).first().click();
     const drawer = page.getByRole('dialog', { name: PICK.drawer.title });
     const action = drawer.getByRole('button', { name: PICK.notFound.action, exact: true });
