@@ -56,7 +56,6 @@ export function PlannerDurationPicker({
       : t('planner.createSheet.durationHours', { hours: preset / 60 })
   }
 
-
   return (
     <div className="space-y-3">
       {types.length > 0 && (

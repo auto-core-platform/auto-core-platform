@@ -7,7 +7,7 @@ import { useWorkshopFreeSlots, type FreeSlotSearch } from '@/api/workshop-free-s
 import { accessForRole } from '@/access/test-access'
 import { formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { deWorkshop } from '@/test/de-workshop'
-import { PlannerCreateSheet } from './PlannerCreateSheet'
+import { PlannerCreateSheet, type PlannerCreatePrefill } from './PlannerCreateSheet'
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/workshop-free-slots', () => ({ useWorkshopFreeSlots: vi.fn() }))
@@ -38,14 +38,14 @@ function answer(patch: { slots?: typeof three; isError?: boolean } = { slots: th
 
 const lastSearch = () => vi.mocked(useWorkshopFreeSlots).mock.calls.map(([search]) => search).filter(Boolean).at(-1)
 
-function renderSheet(viewDate = VIEW_DATE) {
+function renderSheet(viewDate = VIEW_DATE, prefill: PlannerCreatePrefill | null = null) {
   const sheet = (open: boolean) => (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[`/workshop/planner?date=${viewDate}`]}>
         <PlannerCreateSheet
           open={open}
           onOpenChange={vi.fn()}
-          prefill={null}
+          prefill={prefill}
           bays={[{ id: 'bay-1', name: 'Bühne 1' }]}
           timezone="Europe/Vienna"
           openings={OPENINGS}
@@ -60,6 +60,7 @@ function renderSheet(viewDate = VIEW_DATE) {
 
 const field = (id: string) => document.getElementById(id) as HTMLInputElement
 const pick = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+const type = (id: string, value: string) => fireEvent.change(field(id), { target: { value } })
 const hours = (count: number) => copy.durationHours.replace('{{hours}}', String(count))
 const suggestions = () => screen.getByTestId('planner-slot-suggestions')
 
@@ -182,5 +183,44 @@ describe('PlannerCreateSheet next free times (AUT-4131)', () => {
     pick(copy.suggestions.retry)
 
     expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  const retypeStartTime = () => {
+    type('planner-start-time', '')
+    expect(field('planner-start').value).toBe('18.01.2027')
+    type('planner-start-time', '09:00')
+    expect(field('planner-start').value).toBe('18.01.2027')
+    expect(field('planner-end').value).toBe('18.01.2027')
+  }
+
+  it('WHEN the start time of a free time on another day is cleared and retyped THEN the day is unchanged', () => {
+    renderSheet()
+    pick(hours(3))
+    fireEvent.click(within(suggestions()).getAllByRole('button')[2])
+
+    retypeStartTime()
+  })
+
+  it('WHEN the start time of a clicked cell on another day is cleared and retyped THEN the day is unchanged', () => {
+    renderSheet(VIEW_DATE, { bayId: 'bay-1', scheduledStartAt: slot('2027-01-18').startAt, scheduledEndAt: slot('2027-01-18').endAt })
+
+    retypeStartTime()
+  })
+
+  it.each([
+    ['preset', () => {}],
+    ['chosen', () => type('planner-start', '18.01.2027')],
+  ])('WHEN the %s date is cleared and a time typed THEN no hidden date is used', (_name, choose) => {
+    renderSheet()
+    choose()
+    type('planner-start', '')
+
+    type('planner-start-time', '09:00')
+
+    expect(field('planner-start').value).toBe('')
+    expect(screen.getAllByRole('button', { name: copy.createButton })[0]).toBeDisabled()
+    // Entering the date afterwards takes the default time: the typed time was never stored on another day.
+    type('planner-start', '20.01.2027')
+    expect(field('planner-start-time').value).toBe('08:00')
   })
 })
