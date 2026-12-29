@@ -1,6 +1,6 @@
 import type { PartSuccessor } from '@/api/workshop-part-successors'
 import type { WorkshopOrder } from '@/api/types'
-import type { TaskLineItemInput } from '@/pages/workshop/hooks/useWorkshopTaskLineItems'
+import { buildApiLineItemsPayload, type TaskLineItemInput } from '@/pages/workshop/hooks/useWorkshopTaskLineItems'
 import { partBrandDescription } from '@/lib/part-line-text'
 
 /** A part line that nothing has been done with yet: not picked, issued, ordered or deducted. */
@@ -38,7 +38,6 @@ function successorLine(old: TaskLineItemInput, successor: PartSuccessor): TaskLi
     unitPrice: manual ? old.unitPrice : (successor.retailPrice ?? 0),
     catalogItemId: successor.catalogItemId,
     priceSource: manual ? 'MANUAL' : 'COMMON_PRICE',
-    costBearer: old.costBearer,
     taxRate: old.taxRate,
     taxReason: old.taxReason,
     lineDiscountPercent: old.lineDiscountPercent,
@@ -49,4 +48,17 @@ function successorLine(old: TaskLineItemInput, successor: PartSuccessor): TaskLi
 /** The task's lines with the successor in the place of the old line. */
 export function replaceLineWithSuccessor(lines: TaskLineItemInput[], lineId: string, successor: PartSuccessor): TaskLineItemInput[] {
   return lines.map((line) => (line.id === lineId ? successorLine(line, successor) : line))
+}
+
+/** Who pays the old line; the line payload alone does not send this for a new line. */
+function payerOf(line: (TaskLineItemInput & { customerSharePct?: number | null }) | undefined) {
+  return line?.costBearer ? { costBearer: line.costBearer, customerSharePct: line.customerSharePct ?? null } : {}
+}
+
+/** What the line save sends: saved lines by id, the successor as the one new line with the old line's payer. */
+export function successorPayload(lines: TaskLineItemInput[], lineId: string, successor: PartSuccessor) {
+  const payer = payerOf(lines.find((line) => line.id === lineId))
+  return buildApiLineItemsPayload(replaceLineWithSuccessor(lines, lineId, successor)).map((item) =>
+    item.id ? item : { ...item, ...payer },
+  )
 }

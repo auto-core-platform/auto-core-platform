@@ -74,6 +74,8 @@ interface WorkshopOrderPickDrawerProps {
   onOpenChange: (open: boolean) => void
   /** Shown on the tote slip (the order detail has no mechanic name). */
   mechanicName?: string | null
+  /** The page behind the drawer already offers "Durch Nachfolger ersetzen" in Cmd+K. */
+  successorCommandsOnPage?: boolean
 }
 
 type WorkshopOrderPickDrawerBodyProps = WorkshopOrderPickDrawerProps & {
@@ -887,8 +889,6 @@ function WorkshopOrderPickDrawerBody({
           )}
         </ScrollArea>
 
-        <SuccessorPalette order={order} enabled={open} paletteKey='successor-pick' />
-
         <PickDrawerNotEligibleNotice
           isOrderLoading={isOrderLoading}
           order={order}
@@ -910,6 +910,7 @@ export function WorkshopOrderPickDrawer({
   open,
   onOpenChange,
   mechanicName,
+  successorCommandsOnPage = false,
 }: WorkshopOrderPickDrawerProps) {
   const { data: order, isLoading: isOrderLoading } = useWorkshopOrder(orderId ?? '')
   const { data: locations, isLoading: areLocationsLoading } = useLocations({ enabled: open })
@@ -922,6 +923,7 @@ export function WorkshopOrderPickDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
+      <SuccessorPalette order={order} enabled={open && !successorCommandsOnPage} paletteKey='successor-pick' />
       <SheetContent side='right' aria-describedby={undefined} className='w-full sm:max-w-3xl p-0 flex h-full flex-col'>
         <WorkshopOrderPickDrawerBody
           key={drawerStateKey}

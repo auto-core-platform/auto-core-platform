@@ -12,7 +12,8 @@ import { PartPickStep } from './PartPickStep'
 const auth = vi.hoisted(() => ({ role: 'TECH' as FixtureRole }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
 vi.mock('./WorkshopOrderPickDrawer', () => ({
-  WorkshopOrderPickDrawer: ({ open, orderId }: { open: boolean; orderId: string }) => (open ? <div role='dialog'>{orderId}</div> : null),
+  WorkshopOrderPickDrawer: ({ open, orderId, successorCommandsOnPage }: { open: boolean; orderId: string; successorCommandsOnPage?: boolean }) =>
+    open ? <div role='dialog' data-commands-on-page={successorCommandsOnPage}>{orderId}</div> : null,
 }))
 
 function renderStep(approval: 'WAITING' | 'DECLINED' | null, inLine = false) {
@@ -63,6 +64,14 @@ describe('PartPickStep (AUT-3875)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: deWorkshop.partBlockers.pick }))
     expect(screen.getByRole('dialog')).toHaveTextContent('order-1')
+  })
+
+  it('leaves the successor commands to the order page, so Cmd+K lists them once (AUT-4058)', () => {
+    auth.role = 'SALES'
+    renderStep(null, true)
+
+    fireEvent.click(screen.getByRole('button', { name: deWorkshop.partBlockers.pick }))
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-commands-on-page', 'true')
   })
 
   it('offers no picking on the line without the right to it', () => {

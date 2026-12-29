@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PartSuccessor } from '@/api/workshop-part-successors'
-import { canReplaceWithSuccessor, replaceLineWithSuccessor } from './replace-with-successor'
+import { canReplaceWithSuccessor, replaceLineWithSuccessor, successorPayload } from './replace-with-successor'
 
 const successor = {
   id: 'b',
@@ -25,6 +25,21 @@ describe('replaceLineWithSuccessor', () => {
   it('keeps a price set by hand', () => {
     const [next] = replaceLineWithSuccessor([{ ...line, priceSource: 'MANUAL' }], 'line-1', successor)
     expect(next).toMatchObject({ unitPrice: 12, priceSource: 'MANUAL' })
+  })
+})
+
+describe('successorPayload', () => {
+  it('keeps who pays the line and its customer share on the new line', () => {
+    const goodwill = { ...line, costBearer: 'GOODWILL' as const, customerSharePct: 40 }
+    const saved = { ...line, id: 'line-2' }
+    const [next, untouched] = successorPayload([goodwill, saved], 'line-1', successor)
+    expect(next).toMatchObject({ catalogItemId: 'b', costBearer: 'GOODWILL', customerSharePct: 40 })
+    expect(untouched).not.toHaveProperty('costBearer')
+  })
+
+  it('sends no payer for a line that follows its task', () => {
+    const [next] = successorPayload([line], 'line-1', successor)
+    expect(next).not.toHaveProperty('costBearer')
   })
 })
 
