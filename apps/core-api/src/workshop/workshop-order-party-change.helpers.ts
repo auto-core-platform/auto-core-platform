@@ -402,11 +402,88 @@ async function checkNewPayerBlock(
   });
 }
 
+type ChangedParties = ReturnType<typeof changedParties>;
+
+/** Both sides of the history entry hold the ids of what changed. */
+function partyIds(customerId?: string | null, vehicleId?: string) {
+  return {
+    ...(customerId !== undefined ? { customer_id: customerId } : {}),
+    ...(vehicleId !== undefined ? { vehicle_id: vehicleId } : {}),
+  };
+}
+
+async function partyData(
+  tx: Db,
+  params: ExecutePartyChangeParams,
+  order: PartyOrder,
+  { customerId, vehicleId }: ChangedParties,
+): Promise<Prisma.WorkshopOrderUncheckedUpdateManyInput> {
+  const { tenantId, siteId, dto } = params;
+  const scope = { tenantId, siteId, order };
+  return {
+    ...(vehicleId === undefined
+      ? {}
+      : await vehicleData(tx, scope, dto, vehicleId)),
+    ...(customerId === undefined
+      ? {}
+      : await customerData(tx, tenantId, order, customerId)),
+    ...CLEARED_PDF,
+  };
+}
+
+/** What a new customer brings along: the payer block rule and the reserved loaner. */
+async function applyNewCustomer(
+  tx: Db,
+  params: ExecutePartyChangeParams,
+  order: PartyOrder,
+  data: Prisma.WorkshopOrderUncheckedUpdateManyInput,
+  customerId: string,
+): Promise<void> {
+  const record = await checkNewPayerBlock(tx, params, order, data, customerId);
+  const { id, tenantId, services } = params;
+  await record({ orderId: id, auditService: services.auditService, tx });
+  await moveReservedLoaner(tx, { tenantId, orderId: id }, customerId);
+}
+
+async function writeParties(
+  tx: Db,
+  params: ExecutePartyChangeParams,
+  order: PartyOrder,
+  changed: ChangedParties,
+): Promise<void> {
+  const { tenantId, siteId, id, services } = params;
+  const block = await findPartyBlock(tx, { tenantId, orderId: id });
+  if (block) throw new ConflictException(BLOCK_ERRORS[block]);
+
+  const data = await partyData(tx, params, order, changed);
+  const { customerId, vehicleId } = changed;
+  if (customerId !== undefined) {
+    await applyNewCustomer(tx, params, order, data, customerId);
+  }
+  await tx.workshopOrder.updateMany({
+    where: { id, tenant_id: tenantId, site_id: siteId },
+    data,
+  });
+  await services.auditService?.recordTenantMutation(
+    {
+      entityType: INTAKE_VALUES_AUDIT_ENTITY,
+      entityId: id,
+      action: AuditLogAction.UPDATE,
+      source: INTAKE_VALUES_AUDIT_SOURCE,
+      before: partyIds(
+        customerId === undefined ? undefined : order.customer_id,
+        vehicleId === undefined ? undefined : order.vehicle_id,
+      ),
+      after: partyIds(customerId, vehicleId),
+    },
+    tx,
+  );
+}
+
 /** Corrects customer and/or vehicle of an order; tasks, notes and appointment stay (AUT-4030). */
 export async function executePartyChange(params: ExecutePartyChangeParams) {
   const { services, tenantId, siteId, id, dto } = params;
-  const { auditService } = services;
-  if (!auditService) {
+  if (!services.auditService) {
     throw new Error('AuditService is required to change customer or vehicle');
   }
   const where = { id, tenant_id: tenantId, site_id: siteId };
@@ -414,55 +491,10 @@ export async function executePartyChange(params: ExecutePartyChangeParams) {
     await lockWorkshopOrderForUpdate(tx, tenantId, id);
     const order = await tx.workshopOrder.findFirstOrThrow({ where });
     assertPartiesChangeable(order);
-    const { customerId, vehicleId } = changedParties(order, dto);
-    if (customerId === undefined && vehicleId === undefined) {
-      return tx.workshopOrder.findFirstOrThrow({
-        where,
-        include: ORDER_WITH_INVOICE_RELATIONS,
-      });
+    const changed = changedParties(order, dto);
+    if (changed.customerId !== undefined || changed.vehicleId !== undefined) {
+      await writeParties(tx, params, order, changed);
     }
-    const block = await findPartyBlock(tx, { tenantId, orderId: id });
-    if (block) throw new ConflictException(BLOCK_ERRORS[block]);
-
-    const scope = { tenantId, siteId, order };
-    const data = {
-      ...(vehicleId === undefined
-        ? {}
-        : await vehicleData(tx, scope, dto, vehicleId)),
-      ...(customerId === undefined
-        ? {}
-        : await customerData(tx, tenantId, order, customerId)),
-      ...CLEARED_PDF,
-    };
-    if (customerId !== undefined) {
-      const record = await checkNewPayerBlock(
-        tx,
-        params,
-        order,
-        data,
-        customerId,
-      );
-      await record({ orderId: id, auditService, tx });
-      await moveReservedLoaner(tx, { tenantId, orderId: id }, customerId);
-    }
-    await tx.workshopOrder.updateMany({ where, data });
-    await auditService.recordTenantMutation(
-      {
-        entityType: INTAKE_VALUES_AUDIT_ENTITY,
-        entityId: id,
-        action: AuditLogAction.UPDATE,
-        source: INTAKE_VALUES_AUDIT_SOURCE,
-        before: {
-          ...(customerId ? { customer_id: order.customer_id } : {}),
-          ...(vehicleId ? { vehicle_id: order.vehicle_id } : {}),
-        },
-        after: {
-          ...(customerId ? { customer_id: customerId } : {}),
-          ...(vehicleId ? { vehicle_id: vehicleId } : {}),
-        },
-      },
-      tx,
-    );
     return tx.workshopOrder.findFirstOrThrow({
       where,
       include: ORDER_WITH_INVOICE_RELATIONS,
