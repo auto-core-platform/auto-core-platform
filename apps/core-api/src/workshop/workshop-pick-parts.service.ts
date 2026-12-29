@@ -55,6 +55,7 @@ import {
   loadAndLockPickContext,
   resolveMissingToTotals,
 } from './workshop-pick-allocation.helpers.js';
+import { bindReservationsToSourceBins } from './workshop-pick-source-bins.helpers.js';
 import type {
   LockRowsFn,
   MovedLineResult,
@@ -467,6 +468,18 @@ export class WorkshopPickPartsService {
           movedLines: [] as MovedLineResult[],
         };
       }
+      await bindReservationsToSourceBins(
+        {
+          tx,
+          atp: this.atpService,
+          lockRows: lockRowsFn,
+          tenantId,
+          siteId,
+        },
+        lines,
+        reservationsByLine,
+        picks,
+      );
       await reserveMissingPickQuantities(
         tx,
         this.atpService,

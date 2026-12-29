@@ -942,6 +942,7 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
             releasable: '0',
             purchaseOrder: null,
             location: null,
+            bins: [],
           },
         ]);
       },
@@ -966,6 +967,7 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
           releasable: '0',
           purchaseOrder: null,
           location: expect.objectContaining({ id: expect.any(String) }),
+          bins: [expect.objectContaining({ planned: '1', available: '3' })],
         },
       ]);
     });

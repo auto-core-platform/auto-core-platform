@@ -1619,6 +1619,78 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       });
     });
 
+    test('WHEN a part lies in two bins THEN the row names both and the chosen bin is booked', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      const flowErrors = trackFlowErrors(page);
+      const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+      const bin = (id: string, name: string, planned: string, available: string) => ({
+        id,
+        code: id,
+        name,
+        parentName: 'Regal B',
+        planned,
+        available,
+      });
+      // Registered last, so these win over the base mocks.
+      await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-availability(\\?.*)?$`), (route) =>
+        route.fulfill({
+          json: {
+            lines: [
+              {
+                workshopTaskLineItemId: 'line-1',
+                remaining: '2',
+                shortage: '0',
+                reserved: '0',
+                available: '4',
+                ordered: '0',
+                releasable: '0',
+                purchaseOrder: null,
+                location: null,
+                bins: [bin('bin-03', 'Fach 03', '1', '1'), bin('bin-12', 'Fach 12', '1', '1'), bin('bin-20', 'Fach 20', '0', '2')],
+              },
+            ],
+          },
+        }),
+      );
+      let sentItems: unknown = null;
+      await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts$`), async (route) => {
+        sentItems = route.request().postDataJSON().items;
+        await route.fulfill({
+          status: 201,
+          json: { id: mockedOrder.id, stagingLocationId: 'loc-tote-001', transferGroupId: 'WO-PICK-1', movedLines: [] },
+        });
+      });
+
+      await page.goto('/workshop/pick-list');
+      await page.getByText(mockedOrder.order_number).first().click();
+
+      const drawer = page.getByRole('dialog', { name: PICK.drawer.title });
+      const source = drawer.getByTestId('pick-line-location');
+      await expect(drawer.getByTestId('pick-line-bin')).toHaveText(['Regal B · Fach 03: 1', 'Regal B · Fach 12: 1']);
+      expect((await source.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await source.click();
+      const option = page.getByRole('menuitemradio', {
+        name: PICK.drawer.binOption.replace('{{bin}}', 'Regal B · Fach 20').replace('{{qty}}', '2'),
+      });
+      await expect(option).toBeInViewport();
+      await testInfo.attach('pick-drawer-bin-choice-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await option.click();
+      await expect(drawer.getByTestId('pick-line-bin')).toHaveText(['Regal B · Fach 20: 2']);
+
+      await drawer.getByRole('combobox').click();
+      await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+      await drawer.getByRole('button', { name: PICK.drawer.confirm }).click();
+
+      await expect.poll(() => sentItems).toEqual([
+        { workshopTaskLineItemId: 'line-1', quantity: 2, sourceLocationId: 'bin-20' },
+      ]);
+      expect(flowErrors.consoleErrors).toEqual([]);
+      expect(flowErrors.failedResponses).toEqual([]);
+    });
+
     test('sorts the lines by bin for the walking order', async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 375, height: 812 });
       const order = await mockTwoLines(page, {

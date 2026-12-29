@@ -22,6 +22,10 @@ import type {
   RequestedPick,
   ReservationSlice,
 } from './workshop-pick-allocation.helpers.js';
+import {
+  planLineBins,
+  type PickBinPlan,
+} from './workshop-pick-bin-plan.helpers.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -154,7 +158,7 @@ async function lockAndReadReservableStocks(
   return { stocks, totalAvailable };
 }
 
-async function allocateReservations(
+export async function allocateReservations(
   tx: Prisma.TransactionClient,
   atp: AtpService,
   tenantId: string,
@@ -419,6 +423,8 @@ function pickLineSelect(tenantId: string) {
           },
         },
       },
+      // The order the pick books reservations in.
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     },
   } satisfies Prisma.WorkshopTaskLineItemSelect;
 }
@@ -589,7 +595,29 @@ export type PickAvailabilityLine = {
   purchaseOrder: { id: string; number: string } | null;
   /** Source bin: the open reservation's bin, else the best bin with free stock. */
   location: PickAvailabilityLocation | null;
+  /** AUT-4086: bins the line can be picked from; those with a planned quantity first. */
+  bins: PickAvailabilityBin[];
 };
+
+export type PickAvailabilityBin = PickAvailabilityLocation & {
+  planned: string;
+  available: string;
+};
+
+type OnHandSlice = CoverableLine['parts_reservations'][number];
+
+const openBinSlices = (onHand: readonly OnHandSlice[]) =>
+  onHand.flatMap((reservation) =>
+    reservation.status === PartsReservationStatus.OPEN &&
+    reservation.location_id
+      ? [
+          {
+            locationId: reservation.location_id,
+            quantity: reservation.quantity.sub(reservation.quantity_received),
+          },
+        ]
+      : [],
+  );
 
 /**
  * Read-only Fehlmenge per catalog part line still waiting to be picked: what neither an open reservation nor free
@@ -621,6 +649,8 @@ export async function calculatePickAvailability(
   });
   const freeByItem = new Map<string, Decimal>();
   const totalByItem = new Map<string, Decimal>();
+  const freeBinsByItem = new Map<string, Map<string, Decimal>>();
+  const binsByLine = new Map<string, PickBinPlan[]>();
   const firstBinByItem = new Map<string, string | null>();
   const result: PickAvailabilityLine[] = [];
   const locationIdByLine = new Map<string, string | null>();
@@ -639,12 +669,27 @@ export async function calculatePickAvailability(
       );
       freeByItem.set(catalogItemId, total);
       totalByItem.set(catalogItemId, total);
+      freeBinsByItem.set(
+        catalogItemId,
+        new Map(stocks.map((stock) => [stock.location_id, stock.available])),
+      );
       firstBinByItem.set(catalogItemId, stocks[0]?.location_id ?? null);
     }
     const free = freeByItem.get(catalogItemId) as Decimal;
     const { onHand, remaining, covered, ordered, fromStock, shortage } =
       coverPickLine(line, free);
     freeByItem.set(catalogItemId, free.sub(fromStock));
+    binsByLine.set(
+      line.id,
+      planLineBins(
+        openBinSlices(onHand),
+        freeBinsByItem.get(catalogItemId) as Map<string, Decimal>,
+        Decimal.min(
+          covered.add(fromStock),
+          Decimal.max(remaining.sub(ordered.quantity), 0),
+        ),
+      ),
+    );
     locationIdByLine.set(
       line.id,
       onHand.find(
@@ -665,14 +710,30 @@ export async function calculatePickAvailability(
       releasable: ordered.releasable.toString(),
       purchaseOrder: ordered.purchaseOrder,
       location: null,
+      bins: [],
     });
   }
   const locations = await loadAvailabilityLocations(tx, tenantId, siteId, [
     ...locationIdByLine.values(),
+    ...[...binsByLine.values()].flat().map((bin) => bin.locationId),
   ]);
   for (const entry of result) {
     const locationId = locationIdByLine.get(entry.workshopTaskLineItemId);
     entry.location = (locationId && locations.get(locationId)) || null;
+    entry.bins = (binsByLine.get(entry.workshopTaskLineItemId) ?? []).flatMap(
+      (bin) => {
+        const location = locations.get(bin.locationId);
+        return location
+          ? [
+              {
+                ...location,
+                planned: bin.planned.toString(),
+                available: bin.available.toString(),
+              },
+            ]
+          : [];
+      },
+    );
   }
   return result;
 }

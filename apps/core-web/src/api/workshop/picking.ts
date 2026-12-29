@@ -58,6 +58,13 @@ export interface WorkshopPickAvailabilityLocation {
   parentName: string | null
 }
 
+export interface WorkshopPickAvailabilityBin extends WorkshopPickAvailabilityLocation {
+  /** Taken from this bin when the pick names none. */
+  planned: string
+  /** The most the line can take from this bin. */
+  available: string
+}
+
 export interface WorkshopPickAvailabilityLine {
   workshopTaskLineItemId: string
   remaining: string
@@ -74,6 +81,8 @@ export interface WorkshopPickAvailabilityLine {
   purchaseOrder: { id: string; number: string } | null
   /** Source bin (reservation bin, else bin with most free stock); null without stock. */
   location: WorkshopPickAvailabilityLocation | null
+  /** Bins the line can be picked from, suggested ones first (AUT-4086). */
+  bins?: WorkshopPickAvailabilityBin[]
 }
 
 /** Fehlmenge per pickable line (stock at the active site that no reservation covers). */
