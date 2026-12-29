@@ -118,6 +118,7 @@ async function openOrder(
     state.signatures.push({ phase: body.phase, signedByName: body.signedByName, signedAt: new Date().toISOString() })
     return route.fulfill(json(protocol(), 201))
   })
+  // The work order only knows the booking id: protocol page, hand-over and return dialog read the booking.
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/loaner-bookings/${BOOKING_ID}`), (route) =>
     route.fulfill(
       json({
@@ -130,7 +131,7 @@ async function openOrder(
         fuelOut: 25,
         driverLicenceChecked: true,
         customer: { id: 'cust-1', firstName: 'Erika', lastName: 'Muster', companyName: null },
-        loanerVehicle: { id: 'loaner-1', displayName: 'Polo Ersatz', siteId: 'site-1', dailyRateCents: null, vehicle: null, legalEntity: null },
+        loanerVehicle: { id: 'loaner-1', displayName: 'Polo Ersatz', siteId: 'site-1', dailyRateCents: null, vehicle: { make: 'VW', model: 'Polo', plate: 'W-ERS1UA' }, legalEntity: null },
       }),
     ),
   )
@@ -175,7 +176,10 @@ test.describe('Workshop order with open loaner (AUT-2002)', () => {
 
     await notice.getByRole('button', { name: DE_WORKSHOP.orderHeader.loanerOpenReturn }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByTestId('loaner-booking-headline')).toContainText('W-ERS1UA · VW Polo · Erika Muster · bis')
     await fillReturn(page)
+    await expect(page.getByTestId('loaner-handover-summary')).toContainText('15.000 km · 25 %')
+    await expect(page.getByTestId('loaner-return-diff')).toContainText('100 km')
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
     await testInfo.attach('order-open-loaner-return-dialog-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 

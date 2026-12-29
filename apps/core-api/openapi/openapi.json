@@ -19473,7 +19473,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search term for order number, customer, plate, or vehicle",
+            "description": "Free-text search: every word must match number, customer, vehicle, reported issue, task, mechanic or open part line",
             "schema": {
               "type": "string"
             }

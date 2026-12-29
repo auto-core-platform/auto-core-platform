@@ -1,7 +1,7 @@
 import { defaultRangeExtractor, type Range, type Virtualizer } from '@tanstack/react-virtual'
 import { useCallback, useEffect, useRef } from 'react'
 
-import { readListScrollAnchor, rememberListScrollAnchor } from '@/lib/list-scroll-anchors'
+import { readListRowSize, readListScrollAnchor, rememberListRowSizes, rememberListScrollAnchor } from '@/lib/list-scroll-anchors'
 import type { DataTableInfiniteView } from './use-data-table-infinite'
 
 const OVERSCAN_ROWS = 8
@@ -43,6 +43,11 @@ export function observeScrollOffset<TScroll extends ScrollElement>(
   }
 }
 
+/** The row height measured on an earlier visit of this list, else the estimate. */
+export function rowSizeEstimate(view: DataTableInfiniteView | undefined, rowKeys: readonly string[], fallback: number) {
+  return (index: number) => (view && readListRowSize(view.restoreKey, rowKeys[index] ?? '')) || fallback
+}
+
 /**
  * Options shared by the table and the card list virtualizer. `pinnedIndex` (the roving-focus row) stays mounted,
  * so keyboard focus and the one tab stop never disappear with the render window. Disabled for offset tables.
@@ -68,7 +73,9 @@ export function useDataTableVirtualOptions<TScroll extends Element | Window>(
     rangeExtractor,
     getItemKey: (index: number) => rowKeys[index] ?? index,
     onChange: (instance: Virtualizer<TScroll, Element>) => {
-      if (!view || !instance.isScrolling || instance.scrollOffset === null) return
+      if (!view) return
+      rememberListRowSizes(view.restoreKey, instance.getVirtualItems())
+      if (!instance.isScrolling || instance.scrollOffset === null) return
       const item = instance.getVirtualItemForOffset(instance.scrollOffset)
       const rowId = item ? rowKeys[item.index] : undefined
       if (item && rowId !== undefined) {

@@ -11,6 +11,8 @@ export type DataTableSuggestionConfig = { type?: SearchResultType; searchColumn?
 export const DataTableSuggestionContext = createContext<DataTableSuggestionConfig | undefined>(undefined)
 
 export const MAX_LIST_SUGGESTIONS = 5
+/** `/api/search/stream` rejects a longer `q`, so a long paste is cut before it is sent (AUT-4024). */
+const MAX_SUGGESTION_TERM_LENGTH = 100
 
 async function fetchListSuggestions(type: SearchResultType, term: string, signal: AbortSignal): Promise<SearchResult[]> {
   const hits: SearchResult[] = []
@@ -19,7 +21,7 @@ async function fetchListSuggestions(type: SearchResultType, term: string, signal
 }
 
 function useListSuggestions(type: SearchResultType | undefined, term: string) {
-  const trimmed = term.trim()
+  const trimmed = term.trim().slice(0, MAX_SUGGESTION_TERM_LENGTH)
   return useQuery({
     queryKey: [...searchKeys.all, 'list-suggestions', type, trimmed],
     queryFn: ({ signal }) => fetchListSuggestions(type as SearchResultType, trimmed, signal),

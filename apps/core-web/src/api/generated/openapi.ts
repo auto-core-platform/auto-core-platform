@@ -53012,7 +53012,7 @@ export interface operations {
                 scheduledBefore?: string;
                 /** @description Only orders scheduled at or after this instant (ISO 8601). */
                 scheduledFrom?: string;
-                /** @description Free-text search term for order number, customer, plate, or vehicle */
+                /** @description Free-text search: every word must match number, customer, vehicle, reported issue, task, mechanic or open part line */
                 search?: string;
                 /** @description Sort direction */
                 sortDirection?: "asc" | "desc";
