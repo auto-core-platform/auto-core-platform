@@ -673,6 +673,13 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
       expect(screen.getByRole('button', { name: downloadPdf })).toBeEnabled()
     })
 
+    it('WHEN it is not known yet whether an item has to come back THEN no step is the main button and the PDF is reachable', () => {
+      stockReturnsQuery = { data: undefined, isError: false, isLoading: true, refetch: vi.fn() }
+      renderPage(finalized(), undefined, stockInvoice('cat-1'))
+      expect(screen.queryByTestId('page-main-action')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: downloadPdf })).toBeEnabled()
+    })
+
     it('WHEN the vehicle comes back first THEN booking the item stays reachable in the notice', () => {
       asMock(vehicleStockApi.useVehicleSaleReversal).mockReturnValue({
         data: { saleId: 'sale-1', saleNumber: 'VS-2026-0001', vehicleId: 'veh-1', status: 'INVOICED', eligible: true, blockedCode: null, tradeIn: null },

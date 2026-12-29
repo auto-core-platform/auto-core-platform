@@ -108,7 +108,7 @@ const NO_RETURN: readonly VehicleSaleReversalStatus['blockedCode'][] = ['VEHICLE
 export function useCreditNoteVehicleReturn(creditNote: CreditNoteResponseDto, vehicleSaleId: string | null | undefined, access: Access, name: string) {
   const { t } = useTranslation('finance')
   const canRead = can(access, 'vehicle_sale.read')
-  const { data } = useVehicleSaleReversal(vehicleSaleId, canRead && creditNote.status === 'FINALIZED')
+  const { data, isLoading } = useVehicleSaleReversal(vehicleSaleId, canRead && creditNote.status === 'FINALIZED')
   const reversal = creditNote.status === 'FINALIZED' ? data : undefined
   const canReverse = can(access, 'vehicle_sale.reverse')
   const { action, runContext, dialog, pending } = useVehicleTakeBack(vehicleSaleId, reversal)
@@ -127,5 +127,5 @@ export function useCreditNoteVehicleReturn(creditNote: CreditNoteResponseDto, ve
     reversal && !done && !NO_RETURN.includes(reversal.blockedCode)
       ? { id: 'vehicle-return', tone: 'info', content: <ReturnQuestion reversal={reversal} canReverse={canReverse} />, action: <VehicleLink reversal={reversal} /> }
       : null
-  return { actions, card, notice, dialog }
+  return { actions, card, notice, dialog, isLoading }
 }

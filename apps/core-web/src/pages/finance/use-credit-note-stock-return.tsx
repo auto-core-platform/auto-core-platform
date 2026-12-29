@@ -73,9 +73,9 @@ function useReturnRows(creditNote: CreditNoteResponseDto, invoice: Invoice | und
     () => (creditNote.status === 'FINALIZED' ? getStockReturnLines(creditNote, invoice) : []),
     [creditNote, invoice],
   )
-  const { data, isError, refetch } = useCreditNoteStockReturns(lines.length > 0 ? creditNote.id : '')
+  const { data, isError, isLoading, refetch } = useCreditNoteStockReturns(lines.length > 0 ? creditNote.id : '')
   const rows: ReturnRow[] = lines.map((line) => ({ line, progress: getStockReturnProgress(line, data) }))
-  return { rows, open: rows.filter(isOpen), isError, refetch }
+  return { rows, open: rows.filter(isOpen), isError, isLoading, refetch }
 }
 
 /** The one item that is left is the next step of the page. With several the member picks one in the card. */
@@ -147,17 +147,17 @@ const TEST_ID = 'credit-note-stock-return-hint'
  */
 export function useCreditNoteStockReturn(creditNote: CreditNoteResponseDto, invoice: Invoice | undefined, access: Access, isNext: boolean, name: string) {
   const { t } = useTranslation('finance')
-  const { rows, open, isError, refetch } = useReturnRows(creditNote, invoice)
+  const { rows, open, isError, isLoading, refetch } = useReturnRows(creditNote, invoice)
   const canBook = canManageInventoryItems(access)
   const only = open.length === 1 ? open[0] : undefined
   const path = canBook && only?.progress ? bookingPath(only, creditNote.id) : null
   const actions = useBookingStep(creditNote, path, isNext, name)
-  if (rows.length === 0) return { actions, card: null, notice: null, hasLines: false }
+  if (rows.length === 0) return { actions, card: null, notice: null, hasLines: false, isLoading }
 
   const title = returnTitle(t, open, canBook)
   const hasCard = rows.length > 1 || Boolean(rows[0].progress?.booked)
   const card = hasCard ? <ReturnCard key="stock" title={title} rows={rows} creditNoteId={creditNote.id} bookable={canBook && !only} /> : null
   const next = only && path && !isNext ? <BookLink row={only} creditNoteId={creditNote.id} /> : undefined
   const notice = returnNotice(t, { title: noticeTitle(t, open, canBook), open, failed: isError, testId: hasCard ? undefined : TEST_ID, action: isError ? <RetryButton onRetry={refetch} /> : next })
-  return { actions, card, notice, hasLines: true }
+  return { actions, card, notice, hasLines: true, isLoading }
 }

@@ -56,12 +56,18 @@ function customerCreditNotice(invoice: Invoice | undefined): DocumentNotice | nu
   return { id: 'customer-credit', tone: 'info', content: <CustomerCreditLine amount={amount} /> }
 }
 
-/** Everything that can still happen to the note. The vehicle comes back first, then the parts; printing is next once nothing is left. */
-function useCreditNoteWork(creditNote: CreditNoteResponseDto, invoice: Invoice | undefined, access: Access, name: string) {
+type InvoiceQuery = Pick<ReturnType<typeof useInvoice>, 'data' | 'isLoading'>
+
+/**
+ * Everything that can still happen to the note. The vehicle comes back first, then the parts; printing is next once
+ * nothing is left. Until that is known no step is the main one, so the button does not change under the pointer.
+ */
+function useCreditNoteWork(creditNote: CreditNoteResponseDto, { data: invoice, isLoading }: InvoiceQuery, access: Access, name: string) {
   const vehicle = useCreditNoteVehicleReturn(creditNote, invoice?.vehicle_sale_id, access, name)
   const stock = useCreditNoteStockReturn(creditNote, invoice, access, vehicle.actions.length === 0, name)
   const returns = [...vehicle.actions, ...stock.actions]
-  const print = useCreditNotePrintStep(creditNote, access, returns.length === 0, name)
+  const isKnown = ![isLoading, vehicle.isLoading, stock.isLoading].some(Boolean)
+  const print = useCreditNotePrintStep(creditNote, access, isKnown && returns.length === 0, name)
   const reversal = useCreditNoteReversal(creditNote, stock.hasLines, name)
   const notices = [usePdfFailedNotice(creditNote, access), vehicle.notice, stock.notice, customerCreditNotice(invoice)]
   return {
@@ -84,14 +90,15 @@ function useBackToList() {
   return { to: APP_ROUTE_PATHS.creditNotes, label: t('creditNotes.detail.backToList') }
 }
 
-function CreditNoteRecord({ creditNote, invoice, title, name }: { creditNote: CreditNoteResponseDto; invoice: Invoice | undefined; title: string; name: string }) {
+function CreditNoteRecord({ creditNote, invoiceQuery, title, name }: { creditNote: CreditNoteResponseDto; invoiceQuery: InvoiceQuery; title: string; name: string }) {
   const { t } = useTranslation('finance')
   const { access, canEditDraft } = useCreditNoteAccess(creditNote)
+  const { data: invoice } = invoiceQuery
   const invoiceDate = invoice?.date?.slice(0, 10)
   const draft = useCreditNoteDraft({ id: creditNote.id, creditNote, canEditDraft, minDate: invoiceDate })
   const draftActions = useCreditNoteActions(creditNote, draft)
   const draftSteps = useCreditNoteDraftSteps(creditNote, draftActions, name)
-  const work = useCreditNoteWork(creditNote, invoice, access, name)
+  const work = useCreditNoteWork(creditNote, invoiceQuery, access, name)
   const reason = canEditDraft ? null : longReasonCard(creditNote, t('columns.reason'))
   const cards = [reason, ...work.cards, eInvoiceCard(creditNote)].filter(Boolean)
 
@@ -131,15 +138,15 @@ export default function CreditNoteDetailPage() {
   const { id = '' } = useParams<{ id: string }>()
   const query = useCreditNote(id)
   const { data } = query
-  const { data: invoice } = useInvoice(data?.originalInvoiceId ?? '')
-  const name = useCreditNoteName(data, invoice)
+  const invoiceQuery = useInvoice(data?.originalInvoiceId ?? '')
+  const name = useCreditNoteName(data, invoiceQuery.data)
   // Invoice and customer of a draft stand in the facts right below the title.
   const title = data?.creditNumber ?? t('creditNotes.title.draftPlain')
   useDocumentTitle(name)
   usePageBreadcrumbs({ listPath: APP_ROUTE_PATHS.creditNotes, currentLabel: data ? title : t('creditNotes.detail.loading') })
   return (
     <RecordState query={query} back={useBackToList()} notFound={t('creditNotes.detail.notFound')} failedTitle={t('creditNotes.detail.loadFailed')}>
-      {(creditNote) => <CreditNoteRecord key={creditNote.id} creditNote={creditNote} invoice={invoice} title={title} name={name ?? title} />}
+      {(creditNote) => <CreditNoteRecord key={creditNote.id} creditNote={creditNote} invoiceQuery={invoiceQuery} title={title} name={name ?? title} />}
     </RecordState>
   )
 }
