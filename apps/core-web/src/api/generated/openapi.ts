@@ -6662,7 +6662,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Open mechanic part requests without a catalog article */
+        /** Open parts without a catalog article (mechanic and advisor) */
         get: operations["WorkshopController_listPartRequests"];
         put?: never;
         post?: never;
@@ -6683,6 +6683,23 @@ export interface paths {
         put?: never;
         /** Link a part request to a catalog article so it can be picked */
         post: operations["WorkshopController_assignPartRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/part-requests/{lineItemId}/pick-exclusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exclude a free-text part line from picking, or take it back */
+        post: operations["WorkshopController_setPartPickExclusion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6880,6 +6897,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["WorkshopController_getStagingTotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/pick-scan-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_lookupPickScanCode"];
         put?: never;
         post?: never;
         delete?: never;
@@ -27833,6 +27866,8 @@ export interface components {
             description: string;
             /** @description The mechanic's own request text kept after linking a catalog article. */
             requestedText?: string | null;
+            /** @description AUT-4089: free-text part taken out of picking (external part or cost line). */
+            pickExcluded?: boolean;
             /** @description Part number this line was ordered as before the supplier replaced it. */
             replacesItemNo?: string | null;
             /** @description List price of the replacement while the customer price stayed as agreed. */
@@ -27852,6 +27887,8 @@ export interface components {
             onOrderQty?: number;
             /** @description EAN of the linked catalog item (order detail and pick list); used to match scanner input. */
             ean?: string | null;
+            /** @description OE numbers of the linked catalog item, upper case without separators (order detail and pick list); used to match scanner input. */
+            oemCodes?: string[];
             unitPrice: number;
             /** @description Line discount in percent (AUT-4354); absent without one. */
             lineDiscountPercent?: number;
@@ -28630,6 +28667,11 @@ export interface components {
              * @description When the request was cancelled (CANCELLED rows only).
              */
             cancelledAt: string | null;
+            /**
+             * @description Who wrote the part (open rows only).
+             * @enum {string|null}
+             */
+            source: "SERVICE_ADVISOR" | "MECHANIC" | null;
         };
         WorkshopPartRequestListDto: {
             data: components["schemas"]["WorkshopPartRequestDto"][];
@@ -28637,6 +28679,10 @@ export interface components {
         AssignWorkshopPartRequestDto: {
             /** Format: uuid */
             catalogItemId: string;
+        };
+        SetWorkshopPartPickExclusionDto: {
+            /** @description true: external part or cost line, not picked; false: undo */
+            excluded: boolean;
         };
         AddWorkshopCoreLineDto: {
             /** @enum {string} */
@@ -28821,6 +28867,13 @@ export interface components {
             totes: components["schemas"]["WorkshopStagingToteDto"][];
             /** Format: uuid */
             suggestedLocationId: string | null;
+        };
+        WorkshopPickScanPartDto: {
+            name: string;
+            brand: string | null;
+        };
+        WorkshopPickScanCodeResponseDto: {
+            part: components["schemas"]["WorkshopPickScanPartDto"] | null;
         };
         PickWorkshopPartsLineDto: {
             /** Format: uuid */
@@ -54674,6 +54727,30 @@ export interface operations {
             };
         };
     };
+    WorkshopController_setPartPickExclusion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineItemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetWorkshopPartPickExclusionDto"];
+            };
+        };
+        responses: {
+            /** @description The exclusion is stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopController_cancelPartRequest: {
         parameters: {
             query?: never;
@@ -54950,6 +55027,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopStagingTotesResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_lookupPickScanCode: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Article behind a scanned code, null when unknown. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPickScanCodeResponseDto"];
                 };
             };
         };

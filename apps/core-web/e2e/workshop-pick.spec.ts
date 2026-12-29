@@ -219,6 +219,13 @@ async function mockPickQueueBaseRoutes(
     });
   });
 
+  // AUT-4097: only codes no line matches are looked up.
+  await page.route(new RegExp(`.*/api/workshop/orders/${orderId}/pick-scan-code\\?.*`), (route) =>
+    route.fulfill({
+      json: { part: route.request().url().includes('OF-1007-MAH') ? { name: 'Oil Filter', brand: 'Mahle' } : null },
+    }),
+  );
+
   await page.route(new RegExp(`.*/api/workshop/orders/${orderId}/staging-totes(\\?.*)?$`), async (route) => {
     await route.fulfill({
       status: 200,
@@ -1233,10 +1240,11 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     { width: 1280, height: 800 },
     { width: 375, height: 812 },
   ] as const) {
-    test(`counts scans per line and rejects a wrong article at ${viewport.width}px`, async ({ page }, testInfo) => {
+    test(`counts tote, OE and carton scans and tells a foreign part from an unknown code at ${viewport.width}px`, async ({ page }, testInfo) => {
       const flowErrors = trackFlowErrors(page);
       await page.setViewportSize(viewport);
       const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+      Object.assign(mockedOrder.tasks![0].lineItems![0], { ean: '4006381333931', oemCodes: ['06J115403A'] });
       const pickRequests: string[] = [];
       await page.route(
         new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-parts(\\?.*)?$`),
@@ -1254,22 +1262,29 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       const quantityInput = dialog.getByLabel(
         PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
       );
-      await dialog.getByRole('combobox').click();
-      await page.getByRole('option', { name: /TOTE-001 - Staging Tote 001/i }).click();
+      const feedback = dialog.getByTestId('pick-scan-feedback');
+      await expect(dialog.getByRole('combobox')).toBeFocused();
+      await scanWithKeyboard(page, 'TOTE-001');
+      await expect(feedback).toHaveText('Kiste TOTE-001 gewählt');
       await expect(dialog.getByTestId('pick-scan-input')).toBeFocused();
 
-      await page.keyboard.type('06j115403q\n');
-      const feedback = dialog.getByTestId('pick-scan-feedback');
+      // Carton code (leading zero) and OE number count like the part number.
+      await page.keyboard.type('04006381333931\n');
       await expect(feedback).toHaveText('06J-115-403-Q: 1 von 2');
       await expect(quantityInput).toHaveValue('1');
+      await page.keyboard.type('06J115403A\n');
+      await expect(feedback).toHaveText('06J-115-403-Q: 2 von 2');
+      await expect(quantityInput).toHaveValue('2');
       await testInfo.attach(`pick-drawer-scan-counted-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       });
 
-      await page.keyboard.type('WRONG-BRAKE-PAD\n');
-      await expect(feedback).toHaveText('WRONG-BRAKE-PAD: nicht benötigt, nichts gebucht');
-      await expect(quantityInput).toHaveValue('1');
+      await page.keyboard.type('OF-1007-MAH\n');
+      await expect(feedback).toHaveText('Oil Filter – Mahle gehört nicht zu diesem Auftrag');
+      await page.keyboard.type('W-1234\n');
+      await expect(feedback).toHaveText('W-1234: Code unbekannt');
+      await expect(quantityInput).toHaveValue('2');
       expect(pickRequests).toEqual([]);
       await testInfo.attach(`pick-drawer-scan-wrong-article-de-${viewport.width}`, {
         body: await page.screenshot(),
@@ -1975,7 +1990,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         await typeQuantity(page, filter, '1');
         await scanWithKeyboard(page, '4006381333931');
 
-        await expect(dialog.getByTestId('pick-scan-feedback')).toHaveText('4006381333931: nicht benötigt, nichts gebucht');
+        await expect(dialog.getByTestId('pick-scan-feedback')).toHaveText('4006381333931: Code unbekannt');
         await expect(filter).toHaveValue('1');
         await expect(pads).toHaveValue('1');
         await expectScanFieldFocused(page);
@@ -2207,6 +2222,61 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
     expect(flowErrors.consoleErrors).toEqual([]);
     expect(failedApi).toEqual([]);
+  });
+
+  // AUT-4100: partial quantities and open parts; 12 positions fit on one A6 page, 15 continue with the order number.
+  test('prints the tote slip with partial quantities on A6 and continues after 12 positions', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const flowErrors = trackFlowErrors(page);
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    const partLine = (index: number) => ({
+      ...mockedOrder.tasks[0].lineItems[0],
+      id: `line-${index}`,
+      itemNo: `06J-115-403-${index}`,
+      description: `Bremsscheibe Vorderachse ${index}`,
+      qty: 3,
+      pickedQty: 1,
+    });
+    let positions = 15;
+    await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), (route) =>
+      route.fulfill({
+        json: {
+          ...mockedOrder,
+          scheduled_start_at: '2026-03-12T07:00:00.000Z',
+          tasks: [{ ...mockedOrder.tasks[0], lineItems: Array.from({ length: positions }, (_, index) => partLine(index + 1)) }],
+        },
+      }),
+    );
+    const slipUrl = `/workshop/pick-list/${mockedOrder.id}/tote-slip?mechanic=Max+Mechaniker&tote=TOTE-001&stagedBy=Lisa+Lager`;
+    // Width and height in points of every page; A6 is 298 x 420.
+    const pdfPageSizes = async () =>
+      [...(await page.pdf({ preferCSSPageSize: true })).toString('latin1').matchAll(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/g)]
+        .map(([, width, height]) => `${Math.round(Number(width))}x${Math.round(Number(height))}`);
+
+    await page.goto(slipUrl);
+    const sheets = page.getByTestId('tote-slip-page');
+    await expect(sheets).toHaveCount(2);
+    await expect(sheets.first().getByRole('cell', { name: /^1 von 3/ })).toHaveCount(12);
+    await expect(sheets.first()).toContainText('Noch offen: 2');
+    await expect(sheets.last()).toContainText(mockedOrder.order_number);
+    await expect(sheets.last()).toContainText('Seite 2 von 2');
+    await expect(page.getByRole('img', { name: DE_WORKSHOP.toteSlip.qrAlt })).toBeVisible();
+    await testInfo.attach('pick-tote-slip-partial-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+    expect(await pdfPageSizes()).toEqual(['298x420', '298x420']);
+    await testInfo.attach('pick-tote-slip-15-positions-pdf', {
+      body: await page.pdf({ preferCSSPageSize: true }),
+      contentType: 'application/pdf',
+    });
+
+    positions = 12;
+    await page.reload();
+    await expect(sheets).toHaveCount(1);
+    expect(await pdfPageSizes()).toEqual(['298x420']);
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
   });
 
   test('tote slip shows the empty state when nothing is staged', async ({ page }, testInfo) => {

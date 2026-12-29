@@ -114,8 +114,11 @@ describe("pick-utils", () => {
     ).toBe(true);
   });
 
-  // AUT-988: free-text PART lines (no catalog item) kept free-text-only orders on the pick list.
-  it("drops a work order whose PART lines are all free-text", () => {
+  // AUT-4089: free-text parts cannot be picked, but the drawer must name them; excluded ones are gone (AUT-988).
+  it.each([
+    ["opens a work order whose PART lines are all free-text", false, true],
+    ["drops it when those lines are excluded from picking", true, false],
+  ])("%s", (_name, pickExcluded, eligible) => {
     expect(
       isWorkshopOrderPickEligible(
         createWorkshopOrder({
@@ -134,6 +137,7 @@ describe("pick-utils", () => {
                   catalogItemId: null,
                   itemNo: "QA-FREE",
                   description: "Free-text part",
+                  pickExcluded,
                   qty: 2,
                   unitPrice: 10,
                 },
@@ -142,7 +146,7 @@ describe("pick-utils", () => {
           ],
         }),
       ),
-    ).toBe(false);
+    ).toBe(eligible);
   });
 
   // AUT-988: mixed orders offered free-text lines in the drawer and in "pick all".

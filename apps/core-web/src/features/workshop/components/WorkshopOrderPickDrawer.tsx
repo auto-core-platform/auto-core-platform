@@ -5,11 +5,11 @@ import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronsUpDown, Loader2, MapPin, Package, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
-import { toteSlipHref, toteSlipToastOptions } from '@/features/workshop/tote-slip'
+import { useToteSlipToast } from '@/features/workshop/use-tote-slip-toast'
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
 import { stagingTotesKey, useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
@@ -20,6 +20,7 @@ import { PickDrawerOrderBadges, PickDrawerVehicleLine } from '@/features/worksho
 import { usePickBinChoices } from '@/features/workshop/components/PickLineBins'
 import { applyPickBins } from '@/features/workshop/pick-bins'
 import { PickLineSuccessor } from '@/features/workshop/components/PickLineSuccessor'
+import { PickDrawerFreeParts } from '@/features/workshop/components/PickDrawerFreeParts'
 import { SuccessorPalette } from '@/features/workshop/SuccessorPalette'
 import type { WorkshopOrder } from '@/api/types'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
@@ -71,6 +72,7 @@ import { ReplacedPartNote } from '@/components/ReplacedPartNote'
 import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { usePickScanMode } from '@/features/workshop/pick-scan'
 import type { PickScanFeedback } from '@/features/workshop/pick-scan'
+import type { WorkshopPickDrawerLine } from '@/features/workshop/pick-quantities'
 import { usePickScanKeys } from '@/features/workshop/pick-scan-keys'
 import { usePickDraft, withScannedQuantities, withTypedQuantity } from '@/features/workshop/pick-draft'
 import { PickCountMark, PickDraftNotice } from '@/features/workshop/components/PickDraftNotice'
@@ -230,6 +232,7 @@ function PickScanField({
   isPending,
   hasLines,
   onScan,
+  onChoose,
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>
   feedback: PickScanFeedback
@@ -237,6 +240,7 @@ function PickScanField({
   isPending: boolean
   hasLines: boolean
   onScan: (code: string) => void
+  onChoose: (line: WorkshopPickDrawerLine) => void
 }) {
   const { t } = useTranslation('workshop')
   return (
@@ -274,6 +278,26 @@ function PickScanField({
           )}
         >
           {feedback.text}
+        </div>
+      ) : null}
+      {feedback?.choices ? (
+        <div className='flex flex-wrap gap-2' data-testid='pick-scan-choices'>
+          {feedback.choices.map((line) => (
+            <Button
+              data-action-exempt='ui-state'
+              key={line.workshopTaskLineItemId}
+              type='button'
+              variant='outline'
+              className='h-auto min-h-11 max-w-full whitespace-normal text-left'
+              disabled={!isPickEligible || isPending}
+              onClick={() => {
+                onChoose(line)
+                inputRef.current?.focus()
+              }}
+            >
+              {line.itemNo} · {stripLeadingNoBrand(line.description)}
+            </Button>
+          ))}
         </div>
       ) : null}
     </div>
@@ -474,7 +498,7 @@ function WorkshopOrderPickDrawerBody({
   mechanicName,
 }: WorkshopOrderPickDrawerBodyProps) {
   const { t } = useTranslation('workshop')
-  const navigate = useNavigate()
+  const slipToast = useToteSlipToast(orderId, mechanicName)
   const withUnit = useQuantityWithUnit()
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
@@ -549,11 +573,15 @@ function WorkshopOrderPickDrawerBody({
     [requiredPartLines, quantitiesByLineId],
   )
 
-  const { scan: handleScan, feedback: scanFeedback, reset: resetScan } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, scanStarted, (quantities, lineId) => {
+  const selectTote = (id: string) => {
+    setSelectedStagingLocationId(id)
+    setFormError(null)
+  }
+  const { scan: handleScan, choose: chooseScanned, feedback: scanFeedback, reset: resetScan } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, scanStarted, (quantities, lineId) => {
     pickDraft.update((current) => withScannedQuantities(current, quantities, lineId))
     setFormError(null)
     setLineError(null)
-  })
+  }, orderId, { list: stagingTotes, occupiedBy: occupiedByTote, assignedId: assignedStagingLocationId, select: selectTote })
 
   useEffect(() => {
     if (!open) return
@@ -634,7 +662,7 @@ function WorkshopOrderPickDrawerBody({
       queryClient.invalidateQueries({ queryKey: stagingTotesKey() })
       toast.success(
         t('pick.drawer.success'),
-        toteSlipToastOptions(t('pick.drawer.printSlip'), navigate, toteSlipHref(orderId, mechanicName, toteLabel(selectedTote))),
+        slipToast(t('pick.drawer.printSlip'), toteLabel(selectedTote)),
       )
       onOpenChange(false)
     } catch (error) {
@@ -730,6 +758,7 @@ function WorkshopOrderPickDrawerBody({
 
       <div className='px-4 sm:px-6 py-4 flex-1 min-h-0 flex flex-col gap-4'>
         <PickDrawerApprovalNotice order={order} />
+        <PickDrawerFreeParts order={order} />
 
         <PickToteField
           assignedId={assignedStagingLocationId}
@@ -742,8 +771,7 @@ function WorkshopOrderPickDrawerBody({
           onOpenChange={setIsTotePopoverOpen}
           triggerRef={toteTriggerRef}
           onSelect={(id) => {
-            setSelectedStagingLocationId(id)
-            setFormError(null)
+            selectTote(id)
             window.setTimeout(() => focusUnlessEditing(scanInputRef.current), 50)
           }}
         />
@@ -755,6 +783,7 @@ function WorkshopOrderPickDrawerBody({
           isPending={pickPartsMutation.isPending}
           hasLines={requiredPartLines.length > 0}
           onScan={handleScan}
+          onChoose={chooseScanned}
         />
 
         <PickDraftNotice

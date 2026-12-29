@@ -41,6 +41,7 @@ import {
   PICK_WRITE_ORDER_STATUSES,
 } from './workshop-pick-window.js';
 import { claimPickKey, rememberPickKey } from './workshop-pick-replay.js';
+import { lookupPickScanCode } from './workshop-pick-scan-lookup.js';
 import { releaseOrderedLineReservations } from './workshop-pick-release-ordered.helpers.js';
 import {
   calculatePickAvailability,
@@ -320,6 +321,17 @@ export class WorkshopPickPartsService {
       }
     }
     return { shortageOrderIds };
+  }
+
+  /** AUT-4097: the article behind a scanned code, for the message about a foreign part. */
+  async lookupScanCode(orderId: string, code: string) {
+    return lookupPickScanCode(
+      this.prisma,
+      await this.tenantContext.getTenantId(),
+      await this.siteContext.getSiteId(),
+      orderId,
+      code,
+    );
   }
 
   /** Staging totes of the active site with the holding order, and the free one to preselect. */
