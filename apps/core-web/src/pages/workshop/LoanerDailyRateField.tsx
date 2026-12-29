@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { parseEuroToCents } from '@/lib/euro-input'
 import { centsToEuroInput } from './loaner-return-cost'
 import { loanerLimitIssues, loanerLimitMessage } from './loaner-limit-issues'
+import { LoanerRateHint } from './loaner-rate-hint'
 
 export function LoanerDailyRateField({ vehicle }: { vehicle: LoanerVehicle }) {
   const { t } = useTranslation('workshop')
@@ -75,6 +76,7 @@ export function LoanerDailyRateField({ vehicle }: { vehicle: LoanerVehicle }) {
       <Button type='submit' variant='outline' className='h-11' disabled={update.isPending || value === current}>
         {t('actions.save')}
       </Button>
+      <LoanerRateHint entered={value} stored={vehicle.dailyRateCents} />
     </form>
   )
 }
