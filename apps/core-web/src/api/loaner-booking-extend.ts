@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchJsonWithAuth } from './api-error'
 import { invalidateLoanerBooking, LOANER_BOOKINGS_API, type LoanerBooking } from './loaner-vehicles'
 
-type ExtendLoanerBookingPayload = { plannedTo: string }
+type ExtendLoanerBookingPayload = { plannedTo: string; confirmLongPeriod?: boolean }
 
 /** Moves the return date of a reserved or handed-over booking; start, customer and vehicle stay. */
 export function useExtendLoanerBooking() {

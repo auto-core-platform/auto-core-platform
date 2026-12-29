@@ -29861,6 +29861,8 @@ export interface components {
             plannedFrom: string;
             /** Format: date-time */
             plannedTo: string;
+            /** @description Confirms a loan longer than 14 days. */
+            confirmLongPeriod?: boolean;
             notes?: string;
         };
         UpdateLoanerBookingDto: {
@@ -29872,6 +29874,8 @@ export interface components {
             plannedFrom?: string;
             /** Format: date-time */
             plannedTo?: string;
+            /** @description Confirms a loan longer than 14 days. */
+            confirmLongPeriod?: boolean;
             workshopOrderId?: Record<string, never>;
             customerId?: string;
             notes?: Record<string, never>;
@@ -29909,6 +29913,13 @@ export interface components {
              * @enum {string}
              */
             timeReason?: "KEY_BOX" | "FORGOTTEN" | "OTHER";
+            /**
+             * Format: date-time
+             * @description New planned end; required when the hand-over is at or after the planned one.
+             */
+            plannedTo?: string;
+            /** @description Confirms a loan longer than 14 days. */
+            confirmLongPeriod?: boolean;
             odometerOut: number;
             /** @description Confirms a reading far above the last known odometer of the vehicle. */
             confirmOdometerJump?: boolean;

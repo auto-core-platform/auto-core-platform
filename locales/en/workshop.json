@@ -2872,7 +2872,8 @@
         "reasonRequired": "Reason needed for changed cost"
       },
       "returnOrderInvoiced": "Return saved. Order invoiced: the amount is in \"Still to be billed\".",
-      "rateReasonRequired": "Give a reason for the free loan"
+      "rateReasonRequired": "Give a reason for the free loan",
+      "returnMovedEarlier": "Return date moved earlier"
     },
     "availability": {
       "free": "Free",
@@ -2889,7 +2890,9 @@
       "newReturn": "New return date",
       "plusOneDay": "+1 day",
       "untilOrderEnd": "Until order end",
-      "invalidDate": "Return must be after the start"
+      "invalidDate": "Return must be after the start",
+      "shortenTitle": "Move return earlier",
+      "shorten": "Move earlier"
     },
     "handoverSummary": {
       "title": "At hand-over",
@@ -3148,6 +3151,15 @@
       "until": "Insurance until {{date}}",
       "expired": "Insurance expired {{date}}",
       "reminderTitle": "Insurance due"
+    },
+    "saveAnyway": "Save anyway",
+    "longPeriod": {
+      "confirm": "Confirm: longer than {{days}} days",
+      "required": "Confirm the long loan"
+    },
+    "handOverEnd": {
+      "label": "New return date *",
+      "passed": "Planned end was {{date}}"
     }
   },
   "taskList": {

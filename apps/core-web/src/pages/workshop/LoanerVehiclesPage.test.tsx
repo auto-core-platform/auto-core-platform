@@ -120,6 +120,9 @@ const returnCostPreview = {
   splitInvoicingEnabled: true,
 }
 
+/** Days from now on a full minute, as a `datetime-local` field keeps it. */
+const fromNowOnTheMinute = (days: number) => new Date(Math.floor(Date.now() / 60_000) * 60_000 + days * 86_400_000).toISOString()
+
 describe('LoanerVehiclesPage', () => {
   const updateVehicleMutate = vi.fn()
   const createBookingMutate = vi.fn()
@@ -1331,10 +1334,46 @@ describe('LoanerVehiclesPage', () => {
     )
 
     fireEvent.change(screen.getByLabelText('Neues Rückgabedatum'), { target: { value: '2026-10-01T08:00' } })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Verlängern' }).at(-1)!)
+    // An earlier date is named as such (AUT-4002).
+    fireEvent.click(screen.getByRole('button', { name: 'Vorverlegen' }))
 
     expect(extendMutate).not.toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalledWith('Rückgabe muss nach dem Start liegen')
+  })
+
+  it('WHEN a reservation gets an earlier end THEN the save is named as moved earlier (AUT-4002)', async () => {
+    const booking = { ...reservedBooking, plannedFrom: fromNowOnTheMinute(1), plannedTo: fromNowOnTheMinute(5) }
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [booking] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    fireEvent.change(screen.getByLabelText('Geplant bis'), { target: { value: toLocalInput(fromNowOnTheMinute(3)) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Rückgabetermin vorverlegt'))
+  })
+
+  it('WHEN a reservation is made unusually long THEN "Trotzdem speichern" sends the confirmation (AUT-4002)', async () => {
+    const booking = { ...reservedBooking, plannedFrom: fromNowOnTheMinute(1), plannedTo: fromNowOnTheMinute(5) }
+    vi.mocked(loanerApi.useLoanerBookings).mockReturnValue({
+      data: { data: [booking] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof loanerApi.useLoanerBookings>)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bearbeiten' }))
+    fireEvent.change(screen.getByLabelText('Geplant bis'), { target: { value: toLocalInput(fromNowOnTheMinute(40)) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Trotzdem speichern' }))
+
+    await waitFor(() =>
+      expect(updateBookingMutate).toHaveBeenCalledWith({
+        id: 'booking-reserved',
+        data: { plannedTo: fromNowOnTheMinute(40), confirmLongPeriod: true },
+      }),
+    )
   })
 
   it('WHEN LoanerVehiclesPage renders THEN no subtitle sits under the page title', () => {

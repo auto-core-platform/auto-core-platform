@@ -2281,13 +2281,21 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   test.describe('extend a handed-over booking', () => {
     test.use({ locale: 'de-AT', timezoneId: 'Europe/Vienna' })
 
+    /** Days from now on a full minute, as a `datetime-local` field keeps it. */
+    function fromNow(days: number) {
+      return new Date(Math.floor(Date.now() / 60_000) * 60_000 + days * 24 * 3_600_000).toISOString()
+    }
+
     const handedOver = {
       ...mockBookings.data[0],
       status: 'HANDED_OVER',
       odometerOut: 15000,
       fuelOut: 80,
       driverLicenceChecked: true,
-      handedOverAt: '2026-10-10T09:00:00.000Z',
+      // Relative to the run: a new return date must lie in the future (AUT-4002).
+      plannedFrom: fromNow(-1),
+      plannedTo: fromNow(2),
+      handedOverAt: fromNow(-1),
     }
     const LOANER_API = /\/api\/workshop\/loaner-/
 
@@ -2351,9 +2359,48 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       })
       await page.getByRole('dialog').getByRole('button', { name: 'Verlängern' }).click()
 
-      await expect.poll(() => patchBody?.plannedTo).toBe('2026-10-13T18:00:00.000Z')
+      await expect.poll(() => patchBody?.plannedTo).toBe(new Date(Date.parse(handedOver.plannedTo) + 24 * 3_600_000).toISOString())
       expect(Object.keys(patchBody ?? {})).toEqual(['plannedTo'])
       await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(errors).toEqual([])
+    })
+
+    test('AUT-4002: WHEN the new return is earlier THEN it is named and saved as moved earlier (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const errors = watchErrors(page)
+      let patchBody: Record<string, unknown> | undefined
+      await setupHandedOver(page, () => false)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback()
+          return
+        }
+        patchBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...handedOver, plannedTo: patchBody.plannedTo }),
+        })
+      })
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Verlängern', exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      const field = dialog.getByLabel('Neues Rückgabedatum')
+      // One day before the booked end, in the browser's local time.
+      const earlier = await field.evaluate((input: HTMLInputElement) => {
+        const date = new Date(input.value)
+        date.setDate(date.getDate() - 1)
+        date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
+        return date.toISOString().slice(0, 16)
+      })
+      await field.fill(earlier)
+      await expect(dialog.getByRole('heading', { name: 'Rückgabe vorverlegen' })).toBeVisible()
+      await testInfo.attach('loaner-return-move-earlier-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: 'Vorverlegen' }).click()
+
+      await expect(page.getByText('Rückgabetermin vorverlegt')).toBeVisible()
+      expect(Date.parse(String(patchBody?.plannedTo))).toBeLessThan(Date.parse(handedOver.plannedTo))
       expect(errors).toEqual([])
     })
 

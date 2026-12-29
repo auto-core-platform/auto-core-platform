@@ -6,8 +6,8 @@ export type LoanerHeadlineBooking = Pick<LoanerBooking, 'id'> & Partial<LoanerBo
 
 /** "Plate · car · customer · until" on top of the hand-over and return dialog; loads the booking if the caller only has its id. */
 export function LoanerBookingHeadline({ booking }: { booking: LoanerHeadlineBooking }) {
-  // A list row is the whole booking (it has the period end); the work order hands over little more than the id.
-  const complete = booking.plannedTo ? (booking as LoanerBooking) : null
+  // A list row is the whole booking (it has the customer); the work order hands over only the id and the period.
+  const complete = booking.customer ? (booking as LoanerBooking) : null
   return complete ? <HeadlineText booking={complete} /> : <LoadedHeadline id={booking.id} />
 }
 

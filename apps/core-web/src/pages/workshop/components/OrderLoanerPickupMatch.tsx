@@ -27,6 +27,9 @@ import {
   type BookedPeriod,
   type OverlapConflict,
 } from '../loaner-overlap-conflict'
+import { toLocalDateTimeInput } from '../loaner-datetime'
+import { LoanerLongPeriodConfirm } from '../LoanerLongPeriodConfirm'
+import { useLoanerReturnChange } from '../use-loaner-return-change'
 
 /** Asks once the promised pickup or the appointment of the open order changes past the end of the loaner. */
 export function useOfferLoanerPickupMatch(order: WorkshopOrder, offer: () => void) {
@@ -103,15 +106,17 @@ function usePickupMatch(loaner: Loaner, until: string, onDone: () => void) {
   const bookings = useLoanerBookings(loaner.loanerVehicleId)
   const [conflict, setConflict] = useState<OverlapConflict | BookedPeriod | null>(null)
   const followUp = findFollowUpBooking(bookings.data?.data ?? [], loaner, until)
+  const change = useLoanerReturnChange(loaner, toLocalDateTimeInput(until))
 
-  let reason: string | null = null
+  let reason: string | null
   if (bookings.isError) reason = t('orderLoaner.pickup.checkFailed')
   else if (!bookings.data) reason = t('loaner.availability.loading')
   else if (followUp) reason = t('orderLoaner.pickup.taken')
+  else reason = change.blockedReason
 
   async function save() {
     try {
-      await extend.mutateAsync({ id: loaner.id, data: { plannedTo: until } })
+      await extend.mutateAsync({ id: loaner.id, data: { plannedTo: until, ...change.payload } })
       toast.success(t('loaner.toast.extendSuccess'))
       onDone()
     } catch (error) {
@@ -119,7 +124,7 @@ function usePickupMatch(loaner: Loaner, until: string, onDone: () => void) {
     }
   }
 
-  return { followUp, reason, conflict, save, isPending: extend.isPending }
+  return { followUp, reason, conflict, save, change, isPending: extend.isPending }
 }
 
 function PickupDialogContent({ loaner, until, onClose }: { loaner: Loaner; until: string; onClose: () => void }) {
@@ -156,6 +161,9 @@ function PickupDialogContent({ loaner, until, onClose }: { loaner: Loaner; until
           </div>
         ) : null}
         {match.conflict ? <LoanerOverlapAlert conflict={match.conflict} /> : null}
+        {match.change.needsConfirm ? (
+          <LoanerLongPeriodConfirm id='pickup-long-period' checked={match.change.confirmed} onChange={match.change.setConfirmed} />
+        ) : null}
         <DialogFooter className='gap-2 sm:gap-0'>
           <Button variant='outline' className='h-11' onClick={onClose}>
             {t('orderLoaner.pickup.keep')}

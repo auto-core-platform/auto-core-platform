@@ -2872,7 +2872,8 @@
         "reasonRequired": "Grund für abweichende Kosten angeben"
       },
       "returnOrderInvoiced": "Rückgabe gespeichert. Auftrag verrechnet: Betrag steht in „Noch zu verrechnen“.",
-      "rateReasonRequired": "Grund für kostenlos angeben"
+      "rateReasonRequired": "Grund für kostenlos angeben",
+      "returnMovedEarlier": "Rückgabetermin vorverlegt"
     },
     "availability": {
       "free": "Frei",
@@ -2889,7 +2890,9 @@
       "newReturn": "Neues Rückgabedatum",
       "plusOneDay": "+1 Tag",
       "untilOrderEnd": "Bis Auftragsende",
-      "invalidDate": "Rückgabe muss nach dem Start liegen"
+      "invalidDate": "Rückgabe muss nach dem Start liegen",
+      "shortenTitle": "Rückgabe vorverlegen",
+      "shorten": "Vorverlegen"
     },
     "handoverSummary": {
       "title": "Bei Ausgabe",
@@ -3148,6 +3151,15 @@
       "until": "Versicherung bis {{date}}",
       "expired": "Versicherung abgelaufen {{date}}",
       "reminderTitle": "Versicherung fällig"
+    },
+    "saveAnyway": "Trotzdem speichern",
+    "longPeriod": {
+      "confirm": "Länger als {{days}} Tage bestätigen",
+      "required": "Lange Leihdauer bestätigen"
+    },
+    "handOverEnd": {
+      "label": "Neues Rückgabedatum *",
+      "passed": "Geplantes Ende war {{date}}"
     }
   },
   "taskList": {
