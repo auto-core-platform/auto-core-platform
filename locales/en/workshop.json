@@ -1032,6 +1032,11 @@
       "end": "End",
       "startTime": "Start time",
       "endTime": "End time",
+      "pickup": {
+        "label": "Pickup promised",
+        "useEnd": "Use end time",
+        "beforeEnd": "Pickup is before the appointment ends."
+      },
       "reportedIssue": "Reported issue",
       "optional": "Optional",
       "outsideHoursTitle": "Outside workshop hours",
@@ -1042,6 +1047,7 @@
       "bayOccupiedDescription": "This bay overlaps with {{orderNumber}}. Choose another time.",
       "vehicleNoCustomer": "No customer.",
       "reason": {
+        "pickup": "Complete the pickup time",
         "vehicle": "Choose a vehicle",
         "noCustomer": "Customer missing",
         "bay": "Choose a bay",
@@ -1254,6 +1260,11 @@
       "approval": {
         "waiting": "Awaiting approval",
         "declined": "Estimate declined"
+      },
+      "view": {
+        "label": "View",
+        "open": "Open",
+        "staged": "Staged"
       }
     },
     "drawer": {
@@ -1328,6 +1339,9 @@
       "available": "Available",
       "sortByLocation": "By bin",
       "ordered": "Ordered {{qty}}",
+      "requested": "Requested {{qty}}",
+      "expected": "due {{date}}",
+      "consumed": "Issued",
       "takeFromStock": "Take from stock",
       "takeFromStockDone": "Released from the order",
       "takeFromStockFailed": "Release failed",
@@ -1375,6 +1389,15 @@
         "SERVICE_ADVISOR": "Service advisor",
         "MECHANIC": "Mechanic"
       }
+    },
+    "staged": {
+      "search": "Box, order, mechanic",
+      "empty": "No staged boxes.",
+      "noMatch": "No matches.",
+      "loadFailed": "Could not load the boxes.",
+      "overdue": "Over 2 days",
+      "stagedAt": "Staged at",
+      "stagedBy": "Staged by"
     }
   },
   "orders": {

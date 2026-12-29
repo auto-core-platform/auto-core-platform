@@ -5,39 +5,50 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { formatQuantity } from '@/lib/format/display'
+import { formatDayMonth, formatQuantity } from '@/lib/format/display'
 import { cn } from '@/lib/utils'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
 import { PickLineBins, type PickBinChoice } from '@/features/workshop/components/PickLineBins'
 import {
   canTakeFromStock,
   formatPickLocation,
-  getOrderedQuantity,
   getPickLineReason,
   sortLinesByLocation,
+  splitOrderedQuantity,
 } from '@/features/workshop/pick-availability'
 
-/** "Bestellt 4 · PO-…" with a link to the purchase order, never prefilled (AUT-2762). */
+/** "Bestellt 1 · PO-… · kommt 22.12." with a link to the purchase order, never prefilled (AUT-2762). */
 function PickLineOrdered({ entry }: { entry: WorkshopPickAvailabilityLine }) {
-  const { t } = useTranslation('workshop')
-  const ordered = getOrderedQuantity(entry)
-  if (ordered <= 0) return null
+  const { t, i18n } = useTranslation('workshop')
+  const { requested, onOrder } = splitOrderedQuantity(entry)
   const purchaseOrder = entry.purchaseOrder
   return (
-    <div className='text-muted-foreground tabular-nums' data-testid='pick-line-ordered'>
-      {t('pick.drawer.ordered', { qty: formatQuantity(ordered) })}
-      {purchaseOrder ? (
-        <>
-          {' · '}
-          <Link
-            to={generatePath(APP_ROUTE_PATHS.purchaseOrderDetail, { id: purchaseOrder.id })}
-            className='underline underline-offset-2'
-          >
-            {purchaseOrder.number}
-          </Link>
-        </>
+    <>
+      {requested > 0 ? (
+        <div className='text-muted-foreground tabular-nums' data-testid='pick-line-requested'>
+          {t('pick.drawer.requested', { qty: formatQuantity(requested) })}
+        </div>
       ) : null}
-    </div>
+      {onOrder > 0 ? (
+        <div className='text-muted-foreground tabular-nums' data-testid='pick-line-ordered'>
+          {t('pick.drawer.ordered', { qty: formatQuantity(onOrder) })}
+          {purchaseOrder ? (
+            <>
+              {' · '}
+              <Link
+                to={generatePath(APP_ROUTE_PATHS.purchaseOrderDetail, { id: purchaseOrder.id })}
+                className='underline underline-offset-2'
+              >
+                {purchaseOrder.number}
+              </Link>
+              {purchaseOrder.expectedDeliveryDate
+                ? ` · ${t('pick.drawer.expected', { date: formatDayMonth(purchaseOrder.expectedDeliveryDate, i18n.language) })}`
+                : null}
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   )
 }
 

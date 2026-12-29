@@ -549,3 +549,12 @@ describe('palette time clock links (AUT-3020)', () => {
     expect(found('')).not.toContain(MONTH)
   })
 })
+
+describe('palette staged boxes link (AUT-4092)', () => {
+  const STAGED = '/workshop/pick-list?view=staged'
+  const found = (query: string) => getPaletteSections(context('ADMIN'), query).flatMap((section) => hrefs(section))
+
+  it('links the staged boxes view next to the pick queue', () => {
+    expect(found('Bereitgelegt')).toContain(STAGED)
+  })
+})

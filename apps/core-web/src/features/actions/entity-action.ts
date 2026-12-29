@@ -107,6 +107,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderRecordTyreMeasurement: 'workOrder.recordTyreMeasurement',
   workOrderAssignMechanic: 'workOrder.assignMechanic',
   workOrderTaskState: 'workOrder.taskState',
+  workOrderToteSlip: 'workOrder.toteSlip',
   workOrderTaskCostBearer: 'workOrder.taskCostBearer',
   workOrderTaskMechanic: 'workOrder.taskMechanic',
   workOrderTaskMove: 'workOrder.taskMove',

@@ -32,6 +32,31 @@ export function useWorkshopPickList(queryParams?: DataTableQueryParams, when: Pi
   })
 }
 
+export interface WorkshopStagedBox {
+  orderId: string
+  orderNumber: string
+  toteCode: string
+  toteName: string
+  mechanicName: string | null
+  stagedAt: string | null
+  stagedByName: string | null
+  overdue: boolean
+}
+
+/** AUT-4092: the boxes of the active site that still hold parts. Read again on every visit: an issue empties them. */
+export function useWorkshopStagedBoxes(enabled = true) {
+  return useQuery<{ data: WorkshopStagedBox[] }>({
+    queryKey: workshopKeys.stagedBoxes(),
+    queryFn: async () => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/pick-staged`)
+      if (!response.ok) throw new Error('Failed to fetch staged boxes')
+      return response.json()
+    },
+    enabled,
+    refetchOnMount: 'always',
+  })
+}
+
 /** AUT-4079: the box of a cancelled order is empty again, so its tote is free. */
 export function useConfirmPickBoxReturned() {
   const queryClient = useQueryClient()
@@ -75,10 +100,12 @@ export interface WorkshopPickAvailabilityLine {
   available: string
   /** Quantity bound to a requisition or purchase order; not pickable until released (AUT-2762). */
   ordered: string
+  /** Part of `ordered` not ordered yet: requisitioned or on a draft order (AUT-4112). */
+  requested: string
   /** Part of `ordered` that "Aus Lager nehmen" can release (not yet received or staged). */
   releasable: string
-  /** Purchase order carrying the ordered quantity; null while only requisitioned. */
-  purchaseOrder: { id: string; number: string } | null
+  /** Sent purchase order carrying the ordered quantity; null while nothing has been sent. */
+  purchaseOrder: { id: string; number: string; expectedDeliveryDate?: string | null } | null
   /** Source bin (reservation bin, else bin with most free stock); null without stock. */
   location: WorkshopPickAvailabilityLocation | null
   /** Bins the line can be picked from, suggested ones first (AUT-4086). */

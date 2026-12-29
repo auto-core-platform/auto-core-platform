@@ -1032,6 +1032,11 @@
       "end": "Ende",
       "startTime": "Uhrzeit Beginn",
       "endTime": "Uhrzeit Ende",
+      "pickup": {
+        "label": "Abholung zugesagt",
+        "useEnd": "Terminende übernehmen",
+        "beforeEnd": "Abholung liegt vor dem Terminende."
+      },
       "reportedIssue": "Gemeldetes Problem",
       "optional": "Optional",
       "outsideHoursTitle": "Außerhalb der Öffnungszeiten",
@@ -1042,6 +1047,7 @@
       "bayOccupiedDescription": "Überlappung mit {{orderNumber}}. Anderen Zeitraum wählen.",
       "vehicleNoCustomer": "Kein Kunde.",
       "reason": {
+        "pickup": "Abholzeit vervollständigen",
         "vehicle": "Fahrzeug wählen",
         "noCustomer": "Kunde fehlt",
         "bay": "Arbeitsplatz wählen",
@@ -1254,6 +1260,11 @@
       "approval": {
         "waiting": "Wartet auf Freigabe",
         "declined": "KVA abgelehnt"
+      },
+      "view": {
+        "label": "Ansicht",
+        "open": "Offen",
+        "staged": "Bereitgelegt"
       }
     },
     "drawer": {
@@ -1328,6 +1339,9 @@
       "available": "Verfügbar",
       "sortByLocation": "Nach Lagerplatz",
       "ordered": "Bestellt {{qty}}",
+      "requested": "Bedarf gemeldet {{qty}}",
+      "expected": "kommt {{date}}",
+      "consumed": "Entnommen",
       "takeFromStock": "Aus Lager nehmen",
       "takeFromStockDone": "Von der Bestellung gelöst",
       "takeFromStockFailed": "Lösen fehlgeschlagen",
@@ -1375,6 +1389,15 @@
         "SERVICE_ADVISOR": "Serviceberatung",
         "MECHANIC": "Mechaniker"
       }
+    },
+    "staged": {
+      "search": "Kiste, Auftrag, Mechaniker",
+      "empty": "Keine Kisten bereitgelegt.",
+      "noMatch": "Keine Treffer.",
+      "loadFailed": "Kisten konnten nicht geladen werden.",
+      "overdue": "Über 2 Tage",
+      "stagedAt": "Bereitgelegt am",
+      "stagedBy": "Bereitgelegt von"
     }
   },
   "orders": {

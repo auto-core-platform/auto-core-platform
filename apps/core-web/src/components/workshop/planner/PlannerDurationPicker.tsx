@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { formatQuantityLocalized } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -46,14 +47,14 @@ export function PlannerDurationPicker({
   picked,
   onPick,
 }: PlannerDurationPickerProps) {
-  const { t } = useTranslation('workshop')
+  const { t, i18n } = useTranslation('workshop')
   if (scheduledOrderId) return null
   const active = startAt ? activePreset(startAt, endAt, openings, holidays, timezone) : picked
   const presetLabel = (preset: PlannerDurationPreset) => {
     if (preset === 'day') return t('planner.createSheet.durationDay')
     return preset < 60
       ? t('planner.createSheet.durationMinutes', { minutes: preset })
-      : t('planner.createSheet.durationHours', { hours: preset / 60 })
+      : t('planner.createSheet.durationHours', { hours: formatQuantityLocalized(preset / 60, i18n.language) })
   }
 
   return (

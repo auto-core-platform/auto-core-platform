@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as locationsApi from '@/api/locations'
@@ -93,5 +93,33 @@ describe('WorkshopPickList Cmd+K entries (AUT-4079)', () => {
         ['workshopPartRequest.assign', 'workshopPartRequest.cancel', 'workshopPickQueue.boxReturned'].sort(),
       ),
     )
+  })
+})
+
+describe('WorkshopPickList views (AUT-4092)', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await changeUiLanguage('de')
+    mocked(locationsApi.useLocations).mockReturnValue({ data: [] })
+    mocked(workshopApi.useWorkshopPickShortages).mockReturnValue({ data: undefined })
+    mocked(workshopApi.useConfirmPickBoxReturned).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    mocked(partLinesApi.useCancelWorkshopPartRequest).mockReturnValue({ mutateAsync: vi.fn() })
+    mocked(workshopApi.useWorkshopStagedBoxes).mockReturnValue({ data: { data: [] } })
+    setData({ requests: [], orders: [] })
+  })
+  afterEach(cleanup)
+
+  it('switches between the open queue and the staged boxes', () => {
+    render(page())
+    expect(screen.queryByText('Keine Kisten bereitgelegt.')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Bereitgelegt' }))
+
+    expect(screen.getByText('Keine Kisten bereitgelegt.')).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'Morgen' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Offen' }))
+
+    expect(screen.getByRole('radio', { name: 'Morgen' })).toBeInTheDocument()
   })
 })

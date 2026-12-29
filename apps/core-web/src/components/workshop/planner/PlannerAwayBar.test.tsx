@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { plannerBooking } from '@/test/planner-booking.fixture'
-import { PlannerAwayOrdersContext } from './planner-pending-moves'
+import { PlannerAffectedFocusContext, PlannerAwayOrdersContext } from './planner-pending-moves'
 import { PlannerAwayBar } from './PlannerAwayBar'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 
@@ -87,5 +87,21 @@ describe('PlannerAwayBar', () => {
     renderDay('2026-12-12')
     expect(screen.queryByText(/mechanicAway|Abwesend/)).toBeNull()
     expect(screen.getByTestId('planner-booking-day-part')).toBeTruthy()
+  })
+
+  it.each([
+    ['filter off', null, [null, null]],
+    ['filter on', new Set(['0001']), ['affected', 'other']],
+  ])('keeps every card and marks the affected one, %s (AUT-4138)', (_name, focused, expected) => {
+    render(
+      <MemoryRouter>
+        <PlannerAffectedFocusContext.Provider value={focused}>
+          <PlannerBookingBlock timezone="Europe/Vienna" booking={plannerBooking('0001', '08:00', '09:00')} />
+          <PlannerBookingBlock timezone="Europe/Vienna" booking={plannerBooking('0002', '08:00', '09:00')} />
+        </PlannerAffectedFocusContext.Provider>
+      </MemoryRouter>,
+    )
+    const marks = ['0001', '0002'].map((id) => screen.getByTestId(`planner-booking-${id}`).getAttribute('data-affected-focus'))
+    expect(marks).toEqual(expected)
   })
 })

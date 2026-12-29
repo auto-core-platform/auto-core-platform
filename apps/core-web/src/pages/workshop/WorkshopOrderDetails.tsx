@@ -2,6 +2,7 @@ import { OrderPartLinePalette } from "@/features/workshop/OrderPartLinePalette";
 import { PartSupplyProvider } from '@/features/part-supply/PartSupplyProvider';
 import { partLinesRevision } from '@/features/part-supply/part-lines-revision';
 import { PartSupplyLoadError } from '@/features/part-supply/PartSupplyLoadError';
+import { OrderToteSlipLink } from '@/features/workshop/components/OrderToteSlipLink';
 import { revealTaskRow } from "./hooks/revealTaskRow";
 import { useExpandedTaskId } from "./hooks/useRevealLinkedLine";
 import { requestPackagePicker } from '@/components/workshop/package-picker-request';
@@ -296,6 +297,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         <OrderPartLinePalette order={order} isLocked={isLocked} />
         <WorkshopOrderSaveFailures order={order} actions={orderActions} />
         <PartSupplyLoadError />
+        <OrderToteSlipLink order={order} />
         <TaskList
           order={order}
           tasks={checkout.tasks}
