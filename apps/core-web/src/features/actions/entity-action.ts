@@ -91,6 +91,8 @@ export const ENTITY_ACTION_IDS = {
   customerDelete: 'customer.delete',
   workOrderEditBillTo: 'workOrder.editBillTo',
   workOrderEditApprover: 'workOrder.editApprover',
+  workOrderChangeCustomer: 'workOrder.changeCustomer',
+  workOrderChangeVehicle: 'workOrder.changeVehicle',
   workOrderRecordPayerApproval: 'workOrder.recordPayerApproval',
   workOrderOpenPayerApproval: 'workOrder.openPayerApproval',
   workOrderOpen: 'workOrder.open',

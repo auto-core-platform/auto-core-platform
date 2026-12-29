@@ -72,6 +72,12 @@ Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Cu
 
 Once the order is completed, **Invoice and take payment** issues the invoice and takes the customer's share in one dialog. Warranty and goodwill invoices stay drafts; the dialog names them with their amount. Open checks (such as missing parts, extra work without approval, a blocked payer or a missing order number) are shown before the confirmation. After the payment you can tick **Hand over vehicle**. If the customer pays nothing, the action is **Finish**. For account customers and leasing, **Create invoice** without payment remains. If the payment fails, the invoice is already issued and **Take payment** continues from there. The action is also in Ctrl+K and is only shown to members who may issue invoices and record payments.
 
+## Wrong customer or vehicle
+
+The pencil beside **Customer** or **Vehicle** corrects the order. Tasks, notes and the appointment stay, and the change is listed in the change history. The app asks first when the customer is not the holder or the vehicle already has an open order.
+
+After a signature, a sent or approved estimate (also by phone) or an invoice draft the pencil is locked and says why. Once the order holds records of the vehicle (for example tyre measurements or a §57a result), only the customer can be changed.
+
 ## Safety defect
 
 **Clarify extra work on the phone:** under **Open findings**, **Answer by phone** opens a dialog with the finding, photo, phone number, extra amount, and the old and new total (gross). For **Yes**, name, time, channel **Phone** and amount are prefilled and can be changed; ACP approves the version in one step without sending it to the customer and, if ticked, resumes the waiting task. For **No**, the finding stays on the order as declined and its lines are not billed. **Not reached** creates a callback in **My tasks**. If a payer has to approve, the dialog asks for their approval number. If the amount has changed meanwhile, nothing is saved and the new amount is shown.

@@ -5664,5 +5664,28 @@
       "DOWN_PAYMENT_EXCEEDS_TOTAL": "Anzahlung höher als Rechnung",
       "NO_REGISTER": "Keine Kasse verfügbar"
     }
+  },
+  "orderPartyChange": {
+    "changeCustomer": "Kunde ändern",
+    "changeVehicle": "Fahrzeug ändern",
+    "chooseCustomer": "Kunde suchen",
+    "missingCustomer": "Neuen Kunden wählen",
+    "missingVehicle": "Neues Fahrzeug wählen",
+    "checkingHolder": "Halter wird geprüft …",
+    "notHolder": "Kunde ist nicht Halter. Trotzdem ändern?",
+    "openOrder": "Zum Fahrzeug ist Auftrag {{orderNumber}} offen.",
+    "openOrderLink": "Auftrag öffnen",
+    "save": "Ändern",
+    "confirm": "Trotzdem ändern",
+    "exception": "Mit Ausnahme ändern",
+    "cancel": "Abbrechen",
+    "saved": "Geändert",
+    "failed": "Änderung fehlgeschlagen",
+    "block": {
+      "SIGNED": "Unterschrieben – nicht mehr änderbar",
+      "ESTIMATE_SENT": "KVA gesendet oder freigegeben – nicht änderbar",
+      "INVOICE": "Rechnung angelegt – nicht mehr änderbar",
+      "VEHICLE_RECORDS": "Fahrzeugdaten erfasst – Auto bleibt"
+    }
   }
 }

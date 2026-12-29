@@ -7997,6 +7997,8 @@ model WorkshopOrder {
   reschedule_notice_from_start_at DateTime?
   /// AUT-3915: the appointment as it was before intake, so the intake can be taken back.
   intake_snapshot                 Json?
+  /// AUT-4030: `{ mileage }` of the vehicle before a directly accepted order overwrote it; a change of vehicle puts it back.
+  mileage_before_intake           Json?
   /// AUT-1962: pickup time promised to the customer at intake (not the bay slot end).
   pickup_promised_at              DateTime?
   /// AUT-1962: number to call before extra work; prefilled from the customer phone at intake.

@@ -6385,6 +6385,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/party-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether customer and vehicle of the order can still be changed (AUT-4030) */
+        get: operations["WorkshopController_partyChangeStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/cancel-preview": {
         parameters: {
             query?: never;
@@ -27742,7 +27759,7 @@ export interface components {
         };
         WorkshopOrderIntakeChangeDto: {
             /** @enum {string} */
-            field: "callbackPhone" | "approvalLimitCents" | "odometer" | "fuelLevel";
+            field: "callbackPhone" | "approvalLimitCents" | "odometer" | "fuelLevel" | "customer" | "vehicle";
             before: string | null;
             after: string | null;
         };
@@ -27782,6 +27799,18 @@ export interface components {
             /** @description Books a quarter hour that is already full. */
             allowBringOverLimit?: boolean;
             reportedIssue?: string;
+            /**
+             * Format: uuid
+             * @description AUT-4030: corrects the customer; refused once signed, sent or invoiced.
+             */
+            customerId?: string;
+            /**
+             * Format: uuid
+             * @description AUT-4030: corrects the vehicle; refused once signed, sent or invoiced.
+             */
+            vehicleId?: string;
+            /** @description Open orders of the new vehicle the user was warned about. */
+            confirmedOpenOrderIds?: string[];
             notes?: string;
             /** @description Note to the workshop; the mechanic sees it (AUT-3207). */
             workshopNote?: string;
@@ -27878,6 +27907,17 @@ export interface components {
              * @enum {string|null}
              */
             block: "WORK_STARTED" | "SIGNED" | null;
+        };
+        WorkshopOrderPartyChangeStatusDto: {
+            /** @description False for an invoiced, cancelled or stock preparation order: nothing to offer. */
+            available: boolean;
+            /**
+             * @description Why customer and vehicle are fixed; null while changeable.
+             * @enum {string|null}
+             */
+            block: "SIGNED" | "ESTIMATE_SENT" | "INVOICE" | null;
+            /** @description Only the vehicle is fixed: the order holds records of that car. */
+            vehicleBlocked: boolean;
         };
         UndoIntakeSlotDto: {
             /** Format: uuid */
@@ -53396,6 +53436,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_partyChangeStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderPartyChangeStatusDto"];
                 };
             };
         };
