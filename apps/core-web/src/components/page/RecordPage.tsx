@@ -160,10 +160,11 @@ function RecordHeader(props: HeaderProps) {
 const WITH_BAR = '-mb-4 md:-mb-6 md:min-h-[calc(100svh-6.75rem)] md:gap-3'
 
 function sidePanels(side: RecordPageProps['side']) {
-  const panels = (Array.isArray(side) ? (side as readonly ReactNode[]) : [side as ReactNode]).filter(Boolean)
+  const panels = Array.isArray(side) ? (side as readonly ReactNode[]) : [side as ReactNode]
   // Without a panel the main column takes the whole width.
-  if (panels.length === 0) return undefined
-  return panels.map((panel, index) => <SidePanel key={index}>{panel}</SidePanel>)
+  if (!panels.some(Boolean)) return undefined
+  // An empty entry keeps its number, so that the cards after it keep what is typed in them.
+  return panels.map((panel, index) => (panel ? <SidePanel key={index}>{panel}</SidePanel> : null))
 }
 
 /** The button that comes next with the reason why it is blocked: the caller decides where both stand. */
