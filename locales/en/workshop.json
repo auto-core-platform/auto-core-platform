@@ -10,6 +10,22 @@
     "URGENT": "Urgent",
     "HIGH": "High"
   },
+  "payerPrices": {
+    "title": "Payer: {{from}} → {{to}}",
+    "question": "Take over the prices for {{to}}?",
+    "manualTitle": "Entered by hand, stays",
+    "unresolvedTitle": "No customer rate, stays",
+    "recalculate": "Recalculate these too",
+    "discount": "−{{percent}}%",
+    "total": "Net total",
+    "take": "Use new prices",
+    "keep": "Keep prices",
+    "changed": "Payer changed",
+    "undo": "Undo",
+    "undone": "Restored",
+    "previewFailed": "Could not load the prices",
+    "undoFailed": "Undo is not possible"
+  },
   "taskPayer": {
     "change": "Change payer",
     "label": "Payer",
@@ -373,6 +389,13 @@
     }
   },
   "mechanic": {
+    "orderView": {
+      "title": "Order {{orderNumber}}",
+      "fallbackTitle": "Order",
+      "noTask": "This order is not in your queue.",
+      "planned": "Planned, not in your queue yet.",
+      "loadError": "Tasks not loaded."
+    },
     "accessDenied": {
       "title": "Office access restricted",
       "description": "You don't have access to office tools from a mechanic account.",
@@ -1352,7 +1375,8 @@
         "vehicle": "One vehicle",
         "other": "Filter: {{value}}"
       },
-      "approvalExpired": "Approval expired"
+      "approvalExpired": "Approval expired",
+      "keyTag": "Tag {{keyTag}}"
     },
     "peek": {
       "mechanic": "Mechanic",
@@ -1645,6 +1669,7 @@
     "promisedTime": "Promised time",
     "vin": "VIN",
     "mileage": "Mileage",
+    "keyTag": "Key tag",
     "fuel": "Fuel",
     "pickup": {
       "label": "Pickup promised",
@@ -2111,6 +2136,7 @@
       "closedWithOrdersMany": "Closed, {{count}} orders scheduled",
       "overbooked": "Overbooked by {{hours}}",
       "fullyBooked": "Fully booked",
+      "noneLeft": "No time left",
       "free": "{{hours}} free",
       "dayOccupied": "{{hours}} occupied",
       "meterLabel": "{{bay}} occupied hours",
@@ -2159,7 +2185,7 @@
       "nextWeek": "Next week",
       "thisWeek": "This week",
       "weekTotal": "Week total",
-      "weekTotalValue": "{{booked}} / {{available}} · {{free}} free · {{percent}}",
+      "weekTotalValue": "{{booked}} / {{available}} · {{free}} still free · {{percent}}",
       "jumpToDate": "Jump to date",
       "overbookedHint": "Red cells are overbooked: the labour does not fit the appointment or opening time.",
       "loadError": "Could not load the capacity week.",
@@ -3747,6 +3773,18 @@
     "toastPickerlOpened": "§57a workshop order opened",
     "toastOrderCreated": "Workshop order created",
     "toastOrderTaken": "Appointment {{orderNumber}} accepted",
+    "vehicleOrders": {
+      "open": "Open order {{orderNumber}} ({{status}})",
+      "done": "Completed, not invoiced: {{orderNumber}}",
+      "openAt": "Open at {{site}}: {{orderNumber}} ({{status}})",
+      "doneAt": "Not invoiced at {{site}}: {{orderNumber}}",
+      "view": "Open",
+      "addTask": "Add as task",
+      "addTaskReason": "Describe the problem first",
+      "taskAdded": "Task added to {{orderNumber}}",
+      "taskFailed": "Task not added",
+      "checkFailed": "Open orders not checked"
+    },
     "scheduled": {
       "title": "Scheduled: {{orderNumber}}, {{when}}",
       "take": "Take appointment",
@@ -3986,6 +4024,7 @@
       "fuelLevel": "Fuel level (%)",
       "itemsLeft": "Items in vehicle",
       "keyCount": "Number of keys",
+      "keyTag": "Key tag",
       "warningLights": "Warning lights",
       "warningLightsPlaceholder": "e.g. ABS, oil (comma-separated)",
       "tyreSeason": "Tyres",

@@ -48,6 +48,7 @@ async function openDialog(page: Page, lastOdometer: unknown, viewport: { width: 
   await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } })
   await mockJson(page, '/api/workshop/orders', { data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } })
   await mockJson(page, '/api/workshop/orders/last-odometer', lastOdometer)
+  await mockJson(page, '/api/workshop/orders/vehicle-open', { orders: [] })
   await mockEmptyPayerProposal(page)
   await mockJson(page, `/api/workshop/orders/${createdOrder.id}`, createdOrder)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {

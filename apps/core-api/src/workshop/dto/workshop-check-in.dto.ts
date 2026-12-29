@@ -43,6 +43,7 @@ import {
   CHECK_IN_ACKNOWLEDGEMENT_VERSION,
 } from '../workshop-check-in-acknowledgement.js';
 import { CHECK_IN_ZONE_IDS } from '../workshop-check-in-zones.js';
+import { KEY_TAG_MAX_LENGTH } from '../workshop-key-tag.js';
 
 export class CheckInConditionDto {
   @ApiProperty({ enum: ['SUMMER', 'WINTER', 'ALL_SEASON', 'UNKNOWN'] })
@@ -207,6 +208,17 @@ export class UpdateWorkshopCheckInDto {
   @Max(CHECK_IN_MAX_KEY_COUNT)
   key_count?: number;
 
+  @ApiPropertyOptional({
+    maxLength: KEY_TAG_MAX_LENGTH,
+    nullable: false,
+    description: "Key tag number or hook (AUT-4041); '' clears it.",
+  })
+  @ValidateIf((_obj, value) => value !== undefined)
+  @NotEquals(null)
+  @IsString()
+  @MaxLength(KEY_TAG_MAX_LENGTH)
+  key_tag?: string;
+
   @ApiPropertyOptional({ type: [String], nullable: false })
   @ValidateIf((_obj, value) => value !== undefined)
   @NotEquals(null)
@@ -276,6 +288,9 @@ export class WorkshopCheckInResponseDto {
 
   @ApiProperty()
   key_count!: number;
+
+  @ApiProperty()
+  key_tag!: string;
 
   @ApiProperty({ type: [String] })
   warning_lights!: string[];

@@ -32,3 +32,4 @@ export * from './pick-list-query.dto.js';
 export * from './workshop-labor-entry.dto.js';
 export * from './supplementary-billing-response.dto.js';
 export * from './reassign-board.dto.js';
+export * from './workshop-payer-prices.dto.js';

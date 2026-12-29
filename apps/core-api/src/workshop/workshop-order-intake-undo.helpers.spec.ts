@@ -18,6 +18,7 @@ const SNAPSHOT = {
     notes: 'Call first',
     bay_id: 'bay-1',
     mechanic_id: 'mech-1',
+    key_tag: null,
     scheduled_start_at: START,
     scheduled_end_at: END,
     reschedule_notice_from_start_at: null,
@@ -63,7 +64,10 @@ function build(overrides: Record<string, unknown> = {}) {
     },
     workshopTask: { findFirst: found(null) },
     laborEntry: { findFirst: found(null) },
-    workshopCheckIn: { findFirst: found(null) },
+    workshopCheckIn: {
+      findFirst: found(null),
+      updateMany: found({ count: 1 }),
+    },
     signatureRequest: { findFirst: found(null) },
     invoice: { findFirst: found(null) },
     partsReservation: {
@@ -131,6 +135,11 @@ describe('taking back an accepted appointment (AUT-3915)', () => {
     expect(db.vehicle.updateMany).toHaveBeenCalledWith({
       where: { id: 'v-1', tenant_id: 't-1', mileage: 5000 },
       data: { mileage: 1000 },
+    });
+    // AUT-4041: the tag entered during the taken-back intake leaves the order (above) and the draft.
+    expect(db.workshopCheckIn.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: 't-1', workshop_order_id: 'wo-1', status: 'DRAFT' },
+      data: { key_tag: '', revision: { increment: 1 } },
     });
   });
 

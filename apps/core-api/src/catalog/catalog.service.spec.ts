@@ -353,7 +353,7 @@ describe('CatalogService Search (Mocked)', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           tenant_id: 'test-tenant-id',
-          OR: expect.arrayContaining([inventoryTermWhere(query)]),
+          OR: expect.arrayContaining([{ AND: [inventoryTermWhere(query)] }]),
         }),
       }),
     );
@@ -607,10 +607,15 @@ describe('CatalogService Search (Mocked)', () => {
 
     await service.search('0986.494-123', 'mock-order-id');
 
-    const where = mockPrisma.catalogItem.findMany.mock.calls[0][0].where;
+    // Exact hits are read first, then the word matches.
+    const [exact, words] = mockPrisma.catalogItem.findMany.mock.calls.map(
+      (call) => call[0].where,
+    );
+    expect(exact.tenant_id).toBe('test-tenant-id');
+    const where = words;
     expect(where.tenant_id).toBe('test-tenant-id');
     expect(where.OR).toEqual([
-      inventoryTermWhere('0986.494-123'),
+      { AND: [inventoryTermWhere('0986.494-123')] },
       { ean: '0986.494-123' },
       { oem_normalized: { has: '0986494123' } },
     ]);

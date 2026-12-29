@@ -450,6 +450,12 @@
     "de": "Zahler ist fix: Rechnung ist ausgestellt.",
     "public": true
   },
+  "WORKSHOP_PAYER_CHANGE_STALE": {
+    "en": "The task was changed meanwhile. Nothing was changed.",
+    "de": "Die Aufgabe wurde inzwischen geändert. Es wurde nichts geändert.",
+    "public": true,
+    "note": "AUT-4749."
+  },
   "WORKSHOP_DATE_OUT_OF_RANGE": {
     "en": "The date is outside the allowed period.",
     "de": "Das Datum liegt außerhalb des erlaubten Zeitraums.",

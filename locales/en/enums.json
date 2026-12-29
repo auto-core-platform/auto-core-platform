@@ -875,6 +875,7 @@
       "type": "Customer type"
     },
     "workshoporder": {
+      "key_tag": "Key tag",
       "workshop_note": "Note to the workshop",
       "part_quantity": "Part quantity",
       "part_returned": "Returned to stock",
@@ -906,6 +907,8 @@
       "removed_lines": "Removed positions",
       "moved_lines": "Moved lines",
       "moved_to_cost_bearer": "Now paid by",
+      "payer_name": "Payer",
+      "line_prices": "Line prices",
       "move_reason": "Reason for moving"
     },
     "workshoptask": {
@@ -917,6 +920,7 @@
       "sequence": "Sequence"
     },
     "workshopcheckin": {
+      "key_tag": "Key tag",
       "odometer": "Odometer",
       "fuel_level": "Fuel level",
       "revision": "Revision",
@@ -973,6 +977,8 @@
       "WHOLE_EURO": "Whole euro"
     },
     "moved_to_cost_bearer": {
+      "CUSTOMER": "Customer",
+      "WARRANTY": "Warranty",
       "GOODWILL": "Goodwill",
       "INTERNAL": "Internal"
     },

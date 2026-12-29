@@ -67,6 +67,7 @@ export const workshopKeys = {
   boardResources: () => [...workshopKeys.all, 'board', 'resources'] as const,
   boardActive: () => [...workshopKeys.all, 'board', 'active'] as const,
   lastOdometer: (vehicleId: string) => [...workshopKeys.all, 'last-odometer', vehicleId] as const,
+  vehicleOpenOrders: (vehicleId: string) => [...workshopKeys.all, 'vehicle-open-orders', vehicleId] as const,
 }
 
 /** AUT-4079 day filter of the pick queue; `tomorrow` is the next working day. */

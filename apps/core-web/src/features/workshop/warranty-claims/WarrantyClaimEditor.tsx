@@ -331,6 +331,7 @@ export function WarrantyClaimEditor({
       </div>
 
       <ClaimPayerPanel claim={claim} payer={payer} buttonProps={claimActionButtonProps} />
+      {payer.dialog}
 
       {statusNotice && <p className="rounded-md bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{statusNotice}</p>}
 

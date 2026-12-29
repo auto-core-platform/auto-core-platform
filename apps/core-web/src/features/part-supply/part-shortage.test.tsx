@@ -150,7 +150,7 @@ describe('part without free stock on the order line (AUT-4057)', () => {
 describe('free stock in the line search (AUT-4057)', () => {
   it('WHEN all stock of a part is reserved THEN the hit says "frei 0 von 44"', () => {
     const part = { id: 'p1', catalogItemId: 'p1', supplierPartNumber: 'WB-1034-BOS', oemNumber: null, description: 'Wischerblatt', brand: 'Bosch', quantityOnHand: 44, quantityFree: 0, binLocation: null, costPrice: null, retailPrice: 9 }
-    render(<LineSuggestions id="list" text="WB" state="ready" options={[{ kind: 'part', key: 'part-p1', part }]} activeIndex={0} onPick={() => {}} onRetry={() => {}} />)
+    render(<LineSuggestions id="list" text="WB" state="ready" options={[{ kind: 'part', key: 'part-p1', part }]} activeIndex={0} onPick={() => {}} onRetry={() => {}} onSearch={() => {}} />)
 
     expect(screen.getByRole('option')).toHaveTextContent('frei 0 von 44')
   })

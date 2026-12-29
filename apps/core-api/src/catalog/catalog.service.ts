@@ -31,8 +31,7 @@ import {
   inIdOrder,
   rankByRelevance,
 } from '../labor/labor-operation-match.js';
-import { catalogCodeWhere } from '../inventory/catalog-code-match.js';
-import { inventoryTermWhere } from '../inventory/inventory-search-where.js';
+import { findExactFirst } from './order-part-search.js';
 import { withStandardHours } from '../labor/labor-time-hours.js';
 import {
   discontinuedMark,
@@ -40,13 +39,6 @@ import {
 } from '../inventory/catalog-item-lifecycle.js';
 
 const SEARCH_LIMIT = 20;
-
-/** Stock articles match like in the warehouse list: name, SKU with or without separators, brand, EAN, OEM. */
-function buildCatalogItemSearchFilter(
-  query: string,
-): Prisma.CatalogItemWhereInput {
-  return { OR: [inventoryTermWhere(query), ...catalogCodeWhere(query)] };
-}
 
 function buildFitmentFilter(
   makes: string[],
@@ -307,10 +299,18 @@ export class CatalogService {
         orderBy: [{ supplier_part_number: 'asc' }],
         take: SEARCH_LIMIT,
       }),
+      this.queryStockParts(tenantId, siteId, query),
+    ]);
+
+    return { ...labor, masterParts, catalogItems };
+  }
+
+  private queryStockParts(tenantId: string, siteId: string, query: string) {
+    return findExactFirst(query, SEARCH_LIMIT, (match) =>
       this.prisma.catalogItem.findMany({
         where: onlyVisibleCatalogItems(tenantId, {
           tenant_id: tenantId,
-          ...buildCatalogItemSearchFilter(query),
+          ...match,
         }),
         select: {
           id: true,
@@ -356,9 +356,7 @@ export class CatalogService {
         orderBy: [{ sku: 'asc' }],
         take: SEARCH_LIMIT,
       }),
-    ]);
-
-    return { ...labor, masterParts, catalogItems };
+    );
   }
 
   private async queryLaborOperations(
