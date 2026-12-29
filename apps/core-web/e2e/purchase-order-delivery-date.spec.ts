@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './fixtures/test';
 import { DE_FINANCE } from './helpers/de-finance';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { mockCursorList, mockScopeContextHandshake } from './utils/cursor-list-mock';
@@ -163,8 +163,8 @@ test.describe('AUT-1567: purchase order delivery date', () => {
     const next = dayFromToday(7);
     await page.setViewportSize({ width: 375, height: 812 });
     await expectNoPageScroll(page);
-    await page.getByLabel(DELIVERY.date).fill(next);
-    await page.getByLabel(DELIVERY.date).press('Enter');
+    await page.getByRole('textbox', { name: DELIVERY.date }).fill(next);
+    await page.getByRole('textbox', { name: DELIVERY.date }).press('Enter');
 
     await expect(page.getByText(DELIVERY.saved)).toBeVisible();
     expect(patches).toEqual([{ expectedDeliveryDate: next }]);
@@ -177,7 +177,7 @@ test.describe('AUT-1567: purchase order delivery date', () => {
     const errors = trackErrors(page);
     await mockShell(page);
     const patches = await openDetail(page, { ...overdue, expected_delivery_date: null } as typeof overdue);
-    const input = page.getByLabel(DELIVERY.date);
+    const input = page.getByRole('textbox', { name: DELIVERY.date });
     const target = new Date(Date.now() + 14 * 86_400_000);
     const day = target.toISOString().slice(0, 10);
     const digits = `${String(target.getUTCDate()).padStart(2, '0')}${String(target.getUTCMonth() + 1).padStart(2, '0')}${target.getUTCFullYear()}`;
@@ -195,10 +195,10 @@ test.describe('AUT-1567: purchase order delivery date', () => {
 
   test('WHEN saving the delivery day fails THEN an error is shown and the old date stays', async ({ page }, testInfo) => {
     await openDetail(page, overdue, 500);
-    await page.getByLabel(DELIVERY.date).fill(dayFromToday(7));
+    await page.getByRole('textbox', { name: DELIVERY.date }).fill(dayFromToday(7));
 
     await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible();
-    await expect(page.getByLabel(DELIVERY.date)).toHaveValue(deDate(dayFromToday(-1)));
+    await expect(page.getByRole('textbox', { name: DELIVERY.date })).toHaveValue(deDate(dayFromToday(-1)));
     await testInfo.attach('purchase-order-detail-date-failed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });

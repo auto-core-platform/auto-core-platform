@@ -3385,6 +3385,11 @@
       "package": "Paket",
       "deduction": "Abzug"
     },
+    "moveTaskUp": "Nach oben",
+    "moveTaskDown": "Nach unten",
+    "titleAria": "Titel von {{title}} ändern",
+    "moveTaskAction": "Aufgabe verschieben",
+    "titleEdit": "Titel ändern",
     "clocked": {
       "line": "Soll {{planned}} · Gestempelt {{clocked}} · Verrechnet {{billed}}",
       "running": "läuft"
@@ -3561,7 +3566,13 @@
     "discountAmountAria": "Rabatt in Euro für {{name}}",
     "discountModeAria": "Rabattart für {{name}}",
     "discountAmountValue": "Rabatt {{amount}}",
-    "discountMax": "Höchstens {{max}}"
+    "discountMax": "Höchstens {{max}}",
+    "copy": "Kopieren",
+    "copyLineAction": "Position kopieren",
+    "moveLineAction": "Position verschieben",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "descriptionAria": "Beschreibung von {{name}} ändern"
   },
   "estimateCard": {
     "versionMenu": "Mehr zu Version {{version}}",
@@ -5953,6 +5964,9 @@
       "VEHICLE_RECORDS": "Fahrzeugdaten erfasst – Auto bleibt"
     }
   },
+  "sort": {
+    "failed": "Änderung nicht gespeichert."
+    },
   "missingWork": {
     "title": "Was fehlt noch?",
     "noLine": "{{clocked}} h gestempelt, keine Arbeit",

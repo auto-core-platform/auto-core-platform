@@ -3,11 +3,13 @@ import { useTranslation } from "react-i18next";
 import { useAccess } from "@/access/use-access";
 import { usePurchaseOrderReceipts } from "@/api/purchase-orders";
 import type { PurchaseOrder } from "@/api/types";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageCard } from "@/components/page/PageCard";
 import { canReceivePurchaseOrder } from "@/features/actions/action-role-predicates";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
+import { cn } from "@/lib/utils";
 import { PurchaseOrderReceiptRow } from "./PurchaseOrderReceiptRow";
+import { RECEIPT_COLUMNS } from "./receipt-labels";
 import { CorrectReceiptDialog, ReverseReceiptDialog } from "./ReceiptDialogs";
 
 type OpenDialog = { kind: "reverse" | "correct"; receiptId?: string };
@@ -48,35 +50,32 @@ export function PurchaseOrderReceipts({ po }: { po: PurchaseOrder }) {
   const mayChange = canReceivePurchaseOrder(access);
   const dialogs = useReceiptDialogs(mayChange && !isLoading);
   const actions = mayChange ? dialogs.actions : null;
+  const card = "purchaseOrders.detail.receipts";
   return (
-    <Card data-testid="purchase-order-receipts-card">
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t("purchaseOrders.detail.receipts.title")}</CardTitle>
-      </CardHeader>
-      <CardContent className="p-3">
+    <>
+      <PageCard
+        title={t(`${card}.title`)}
+        testId="purchase-order-receipts-card"
+        empty={!isError && receipts.length === 0}
+      >
         {isError ? (
-          <p role="alert" className="text-sm text-destructive">{t("purchaseOrders.detail.receipts.loadError")}</p>
-        ) : receipts.length === 0 && !isLoading ? (
-          <p className="text-sm text-muted-foreground">{t("purchaseOrders.detail.receipts.empty")}</p>
+          <p role="alert" className="text-sm text-destructive">{t(`${card}.loadError`)}</p>
         ) : (
-          <>
-            <div
-              aria-hidden="true"
-              className="hidden gap-4 border-b pb-2 text-xs font-medium text-muted-foreground sm:grid sm:grid-cols-[7rem_1fr_1fr_10rem]"
-            >
-              <span>{t("purchaseOrders.detail.receipts.colDate")}</span>
-              <span>{t("purchaseOrders.detail.receipts.colDeliveryNote")}</span>
-              <span>{t("purchaseOrders.detail.receipts.colQuantities")} / {t("purchaseOrders.detail.receipts.colNote")}</span>
-              <span>{t("purchaseOrders.detail.receipts.colBy")}</span>
+          <div className="@container/receipts">
+            <div aria-hidden="true" className={cn("hidden border-b pb-2 text-xs font-medium text-muted-foreground @min-[36rem]/receipts:grid", RECEIPT_COLUMNS)}>
+              <span>{t(`${card}.colDate`)}</span>
+              <span>{t(`${card}.colDeliveryNote`)}</span>
+              <span>{t(`${card}.colQuantities`)} / {t(`${card}.colNote`)}</span>
+              <span>{t(`${card}.colBy`)}</span>
             </div>
             <ul className="divide-y" data-testid="purchase-order-receipts">
               {receipts.map((receipt) => (
                 <PurchaseOrderReceiptRow key={receipt.id} receipt={receipt} po={po} actions={actions} />
               ))}
             </ul>
-          </>
+          </div>
         )}
-      </CardContent>
+      </PageCard>
       {dialogs.open?.kind === "reverse" && (
         <ReverseReceiptDialog
           po={po}
@@ -93,6 +92,6 @@ export function PurchaseOrderReceipts({ po }: { po: PurchaseOrder }) {
           onClose={dialogs.close}
         />
       )}
-    </Card>
+    </>
   );
 }
