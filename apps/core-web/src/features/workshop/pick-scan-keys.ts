@@ -31,17 +31,18 @@ export function isScanBurst<T>(burst: ScanBurst<T> | null, at: number): burst is
   return burst !== null && burst.code.length >= SCAN_MIN_LENGTH && at - burst.lastAt <= maxGap(burst)
 }
 
-type BurstStart = { edits: Record<string, string>; fieldValue: string | null }
+type BurstStart<T> = { snapshot: T; fieldValue: string | null }
 
-interface PickScanKeysOptions {
+interface PickScanKeysOptions<T> {
   scanInputRef: RefObject<HTMLInputElement | null>
   isPickEligible: boolean
   isPending: boolean
   lineCount: number
   canConfirm: boolean
-  quantityEdits: Record<string, string>
-  setQuantityEdits: (edits: Record<string, string>) => void
-  onScan: (code: string, quantityEdits: Record<string, string>) => void
+  /** The quantity state, taken before a burst and put back when it turns out to be a scan. */
+  snapshot: T
+  restore: (snapshot: T) => void
+  onScan: (code: string, snapshot: T) => void
   onConfirm: () => void
 }
 
@@ -58,20 +59,20 @@ const consume = (event: KeyboardEvent) => {
  * Keyboard rules of the pick drawer (AUT-4078): a scan counts wherever the cursor is, Enter in a field never books
  * and returns to the scan field, only the button or Ctrl/Cmd+Enter confirm.
  */
-export function usePickScanKeys(options: PickScanKeysOptions) {
-  const burstRef = useRef<ScanBurst<BurstStart> | null>(null)
+export function usePickScanKeys<T>(options: PickScanKeysOptions<T>) {
+  const burstRef = useRef<ScanBurst<BurstStart<T>> | null>(null)
 
-  const takeScan = (event: KeyboardEvent, burst: ScanBurst<BurstStart>, target: EventTarget) => {
+  const takeScan = (event: KeyboardEvent, burst: ScanBurst<BurstStart<T>>, target: EventTarget) => {
     consume(event)
     if (!options.isPickEligible || options.isPending || options.lineCount === 0) return
     // Undo what the scanner wrote into a quantity field before counting.
     if (target instanceof HTMLInputElement && burst.start.fieldValue !== null) target.value = burst.start.fieldValue
-    options.setQuantityEdits(burst.start.edits)
-    options.onScan(burst.code, burst.start.edits)
+    options.restore(burst.start.snapshot)
+    options.onScan(burst.code, burst.start.snapshot)
     options.scanInputRef.current?.focus()
   }
 
-  const handleEnter = (event: KeyboardEvent, burst: ScanBurst<BurstStart> | null) => {
+  const handleEnter = (event: KeyboardEvent, burst: ScanBurst<BurstStart<T>> | null) => {
     const { target } = event
     if (event.ctrlKey || event.metaKey) {
       consume(event)
@@ -96,7 +97,7 @@ export function usePickScanKeys(options: PickScanKeysOptions) {
       handleEnter(event, burst)
     } else if (isTypedCharacter(event)) {
       burstRef.current = addScanKey(burstRef.current, event.key, event.timeStamp, () => ({
-        edits: options.quantityEdits,
+        snapshot: options.snapshot,
         fieldValue: target instanceof HTMLInputElement ? target.value : null,
       }))
     }

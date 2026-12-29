@@ -64,6 +64,9 @@ export interface PickScanTexts {
   unknown: (code: string) => string
 }
 
+/** Receives the new field state and the line that was counted. */
+type SetScannedQuantities = (quantities: Record<string, string>, lineId: string) => void
+
 /**
  * Scan mode: the first scan sets every untouched line to 0 (only scanned or typed parts count); afterwards the visible
  * quantity fields are the single source of truth, so manual edits survive and later scans build on them.
@@ -72,10 +75,11 @@ export function usePickScan(
   lines: WorkshopPickDrawerLine[],
   defaults: Record<string, string>,
   edits: Record<string, string>,
-  setEdits: (update: Record<string, string>) => void,
+  setEdits: SetScannedQuantities,
   texts: PickScanTexts,
+  /** A line was already scanned (saved with the draft, so it survives a reload). */
+  started: boolean,
 ) {
-  const [started, setStarted] = useState(false)
   const [feedback, setFeedback] = useState<PickScanFeedback>(null)
 
   const scan = useCallback(
@@ -86,8 +90,7 @@ export function usePickScan(
       const base: Record<string, string> = { ...untouched, ...typed }
       const result = resolveScan(lines, base, code)
       if (result.kind === 'counted') {
-        setStarted(true)
-        setEdits({ ...base, [result.line.workshopTaskLineItemId]: String(result.count) })
+        setEdits({ ...base, [result.line.workshopTaskLineItemId]: String(result.count) }, result.line.workshopTaskLineItemId)
         setFeedback({ ok: true, text: texts.counted(result) })
         return
       }
@@ -97,7 +100,8 @@ export function usePickScan(
     [started, defaults, edits, lines, setEdits, texts],
   )
 
-  return { scan, feedback }
+  // A success message of a discarded count would be wrong.
+  return { scan, feedback: feedback?.ok && !started ? null : feedback }
 }
 
 const formatQty = (value: number) => (Number.isInteger(value) ? String(Math.trunc(value)) : String(value))
@@ -107,7 +111,8 @@ export function usePickScanMode(
   lines: WorkshopPickDrawerLine[],
   defaults: Record<string, string>,
   edits: Record<string, string>,
-  onQuantities: (quantities: Record<string, string>) => void,
+  started: boolean,
+  onQuantities: SetScannedQuantities,
 ) {
   const { t } = useTranslation('workshop')
   const texts = useMemo<PickScanTexts>(
@@ -119,5 +124,5 @@ export function usePickScanMode(
     }),
     [t],
   )
-  return usePickScan(lines, defaults, edits, onQuantities, texts)
+  return usePickScan(lines, defaults, edits, onQuantities, texts, started)
 }

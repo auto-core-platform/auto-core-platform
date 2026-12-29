@@ -1,12 +1,27 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { WorkshopPickQueueRow } from './pick-queue-row'
+
+/** The open order, kept in the address so that a reload reopens the window (AUT-4082). */
+const PICK_ORDER_PARAM = 'pick'
 
 /** What opening a pick queue row does, and the state of the pick drawer. */
 export function usePickQueueDrawer() {
   const navigate = useNavigate()
-  const [activeOrderId, setActiveOrderId] = useState<string | null>(null)
-  const [isOpen, setIsOpen] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeOrderId = searchParams.get(PICK_ORDER_PARAM)
+  const isOpen = activeOrderId !== null
+
+  const setActiveOrderId = (orderId: string | null) => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (orderId) next.set(PICK_ORDER_PARAM, orderId)
+        else next.delete(PICK_ORDER_PARAM)
+        return next
+      },
+      { replace: true },
+    )
+  }
 
   const openRow = (row: Pick<WorkshopPickQueueRow, 'id' | 'stage'>) => {
     // A box to put back is handled on the order itself (return the staged parts there).
@@ -15,11 +30,9 @@ export function usePickQueueDrawer() {
       return
     }
     setActiveOrderId(row.id)
-    setIsOpen(true)
   }
 
   const onOpenChange = (nextOpen: boolean) => {
-    setIsOpen(nextOpen)
     if (!nextOpen) setActiveOrderId(null)
   }
 

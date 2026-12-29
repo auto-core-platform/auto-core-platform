@@ -67,6 +67,8 @@ import { RequestedTextNote } from '@/components/workshop/RequestedTextNote'
 import { usePickScanMode } from '@/features/workshop/pick-scan'
 import type { PickScanFeedback } from '@/features/workshop/pick-scan'
 import { usePickScanKeys } from '@/features/workshop/pick-scan-keys'
+import { usePickDraft, withScannedQuantities, withTypedQuantity } from '@/features/workshop/pick-draft'
+import { PickCountMark, PickDraftNotice } from '@/features/workshop/components/PickDraftNotice'
 
 interface WorkshopOrderPickDrawerProps {
   orderId: string | null
@@ -526,11 +528,14 @@ function WorkshopOrderPickDrawerBody({
   // An order already linked to a tote keeps it: the backend rejects any other one.
   const selectedStagingLocationId = pickToteId(assignedStagingLocationId, chosenStagingLocationId)
   // User edits only; untouched lines follow the defaults, which change once availability loads.
-  const [quantityEdits, setQuantityEdits] = useState<Record<string, string>>({})
+  const pickDraft = usePickDraft(orderId, order && !isOrderLoading ? requiredPartLines : null)
+  const { edits: quantityEdits, counted, scanStarted } = pickDraft.draft
   const quantitiesByLineId = useMemo(
     () => ({ ...defaultQuantitiesByLineId, ...quantityEdits }),
     [defaultQuantitiesByLineId, quantityEdits],
   )
+  const isPrefilledQuantity = (lineId: string) =>
+    quantityEdits[lineId] === undefined && Boolean(defaultQuantitiesByLineId[lineId])
   const [formError, setFormError] = useState<string | null>(null)
   const [lineError, setLineError] = useState<(PickLineError & { text: string }) | null>(null)
 
@@ -556,8 +561,8 @@ function WorkshopOrderPickDrawerBody({
     [requiredPartLines, quantitiesByLineId],
   )
 
-  const { scan: handleScan, feedback: scanFeedback } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, (quantities) => {
-    setQuantityEdits(quantities)
+  const { scan: handleScan, feedback: scanFeedback } = usePickScanMode(requiredPartLines, defaultQuantitiesByLineId, quantityEdits, scanStarted, (quantities, lineId) => {
+    pickDraft.update((current) => withScannedQuantities(current, quantities, lineId))
     setFormError(null)
     setLineError(null)
   })
@@ -574,17 +579,15 @@ function WorkshopOrderPickDrawerBody({
   }, [open, selectedStagingLocationId])
 
   const handlePickAll = () => {
-    setQuantityEdits({})
+    pickDraft.update((current) => ({ ...current, edits: {}, counted: [] }))
     setFormError(null)
     setLineError(null)
   }
 
   const handleUseAvailable = () => {
     if (!lineError || lineError.available === null) return
-    setQuantityEdits((previous) => ({
-      ...previous,
-      [lineError.lineId]: String(lineError.available),
-    }))
+    const { lineId, available } = lineError
+    pickDraft.update((current) => ({ ...current, edits: { ...current.edits, [lineId]: String(available) } }))
     setLineError(null)
   }
 
@@ -639,6 +642,7 @@ function WorkshopOrderPickDrawerBody({
           items,
         },
       })
+      pickDraft.discard()
       queryClient.invalidateQueries({ queryKey: stagingTotesKey() })
       toast.success(
         t('pick.drawer.success'),
@@ -681,9 +685,9 @@ function WorkshopOrderPickDrawerBody({
     isPending: pickPartsMutation.isPending,
     lineCount: requiredLineCount,
     canConfirm: !isConfirmDisabled,
-    quantityEdits,
-    setQuantityEdits,
-    onScan: handleScan,
+    snapshot: pickDraft.draft,
+    restore: (draft) => pickDraft.update(() => draft),
+    onScan: (code, draft) => handleScan(code, draft.edits),
     onConfirm: () => void handleConfirmPick(),
   })
 
@@ -762,6 +766,17 @@ function WorkshopOrderPickDrawerBody({
           isPending={pickPartsMutation.isPending}
           hasLines={requiredPartLines.length > 0}
           onScan={handleScan}
+        />
+
+        <PickDraftNotice
+          isSaved={pickDraft.isSaved}
+          hasOrderChanged={pickDraft.hasOrderChanged}
+          isPending={pickPartsMutation.isPending}
+          onDiscard={() => {
+            pickDraft.discard()
+            setFormError(null)
+            setLineError(null)
+          }}
         />
 
         <Separator />
@@ -858,18 +873,19 @@ function WorkshopOrderPickDrawerBody({
                         onChange={(event) => {
                           const value = event.target.value
                           setLineError(null)
-                          setQuantityEdits((previous) => ({
-                            ...previous,
-                            [line.workshopTaskLineItemId]: value,
-                          }))
+                          pickDraft.update((current) => withTypedQuantity(current, line.workshopTaskLineItemId, value))
                           setFormError(null)
                         }}
-                        className='h-11 sm:h-8 text-right tabular-nums'
+                        className={cn('h-11 sm:h-8 text-right tabular-nums', isPrefilledQuantity(line.workshopTaskLineItemId) && 'border-dashed')}
                         aria-label={t('pick.drawer.qtyAria', {
                           description: line.description,
                           itemNo: line.itemNo,
                         })}
                         disabled={!isPickEligible || pickPartsMutation.isPending}
+                      />
+                      <PickCountMark
+                        isCounted={counted.includes(line.workshopTaskLineItemId)}
+                        isPrefilled={isPrefilledQuantity(line.workshopTaskLineItemId)}
                       />
                       {lineError?.lineId === line.workshopTaskLineItemId ? (
                         <PickLineErrorNotice
