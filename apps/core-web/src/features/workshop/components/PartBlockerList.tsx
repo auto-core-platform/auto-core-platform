@@ -46,16 +46,29 @@ function PartReadyNote({ orderId, line }: { orderId: string; line: PartBlockerLi
   )
 }
 
-/** "Entnehmen" of a staged part (also of a partly staged one, with its quantity), or withdrawing a request that no stock item stands behind. */
-export function PartStepButton({ orderId, taskId, line, className = 'min-h-11', size }: { orderId: string; taskId: string; line: PartBlockerLine; className?: string; size?: 'sm' }) {
+/** What the step button says: issuing (with the quantity while only a part lies ready, AUT-4106) or cancelling. */
+function usePartStepText(line: PartBlockerLine) {
   const { t, i18n } = useTranslation('workshop')
   const unitLabel = useUnitLabel()
+  const label = partBlockerLabel(line)
+  const quantity = partReadyQuantity(line)
+  if (quantity?.partial) {
+    const qty = `${formatQuantityLocalized(quantity.ready, i18n.language)} ${unitLabel(line.unit)}`.trim()
+    return { isIssue: true, text: t('partBlockers.issueQty', { qty }), ariaLabel: t('partBlockers.issueQtyAria', { qty, label }) }
+  }
+  if (quantity || partBlockerAction(line) === 'ISSUE') {
+    return { isIssue: true, text: t('partBlockers.issue'), ariaLabel: t('partBlockers.issueAria', { label }) }
+  }
+  return { isIssue: false, text: t('partBlockers.cancel'), ariaLabel: t('partBlockers.cancelAria', { label }) }
+}
+
+/** "Entnehmen" of a staged part (also of a partly staged one, with its quantity), or withdrawing a request that no stock item stands behind. */
+export function PartStepButton({ orderId, taskId, line, className = 'min-h-11', size }: { orderId: string; taskId: string; line: PartBlockerLine; className?: string; size?: 'sm' }) {
+  const { t } = useTranslation('workshop')
+  const { isIssue, text, ariaLabel } = usePartStepText(line)
   const issue = useIssueWorkshopPartLine()
   const undoIssue = useUndoIssueWorkshopPartLine()
   const cancel = useCancelWorkshopPartRequest()
-  const quantity = partReadyQuantity(line)
-  const isIssue = partBlockerAction(line) === 'ISSUE' || quantity !== null
-  const amount = quantity?.partial ? `${formatQuantityLocalized(quantity.ready, i18n.language)} ${unitLabel(line.unit)}`.trim() : null
   const target = { orderId, taskId, lineItemId: line.id }
 
   const run = () =>
@@ -76,14 +89,10 @@ export function PartStepButton({ orderId, taskId, line, className = 'min-h-11', 
       className={className}
       disabled={issue.isPending || undoIssue.isPending || cancel.isPending}
       data-action-id={isIssue ? ENTITY_ACTION_IDS.workshopPartLineIssue : ENTITY_ACTION_IDS.workshopPartRequestCancel}
-      aria-label={
-        amount
-          ? t('partBlockers.issueQtyAria', { qty: amount, label: partBlockerLabel(line) })
-          : t(isIssue ? 'partBlockers.issueAria' : 'partBlockers.cancelAria', { label: partBlockerLabel(line) })
-      }
+      aria-label={ariaLabel}
       onClick={() => void run()}
     >
-      {amount ? t('partBlockers.issueQty', { qty: amount }) : t(isIssue ? 'partBlockers.issue' : 'partBlockers.cancel')}
+      {text}
     </Button>
   )
 }
