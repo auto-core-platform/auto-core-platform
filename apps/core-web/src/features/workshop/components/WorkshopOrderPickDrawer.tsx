@@ -64,8 +64,7 @@ import { PickDrawerActions } from '@/features/workshop/components/PickDrawerActi
 import { PickWaitingLeave } from '@/features/workshop/components/PickWaitingLeave'
 import type { PickLineError } from '@/features/workshop/pick-failure'
 import { getOrderedQuantity, getPickableQuantity } from '@/features/workshop/pick-availability'
-import { usePickTakeFromStock } from '@/features/workshop/use-pick-take-from-stock'
-import { usePickNotFound } from '@/features/workshop/use-pick-not-found'
+import { usePickLineActions } from '@/features/workshop/use-pick-line-actions'
 import { PickNotFoundSlot } from '@/features/workshop/components/PickNotFoundDialog'
 import { getPickDrawerLines, getPickRowDoneProps, isPickConfirmDisabled, getTotalOpenQuantity, normalizePickItems } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
@@ -551,11 +550,17 @@ function WorkshopOrderPickDrawerBody({
   const requiredPartLines = useMemo(() => getPickDrawerLines(order, availabilityByLineId), [order, availabilityByLineId])
   const { displayedLines, sortByLocation, toggleSort } = usePickLineOrder(requiredPartLines, availabilityByLineId)
   const binChoices = usePickBinChoices()
-  const takeFromStock = usePickTakeFromStock(orderId, open, requiredPartLines, availabilityByLineId)
   const requiredLineCount = requiredPartLines.length
   const totalOpenQuantity = getTotalOpenQuantity(requiredPartLines)
   const isPickEligible = isWorkshopOrderPickEligible(order)
-  const notFound = usePickNotFound(open, isPickEligible, requiredPartLines, availabilityByLineId, binChoices.chosen)
+  const { takeFromStock, notFound } = usePickLineActions({
+    orderId,
+    open,
+    isPickEligible,
+    lines: requiredPartLines,
+    availability: availabilityByLineId,
+    chosen: binChoices.chosen,
+  })
 
   const defaultQuantitiesByLineId = useMemo(() => {
     const defaults: Record<string, string> = {}
