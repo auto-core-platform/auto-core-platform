@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { PayerChangePreview, PayerPriceLine } from '@/api/workshop'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { formatCurrency } from '@/lib/format'
 import { formatUnitPrice } from '@/lib/unit-price'
 
@@ -48,11 +48,13 @@ export function PayerPricesDialog({ preview, from, to, pending, onTake, onKeep, 
   const automatic = preview.lines.filter((line) => !line.manual)
   const manual = preview.lines.filter((line) => line.manual)
   const takeRef = useRef<HTMLButtonElement>(null)
+  const questionId = useId()
   const newTotal = recalculateManual ? preview.newTotalWithManual : preview.newTotal
 
   return (
     <Dialog open onOpenChange={(open) => (open || pending ? undefined : onCancel())}>
       <DialogContent
+        aria-describedby={questionId}
         onOpenAutoFocus={(event) => {
           // Taking the new prices is the preselected answer.
           event.preventDefault()
@@ -61,9 +63,9 @@ export function PayerPricesDialog({ preview, from, to, pending, onTake, onKeep, 
       >
         <DialogHeader>
           <DialogTitle>{t('workshop:payerPrices.title', { from, to })}</DialogTitle>
-          <DialogDescription>{t('workshop:payerPrices.question', { to })}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-sm">
+          <p id={questionId}>{t('workshop:payerPrices.question', { to })}</p>
           {automatic.length > 0 ? <PriceLines lines={automatic} testId="payer-prices-lines" /> : null}
           {manual.length > 0 ? (
             <div className="space-y-1">

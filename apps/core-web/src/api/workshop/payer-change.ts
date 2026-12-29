@@ -40,6 +40,7 @@ export function reloadAfterPayerChange(queryClient: QueryClient, orderId: string
 
 export const usePayerChangePreview = () =>
   useMutation({
+    mutationKey: ['workshop', 'task', 'payer-change-preview'],
     mutationFn: ({ orderId, taskId, ...target }: TaskRef & PayerChangeTarget) =>
       post(
         `${taskUrl({ orderId, taskId })}/preview`,
@@ -52,6 +53,7 @@ export const usePayerChangePreview = () =>
 export const useUndoPayerChange = () => {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['workshop', 'task', 'payer-change-undo'],
     mutationFn: async ({ changeId, ...task }: TaskRef & { changeId: string }) =>
       normalizeOrder(await post(`${taskUrl(task)}/undo`, { changeId }, i18n.t('workshop:payerPrices.undoFailed'))),
     onSettled: (_order, _error, { orderId }) => reloadAfterPayerChange(queryClient, orderId),
