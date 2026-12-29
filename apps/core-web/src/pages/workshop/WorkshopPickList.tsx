@@ -56,6 +56,8 @@ export default function WorkshopPickList() {
   const shortageIds = useMemo(() => new Set(shortages?.shortageOrderIds ?? []), [shortages])
 
   const rows = useMemo(() => (responseData?.data ?? []).map(toPickQueueRow), [responseData])
+  // "All staged" needs an empty queue: not one empty day or an empty page past the end (AUT-4103).
+  const isQueueClear = !isError && when === 'all' && responseData?.meta?.total === 0
 
   const waitingBoxes = useMemo(
     () => rows.filter((row) => row.boxToReturn).map((row) => ({ orderId: row.id, orderNo: row.orderNo })),
@@ -252,7 +254,7 @@ export default function WorkshopPickList() {
           hasUsableData={responseData !== undefined}
           fetchErrorMessage={isError ? t('pick.queue.loadFailed') : undefined}
           onRetry={() => void refetch()}
-          emptyState={{ message: t('pick.queue.allStaged') }}
+          emptyState={isQueueClear ? { message: t('pick.queue.allStaged') } : undefined}
           searchPlaceholder={t('pick.queue.searchPlaceholder')}
           rowBehaviour={{
             // Read-only roles cannot pick: no click target without a reaction (the drawer renders nothing for them).

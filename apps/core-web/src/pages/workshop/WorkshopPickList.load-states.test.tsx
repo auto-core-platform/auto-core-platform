@@ -18,7 +18,7 @@ vi.mock('@/features/workshop/components/WorkshopPartRequestsPanel', () => ({ Wor
 
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 const refetch = vi.fn()
-const emptyPage = { data: [], meta: { pageCount: 1 } }
+const emptyPage = { data: [], meta: { total: 0, pageCount: 1 } }
 
 function renderList(result: { data?: unknown; isError?: boolean }, path = '/workshop/pick-list') {
   mocked(workshopApi.useWorkshopPickList).mockReturnValue({ isLoading: false, isError: false, refetch, ...result })
@@ -69,5 +69,23 @@ describe('WorkshopPickList load states (AUT-4103)', () => {
 
     expect(screen.queryByText('Alle Teile sind bereitgelegt')).not.toBeInTheDocument()
     expect(screen.getByText(/NOPE/)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['today is empty', '?when=today', emptyPage],
+    ['tomorrow is empty', '?when=tomorrow', emptyPage],
+    ['the page is past the end', '?page=2', { data: [], meta: { total: 10, pageCount: 1 } }],
+  ])('WHEN %s THEN it does not claim that all parts are staged', (_case, search, data) => {
+    renderList({ data }, `/workshop/pick-list${search}`)
+
+    expect(screen.getByText('Keine Ergebnisse.')).toBeInTheDocument()
+    expect(screen.queryByText('Alle Teile sind bereitgelegt')).not.toBeInTheDocument()
+  })
+
+  it('WHEN reloading an empty queue fails THEN only the error shows, not that all parts are staged', () => {
+    renderList({ data: emptyPage, isError: true })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Liste konnte nicht geladen werden')
+    expect(screen.queryByText('Alle Teile sind bereitgelegt')).not.toBeInTheDocument()
   })
 })
