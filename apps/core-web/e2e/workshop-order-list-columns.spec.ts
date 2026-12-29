@@ -4,6 +4,7 @@ import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { pageOverflow } from './utils/phone-layout'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import { openListMenu } from './utils/list-menu'
 
 const LIST = deWorkshop.orders.list
 
@@ -84,7 +85,8 @@ test.describe('AUT-2033: workshop order list columns', () => {
 
   test('WHEN the Spalten menu opens THEN plate, appointment, mechanic and total are selectable', async ({ page }, testInfo) => {
     await setup(page)
-    await page.getByRole('button', { name: /Spalten/ }).first().click()
+    await openListMenu(page)
+    await page.getByRole('button', { name: 'Spalten', exact: true }).click()
     for (const label of ['plate', 'scheduled', 'mechanic', 'total'] as const) {
       await expect(page.getByRole('menuitemcheckbox', { name: LIST.columns[label] })).toBeVisible()
     }

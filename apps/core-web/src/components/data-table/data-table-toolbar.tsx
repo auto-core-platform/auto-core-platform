@@ -10,9 +10,11 @@ import { SaveCurrentViewButton } from "@/features/saved-views/SaveCurrentViewBut
 import { SavedViewsMenu } from "@/features/saved-views/SavedViewsMenu"
 import type { DashboardWidgetTableSource } from "@/features/dashboard-widgets/types"
 import { downloadCsv } from "@/lib/csv"
+import { cn } from "@/lib/utils"
 import { formatNumber } from "@/lib/format"
 import { INFINITE_LIST_ROW_CAP } from "@/lib/infinite-list-query"
 import { DataTableViewOptions } from "./data-table-view-options"
+import { DataTableActionsMenu } from "./data-table-actions-menu"
 import { DataTableColumnFilters } from "./data-table-column-filters"
 import {
   buildDataTableCsv,
@@ -45,6 +47,7 @@ interface DataTableToolbarProps<TData extends object> {
   isLoading?: boolean
   infiniteView?: DataTableInfiniteView
   refreshIndicator?: React.ReactNode
+  actionsInMenu?: boolean
 }
 
 type CsvButtonProps<TData extends object> = Pick<
@@ -258,11 +261,11 @@ function DataTableCsvExport<TData extends object>({
   )
 }
 
-function DataTableSavedViews({ title, getLayoutHref }: { title?: string; getLayoutHref?: () => string }) {
+function DataTableSavedViews({ title, getLayoutHref, labelled }: { title?: string; getLayoutHref?: () => string; labelled?: boolean }) {
   if (!title) return null
   return (
     <>
-      <SavedViewsMenu title={title} />
+      <SavedViewsMenu title={title} labelled={labelled} />
       <SaveCurrentViewButton title={title} getHref={getLayoutHref} />
     </>
   )
@@ -288,11 +291,9 @@ function DataTableFilterReset<TData extends object>({ table }: { table: Table<TD
   )
 }
 
-export function DataTableToolbar<TData extends object>({
+/** Saved views, "add to dashboard", CSV export and columns: in a row, or in the "…" menu of the list. */
+function DataTableToolbarActions<TData extends object>({
   table,
-  searchColumn,
-  hideSearch,
-  placeholder,
   saveViewTitle,
   getLayoutHref,
   dashboardSource,
@@ -300,38 +301,70 @@ export function DataTableToolbar<TData extends object>({
   csvFileName,
   enableMobileCsvExport = false,
   exportAllRows,
-  toolbarFilters,
   getRoot,
   isLoading = false,
   infiniteView,
-  refreshIndicator,
+  actionsInMenu,
 }: DataTableToolbarProps<TData>) {
+  const actions = (
+    <>
+      <DataTableSavedViews title={saveViewTitle} getLayoutHref={getLayoutHref} labelled={actionsInMenu} />
+      {dashboardSource && <AddToDashboardButton source={dashboardSource} />}
+      {enableCsvExport && (
+        <DataTableCsvExport
+          table={table}
+          csvFileName={csvFileName}
+          saveViewTitle={saveViewTitle}
+          enableMobileCsvExport={enableMobileCsvExport}
+          exportAllRows={exportAllRows}
+          getRoot={getRoot}
+          isLoading={isLoading}
+          infiniteView={infiniteView}
+        />
+      )}
+      <DataTableViewOptions table={table} />
+    </>
+  )
+  return actionsInMenu ? <DataTableActionsMenu>{actions}</DataTableActionsMenu> : actions
+}
+
+export function DataTableToolbar<TData extends object>(props: DataTableToolbarProps<TData>) {
+  const { table, searchColumn, hideSearch, placeholder, toolbarFilters, refreshIndicator, actionsInMenu } = props
+  // In a one-row toolbar the view tabs come right after the search, before the column filters.
+  const columnFilters = <DataTableColumnFilters table={table} />
+  const filters = (
+    <>
+      {actionsInMenu ? toolbarFilters : columnFilters}
+      {actionsInMenu ? columnFilters : toolbarFilters}
+      <DataTableFilterReset table={table} />
+    </>
+  )
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2" data-testid="data-table-toolbar">
+    <div
+      className={cn('flex justify-between gap-2', actionsInMenu ? 'items-start' : 'flex-wrap items-center')}
+      data-testid="data-table-toolbar"
+    >
       {/* Full width below md (phones and 200% zoom), so the search hint is not cut off by the buttons next to it. */}
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-md:basis-full" data-list-filter>
-        <DataTableToolbarSearch table={table} searchColumn={searchColumn} placeholder={placeholder} hidden={hideSearch} />
-        <DataTableColumnFilters table={table} />
-        {toolbarFilters}
-        <DataTableFilterReset table={table} />
-      </div>
-      <div className="flex flex-wrap items-center gap-2" data-testid="data-table-toolbar-actions">
-        {refreshIndicator}
-        <DataTableSavedViews title={saveViewTitle} getLayoutHref={getLayoutHref} />
-        {dashboardSource && <AddToDashboardButton source={dashboardSource} />}
-        {enableCsvExport && (
-          <DataTableCsvExport
-            table={table}
-            csvFileName={csvFileName}
-            saveViewTitle={saveViewTitle}
-            enableMobileCsvExport={enableMobileCsvExport}
-            exportAllRows={exportAllRows}
-            getRoot={getRoot}
-            isLoading={isLoading}
-            infiniteView={infiniteView}
-          />
+      <div className={cn('flex min-w-0 flex-1 flex-wrap items-center gap-2', !actionsInMenu && 'max-md:basis-full')} data-list-filter>
+        <DataTableToolbarSearch
+          table={table}
+          searchColumn={searchColumn}
+          placeholder={placeholder}
+          hidden={hideSearch}
+          className={actionsInMenu ? 'max-md:basis-full md:w-56' : undefined}
+        />
+        {/* With the "…" menu, phones show the views in one row that scrolls sideways. */}
+        {actionsInMenu ? (
+          <div className="contents max-md:flex max-md:min-w-0 max-md:basis-full max-md:items-center max-md:gap-2 max-md:overflow-x-auto max-md:p-0.5">
+            {filters}
+          </div>
+        ) : (
+          filters
         )}
-        <DataTableViewOptions table={table} />
+      </div>
+      <div className={cn('flex flex-wrap items-center gap-2', actionsInMenu && 'shrink-0')} data-testid="data-table-toolbar-actions">
+        {refreshIndicator}
+        <DataTableToolbarActions {...props} />
       </div>
     </div>
   )

@@ -10,7 +10,7 @@ import {
   type WorkshopOrderQuickFilter,
 } from '@/api/workshop-order-filters'
 import type { CappedListCount } from '@/api/cursor-list'
-import { useWorkshopOrderAllViewCount } from '@/api/workshop-order-list'
+import { useWorkshopOrderViewCounts, type WorkshopOrderViewCounts } from '@/api/workshop-order-list'
 import { StatusQuickFilterToggle } from '@/components/data-table/data-table-status-quick-filters'
 import type { DataTableEmptyState } from '@/components/data-table/data-table-states'
 import { Button } from '@/components/ui/button'
@@ -34,18 +34,34 @@ function quickFilterLabel(t: TFunction<'workshop'>, key: WorkshopOrderQuickFilte
   }
 }
 
+function formatCount({ count, isCapped }: CappedListCount): string {
+  return isCapped ? `${formatNumber(count)}+` : formatNumber(count)
+}
+
+function ViewCount({ count }: { count: CappedListCount | undefined }) {
+  if (!count) return null
+  return (
+    <>
+      {' '}
+      <span className='ml-1 tabular-nums text-muted-foreground'>{formatCount(count)}</span>
+    </>
+  )
+}
+
 /** One quick filter at a time; the default "open" leaves the URL clean, every other choice is `filter_status`. */
 export function WorkshopOrderQuickFilters({
   active,
+  counts,
   onSelect,
   t,
 }: {
   active: WorkshopOrderQuickFilter | undefined
+  counts: WorkshopOrderViewCounts
   onSelect: (key: WorkshopOrderQuickFilter) => void
   t: TFunction<'workshop'>
 }) {
   return (
-    <div role='group' aria-label={t('orders.list.quickFilters.label')} className='flex flex-wrap gap-2'>
+    <div role='group' aria-label={t('orders.list.quickFilters.label')} className='flex flex-wrap gap-1 max-md:flex-nowrap'>
       {WORKSHOP_ORDER_QUICK_FILTERS.map((key) => (
         <StatusQuickFilterToggle
           key={key}
@@ -54,6 +70,7 @@ export function WorkshopOrderQuickFilters({
           onClick={() => onSelect(key)}
         >
           {quickFilterLabel(t, key)}
+          <ViewCount count={counts[key]} />
         </StatusQuickFilterToggle>
       ))}
     </div>
@@ -66,10 +83,10 @@ type SetColumnFilters = (updater: (previous: ColumnFiltersState) => ColumnFilter
 function elsewhereEmptyState(
   t: TFunction<'workshop'>,
   active: WorkshopOrderQuickFilter | undefined,
-  { count, isCapped }: CappedListCount,
+  all: CappedListCount,
   showAll: () => void,
 ): DataTableEmptyState {
-  const values = { count, formatted: isCapped ? `${formatNumber(count)}+` : formatNumber(count) }
+  const values = { count: all.count, formatted: formatCount(all) }
   return {
     message: active === 'open' ? t('orders.list.emptyOpenElsewhere', values) : t('orders.list.emptyViewElsewhere', values),
     action: (
@@ -86,10 +103,11 @@ export function useWorkshopOrderQuickFilter(
   queryParams: DataTableQueryParams,
   setColumnFilters: SetColumnFilters,
   t: TFunction<'workshop'>,
-  list: Parameters<typeof useWorkshopOrderAllViewCount>[2],
+  list: { orders: unknown[] | undefined; tableProps: { isFetching: boolean } },
 ) {
   const active = activeWorkshopOrderQuickFilter(queryParams.filters)
-  const allViewCount = useWorkshopOrderAllViewCount(queryParams, active, list)
+  const counts = useWorkshopOrderViewCounts(queryParams)
+  const isEmptyView = list.orders?.length === 0 && !list.tableProps.isFetching
   const select = (key: WorkshopOrderQuickFilter) =>
     setColumnFilters((previous) => {
       const others = previous.filter((filter) => filter.id !== 'status' && !WORKSHOP_ORDER_STATUS_SCOPE_FIELDS.includes(filter.id))
@@ -100,8 +118,9 @@ export function useWorkshopOrderQuickFilter(
   const emptyState = (isError: boolean, createAction: ReactNode) => {
     if (isError) return undefined
     if (active === 'all') return { message: t('orders.list.empty'), action: createAction }
-    if (allViewCount?.count) return elsewhereEmptyState(t, active, allViewCount, () => select('all'))
+    const all = isEmptyView ? counts.all : undefined
+    if (all?.count) return elsewhereEmptyState(t, active, all, () => select('all'))
     return { message: t('orders.list.emptyFiltered') }
   }
-  return { active, select, remove, emptyState }
+  return { active, counts, select, remove, emptyState }
 }

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQueries } from '@tanstack/react-query'
 
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { useScopeContextDigest, useScopeContextReady } from '@/auth/use-scope-context-digest'
@@ -10,6 +10,7 @@ import {
   resolveWorkshopOrderDays,
   resolveWorkshopOrderQuickFilter,
   WORKSHOP_ORDER_EXACT_FILTER_MAP,
+  WORKSHOP_ORDER_QUICK_FILTERS,
   type WorkshopOrderQuickFilter,
 } from './workshop-order-filters'
 import { useOffsetLatchPage } from './cursor-recovery'
@@ -96,31 +97,33 @@ function useWorkshopOrderCursorList(queryParams: DataTableQueryParams, enabled: 
   return { ...cursorList, rows }
 }
 
+export type WorkshopOrderViewCounts = Partial<Record<WorkshopOrderQuickFilter, CappedListCount>>
+
 /**
- * AUT-4021: how many orders the "all" view holds for the current search; asked only while a narrowed view has
- * loaded empty. Undefined while loading or when the request fails: the list then keeps its plain empty state.
+ * How many orders each view holds for the current search and remaining filters (AUT-4033). A view is missing
+ * while its count loads or after the request failed: its tab then shows no number.
  */
-export function useWorkshopOrderAllViewCount(
-  rawQueryParams: DataTableQueryParams,
-  view: WorkshopOrderQuickFilter | undefined,
-  list: { orders: WorkshopOrder[] | undefined; tableProps: { isFetching: boolean } },
-) {
-  const enabled = view !== 'all' && list.orders?.length === 0 && !list.tableProps.isFetching
-  const filters = workshopOrderListFilters(allViewWorkshopOrderQuery(rawQueryParams))
+export function useWorkshopOrderViewCounts(rawQueryParams: DataTableQueryParams): WorkshopOrderViewCounts {
   const digest = useScopeContextDigest()
   const ready = useScopeContextReady()
-  const search = new URLSearchParams(
-    Object.entries(filters).filter((entry): entry is [string, string] => Boolean(entry[1])),
-  ).toString()
-  const { data } = useQuery({
-    queryKey: workshopKeys.orderAllViewCount(search, digest),
-    enabled: enabled && ready,
-    queryFn: ({ signal }) =>
-      fetchCursorListCount<CappedListCount>(`/api/workshop/orders/capped-count?${search}`, signal, {
-        expectedScopeDigest: digest,
-      }),
+  const base = allViewWorkshopOrderQuery(rawQueryParams)
+  const results = useQueries({
+    queries: WORKSHOP_ORDER_QUICK_FILTERS.map((view) => {
+      const query = resolveWorkshopOrderQuickFilter({ ...base, filters: [...base.filters, { field: 'status', value: view }] })
+      const search = new URLSearchParams(
+        Object.entries(workshopOrderListFilters(query)).filter((entry): entry is [string, string] => Boolean(entry[1])),
+      ).toString()
+      return {
+        queryKey: workshopKeys.orderViewCount(search, digest),
+        enabled: ready,
+        queryFn: ({ signal }: { signal: AbortSignal }) =>
+          fetchCursorListCount<CappedListCount>(`/api/workshop/orders/capped-count?${search}`, signal, {
+            expectedScopeDigest: digest,
+          }),
+      }
+    }),
   })
-  return enabled ? data : undefined
+  return Object.fromEntries(WORKSHOP_ORDER_QUICK_FILTERS.map((view, index) => [view, results[index]?.data]))
 }
 
 /**

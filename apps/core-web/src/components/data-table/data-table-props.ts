@@ -86,4 +86,6 @@ export type DataTableCoreProps<TData extends object> = {
   /** Offset lists with several pages: CSV export of all matches (up to the row cap) instead of the current page. */
   exportAllRows?: DataTableExportAll<TData>
   toolbarFilters?: React.ReactNode
+  /** Saved views, dashboard, export and columns go into one "…" menu next to the search. */
+  actionsInMenu?: boolean
 }

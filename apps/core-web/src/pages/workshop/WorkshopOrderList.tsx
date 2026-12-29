@@ -129,6 +129,7 @@ export default function WorkshopOrderList() {
         csvFileName={orderCsvFileName(t('orders.list.saveViewTitle'))}
         dashboardSource={DASHBOARD_WIDGET_SOURCE_WORKSHOP_ORDERS}
         {...list.tableProps}
+        actionsInMenu
         exportAllRows={toWorkshopOrderRowExport(list.exportAllOrders)}
         isPlaceholderData={list.tableProps.isPlaceholderData || rows.showingStaleError}
         presentationLatencyRef={presentationLatencyRef}
@@ -137,7 +138,7 @@ export default function WorkshopOrderList() {
         suggestionsApplySearch
         toolbarFilters={
           <>
-            <WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />
+            <WorkshopOrderQuickFilters active={quick.active} counts={quick.counts} onSelect={quick.select} t={t} />
             <WorkshopOrderFilterMarks filters={queryParams.filters} onRemove={quick.remove} />
           </>
         }

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
@@ -12,11 +12,16 @@ import { isWorkshopOrderOverdue, isWorkshopPickupOverdue } from './workshop-orde
 import { WorkshopOrderBlockerCell } from './WorkshopOrderBlockerCell'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
 
+/** One line from 1024 px on, so ten orders fit on a desktop screen (AUT-4033); cards and tablets may wrap. */
+function OneLine({ children }: { children: ReactNode }) {
+  return <span className="lg:whitespace-nowrap">{children}</span>
+}
+
 /** The order number, marked while the order has an open safety defect (AUT-3197). */
 function OrderNumberCell({ orderNo, safetyDefects, t }: { orderNo: string; safetyDefects: number; t: TFunction<'workshop'> }) {
   if (safetyDefects === 0) return orderNo
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
+    <span className="inline-flex flex-wrap items-center gap-1 lg:flex-nowrap">
       {orderNo}
       <Badge variant="destructive">{t('safetyDefect.badge')}</Badge>
     </span>
@@ -57,31 +62,22 @@ export function useWorkshopOrderListColumns(
           ),
       },
       {
-        accessorKey: 'customer',
-        meta: { mobile: 'title', label: t('orders.list.columns.customer') },
+        accessorKey: 'status',
+        meta: { mobile: 'status', label: t('orders.list.columns.status') },
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.customer')} />
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.status')} />
         ),
-      },
-      {
-        accessorKey: 'vehicle',
-        meta: { mobile: 'additional', label: t('orders.list.columns.vehicle') },
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.vehicle')} />
-        ),
-      },
-      {
-        accessorKey: 'estimate_state',
-        meta: {
-          mobile: 'details',
-          label: estimateText.columnTitle,
-          filter: { type: 'faceted', title: estimateText.filterTitle, options: estimateText.options },
-        },
-        header: ({ column }) => <DataTableColumnHeader column={column} title={estimateText.columnTitle} />,
-        enableSorting: false,
         cell: ({ row }) =>
           isDataTablePendingRow(row.original) ? null : (
-            <EstimateStateBadge state={row.original.estimateState} orderId={row.original.id} short />
+            <div className="flex flex-wrap items-center gap-1 lg:flex-nowrap">
+              <StatusBadge status={row.original.status} />
+              {(row.original.waitingStates ?? []).map((state) => (
+                <StatusBadge key={state} status={state} />
+              ))}
+              {row.original.warrantyApprovalExpired ? (
+                <Badge variant="destructive">{t('orders.list.approvalExpired')}</Badge>
+              ) : null}
+            </div>
           ),
       },
       {
@@ -96,7 +92,7 @@ export function useWorkshopOrderListColumns(
           if (isDataTablePendingRow(order)) return '–'
           if (!order.scheduledStartAt) return <span className="text-muted-foreground">{t('orders.list.noAppointment')}</span>
           return (
-            <span className="flex flex-wrap items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:whitespace-nowrap">
               <span>{formatDateTime(order.scheduledStartAt)}</span>
               {isWorkshopOrderOverdue(order) ? (
                 <Badge variant="destructive">{t('orders.list.overdue')}</Badge>
@@ -116,10 +112,40 @@ export function useWorkshopOrderListColumns(
                 <DataTableColumnHeader column={column} title={t('orders.list.columns.mechanic')} />
               ),
               enableSorting: false,
-              cell: ({ getValue }) => getValue<string>() || '–',
+              cell: ({ getValue }) => <OneLine>{getValue<string>() || '–'}</OneLine>,
             } satisfies ColumnDef<WorkshopOrderListRow>,
           ]
         : []),
+      {
+        accessorKey: 'customer',
+        meta: { mobile: 'title', label: t('orders.list.columns.customer') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.customer')} />
+        ),
+        cell: ({ row }) => <OneLine>{row.original.customer}</OneLine>,
+      },
+      {
+        accessorKey: 'vehicle',
+        meta: { mobile: 'additional', label: t('orders.list.columns.vehicle') },
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title={t('orders.list.columns.vehicle')} />
+        ),
+        cell: ({ row }) => <OneLine>{row.original.vehicle}</OneLine>,
+      },
+      {
+        accessorKey: 'estimate_state',
+        meta: {
+          mobile: 'details',
+          label: estimateText.columnTitle,
+          filter: { type: 'faceted', title: estimateText.filterTitle, options: estimateText.options },
+        },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={estimateText.columnTitle} />,
+        enableSorting: false,
+        cell: ({ row }) =>
+          isDataTablePendingRow(row.original) ? null : (
+            <EstimateStateBadge state={row.original.estimateState} orderId={row.original.id} short />
+          ),
+      },
       {
         accessorKey: 'openedAt',
         meta: { defaultHidden: true, label: t('orders.list.columns.opened') },
@@ -129,25 +155,6 @@ export function useWorkshopOrderListColumns(
         cell: ({ row }) =>
           isDataTablePendingRow(row.original) ? null : (
             <span className="text-muted-foreground">{row.original.openedAt}</span>
-          ),
-      },
-      {
-        accessorKey: 'status',
-        meta: { mobile: 'status', label: t('orders.list.columns.status') },
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('orders.list.columns.status')} />
-        ),
-        cell: ({ row }) =>
-          isDataTablePendingRow(row.original) ? null : (
-            <div className="flex flex-wrap items-center gap-1">
-              <StatusBadge status={row.original.status} />
-              {(row.original.waitingStates ?? []).map((state) => (
-                <StatusBadge key={state} status={state} />
-              ))}
-              {row.original.warrantyApprovalExpired ? (
-                <Badge variant="destructive">{t('orders.list.approvalExpired')}</Badge>
-              ) : null}
-            </div>
           ),
       },
       {
@@ -178,7 +185,7 @@ export function useWorkshopOrderListColumns(
           const order = row.original
           if (isDataTablePendingRow(order) || !order.pickupPromisedAt) return '–'
           return (
-            <span className="flex flex-wrap items-center gap-2">
+            <span className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:whitespace-nowrap">
               <span>{formatDateTime(order.pickupPromisedAt)}</span>
               {isWorkshopPickupOverdue(order) ? (
                 <Badge variant="destructive">{t('orders.list.overdue')}</Badge>

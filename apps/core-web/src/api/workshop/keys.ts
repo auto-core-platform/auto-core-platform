@@ -11,9 +11,9 @@ export const workshopKeys = {
   orderCursorList: (params: Record<string, string | undefined>) =>
     [...workshopKeys.orderCursorLists(), params] as const,
   orderCappedCounts: () => [...workshopKeys.all, 'orders-capped-count'] as const,
-  /** AUT-4021: under the capped counts, so a create resets it with them (AUT-2497). */
-  orderAllViewCount: (search: string, digest: string | undefined) =>
-    [...workshopKeys.orderCappedCounts(), 'all-view', search, digest] as const,
+  /** AUT-4021, AUT-4033: count of one view tab; under the capped counts, so a create resets it with them (AUT-2497). */
+  orderViewCount: (search: string, digest: string | undefined) =>
+    [...workshopKeys.orderCappedCounts(), 'view', search, digest] as const,
   orderCappedCount: (filters: Record<string, string | undefined>) =>
     [...workshopKeys.orderCappedCounts(), filters] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
