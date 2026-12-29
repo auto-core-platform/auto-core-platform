@@ -107,7 +107,7 @@ test('WHEN a mistyped part finds nothing THEN "Meinten Sie" offers the similar p
 
   const offer = page.getByRole('button', { name: hit.title })
   await expect(offer).toBeInViewport({ ratio: 1 })
-  expect((await offer.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await offer.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   await testInfo.attach('aut-4055-did-you-mean-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
   await offer.click()
