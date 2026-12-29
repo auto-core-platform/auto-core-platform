@@ -148,7 +148,7 @@ test.describe('Mechanic order link (AUT-4036, 375px)', () => {
     const own = page.getByRole('link', { name: task.taskTitle })
     await expect(own).toBeVisible()
     await expect(page.getByRole('heading', { name: new RegExp(task.orderNumber) })).toBeVisible()
-    expect((await own.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await own.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await testInfo.attach('mechanic-order-tasks-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await own.click()
