@@ -86211,6 +86211,10 @@
               }
             ]
           },
+          "loanerVehicleId": {
+            "type": "string",
+            "description": "AUT-3996: set when the car of the order belongs to the loaner fleet."
+          },
           "labor_summary": {
             "description": "Labor margin and efficiency of the order detail (AUT-40). Null-safe: no cost rate or no hours yields null, not 0.",
             "allOf": [

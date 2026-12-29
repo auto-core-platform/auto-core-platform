@@ -27603,6 +27603,8 @@ export interface components {
             /** @description AUT-4049: raised when a full credit note or a supplementary billing reopened the order. */
             billing_round?: number;
             loanerBooking?: components["schemas"]["WorkshopOrderLoanerBookingSummaryDto"] | null;
+            /** @description AUT-3996: set when the car of the order belongs to the loaner fleet. */
+            loanerVehicleId?: string;
             /** @description Labor margin and efficiency of the order detail (AUT-40). Null-safe: no cost rate or no hours yields null, not 0. */
             labor_summary?: components["schemas"]["WorkshopLaborSummaryDto"];
             /** @description Order numbers of the system the order was imported from (AUT-631); empty for an order created in ACP. Order detail only. */

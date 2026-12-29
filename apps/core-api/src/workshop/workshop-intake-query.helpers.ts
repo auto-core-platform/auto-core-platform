@@ -178,7 +178,8 @@ export const ORDER_WITH_INVOICE_RELATIONS = {
   },
   bill_to_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
   approver_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
-  vehicle: true,
+  // AUT-3996: says whether the order is on a car of the loaner fleet.
+  vehicle: { include: { loaner_fleet_entry: { select: { id: true } } } },
   online_booking_request: {
     select: {
       createdAt: true,

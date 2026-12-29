@@ -16,13 +16,10 @@ vi.mock('@/features/actions/use-work-order-action-run-context', () => ({
   useWorkOrderActionRunContext: () => ({ repairLoanerDamages }),
 }))
 
-const order = { id: 'order-1', status: 'COMPLETED', vehicle: { id: 'veh-1' } } as unknown as WorkshopOrder
+const order = { id: 'order-1', status: 'COMPLETED', loanerVehicleId: 'loaner-1', vehicle: { id: 'veh-1' } } as unknown as WorkshopOrder
 const damage = { id: 'd1', loanerVehicleId: 'loaner-1', zone: 'REAR', note: 'Delle', repairOrderId: 'order-1' }
 
 function mockData(damages: unknown[]) {
-  vi.mocked(loanerApi.useLoanerFleet).mockReturnValue({
-    data: { data: [{ id: 'loaner-1', vehicleId: 'veh-1' }] },
-  } as never)
   vi.mocked(loanerApi.useLoanerVehicleDamages).mockReturnValue({ data: { data: damages } } as never)
 }
 
@@ -51,6 +48,10 @@ describe('AUT-3996: damage repaired question on the order', () => {
   it('WHEN the order is still open, has no damage or the role may not edit loaners THEN nothing is asked', () => {
     const open = { ...order, status: 'IN_PROGRESS' } as WorkshopOrder
     expect(renderHook(() => useOrderDamageRepair(open)).result.current).toBeNull()
+    // A customer's car asks for no damages at all.
+    vi.mocked(loanerApi.useLoanerVehicleDamages).mockClear()
+    renderHook(() => useOrderDamageRepair({ ...order, loanerVehicleId: undefined }))
+    expect(loanerApi.useLoanerVehicleDamages).toHaveBeenLastCalledWith(undefined)
     mockData([{ ...damage, repairOrderId: 'other' }])
     expect(renderHook(() => useOrderDamageRepair(order)).result.current).toBeNull()
     mockData([damage])
