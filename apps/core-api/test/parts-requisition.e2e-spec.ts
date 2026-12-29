@@ -1709,9 +1709,10 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(partial.tote_cost_basis).toEqual(new Prisma.Decimal(10));
 
       // AUT-4112: the delivered half is no longer on order.
+      const deliveryDay = new Date().toISOString().slice(0, 10);
       await fixture.prisma.purchaseOrder.update({
         where: { id: purchaseOrderId },
-        data: { expected_delivery_date: new Date('2026-12-22') },
+        data: { expected_delivery_date: new Date(deliveryDay) },
       });
       await expectPickAvailability(fixture, {
         remaining: '0.5',
@@ -1719,7 +1720,7 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         requested: '0',
         purchaseOrder: expect.objectContaining({
           id: purchaseOrderId,
-          expectedDeliveryDate: '2026-12-22',
+          expectedDeliveryDate: deliveryDay,
         }),
       });
 
