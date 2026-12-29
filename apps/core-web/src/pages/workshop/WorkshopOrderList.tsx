@@ -12,10 +12,7 @@ import { WorkshopOrderIntakeDialog } from '@/components/workshop/WorkshopOrderIn
 import { DataTable } from '@/components/data-table/DataTable'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { useWorkshopOrderListState } from '@/api/workshop-order-list'
 import { CURSOR_PAGE_LIMIT } from '@/api/cursor-list'
-import { usePageWithinList } from '@/hooks/use-page-within-list'
-import { useListReturnPosition } from '@/hooks/useListReturnPosition'
 import { finalizeBookingSlug } from '@/lib/booking-slug'
 import { formatLocalIsoDate } from '@/lib/period-presets'
 import { workshopKeys } from '@/api/workshop'
@@ -27,7 +24,8 @@ import { useWorkshopMechanicNames } from './useWorkshopMechanicNames'
 import { useWorkshopOrderListColumns } from './useWorkshopOrderListColumns'
 import { useWorkshopOrderQuickFilter, WorkshopOrderQuickFilters } from './WorkshopOrderQuickFilters'
 import { WorkshopOrderFilterMarks } from './WorkshopOrderFilterMarks'
-import { toWorkshopOrderRowExport, useWorkshopOrderListRows } from './useWorkshopOrderListPendingRows'
+import { toWorkshopOrderRowExport } from './useWorkshopOrderListPendingRows'
+import { useWorkshopOrderListView } from './useWorkshopOrderListView'
 
 /** "Werkstattaufträge" becomes werkstattauftraege-YYYY-MM-DD.csv: umlauts are spelled out, not dropped (AUT-4023). */
 function orderCsvFileName(title: string) {
@@ -105,13 +103,9 @@ export default function WorkshopOrderList() {
   const presentationLatencyRef = useRef<number | null>(null)
   // AUT-4026: a sorted (paged) view shows as many rows at a time as the unsorted one loads.
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: CURSOR_PAGE_LIMIT })
-  const list = useWorkshopOrderListState(queryParams)
-  usePageWithinList(queryParams.page, list.tableProps)
+  const { list, rows, listRef } = useWorkshopOrderListView(queryParams)
   const quick = useWorkshopOrderQuickFilter(queryParams, tableState.setColumnFilters, t, list)
   const peek = usePeekSearchParam()
-  const rows = useWorkshopOrderListRows(list.orders, list.isError)
-  const listRef = useRef<HTMLDivElement | null>(null)
-  useListReturnPosition(listRef, rows.loadedRows.length > 0)
   const mechanicNameById = useWorkshopMechanicNames()
   const { openCreate, dialogProps } = useOrderCreateDialog()
   const columns = useWorkshopOrderListColumns(t, tCommon, mechanicNameById)
