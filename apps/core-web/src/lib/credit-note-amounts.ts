@@ -1,4 +1,5 @@
 import { parseCreditQuantity } from '@/lib/credit-note-quantity'
+import { roundMoney } from '@/lib/money'
 
 export type CreditLineAmounts = { unitPrice: number; taxRate: number; net: number }
 
@@ -12,8 +13,6 @@ type RemainingBalance = {
   originalNet?: string
   originalTax?: string
 }
-
-const roundCents = (value: number) => Math.round(value * 100) / 100
 
 function toFiniteNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null
@@ -41,9 +40,9 @@ function previewAtOriginalPrice(credited: number, remaining: RemainingBalance): 
   // Negative lines (deposit return, discount line) keep their sign; the caps compare magnitudes.
   const sign = Number(originalNet) < 0 ? -1 : 1
   const cap = (value: number, limit: string) => Math.min(Math.abs(value), Math.abs(Number(limit)))
-  const net = sign * cap(roundCents((Number(originalNet) * credited) / originalQty), remainingNet)
-  const tax = sign * cap(roundCents((Number(originalTax) * credited) / originalQty), remainingTax)
-  return roundCents(net + tax)
+  const net = sign * cap(roundMoney((Number(originalNet) * credited) / originalQty), remainingNet)
+  const tax = sign * cap(roundMoney((Number(originalTax) * credited) / originalQty), remainingTax)
+  return roundMoney(net + tax)
 }
 
 /** Expected gross of crediting `quantity` of a line: exact when crediting everything left, else at the original unit price capped at the remainder (pro rata when the original line is unknown). */
@@ -53,7 +52,7 @@ export function previewLineGross(quantity: string, remaining: RemainingBalance):
   const remainingGross = Number(remaining.remainingGross)
   if (credited === null || !(remainingQuantity > 0) || !Number.isFinite(remainingGross)) return 0
   if (credited >= remainingQuantity) return remainingGross
-  return previewAtOriginalPrice(credited, remaining) ?? roundCents((remainingGross * credited) / remainingQuantity)
+  return previewAtOriginalPrice(credited, remaining) ?? roundMoney((remainingGross * credited) / remainingQuantity)
 }
 
 export function sumGross(lines: ReadonlyArray<{ remainingGross: string }>): number {
