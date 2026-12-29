@@ -121,7 +121,10 @@ describe('workshop line reservations (AUT-2038)', () => {
         [partLine({ quantity: dec(1.5) })],
       );
 
-      expect(atp.reserveOnHand).toHaveBeenCalled();
+      expect(atp.reserveOnHand).toHaveBeenCalledWith(
+        { stockId: 'stock-a', quantity: dec(1.5), siteId: 's-1' },
+        tx,
+      );
     });
 
     it('refuses an edit to 1.5 pieces', async () => {

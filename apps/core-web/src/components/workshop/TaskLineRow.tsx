@@ -247,17 +247,20 @@ function stockWord({ state, missingQty }: PartLineStock, t: TFunction<['workshop
   return { text: t(key, { qty: formatNumber(missingQty) }), look: 'text-warning' }
 }
 
+/** What the stock of the site says about a part nobody has ordered. */
+function siteWord(item: TaskLineItem, stock: PartLineStock | undefined, missing: ReadonlySet<string>, t: TFunction<['workshop', 'enums']>): { text: string; look: string } | null {
+  if (stock) return stockWord(stock, t)
+  if (missing.has(item.id)) return { text: t('workshop:taskLineEditor.partMissing'), look: 'text-warning' }
+  return item.catalogItemId ? { text: t('workshop:taskLineEditor.partInStock'), look: 'text-info' } : null
+}
+
 /** An open part says why it is open, as far as the site knows. */
 function usePartSupplyWord(item: TaskLineItem): { text: string; look: string } | null {
   const { t } = useTranslation(['workshop', 'enums'])
   const supply = usePartSupplyState()
   if (item.partExecutionStatus !== 'REQUESTED' && item.partExecutionStatus !== 'PENDING_PICK') return null
-  if ((supply?.lines.get(item.id)?.orders.length ?? 0) > 0) return { text: t('taskLineEditor.partOrdered'), look: 'text-info' }
-  if (!supply?.missingLineIds) return null
-  const stock = supply.stock.get(item.id)
-  if (stock) return stockWord(stock, t)
-  if (supply.missingLineIds.has(item.id)) return { text: t('taskLineEditor.partMissing'), look: 'text-warning' }
-  return item.catalogItemId ? { text: t('taskLineEditor.partInStock'), look: 'text-info' } : null
+  if ((supply?.lines.get(item.id)?.orders.length ?? 0) > 0) return { text: t('workshop:taskLineEditor.partOrdered'), look: 'text-info' }
+  return supply?.missingLineIds ? siteWord(item, supply.stock.get(item.id), supply.missingLineIds, t) : null
 }
 
 function StateDot() {

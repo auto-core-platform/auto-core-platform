@@ -367,7 +367,9 @@ test.describe('Workshop order: stock of a part line (AUT-4057, 375px)', () => {
     await expect(page.getByTestId('line-shortage')).toHaveCount(1)
     const orderLink = row('l-miss').getByRole('link', { name: 'Fehlteil Luftfilter bestellen' })
     const transfer = row('l-miss').getByRole('button', { name: 'Luftfilter aus Graz umlagern' })
-    for (const target of [orderLink, transfer]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    for (const target of [orderLink, transfer]) {
+      await expect.poll(async () => Math.round((await target.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
     await expect(orderLink).toHaveAttribute('href', '/purchase-orders/shortages')
     expect(problems).toEqual([])
