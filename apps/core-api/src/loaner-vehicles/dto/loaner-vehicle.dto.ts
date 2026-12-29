@@ -4,6 +4,7 @@ import {
   IsEnum,
   IsInt,
   IsISO8601,
+  Matches,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -59,6 +60,17 @@ export class CreateLoanerVehicleDto {
   @IsString()
   insuranceNote?: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    format: 'date',
+    description: 'Last day of the insurance cover, YYYY-MM-DD.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  insuranceValidUntil?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -106,6 +118,17 @@ export class UpdateLoanerVehicleDto {
   @Max(300)
   tankLiters?: number | null;
 
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    format: 'date',
+    description: 'Last day of the insurance cover, YYYY-MM-DD.',
+  })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  insuranceValidUntil?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()
@@ -147,6 +170,17 @@ export class LoanerAvailabilityQueryDto {
   asOf?: string;
 }
 
+export class LoanerPickerlDto {
+  @ApiProperty({ description: 'Sticker month, YYYY-MM.' })
+  dueMonth!: string;
+
+  @ApiProperty({
+    format: 'date',
+    description: 'Last tolerated day; no hand-over after it.',
+  })
+  latestValidUntil!: string;
+}
+
 export class LoanerVehicleResponseDto {
   @ApiProperty()
   id!: string;
@@ -175,6 +209,12 @@ export class LoanerVehicleResponseDto {
 
   @ApiProperty({ type: Number, nullable: true })
   tankLiters!: number | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date' })
+  insuranceValidUntil!: string | null;
+
+  @ApiProperty({ type: () => LoanerPickerlDto, nullable: true })
+  pickerl!: LoanerPickerlDto | null;
 
   @ApiProperty()
   active!: boolean;

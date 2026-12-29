@@ -4412,6 +4412,12 @@
       "public": true,
       "params": []
     },
+    "LOANER_PICKERL_EXPIRED": {
+      "public": true,
+      "params": [
+        "validUntil"
+      ]
+    },
     "LOANER_PROTOCOL_ALREADY_SIGNED": {
       "public": true,
       "params": []

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useCreateLoanerBooking, useLoanerAvailability } from '@/api/loaner-vehicles'
+import { LoanerPickerlNotice } from '../LoanerPickerlNotice'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -192,6 +193,11 @@ function OrderLoanerBookDialogContent({ target, onClose }: { target: OrderLoaner
               onSelect={booking.select}
             />
           </div>
+          <LoanerPickerlNotice
+            pickerl={booking.freeVehicles.find((vehicle) => vehicle.id === booking.selected)?.pickerl}
+            from={booking.range.from}
+            to={booking.range.to}
+          />
         </div>
         <DialogFooter className='gap-2 sm:gap-0'>
           <Button variant='outline' className='h-11' onClick={onClose}>

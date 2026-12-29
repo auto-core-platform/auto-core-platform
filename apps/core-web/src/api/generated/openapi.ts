@@ -29640,6 +29640,15 @@ export interface components {
             createdAt: string;
             applied_measurement?: components["schemas"]["AppliedMeasurementSummaryDto"] | null;
         };
+        LoanerPickerlDto: {
+            /** @description Sticker month, YYYY-MM. */
+            dueMonth: string;
+            /**
+             * Format: date
+             * @description Last tolerated day; no hand-over after it.
+             */
+            latestValidUntil: string;
+        };
         LoanerVehicleResponseDto: {
             id: string;
             siteId: string;
@@ -29651,6 +29660,9 @@ export interface components {
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
             tankLiters: number | null;
+            /** Format: date */
+            insuranceValidUntil: string | null;
+            pickerl: components["schemas"]["LoanerPickerlDto"] | null;
             active: boolean;
             prepareAfterReturn: boolean;
             /** Format: date-time */
@@ -29755,6 +29767,8 @@ export interface components {
             /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
+            /** @description Only on the booking detail. */
+            pickerl?: components["schemas"]["LoanerPickerlDto"] | null;
             vehicle: components["schemas"]["LoanerBookingFleetVehicleDto"] | null;
             legalEntity?: components["schemas"]["LoanerBookingLegalEntityDto"] | null;
         };
@@ -29835,6 +29849,11 @@ export interface components {
             /** @description Incl. VAT. */
             dailyRateCents?: number;
             insuranceNote?: string;
+            /**
+             * Format: date
+             * @description Last day of the insurance cover, YYYY-MM-DD.
+             */
+            insuranceValidUntil?: string | null;
             active?: boolean;
         };
         UpdateLoanerVehicleDto: {
@@ -29846,6 +29865,11 @@ export interface components {
             insuranceNote?: string | null;
             /** @description Tank size in litres. */
             tankLiters?: number | null;
+            /**
+             * Format: date
+             * @description Last day of the insurance cover, YYYY-MM-DD.
+             */
+            insuranceValidUntil?: string | null;
             active?: boolean;
             /** @description After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE. */
             prepareAfterReturn?: boolean;

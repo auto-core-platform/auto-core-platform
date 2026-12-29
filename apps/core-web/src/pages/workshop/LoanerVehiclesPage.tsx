@@ -18,6 +18,8 @@ import { LoanerHandOverDialog } from './LoanerHandOverDialog'
 import { LoanerFleetDialogs, LoanerInactiveFilter, useLoanerFleetManagement } from './use-loaner-fleet-management'
 import { LoanerBookingFormDialog, type LoanerBookingFormTarget } from './LoanerBookingFormDialog'
 import { LoanerVehicleBookingsCard } from './components/LoanerVehicleBookingsCard'
+import { LoanerInsuranceCard } from './components/LoanerInsuranceCard'
+import { LoanerDueHints } from './LoanerDueHints'
 import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
 import { LoanerOverdueCard } from './components/LoanerOverdueCard'
 import {
@@ -93,6 +95,12 @@ export default function LoanerVehiclesPage() {
       accessorKey: 'vehicleLabel',
       meta: { mobile: 'subtitle' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('loaner.columns.vehicle')} />,
+    },
+    {
+      id: 'due',
+      meta: { mobile: 'additional' },
+      header: t('loaner.columns.due'),
+      cell: ({ row }) => <LoanerDueHints pickerl={row.original.pickerl} insuranceValidUntil={row.original.insuranceValidUntil} />,
     },
     {
       accessorKey: 'customerName',
@@ -248,6 +256,8 @@ export default function LoanerVehiclesPage() {
       <LoanerNotPickedUpCard data={notPickedUpData} buttonProps={bookingButtonProps} />
 
       <LoanerOverdueCard data={overdueData} buttonProps={bookingButtonProps} />
+
+      <LoanerInsuranceCard fleet={fleetData} />
 
       <LoanerOpenFeesCard />
 
