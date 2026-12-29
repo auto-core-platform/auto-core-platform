@@ -448,6 +448,9 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
     const { orderId, taskId } = await answered('KULANZ', {
       status: 'APPROVED_IN_PART',
       approvalNumber: '4749',
+      validUntil: new Date(Date.now() + 30 * 86_400_000)
+        .toISOString()
+        .slice(0, 10),
       laborSharePct: 50,
       partsSharePct: 50,
     });
