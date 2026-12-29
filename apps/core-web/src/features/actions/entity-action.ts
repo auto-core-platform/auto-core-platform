@@ -141,6 +141,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderCreateWarrantyClaim: 'workOrder.createWarrantyClaim',
   workOrderImportMeasurement: 'workOrder.importMeasurement',
   workOrderLoanerBook: 'workOrder.loanerBook',
+  workOrderLoanerMatchPickup: 'workOrder.loanerMatchPickup',
   workOrderResumeWaitingTasks: 'workOrder.resumeWaitingTasks',
   workOrderConfirmReadyEmail: 'workOrder.confirmReadyEmail',
   workOrderReadyPhoneInformed: 'workOrder.readyPhoneInformed',

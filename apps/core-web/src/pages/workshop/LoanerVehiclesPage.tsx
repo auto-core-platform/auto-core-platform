@@ -20,6 +20,8 @@ import { LoanerBookingFormDialog, type LoanerBookingFormTarget } from './LoanerB
 import { LoanerVehicleBookingsCard } from './components/LoanerVehicleBookingsCard'
 import { LoanerTodayCard } from './components/LoanerTodayCard'
 import { LoanerContactDialog } from './LoanerContactDialog'
+import { LoanerInsuranceCard } from './components/LoanerInsuranceCard'
+import { LoanerDueHints } from './LoanerDueHints'
 import {
   useCancelLoanerBooking,
   useLoanerBookings,
@@ -97,6 +99,12 @@ export default function LoanerVehiclesPage() {
       accessorKey: 'vehicleLabel',
       meta: { mobile: 'subtitle' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('loaner.columns.vehicle')} />,
+    },
+    {
+      id: 'due',
+      meta: { mobile: 'additional' },
+      header: t('loaner.columns.due'),
+      cell: ({ row }) => <LoanerDueHints pickerl={row.original.pickerl} insuranceValidUntil={row.original.insuranceValidUntil} />,
     },
     {
       accessorKey: 'customerName',
@@ -272,6 +280,8 @@ export default function LoanerVehiclesPage() {
         />
         </div>
       ) : null}
+
+      <LoanerInsuranceCard fleet={fleetData} />
 
       <LoanerOpenFeesCard />
 
