@@ -48,6 +48,7 @@ function workshopOrderListFilters(queryParams: DataTableQueryParams) {
     customerId: valueOf('customer_id'),
     statuses: valueOf('statuses'),
     estimateStates: valueOf('estimate_state'),
+    mechanicIds: valueOf('mechanicId'),
     scheduledFrom: valueOf('scheduled_from'),
     scheduledBefore: valueOf('scheduled_before'),
     workshopDay: valueOf('workshop_day'),

@@ -117,6 +117,7 @@ export class WorkshopOrderListService {
       | 'pickupFrom'
       | 'pickupBefore'
       | 'estimateStates'
+      | 'mechanicIds'
       | 'waitingTasks'
       | 'includeDue'
       | 'readyForPickup'

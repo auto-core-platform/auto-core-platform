@@ -12,6 +12,7 @@ import {
   ESTIMATE_STATES_PATTERN,
   WORKSHOP_ORDER_ESTIMATE_STATES,
 } from '../workshop-order-estimate-state.js';
+import { MECHANIC_IDS_PATTERN } from '../workshop-order-list-sort.js';
 
 const WORKSHOP_ORDER_STATUSES_PATTERN =
   /^(SCHEDULED|INTAKE|IN_PROGRESS|COMPLETED|INVOICED|CANCELLED)(,(SCHEDULED|INTAKE|IN_PROGRESS|COMPLETED|INVOICED|CANCELLED))*$/;
@@ -71,6 +72,14 @@ export class WorkshopOrderStatusScheduleFilterDto {
   estimateStates?: string;
 
   @ApiPropertyOptional({
+    description:
+      'AUT-4025: comma-separated mechanic ids of the order; `none` stands for orders without a mechanic.',
+  })
+  @IsOptional()
+  @Matches(MECHANIC_IDS_PATTERN)
+  mechanicIds?: string;
+
+  @ApiPropertyOptional({
     enum: ['true'],
     description:
       'AUT-2034, AUT-4022: `true` returns only orders with a task waiting for parts or for the customer, or with a sent estimate that is still unanswered.',
@@ -100,7 +109,7 @@ export class WorkshopOrderStatusScheduleFilterDto {
   @ApiPropertyOptional({
     enum: ['true'],
     description:
-      'AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.',
+      'AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state, mechanic or waiting tasks.',
   })
   @IsOptional()
   @IsIn(['true'])
@@ -129,7 +138,10 @@ export class FindAllWorkshopOrdersQueryDto extends WorkshopOrderStatusScheduleFi
   @IsString()
   pageSize?: string;
 
-  @ApiPropertyOptional({ description: 'Field name to sort by' })
+  @ApiPropertyOptional({
+    description:
+      'Field name to sort by; an unknown one answers 400 `LIST_SORT_UNSUPPORTED`. `scheduledStartAt`, `plate` and `mechanicId` list empty values last.',
+  })
   @IsOptional()
   @IsString()
   sortField?: string;
