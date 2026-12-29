@@ -1,13 +1,8 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 
 import {
-  fetchOrderDocument,
-  fetchOrderPhoto,
   ORDER_DOCUMENT_CATEGORIES,
-  useDeleteOrderDocument,
-  useRestoreOrderDocument,
   useSetOrderDocumentCategory,
   type OrderDocument,
   type OrderDocumentCategory,
@@ -18,9 +13,9 @@ import { createOrderDocumentRowActions, type OrderDocumentRowContext } from '@/f
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { can } from '@/access/access'
-import { triggerBlobDownload } from '@/lib/download'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
+import { attempt, useOrderFileRunners } from '../hooks/useOrderFileRunners'
+import { documentTarget, photoName, photoTarget } from './order-file-targets'
 
 const BUTTON = 'min-h-11 min-w-11 sm:pointer-fine:min-h-8'
 
@@ -28,15 +23,6 @@ function useRowActions() {
   const { t } = useTranslation('workshop')
   const actions = useMemo(() => createOrderDocumentRowActions(t), [t])
   return { actions, access: useActionAccess() }
-}
-
-/** Runs a request and says why it failed. */
-async function attempt(request: () => Promise<unknown>, failure: string) {
-  try {
-    await request()
-  } catch (error) {
-    toast.error(getErrorMessage(error, failure))
-  }
 }
 
 function meta(person: string | null, at: string) {
@@ -47,14 +33,12 @@ export function OrderDocumentRow({ orderId, document }: { orderId: string; docum
   const { t } = useTranslation('workshop')
   const { actions, access } = useRowActions()
   const [open, remove, restore] = actions
-  const { mutateAsync: deleteDocument, isPending: deleting } = useDeleteOrderDocument(orderId)
-  const { mutateAsync: restoreDocument, isPending: restoring } = useRestoreOrderDocument(orderId)
+  const { run, deleting, restoring } = useOrderFileRunners(orderId)
   const { mutateAsync: setCategory } = useSetOrderDocumentCategory(orderId)
   const context: OrderDocumentRowContext = {
-    open: () =>
-      void attempt(async () => triggerBlobDownload(await fetchOrderDocument(orderId, document.id), document.fileName), t('orderDocuments.openFailed')),
-    remove: () => void attempt(() => deleteDocument(document.id), t('orderDocuments.deleteFailed')),
-    restore: () => void attempt(() => restoreDocument(document.id), t('orderDocuments.restoreFailed')),
+    open: () => run.open(documentTarget(document)),
+    remove: () => run.remove(document.id),
+    restore: () => run.restore(document.id),
   }
   const buttonProps = { record: document, runContext: context, access, variant: 'ghost', size: 'sm', className: BUTTON } as const
 
@@ -110,11 +94,10 @@ export function OrderPhotoRow({ orderId, photo }: { orderId: string; photo: Orde
   const { t } = useTranslation('workshop')
   const { actions, access } = useRowActions()
   const [open] = actions
-  const source = photo.source === 'CHECK_IN' ? t('orderDocuments.fromCheckIn') : (photo.taskTitle ?? t('orderDocuments.fromTask'))
-  const name = `${t('orderDocuments.category.PHOTO')} · ${source}`
+  const { run } = useOrderFileRunners(orderId)
+  const name = photoName(t, photo)
   const context: OrderDocumentRowContext = {
-    open: () =>
-      void attempt(async () => triggerBlobDownload(await fetchOrderPhoto(orderId, photo.id), `${photo.id}.${photo.mimeType.split('/')[1]}`), t('orderDocuments.openFailed')),
+    open: () => run.open(photoTarget(t, photo)),
     remove: () => undefined,
     restore: () => undefined,
   }

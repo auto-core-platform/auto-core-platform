@@ -37,6 +37,7 @@ import {
   VehicleDocumentDto,
   WorkshopOrderDocumentsDto,
 } from '../vehicle-document/vehicle-document.dto.js';
+import { VehicleDocumentUploadInterceptor } from '../vehicle-document/vehicle-document-upload.interceptor.js';
 import { WorkshopOrderDocumentService } from './workshop-order-document.service.js';
 
 /** AUT-4038: the files of a workshop order. They are internal and never go onto customer documents. */
@@ -58,6 +59,7 @@ export class WorkshopOrderDocumentController {
   @Post('documents')
   @HttpCode(HttpStatus.CREATED)
   @UseInterceptors(
+    VehicleDocumentUploadInterceptor,
     FileInterceptor('file', {
       limits: { fileSize: VEHICLE_DOCUMENT_MAX_BYTES },
     }),

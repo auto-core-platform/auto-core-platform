@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { fetchWithAuth } from '@/api/client'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { OrderDocumentsCard } from './OrderDocumentsCard'
 
@@ -141,6 +142,49 @@ describe('OrderDocumentsCard (AUT-4038)', () => {
       expect(calls()).toContain('DELETE /api/workshop/orders/wo-1/documents/doc-1')
       expect(calls()).toContain('POST /api/workshop/orders/wo-1/documents/doc-2/restore')
     })
+  })
+
+  it('saves the kind that is chosen for a file', async () => {
+    listed = { documents: [report], photos: [] }
+    renderCard()
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Art: gutachten.pdf' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Versicherung' }))
+    await waitFor(() => expect(calls()).toContain('PATCH /api/workshop/orders/wo-1/documents/doc-1'))
+    const patch = vi.mocked(fetchWithAuth).mock.calls.find(([, init]) => init?.method === 'PATCH')
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ category: 'INSURANCE' })
+  })
+
+  it('offers download, delete and undo in Cmd+K, one entry per file', async () => {
+    listed = { documents: [report, removed], photos: [intakePhoto] }
+    renderCard()
+    await screen.findByTestId('order-document')
+    const palette = renderHook(() => useCurrentRecordActions({ entity: 'workshop_order', id: 'wo-1' }))
+    const entry = (id: string) => palette.result.current.find((action) => action.id === id)
+    await waitFor(() => expect(entry('orderDocument.open')?.children).toHaveLength(2))
+    expect(entry('orderDocument.open')?.label).toBe('Datei herunterladen')
+    expect(entry('orderDocument.delete')?.children?.map((child) => child.label)).toEqual(['gutachten.pdf'])
+    expect(entry('orderDocument.restore')?.children?.map((child) => child.label)).toEqual(['alt.pdf'])
+
+    act(() => {
+      for (const child of entry('orderDocument.open')?.children ?? []) child.onSelect?.()
+      entry('orderDocument.delete')?.children?.[0].onSelect?.()
+      entry('orderDocument.restore')?.children?.[0].onSelect?.()
+    })
+    await waitFor(() => {
+      expect(calls()).toContain('GET /api/workshop/orders/wo-1/documents/doc-1/content')
+      expect(calls()).toContain('GET /api/workshop/orders/wo-1/photos/media-1/content')
+      expect(calls()).toContain('DELETE /api/workshop/orders/wo-1/documents/doc-1')
+      expect(calls()).toContain('POST /api/workshop/orders/wo-1/documents/doc-2/restore')
+    })
+  })
+
+  it('offers accounting only the download in Cmd+K', async () => {
+    authState.role = 'ACCOUNTING'
+    listed = { documents: [report, removed], photos: [] }
+    renderCard()
+    await screen.findByTestId('order-document')
+    const palette = renderHook(() => useCurrentRecordActions({ entity: 'workshop_order', id: 'wo-1' }))
+    await waitFor(() => expect(palette.result.current.map((action) => action.id)).toEqual(['orderDocument.open']))
   })
 
   it('says why a delete failed', async () => {

@@ -54,6 +54,13 @@ export async function prepareDocumentFile(
   };
 }
 
+export function vehicleDocumentTooLarge(): PayloadTooLargeException {
+  return new PayloadTooLargeException({
+    code: 'VEHICLE_DOCUMENT_TOO_LARGE',
+    message: 'The file exceeds the 20 MB upload limit.',
+  });
+}
+
 function requireBody(file: VehicleDocumentUpload): Buffer {
   const body = file?.buffer;
   if (!body?.length) {
@@ -63,10 +70,7 @@ function requireBody(file: VehicleDocumentUpload): Buffer {
     });
   }
   if (body.length > VEHICLE_DOCUMENT_MAX_BYTES) {
-    throw new PayloadTooLargeException({
-      code: 'VEHICLE_DOCUMENT_TOO_LARGE',
-      message: 'The file exceeds the 20 MB upload limit.',
-    });
+    throw vehicleDocumentTooLarge();
   }
   return body;
 }

@@ -2,9 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { INestApplication } from '@nestjs/common';
+import { WorkshopMediaPurpose } from '@prisma/client';
 import sharp from 'sharp';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { createObjectStorage } from '../src/common/storage/object-storage.factory.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   createEstimateTestApp,
@@ -39,7 +41,10 @@ describe('Workshop order documents (e2e, AUT-4038)', () => {
   let techToken: string;
   let accountingToken: string;
   let orderId: string;
-  const previousEnv = STORAGE_ENV.map((key) => [key, process.env[key]] as const);
+  let customerId: string;
+  const previousEnv = STORAGE_ENV.map(
+    (key) => [key, process.env[key]] as const,
+  );
 
   const api = () => request(app.getHttpServer());
   const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -103,6 +108,7 @@ describe('Workshop order documents (e2e, AUT-4038)', () => {
         address_country: 'AT',
       },
     });
+    customerId = customer.id;
     ({ orderId } = await createOrderWithTask({
       app,
       prisma,
@@ -125,8 +131,12 @@ describe('Workshop order documents (e2e, AUT-4038)', () => {
   });
 
   it('keeps a PDF and a picture with kind, person and time, and serves them', async () => {
-    const report = await upload(PDF, 'Gutachten Müller.pdf', adminToken, 'REPORT')
-      .expect(201);
+    const report = await upload(
+      PDF,
+      'Gutachten Müller.pdf',
+      adminToken,
+      'REPORT',
+    ).expect(201);
     expect(report.body).toMatchObject({
       category: 'REPORT',
       fileName: 'Gutachten Müller.pdf',
@@ -199,6 +209,126 @@ describe('Workshop order documents (e2e, AUT-4038)', () => {
     expect(await find()).toMatchObject({ deletedAt: null, deletedBy: null });
   });
 
+  it('rejects a file over 20 MB with its code', async () => {
+    const big = Buffer.alloc(20 * 1024 * 1024 + 1);
+    big.write('%PDF-1.4');
+    const res = await upload(big, 'gross.pdf').expect(413);
+    expect(res.body.code).toBe('VEHICLE_DOCUMENT_TOO_LARGE');
+  });
+
+  it('takes the files along to a corrected vehicle, so deleting the old one loses nothing', async () => {
+    const { orderId: moved } = await createOrderWithTask({
+      app,
+      prisma,
+      headers: bearer(adminToken),
+      tenantId,
+      customerId,
+    });
+    const url = `/api/workshop/orders/${moved}/documents`;
+    const { body } = await api()
+      .post(url)
+      .set(bearer(adminToken))
+      .attach('file', PDF, 'gutachten.pdf')
+      .expect(201);
+    const before = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: moved },
+    });
+    const right = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'VW',
+        model: 'Golf',
+        year: 2021,
+        vin: 'AUT4038RIGHTVEHICLE',
+        customer_id: customerId,
+      },
+    });
+
+    await api()
+      .patch(`/api/workshop/orders/${moved}`)
+      .set(bearer(adminToken))
+      .send({ vehicleId: right.id })
+      .expect(200);
+    const stored = await prisma.vehicleDocument.findFirstOrThrow({
+      where: { id: body.id },
+    });
+    expect(stored.vehicle_id).toBe(right.id);
+    expect(stored.storage_key).toContain(`/vehicles/${right.id}/media/`);
+
+    await api()
+      .delete(`/api/vehicles/${before.vehicle_id}`)
+      .set(bearer(adminToken))
+      .expect(204);
+    await api()
+      .get(`${url}/${body.id}/content`)
+      .set(bearer(adminToken))
+      .expect(200);
+  });
+
+  it('lists and serves intake and task photos, but not the signature', async () => {
+    const employee = await prisma.employee.create({
+      data: { tenant_id: tenantId, name: 'Foto Mechanik', role: 'MECHANIC' },
+    });
+    const task = await prisma.workshopTask.findFirstOrThrow({
+      where: { workshop_order_id: orderId },
+    });
+    const bytes = await png();
+    const seed = async (
+      purpose: WorkshopMediaPurpose,
+      taskId: string | null,
+    ) => {
+      const key = `tenants/${tenantId}/orders/${orderId}/${purpose}-${taskId}.png`;
+      await createObjectStorage().putObject({
+        bucket: 'e2e-workshop-media',
+        key,
+        body: bytes,
+        contentType: 'image/png',
+      });
+      return prisma.workshopMedia.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: orderId,
+          workshop_task_id: taskId,
+          uploaded_by_employee_id: employee.id,
+          purpose,
+          storage_bucket: 'e2e-workshop-media',
+          storage_key: key,
+          url_strategy: 'SIGNED',
+          mime_type: 'image/png',
+          size_bytes: bytes.length,
+        },
+      });
+    };
+    const intake = await seed('CHECK_IN', null);
+    const work = await seed('GENERAL', task.id);
+    const signature = await seed('CHECK_IN_SIGNATURE', null);
+    const photoUrl = (id: string) =>
+      `/api/workshop/orders/${orderId}/photos/${id}/content`;
+
+    const listed = await list().expect(200);
+    expect(listed.body.photos.map((p: { id: string }) => p.id).sort()).toEqual(
+      [intake.id, work.id].sort(),
+    );
+    expect(listed.body.photos).toContainEqual(
+      expect.objectContaining({
+        id: work.id,
+        source: 'TASK',
+        taskTitle: 'Inspektion',
+        uploadedBy: 'Foto Mechanik',
+      }),
+    );
+    for (const { id } of [intake, work]) {
+      const res = await api()
+        .get(photoUrl(id))
+        .set(bearer(adminToken))
+        .expect(200);
+      expect(res.headers['content-type']).toContain('image/png');
+    }
+    await api().get(photoUrl(signature.id)).set(bearer(adminToken)).expect(404);
+    await api().get(photoUrl(intake.id)).set(bearer(otherToken)).expect(404);
+    await api().get(photoUrl(intake.id)).set(bearer(techToken)).expect(403);
+  });
+
   it('rejects other file types and a missing file with a code', async () => {
     const wrong = await upload(Buffer.from('plain text'), 'a.txt').expect(415);
     expect(wrong.body.code).toBe('VEHICLE_DOCUMENT_TYPE_UNSUPPORTED');
@@ -228,6 +358,12 @@ describe('Workshop order documents (e2e, AUT-4038)', () => {
     const url = `${documentsUrl()}/${body.id}`;
     await list(techToken).expect(403);
     await api().get(`${url}/content`).set(bearer(techToken)).expect(403);
+    await api()
+      .get(
+        `${documentsUrl().replace('documents', 'photos')}/${body.id}/content`,
+      )
+      .set(bearer(techToken))
+      .expect(403);
     await list(accountingToken).expect(200);
     for (const token of [techToken, accountingToken]) {
       await upload(PDF, 'no.pdf', token).expect(403);

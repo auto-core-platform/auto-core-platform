@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma, VehicleDocumentCategory } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -15,6 +15,8 @@ export type VehicleDocumentScope = {
   vehicleId: string;
   workshopOrderId: string;
 };
+
+type StoredAt = { bucket: string; key: string };
 
 const PERSON = { select: { firstName: true, lastName: true, email: true } };
 
@@ -51,6 +53,8 @@ function toDto(row: Row): VehicleDocumentDto {
 /** The shared file store of a vehicle (AUT-4038). The caller has checked that the scope is visible to the user. */
 @Injectable()
 export class VehicleDocumentService {
+  private readonly logger = new Logger(VehicleDocumentService.name);
+
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(VehicleDocumentStorage)
@@ -107,7 +111,7 @@ export class VehicleDocumentService {
       });
       return toDto(row);
     } catch (error) {
-      await this.storage.remove(stored);
+      await this.discard([stored]);
       throw error;
     }
   }
@@ -158,6 +162,85 @@ export class VehicleDocumentService {
       key: row.storage_key,
     });
     return { bytes, mimeType: row.mime_type, fileName: row.file_name };
+  }
+
+  /**
+   * Takes an order's files along to another vehicle (AUT-4038). The objects lie below the vehicle's media prefix,
+   * so they are copied first; `change` writes the new places in its transaction, and the old objects go afterwards.
+   * Deleted entries move too, they can still be restored.
+   */
+  async withFilesMoved<T>(
+    target: VehicleDocumentScope,
+    change: (
+      repoint: (tx: Prisma.TransactionClient) => Promise<void>,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const moves = await this.copyToVehicle(target);
+    let result: T;
+    try {
+      result = await change(async (tx) => {
+        for (const { id, to } of moves) {
+          await tx.vehicleDocument.updateMany({
+            where: { id, tenant_id: target.tenantId },
+            data: {
+              vehicle_id: target.vehicleId,
+              storage_bucket: to.bucket,
+              storage_key: to.key,
+            },
+          });
+        }
+      });
+    } catch (error) {
+      await this.discard(moves.map((move) => move.to));
+      throw error;
+    }
+    await this.discard(moves.map((move) => move.from));
+    return result;
+  }
+
+  private async copyToVehicle(target: VehicleDocumentScope) {
+    const { tenantId, vehicleId, workshopOrderId } = target;
+    // An unknown vehicle gets no objects; the change itself refuses it.
+    const vehicle = await this.prisma.vehicle.findFirst({
+      where: { id: vehicleId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!vehicle) return [];
+    const rows = await this.prisma.vehicleDocument.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_order_id: workshopOrderId,
+        vehicle_id: { not: vehicleId },
+      },
+    });
+    const moves: { id: string; from: StoredAt; to: StoredAt }[] = [];
+    try {
+      for (const row of rows) {
+        const from = { bucket: row.storage_bucket, key: row.storage_key };
+        const to = await this.storage.store({
+          tenantId,
+          vehicleId,
+          documentId: row.id,
+          extension: row.mime_type === 'application/pdf' ? 'pdf' : 'jpg',
+          bytes: await this.storage.read(from),
+          contentType: row.mime_type,
+        });
+        moves.push({ id: row.id, from, to });
+      }
+    } catch (error) {
+      await this.discard(moves.map((move) => move.to));
+      throw error;
+    }
+    return moves;
+  }
+
+  /** A leftover object is only logged; it must not turn a finished or refused change into another error. */
+  private async discard(objects: StoredAt[]): Promise<void> {
+    for (const object of objects) {
+      await this.storage.remove(object).catch((error: unknown) => {
+        this.logger.warn(`Could not remove ${object.key}: ${String(error)}`);
+      });
+    }
   }
 
   private async update(

@@ -7,12 +7,18 @@ import { useOrderDocuments, type OrderDocuments } from '@/api/workshop/order-fil
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { createOrderDocumentAddActions, type OrderDocumentAddContext } from '@/features/actions/order-document-actions'
+import {
+  createOrderDocumentAddActions,
+  createOrderDocumentFileActions,
+  type OrderDocumentAddContext,
+} from '@/features/actions/order-document-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { cn } from '@/lib/utils'
 import { useOrderDocumentUploads } from '../hooks/useOrderDocumentUploads'
+import { useOrderFileRunners } from '../hooks/useOrderFileRunners'
+import { documentTarget, photoTarget } from './order-file-targets'
 import { OrderDocumentRow, OrderPhotoRow } from './OrderDocumentRows'
 
 const ACCEPTED = 'application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.pdf,.heic,.heif'
@@ -110,12 +116,31 @@ function DocumentListState({ orderId, query }: { orderId: string; query: ReturnT
   )
 }
 
+/** Offers download, delete and undo of the listed files in Cmd+K. */
+function usePublishFileActions(order: WorkshopOrder, data: OrderDocuments | undefined) {
+  const { t } = useTranslation('workshop')
+  const access = useActionAccess()
+  const { run } = useOrderFileRunners(order.id)
+  const definitions = useMemo(() => {
+    const documents = data?.documents ?? []
+    const live = documents.filter((document) => !document.deletedAt).map(documentTarget)
+    return createOrderDocumentFileActions(t, {
+      open: [...live, ...(data?.photos ?? []).map((photo) => photoTarget(t, photo))],
+      remove: live,
+      restore: documents.filter((document) => document.deletedAt).map(documentTarget),
+    })
+  }, [t, data])
+  const record = useMemo(() => ({ id: order.id }), [order.id])
+  usePublishCurrentRecordActions('workshop_order', record, definitions, run, access, order.order_number ?? order.id)
+}
+
 /** AUT-4038: reports, insurance approvals and photos of an order. Internal; no customer document shows them. */
 export function OrderDocumentsCard({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
   const access = useActionAccess()
   const canRead = can(access, 'workshop.order.read')
   const query = useOrderDocuments(order.id, canRead)
+  usePublishFileActions(order, query.data)
   if (!canRead) return null
   return (
     <Card data-testid="order-documents-card">
