@@ -88,6 +88,20 @@ describe('NotificationOutboxWorkerService', () => {
     );
   });
 
+  it('attaches the calendar file of an appointment mail (AUT-4132)', async () => {
+    arrange(makeRow({ calendar_ics: 'BEGIN:VCALENDAR' }));
+
+    await service.deliver('outbox-1', 'tenant-1', NOW, LIVE_OFF);
+
+    expect(provider.send.mock.calls[0][0].attachments).toEqual([
+      {
+        filename: 'appointment.ics',
+        contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
+        content: Buffer.from('BEGIN:VCALENDAR'),
+      },
+    ]);
+  });
+
   describe('PUSH rows (ADR-0033)', () => {
     const pushRow = () =>
       makeRow({

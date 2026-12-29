@@ -74,22 +74,31 @@ export function salesOrderDetailQueryOptions(id: string) {
         queryKey: salesOrderKeys.detail(id),
         queryFn: async () => {
             const response = await fetchWithAuth(`/api/sales-orders/${id}`)
-            if (!response.ok) throw new Error('Failed to fetch sales order')
+            await throwIfSalesResponseNotOk(response, i18n.t('sales:orders.detail.loadFailed'))
             return response.json() as Promise<SalesOrder>
         },
         staleTime: DETAIL_PREFETCH_STALE_MS,
         gcTime: DETAIL_PREFETCH_GC_MS,
+        // Without a network the request fails and the page says so, instead of waiting paused.
+        // Set here, not on the page: the page joins a prefetch of the list that is still running.
+        networkMode: 'always' as const,
     }
 }
 
 /** How often the open detail page asks for changes of other people. */
 const LIVE_REFETCH_MS = 10_000
 
+/** A refetch without data shows the loading picture again, so a failed first load waits for "try again". */
+function liveRefetchInterval(query: { state: { data: unknown; status: string } }): number | false {
+    return query.state.data === undefined && query.state.status === 'error' ? false : LIVE_REFETCH_MS
+}
+
 export function useSalesOrder(id: string, options?: { live?: boolean }) {
     return useQuery<SalesOrder>({
         ...salesOrderDetailQueryOptions(id),
         enabled: !!id,
-        ...(options?.live ? { staleTime: 0, refetchInterval: LIVE_REFETCH_MS } : {}),
+        refetchOnReconnect: true,
+        ...(options?.live ? { staleTime: 0, refetchInterval: liveRefetchInterval } : {}),
     })
 }
 

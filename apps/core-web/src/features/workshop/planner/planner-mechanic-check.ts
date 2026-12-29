@@ -74,6 +74,8 @@ export type PlannerMoveMechanicConflict = {
   date: string
   away: PlannerEmployeeAway | null
   overlapOrderNumber: string | null
+  /** Asked for a new end rather than a move: the dialog words it that way. */
+  durationChange?: boolean
   /** The appointment at drop time (AUT-4121). */
   seen?: SeenSlot
 }

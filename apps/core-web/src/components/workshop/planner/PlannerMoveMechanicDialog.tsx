@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import {
   AlertDialog,
@@ -55,6 +56,14 @@ function PlannerMoveMechanicChoices({
   )
 }
 
+function conflictQuestion(t: TFunction<'workshop'>, conflict: PlannerMoveMechanicConflict | null) {
+  const values = { orderNumber: conflict?.orderNumber ?? '', other: conflict?.overlapOrderNumber ?? '' }
+  const suffix = conflict?.durationChange ? 'Duration' : ''
+  return conflict?.away
+    ? t(`planner.moveMechanic.awayDescription${suffix}`, values)
+    : t(`planner.moveMechanic.overlapDescription${suffix}`, values)
+}
+
 /** Question after dropping a booking on a day where its mechanic is absent or already booked. */
 export function PlannerMoveMechanicDialog({
   conflict,
@@ -76,14 +85,7 @@ export function PlannerMoveMechanicDialog({
           <AlertDialogTitle>{conflict?.away
               ? t('planner.moveMechanic.awayTitle', { name: mechanicName, date })
               : t('planner.moveMechanic.overlapTitle', { name: mechanicName, date })}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {conflict?.away
-              ? t('planner.moveMechanic.awayDescription', { orderNumber: conflict.orderNumber })
-              : t('planner.moveMechanic.overlapDescription', {
-                  orderNumber: conflict?.orderNumber ?? '',
-                  other: conflict?.overlapOrderNumber ?? '',
-                })}
-          </AlertDialogDescription>
+          <AlertDialogDescription>{conflictQuestion(t, conflict)}</AlertDialogDescription>
         </AlertDialogHeader>
         <PlannerMoveMechanicChoices candidates={candidates} onChange={onChangeMechanic} />
         <AlertDialogFooter className="gap-2 sm:space-x-0">
@@ -96,7 +98,7 @@ export function PlannerMoveMechanicDialog({
           </Button>
           )}
           <Button type="button" className="min-h-11" onClick={onAnyway}>
-            {t('planner.moveMechanic.anyway')}
+            {t(conflict?.durationChange ? 'planner.moveMechanic.anywayDuration' : 'planner.moveMechanic.anyway')}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
