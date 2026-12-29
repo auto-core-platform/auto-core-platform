@@ -55,7 +55,7 @@ import { handlePickFailure } from '@/features/workshop/pick-failure'
 import { usePickWaiting } from '@/features/workshop/use-pick-waiting'
 import type { PickWaiting } from '@/features/workshop/use-pick-waiting'
 import { PickDrawerActions } from '@/features/workshop/components/PickDrawerActions'
-import { UnsavedChangesDialog } from '@/components/hr/UnsavedChangesDialog'
+import { PickWaitingLeave } from '@/features/workshop/components/PickWaitingLeave'
 import type { PickLineError } from '@/features/workshop/pick-failure'
 import { getOrderedQuantity, getPickableQuantity } from '@/features/workshop/pick-availability'
 import { usePickTakeFromStock } from '@/features/workshop/use-pick-take-from-stock'
@@ -938,11 +938,7 @@ export function WorkshopOrderPickDrawer({
           waiting={waiting}
         />
       </SheetContent>
-      <UnsavedChangesDialog
-        open={waiting.isAskingToLeave}
-        onOpenChange={(next) => !next && waiting.stay()}
-        onDiscard={waiting.discard}
-      />
+      <PickWaitingLeave waiting={waiting} />
     </Sheet>
   )
 }

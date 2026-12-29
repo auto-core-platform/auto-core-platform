@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 import { useOnBackOnline } from '@/hooks/useOnlineStatus'
-import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
 
 /**
  * AUT-4083: a pick confirmed without network waits here, only as long as the drawer is open. Closing the drawer or
- * leaving the page asks first and drops it, so nothing is booked behind the user's back.
+ * leaving the page asks first and drops it, so nothing is booked behind the user's back. While that question is open
+ * nothing is booked either. `PickWaitingLeave` renders the question and watches the page.
  */
 export function usePickWaiting(onOpenChange: (open: boolean) => void) {
   const booking = useRef<(() => void) | null>(null)
@@ -19,11 +19,9 @@ export function usePickWaiting(onOpenChange: (open: boolean) => void) {
     return waiting
   }
 
-  useOnBackOnline(() => take()?.())
-  useUnsavedLeaveGuard(
-    () => booking.current !== null,
-    (proceed) => setLeave(() => proceed),
-  )
+  useOnBackOnline(() => {
+    if (!leave) take()?.()
+  })
 
   return {
     isWaiting,
@@ -34,12 +32,18 @@ export function usePickWaiting(onOpenChange: (open: boolean) => void) {
       setIsWaiting(true)
     },
     cancel: () => void take(),
+    isHolding: () => booking.current !== null,
+    askToLeave: (proceed: () => void) => setLeave(() => proceed),
     onOpenChange: (open: boolean) => {
       if (!open && booking.current) setLeave(() => () => onOpenChange(false))
       else onOpenChange(open)
     },
     isAskingToLeave: leave !== null,
-    stay: () => setLeave(null),
+    /** The question is answered with "keep waiting": a network that came back meanwhile books now. */
+    stay: () => {
+      setLeave(null)
+      if (navigator.onLine) take()?.()
+    },
     discard: () => {
       take()
       leave?.()

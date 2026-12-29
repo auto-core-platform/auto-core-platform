@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkshopOrderPickDrawer } from './WorkshopOrderPickDrawer'
 import { toast } from 'sonner'
 import { deWorkshop } from '@/test/de-workshop'
-import { changeUiLanguage } from '@/lib/i18n'
+import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
+import { stripLazyNamespacesForTest } from '@/test/lazy-namespace-test-helpers'
+import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
+import { guardedNavigation } from '@/lib/navigation-guard'
 import * as locationsApi from '@/api/locations'
 import * as workshopApi from '@/api/workshop'
 import * as stagingTotesApi from '@/api/workshop-staging-totes'
@@ -753,7 +756,7 @@ describe('WorkshopOrderPickDrawer', () => {
 
       fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
       expect(onOpenChange).not.toHaveBeenCalled()
-      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Verwerfen' }))
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deWorkshop.pick.drawer.leaveDiscard }))
       await reconnect()
 
       expect(onOpenChange).toHaveBeenCalledWith(false)
@@ -776,6 +779,111 @@ describe('WorkshopOrderPickDrawer', () => {
 
       expect(toast.error).toHaveBeenCalledWith(deWorkshop.pick.drawer.noAnswer)
       expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+
+    const askDrawer = () => screen.queryByRole('alertdialog')
+
+    it('asks in German although no other lazy texts are loaded', async () => {
+      stripLazyNamespacesForTest()
+      await ensureNamespaceLoaded('workshop')
+      await confirmOffline()
+
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+
+      expect(askDrawer()).toHaveTextContent('Buchung verwerfen?')
+      expect(askDrawer()).toHaveTextContent('Die Kommissionierung ist noch nicht gebucht.')
+      expect(screen.getByRole('button', { name: 'Weiter warten' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Verwerfen' })).toBeInTheDocument()
+    })
+
+    it('books only after Weiter warten when the network returns while it asks', async () => {
+      const { mutateAsync } = await confirmOffline()
+
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      await reconnect()
+      expect(mutateAsync).not.toHaveBeenCalled()
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.keepWaiting }))
+      })
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+
+    it('asks before in-app navigation and before a reload', async () => {
+      await confirmOffline()
+      const proceed = vi.fn()
+      const unload = new Event('beforeunload', { cancelable: true })
+
+      window.dispatchEvent(unload)
+      act(() => guardedNavigation(proceed))
+
+      expect(unload.defaultPrevented).toBe(true)
+      expect(proceed).not.toHaveBeenCalled()
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deWorkshop.pick.drawer.leaveDiscard }))
+      expect(proceed).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  // AUT-4083: the order page mounts closed drawers next to its own leave guard (unsaved discounts, open scans).
+  describe('next to the leave guard of the page', () => {
+    const pageAsks = vi.fn()
+
+    function PageGuard() {
+      useUnsavedLeaveGuard(() => true, pageAsks)
+      return null
+    }
+
+    function page(queryClient: QueryClient, drawer: 'none' | 'closed' | 'open') {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <PageGuard />
+          {drawer === 'none' ? null : <WorkshopOrderPickDrawer orderId='order-1' open={drawer === 'open'} onOpenChange={vi.fn()} />}
+        </QueryClientProvider>
+      )
+    }
+
+    function pressBack() {
+      const go = vi.spyOn(window.history, 'go').mockImplementation(() => {})
+      // The guard first restores its own entry, then asks.
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+      window.dispatchEvent(new PopStateEvent('popstate', { state: null }))
+      go.mockRestore()
+    }
+
+    beforeEach(() => {
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+    })
+
+    it('leaves navigation and back to the page guard while a closed drawer mounts and unmounts', () => {
+      const queryClient = createQueryClient()
+      const { rerender } = render(page(queryClient, 'none'))
+
+      for (const drawer of ['closed', 'none'] as const) {
+        rerender(page(queryClient, drawer))
+        pageAsks.mockClear()
+
+        guardedNavigation(vi.fn())
+        pressBack()
+
+        expect(pageAsks).toHaveBeenCalledTimes(2)
+      }
+    })
+
+    it('asks for the waiting pick first and then still for the page', async () => {
+      const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      render(page(createQueryClient(), 'open'))
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+      const proceed = vi.fn()
+
+      act(() => guardedNavigation(proceed))
+      expect(pageAsks).not.toHaveBeenCalled()
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deWorkshop.pick.drawer.leaveDiscard }))
+
+      expect(pageAsks).toHaveBeenCalledTimes(1)
+      expect(proceed).not.toHaveBeenCalled()
+      onLine.mockRestore()
     })
   })
 })

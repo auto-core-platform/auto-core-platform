@@ -69,11 +69,18 @@ function handlePickConflict({ error, orderId, texts, queryClient }: PickFailureC
   void queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
 }
 
+/** AUT-4083: sent but unanswered may be booked all the same: never sent again on its own, but reloaded to check. */
+function handleUnansweredPick({ orderId, texts, queryClient }: PickFailureContext) {
+  toast.error(texts.noAnswer)
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.pickAvailability(orderId) })
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+}
+
 /** Reports a failed pick: conflicts refetch, a missing order closes the drawer, a short line is marked in its row. */
 export function handlePickFailure(context: PickFailureContext) {
   const { error, lines, texts } = context
-  // AUT-4083: sent but unanswered may be booked all the same, so it is never sent again on its own.
-  if (isNetworkError(error)) return void toast.error(texts.noAnswer)
+  if (isNetworkError(error)) return handleUnansweredPick(context)
   const status = getErrorStatus(error)
   if (status === 409) return handlePickConflict(context)
   if (status === 404) {
