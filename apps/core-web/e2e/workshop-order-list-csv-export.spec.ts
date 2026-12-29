@@ -4,6 +4,7 @@ import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factor
 import { mockCursorList } from './utils/cursor-list-mock'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import { openListMenu } from './utils/list-menu'
 
 /** AUT-4023: "CSV exportieren" of the sorted order list holds every match, not only the shown page. */
 
@@ -49,6 +50,7 @@ async function sortByCustomer(page: Page) {
 }
 
 async function exportLines(page: Page) {
+  await openListMenu(page)
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: EXPORT }).click()])
   const chunks: Buffer[] = []
   for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
@@ -112,6 +114,7 @@ test.describe('AUT-4023: CSV export of the sorted workshop order list', () => {
     let downloads = 0
     page.on('download', () => (downloads += 1))
     requests.failList = true
+    await openListMenu(page)
 
     await page.getByRole('button', { name: EXPORT }).click()
 
@@ -125,6 +128,7 @@ test.describe('AUT-4023: CSV export of the sorted workshop order list', () => {
     await new AutoCorePage(page, 'Order').navigate('/workshop/orders?sortField=customer&sortDirection=asc')
 
     await expect(page.getByText(deWorkshop.orders.list.emptyFiltered)).toBeVisible()
+    await openListMenu(page)
     await expect(page.getByRole('button', { name: EXPORT })).toBeDisabled()
     await testInfo.attach('order-list-csv-sorted-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })

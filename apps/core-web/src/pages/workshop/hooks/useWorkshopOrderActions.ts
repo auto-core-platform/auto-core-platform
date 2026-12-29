@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateWorkshopOrderNotes } from '@/api/workshop'
@@ -14,6 +13,9 @@ import { useOrderFieldConflicts } from './useOrderFieldConflicts'
 import { useTaskNotesSave } from './useTaskNotesSave'
 
 type OrderField = 'notes' | 'workshopNote' | 'reportedIssue'
+
+/** `known` is the value the edit started from; a repeated save sends the same one again (AUT-4018). */
+type TextEdit = { text: string; known: string }
 
 const EXPECTED_KEYS = {
   notes: 'expectedNotes',
@@ -40,12 +42,9 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
   const runNotesUndo = useRunWorkshopOrderNotesUndo()
   const { conflicts, capture, close } = useOrderFieldConflicts(order)
   const taskNotes = useTaskNotesSave(order, isLocked)
-  // The value each edit started from; a Retry sends the same one again (AUT-4018).
-  const knownValues = useRef<Partial<Record<OrderField, string>>>({})
-
-  const { saveField, failures, retry, dismiss } = useOptimisticFieldSave<OrderField, string>({
-    save: async (field, value) => {
-      const known = knownValues.current[field] ?? ''
+  const { saveField, failures, retry, dismiss } = useOptimisticFieldSave<OrderField, TextEdit>({
+    keepKey: `workshop-order:${order.id}`,
+    save: async (field, { text: value, known }) => {
       try {
         const updated = await updateOrder.mutateAsync({ id: order.id, [field]: value, [EXPECTED_KEYS[field]]: known })
         return { updated, previousNotes: known || null }
@@ -77,8 +76,7 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
     const known = knownValue ?? current
     // Unchanged here (even if somebody else changed it meanwhile) or already stored: nothing to send.
     if (isLocked || next === known || next === current) return
-    knownValues.current[field] = known
-    await saveField(field, next)
+    await saveField(field, { text: next, known })
   }
 
   const saveNotes = (nextNotes: string, knownValue?: string) => saveText('notes', nextNotes, knownValue)
@@ -127,8 +125,7 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
       void sendPriority(value as WorkshopOrder['priority'], conflict.theirs as WorkshopOrder['priority'])
       return
     }
-    knownValues.current[conflict.field] = conflict.theirs ?? ''
-    void saveField(conflict.field, value ?? '')
+    void saveField(conflict.field, { text: value ?? '', known: conflict.theirs ?? '' })
   }
 
   return { saveTaskNotes: taskNotes.save, saveNotes, saveWorkshopNote, saveReportedIssue, savePriority, runNotesUndo, failures, retry, dismiss, conflicts, resolveConflict }

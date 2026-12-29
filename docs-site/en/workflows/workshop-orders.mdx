@@ -34,7 +34,7 @@ Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Cu
     In the **Notes** card, use **Note to the workshop** for what the mechanic needs to know (e.g. where the wheel lock is): it shows on the mechanic task and the job card, not on customer documents. **Internal notes** are visible to the office only and are not printed on the job card. Notes and the customer request save when you leave the field, until the job is **Invoiced**. After editing internal notes, **Undo** appears briefly — also in **Ctrl+K** on the open order.
   </Step>
   <Step title="Documents: job card and check-in record">
-    **Documents → Job card (PDF)** creates and downloads the card. Toast: **Creating job card (PDF)…** After a completed vehicle check-in the **Check-in record** can be printed or mailed to the customer from there too. If the confirmed email address is missing, the entry says so.
+    **Documents → Job card (PDF)** creates and downloads the card. The card shows pickup time, appointment, priority, mechanic and bay where they are set, and has a box to tick per task. Toast: **Creating job card (PDF)…** After a completed vehicle check-in the **Check-in record** can be printed or mailed to the customer from there too. If the confirmed email address is missing, the entry says so.
   </Step>
   <Step title="Discount">
     Every line has a **Discount** field in % or € (net) under **Show details**. More than 100 % or more than the line amount is refused. **Discount on all lines** with **Apply** replaces the discounts of all lines the customer pays; an amount in € is split by net value. Lines added later do not get it. The estimate, the PDF, the customer page and the invoice show the discount. After approval a change counts as a deviation only if it gets more expensive.
@@ -73,6 +73,12 @@ Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Cu
 ## Invoice and take payment
 
 Once the order is completed, **Invoice and take payment** issues the invoice and takes the customer's share in one dialog. Warranty and goodwill invoices stay drafts; the dialog names them with their amount. Open checks (such as missing parts, extra work without approval, a blocked payer or a missing order number) are shown before the confirmation. After the payment you can tick **Hand over vehicle**. If the customer pays nothing, the action is **Finish**. For account customers and leasing, **Create invoice** without payment remains. If the payment fails, the invoice is already issued and **Take payment** continues from there. The action is also in Ctrl+K and is only shown to members who may issue invoices and record payments.
+
+## Wrong customer or vehicle
+
+The pencil beside **Customer** or **Vehicle** corrects the order. Tasks, notes and the appointment stay, and the change is listed in the change history. The app asks first when the customer is not the holder or the vehicle already has an open order.
+
+After a signature, a sent or approved estimate (also by phone) or an invoice draft the pencil is locked and says why. Once the order holds records of the vehicle (for example tyre measurements or a §57a result), only the customer can be changed.
 
 ## Safety defect
 

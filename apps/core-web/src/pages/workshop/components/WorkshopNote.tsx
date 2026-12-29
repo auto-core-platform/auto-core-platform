@@ -31,6 +31,7 @@ export function WorkshopNote({ order, isLocked, startEditing = false, onSave }: 
         value={order.workshop_note || ''}
         readOnly={isLocked}
         startEditing={startEditing}
+        saveOnLeave
         onEditStart={(value) => (knownNote.current = value)}
         onSave={(value) => onSave(value, knownNote.current)}
         emptyText={t('taskList.workshopNoteEmpty')}

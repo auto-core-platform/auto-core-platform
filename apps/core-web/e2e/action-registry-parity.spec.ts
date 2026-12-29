@@ -6,6 +6,7 @@ import { createMockListResponse, createMockPurchaseBill, createMockVendor } from
 import { expectNoPageScroll } from './utils/phone-layout'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
+import { openListMenu } from './utils/list-menu'
 
 /**
  * AUT-2724: page buttons are registry actions (also in Strg+K) or real links. The API is mocked; the session is
@@ -65,6 +66,7 @@ for (const viewport of VIEWPORTS) {
       await mockOrderList(page)
       await new AutoCorePage(page, list.newOrder).navigate('/workshop/orders')
 
+      await openListMenu(page)
       await expect(main(page).getByRole('button', { name: /Als Seitenleisten-Ansicht/ })).toBeVisible()
       await expect(main(page).getByRole('button', { name: ADD_TO_DASHBOARD })).toBeVisible()
       await openPalette(page)

@@ -120,32 +120,33 @@ export default function WorkshopOrderList() {
   return (
     <div ref={listRef} className='space-y-6 [&_[data-returned]]:bg-primary/10'>
       <PageHeader
+        className='max-md:mb-4'
         title={t('orders.list.title')}
         actions={<WorkshopOrderListActions openCreate={openCreate} />}
       />
-      <DataTable
-        columns={columns}
-        data={rows.loadedRows}
-        saveViewTitle={t('orders.list.saveViewTitle')}
-        csvFileName={orderCsvFileName(t('orders.list.saveViewTitle'))}
-        dashboardSource={DASHBOARD_WIDGET_SOURCE_WORKSHOP_ORDERS}
-        {...list.tableProps}
-        exportAllRows={toWorkshopOrderRowExport(list.exportAllOrders)}
-        isPlaceholderData={list.tableProps.isPlaceholderData || rows.showingStaleError}
-        presentationLatencyRef={presentationLatencyRef}
-        searchPlaceholder={t('orders.list.searchPlaceholder')}
-        suggestionType='customer'
-        suggestionsApplySearch
-        toolbarFilters={
-          <>
-            <WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />
-            <WorkshopOrderFilterMarks filters={queryParams.filters} onRemove={quick.remove} />
-          </>
-        }
-        emptyState={quick.emptyState(list.isError, <WorkshopOrderListEmptyAction openCreate={openCreate} />)}
-        rowBehaviour={rowBehaviour}
-        {...tableState}
-      />
+      {/* AUT-4033: one line per cell from 1024 px (ten orders on a desktop); tighter cells on tablets, up to the mechanic in view. */}
+      <div className='md:max-lg:[&_td]:px-2 md:max-lg:[&_th]:px-2 lg:[&_tbody_td]:whitespace-nowrap'>
+        <DataTable
+          columns={columns}
+          data={rows.loadedRows}
+          saveViewTitle={t('orders.list.saveViewTitle')}
+          csvFileName={orderCsvFileName(t('orders.list.saveViewTitle'))}
+          dashboardSource={DASHBOARD_WIDGET_SOURCE_WORKSHOP_ORDERS}
+          {...list.tableProps}
+          actionsInMenu
+          exportAllRows={toWorkshopOrderRowExport(list.exportAllOrders)}
+          isPlaceholderData={list.tableProps.isPlaceholderData || rows.showingStaleError}
+          presentationLatencyRef={presentationLatencyRef}
+          searchPlaceholder={t('orders.list.searchPlaceholder')}
+          suggestionType='customer'
+          suggestionsApplySearch
+          toolbarFilters={<WorkshopOrderQuickFilters active={quick.active} counts={quick.counts} onSelect={quick.select} t={t} />}
+          toolbarMarks={<WorkshopOrderFilterMarks filters={queryParams.filters} onRemove={quick.remove} mechanicNames={mechanicNameById} />}
+          emptyState={quick.emptyState(list.isError, <WorkshopOrderListEmptyAction openCreate={openCreate} />)}
+          rowBehaviour={rowBehaviour}
+          {...tableState}
+        />
+      </div>
       <WorkshopOrderIntakeDialog {...dialogProps} />
       <WorkshopOrderPeekSheet t={t} peekId={peek.peekId} isPeekOpen={peek.isPeekOpen} closePeek={peek.closePeek} />
     </div>

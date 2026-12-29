@@ -214,6 +214,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrdersController.partyChangeStatus': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrdersController.intakeUndoStatus': op(
     'workshop.order.update',
     BACK_OFFICE_DEMO,
@@ -880,6 +886,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'LoanerVehiclesController.update': op(
+    'loaner.vehicle.update',
+    BACK_OFFICE,
+    'site',
+  ),
+  'LoanerVehiclesController.damageOrder': op(
+    'loaner.vehicle.update',
+    BACK_OFFICE,
+    'site',
+  ),
+  'LoanerVehiclesController.damageRepairs': op(
     'loaner.vehicle.update',
     BACK_OFFICE,
     'site',

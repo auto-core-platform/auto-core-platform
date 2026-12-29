@@ -19380,12 +19380,21 @@
             "name": "matchExactNumber",
             "required": false,
             "in": "query",
-            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.",
+            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state, mechanic or waiting tasks.",
             "schema": {
               "type": "string",
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "mechanicIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4025: comma-separated mechanic ids of the order; `none` stands for orders without a mechanic.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -19495,7 +19504,7 @@
             "name": "sortField",
             "required": false,
             "in": "query",
-            "description": "Field name to sort by",
+            "description": "Field name to sort by; an unknown one answers 400 `LIST_SORT_UNSUPPORTED`. `scheduledStartAt`, `plate` and `mechanicId` list empty values last.",
             "schema": {
               "type": "string"
             }
@@ -19670,12 +19679,21 @@
             "name": "matchExactNumber",
             "required": false,
             "in": "query",
-            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.",
+            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state, mechanic or waiting tasks.",
             "schema": {
               "type": "string",
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "mechanicIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4025: comma-separated mechanic ids of the order; `none` stands for orders without a mechanic.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -20256,6 +20274,37 @@
           }
         },
         "summary": "Take back the intake of an appointment (AUT-3915)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/party-change": {
+      "get": {
+        "operationId": "WorkshopController_partyChangeStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderPartyChangeStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether customer and vehicle of the order can still be changed (AUT-4030)",
         "tags": [
           "Workshop"
         ]
@@ -24481,6 +24530,86 @@
         "summary": "List brake measurement imports for workshop order",
         "tags": [
           "workshop-orders"
+        ]
+      }
+    },
+    "/api/workshop/loaner-vehicles/{id}/damage-order": {
+      "post": {
+        "operationId": "LoanerVehiclesController_damageOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanerDamageOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDamageWriteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-vehicles/{id}/damage-repairs": {
+      "post": {
+        "operationId": "LoanerVehiclesController_damageRepairs",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanerDamageRepairDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDamageWriteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
         ]
       }
     },
@@ -82028,6 +82157,25 @@
           "dayPart"
         ]
       },
+      "WorkshopCapacityPendingLeaveDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "example": 1,
+            "description": "Open requests that cost hours."
+          },
+          "hours": {
+            "type": "number",
+            "example": 8.5,
+            "description": "Hours approval would take from availableHours."
+          }
+        },
+        "required": [
+          "count",
+          "hours"
+        ]
+      },
       "WorkshopCapacityDayDto": {
         "type": "object",
         "properties": {
@@ -82107,6 +82255,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityAbsentMechanicDto"
             }
+          },
+          "pendingLeave": {
+            "nullable": true,
+            "description": "Leave requests awaiting a decision; availableHours still counts these mechanics in full. No names.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCapacityPendingLeaveDto"
+              }
+            ]
           }
         },
         "required": [
@@ -86370,6 +86528,10 @@
               }
             ]
           },
+          "loanerVehicleId": {
+            "type": "string",
+            "description": "AUT-3996: set when the car of the order belongs to the loaner fleet."
+          },
           "labor_summary": {
             "description": "Labor margin and efficiency of the order detail (AUT-40). Null-safe: no cost rate or no hours yields null, not 0.",
             "allOf": [
@@ -86622,7 +86784,9 @@
               "callbackPhone",
               "approvalLimitCents",
               "odometer",
-              "fuelLevel"
+              "fuelLevel",
+              "customer",
+              "vehicle"
             ]
           },
           "before": {
@@ -86813,6 +86977,24 @@
           },
           "reportedIssue": {
             "type": "string"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "AUT-4030: corrects the customer; refused once signed, sent or invoiced."
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "AUT-4030: corrects the vehicle; refused once signed, sent or invoiced."
+          },
+          "confirmedOpenOrderIds": {
+            "description": "Open orders of the new vehicle the user was warned about.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           "notes": {
             "type": "string"
@@ -87051,6 +87233,34 @@
         "required": [
           "available",
           "block"
+        ]
+      },
+      "WorkshopOrderPartyChangeStatusDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False for an invoiced, cancelled or stock preparation order: nothing to offer."
+          },
+          "block": {
+            "type": "string",
+            "enum": [
+              "SIGNED",
+              "ESTIMATE_SENT",
+              "INVOICE"
+            ],
+            "nullable": true,
+            "description": "Why customer and vehicle are fixed; null while changeable."
+          },
+          "vehicleBlocked": {
+            "type": "boolean",
+            "description": "Only the vehicle is fixed: the order holds records of that car."
+          }
+        },
+        "required": [
+          "available",
+          "block",
+          "vehicleBlocked"
         ]
       },
       "UndoIntakeSlotDto": {
@@ -93000,6 +93210,64 @@
           "createdAt"
         ]
       },
+      "LoanerDamageOrderDto": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The returned booking whose new damages the order repairs."
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "costBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "INSURANCE",
+              "COMPANY"
+            ]
+          }
+        },
+        "required": [
+          "bookingId",
+          "orderId",
+          "costBearer"
+        ]
+      },
+      "LoanerDamageWriteResponseDto": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "number",
+            "description": "Number of damages updated."
+          }
+        },
+        "required": [
+          "updated"
+        ]
+      },
+      "LoanerDamageRepairDto": {
+        "type": "object",
+        "properties": {
+          "damageIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "release": {
+            "type": "boolean",
+            "description": "Also set a vehicle that is in the workshop free again."
+          }
+        },
+        "required": [
+          "damageIds"
+        ]
+      },
       "LoanerPickerlDto": {
         "type": "object",
         "properties": {
@@ -93016,6 +93284,27 @@
         "required": [
           "dueMonth",
           "latestValidUntil"
+        ]
+      },
+      "LoanerOpenOrderPeriodDto": {
+        "type": "object",
+        "properties": {
+          "orderNumber": {
+            "type": "string"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "to": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Missing: no known end."
+          }
+        },
+        "required": [
+          "orderNumber",
+          "from"
         ]
       },
       "LoanerVehicleResponseDto": {
@@ -93072,6 +93361,17 @@
           "prepareAfterReturn": {
             "type": "boolean"
           },
+          "openOrderNumber": {
+            "type": "string",
+            "description": "Open workshop order that keeps the car right now (fleet list)."
+          },
+          "openOrderPeriods": {
+            "description": "Times open workshop orders keep the car (fleet list).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerOpenOrderPeriodDto"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -93103,6 +93403,10 @@
           },
           "available": {
             "type": "boolean"
+          },
+          "openOrderNumber": {
+            "type": "string",
+            "description": "Open workshop order that keeps the car in the period."
           }
         },
         "required": [
@@ -93184,6 +93488,10 @@
           },
           "note": {
             "type": "string"
+          },
+          "repairOrderId": {
+            "type": "string",
+            "nullable": true
           },
           "hasPhoto": {
             "type": "boolean",
