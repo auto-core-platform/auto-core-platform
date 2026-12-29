@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
-  "minimumVersion": "3.34.1",
+  "minimumVersion": "4.0.1",
   "workspaces": {
     "patterns": ["apps/*"]
   },
@@ -69,13 +69,30 @@
   "overrides": [
     {
       "files": ["apps/core-web/src/**/*.test.{ts,tsx}", "apps/core-web/src/**/*.spec.{ts,tsx}"],
-      "rules": { "boundary-violation": "off" }
+      "rules": {
+        "boundary-violation": "off",
+        "boundary-coverage": "off",
+        "boundary-call-violation": "off"
+      }
     }
   ],
   "rules": {
     "added-suppression": "error",
-    "weakened-tests": "error",
+    "weakened-test": "error",
     "boundary-violation": "error",
-    "policy-violation": "off"
+    "policy-violation": "off",
+    "boundary-coverage": "error",
+    "boundary-call-violation": "error",
+    "duplicate-export": "error",
+    "dynamic-segment-name-conflict": "error",
+    "high-cognitive-complexity": "error",
+    "high-crap-score": "error",
+    "high-cyclomatic-complexity": "error",
+    "misconfigured-dependency-override": "error",
+    "route-collision": "error",
+    "unresolved-catalog-reference": "error",
+    "unresolved-import": "error",
+    "unused-class-member": "error",
+    "unused-enum-member": "error"
   }
 }
