@@ -104,8 +104,7 @@ export function PlannerCreateSheet({
   const { data: resources } = useWorkshopResources()
   const scheduledOrderId = open ? prefill?.orderId : undefined
 
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebouncedSearch(search)
+  const { search, setSearch, debouncedSearch } = useDebouncedSearch()
   const [scheduleError, setScheduleError] = useScheduleError()
   const [heldBay, setHeldBay] = useState<{ requestId: string; message: string } | null>(null)
   const [selectedVehicle, setSelectedVehicle] = useState<PlannerSearchVehicle | null>(null)
@@ -415,12 +414,13 @@ function applyPlannerPrefill(prefill: PlannerCreatePrefill, setters: PrefillSett
   setters.setReportedIssue((current) => prefill.reportedProblem ?? current)
 }
 
-/** The search text after a short pause, so typing does not query on every key; clearing applies at once. */
-function useDebouncedSearch(search: string): string {
+/** The search text and the same after a short pause, so typing does not query on every key; clearing applies at once. */
+function useDebouncedSearch() {
+  const [search, setSearch] = useState('')
   const [debounced, setDebounced] = useState('')
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(search), search ? 250 : 0)
     return () => clearTimeout(timer)
   }, [search])
-  return debounced
+  return { search, setSearch, debouncedSearch: debounced }
 }
