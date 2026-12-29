@@ -42,6 +42,10 @@ async function mockOrderList(page: Page, requests: URL[], failList = false) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   )
+  // AUT-4024: an empty search asks for similar customers ("Meinten Sie …"); none here.
+  await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: '' }),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ mechanics: [], bays: [] }) }),
   )

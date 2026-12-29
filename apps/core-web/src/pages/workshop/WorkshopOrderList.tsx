@@ -133,6 +133,8 @@ export default function WorkshopOrderList() {
         isPlaceholderData={list.tableProps.isPlaceholderData || rows.showingStaleError}
         presentationLatencyRef={presentationLatencyRef}
         searchPlaceholder={t('orders.list.searchPlaceholder')}
+        suggestionType='customer'
+        suggestionsApplySearch
         toolbarFilters={
           <>
             <WorkshopOrderQuickFilters active={quick.active} onSelect={quick.select} t={t} />

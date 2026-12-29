@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { useCreateLoanerBooking, useLoanerAvailability } from '@/api/loaner-vehicles'
+import { useCreateLoanerBooking, useLoanerAvailability, type LoanerVehicle } from '@/api/loaner-vehicles'
+import { LoanerPickerlNotice } from '../LoanerPickerlNotice'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -12,6 +13,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { cn } from '@/lib/utils'
 import { availabilityPhase } from '../loaner-availability'
 import { loanerRangeForOrder } from '../loaner-order-range'
+import { loanerVehicleOptionLabel } from '../loaner-vehicle-label'
 
 export type OrderLoanerBookTarget = {
   orderId: string
@@ -95,7 +97,7 @@ function FreeVehicles({
   onSelect,
 }: {
   phase: ReturnType<typeof availabilityPhase>
-  vehicles: Array<{ id: string; displayName: string }>
+  vehicles: Array<Pick<LoanerVehicle, 'id' | 'displayName' | 'vehicle'>>
   selected: string | null
   onSelect: (id: string) => void
 }) {
@@ -129,7 +131,7 @@ function FreeVehicles({
               vehicle.id === selected ? 'border-primary bg-primary/10' : 'hover:bg-muted',
             )}
           >
-            {vehicle.displayName}
+            {loanerVehicleOptionLabel(vehicle)}
           </button>
         </li>
       ))}
@@ -192,6 +194,11 @@ function OrderLoanerBookDialogContent({ target, onClose }: { target: OrderLoaner
               onSelect={booking.select}
             />
           </div>
+          <LoanerPickerlNotice
+            pickerl={booking.freeVehicles.find((vehicle) => vehicle.id === booking.selected)?.pickerl}
+            from={booking.range.from}
+            to={booking.range.to}
+          />
         </div>
         <DialogFooter className='gap-2 sm:gap-0'>
           <Button variant='outline' className='h-11' onClick={onClose}>

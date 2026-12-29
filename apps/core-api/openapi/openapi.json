@@ -19482,7 +19482,7 @@
             "name": "search",
             "required": false,
             "in": "query",
-            "description": "Free-text search term for order number, customer, plate, or vehicle",
+            "description": "Free-text search: every word must match number, customer, vehicle, reported issue, task, mechanic or open part line",
             "schema": {
               "type": "string"
             }
@@ -92862,6 +92862,24 @@
           "createdAt"
         ]
       },
+      "LoanerPickerlDto": {
+        "type": "object",
+        "properties": {
+          "dueMonth": {
+            "type": "string",
+            "description": "Sticker month, YYYY-MM."
+          },
+          "latestValidUntil": {
+            "type": "string",
+            "format": "date",
+            "description": "Last tolerated day; no hand-over after it."
+          }
+        },
+        "required": [
+          "dueMonth",
+          "latestValidUntil"
+        ]
+      },
       "LoanerVehicleResponseDto": {
         "type": "object",
         "properties": {
@@ -92896,6 +92914,20 @@
             "type": "string",
             "nullable": true
           },
+          "insuranceValidUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "pickerl": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerPickerlDto"
+              }
+            ]
+          },
           "active": {
             "type": "boolean"
           },
@@ -92917,6 +92949,8 @@
           "vehicleId",
           "displayName",
           "status",
+          "insuranceValidUntil",
+          "pickerl",
           "active",
           "prepareAfterReturn",
           "createdAt",
@@ -93296,6 +93330,16 @@
             "type": "string",
             "nullable": true
           },
+          "pickerl": {
+            "nullable": true,
+            "description": "Only on the booking detail.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerPickerlDto"
+              }
+            ]
+          },
           "vehicle": {
             "nullable": true,
             "type": "object",
@@ -93575,6 +93619,12 @@
           "insuranceNote": {
             "type": "string"
           },
+          "insuranceValidUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "Last day of the insurance cover, YYYY-MM-DD."
+          },
           "active": {
             "type": "boolean"
           }
@@ -93609,6 +93659,12 @@
           "insuranceNote": {
             "type": "string",
             "nullable": true
+          },
+          "insuranceValidUntil": {
+            "type": "string",
+            "nullable": true,
+            "format": "date",
+            "description": "Last day of the insurance cover, YYYY-MM-DD."
           },
           "active": {
             "type": "boolean"

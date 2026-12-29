@@ -128,6 +128,9 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     })
 
     await mockLastOdometer(page, { odometer: null, recordedAt: null })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockBookings.data[0]) }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-fees'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
     )
@@ -277,6 +280,34 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     await expect(page.getByTestId('loaner-cost-breakdown')).toBeVisible()
     return handedOver
   }
+
+  test('AUT-3997: WHEN the Pickerl expired and the insurance has ended THEN the list shows both (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackErrors(page)
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-vehicles'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              ...mockFleet[0],
+              pickerl: { dueMonth: '2024-01', latestValidUntil: '2024-05-31' },
+              insuranceValidUntil: '2024-03-31',
+            },
+          ],
+        }),
+      }),
+    )
+    await page.goto('/workshop/loaner-vehicles')
+    const card = page.getByTestId('loaner-insurance-card')
+    await expect(card).toContainText('Versicherung abgelaufen 31.03.2024')
+    await expect(page.getByText('Pickerl abgelaufen 01/2024').filter({ visible: true }).first()).toBeVisible()
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    await testInfo.attach('loaner-due-dates-list-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
 
   test('return shows the cost proposal by actual duration and sends it (de, desktop)', async ({ page }, testInfo) => {
     let returnBody: Record<string, unknown> | undefined
@@ -2791,6 +2822,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         displayName: 'Scala Ersatz',
         dailyRateCents: 4500,
         insuranceNote: 'Vollkasko, SB 500',
+        insuranceValidUntil: null,
         prepareAfterReturn: true,
       })
       await expect(page.getByRole('cell', { name: 'Scala Ersatz', exact: true })).toBeVisible()

@@ -1,8 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from '../ui/checkbox'
 import { Label } from '../ui/label'
+import { LoanerPickerlNotice } from '@/pages/workshop/LoanerPickerlNotice'
 import { PickupDateTimeField } from './PickupDateTimeField'
 import type { useIntakeLoaner } from '@/features/workshop/intake-loaner'
+import { loanerVehicleOptionLabel } from '@/pages/workshop/loaner-vehicle-label'
 
 type IntakeLoaner = ReturnType<typeof useIntakeLoaner>
 
@@ -27,7 +29,7 @@ function LoanerList({ loaner, items }: { loaner: IntakeLoaner; items: Availabili
                 checked={loaner.vehicleId === vehicle.id}
                 onChange={() => loaner.setVehicleId(vehicle.id)}
               />
-              {vehicle.displayName}
+              {loanerVehicleOptionLabel(vehicle)}
             </span>
             <span className="text-xs text-muted-foreground">
               {available ? t('orderIntake.loaner.free') : t('orderIntake.loaner.occupied')}
@@ -124,6 +126,11 @@ export function IntakeLoanerSection({ loaner }: { loaner: IntakeLoaner }) {
         <>
           <LoanerPeriodFields loaner={loaner} />
           {loaner.periodValid ? <LoanerChoices loaner={loaner} /> : null}
+          <LoanerPickerlNotice
+            pickerl={loaner.availability.data?.data.find((item) => item.vehicle.id === loaner.vehicleId)?.vehicle.pickerl}
+            from={loaner.range.from}
+            to={loaner.range.to}
+          />
         </>
       ) : null}
     </div>

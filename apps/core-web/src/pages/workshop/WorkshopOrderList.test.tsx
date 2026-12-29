@@ -24,8 +24,12 @@ vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(accessRol
 vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => ({ claims: { role: 'ADMIN' } }),
 }))
+const tableProps = vi.hoisted(() => ({ last: {} as Record<string, unknown> }))
 vi.mock('@/components/data-table/DataTable', () => ({
-  DataTable: () => null,
+  DataTable: (props: Record<string, unknown>) => {
+    tableProps.last = props
+    return null
+  },
 }))
 vi.mock('@/components/workshop/WorkshopOrderIntakeDialog', () => ({
   WorkshopOrderIntakeDialog: () => null,
@@ -94,5 +98,21 @@ describe('WorkshopOrderList parts pick queue button', () => {
     act(() => screen.getByRole('link', { name: list.partsPickQueue }).click())
 
     expect(await screen.findByRole('heading', { name: 'Pick list route' })).toBeInTheDocument()
+  })
+})
+
+describe('WorkshopOrderList search (AUT-4024)', () => {
+  beforeEach(() => {
+    asMock(workshopApi.useWorkshopOrders).mockReturnValue({ data: undefined, isLoading: false })
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('offers "Meinten Sie" with similar customers, applied as a list search', () => {
+    renderList()
+
+    expect(tableProps.last).toMatchObject({ suggestionType: 'customer', suggestionsApplySearch: true })
   })
 })

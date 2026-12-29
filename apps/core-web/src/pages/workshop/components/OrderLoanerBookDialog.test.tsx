@@ -37,6 +37,13 @@ describe('OrderLoanerBookDialog', () => {
     availability = { isError: false, isLoading: false, data: { data: [free('v1', 'Polo'), { vehicle: vehicle('v2', 'Golf'), available: false }] } }
   })
 
+  it('names each free car with its plate (AUT-4000)', () => {
+    availability.data = { data: [{ vehicle: { ...vehicle('v1', 'VW Polo'), vehicle: { plate: 'W-ERS1UA' } }, available: true }] }
+    render(<OrderLoanerBookDialog target={target} onClose={vi.fn()} />)
+
+    expect(screen.getByRole('button', { name: 'W-ERS1UA · VW Polo' })).toBeInTheDocument()
+  })
+
   // WHEN the dialog opens THEN only free cars are listed and booking needs a choice.
   it('lists only free cars and books the chosen one for the order and its customer', async () => {
     const onClose = vi.fn()
@@ -102,6 +109,17 @@ describe('OrderLoanerBookDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
     expect(screen.getByRole('button', { name: 'orderLoaner.book' })).toBeEnabled()
     expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
+  // AUT-3997: the booking warns about an expired Pickerl and still books.
+  it('warns about an expired Pickerl of the chosen car without blocking', () => {
+    const pickerl = { dueMonth: '2024-01', latestValidUntil: '2024-05-31' }
+    availability = { isError: false, isLoading: false, data: { data: [{ vehicle: { ...vehicle('v1', 'Polo'), pickerl }, available: true }] } }
+    render(<OrderLoanerBookDialog target={target} onClose={vi.fn()} />)
+    expect(screen.queryByTestId('loaner-pickerl-notice')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Polo' }))
+    expect(screen.getByTestId('loaner-pickerl-notice').textContent).toBe('loaner.pickerl.expired · loaner.pickerl.handOverClosed')
+    expect(screen.getByRole('button', { name: 'orderLoaner.book' })).toBeEnabled()
   })
 
   it('renders nothing without a target', () => {

@@ -1,9 +1,10 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { CarFront } from 'lucide-react'
+import { CalendarPlus, CarFront } from 'lucide-react'
 
 import type { WorkshopOrder } from '@/api/types'
 import { can } from '@/access/access'
+import { loanerShortUntil, type LoanerPickupOrder } from '@/features/workshop/loaner-pickup'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
@@ -15,12 +16,14 @@ export type WorkOrderLoanerRecord = {
   customerId?: string | null
   /** A loaner of this order is reserved or handed over: it is managed, not booked again. */
   hasOpenLoaner?: boolean
+  /** The loaner ends before this pickup (AUT-4001). */
+  loanerShortUntil?: string | null
 }
 
 export type WorkOrderLoanerActionContext = {
   navigate: NavigateFunction
   /** The open order page opens its booking dialog; without it (palette) the action opens the order with `?action=<id>`. */
-  page?: { book?: () => void }
+  page?: { book?: () => void; matchPickup?: () => void }
 }
 
 export type WorkOrderLoanerActionDefinition = EntityActionDefinition<WorkOrderLoanerRecord, WorkOrderLoanerActionContext>
@@ -35,13 +38,22 @@ export function hasOpenLoanerBooking(loaner: Pick<NonNullable<WorkshopOrder['loa
   return loaner?.status === 'RESERVED' || loaner?.status === 'HANDED_OVER'
 }
 
-export function toWorkOrderLoanerRecord(order: Pick<WorkshopOrder, 'id' | 'status' | 'customer_id' | 'loanerBooking'>): WorkOrderLoanerRecord {
+export function toWorkOrderLoanerRecord(
+  order: Pick<WorkshopOrder, 'id' | 'customer_id'> & LoanerPickupOrder,
+): WorkOrderLoanerRecord {
   return {
     id: order.id,
     status: order.status,
     customerId: order.customer_id,
     hasOpenLoaner: hasOpenLoanerBooking(order.loanerBooking),
+    loanerShortUntil: loanerShortUntil(order),
   }
+}
+
+/** Runs on the open order page, else opens the order with `?action=<id>`. */
+function runOnOrder(record: WorkOrderLoanerRecord, context: WorkOrderLoanerActionContext, actionId: string, onPage?: () => void) {
+  if (onPage) onPage()
+  else context.navigate(buildActionDialogHref(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', record.id), actionId))
 }
 
 /** Book a loaner from the work order: customer, order and period come from the order. */
@@ -54,16 +66,20 @@ export function createWorkOrderLoanerBookAction(t: TFunction<'workshop'>): WorkO
     isAllowed: (access) => can(access, 'loaner.booking.create'),
     isEnabled: (record) =>
       Boolean(record.customerId) && !record.hasOpenLoaner && isLoanerBookableOrderStatus(record.status),
-    run: (record, context) => {
-      if (context.page?.book) context.page.book()
-      else {
-        context.navigate(
-          buildActionDialogHref(
-            APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', record.id),
-            ENTITY_ACTION_IDS.workOrderLoanerBook,
-          ),
-        )
-      }
-    },
+    run: (record, context) => runOnOrder(record, context, ENTITY_ACTION_IDS.workOrderLoanerBook, context.page?.book),
+  }
+}
+
+/** Extend the loaner of the order to the promised pickup (AUT-4001). */
+export function createWorkOrderLoanerMatchPickupAction(t: TFunction<'workshop'>): WorkOrderLoanerActionDefinition {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderLoanerMatchPickup,
+    kind: 'dialog',
+    label: t('registryActions.orderLoanerMatchPickup'),
+    icon: CalendarPlus,
+    isAllowed: (access) => can(access, 'loaner.booking.update'),
+    isEnabled: (record) => Boolean(record.loanerShortUntil),
+    run: (record, context) =>
+      runOnOrder(record, context, ENTITY_ACTION_IDS.workOrderLoanerMatchPickup, context.page?.matchPickup),
   }
 }

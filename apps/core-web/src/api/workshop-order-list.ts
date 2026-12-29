@@ -31,6 +31,13 @@ import {
  */
 const CURSOR_SORT_FIELDS: Record<string, string> = { openedAt: 'createdAt', createdAt: 'createdAt' }
 
+/** AUT-4024: the API rejects longer search text (`MAX_WORKSHOP_ORDER_SEARCH_LENGTH`), so a long paste is cut. */
+const MAX_SEARCH_LENGTH = 100
+
+function capSearch(queryParams: DataTableQueryParams): DataTableQueryParams {
+  return { ...queryParams, search: queryParams.search?.slice(0, MAX_SEARCH_LENGTH) }
+}
+
 /** Stable empty rows: a fresh array per render would make the retained-rows hook of the page re-render forever. */
 const NO_ORDERS: WorkshopOrder[] = []
 
@@ -41,7 +48,7 @@ function isWorkshopOrderCursorSort(sortField?: string): boolean {
 /** Search and customer filter exactly as the offset request sends them; `page` / `pageSize` never reach the cursor API. */
 function workshopOrderListFilters(queryParams: DataTableQueryParams) {
   const valueOf = (field: string) => queryParams.filters.find((filter) => filter.field === field)?.value
-  const search = resolveListSearch(queryParams, WORKSHOP_ORDER_SEARCH_FILTER_FIELDS)
+  const search = resolveListSearch(queryParams, WORKSHOP_ORDER_SEARCH_FILTER_FIELDS)?.slice(0, MAX_SEARCH_LENGTH)
   return {
     search,
     matchExactNumber: search ? 'true' : undefined,
@@ -125,7 +132,7 @@ export function useWorkshopOrderAllViewCount(
  */
 export function useWorkshopOrderListState(rawQueryParams: DataTableQueryParams) {
   const queryParams = useMemo(
-    () => withExactNumberMatch(resolveWorkshopOrderDays(resolveWorkshopOrderQuickFilter(rawQueryParams))),
+    () => withExactNumberMatch(capSearch(resolveWorkshopOrderDays(resolveWorkshopOrderQuickFilter(rawQueryParams)))),
     [rawQueryParams],
   )
   const sortEligible = isWorkshopOrderCursorSort(queryParams.sortField)
