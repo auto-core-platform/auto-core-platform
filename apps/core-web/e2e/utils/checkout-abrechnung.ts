@@ -23,7 +23,7 @@ export function checkoutTask(id: string, title: string, status: CheckoutTaskStat
 export async function openAbrechnung(
   page: Page,
   language: 'de' | 'en',
-  tasks: Array<{ id: string; title: string; status: CheckoutTaskStatus }>,
+  tasks: Array<{ id: string; title: string; status: CheckoutTaskStatus; extra?: Record<string, unknown> }>,
   ids: { orderId: string; orderNumber: string },
 ) {
   if (language === 'en') {
@@ -33,7 +33,7 @@ export async function openAbrechnung(
     id: ids.orderId,
     order_number: ids.orderNumber,
     status: 'IN_PROGRESS',
-    tasks: tasks.map((t) => checkoutTask(t.id, t.title, t.status)),
+    tasks: tasks.map((t) => ({ ...checkoutTask(t.id, t.title, t.status), ...t.extra })),
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ids.orderId}`), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),

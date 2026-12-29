@@ -35,6 +35,7 @@ import { useWorkshopOrderCheckout } from "./hooks/useWorkshopOrderCheckout";
 import { WorkshopOrderNotices } from "./components/WorkshopOrderNotices";
 import { WorkshopOrderSide } from "./components/WorkshopOrderSide";
 import { OrderVehicleRows } from "./components/OrderVehicleRows";
+import { OrderDocumentsCard } from "./components/OrderDocumentsCard";
 import { OrderBillingNotice } from "./components/OrderBillingNotice";
 import { OrderPayerSummary } from "./components/OrderPayerSummary";
 import { isInvoiceCreditEligible } from "@/features/actions/invoice-actions";
@@ -45,6 +46,7 @@ import { TaskList, toTaskLineItems } from "./components/TaskList";
 import { OrderDiscountAllLines } from "./components/OrderDiscountAllLines";
 import { WorkshopOrderSaveFailures } from "./components/WorkshopOrderSaveFailures";
 import { CheckoutFooter } from "./components/CheckoutFooter";
+import { CheckoutMissingWork } from "./components/CheckoutMissingWork";
 import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { AbortOrderDialog } from "./components/AbortOrderDialog";
 import { OrderCancelDialog } from "./components/OrderCancelDialog";
@@ -265,6 +267,15 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
                 <ClaimMissingHint order={order} />
                 <BillingOpenFindingsHint order={order} hasIssuedInvoice={checkout.hasIssuedInvoice} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
                 <InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />
+                {isLocked ? null : (
+                  <CheckoutMissingWork
+                    orderId={order.id}
+                    tasks={checkout.tasks}
+                    billedLineItemIds={order.billedLineItemIds}
+                    canEdit={!taskWriteBlocked}
+                    onUpdateTaskLines={updateTaskLineItems}
+                  />
+                )}
               </>
             }
           />
@@ -304,6 +315,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           actionBinding={actionBinding}
           newTaskInputRef={newTaskInputRef}
         />
+        <OrderDocumentsCard order={order} />
         <OrderVehicleSection order={order} isLocked={isLocked} />
       </DocumentPageLayout>
 

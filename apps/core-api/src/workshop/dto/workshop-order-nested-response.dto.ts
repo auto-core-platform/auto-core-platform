@@ -506,6 +506,13 @@ export class WorkshopTaskResponseDto {
   })
   trackedHours?: number;
 
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Start times of the running clocked entries of the task (AUT-4060). Not part of trackedHours; clients count them up to now.',
+  })
+  runningStartedAt?: string[];
+
   @ApiProperty()
   createdAt!: Date;
 
