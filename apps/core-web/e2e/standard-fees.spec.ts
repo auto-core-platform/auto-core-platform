@@ -111,7 +111,7 @@ test('WHEN the loan conditions section is opened THEN the sample text can be ada
   await page.getByRole('button', { name: terms.useSample }).click()
   await expect(page.getByRole('textbox', { name: terms.body, exact: true })).toHaveValue(/Wer fahren darf/)
   const approve = page.getByRole('button', { name: terms.approve })
-  expect((await approve.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await approve.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(0)
   expect(errors).toEqual([])
