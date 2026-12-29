@@ -30,6 +30,9 @@ import {
   CreateWorkshopTaskDto,
   WorkshopLaborEntryDto,
   PickWorkshopPartsDto,
+  PreviewWorkshopPayerChangeDto,
+  UndoWorkshopPayerChangeDto,
+  WorkshopPayerChangePreviewDto,
   PickWorkshopPartsResponseDto,
   ReplaceWorkshopTaskLineItemsDto,
   ReturnStagedPartLineDto,
@@ -364,6 +367,38 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('updateTask');
     return this.taskService.updateTask(orderId, taskId, dto);
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/payer-change/preview')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_previewPayerChange',
+    summary: 'Old and new line prices for another cost bearer or payer',
+  })
+  @ApiOkResponse({ type: WorkshopPayerChangePreviewDto })
+  previewPayerChange(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Body() dto: PreviewWorkshopPayerChangeDto,
+  ) {
+    this.logAction('previewPayerChange');
+    return this.taskService.previewPayerChange(orderId, taskId, dto);
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/payer-change/undo')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_undoPayerChange',
+    summary: 'Restore payer, prices and discounts of one payer change',
+  })
+  @ApiWorkshopOrderOkResponse()
+  undoPayerChange(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Body() dto: UndoWorkshopPayerChangeDto,
+  ) {
+    this.logAction('undoPayerChange');
+    return this.taskService.undoPayerChange(orderId, taskId, dto.changeId);
   }
 
   @Get('orders/:orderId/tasks/:taskId/labor-entries')

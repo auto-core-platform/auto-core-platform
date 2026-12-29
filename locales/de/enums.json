@@ -906,6 +906,8 @@
       "removed_lines": "Entfernte Positionen",
       "moved_lines": "Umgebuchte Positionen",
       "moved_to_cost_bearer": "Kosten trägt jetzt",
+      "payer_name": "Zahler",
+      "line_prices": "Positionspreise",
       "move_reason": "Grund der Umbuchung"
     },
     "workshoptask": {

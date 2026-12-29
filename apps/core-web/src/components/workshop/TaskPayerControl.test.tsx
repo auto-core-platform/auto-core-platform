@@ -12,7 +12,15 @@ const state: { options?: WarrantyPayerOptions; isError: boolean } = { isError: f
 vi.mock('@/api/warranty-payer-options', () => ({
   useWarrantyPayerOptions: () => ({ data: state.options, isError: state.isError }),
 }))
-vi.mock('@/api/workshop', () => ({ useUpdateWorkshopTask: () => ({ mutateAsync, isPending: false }) }))
+vi.mock('@/api/workshop', () => ({
+  useUpdateWorkshopTask: () => ({ mutateAsync, isPending: false }),
+  // No price would change, so the payer is changed without a question (AUT-4749).
+  usePayerChangePreview: () => ({
+    mutateAsync: vi.fn().mockResolvedValue({ state: 'state-1', lines: [] }),
+    isPending: false,
+  }),
+  useUndoPayerChange: () => ({ mutateAsync: vi.fn() }),
+}))
 vi.mock('@/components/customers/BillToCustomerPicker', () => ({
   BillToCustomerPicker: (props: {
     value: { name: string } | null
@@ -88,7 +96,7 @@ describe('TaskPayerControl (AUT-4587)', () => {
     show()
     fireEvent.click(screen.getByRole('button', { name: 'Hersteller GmbH' }))
     await waitFor(() =>
-      expect(mutateAsync).toHaveBeenCalledWith({ orderId: 'wo-1', taskId: 'task-1', payerCustomerId: 'maker' }),
+      expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ orderId: 'wo-1', taskId: 'task-1', payerCustomerId: 'maker' })),
     )
   })
 
@@ -102,7 +110,7 @@ describe('TaskPayerControl (AUT-4587)', () => {
     expect(screen.queryByText(texts.source.VEHICLE_WARRANTY)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'reset' }))
     await waitFor(() =>
-      expect(mutateAsync).toHaveBeenCalledWith({ orderId: 'wo-1', taskId: 'task-1', payerCustomerId: null }),
+      expect(mutateAsync).toHaveBeenCalledWith(expect.objectContaining({ orderId: 'wo-1', taskId: 'task-1', payerCustomerId: null })),
     )
   })
 

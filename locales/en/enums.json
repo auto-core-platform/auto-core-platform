@@ -906,6 +906,8 @@
       "removed_lines": "Removed positions",
       "moved_lines": "Moved lines",
       "moved_to_cost_bearer": "Now paid by",
+      "payer_name": "Payer",
+      "line_prices": "Line prices",
       "move_reason": "Reason for moving"
     },
     "workshoptask": {

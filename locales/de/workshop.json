@@ -10,6 +10,21 @@
     "URGENT": "Dringend",
     "HIGH": "Hoch"
   },
+  "payerPrices": {
+    "title": "Zahler: {{from}} → {{to}}",
+    "question": "Preise für {{to}} übernehmen?",
+    "manualTitle": "Von Hand, bleibt",
+    "recalculate": "Auch neu berechnen",
+    "discount": "−{{percent}} %",
+    "total": "Summe netto",
+    "take": "Neue Preise übernehmen",
+    "keep": "Preise behalten",
+    "changed": "Zahler geändert",
+    "undo": "Rückgängig",
+    "undone": "Wiederhergestellt",
+    "previewFailed": "Preise konnten nicht geladen werden",
+    "undoFailed": "Rückgängig nicht möglich"
+  },
   "taskPayer": {
     "change": "Zahler ändern",
     "label": "Zahler",

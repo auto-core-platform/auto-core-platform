@@ -134,18 +134,22 @@ export async function priceNewTaskLines(
 
 type StoredPriceLine = {
   id: string;
+  type?: WorkshopLineItemType;
   unit_price: Prisma.Decimal;
   line_discount_type?: DiscountType | null;
   line_discount_value?: Prisma.Decimal | null;
   price_source?: PriceSource | null;
+  priced_at?: Date | null;
 };
 
 function editedByHand(
   stored: StoredPriceLine,
   item: SubmittedLineItem | undefined,
 ): boolean {
-  if (!item || !stored.price_source || stored.price_source === 'MANUAL') {
-    return false;
+  if (!item) return false;
+  // AUT-4749: a labor rate typed by hand stays, also on a line ACP never priced (new or imported).
+  if (stored.type !== WorkshopLineItemType.LABOR || stored.priced_at) {
+    if (!stored.price_source || stored.price_source === 'MANUAL') return false;
   }
   return (
     changesDiscount(stored, item) || !stored.unit_price.equals(item.unitPrice)

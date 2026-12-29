@@ -1,0 +1,504 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  AuditActorType,
+  AuditLogAction,
+  CostBearer,
+  PriceSource,
+  Prisma,
+  WorkshopLineItemType,
+} from '@prisma/client';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
+import { PAID_BY_THIRD_PARTY } from '../invoices/payer/third-party-payer.js';
+import { billedLineIds, guardBilledLines } from './workshop-billed-lines.js';
+import { taskPayerFields } from './workshop-cost-bearer.helpers.js';
+import {
+  loadNewPrices,
+  loadPricedTask,
+  type PayerTarget,
+  type PricedTask,
+  type TaskPriceScope,
+} from './workshop-payer-prices.load.js';
+import {
+  columnsForChoice,
+  followsPayer,
+  planLines,
+  planStateHash,
+  taskTotals,
+  type LinePriceState,
+  type PayerPriceLine,
+  type PlannedLine,
+  type PriceChoice,
+} from './workshop-payer-prices.plan.js';
+
+export const PAYER_CHANGE_STALE_CODE = 'WORKSHOP_PAYER_CHANGE_STALE';
+const AUDIT_SOURCE = 'workshop-payer-change';
+
+export type PayerChangeRequest = {
+  costBearer?: CostBearer;
+  payerCustomerId?: string | null;
+};
+
+export type PriceDecision = {
+  choice: PriceChoice;
+  recalculateManual?: boolean;
+  state: string;
+  changeId: string;
+};
+
+function stale(): ConflictException {
+  return new ConflictException({
+    code: PAYER_CHANGE_STALE_CODE,
+    message:
+      'The task was changed in the meantime. Nothing was changed; check the current state.',
+  });
+}
+
+function targetOf(task: PricedTask, request: PayerChangeRequest): PayerTarget {
+  const payer = taskPayerFields(request).payer_customer_id;
+  return {
+    costBearer: request.costBearer ?? task.cost_bearer,
+    payerCustomerId: payer === undefined ? task.payer_customer_id : payer,
+  };
+}
+
+async function requireTask(
+  tx: Prisma.TransactionClient,
+  scope: TaskPriceScope,
+): Promise<PricedTask> {
+  const task = await loadPricedTask(tx, scope);
+  if (!task) throw new NotFoundException('Task not found for this order');
+  return task;
+}
+
+/** What a payer change would do to the prices of one task. */
+export async function planPayerChange(
+  tx: Prisma.TransactionClient,
+  scope: TaskPriceScope,
+  request: PayerChangeRequest,
+) {
+  const task = await requireTask(tx, scope);
+  const target = targetOf(task, request);
+  const billed = await billedLineIds(tx, scope.tenantId, scope.orderId);
+  const changesPayer =
+    target.costBearer !== task.cost_bearer ||
+    target.payerCustomerId !== task.payer_customer_id;
+  const lines = changesPayer
+    ? task.line_items.filter(
+        (line) => followsPayer(line) && !billed.has(line.id),
+      )
+    : [];
+  const planned = planLines(
+    task.line_items,
+    await loadNewPrices(tx, scope, task, target, lines),
+  );
+  return {
+    task,
+    target,
+    changesPayer,
+    planned,
+    state: planStateHash({
+      costBearer: task.cost_bearer,
+      payerCustomerId: task.payer_customer_id,
+      lineItemsVersion: task.line_items_version,
+      planned,
+    }),
+  };
+}
+
+const amount = (value: Prisma.Decimal) => value.toFixed(2);
+
+function discountPercent(line: {
+  line_discount_type: string | null;
+  line_discount_value: Prisma.Decimal | null;
+}) {
+  return line.line_discount_type === 'PERCENTAGE' && line.line_discount_value
+    ? amount(line.line_discount_value)
+    : null;
+}
+
+function previewLine({ line, next, manual }: PlannedLine) {
+  return {
+    lineId: line.id,
+    itemNo: line.item_no,
+    description: line.description,
+    manual,
+    oldUnitPrice: amount(line.unit_price),
+    newUnitPrice: amount(next.unit_price),
+    oldDiscountPercent: discountPercent(line),
+    newDiscountPercent: discountPercent(next),
+  };
+}
+
+export async function previewPayerChange(
+  tx: Prisma.TransactionClient,
+  scope: TaskPriceScope,
+  request: PayerChangeRequest,
+) {
+  const plan = await planPayerChange(tx, scope, request);
+  const { oldTotal, newTotal } = taskTotals(plan.task.line_items, plan.planned);
+  return {
+    state: plan.state,
+    lines: plan.planned.map(previewLine),
+    oldTotal,
+    newTotal,
+    newTotalWithManual: taskTotals(plan.task.line_items, plan.planned, true)
+      .newTotal,
+  };
+}
+
+async function writeLines(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  writes: Map<string, Partial<LinePriceState>>,
+) {
+  for (const [id, data] of writes) {
+    await tx.workshopTaskLineItem.updateMany({
+      where: { id, tenant_id: tenantId },
+      data,
+    });
+  }
+}
+
+const PRICE_COLUMNS = [
+  'unit_price',
+  'gross_unit_price',
+  'line_discount_type',
+  'line_discount_value',
+  'price_source',
+  'price_group_code',
+  'price_rule_id',
+  'price_rule_name',
+  'priced_at',
+] as const;
+
+type StoredPrice = Record<(typeof PRICE_COLUMNS)[number], string | null>;
+
+function storedPrice(line: PayerPriceLine): StoredPrice {
+  return Object.fromEntries(
+    PRICE_COLUMNS.map((column) => {
+      const value = line[column];
+      if (value === null) return [column, null];
+      return [
+        column,
+        value instanceof Date ? value.toISOString() : value.toString(),
+      ];
+    }),
+  ) as StoredPrice;
+}
+
+type UndoSnapshot = {
+  change_id: string;
+  task_id: string;
+  before: { cost_bearer: CostBearer; payer_customer_id: string | null };
+  after: { cost_bearer: CostBearer; payer_customer_id: string | null };
+  lines: Array<{ id: string; before: StoredPrice; after: StoredPrice }>;
+};
+
+const payerName = (task: PricedTask): string | null => {
+  const payer = task.payer_customer;
+  if (!payer) return null;
+  return (
+    payer.company_name ||
+    [payer.first_name, payer.last_name].filter(Boolean).join(' ') ||
+    null
+  );
+};
+
+type ChangedPrice = {
+  old: PayerPriceLine;
+  line: PayerPriceLine;
+  before: StoredPrice;
+  after: StoredPrice;
+};
+
+function changedPrices(before: PricedTask, after: PricedTask): ChangedPrice[] {
+  const previous = new Map(before.line_items.map((line) => [line.id, line]));
+  return after.line_items.flatMap((line) => {
+    const old = previous.get(line.id);
+    if (!old) return [];
+    const [a, b] = [storedPrice(old), storedPrice(line)];
+    return PRICE_COLUMNS.some((column) => a[column] !== b[column])
+      ? [{ old, line, before: a, after: b }]
+      : [];
+  });
+}
+
+/** History text: "ITEMNO: 100.00; ..." for the lines whose unit price changed. */
+function priceList(changed: ChangedPrice[], side: 'old' | 'line') {
+  const list = changed
+    .filter((entry) => !entry.old.unit_price.equals(entry.line.unit_price))
+    .map(
+      (entry) =>
+        `${entry[side].item_no || entry[side].description}: ${amount(entry[side].unit_price)}`,
+    )
+    .join('; ');
+  return list || null;
+}
+
+const payerOf = (task: PricedTask) => ({
+  cost_bearer: task.cost_bearer,
+  payer_customer_id: task.payer_customer_id,
+});
+
+const historyValues = (
+  task: PricedTask,
+  changed: ChangedPrice[],
+  side: 'old' | 'line',
+) => ({
+  moved_to_cost_bearer: task.cost_bearer,
+  payer_name: payerName(task),
+  line_prices: priceList(changed, side),
+});
+
+function undoSnapshot(
+  changeId: string,
+  taskId: string,
+  before: PricedTask,
+  after: PricedTask,
+  changed: ChangedPrice[],
+): UndoSnapshot {
+  return {
+    change_id: changeId,
+    task_id: taskId,
+    before: payerOf(before),
+    after: payerOf(after),
+    lines: changed.map((entry) => ({
+      id: entry.line.id,
+      before: entry.before,
+      after: entry.after,
+    })),
+  };
+}
+
+/** Who made the change, as the audit log stores it. */
+function requestActor() {
+  const user = TenantContextStorage.getUser();
+  const meta = TenantContextStorage.getRequestMeta();
+  return {
+    actor_user_id: user?.userId,
+    actor_role: user?.role,
+    actor_type: user ? AuditActorType.USER : AuditActorType.SYSTEM,
+    request_id: meta?.auditCorrelationId ?? meta?.requestId,
+  };
+}
+
+async function writeHistory(
+  tx: Prisma.TransactionClient,
+  scope: TaskPriceScope,
+  before: PricedTask,
+  after: PricedTask,
+  changeId: string | null,
+) {
+  const changed = changedPrices(before, after);
+  const snapshot = changeId
+    ? undoSnapshot(changeId, scope.taskId, before, after, changed)
+    : null;
+  await tx.auditLog.create({
+    data: {
+      tenant_id: scope.tenantId,
+      entity_type: 'WorkshopOrder',
+      entity_id: scope.orderId,
+      action: AuditLogAction.UPDATE,
+      ...requestActor(),
+      source: AUDIT_SOURCE,
+      before: historyValues(before, changed, 'old'),
+      after: {
+        ...historyValues(after, changed, 'line'),
+        ...(snapshot ? { undo_snapshot: snapshot } : {}),
+      },
+      changed_fields: ['moved_to_cost_bearer', 'payer_name', 'line_prices'],
+    },
+  });
+}
+
+/**
+ * Changes payer and prices of one task in the caller's transaction. `update` writes the task itself; it runs
+ * after the new prices were worked out, so they are compared with what the user saw.
+ */
+export async function changePayerWithPrices(
+  tx: Prisma.TransactionClient,
+  scope: TaskPriceScope,
+  request: PayerChangeRequest & { priceDecision?: PriceDecision },
+  update: () => Promise<void>,
+): Promise<void> {
+  const { priceDecision } = request;
+  if (
+    request.costBearer === undefined &&
+    request.payerCustomerId === undefined
+  ) {
+    return update();
+  }
+  const plan = await planPayerChange(tx, scope, request);
+  if (priceDecision && priceDecision.state !== plan.state) throw stale();
+  if (!plan.changesPayer) return update();
+  await update();
+  await writeLines(
+    tx,
+    scope.tenantId,
+    columnsForChoice(plan.planned, {
+      choice: priceDecision?.choice,
+      recalculateManual: priceDecision?.recalculateManual,
+      paidByThirdParty: PAID_BY_THIRD_PARTY.includes(plan.target.costBearer),
+    }),
+  );
+  await writeHistory(
+    tx,
+    scope,
+    plan.task,
+    await requireTask(tx, scope),
+    priceDecision?.changeId ?? null,
+  );
+}
+
+async function loadSnapshot(
+  tx: Prisma.TransactionClient,
+  scope: TaskPriceScope,
+  changeId: string,
+): Promise<UndoSnapshot> {
+  const row = await tx.auditLog.findFirst({
+    where: {
+      tenant_id: scope.tenantId,
+      entity_type: 'WorkshopOrder',
+      entity_id: scope.orderId,
+      source: AUDIT_SOURCE,
+      after: { path: ['undo_snapshot', 'change_id'], equals: changeId },
+    },
+    select: { after: true },
+  });
+  const snapshot = (row?.after as { undo_snapshot?: UndoSnapshot } | null)
+    ?.undo_snapshot;
+  if (!snapshot || snapshot.task_id !== scope.taskId) {
+    throw new NotFoundException('Payer change not found');
+  }
+  return snapshot;
+}
+
+/** Nothing is restored when payer or a changed line is no longer what the change left behind. */
+function assertUnchangedSince(task: PricedTask, snapshot: UndoSnapshot) {
+  const lines = new Map(task.line_items.map((line) => [line.id, line]));
+  const same =
+    task.cost_bearer === snapshot.after.cost_bearer &&
+    task.payer_customer_id === snapshot.after.payer_customer_id &&
+    snapshot.lines.every((entry) => {
+      const line = lines.get(entry.id);
+      if (!line) return false;
+      const now = storedPrice(line);
+      return PRICE_COLUMNS.every(
+        (column) => now[column] === entry.after[column],
+      );
+    });
+  if (!same) throw stale();
+}
+
+function restoredColumns(price: StoredPrice) {
+  const decimal = (value: string | null) =>
+    value === null ? null : new Prisma.Decimal(value);
+  return {
+    unit_price: new Prisma.Decimal(price.unit_price!),
+    gross_unit_price: decimal(price.gross_unit_price),
+    line_discount_type:
+      price.line_discount_type as LinePriceState['line_discount_type'],
+    line_discount_value: decimal(price.line_discount_value),
+    price_source: price.price_source as PriceSource | null,
+    price_group_code: price.price_group_code,
+    price_rule_id: price.price_rule_id,
+    price_rule_name: price.price_rule_name,
+    priced_at: price.priced_at ? new Date(price.priced_at) : null,
+  };
+}
+
+/** "Rückgängig": payer, prices, discounts and price source exactly as before the change. */
+export async function undoPayerChange(
+  tx: Prisma.TransactionClient,
+  scope: TaskPriceScope,
+  changeId: string,
+): Promise<void> {
+  const snapshot = await loadSnapshot(tx, scope, changeId);
+  const before = await requireTask(tx, scope);
+  assertUnchangedSince(before, snapshot);
+  await guardBilledLines(tx, scope.tenantId, scope.taskId, async () => {
+    await tx.workshopTask.updateMany({
+      where: { id: scope.taskId, tenant_id: scope.tenantId },
+      data: snapshot.before,
+    });
+    await writeLines(
+      tx,
+      scope.tenantId,
+      new Map(
+        snapshot.lines.map((entry) => [
+          entry.id,
+          restoredColumns(entry.before),
+        ]),
+      ),
+    );
+  });
+  await writeHistory(tx, scope, before, await requireTask(tx, scope), null);
+}
+
+/** Warranty and goodwill tasks with an hourly line ACP has not priced yet. */
+function unpricedPaidLabor(order: Omit<TaskPriceScope, 'taskId'>) {
+  return {
+    tenant_id: order.tenantId,
+    workshop_order_id: order.orderId,
+    cost_bearer: { in: PAID_BY_THIRD_PARTY },
+    workshop_order: { site_id: order.siteId },
+    line_items: {
+      some: { type: WorkshopLineItemType.LABOR, priced_at: null },
+    },
+  } satisfies Prisma.WorkshopTaskWhereInput;
+}
+
+/** Lets a writer outside a transaction skip opening one for the rate sync. */
+export async function needsPayerLaborRates(
+  db: Pick<Prisma.TransactionClient, 'workshopTask'>,
+  order: Omit<TaskPriceScope, 'taskId'>,
+): Promise<boolean> {
+  return (await db.workshopTask.count({ where: unpricedPaidLabor(order) })) > 0;
+}
+
+/**
+ * The order shows the labor rate the invoice will use: an hourly line of a warranty or goodwill task that nobody
+ * has priced or decided on gets its payer's rate.
+ */
+export async function syncPayerLaborRates(
+  tx: Prisma.TransactionClient,
+  order: Omit<TaskPriceScope, 'taskId'>,
+): Promise<void> {
+  const tasks = await tx.workshopTask.findMany({
+    where: unpricedPaidLabor(order),
+    select: { id: true },
+  });
+  if (tasks.length === 0) return;
+  const billed = await billedLineIds(tx, order.tenantId, order.orderId);
+  for (const { id } of tasks) {
+    const scope = { ...order, taskId: id };
+    const task = await requireTask(tx, scope);
+    const lines = task.line_items.filter(
+      (line) =>
+        line.type === WorkshopLineItemType.LABOR &&
+        !line.priced_at &&
+        followsPayer(line) &&
+        !billed.has(line.id),
+    );
+    const prices = await loadNewPrices(
+      tx,
+      scope,
+      task,
+      {
+        costBearer: task.cost_bearer,
+        payerCustomerId: task.payer_customer_id,
+      },
+      lines,
+    );
+    // Imported lines are marked manual without ever being priced: invoicing bills them at this rate too.
+    await writeLines(
+      tx,
+      order.tenantId,
+      columnsForChoice(planLines(lines, prices), {
+        choice: 'NEW',
+        recalculateManual: true,
+        paidByThirdParty: true,
+      }),
+    );
+  }
+}

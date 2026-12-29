@@ -10,6 +10,21 @@
     "URGENT": "Urgent",
     "HIGH": "High"
   },
+  "payerPrices": {
+    "title": "Payer: {{from}} → {{to}}",
+    "question": "Take over the prices for {{to}}?",
+    "manualTitle": "Entered by hand, stays",
+    "recalculate": "Recalculate these too",
+    "discount": "−{{percent}}%",
+    "total": "Net total",
+    "take": "Use new prices",
+    "keep": "Keep prices",
+    "changed": "Payer changed",
+    "undo": "Undo",
+    "undone": "Restored",
+    "previewFailed": "Could not load the prices",
+    "undoFailed": "Undo is not possible"
+  },
   "taskPayer": {
     "change": "Change payer",
     "label": "Payer",
