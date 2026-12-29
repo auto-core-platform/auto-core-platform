@@ -977,6 +977,35 @@ export class WorkshopPositionPlanService {
     return null;
   }
 
+  /** AUT-4028: reserves a part line again from free stock; false when no bin holds enough. */
+  async tryReservePartLine(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    line: { id: string; catalogItemId: string; quantity: Prisma.Decimal },
+  ): Promise<boolean> {
+    const location = await this.findReservationLocation(
+      tx,
+      tenantId,
+      siteId,
+      line.catalogItemId,
+      line.quantity,
+    );
+    if (!location) return false;
+    await executeCreateOnHandReservation(
+      tx,
+      tenantId,
+      siteId,
+      {
+        workshopTaskLineItemId: line.id,
+        quantity: line.quantity.toNumber(),
+        locationId: location.id,
+      },
+      this.atpService,
+    );
+    return true;
+  }
+
   private async reservePartLineInTransaction(
     tx: Prisma.TransactionClient,
     tenantId: string,

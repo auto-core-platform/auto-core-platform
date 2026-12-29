@@ -263,7 +263,7 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
     await api()
       .post(`/api/workshop/orders/${fixture.orderId}/cancel`)
       .set('Authorization', bearer())
-      .send({})
+      .send({ reason: 'DUPLICATE' })
       .expect(200);
 
     expect(await listRow(fixture.orderId)).toMatchObject({

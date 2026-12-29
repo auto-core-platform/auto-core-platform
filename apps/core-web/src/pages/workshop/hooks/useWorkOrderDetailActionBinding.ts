@@ -56,6 +56,7 @@ type UseWorkOrderDetailActionBindingOptions = {
   requestDeleteTask: (taskId: string) => void
   requestCancel: () => void
   requestIntakeUndo: () => void
+  requestReopenCancelled: () => void
   requestAbort: () => void
   finishOrder: () => void
 }
@@ -75,6 +76,7 @@ export function useWorkOrderDetailActionBinding({
   requestDeleteTask,
   requestCancel,
   requestIntakeUndo,
+  requestReopenCancelled,
   requestAbort,
   finishOrder,
 }: UseWorkOrderDetailActionBindingOptions) {
@@ -105,6 +107,7 @@ export function useWorkOrderDetailActionBinding({
     status: order.status,
     purpose: order.purpose,
     intakeUndoOffered: isIntakeUndoOffered(order),
+    cancelReopenOffered: order.cancelReopenOffered,
     approvalLimit: order.approvalLimitCheck,
     invoice: order.invoice,
     tasks: checkout.tasks,
@@ -159,6 +162,7 @@ export function useWorkOrderDetailActionBinding({
         reopenTask: handleReopenTask,
         requestCancel,
         requestIntakeUndo,
+        requestReopenCancelled,
         requestAbort,
         finishOrder,
         requestSupplementaryBilling,
@@ -186,6 +190,7 @@ export function useWorkOrderDetailActionBinding({
       requestDeleteTask,
       requestCancel,
       requestIntakeUndo,
+      requestReopenCancelled,
       requestAbort,
       finishOrder,
       requestSupplementaryBilling,

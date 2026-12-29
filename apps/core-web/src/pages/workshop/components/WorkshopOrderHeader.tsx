@@ -10,6 +10,7 @@ import { CatalogSourceBanner } from '@/components/workshop/CatalogSourceBanner'
 import type { CatalogSearchSession } from '@/features/workshop/catalog-source-copy'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { useWorkshopSaveStatus } from '../hooks/useWorkshopSaveStatus'
+import { OrderCancelledLine } from './OrderCancelledLine'
 import { OrderOnlineRequestBadge } from './OrderOnlineRequestBadge'
 import { OrderStatusMenu } from './OrderStatusMenu'
 import { WorkshopOrderDocumentsMenu, WorkshopOrderMoreMenu } from './WorkshopOrderMenus'
@@ -39,6 +40,7 @@ export function WorkshopOrderHeader({
   onRequestCancel,
   onRequestAbort,
   onRequestIntakeUndo,
+  onRequestReopenCancelled,
   ...catalog
 }: CatalogProps & {
   order: WorkshopOrder
@@ -47,6 +49,7 @@ export function WorkshopOrderHeader({
   onRequestCancel: () => void
   onRequestAbort: () => void
   onRequestIntakeUndo: () => void
+  onRequestReopenCancelled: () => void
 }) {
   const { t } = useTranslation('workshop')
   return (
@@ -62,7 +65,7 @@ export function WorkshopOrderHeader({
       title={order.order_number ?? `#${order.id}`}
       badge={
         <>
-          <OrderStatusMenu order={order} onRequestCancel={onRequestCancel} onRequestAbort={onRequestAbort} onRequestIntakeUndo={onRequestIntakeUndo} />
+          <OrderStatusMenu order={order} onRequestCancel={onRequestCancel} onRequestAbort={onRequestAbort} onRequestIntakeUndo={onRequestIntakeUndo} onRequestReopenCancelled={onRequestReopenCancelled} />
           <VehicleKindBadges vehicle={order.vehicle} />
           <OrderOnlineRequestBadge order={order} />
         </>
@@ -75,6 +78,7 @@ export function WorkshopOrderHeader({
         </>
       }
     >
+      <OrderCancelledLine order={order} />
       <CatalogBanners {...catalog} />
     </PageHeader>
   )

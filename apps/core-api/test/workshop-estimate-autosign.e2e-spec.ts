@@ -669,6 +669,7 @@ describe('Workshop estimate via autosign (e2e, AUT-2733)', () => {
 
     await api()
       .post(`/api/workshop/orders/${orderId}/cancel`)
+      .send({ reason: 'DUPLICATE' })
       .set(as('OWNER'))
       .expect(200);
 

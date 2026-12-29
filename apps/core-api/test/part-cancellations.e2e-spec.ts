@@ -125,7 +125,9 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
   };
 
   const cancelJob = (orderId: string) =>
-    call('post', `/workshop/orders/${orderId}/cancel`).send({}).expect(200);
+    call('post', `/workshop/orders/${orderId}/cancel`)
+      .send({ reason: 'DUPLICATE' })
+      .expect(200);
   const list = async (query = '') =>
     (await call('get', `/part-cancellations${query}`).expect(200)).body as {
       purchaseOrderItemId: string;

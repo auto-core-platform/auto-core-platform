@@ -6419,6 +6419,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/reopen-cancelled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take the cancellation of a workshop order back; taken bays and missing stock are reported (AUT-4028) */
+        post: operations["WorkshopController_reopenCancelledOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/abort": {
         parameters: {
             query?: never;
@@ -27619,6 +27636,13 @@ export interface components {
             payer_approval_document_name?: string | null;
             /** @description AUT-3915: the order came from an accepted appointment that can be put back. */
             intakeUndoOffered?: boolean;
+            /** @description AUT-4028: the cancellation can be taken back. */
+            cancelReopenOffered?: boolean;
+            cancelled_at?: string | null;
+            cancelledByName?: string | null;
+            /** @enum {string|null} */
+            cancel_reason?: "CUSTOMER_CANCELLED" | "NO_SHOW" | "DUPLICATE" | "OTHER" | null;
+            cancel_note?: string | null;
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
             /** @description AUT-1884: set when the order came from an accepted online booking request. */
@@ -27841,6 +27865,21 @@ export interface components {
             /** @description New time, when the old one has been booked meanwhile. */
             slot?: components["schemas"]["UndoIntakeSlotDto"];
         };
+        CancelWorkshopOrderPreviewAppointmentDto: {
+            startAt: string;
+            bayName: string | null;
+        };
+        CancelWorkshopOrderPreviewEstimateDto: {
+            versionNumber: number;
+            /** @enum {string} */
+            status: "SENT" | "APPROVED";
+        };
+        CancelWorkshopOrderPreviewReservedPartDto: {
+            lineItemId: string;
+            description: string;
+            quantity: number;
+            unit: string | null;
+        };
         CancelWorkshopOrderPreviewLocationDto: {
             id: string;
             code: string;
@@ -27864,6 +27903,9 @@ export interface components {
             email: string;
         };
         CancelWorkshopOrderPreviewResponseDto: {
+            appointment: components["schemas"]["CancelWorkshopOrderPreviewAppointmentDto"] | null;
+            estimates: components["schemas"]["CancelWorkshopOrderPreviewEstimateDto"][];
+            reservedParts: components["schemas"]["CancelWorkshopOrderPreviewReservedPartDto"][];
             stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
             /** @description Set when the order has a confirmed online booking and a future appointment. */
             customerNotice: components["schemas"]["CancelWorkshopOrderCustomerNoticeDto"] | null;
@@ -27880,6 +27922,13 @@ export interface components {
         };
         CancelWorkshopOrderDto: {
             /**
+             * @description Why the order is cancelled (AUT-4028).
+             * @enum {string}
+             */
+            reason: "CUSTOMER_CANCELLED" | "NO_SHOW" | "DUPLICATE" | "OTHER";
+            /** @description Free text added to the reason; stays internal. */
+            note?: string;
+            /**
              * Format: uuid
              * @description Fallback return bin ID for staged parts when no per-reservation override is given.
              */
@@ -27890,6 +27939,26 @@ export interface components {
             notifyCustomer?: boolean;
             /** @description Staff message added to the cancellation email. */
             customerMessage?: string;
+        };
+        ReopenWorkshopOrderPartConflictDto: {
+            description: string;
+            /** @description Quantity that could not be reserved again. */
+            quantity: number;
+        };
+        ReopenWorkshopOrderConflictsDto: {
+            /** @description Bay that is taken meanwhile; the order came back without it. */
+            bayName: string | null;
+            /** @description The appointment time has already passed. */
+            appointmentPast: boolean;
+            parts: components["schemas"]["ReopenWorkshopOrderPartConflictDto"][];
+            /** @description Sent estimates stay expired and must be sent again. */
+            estimateWithdrawn: boolean;
+            /** @description The customer had been emailed about the cancellation. */
+            customerNotified: boolean;
+        };
+        ReopenWorkshopOrderResponseDto: {
+            order: components["schemas"]["WorkshopOrderResponseDto"];
+            conflicts: components["schemas"]["ReopenWorkshopOrderConflictsDto"];
         };
         AbortWorkshopOrderDto: {
             /**
@@ -53334,6 +53403,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_reopenCancelledOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReopenWorkshopOrderResponseDto"];
                 };
             };
         };

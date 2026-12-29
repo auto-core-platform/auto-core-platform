@@ -53,6 +53,8 @@ import {
   generateNextWorkshopOrderNumber,
   type WorkshopIntakeServices,
 } from './workshop-intake.helpers.js';
+import { loadCancelledByName } from './workshop-order-cancelled-by.js';
+import { executeReopenCancelledOrder } from './workshop-order-reopen.helpers.js';
 import { findSimilarIntakeHits } from './workshop-search-suggestions.js';
 import { loadIntakeValueChanges } from './workshop-intake-values-history.helpers.js';
 import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
@@ -277,6 +279,7 @@ export class WorkshopIntakeService {
       id: string;
       site_id?: string | null;
       approval_limit_cents?: number | null;
+      cancelled_by?: string | null;
       payer_approval_date?: Date | null;
       payer_approval_limit_cents?: number | null;
       tasks?: Array<{ id: string; is_pickerl?: boolean }>;
@@ -291,6 +294,7 @@ export class WorkshopIntakeService {
       pick_approval: PickApproval | null;
       legacy_ids: LegacyId[];
       block_exception_customer_ids: string[];
+      cancelledByName: string | null;
       tasks: Array<
         NonNullable<T['tasks']>[number] & {
           trackedHours: number;
@@ -338,6 +342,11 @@ export class WorkshopIntakeService {
     return {
       ...order,
       approvalLimitCheck,
+      cancelledByName: await loadCancelledByName(
+        services.prisma,
+        tenantId,
+        order.cancelled_by,
+      ),
       pick_approval: pickApprovals?.get(order.id) ?? null,
       block_exception_customer_ids: await loadExceptedCustomerIds(
         services.prisma,
@@ -382,13 +391,25 @@ export class WorkshopIntakeService {
   }
 
   /** AUT-1159: SCHEDULED or INTAKE order without started work; writes `workshop_order.cancelled.v1`. */
-  async cancelOrder(id: string, dto?: CancelWorkshopOrderDto) {
+  async cancelOrder(id: string, dto?: Partial<CancelWorkshopOrderDto>) {
     const cancelled = await executeCancelWorkshopOrder(
       this.getServices(),
       id,
       dto,
     );
     return this.withDetailExtras(normalizeWorkshopOrder(cancelled));
+  }
+
+  /** AUT-4028: takes a cancellation back and names what could not be restored. */
+  async reopenCancelledOrder(id: string) {
+    const { order, conflicts } = await executeReopenCancelledOrder(
+      this.getServices(),
+      id,
+    );
+    return {
+      order: await this.withDetailExtras(normalizeWorkshopOrder(order)),
+      conflicts,
+    };
   }
 
   /** AUT-3202: ends a started order with a reason, billing nothing or the clocked time. */

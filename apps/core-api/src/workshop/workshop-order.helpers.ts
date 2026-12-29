@@ -387,6 +387,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
     site,
     // The raw snapshot repeats storage internals and old contact data; only the offer leaves the server.
     intake_snapshot,
+    cancel_snapshot,
     ...rest
   } = order;
   return {
@@ -399,6 +400,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
       'payer_approval_recorded_at',
     ),
     intakeUndoOffered: Boolean(intake_snapshot),
+    cancelReopenOffered: Boolean(cancel_snapshot),
     ...orderTaxRateFields(site),
     ...orderCoreLineFields({ ...order, site }),
     onlineBookingRequest: online_booking_request

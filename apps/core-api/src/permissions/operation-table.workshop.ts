@@ -209,6 +209,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrdersController.reopenCancelledOrder': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrdersController.intakeUndoStatus': op(
     'workshop.order.update',
     BACK_OFFICE_DEMO,

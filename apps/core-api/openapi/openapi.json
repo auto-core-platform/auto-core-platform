@@ -20320,6 +20320,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/reopen-cancelled": {
+      "post": {
+        "operationId": "WorkshopController_reopenCancelledOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReopenWorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take the cancellation of a workshop order back; taken bays and missing stock are reported (AUT-4028)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/abort": {
       "post": {
         "operationId": "WorkshopController_abortOrder",
@@ -86235,6 +86266,32 @@
             "type": "boolean",
             "description": "AUT-3915: the order came from an accepted appointment that can be put back."
           },
+          "cancelReopenOffered": {
+            "type": "boolean",
+            "description": "AUT-4028: the cancellation can be taken back."
+          },
+          "cancelled_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancel_reason": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_CANCELLED",
+              "NO_SHOW",
+              "DUPLICATE",
+              "OTHER"
+            ],
+            "nullable": true
+          },
+          "cancel_note": {
+            "type": "string",
+            "nullable": true
+          },
           "vehicle": {
             "$ref": "#/components/schemas/WorkshopVehicleSummaryDto"
           },
@@ -86932,6 +86989,65 @@
           }
         }
       },
+      "CancelWorkshopOrderPreviewAppointmentDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string"
+          },
+          "bayName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "startAt",
+          "bayName"
+        ]
+      },
+      "CancelWorkshopOrderPreviewEstimateDto": {
+        "type": "object",
+        "properties": {
+          "versionNumber": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "APPROVED"
+            ]
+          }
+        },
+        "required": [
+          "versionNumber",
+          "status"
+        ]
+      },
+      "CancelWorkshopOrderPreviewReservedPartDto": {
+        "type": "object",
+        "properties": {
+          "lineItemId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "lineItemId",
+          "description",
+          "quantity",
+          "unit"
+        ]
+      },
       "CancelWorkshopOrderPreviewLocationDto": {
         "type": "object",
         "properties": {
@@ -87038,6 +87154,27 @@
       "CancelWorkshopOrderPreviewResponseDto": {
         "type": "object",
         "properties": {
+          "appointment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewAppointmentDto"
+              }
+            ]
+          },
+          "estimates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderPreviewEstimateDto"
+            }
+          },
+          "reservedParts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderPreviewReservedPartDto"
+            }
+          },
           "stagedParts": {
             "type": "array",
             "items": {
@@ -87065,6 +87202,9 @@
           }
         },
         "required": [
+          "appointment",
+          "estimates",
+          "reservedParts",
           "stagedParts",
           "customerNotice",
           "trackedMinutes",
@@ -87091,6 +87231,21 @@
       "CancelWorkshopOrderDto": {
         "type": "object",
         "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_CANCELLED",
+              "NO_SHOW",
+              "DUPLICATE",
+              "OTHER"
+            ],
+            "description": "Why the order is cancelled (AUT-4028)."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Free text added to the reason; stays internal."
+          },
           "returnLocationId": {
             "type": "string",
             "format": "uuid",
@@ -87112,7 +87267,76 @@
             "maxLength": 500,
             "description": "Staff message added to the cancellation email."
           }
-        }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ReopenWorkshopOrderPartConflictDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Quantity that could not be reserved again."
+          }
+        },
+        "required": [
+          "description",
+          "quantity"
+        ]
+      },
+      "ReopenWorkshopOrderConflictsDto": {
+        "type": "object",
+        "properties": {
+          "bayName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bay that is taken meanwhile; the order came back without it."
+          },
+          "appointmentPast": {
+            "type": "boolean",
+            "description": "The appointment time has already passed."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReopenWorkshopOrderPartConflictDto"
+            }
+          },
+          "estimateWithdrawn": {
+            "type": "boolean",
+            "description": "Sent estimates stay expired and must be sent again."
+          },
+          "customerNotified": {
+            "type": "boolean",
+            "description": "The customer had been emailed about the cancellation."
+          }
+        },
+        "required": [
+          "bayName",
+          "appointmentPast",
+          "parts",
+          "estimateWithdrawn",
+          "customerNotified"
+        ]
+      },
+      "ReopenWorkshopOrderResponseDto": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+          },
+          "conflicts": {
+            "$ref": "#/components/schemas/ReopenWorkshopOrderConflictsDto"
+          }
+        },
+        "required": [
+          "order",
+          "conflicts"
+        ]
       },
       "AbortWorkshopOrderDto": {
         "type": "object",

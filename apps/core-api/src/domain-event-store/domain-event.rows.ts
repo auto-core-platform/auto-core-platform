@@ -154,10 +154,13 @@ export function buildWorkshopOrderCancelledPayload(input: {
   return { from_status: input.fromStatus };
 }
 
-/** CANCELLED is terminal, so an order is cancelled at most once. */
-export function workshopOrderCancelledOccurrenceKey(orderId: string): string {
+/** AUT-4028: a cancellation that was taken back can happen again; each round gets its own key. */
+export function workshopOrderCancelledOccurrenceKey(
+  orderId: string,
+  round = 0,
+): string {
   return buildDomainEventOccurrenceKey(
     DOMAIN_EVENT_TYPES.workshopOrderCancelledV1,
-    orderId,
+    round > 0 ? `${orderId}:${round}` : orderId,
   );
 }

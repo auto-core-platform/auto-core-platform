@@ -152,7 +152,7 @@ function useWorkshopOrderPage(order: WorkshopOrder) {
   });
   const pickerl = useWorkshopPickerlPrompt(order, checkout.tasks);
   const orderActions = useWorkshopOrderActions(order, isLocked);
-  const { cancel, abort, intakeUndo } = useWorkshopOrderEnd(order);
+  const { cancel, abort, intakeUndo, reopenCancelled } = useWorkshopOrderEnd(order);
   const tech = useWorkshopTechAssignment(order);
   const schedule = useWorkshopOrderSchedule(order);
   const fitment = useWorkshopFitmentSearch(order);
@@ -186,13 +186,14 @@ function useWorkshopOrderPage(order: WorkshopOrder) {
     requestDeleteTask: taskActions.requestDeleteTask,
     requestCancel: cancel.request,
     requestIntakeUndo: () => void intakeUndo.undo(),
+    requestReopenCancelled: reopenCancelled,
     requestAbort: abort.request,
     finishOrder: finish.run,
   });
 
   return {
     isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, checkout, pickerl, orderActions,
-    cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary,
+    cancel, abort, intakeUndo, reopenCancelled, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary,
   };
 }
 
@@ -200,7 +201,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation("workshop");
   const {
     isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, checkout, pickerl, orderActions,
-    cancel, abort, intakeUndo, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary,
+    cancel, abort, intakeUndo, reopenCancelled, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary,
   } = useWorkshopOrderPage(order);
   const payStep = useWorkshopOrderCheckout(order, checkout.createDraftInvoice);
 
@@ -219,6 +220,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
             onRequestCancel={cancel.request}
             onRequestAbort={abort.request}
             onRequestIntakeUndo={() => void intakeUndo.undo()}
+            onRequestReopenCancelled={reopenCancelled}
           />
         }
         facts={<WorkshopOrderFacts order={order} tech={tech} />}

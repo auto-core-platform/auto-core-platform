@@ -823,7 +823,10 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     });
 
     const cancelOrder = (orderId: string) =>
-      api().post(`/api/workshop/orders/${orderId}/cancel`).set(adminAuth());
+      api()
+        .post(`/api/workshop/orders/${orderId}/cancel`)
+        .send({ reason: 'DUPLICATE' })
+        .set(adminAuth());
 
     const invoiceOrder = (orderId: string) =>
       prisma.workshopOrder.update({

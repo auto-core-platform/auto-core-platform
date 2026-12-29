@@ -9182,6 +9182,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_REOPEN_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_WORK_STARTED": {
       "public": true,
       "params": []
