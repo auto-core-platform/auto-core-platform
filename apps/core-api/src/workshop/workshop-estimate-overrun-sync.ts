@@ -30,13 +30,16 @@ import {
 } from './workshop-estimate-lines.helpers.js';
 import { approvedSnapshot } from './workshop-estimate-selection.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
-import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import {
+  WORKSHOP_LINE_ITEM_ORDER,
+  WORKSHOP_TASK_ORDER,
+} from './workshop-line-item-order.js';
 
 const logger = new Logger('WorkshopEstimateOverrunSync');
 
 export const ORDER_LINES_SELECT = {
   tasks: {
-    orderBy: { sequence: 'asc' },
+    orderBy: WORKSHOP_TASK_ORDER,
     select: {
       id: true,
       cost_bearer: true,

@@ -11,6 +11,7 @@ import { PartScanList } from './PartScanList'
 import { StagedLineRemoveDialog } from './StagedLineRemoveDialog'
 import { sumLineItems } from './task-line-item-edits'
 import { TaskLineEntry } from './TaskLineEntry'
+import { useLineArrangement } from './use-line-arrangement'
 import { TaskLineHeader, TaskLineRow, type TaskLineUpdates } from './TaskLineRow'
 import { LineItemTableError, useLineItemFieldError } from './useLineItemFieldError'
 import { useLineItemUpdates } from './useLineItemUpdates'
@@ -145,6 +146,7 @@ function useLineUpdates({ lineItems, readOnly, onLineItemsChange }: Pick<TaskLin
   const onOrder = useOnOrderPartLineRemoval(lineItems, !readOnly)
   const updates: TaskLineUpdates = {
     onRemove: (id) => onOrder.remove(id, () => staged.handleRemoveLineItem(id)),
+    onDescription: edits.updateLineItemDescription,
     onQuantity: edits.updateLineItemQuantity,
     onUnitPrice: edits.updateLineItemUnitPrice,
     onDiscount: edits.updateLineItemDiscount,
@@ -188,6 +190,7 @@ export function TaskLineItemEditor({
   const { updates, removeDialogs } = useLineUpdates({ lineItems, readOnly, onLineItemsChange })
   const lines = withoutCancelledLineItems(lineItems)
   const mixedVat = hasMixedVat(lines)
+  const arrangementOf = useLineArrangement(workshopOrderId, taskId, lines)
 
   return (
     <div className="space-y-2" data-workshop-task-editor={taskId}>
@@ -204,6 +207,7 @@ export function TaskLineItemEditor({
               taskCostBearer={taskCostBearer ?? 'CUSTOMER'}
               lineError={lineError}
               updates={updates}
+              arrangement={arrangementOf(item)}
               merged={mergedId === item.id}
               mixedVat={mixedVat}
               taskDone={taskDone}

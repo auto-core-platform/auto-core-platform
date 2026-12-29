@@ -3385,6 +3385,11 @@
       "package": "Package",
       "deduction": "Deduction"
     },
+    "moveTaskUp": "Move up",
+    "moveTaskDown": "Move down",
+    "titleAria": "Change title of {{title}}",
+    "moveTaskAction": "Move task",
+    "titleEdit": "Change title",
     "clocked": {
       "line": "Planned {{planned}} · Clocked {{clocked}} · Billed {{billed}}",
       "running": "running"
@@ -3549,7 +3554,13 @@
     "discountAmountAria": "Discount in EUR for {{name}}",
     "discountModeAria": "Discount type for {{name}}",
     "discountAmountValue": "Discount {{amount}}",
-    "discountMax": "At most {{max}}"
+    "discountMax": "At most {{max}}",
+    "copy": "Copy",
+    "copyLineAction": "Copy line",
+    "moveLineAction": "Move line",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "descriptionAria": "Change description of {{name}}"
   },
   "estimateCard": {
     "versionMenu": "More for version {{version}}",
@@ -5941,6 +5952,9 @@
       "VEHICLE_RECORDS": "Vehicle data recorded – car stays"
     }
   },
+  "sort": {
+    "failed": "Change not saved."
+    },
   "missingWork": {
     "title": "What is missing?",
     "noLine": "{{clocked}} h clocked, no labor",

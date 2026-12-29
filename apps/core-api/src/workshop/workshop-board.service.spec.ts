@@ -20,6 +20,7 @@ const SETTINGS = {
   }),
 };
 
+import { WORKSHOP_TASK_ORDER } from './workshop-line-item-order.js';
 describe('WorkshopBoardService.getBoardActive', () => {
   const start = new Date('2026-12-07T07:00:00.000Z');
   const end = new Date('2026-12-07T09:00:00.000Z');
@@ -149,7 +150,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
     expect(findMany.mock.calls[0][0]).toMatchObject({
       where: { tenant_id: 'tenant-1', site_id: 'site-1' },
-      include: { tasks: { orderBy: { createdAt: 'asc' } } },
+      include: { tasks: { orderBy: WORKSHOP_TASK_ORDER } },
     });
   });
 

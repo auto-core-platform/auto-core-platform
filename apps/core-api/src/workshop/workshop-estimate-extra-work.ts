@@ -17,6 +17,7 @@ import {
 } from './workshop-estimate-overrun-sync.js';
 import { approvedSnapshot } from './workshop-estimate-selection.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
+import { WORKSHOP_TASK_ORDER } from './workshop-line-item-order.js';
 
 export const EXTRA_WORK_UNCONFIRMED_CODE =
   'WORKSHOP_ESTIMATE_EXTRA_WORK_UNCONFIRMED';
@@ -26,7 +27,7 @@ export const EXTRA_WORK_AUDIT_SOURCE =
 /** The order lines with their cost bearers, so warranty and internal work never counts as extra work. */
 const EXTRA_WORK_ORDER_SELECT = {
   tasks: {
-    orderBy: { sequence: 'asc' },
+    orderBy: WORKSHOP_TASK_ORDER,
     select: {
       id: true,
       cost_bearer: true,
