@@ -1,4 +1,5 @@
 import type {
+  LoanerClaimRule,
   Customer,
   LegalEntity,
   LoanerBooking,
@@ -9,10 +10,17 @@ import type {
   Vehicle,
 } from '@prisma/client';
 import type { LoanerDriverResponseDto } from './dto/loaner-driver.dto.js';
+import { getLoanerNow } from './loaner-clock.js';
+import {
+  resolveLoanerPickerl,
+  type LoanerPickerl,
+  type LoanerPickerlVehicle,
+} from './loaner-pickerl.js';
 
 type LoanerVehicleWithVehicle = LoanerVehicle & {
   vehicle?: Pick<Vehicle, 'id' | 'make' | 'model' | 'year' | 'plate' | 'vin'> &
-    Partial<Pick<Vehicle, 'customer_id'>>;
+    Partial<Pick<Vehicle, 'customer_id'>> &
+    LoanerPickerlVehicle;
 };
 
 type LoanerBookingWithRelations = LoanerBooking & {
@@ -37,7 +45,8 @@ type LoanerBookingWithRelations = LoanerBooking & {
       vehicle?: Pick<
         Vehicle,
         'id' | 'make' | 'model' | 'year' | 'plate' | 'vin'
-      >;
+      > &
+        LoanerPickerlVehicle;
       site?: { legal_entity: LoanerLegalEntityRow } | null;
     };
   workshop_order?: { id: string; order_number: string } | null;
@@ -63,6 +72,8 @@ export type LoanerVehicleResponse = {
   status: LoanerVehicleStatus;
   dailyRateCents?: number | null;
   insuranceNote?: string | null;
+  insuranceValidUntil: string | null;
+  pickerl: LoanerPickerl | null;
   active: boolean;
   prepareAfterReturn: boolean;
   createdAt: Date;
@@ -93,6 +104,8 @@ export type LoanerBookingResponse = {
   fuelIn: number | null;
   damageNotesOut: string | null;
   damageNotesIn: string | null;
+  damageClaimDueOn: string | null;
+  damageClaimRule: LoanerClaimRule | null;
   driverLicenceChecked?: boolean;
   licenceCheckedById?: string | null;
   notes?: string | null;
@@ -123,6 +136,7 @@ export type LoanerBookingResponse = {
     siteId: string;
     dailyRateCents?: number | null;
     insuranceNote?: string | null;
+    pickerl?: LoanerPickerl | null;
     vehicle: {
       make: string;
       model: string;
@@ -161,6 +175,11 @@ export function mapLoanerVehicle(
           insuranceNote: row.insurance_note,
         }
       : {}),
+    insuranceValidUntil:
+      row.insurance_valid_until?.toISOString().slice(0, 10) ?? null,
+    pickerl: row.vehicle
+      ? resolveLoanerPickerl(row.vehicle, getLoanerNow())
+      : null,
     // Sold or reassigned to a customer: retired from the fleet once it is no longer out (AUT-3982).
     active:
       row.active && (row.status === 'ON_LOAN' || !row.vehicle?.customer_id),
@@ -276,6 +295,12 @@ function mapBookingLoanerVehicle(
           legalEntity: mapLoanerLegalEntity(loanerVehicle.site?.legal_entity),
         }
       : {}),
+    // Only the detail loads the inspection records.
+    ...(loanerVehicle.vehicle?.inspection_records
+      ? {
+          pickerl: resolveLoanerPickerl(loanerVehicle.vehicle, getLoanerNow()),
+        }
+      : {}),
     vehicle: loanerVehicle.vehicle
       ? {
           make: loanerVehicle.vehicle.make,
@@ -313,6 +338,9 @@ export function mapLoanerBooking(
     fuelIn: row.fuel_in,
     damageNotesOut: row.damage_notes_out,
     damageNotesIn: row.damage_notes_in,
+    damageClaimDueOn:
+      row.damage_claim_due_on?.toISOString().slice(0, 10) ?? null,
+    damageClaimRule: row.damage_claim_rule,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     ...(canReadCustomer ? mapBookingCustomerData(row) : {}),

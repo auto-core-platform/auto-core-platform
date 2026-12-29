@@ -15,7 +15,7 @@ All standard workshop roles can browse the fleet. Booking details are usually ha
     **Loaner vehicle**, pick the underlying vehicle record, and set a display name (for example “Golf loaner”). The dialog title is **Add loaner vehicle**.
   </Step>
   <Step title="Book on a workshop order">
-    On the order, choose **Book loaner** behind **⋯**. **Planned from** and **Planned to** take the order's appointment up to its planned completion. Without an appointment, or with a start in the past, the period starts now; without a planned end the period is 24 hours from the start. Under **Free cars**, pick a car and **Book**. Toast **Booking created**. If none is free: **No car free in this period.** On intake: tick **Loaner needed** and pick a car marked **Free** for today; without a pick none is booked. A booked loaner sits in the **Loaner car** card on the right of the order with label, plate, return date and status, next to **Hand over**, **Extend** and **Return**. On the fleet: **Edit**, **In workshop**, **Available again**, **Retire**, **Remove**.
+    On the order, choose **Book loaner** behind **⋯**. **Planned from** and **Planned to** take the order's appointment up to the promised pickup, else up to its planned completion. Without an appointment, or with a start in the past, the period starts now; without a planned end the period is 24 hours from the start. Under **Free cars**, pick a car and **Book**. Toast **Booking created**. If none is free: **No car free in this period.** On intake: tick **Loaner needed** and pick a car marked **Free** for today; without a pick none is booked. A booked loaner sits in the **Loaner car** card on the right of the order with label, plate, return date and status, next to **Hand over**, **Extend** and **Return**. On the fleet: **Edit**, **In workshop**, **Available again**, **Retire**, **Remove**. If the promised pickup or the appointment moves past the end of the loan, the order asks **Extend the loaner to … too?** **Extend** is enough; if the car is reserved afterwards, that reservation is named. Without a change the hint **Loaner ends before pickup** stays, with **Extend to …**. A promised pickup that lies ahead counts before the appointment's end; if it lies before the appointment's start, the appointment's end counts.
 
     **Daily rate:** The booking keeps the agreed **Daily rate incl. VAT** (prefilled from the vehicle, editable; **0** = free, with a reason). It is fixed from handover. A change on the vehicle only affects new bookings.
   </Step>
@@ -24,8 +24,14 @@ All standard workshop roles can browse the fleet. Booking details are usually ha
 
     **Time:** handover and return are filled with now. An earlier time is possible (for example the key box), a later one is not; more than 15 minutes back needs a **Reason**. The return is never before the handover, and loans of one car do not overlap. **Correct return** can change both times too: an open loan cost is calculated again. If it is already billed, the page shows the difference and changes no invoice.
   </Step>
+  <Step title="Sign the record">
+    **Loan terms:** under **Settings → Legal Entities → Loan terms**, adapt the sample text and **Approve** it (the sample has not been reviewed by a lawyer). Each approval is a new version; records already handed over keep their text. After saving the handover the customer signs on the device, or on paper. The **Record** button opens it from the work order, where the signed PDF is. After a return with new damage the record shows the deadline, and a reminder task is created.
+  </Step>
   <Step title="Drivers and driving licence">
     "Customer drives" is preselected. If someone else takes the car, enter name and address, also for further drivers. Each driver needs **Valid until** or **No expiry date**; an expired licence blocks the handover. **Trip abroad allowed** needs the countries. No licence number or copy is stored. Class and "valid until" are deleted 30 days after the return, unless a damage was recorded at return. Only users who may edit loaner bookings see the drivers.
+  </Step>
+  <Step title="Pickerl and insurance">
+    The fleet list shows **Pickerl due** or **Pickerl expired** per car, and the insurance once **Insurance valid until** (set under **Edit**) is 30 days away or over. Those cars also appear under **Insurance due**. A booking warns when the Pickerl is or gets expired during the loan, but can still be saved. After the tolerance period the handover is blocked.
   </Step>
   <Step title="Print handover">
     Use the loaner print view when you need a paper handover document for the customer.

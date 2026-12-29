@@ -4283,6 +4283,10 @@
       "public": true,
       "params": []
     },
+    "LOANER_DEDUCTIBLE_ACK_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "LOANER_DRIVER_DETAILS_REQUIRED": {
       "public": true,
       "params": []
@@ -4384,6 +4388,20 @@
       "public": true,
       "params": []
     },
+    "LOANER_PICKERL_EXPIRED": {
+      "public": true,
+      "params": [
+        "validUntil"
+      ]
+    },
+    "LOANER_PROTOCOL_ALREADY_SIGNED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_PROTOCOL_NOT_SIGNABLE": {
+      "public": true,
+      "params": []
+    },
     "LOANER_RATE_REASON_REQUIRED": {
       "public": true,
       "params": []
@@ -4397,6 +4415,10 @@
       "params": []
     },
     "LOANER_RETURN_TIME_BEFORE_HANDOVER": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_SIGNATURE_INVALID": {
       "public": true,
       "params": []
     },

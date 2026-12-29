@@ -4,6 +4,10 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import {
+  LOANER_PROTOCOL_ALREADY_SIGNED,
+  LOANER_PROTOCOL_NOT_SIGNABLE,
+  LOANER_DEDUCTIBLE_ACK_REQUIRED,
+  LOANER_SIGNATURE_INVALID,
   LOANER_ABROAD_COUNTRIES_REQUIRED,
   LOANER_DRIVER_DETAILS_REQUIRED,
   LOANER_LICENCE_EXPIRED,
@@ -27,6 +31,7 @@ import {
   LOANER_CORRECTION_EMPTY,
   LOANER_CORRECTION_ABOVE_NEXT_HANDOVER,
   LOANER_PERIOD_END_IN_PAST,
+  LOANER_PICKERL_EXPIRED,
   LOANER_RETURN_TIME_BEFORE_HANDOVER,
   LOANER_TIME_IN_FUTURE,
   LOANER_TIME_OVERLAP,
@@ -272,6 +277,18 @@ export function loanerPeriodEndInPastException(): BadRequestException {
   });
 }
 
+/** `latestValidUntil` is YYYY-MM-DD, the last day of the tolerance period. */
+export function loanerPickerlExpiredException(
+  latestValidUntil: string,
+): ConflictException {
+  const validUntil = latestValidUntil.split('-').reverse().join('.');
+  return new ConflictException({
+    code: LOANER_PICKERL_EXPIRED,
+    message: `The Pickerl expired; hand-over was possible until ${validUntil}.`,
+    params: { validUntil },
+  });
+}
+
 /** The cost is already billed, on a workshop order, waived or unknown. */
 export function loanerFeeNotOpenException(): ConflictException {
   return new ConflictException({
@@ -360,6 +377,34 @@ export function loanerTimeOverlapException(from: Date): ConflictException {
     code: LOANER_TIME_OVERLAP,
     message: 'The time overlaps another loan of this vehicle.',
     bookedFrom: formatLoanerPeriodBound(from),
+  });
+}
+
+export function loanerProtocolAlreadySignedException(): ConflictException {
+  return new ConflictException({
+    code: LOANER_PROTOCOL_ALREADY_SIGNED,
+    message: 'This protocol is already signed.',
+  });
+}
+
+export function loanerProtocolNotSignableException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_PROTOCOL_NOT_SIGNABLE,
+    message: 'The protocol can only be signed after the handover or return.',
+  });
+}
+
+export function loanerDeductibleAckRequiredException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_DEDUCTIBLE_ACK_REQUIRED,
+    message: 'The deductible must be acknowledged before signing.',
+  });
+}
+
+export function loanerSignatureInvalidException(): BadRequestException {
+  return new BadRequestException({
+    code: LOANER_SIGNATURE_INVALID,
+    message: 'The signature image is not a valid PNG.',
   });
 }
 

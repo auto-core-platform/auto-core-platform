@@ -1,3 +1,4 @@
+import { LoanerPickerlDto } from './loaner-vehicle.dto.js';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -17,6 +18,7 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  LoanerClaimRule,
   CostBearer,
   LoanerBookingStatus,
   LoanerTimeReason,
@@ -532,6 +534,13 @@ export class LoanerBookingVehicleSummaryDto {
   @ApiPropertyOptional({ type: String, nullable: true })
   insuranceNote?: string | null;
 
+  @ApiPropertyOptional({
+    type: () => LoanerPickerlDto,
+    nullable: true,
+    description: 'Only on the booking detail.',
+  })
+  pickerl?: LoanerPickerlDto | null;
+
   @ApiProperty({ type: () => LoanerBookingFleetVehicleDto, nullable: true })
   vehicle!: LoanerBookingFleetVehicleDto | null;
 
@@ -597,6 +606,17 @@ export class LoanerBookingResponseDto {
 
   @ApiProperty({ type: String, nullable: true })
   damageNotesIn!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description: 'Deadline for a damage claim after the return.',
+  })
+  damageClaimDueOn!: string | null;
+
+  @ApiProperty({ enum: LoanerClaimRule, nullable: true })
+  damageClaimRule!: LoanerClaimRule | null;
 
   @ApiPropertyOptional()
   driverLicenceChecked?: boolean;

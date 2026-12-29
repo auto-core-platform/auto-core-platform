@@ -8116,6 +8116,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-bookings/{id}/protocol": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerProtocolController_getProtocol"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-bookings/{id}/signatures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LoanerProtocolController_sign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-bookings/{id}/signatures/{phase}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerProtocolController_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerTermsController_getCurrent"];
+        put?: never;
+        post: operations["LoanerTermsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vehicle-purchases": {
         parameters: {
             query?: never;
@@ -29631,6 +29695,15 @@ export interface components {
             createdAt: string;
             applied_measurement?: components["schemas"]["AppliedMeasurementSummaryDto"] | null;
         };
+        LoanerPickerlDto: {
+            /** @description Sticker month, YYYY-MM. */
+            dueMonth: string;
+            /**
+             * Format: date
+             * @description Last tolerated day; no hand-over after it.
+             */
+            latestValidUntil: string;
+        };
         LoanerVehicleResponseDto: {
             id: string;
             siteId: string;
@@ -29641,6 +29714,9 @@ export interface components {
             /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
+            /** Format: date */
+            insuranceValidUntil: string | null;
+            pickerl: components["schemas"]["LoanerPickerlDto"] | null;
             active: boolean;
             prepareAfterReturn: boolean;
             /** Format: date-time */
@@ -29745,6 +29821,8 @@ export interface components {
             /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
+            /** @description Only on the booking detail. */
+            pickerl?: components["schemas"]["LoanerPickerlDto"] | null;
             vehicle: components["schemas"]["LoanerBookingFleetVehicleDto"] | null;
             legalEntity?: components["schemas"]["LoanerBookingLegalEntityDto"] | null;
         };
@@ -29774,6 +29852,13 @@ export interface components {
             fuelIn: number | null;
             damageNotesOut: string | null;
             damageNotesIn: string | null;
+            /**
+             * Format: date
+             * @description Deadline for a damage claim after the return.
+             */
+            damageClaimDueOn: string | null;
+            /** @enum {string|null} */
+            damageClaimRule: "AT_NOTIFY_30_DAYS" | "AT_COURT_1_YEAR" | "DE_6_MONTHS" | null;
             driverLicenceChecked?: boolean;
             licenceCheckedById?: string | null;
             licenceCheckedByName?: string | null;
@@ -29818,6 +29903,11 @@ export interface components {
             /** @description Incl. VAT. */
             dailyRateCents?: number;
             insuranceNote?: string;
+            /**
+             * Format: date
+             * @description Last day of the insurance cover, YYYY-MM-DD.
+             */
+            insuranceValidUntil?: string | null;
             active?: boolean;
         };
         UpdateLoanerVehicleDto: {
@@ -29827,6 +29917,11 @@ export interface components {
             /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
+            /**
+             * Format: date
+             * @description Last day of the insurance cover, YYYY-MM-DD.
+             */
+            insuranceValidUntil?: string | null;
             active?: boolean;
             /** @description After a return the vehicle waits in PREPARATION until it is set back to AVAILABLE. */
             prepareAfterReturn?: boolean;
@@ -30009,6 +30104,79 @@ export interface components {
              * @enum {string|null}
              */
             reason: "OPEN_DAMAGE" | "OPEN_INQUIRY" | "LEGAL_DISPUTE" | null;
+        };
+        LoanerProtocolTermsDto: {
+            version: number;
+            /** @enum {string} */
+            language: "de" | "en";
+            text: string;
+            returnPlace: string | null;
+            deductibleCents: number | null;
+            dailyRateCents: number | null;
+            freeKm: number | null;
+            pricePerKmCents: number | null;
+            insuranceNote: string | null;
+        };
+        LoanerProtocolSignatureDto: {
+            /** @enum {string} */
+            phase: "HANDOVER" | "RETURN";
+            signedByName: string;
+            /** Format: date-time */
+            signedAt: string;
+        };
+        LoanerProtocolResponseDto: {
+            /** @description Terms frozen at hand-over; before it the current approved version. */
+            terms: components["schemas"]["LoanerProtocolTermsDto"] | null;
+            signatures: components["schemas"]["LoanerProtocolSignatureDto"][];
+            /** Format: date */
+            damageClaimDueOn: string | null;
+            /** @enum {string|null} */
+            damageClaimRule: "AT_NOTIFY_30_DAYS" | "AT_COURT_1_YEAR" | "DE_6_MONTHS" | null;
+        };
+        SignLoanerProtocolDto: {
+            /** @enum {string} */
+            phase: "HANDOVER" | "RETURN";
+            signedByName: string;
+            /** @description PNG data URL from the signature pad. */
+            signature: string;
+            /** @description Required at hand-over when the terms carry a deductible. */
+            deductibleAcknowledged?: boolean;
+        };
+        LoanerTermsVersionDto: {
+            version: number;
+            /** @enum {string} */
+            language: "de" | "en";
+            body: string;
+            returnPlace: string | null;
+            deductibleCents: number | null;
+            fineProcessingCents: number | null;
+            fuelSurchargeCents: number | null;
+            freeKm: number | null;
+            pricePerKmCents: number | null;
+            accidentPhone: string | null;
+            vignette: boolean;
+            casco: boolean;
+            /** Format: date-time */
+            approvedAt: string;
+        };
+        LoanerTermsResponseDto: {
+            current: components["schemas"]["LoanerTermsVersionDto"] | null;
+        };
+        LoanerTermsInputDto: {
+            /** Format: uuid */
+            legalEntityId: string;
+            /** @enum {string} */
+            language: "de" | "en";
+            body: string;
+            returnPlace?: string | null;
+            deductibleCents?: number | null;
+            fineProcessingCents?: number | null;
+            fuelSurchargeCents?: number | null;
+            freeKm?: number | null;
+            pricePerKmCents?: number | null;
+            accidentPhone?: string | null;
+            vignette: boolean;
+            casco: boolean;
         };
         CreateVehiclePurchaseDto: {
             /** @enum {string} */
@@ -56403,6 +56571,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanerDriverRecordDto"];
+                };
+            };
+        };
+    };
+    LoanerProtocolController_getProtocol: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerProtocolResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerProtocolController_sign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignLoanerProtocolDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerProtocolResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerProtocolController_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                phase: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    LoanerTermsController_getCurrent: {
+        parameters: {
+            query: {
+                legalEntityId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerTermsResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerTermsController_approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanerTermsInputDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerTermsResponseDto"];
                 };
             };
         };

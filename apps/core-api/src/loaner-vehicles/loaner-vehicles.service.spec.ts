@@ -1179,6 +1179,7 @@ describe('LoanerVehiclesService', () => {
             updateMany,
             findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
           },
+          loanerTermsVersion: { findFirst: jest.fn().mockResolvedValue(null) },
           loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
         };
         const prisma = {
@@ -1194,6 +1195,7 @@ describe('LoanerVehiclesService', () => {
               vehicle_id: 'v-1',
               active: true,
               status: 'AVAILABLE',
+              vehicle: {},
             }),
           },
           $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
@@ -1243,6 +1245,7 @@ describe('LoanerVehiclesService', () => {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
         },
+        loanerTermsVersion: { findFirst: jest.fn().mockResolvedValue(null) },
         loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
         loanerVehicleDamage: { createMany },
       };
@@ -1257,6 +1260,7 @@ describe('LoanerVehiclesService', () => {
             vehicle_id: 'v-1',
             active: true,
             status: 'AVAILABLE',
+            vehicle: {},
           }),
         },
         $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
@@ -1330,6 +1334,7 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
         findFirst: jest.fn().mockResolvedValue(overlap),
         findFirstOrThrow: jest.fn().mockResolvedValue(reserved),
       },
+      loanerTermsVersion: { findFirst: jest.fn().mockResolvedValue(null) },
       loanerVehicle: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     const prisma = {
@@ -1343,6 +1348,7 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
           vehicle_id: 'v-1',
           active: true,
           status: 'AVAILABLE',
+          vehicle: {},
         }),
       },
       $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),

@@ -98,6 +98,8 @@ model Tenant {
   tyreSetSequence                  TyreSetSequence?
   customers                        Customer[]
   loanerDriverRecords              LoanerDriverRecord[]
+  loanerTermsVersions              LoanerTermsVersion[]
+  loanerProtocolSignatures         LoanerProtocolSignature[]
   httpIdempotencyKeys              HttpIdempotencyKey[]
   customerContactPoints            CustomerContactPoint[]
   customerConsents                 CustomerConsent[]
@@ -962,6 +964,7 @@ model LegalEntity {
   electronic_address_scheme        String?
   /// AUT-4292: UNTDID 4461 payment means code (BT-81) of the selected way to pay.
   payment_means_code               String?
+  loanerTermsVersions              LoanerTermsVersion[]
   payment_terms_days               Int                                   @default(14)
   payment_terms_text               String?
   shop_supplies_enabled            Boolean                               @default(false)
@@ -8608,6 +8611,8 @@ model LoanerVehicle {
   status               LoanerVehicleStatus   @default(AVAILABLE)
   daily_rate_cents     Int?
   insurance_note       String?
+  /// AUT-3997: last day of the insurance cover.
+  insurance_valid_until DateTime?            @db.Date
   active               Boolean               @default(true)
   prepare_after_return Boolean               @default(false)
   bookings             LoanerBooking[]
@@ -8670,6 +8675,14 @@ model LoanerBooking {
   fee_waived_at          DateTime?
   fee_waived_reason      String?
   driver_records         LoanerDriverRecord[]
+  /// AUT-3992: the terms as they applied at hand-over; a later version never changes this protocol.
+  terms_snapshot         Json?
+  /// AUT-3992: legal deadline for a damage claim after the return, and which rule set it.
+  damage_claim_due_on    DateTime?             @db.Date
+  damage_claim_rule      LoanerClaimRule?
+  /// The one reminder task of the claim; no relation, so erasure may delete the task.
+  damage_claim_task_id   String?
+  protocol_signatures    LoanerProtocolSignature[]
   /// AUT-3990: who drives, and whether the loaner may leave the country.
   drivers                LoanerBookingDriver[]
   abroad_allowed         Boolean               @default(false)
@@ -8684,6 +8697,68 @@ model LoanerBooking {
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id, fee_line_item_id])
   @@map("loaner_bookings")
+}
+
+enum LoanerClaimRule {
+  /// AT, free loan: written notice within 30 days (§ 982 ABGB).
+  AT_NOTIFY_30_DAYS
+  /// AT, paid rental: court claim within one year (§ 1111 ABGB).
+  AT_COURT_1_YEAR
+  /// DE: six months (§§ 548, 606 BGB).
+  DE_6_MONTHS
+}
+
+enum LoanerProtocolPhase {
+  HANDOVER
+  RETURN
+}
+
+/// AUT-3992: loan terms of a legal entity. Every approval adds a version; versions are never changed.
+model LoanerTermsVersion {
+  id                    String      @id @default(uuid())
+  tenant_id             String
+  tenant                Tenant      @relation(fields: [tenant_id], references: [id])
+  legal_entity_id       String
+  legal_entity          LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
+  version               Int
+  /// Language of the text and of the fragments filled into it: `de` or `en`.
+  language              String      @db.VarChar(2)
+  body                  String      @db.VarChar(10000)
+  return_place          String?     @db.VarChar(200)
+  deductible_cents      Int?
+  fine_processing_cents Int?
+  fuel_surcharge_cents  Int?
+  free_km               Int?
+  price_per_km_cents    Int?
+  accident_phone        String?     @db.VarChar(50)
+  vignette              Boolean     @default(true)
+  casco                 Boolean     @default(false)
+  approved_by_user_id   String?
+  approved_at           DateTime    @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, legal_entity_id, version])
+  @@map("loaner_terms_versions")
+}
+
+/// AUT-3992: a protocol signed on the device; the stored PDF is what the customer signed.
+model LoanerProtocolSignature {
+  id                      String              @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant              @relation(fields: [tenant_id], references: [id])
+  booking_id              String
+  booking                 LoanerBooking       @relation(fields: [tenant_id, booking_id], references: [tenant_id, id], onDelete: Cascade)
+  phase                   LoanerProtocolPhase
+  signed_by_name          String              @db.VarChar(200)
+  signed_at               DateTime            @default(now())
+  deductible_acknowledged Boolean             @default(false)
+  pdf                     Bytes
+  pdf_sha256              String              @db.VarChar(64)
+  created_by_user_id      String?
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, booking_id, phase])
+  @@map("loaner_protocol_signatures")
 }
 
 /// AUT-3990: drivers of a hand-over, position 0 is the one who takes the car. Name and address only for a driver

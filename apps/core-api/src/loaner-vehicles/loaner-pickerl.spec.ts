@@ -1,0 +1,51 @@
+import { ConflictException } from '@nestjs/common';
+import {
+  assertLoanerPickerlValidAt,
+  resolveLoanerPickerl,
+} from './loaner-pickerl.js';
+
+// Pure §57a fixtures: the hand-over instant is passed in, nothing reads the clock.
+const vehicle = (year: number, month: number) => ({
+  inspection_records: [
+    {
+      inspected_on: new Date(Date.UTC(year - 1, month - 1, 15)),
+      plaketten_valid_until_year: year,
+      plaketten_valid_until_month: month,
+    },
+  ],
+});
+
+describe('loaner Pickerl (AUT-3997)', () => {
+  it('names the sticker month and the last tolerated day', () => {
+    expect(
+      resolveLoanerPickerl(vehicle(2024, 1), new Date('2026-12-01T10:00:00Z')),
+    ).toEqual({ dueMonth: '2024-01', latestValidUntil: '2024-05-31' });
+  });
+
+  it('is unknown without inspection data', () => {
+    expect(
+      resolveLoanerPickerl({}, new Date('2026-12-01T10:00:00Z')),
+    ).toBeNull();
+    expect(() =>
+      assertLoanerPickerlValidAt({}, new Date('2026-12-01T10:00:00Z')),
+    ).not.toThrow();
+  });
+
+  it('allows the hand-over until the end of the last tolerated day in Vienna', () => {
+    expect(() =>
+      assertLoanerPickerlValidAt(
+        vehicle(2024, 1),
+        new Date('2024-05-31T21:30:00Z'),
+      ),
+    ).not.toThrow();
+  });
+
+  it('refuses the hand-over from the next Vienna day on', () => {
+    expect(() =>
+      assertLoanerPickerlValidAt(
+        vehicle(2024, 1),
+        new Date('2024-05-31T22:30:00Z'),
+      ),
+    ).toThrow(ConflictException);
+  });
+});

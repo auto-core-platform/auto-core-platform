@@ -118,6 +118,7 @@ VALUES
   ('legal_entity_e_invoice_approvals'),
   ('legal_entity_e_invoice_settings'),
   ('legal_entity_finance_settings'),
+  ('loaner_terms_versions'),
   ('margin_rules'),
   ('migration_runs'),
   ('parts_price_rules'),
@@ -338,6 +339,7 @@ VALUES
   ('inventory_transactions'),
   ('loaner_booking_drivers'),
   ('loaner_driver_records'),
+  ('loaner_protocol_signatures'),
   ('loaner_vehicle_damages'),
   ('tyre_set_documents'),
   ('tyre_set_events'),
@@ -830,6 +832,10 @@ VALUES
   ('loaner_bookings', 'workshop_task_line_items', 'tenant_id,fee_line_item_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('loaner_driver_records', 'loaner_bookings', 'tenant_id,loaner_booking_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('loaner_driver_records', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('loaner_protocol_signatures', 'loaner_bookings', 'tenant_id,booking_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('loaner_protocol_signatures', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('loaner_terms_versions', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('loaner_terms_versions', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('loaner_vehicle_damages', 'loaner_bookings', 'tenant_id,booking_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('loaner_vehicle_damages', 'loaner_vehicles', 'tenant_id,loaner_vehicle_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('loaner_vehicle_damages', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1632,6 +1638,8 @@ DELETE FROM public."tyre_set_documents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."loaner_vehicle_damages"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."loaner_protocol_signatures"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."loaner_driver_records"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."loaner_booking_drivers"
@@ -2071,6 +2079,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."migration_runs"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."margin_rules"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."loaner_terms_versions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legal_entity_finance_settings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

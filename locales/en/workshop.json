@@ -2736,7 +2736,8 @@
       "affectedNone": "No open reservations.",
       "confirmMaintenance": "Set in workshop",
       "confirmRetire": "Retire",
-      "confirmRemove": "Remove"
+      "confirmRemove": "Remove",
+      "insuranceValidUntil": "Insurance valid until"
     },
     "columns": {
       "name": "Name",
@@ -2744,7 +2745,8 @@
       "status": "Status",
       "atCustomer": "With customer",
       "returnDue": "Return due",
-      "nextReservation": "Next reservation"
+      "nextReservation": "Next reservation",
+      "due": "Due dates"
     },
     "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Bookings · {{name}}",
@@ -3129,6 +3131,7 @@
         "reason": "Choose a reason"
       }
     },
+    "rateHint": "Please check that insurance, registration and trade licence allow renting out.",
     "drivers": {
       "driver": "Driver",
       "additional": "Additional driver {{number}}",
@@ -3148,6 +3151,19 @@
       "missing": "Entry missing",
       "expired": "Licence expired",
       "expiredReason": "Driving licence expired"
+    },
+    "pickerl": {
+      "due": "Pickerl due {{month}}",
+      "expired": "Pickerl expired {{month}}",
+      "expiresDuringLoan": "Pickerl expires during loan {{month}}",
+      "handOverUntil": "Hand-over only until {{date}}",
+      "handOverClosed": "Hand-over blocked",
+      "blockedReason": "Pickerl expired: hand-over blocked"
+    },
+    "insurance": {
+      "until": "Insurance until {{date}}",
+      "expired": "Insurance expired {{date}}",
+      "reminderTitle": "Insurance due"
     }
   },
   "taskList": {
@@ -3841,7 +3857,6 @@
     "termsSection": "Terms",
     "dailyRate": "Daily rate incl. VAT",
     "termsFuel": "Return with the fuel level at handover; missing fuel is charged.",
-    "termsDamage": "Report new damage at return; it is borne by the customer as per contract.",
     "signatureDatePlace": "Date, place",
     "licenceCheckedBy": "Yes, checked by {{name}}",
     "knownDamages": "Known damage",
@@ -4393,6 +4408,7 @@
     "loanerEditBooking": "Edit loaner booking",
     "loanerExtend": "Extend loaner vehicle loan",
     "orderLoanerBook": "Book loaner",
+    "orderLoanerMatchPickup": "Extend loaner to pickup",
     "loanerFeeInvoice": "Invoice loaner cost",
     "loanerFeeWaive": "Waive loaner cost",
     "loanerLinkOrder": "Link order to loan",
@@ -4843,6 +4859,16 @@
     "requestedByCustomer": "Requested by customer"
   },
   "orderLoaner": {
+    "pickup": {
+      "endsBefore": "Loaner ends before pickup",
+      "extendUntil": "Extend to {{date}}",
+      "title": "Extend the loaner to {{date}} too?",
+      "period": "{{car}}: {{from}} → {{to}}",
+      "keep": "Keep as is",
+      "taken": "Car is booked afterwards",
+      "showBooking": "View reservation",
+      "checkFailed": "Bookings not loaded"
+    },
     "title": "Book loaner",
     "summary": "{{customer}} · Order {{order}}",
     "freeVehicles": "Free cars",
@@ -5533,6 +5559,47 @@
     "open": "Open {{number}}",
     "failed": "The estimate could not be copied.",
     "pickTarget": "Choose customer and vehicle"
+  },
+  "loanerProtocol": {
+    "perDay": "{{amount}} per day incl. VAT",
+    "loadFailed": "Could not load record data",
+    "signFailed": "Signature not saved",
+    "pdfFailed": "Could not load PDF",
+    "open": "Record",
+    "signTitle": {
+      "HANDOVER": "Sign now",
+      "RETURN": "Sign the return"
+    },
+    "signButton": {
+      "HANDOVER": "Sign handover",
+      "RETURN": "Sign return"
+    },
+    "pdfButton": {
+      "HANDOVER": "Handover PDF",
+      "RETURN": "Return PDF"
+    },
+    "save": "Save signature",
+    "onPaper": "On paper",
+    "saved": "Signature saved",
+    "signedBy": "Signed by {{name}}, {{date}}",
+    "acknowledge": "I was told about the deductible of {{amount}}.",
+    "acknowledgeAria": "Deductible acknowledged",
+    "missingName": "Enter a name",
+    "missingInk": "Signature missing",
+    "missingAck": "Confirm the deductible",
+    "deductible": "Deductible in case of damage: {{amount}} per damage",
+    "noDeductible": "No deductible stored (Settings → Loan terms)",
+    "noTerms": "No loan terms approved yet",
+    "version": "Version {{version}}",
+    "insurance": "Insurance: {{note}}",
+    "free": "Free loan",
+    "kmIncluded": "{{km}} km included, then {{price}} per km",
+    "returnPlace": "Return location",
+    "claim": {
+      "AT_NOTIFY_30_DAYS": "Notify the customer of the damage in writing by {{date}}",
+      "AT_COURT_1_YEAR": "File the claim in court by {{date}}",
+      "DE_6_MONTHS": "Assert the damage claim by {{date}}"
+    }
   },
   "checkoutPay": {
     "pay": "Invoice and take payment",

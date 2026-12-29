@@ -2736,7 +2736,8 @@
       "affectedNone": "Keine offenen Reservierungen.",
       "confirmMaintenance": "In Werkstatt setzen",
       "confirmRetire": "Außer Dienst setzen",
-      "confirmRemove": "Entfernen"
+      "confirmRemove": "Entfernen",
+      "insuranceValidUntil": "Versicherung gültig bis"
     },
     "columns": {
       "name": "Name",
@@ -2744,7 +2745,8 @@
       "status": "Status",
       "atCustomer": "Bei Kunde",
       "returnDue": "Zurück am",
-      "nextReservation": "Nächste Reservierung"
+      "nextReservation": "Nächste Reservierung",
+      "due": "Termine"
     },
     "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Buchungen · {{name}}",
@@ -3129,6 +3131,7 @@
         "reason": "Grund wählen"
       }
     },
+    "rateHint": "Bitte prüfen, ob Versicherung, Zulassung und Gewerbe die Vermietung erlauben.",
     "drivers": {
       "driver": "Fahrer",
       "additional": "Weiterer Fahrer {{number}}",
@@ -3148,6 +3151,19 @@
       "missing": "Angabe fehlt",
       "expired": "Führerschein abgelaufen",
       "expiredReason": "Führerschein abgelaufen"
+    },
+    "pickerl": {
+      "due": "Pickerl fällig {{month}}",
+      "expired": "Pickerl abgelaufen {{month}}",
+      "expiresDuringLoan": "Pickerl läuft in der Leihe ab {{month}}",
+      "handOverUntil": "Übergabe nur bis {{date}}",
+      "handOverClosed": "Übergabe gesperrt",
+      "blockedReason": "Pickerl abgelaufen: Übergabe gesperrt"
+    },
+    "insurance": {
+      "until": "Versicherung bis {{date}}",
+      "expired": "Versicherung abgelaufen {{date}}",
+      "reminderTitle": "Versicherung fällig"
     }
   },
   "taskList": {
@@ -3841,7 +3857,6 @@
     "termsSection": "Konditionen",
     "dailyRate": "Tagessatz inkl. USt",
     "termsFuel": "Rückgabe mit dem Tankstand der Übergabe; fehlender Kraftstoff wird berechnet.",
-    "termsDamage": "Neue Schäden sind bei der Rückgabe zu melden und gehen nach Vertrag zu Lasten des Kunden.",
     "signatureDatePlace": "Datum, Ort",
     "licenceCheckedBy": "Ja, geprüft von {{name}}",
     "knownDamages": "Bekannte Schäden",
@@ -4393,6 +4408,7 @@
     "loanerEditBooking": "Ersatzfahrzeug-Buchung bearbeiten",
     "loanerExtend": "Ersatzfahrzeug-Leihe verlängern",
     "orderLoanerBook": "Ersatzwagen buchen",
+    "orderLoanerMatchPickup": "Ersatzwagen bis Abholung verlängern",
     "loanerFeeInvoice": "Leihkosten verrechnen",
     "loanerFeeWaive": "Leihkosten erlassen",
     "loanerLinkOrder": "Auftrag mit Leihe verknüpfen",
@@ -4843,6 +4859,16 @@
     "requestedByCustomer": "Vom Kunden angefragt"
   },
   "orderLoaner": {
+    "pickup": {
+      "endsBefore": "Ersatzwagen endet vor der Abholung",
+      "extendUntil": "Bis {{date}} verlängern",
+      "title": "Ersatzwagen auch bis {{date}} verlängern?",
+      "period": "{{car}}: {{from}} → {{to}}",
+      "keep": "Nicht ändern",
+      "taken": "Wagen danach vergeben",
+      "showBooking": "Reservierung ansehen",
+      "checkFailed": "Buchungen nicht geladen"
+    },
     "title": "Ersatzwagen buchen",
     "summary": "{{customer}} · Auftrag {{order}}",
     "freeVehicles": "Freie Wagen",
@@ -5533,6 +5559,47 @@
     "open": "{{number}} öffnen",
     "failed": "Kostenvoranschlag konnte nicht kopiert werden.",
     "pickTarget": "Kunde und Fahrzeug wählen"
+  },
+  "loanerProtocol": {
+    "perDay": "{{amount}} pro Tag inkl. USt",
+    "loadFailed": "Protokolldaten nicht ladbar",
+    "signFailed": "Unterschrift nicht gespeichert",
+    "pdfFailed": "PDF nicht ladbar",
+    "open": "Protokoll",
+    "signTitle": {
+      "HANDOVER": "Jetzt unterschreiben",
+      "RETURN": "Rückgabe unterschreiben"
+    },
+    "signButton": {
+      "HANDOVER": "Übergabe unterschreiben",
+      "RETURN": "Rückgabe unterschreiben"
+    },
+    "pdfButton": {
+      "HANDOVER": "PDF Übergabe",
+      "RETURN": "PDF Rückgabe"
+    },
+    "save": "Unterschrift speichern",
+    "onPaper": "Auf Papier",
+    "saved": "Unterschrift gespeichert",
+    "signedBy": "Unterschrieben von {{name}}, {{date}}",
+    "acknowledge": "Ich wurde auf den Selbstbehalt von {{amount}} hingewiesen.",
+    "acknowledgeAria": "Selbstbehalt zur Kenntnis genommen",
+    "missingName": "Name eingeben",
+    "missingInk": "Unterschrift fehlt",
+    "missingAck": "Selbstbehalt bestätigen",
+    "deductible": "Selbstbehalt im Schadensfall: {{amount}} je Schaden",
+    "noDeductible": "Kein Selbstbehalt hinterlegt (Einstellungen → Leihbedingungen)",
+    "noTerms": "Noch keine Leihbedingungen freigegeben",
+    "version": "Fassung {{version}}",
+    "insurance": "Versicherung: {{note}}",
+    "free": "Kostenlose Leihe",
+    "kmIncluded": "{{km}} km frei, danach {{price}} je km",
+    "returnPlace": "Rückgabeort",
+    "claim": {
+      "AT_NOTIFY_30_DAYS": "Schaden dem Kunden schriftlich melden bis {{date}}",
+      "AT_COURT_1_YEAR": "Anspruch gerichtlich geltend machen bis {{date}}",
+      "DE_6_MONTHS": "Ersatzanspruch geltend machen bis {{date}}"
+    }
   },
   "checkoutPay": {
     "pay": "Abrechnen und kassieren",
