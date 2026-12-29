@@ -430,12 +430,26 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
       input.items ?? [part(), labor()],
       input.bearer,
     );
+    const requestId = await askAndApply(orderId, taskId, input);
+    return { orderId, taskId, requestId };
+  }
+
+  async function askAndApply(
+    orderId: string,
+    taskId: string,
+    input: {
+      type: string;
+      answer: Record<string, unknown>;
+      previousRequestId?: string;
+    },
+  ) {
     const base = `/api/workshop/orders/${orderId}/warranty-approvals`;
     const asked = await asAdmin(api().post(base))
       .send({
         type: input.type,
         reason: 'Noise',
         lineItemIds: (await lines(taskId)).map((line) => line.id),
+        previousRequestId: input.previousRequestId,
       })
       .expect(201);
     await asAdmin(api().put(`${base}/${asked.body.id}/answer`))
@@ -444,7 +458,7 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
     await asAdmin(api().post(`${base}/${asked.body.id}/apply`))
       .send({ restPayer: 'CUSTOMER' })
       .expect(201);
-    return { orderId, taskId };
+    return asked.body.id as string;
   }
 
   const approval = (status: string, sharePct: number) => ({
@@ -466,6 +480,36 @@ describe('Prices of the new payer on a payer change (AUT-4749, e2e)', () => {
 
     expect(await prices(taskId)).toEqual({ PART: '100.00', LABOR: '100.00' });
     expect(await invoicePrices(orderId, taskId)).toEqual(['100.00', '100.00']);
+  });
+
+  it('bills an approved follow-up of a refused request at the manufacturer prices', async () => {
+    const { orderId, taskId, requestId } = await answered({
+      type: 'GEWAEHRLEISTUNG',
+      answer: { status: 'REFUSED' },
+      bearer: 'WARRANTY',
+    });
+
+    await askAndApply(orderId, taskId, {
+      type: 'GEWAEHRLEISTUNG',
+      answer: approval('APPROVED', 100),
+      previousRequestId: requestId,
+    });
+
+    expect(await prices(taskId)).toEqual({ PART: '92.00', LABOR: '70.00' });
+    expect(await invoicePrices(orderId, taskId)).toEqual(['70.00', '92.00']);
+  });
+
+  it('never bills the manufacturer more than the approved maximum', async () => {
+    const { orderId, taskId } = await answered({
+      type: 'KULANZ',
+      answer: { ...approval('APPROVED', 100), maxAmountNet: 80 },
+      items: [part()],
+      bearer: 'WARRANTY',
+    });
+
+    // The part cost the warranty 92; shared, it is billed from the shop price of 100.
+    expect(await prices(taskId)).toEqual({ PART: '100.00' });
+    expect(await invoicePrices(orderId, taskId)).toEqual(['20.00', '80.00']);
   });
 
   it('splits a goodwill share at the shop prices and the goodwill rate', async () => {

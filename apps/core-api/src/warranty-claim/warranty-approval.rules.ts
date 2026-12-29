@@ -124,6 +124,37 @@ export function proposeShares(
   };
 }
 
+type AppliedShare = {
+  lineItemId: string;
+  costBearer: CostBearer;
+  customerSharePct: Prisma.Decimal | null;
+};
+
+/**
+ * AUT-4749: applying reprices lines, so the shares are worked out again from the new prices; these are the ones
+ * to write again. A shared line never becomes a whole one: it keeps its share, so no line alternates between two
+ * prices and the manufacturer never pays more than approved.
+ */
+export function changedShares<T extends AppliedShare>(
+  applied: T[],
+  next: T[],
+): T[] {
+  const before = new Map(applied.map((share) => [share.lineItemId, share]));
+  return next.filter((share) => {
+    const old = before.get(share.lineItemId);
+    if (!old) return false;
+    if (old.customerSharePct?.gt(0) && !share.customerSharePct?.gt(0)) {
+      return false;
+    }
+    return (
+      old.costBearer !== share.costBearer ||
+      !new Prisma.Decimal(old.customerSharePct ?? 0).equals(
+        share.customerSharePct ?? 0,
+      )
+    );
+  });
+}
+
 /** The bearer an approved line gets when the customer pays the rest. */
 export function bearerForCustomerShare(
   type: WarrantyClaimType,

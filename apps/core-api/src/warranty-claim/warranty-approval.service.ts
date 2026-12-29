@@ -45,6 +45,7 @@ import {
 import {
   WARRANTY_APPROVAL_ERROR_CODES,
   bearerForCustomerShare,
+  changedShares,
   isApprovedStatus,
   isOrderSettled,
   supersededIds,
@@ -203,20 +204,20 @@ export class WarrantyApprovalService {
       await this.assertNotReplaced(tx, scope, requestId);
       const lines = await this.loadOrderLines(tx, scope.tenantId, orderId);
       const targets = applyTargets(row, lines, dto.restPayer);
-      await assertSplitInvoicingAllowedFor(
-        tx,
-        scope.tenantId,
-        targets.map((target) => target.costBearer),
-      );
-      for (const taskId of new Set(targets.map((target) => target.taskId))) {
-        await this.applyToTask(
-          tx,
-          { ...scope, orderId },
-          taskId,
-          targets.filter((target) => target.taskId === taskId),
+      // Repricing changes what a share is worked out from, so the shares are settled on the new prices.
+      let applied = targets;
+      let changed = targets;
+      while (changed.length > 0) {
+        await this.applyToOrder(tx, { ...scope, orderId }, changed);
+        const next = applyTargets(
+          row,
+          await this.loadOrderLines(tx, scope.tenantId, orderId),
+          dto.restPayer,
         );
+        changed = changedShares(applied, next);
+        const written = new Map(changed.map((t) => [t.lineItemId, t]));
+        applied = applied.map((t) => written.get(t.lineItemId) ?? t);
       }
-      await syncPayerLaborRates(tx, { ...scope, orderId });
       const after = await this.readOne(tx, scope, order, requestId);
       await this.audit(tx, scope, requestId, AuditLogAction.UPDATE, {
         after: { ...after, appliedRestPayer: dto.restPayer },
@@ -285,6 +286,27 @@ export class WarrantyApprovalService {
         externalReference: row.approval_number,
       },
     );
+  }
+
+  private async applyToOrder(
+    tx: Prisma.TransactionClient,
+    scope: Scope & { orderId: string },
+    targets: Target[],
+  ): Promise<void> {
+    await assertSplitInvoicingAllowedFor(
+      tx,
+      scope.tenantId,
+      targets.map((target) => target.costBearer),
+    );
+    for (const taskId of new Set(targets.map((target) => target.taskId))) {
+      await this.applyToTask(
+        tx,
+        scope,
+        taskId,
+        targets.filter((target) => target.taskId === taskId),
+      );
+    }
+    await syncPayerLaborRates(tx, scope);
   }
 
   private async applyToTask(

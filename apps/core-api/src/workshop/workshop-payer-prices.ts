@@ -682,7 +682,6 @@ async function repricedParts(
       line.type === WorkshopLineItemType.PART &&
       !!line.price_source &&
       line.price_source !== PriceSource.MANUAL &&
-      former.get(line.id) !== CostBearer.CUSTOMER &&
       former.get(line.id) !== (paidInFullBy(task, line) ?? CostBearer.CUSTOMER),
   );
   const writes = new Map<string, Partial<LinePriceState>>();
@@ -746,9 +745,12 @@ export async function repriceApprovedLines(
   });
   for (const line of lines) {
     const shared = !!line.customer_share_pct?.gt(0);
+    // A price decided for the former paying side does not hold for the new one; a typed rate does.
     const otherPayer =
       !!paidInFullBy(task, line) &&
-      line.price_source === PriceSource.GROUP_RULE;
+      (line.price_source === PriceSource.GROUP_RULE ||
+        (line.price_source !== PriceSource.MANUAL &&
+          former.get(line.id) !== paidInFullBy(task, line)));
     if (shared || otherPayer) {
       writes.set(line.id, { ...writes.get(line.id), priced_at: null });
     }
