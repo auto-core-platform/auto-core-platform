@@ -1039,6 +1039,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 100,
         fuelOut: 80,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       }).expect(409);
       expect(handOver.body.code).toBe('LOANER_VEHICLE_OPEN_ORDER');
     });
