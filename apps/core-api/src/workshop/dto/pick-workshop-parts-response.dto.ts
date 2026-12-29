@@ -138,7 +138,7 @@ export class WorkshopPickAvailabilityLineDto {
   @ApiProperty({
     example: '1',
     description:
-      'Part of `ordered` that is only requisitioned: no purchase order yet.',
+      'Part of `ordered` not ordered yet: only requisitioned or on a draft purchase order.',
   })
   requested!: string;
 
@@ -153,7 +153,7 @@ export class WorkshopPickAvailabilityLineDto {
     type: () => WorkshopPickAvailabilityPurchaseOrderDto,
     nullable: true,
     description:
-      'Purchase order carrying the ordered quantity; null while only requisitioned.',
+      'Sent purchase order carrying the ordered quantity; null while nothing has been sent.',
   })
   purchaseOrder!: WorkshopPickAvailabilityPurchaseOrderDto | null;
 

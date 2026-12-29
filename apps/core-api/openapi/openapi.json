@@ -89658,7 +89658,7 @@
           "requested": {
             "type": "string",
             "example": "1",
-            "description": "Part of `ordered` that is only requisitioned: no purchase order yet."
+            "description": "Part of `ordered` not ordered yet: only requisitioned or on a draft purchase order."
           },
           "releasable": {
             "type": "string",
@@ -89667,7 +89667,7 @@
           },
           "purchaseOrder": {
             "nullable": true,
-            "description": "Purchase order carrying the ordered quantity; null while only requisitioned.",
+            "description": "Sent purchase order carrying the ordered quantity; null while nothing has been sent.",
             "type": "object",
             "allOf": [
               {

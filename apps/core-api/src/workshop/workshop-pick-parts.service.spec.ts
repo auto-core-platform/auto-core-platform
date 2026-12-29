@@ -1116,6 +1116,43 @@ describe('WorkshopPickPartsService', () => {
     expect(result.lines[0]).toMatchObject({ remaining: '3', shortage: '1' });
   });
 
+  it.each([
+    ['DRAFT', '1', null],
+    ['SENT', '0', 'po-1'],
+  ])(
+    'counts a slice on a %s purchase order as requested %s (AUT-4112)',
+    async (status, requested, purchaseOrderId) => {
+      arrangeShortagePick({ lineQuantity: 1, reservations: [], freeStock: 0 });
+      mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([
+        {
+          id: 'line-1',
+          catalog_item_id: 'item-1',
+          quantity: new Prisma.Decimal(1),
+          parts_reservations: [
+            reservationRow({
+              kind: PartsReservationKind.REQUISITION,
+              status: PartsReservationStatus.OPEN,
+              quantity: new Prisma.Decimal(1),
+              location_id: null,
+              purchase_order_item: {
+                purchase_order: {
+                  id: 'po-1',
+                  order_number: 'PO-2026-0007',
+                  status,
+                },
+              },
+            }),
+          ],
+        },
+      ]);
+
+      const result = await service.getPickAvailability('wo-1');
+
+      expect(result.lines[0]).toMatchObject({ ordered: '1', requested });
+      expect(result.lines[0].purchaseOrder?.id ?? null).toBe(purchaseOrderId);
+    },
+  );
+
   it('does not offer to release a partly received, staged slice (AUT-2762)', async () => {
     arrangeShortagePick({ lineQuantity: 4, reservations: [], freeStock: 20 });
     mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([

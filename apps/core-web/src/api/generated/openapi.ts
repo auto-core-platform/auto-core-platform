@@ -28787,7 +28787,7 @@ export interface components {
              */
             ordered: string;
             /**
-             * @description Part of `ordered` that is only requisitioned: no purchase order yet.
+             * @description Part of `ordered` not ordered yet: only requisitioned or on a draft purchase order.
              * @example 1
              */
             requested: string;
@@ -28796,7 +28796,7 @@ export interface components {
              * @example 4
              */
             releasable: string;
-            /** @description Purchase order carrying the ordered quantity; null while only requisitioned. */
+            /** @description Sent purchase order carrying the ordered quantity; null while nothing has been sent. */
             purchaseOrder: components["schemas"]["WorkshopPickAvailabilityPurchaseOrderDto"] | null;
             /** @description Source bin: the reservation bin, else the bin with the most free stock. Null without stock. */
             location: components["schemas"]["WorkshopPickAvailabilityLocationDto"] | null;

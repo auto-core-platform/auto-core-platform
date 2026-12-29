@@ -36,7 +36,7 @@ export function getOrderedQuantity(entry: WorkshopPickAvailabilityLine | undefin
   return Number.isFinite(ordered) && ordered > 0 ? ordered : 0
 }
 
-/** The bound quantity split into "Bedarf gemeldet" (no purchase order yet) and "Bestellt" (AUT-4112). */
+/** The bound quantity split into "Bedarf gemeldet" (nothing sent to the supplier) and "Bestellt" (AUT-4112). */
 export function splitOrderedQuantity(entry: WorkshopPickAvailabilityLine | undefined) {
   const bound = getOrderedQuantity(entry)
   const requested = Math.min(bound, Number(entry?.requested) || 0)

@@ -1693,7 +1693,20 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       const purchaseOrderId = purchaseOrder.body.id;
       const poItemId = purchaseOrder.body.items[0].id;
 
+      // AUT-4112: a draft order is not ordered yet.
+      await expectPickAvailability(fixture, {
+        ordered: '1',
+        requested: '1',
+        purchaseOrder: null,
+      });
+
       await markPurchaseOrderSent(fixture, purchaseOrderId);
+
+      await expectPickAvailability(fixture, {
+        ordered: '1',
+        requested: '0',
+        purchaseOrder: expect.objectContaining({ id: purchaseOrderId }),
+      });
 
       await request(app.getHttpServer())
         .post(`/api/purchase-orders/${purchaseOrderId}/receive`)

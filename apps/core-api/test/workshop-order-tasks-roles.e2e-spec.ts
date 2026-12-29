@@ -955,7 +955,7 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
             available: '0',
             ordered: '0',
             releasable: '0',
-          requested: '0',
+            requested: '0',
             purchaseOrder: null,
             location: null,
             bins: [],

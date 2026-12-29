@@ -7,6 +7,7 @@ import {
   PartsReservationKind,
   PartsReservationStatus,
   Prisma,
+  PurchaseOrderStatus,
 } from '@prisma/client';
 import { findLineReservations } from '../parts-requisition/parts-requisition-lifecycle.queries.js';
 import {
@@ -339,6 +340,7 @@ type OrderedSlice = Pick<
     purchase_order: {
       id: string;
       order_number: string;
+      status?: PurchaseOrderStatus;
       expected_delivery_date?: Date | null;
     };
   } | null;
@@ -359,8 +361,14 @@ function outstanding(slice: OrderedSlice): Decimal {
 const sumOutstanding = (slices: readonly OrderedSlice[]) =>
   slices.reduce((sum, slice) => sum.add(outstanding(slice)), new Decimal(0));
 
+/** The order the supplier has: a draft is not ordered yet. */
+function sentOrder(slice: OrderedSlice) {
+  const order = slice.purchase_order_item?.purchase_order;
+  return order && order.status !== PurchaseOrderStatus.DRAFT ? order : null;
+}
+
 /**
- * Quantity still bound to a requisition or purchase order, the part of it without a purchase order, and the first
+ * Quantity still bound to a requisition or purchase order, the part of it not ordered yet, and the first sent
  * purchase order still delivering.
  */
 function summarizeOrdered(slices: readonly OrderedSlice[]) {
@@ -370,14 +378,13 @@ function summarizeOrdered(slices: readonly OrderedSlice[]) {
       (slice) => slice.quantity_received.eq(0) && slice.quantity_staged.eq(0),
     ),
   );
-  const purchaseOrder = slices.find(
-    (slice) => slice.purchase_order_item && outstanding(slice).gt(0),
-  )?.purchase_order_item?.purchase_order;
+  const deliveringSlice = slices.find(
+    (slice) => sentOrder(slice) && outstanding(slice).gt(0),
+  );
+  const purchaseOrder = deliveringSlice && sentOrder(deliveringSlice);
   return {
     quantity: sumOutstanding(slices),
-    requested: sumOutstanding(
-      slices.filter((slice) => !slice.purchase_order_item),
-    ),
+    requested: sumOutstanding(slices.filter((slice) => !sentOrder(slice))),
     releasable,
     purchaseOrder: purchaseOrder
       ? {
@@ -441,6 +448,7 @@ function pickLineSelect(tenantId: string) {
               select: {
                 id: true,
                 order_number: true,
+                status: true,
                 expected_delivery_date: true,
               },
             },
@@ -615,9 +623,9 @@ export type PickAvailabilityLine = {
   ordered: string;
   /** Part of `ordered` that "Aus Lager nehmen" can release: slices not yet received or staged. */
   releasable: string;
-  /** Part of `ordered` that is only requisitioned: no purchase order yet (AUT-4112). */
+  /** Part of `ordered` not ordered yet: only requisitioned or on a draft purchase order (AUT-4112). */
   requested: string;
-  /** Purchase order of the ordered quantity; null while only requisitioned or when nothing is ordered. */
+  /** Sent purchase order of the ordered quantity; null while nothing has been sent. */
   purchaseOrder: {
     id: string;
     number: string;
