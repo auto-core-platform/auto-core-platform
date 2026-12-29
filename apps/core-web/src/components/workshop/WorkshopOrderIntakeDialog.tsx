@@ -62,6 +62,7 @@ import { useScheduledOrderDecision } from '@/features/workshop/scheduled-order-c
 import { useOdometerConfirm } from '@/features/workshop/use-odometer-confirm'
 import { IntakeOdometerField } from './IntakeOdometerField'
 import { IntakeConflictAlert } from './IntakeConflictAlert'
+import { IntakeVehicleOrders } from './IntakeVehicleOrders'
 import { useIntakeOrderTexts } from '@/features/workshop/intake-order-texts'
 import { useIntakeDialogPrefill } from './use-intake-dialog-prefill'
 import { useIntakeDiscardInput } from './use-intake-discard-input'
@@ -532,6 +533,8 @@ export function WorkshopOrderIntakeDialog({
               </div>
             </TabsContent>
           </Tabs>
+
+          <IntakeVehicleOrders vehicleId={existingVehicleId} problem={texts.issue.value} allowAddTask={!pickerlMode} askedAppointment={decision.order} onOpenOrder={handleOpenExistingOrder} />
 
           <IntakePaymentHint customer={blockOverride.activeCustomer} />
 

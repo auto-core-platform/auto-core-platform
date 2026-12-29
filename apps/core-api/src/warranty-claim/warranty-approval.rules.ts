@@ -124,6 +124,54 @@ export function proposeShares(
   };
 }
 
+type AppliedShare = {
+  lineItemId: string;
+  costBearer: CostBearer;
+  customerSharePct: Prisma.Decimal | null;
+};
+
+/**
+ * AUT-4749: applying reprices lines, so the shares are worked out again from the new prices; these are the ones
+ * to write again, so the stored share always fits the price the line has.
+ */
+export function changedShares<T extends AppliedShare>(
+  applied: T[],
+  next: T[],
+): T[] {
+  const before = new Map(applied.map((share) => [share.lineItemId, share]));
+  return next.filter((share) => {
+    const old = before.get(share.lineItemId);
+    return (
+      !!old &&
+      (old.costBearer !== share.costBearer ||
+        !new Prisma.Decimal(old.customerSharePct ?? 0).equals(
+          share.customerSharePct ?? 0,
+        ))
+    );
+  });
+}
+
+/**
+ * The lines that were shared and are whole now: the work fits the maximum at the shop price but not at the
+ * payer's. They keep the shop price, so the payer takes all of it without alternating between two prices.
+ */
+export function keptAtShopPrice(
+  applied: AppliedShare[],
+  changed: AppliedShare[],
+): Set<string> {
+  const shared = new Set(
+    applied
+      .filter((share) => share.customerSharePct?.gt(0))
+      .map((share) => share.lineItemId),
+  );
+  return new Set(
+    changed
+      .filter((share) => !share.customerSharePct?.gt(0))
+      .map((share) => share.lineItemId)
+      .filter((id) => shared.has(id)),
+  );
+}
+
 /** The bearer an approved line gets when the customer pays the rest. */
 export function bearerForCustomerShare(
   type: WarrantyClaimType,

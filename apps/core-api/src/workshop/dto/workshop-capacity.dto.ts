@@ -184,7 +184,8 @@ export class WorkshopCapacityDayDto {
 
   @ApiProperty({
     example: 22,
-    description: 'Site-wide free hours: available minus booked, never below 0.',
+    description:
+      'Site-wide free hours: available minus booked, never below 0. Today only the time from now (site timezone) is free.',
   })
   freeHours!: number;
 
@@ -255,7 +256,7 @@ export class WorkshopCapacityTotalsDto {
   @ApiProperty({
     example: 122.5,
     description:
-      'Free hours from today on (past days no longer count), never below 0.',
+      'Free hours from now on: past days and the passed part of today do not count. Never below 0.',
   })
   freeHours!: number;
 
@@ -283,7 +284,11 @@ export class WorkshopCapacityCellDto {
   })
   bookedHours!: number;
 
-  @ApiProperty({ example: 3 })
+  @ApiProperty({
+    example: 3,
+    description:
+      'Capacity minus booked, never below 0. Today only the time from now (site timezone) is free.',
+  })
   freeHours!: number;
 
   @ApiProperty({

@@ -98,6 +98,7 @@ import {
 } from './workshop-line-pricing.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 import { guardBilledLines } from './workshop-billed-lines.js';
+import { changePayerWithPrices } from './workshop-payer-prices.js';
 
 export * from './workshop-task-line-items.helpers.js';
 
@@ -1136,10 +1137,17 @@ export async function executeTaskUpdateTransaction(params: {
       dto,
       siteId,
     });
-  // Only the cost bearer of the task can move its lines onto or off an issued invoice.
-  await (dto.costBearer === undefined
-    ? update()
-    : guardBilledLines(tx, tenantId, taskId, update));
+  const repriced = () =>
+    changePayerWithPrices(
+      tx,
+      { tenantId, siteId, orderId, taskId },
+      dto,
+      update,
+    );
+  // Only cost bearer and payer can move lines onto or off an issued invoice, or reprice them.
+  await (dto.costBearer === undefined && dto.payerCustomerId === undefined
+    ? repriced()
+    : guardBilledLines(tx, tenantId, taskId, repriced));
 
   await recalculateAndApplyOrderStatus({
     tx,

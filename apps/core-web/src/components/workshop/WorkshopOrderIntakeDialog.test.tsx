@@ -69,7 +69,7 @@ vi.mock('sonner', () => ({
 }))
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
-  Link: ({ to, children }: { to: string; children: import('react').ReactNode }) => <a href={to}>{children}</a>,
+  Link: ({ to, children, ...props }: { to: string; children: import('react').ReactNode }) => <a href={to} {...props}>{children}</a>,
 }))
 vi.mock('@/api/auth-session', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/auth-session')>()
@@ -129,6 +129,7 @@ describe('WorkshopOrderIntakeDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     session.role = 'SERVICE_ADVISOR'
+    vi.mocked(workshopApi.useVehicleOpenOrders).mockReturnValue({ data: { orders: [] }, isError: false } as never)
     vi.mocked(workshopApi.usePayerProposal).mockReturnValue({ data: undefined, isError: false } as never)
     vi.mocked(vehiclesApi.useSetVehiclePayer).mockReturnValue({ mutateAsync: vi.fn() } as never)
     vi.mocked(workshopApi.useRegistrationIntakeOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
@@ -255,6 +256,57 @@ describe('WorkshopOrderIntakeDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: oi.createOrder }))
     await waitFor(() => expect(createOrder).toHaveBeenCalledWith(expect.objectContaining({ billToCustomerId: null })))
     await waitFor(() => expect(setPayer).toHaveBeenCalledWith({ vehicleId: 'vehicle-1', customerId: 'customer-1' }))
+  })
+
+  it('names the open order right after the vehicle is picked, before anything is typed (AUT-4029)', async () => {
+    vi.mocked(workshopApi.useVehicleOpenOrders).mockReturnValue({
+      data: { orders: [{ id: 'wo-89', orderNumber: 'WO-2026-0089', status: 'INTAKE', siteName: 'Graz', activeSite: true }] },
+      isError: false,
+    } as never)
+    const createTask = vi.fn().mockResolvedValue({ id: 'task-1' })
+    vi.mocked(workshopApi.useCreateWorkshopTask).mockReturnValue({ mutateAsync: createTask, isPending: false } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    expect(screen.getByTestId('intake-vehicle-orders')).toHaveTextContent('WO-2026-0089')
+
+    fireEvent.change(document.getElementById('order-intake-notes') as HTMLTextAreaElement, { target: { value: 'Bremsen quietschen' } })
+    fireEvent.click(screen.getByRole('button', { name: oi.vehicleOrders.addTask }))
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/wo-89'))
+    expect(createTask).toHaveBeenCalledWith({ orderId: 'wo-89', title: 'Bremsen quietschen' })
+  })
+
+  it('asks before "Öffnen" drops typed input and leaves only on "discard" (AUT-4029)', () => {
+    vi.mocked(workshopApi.useVehicleOpenOrders).mockReturnValue({
+      data: { orders: [{ id: 'wo-85', orderNumber: 'WO-2026-0085', status: 'COMPLETED', siteName: 'Graz', activeSite: true }] },
+      isError: false,
+    } as never)
+    const onOpenChange = vi.fn()
+    render(<WorkshopOrderIntakeDialog open onOpenChange={onOpenChange} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fillIntakeValues()
+
+    fireEvent.click(screen.getByRole('link', { name: oi.vehicleOrders.view }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deCommon.discardChanges.keep }))
+    expect(document.getElementById('order-intake-odometer')).toHaveValue('12000')
+    expect(mockNavigate).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('link', { name: oi.vehicleOrders.view }))
+    discardInput()
+    expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/wo-85')
+    expect(onOpenChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens the other order without asking while nothing is typed (AUT-4029)', () => {
+    vi.mocked(workshopApi.useVehicleOpenOrders).mockReturnValue({
+      data: { orders: [{ id: 'wo-85', orderNumber: 'WO-2026-0085', status: 'COMPLETED', siteName: 'Graz', activeSite: true }] },
+      isError: false,
+    } as never)
+    render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /2018 Volkswagen Golf VII/i }))
+    fireEvent.click(screen.getByRole('link', { name: oi.vehicleOrders.view }))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/wo-85')
   })
 
   it('shows the last reading and submits an odometer with a thousands separator (AUT-1960)', async () => {

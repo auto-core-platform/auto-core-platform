@@ -1,12 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 
 import type { WarrantyPayerOptions, WorkshopTask } from '@/api/types'
 import { useWarrantyPayerOptions } from '@/api/warranty-payer-options'
-import { useUpdateWorkshopTask } from '@/api/workshop'
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
 import { PayerSettingsHint } from '@/components/workshop/PayerSettingsHint'
-import { getErrorMessage } from '@/lib/error-utils'
+import { usePayerChange } from '@/components/workshop/usePayerChange'
 
 type TaskPayerControlProps = {
   workshopOrderId: string
@@ -40,10 +38,26 @@ export function shownPayer(options: WarrantyPayerOptions, taskId: string) {
   }
 }
 
+/** AUT-4749: old and new payer of a payer-only change; no id = back to the proposal. */
+export function payerChangeNames(
+  options: WarrantyPayerOptions,
+  taskId: string,
+  next: { id: string | null; name?: string },
+  labels: { none: string; proposal: string },
+) {
+  const proposed = options.task_proposals
+    .filter((entry) => entry.task_id === taskId)
+    .flatMap((entry) => entry.payer_name ?? [])
+  const to = next.id
+    ? (next.name ?? options.possible_payers.find((payer) => payer.id === next.id)?.name ?? next.id)
+    : [...new Set(proposed)].join(', ') || labels.proposal
+  return { from: shownPayer(options, taskId).payer?.name ?? labels.none, to }
+}
+
 /** AUT-4587: who pays a warranty or goodwill task; a missing payer is said here, not at billing. */
 export function TaskPayerControl({ workshopOrderId, task, readOnly }: TaskPayerControlProps) {
   const { t } = useTranslation('workshop')
-  const updateTask = useUpdateWorkshopTask()
+  const payerChange = usePayerChange(workshopOrderId)
   const { data: options, isError } = useWarrantyPayerOptions(workshopOrderId, true)
 
   if (isError) {
@@ -53,13 +67,16 @@ export function TaskPayerControl({ workshopOrderId, task, readOnly }: TaskPayerC
 
   const { payer, chosen, source, missing } = shownPayer(options, task.id)
 
-  const change = async (payerCustomerId: string | null) => {
-    try {
-      await updateTask.mutateAsync({ orderId: workshopOrderId, taskId: task.id, payerCustomerId })
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('taskPayer.saveFailed')))
-    }
-  }
+  const change = (payerCustomerId: string | null, name?: string) =>
+    payerChange.change({
+      task,
+      target: { payerCustomerId },
+      payerNames: payerChangeNames(options, task.id, { id: payerCustomerId, name }, {
+        none: t('taskPayer.none'),
+        proposal: t('taskPayer.reset'),
+      }),
+      failure: t('taskPayer.saveFailed'),
+    })
 
   return (
     <div className="max-w-xs space-y-1" data-testid={`task-payer-${task.id}`}>
@@ -68,8 +85,8 @@ export function TaskPayerControl({ workshopOrderId, task, readOnly }: TaskPayerC
         value={payer}
         suggestions={options.possible_payers}
         clearable={chosen}
-        disabled={readOnly || updateTask.isPending}
-        onChange={(next) => void change(next?.id ?? null)}
+        disabled={readOnly || payerChange.pending}
+        onChange={(next) => void change(next?.id ?? null, next?.name)}
         labels={{
           none: t('taskPayer.none'),
           search: t('taskPayer.search'),
@@ -88,6 +105,7 @@ export function TaskPayerControl({ workshopOrderId, task, readOnly }: TaskPayerC
           <PayerSettingsHint />
         </>
       ) : null}
+      {payerChange.dialog}
     </div>
   )
 }

@@ -1,17 +1,16 @@
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 
 import type { CostBearer, WorkshopTask } from "@/api/types";
 import { useWarrantyPayerOptions } from "@/api/warranty-payer-options";
 import { hasThirdPartyWork } from "@/features/actions/third-party-work";
-import { useUpdateWorkshopTask } from "@/api/workshop";
 import { useFinanceSettings } from "@/api/useFinance";
 import { createTaskCostBearerAction } from "@/features/actions/task-cost-bearer-actions";
 import { createTaskPayerAction } from "@/features/actions/task-payer-actions";
 import { useActionAccess } from "@/features/actions/use-action-access";
 import { usePublishCurrentRecordActions } from "@/features/actions/use-current-record-actions";
-import { getErrorMessage } from "@/lib/error-utils";
+import { payerChangeNames } from "@/components/workshop/TaskPayerControl";
+import { usePayerChange } from "@/components/workshop/usePayerChange";
 
 type Props = {
   workshopOrderId: string;
@@ -20,7 +19,7 @@ type Props = {
   readOnly: boolean;
 };
 
-/** Publishes "change cost bearer" and "change payer" to Cmd+K for the order on screen; renders nothing. */
+/** Publishes "change cost bearer" and "change payer" to Cmd+K; renders only their price question. */
 export function TaskCostBearerPaletteActions({
   workshopOrderId,
   orderLabel,
@@ -29,47 +28,45 @@ export function TaskCostBearerPaletteActions({
 }: Props) {
   const { t } = useTranslation(["workshop", "enums"]);
   const { data: settings } = useFinanceSettings();
-  const updateTask = useUpdateWorkshopTask();
+  const payerChange = usePayerChange(workshopOrderId);
   const access = useActionAccess();
   const enabled = settings?.split_invoicing_enabled === true;
 
+  const { change } = payerChange;
   const updateCostBearer = useCallback(
     async (taskId: string, costBearer: CostBearer) => {
-      try {
-        await updateTask.mutateAsync({
-          orderId: workshopOrderId,
-          taskId,
-          costBearer,
-        });
-      } catch (error: unknown) {
-        toast.error(
-          getErrorMessage(
-            error,
-            t("workshop:orderDetail.toast.costBearerUpdateFailed"),
-          ),
-        );
-      }
+      const task = tasks.find((entry) => entry.id === taskId);
+      if (!task) return;
+      await change({
+        task,
+        target: { costBearer },
+        failure: t("workshop:orderDetail.toast.costBearerUpdateFailed"),
+      });
     },
-    [t, updateTask, workshopOrderId],
-  );
-  const updatePayer = useCallback(
-    async (taskId: string, payerCustomerId: string | null) => {
-      try {
-        await updateTask.mutateAsync({
-          orderId: workshopOrderId,
-          taskId,
-          payerCustomerId,
-        });
-      } catch (error: unknown) {
-        toast.error(getErrorMessage(error, t("workshop:taskPayer.saveFailed")));
-      }
-    },
-    [t, updateTask, workshopOrderId],
+    [change, t, tasks],
   );
   const hasPaidTask = tasks.some(hasThirdPartyWork);
   const { data: payerOptions } = useWarrantyPayerOptions(
     workshopOrderId,
     enabled && hasPaidTask,
+  );
+  const updatePayer = useCallback(
+    async (taskId: string, payerCustomerId: string | null) => {
+      const task = tasks.find((entry) => entry.id === taskId);
+      if (!task) return;
+      await change({
+        task,
+        target: { payerCustomerId },
+        payerNames:
+          payerOptions &&
+          payerChangeNames(payerOptions, taskId, { id: payerCustomerId }, {
+            none: t("workshop:taskPayer.none"),
+            proposal: t("workshop:taskPayer.reset"),
+          }),
+        failure: t("workshop:taskPayer.saveFailed"),
+      });
+    },
+    [change, payerOptions, t, tasks],
   );
   const record = useMemo(() => ({ id: workshopOrderId }), [workshopOrderId]);
   const runContext = useMemo(
@@ -105,5 +102,5 @@ export function TaskCostBearerPaletteActions({
     access,
     orderLabel,
   );
-  return null;
+  return payerChange.dialog;
 }

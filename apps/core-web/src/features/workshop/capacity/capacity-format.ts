@@ -40,7 +40,9 @@ export function describeCellHours(cell: CapacityCellHours, orderCount = 0): stri
     return i18n.t('capacity.cell.overbooked', { ns: 'workshop', hours: formatHours(cell.overloadHours) })
   }
   if (cell.freeHours === 0) {
-    return i18n.t('capacity.cell.fullyBooked', { ns: 'workshop' })
+    // AUT-3837: hours not booked but no longer free have passed today.
+    const key = cell.bookedHours < cell.capacityHours ? 'capacity.cell.noneLeft' : 'capacity.cell.fullyBooked'
+    return i18n.t(key, { ns: 'workshop' })
   }
   return i18n.t('capacity.cell.free', { ns: 'workshop', hours: formatHours(cell.freeHours) })
 }

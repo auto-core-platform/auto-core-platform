@@ -207,6 +207,7 @@ export async function validateSubmittedLineItemIds(
         line_discount_type: true,
         line_discount_value: true,
         price_source: true,
+        priced_at: true,
         description: true,
         standard_fee_auto: true,
         standard_fee_id: true,
