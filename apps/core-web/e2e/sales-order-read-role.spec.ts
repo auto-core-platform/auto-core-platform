@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockSalesOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { trackErrors } from './utils/track-errors'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 
@@ -61,7 +62,9 @@ test.describe('Sales orders read-only role (AUT-1615)', () => {
     const errors = trackErrors(page)
     await openAs(page, 'ACCOUNTING', `/sales-orders/${ORDER_ID}`)
     await expect(page.getByText('Kundennotiz')).toBeVisible()
-    await expect(page.getByRole('button', { name: deSales.orders.detail.createInvoice })).toHaveCount(0)
+    const recordPage = new RecordPagePOM(page)
+    await expect(recordPage.header).toBeVisible()
+    await recordPage.expectNotOffered('salesOrder.createInvoice')
     await expect(page.getByRole('button', { name: deSales.orders.detail.notesAria })).toHaveCount(0)
     await openPalette(page)
     await expect(page.locator('[data-action-id="salesOrder.createInvoice"]')).toHaveCount(0)
@@ -77,7 +80,9 @@ test.describe('Sales orders read-only role (AUT-1615)', () => {
     await page.keyboard.press('Escape')
     await testInfo.attach('sales-orders-admin-list-new-de', { body: await page.screenshot(), contentType: 'image/png' })
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await expect(page.getByRole('button', { name: deSales.orders.detail.createInvoice })).toBeVisible()
+    const recordPage = new RecordPagePOM(page)
+    await expect(recordPage.header).toBeVisible()
+    await recordPage.expectOffered('salesOrder.createInvoice')
     await testInfo.attach('sales-orders-admin-detail-invoice-de', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

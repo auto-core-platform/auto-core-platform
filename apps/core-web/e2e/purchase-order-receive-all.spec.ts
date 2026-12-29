@@ -4,6 +4,7 @@ import { trackFlowErrors } from "./helpers/flow-errors";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { expectNoPageScroll } from "./utils/phone-layout";
 import { createMockPurchaseOrder, createMockVendor, createMockListResponse } from "./utils/mock-factories";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 const PO_ID = "po-receive-all";
 const VENDOR_ID = "vendor-receive-all";
@@ -51,7 +52,7 @@ async function openDialog(page: import("@playwright/test").Page, receiveBodies: 
   );
   const corePage = new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create);
   await corePage.navigate(`/purchase-orders/${PO_ID}`);
-  await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+  await new RecordPagePOM(page).run("purchaseOrder.receive");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   return dialog;

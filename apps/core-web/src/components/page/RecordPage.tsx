@@ -168,6 +168,7 @@ function RecordHeader(props: HeaderProps) {
   const { back, placed } = props
   return (
     <PageHeader
+      record
       className="mb-0 gap-2"
       leading={
         <Button variant="ghost" size="icon" className="max-sm:min-h-11 max-sm:min-w-11" asChild>

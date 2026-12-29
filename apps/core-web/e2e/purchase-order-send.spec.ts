@@ -10,6 +10,7 @@ import {
   createMockPurchaseOrder,
   createMockVendor,
 } from "./utils/mock-factories";
+import { RecordPagePOM } from "./pom/RecordPagePOM";
 
 const PO_ID = "po-send-1";
 const VENDOR_ID = "vendor-send-1";
@@ -69,7 +70,7 @@ async function mockDraftOrder(page: Page, sendResponse: { status: number; body: 
 
 async function openSendDialog(page: Page) {
   await page.goto(`/purchase-orders/${PO_ID}`);
-  await page.getByRole("button", { name: DE_FINANCE.actions.send }).click();
+  await new RecordPagePOM(page).run("purchaseOrder.send");
   await expect(page.getByRole("dialog")).toBeVisible();
 }
 
