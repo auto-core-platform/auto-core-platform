@@ -28769,6 +28769,11 @@ export interface components {
              * @description Existing line id for in-place update; omit to insert.
              */
             id?: string;
+            /**
+             * Format: uuid
+             * @description Caller key of a new line: it becomes the line id, so sending the line again updates it instead of adding another.
+             */
+            clientKey?: string;
             /** @enum {string} */
             type: "LABOR" | "PART" | "FEE";
             /** @description Empty only for an existing line stored without a number (open part request). */

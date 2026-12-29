@@ -7,7 +7,7 @@ export function nextSavedLines(previous: SavedLines | undefined, lineItems: Task
   return { count: (previous?.count ?? 0) + 1, lineItems }
 }
 
-/** The edited lines, rebased when a save answered after the edit was made. */
+/** The edited lines, rebased when a save answered that the lines on screen do not show yet. */
 export function linesToSend(
   saved: SavedLines | undefined,
   edit: { savedCount: number; seen: TaskLineItemInput[]; next: TaskLineItemInput[] },
@@ -30,7 +30,8 @@ function isUnchanged(seen: TaskLineItemInput, next: TaskLineItemInput): boolean 
 }
 
 /**
- * The server adds, resizes and removes standard fee lines while it saves (AUT-4070). A list edited before that
+ * The server adds, resizes and removes standard fee lines while it saves (AUT-4070), and adds core lines to new
+ * exchange parts (AUT-644). A list edited before that
  * answer arrived would undo those changes, so it takes them over; what the user changed or removed stays theirs.
  *
  * @param seen the lines on screen when the user made the edit
@@ -53,7 +54,11 @@ function rebaseStandardFeeLines(
     // Gone on the server: an automatic fee whose trigger was removed.
     return before.standardFeeAuto ? [] : [line]
   })
-  const added = saved.filter((line) => line.standardFeeAuto && !seenById.has(line.id))
+  const keptIds = new Set(kept.map((line) => line.id))
+  // AUT-4068: a core line the server added to a new part stays with it.
+  const addedByServer = (line: TaskLineItemInput) =>
+    !!line.standardFeeAuto || (!!line.linkedLineId && keptIds.has(line.linkedLineId))
+  const added = saved.filter((line) => !seenById.has(line.id) && !keptIds.has(line.id) && addedByServer(line))
 
   return [...kept, ...added]
 }

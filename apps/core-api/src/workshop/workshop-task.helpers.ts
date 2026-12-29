@@ -655,7 +655,6 @@ export async function executeLineItemReplacement(
   params: ExecuteLineItemReplacementParams,
 ) {
   const { tx, tenantId, siteId, taskId, releaseReservation, atp } = params;
-  const submittedDto = params.dto;
   await lockWorkshopRows({
     tx,
     tableName: 'workshop_tasks',
@@ -668,12 +667,12 @@ export async function executeLineItemReplacement(
     tenantId,
     siteId,
     taskId,
-    dto: submittedDto,
+    dto: params.dto,
   });
   // Cancelled lines are history: a replace neither checks, reactivates nor deletes them.
   const { existingItems, submittedIds, dto } = withoutCancelledLineItems(
     validated.existingItems,
-    submittedDto,
+    validated.dto,
   );
   assertSubmittedQuantitiesPositive(dto);
   assertEmptyItemNoUnchanged(existingItems, dto);

@@ -17,6 +17,7 @@ import { i18n } from '@/lib/i18n'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { detectLineEdit, markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
 import { markPriceEdits, withSavedPrices } from './line-price-edits'
+import { adoptSavedIds, clientKeyFields, isClientTempLineItemId } from './line-client-keys'
 import { linesToSend, nextSavedLines, type SavedLines } from './rebaseStandardFeeLines'
 
 export interface TaskLineItemInput {
@@ -48,6 +49,8 @@ export interface TaskLineItemInput {
   taxRate?: number
   taxReason?: string | null
   partExecutionStatus?: string | null
+  /** Part line a core or deposit line hangs on. */
+  linkedLineId?: string | null
   standardTimeSource?: ReplaceWorkshopTaskLineItemPayload['standardTimeSource'] | null
   standardTimeFitmentId?: string | null
   isFixedPrice?: boolean
@@ -109,10 +112,6 @@ export function buildUiLineItems(
     priceRuleName: item.priceRuleName,
     partExecutionStatus: item.partExecutionStatus as WorkshopTaskLineItem['partExecutionStatus'],
   }))
-}
-
-function isClientTempLineItemId(id: string): boolean {
-  return id.startsWith('tmp-') || id.startsWith('li-')
 }
 
 /** AUT-4062: untouched payers stay as stored, so a switched-off split does not refuse other edits. */
@@ -216,6 +215,7 @@ export function buildApiLineItemsPayload(
       // Only new lines send these; saved lines keep theirs on the server.
       Object.assign(
         payload,
+        clientKeyFields(id),
         newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, priceSource, standardFeeId, isFixedPrice }),
         newDeductionFields({ grossUnitPrice, deductionReason, revenueGroupId }),
       )
@@ -332,12 +332,6 @@ export function useWorkshopTaskLineItems({
     const nextItemsForUi = buildUiLineItems(taskId, marked)
     // Read at edit time: it tells which lines the user was looking at.
     const linesPinned = overrides.current[taskId] !== undefined
-    const edit = {
-      savedCount: savedLinesByTaskRef.current[taskId]?.count ?? 0,
-      seen: previousItems,
-      next: marked,
-    }
-
     setTaskLineItemOverride(taskId, nextItemsForUi)
 
     markTaskLineItemEdit(taskId, detectLineEdit(previousItems, items))
@@ -352,18 +346,19 @@ export function useWorkshopTaskLineItems({
       )
 
       try {
+        const saved = savedLinesByTaskRef.current[taskId]
+        // Lines the running saves have created are saved lines from now on.
+        const edit = {
+          savedCount: running.countAtStart,
+          seen: adoptSavedIds(saved, previousItems),
+          next: adoptSavedIds(saved, marked),
+        }
         const updatedOrder = await replaceTaskLineItems.mutateAsync({
           orderId,
           taskId,
           expectedLineItemsVersion,
           // A save that answered after this edit may have changed the standard fee lines.
-          items: buildApiLineItemsPayload(
-            withSavedPrices(
-              savedLinesByTaskRef.current[taskId],
-              running.countAtStart,
-              linesToSend(savedLinesByTaskRef.current[taskId], edit),
-            ),
-          ),
+          items: buildApiLineItemsPayload(withSavedPrices(saved, running.countAtStart, linesToSend(saved, edit))),
           returnLocationId: options?.returnLocationId,
         })
 
