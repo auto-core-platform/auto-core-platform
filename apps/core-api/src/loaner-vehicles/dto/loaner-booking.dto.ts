@@ -97,6 +97,13 @@ export class CreateLoanerBookingDto extends LoanerAgreedRateInputDto {
   @IsISO8601()
   plannedTo!: string;
 
+  @ApiPropertyOptional({
+    description: 'Confirms a loan longer than 14 days.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmLongPeriod?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @Transform(({ value }) => trimIfString(value as unknown))
@@ -114,6 +121,13 @@ export class UpdateLoanerBookingDto extends LoanerAgreedRateInputDto {
   @IsOptional()
   @IsISO8601()
   plannedTo?: string;
+
+  @ApiPropertyOptional({
+    description: 'Confirms a loan longer than 14 days.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmLongPeriod?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -148,6 +162,22 @@ export class HandOverLoanerBookingDto extends LoanerDamageListInputDto {
   @IsOptional()
   @IsIn(Object.values(LoanerTimeReason))
   timeReason?: LoanerTimeReason;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'New planned end; required when the hand-over is at or after the planned one.',
+  })
+  @IsOptional()
+  @IsISO8601()
+  plannedTo?: string;
+
+  @ApiPropertyOptional({
+    description: 'Confirms a loan longer than 14 days.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmLongPeriod?: boolean;
 
   @ApiProperty({ maximum: MAX_LOANER_ODOMETER_KM })
   @IsInt()
@@ -444,6 +474,28 @@ export class LoanerReturnCostPreviewDto {
   splitInvoicingEnabled!: boolean;
 }
 
+export class RecordLoanerContactDto {
+  @ApiPropertyOptional({
+    maxLength: 200,
+    description: 'What was agreed, e.g. "comes at 4 pm".',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  note?: string;
+}
+
+export class LoanerBookingContactDto {
+  @ApiProperty()
+  at!: Date;
+
+  @ApiProperty({ type: String, nullable: true })
+  by!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  note!: string | null;
+}
+
 export class LoanerOverdueQueryDto {
   @ApiPropertyOptional({
     description:
@@ -684,6 +736,14 @@ export class LoanerBookingResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   dailyRateReason?: string | null;
+
+  @ApiPropertyOptional({
+    type: () => LoanerBookingContactDto,
+    nullable: true,
+    description:
+      'Latest contact with the customer since the hand-over. Omitted without customer.read.',
+  })
+  contact?: LoanerBookingContactDto | null;
 
   @ApiProperty()
   createdAt!: Date;

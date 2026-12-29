@@ -19,6 +19,9 @@ export const workshopDefaults: Readonly<Record<string, unknown>> = {
     enabled: true, basis: 'WORKS_AGREEMENT', enabled_at: null, enabled_by_name: null, countries: ['AT'],
   },
 
+  // AUT-3999: the dashboard card for overdue loaners.
+  '/api/workshop/loaner-bookings/overdue': { data: [] },
+
   // AUT-3993: the finance settings ask for the loaner cost settings; nothing is maintained.
   '/api/workshop/loaner-charge-settings': {
     fuelPriceCentsPerLiter: null, fuelFlatFeeCents: null, nonTaxableRevenueGroupId: null,

@@ -2755,7 +2755,7 @@
     "overdueNoPhone": "Keine Telefonnummer",
     "overdueOrderLink": "Auftrag öffnen",
     "notPickedUpTitle": "Nicht abgeholt",
-    "notPickedUpSince": "{{customer}} · seit {{date}}",
+    "notPickedUpDue": "Abholung war: {{date}}",
     "noShow": "Nicht erschienen",
     "addDialogTitle": "Ersatzfahrzeug hinzufügen",
     "searchVehicle": "Fahrzeug suchen",
@@ -2874,7 +2874,8 @@
       },
       "returnOrderInvoiced": "Rückgabe gespeichert. Auftrag verrechnet: Betrag steht in „Noch zu verrechnen“.",
       "tankInvalid": "Tankgröße: ganze Zahl von 1 bis 300",
-      "rateReasonRequired": "Grund für kostenlos angeben"
+      "rateReasonRequired": "Grund für kostenlos angeben",
+      "returnMovedEarlier": "Rückgabetermin vorverlegt"
     },
     "availability": {
       "free": "Frei",
@@ -2891,7 +2892,9 @@
       "newReturn": "Neues Rückgabedatum",
       "plusOneDay": "+1 Tag",
       "untilOrderEnd": "Bis Auftragsende",
-      "invalidDate": "Rückgabe muss nach dem Start liegen"
+      "invalidDate": "Rückgabe muss nach dem Start liegen",
+      "shortenTitle": "Rückgabe vorverlegen",
+      "shorten": "Vorverlegen"
     },
     "handoverSummary": {
       "title": "Bei Ausgabe",
@@ -3180,6 +3183,22 @@
       "expired": "Führerschein abgelaufen",
       "expiredReason": "Führerschein abgelaufen"
     },
+    "today": {
+      "title": "Heute zu tun",
+      "empty": "Heute nichts offen.",
+      "loadFailed": "Liste konnte nicht vollständig geladen werden.",
+      "returns": "Heute zurück",
+      "handOuts": "Heute auszugeben",
+      "returnDue": "Zurück bis: {{date}}",
+      "handOutDue": "Abholung: {{date}}"
+    },
+    "contact": {
+      "action": "Anruf vermerken",
+      "note": "Vereinbart (optional)",
+      "placeholder": "z. B. kommt um 16 Uhr",
+      "saved": "Anruf vermerkt",
+      "done": "Angerufen {{date}} · {{by}}"
+    },
     "pickerl": {
       "due": "Pickerl fällig {{month}}",
       "expired": "Pickerl abgelaufen {{month}}",
@@ -3192,6 +3211,15 @@
       "until": "Versicherung bis {{date}}",
       "expired": "Versicherung abgelaufen {{date}}",
       "reminderTitle": "Versicherung fällig"
+    },
+    "saveAnyway": "Trotzdem speichern",
+    "longPeriod": {
+      "confirm": "Länger als {{days}} Tage bestätigen",
+      "required": "Lange Leihdauer bestätigen"
+    },
+    "handOverEnd": {
+      "label": "Neues Rückgabedatum *",
+      "passed": "Geplantes Ende war {{date}}"
     }
   },
   "taskList": {
@@ -4460,7 +4488,8 @@
     "warrantyApprovalBillDealer": "Ablehnung: Händler zahlt",
     "warrantyApprovalCreateClaim": "Antrag aus Zusage anlegen",
     "warrantyApprovalOption": "Anfrage vom {{date}}",
-    "loanerAddCharges": "Kosten nachtragen"
+    "loanerAddCharges": "Kosten nachtragen",
+    "loanerContact": "Anruf zur Ersatzfahrzeug-Buchung vermerken"
   },
   "payer": {
     "title": "Zahler",
@@ -4857,8 +4886,10 @@
       "agentSupervision": "Agentenüberwachung",
       "revenue": "Umsatz diesen Monat",
       "receivables": "Forderungen",
-      "workshopSites": "Werkstatt je Standort"
-    }
+      "workshopSites": "Werkstatt je Standort",
+      "loanerOverdue": "Ersatzwagen überfällig"
+    },
+    "loanerOverdue": "Überfällige Ersatzwagen"
   },
   "estimateQuote": {
     "title": "Neuer Kostenvoranschlag",

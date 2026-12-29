@@ -37,7 +37,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { IntakeDialogFooter } from './IntakeDialogFooter'
-import { intakeReasonJump, intakeSubmitReasonText } from './intake-reason-text'
+import { intakeReasonJump, intakeSubmitReasonText, withLoanerConfirmGate } from './intake-reason-text'
 import { RegistrationDocumentIntakeStep } from './RegistrationDocumentIntakeStep'
 import { useRegistrationOrderTarget } from './use-registration-order-target'
 import { IntakeExistingVehiclePanel, IntakeNewVehiclePanel, IntakeOrderFields } from './workshop-order-intake-panels'
@@ -423,6 +423,7 @@ export function WorkshopOrderIntakeDialog({
   const idleReason = intakeSubmitReasonText(t, submitInput, blockOverride.preventsSubmit && blockOverride.isOwner, identity.blockedReason)
   // While the server has not answered, the button says so under itself (AUT-2480).
   const submitReason = pending ? t('orderIntake.reason.creating') : idleReason
+  const submit = withLoanerConfirmGate(t, { disabled: submitDisabled, reason: submitReason }, loaner.confirmMissing)
 
   const readDiscardInput = () =>
     discardInput.read({
@@ -609,8 +610,8 @@ export function WorkshopOrderIntakeDialog({
         <IntakeDialogFooter
           offerCheckIn={checkInOffered}
           pending={pending}
-          submitDisabled={submitDisabled}
-          submitReason={submitReason}
+          submitDisabled={submit.disabled}
+          submitReason={submit.reason}
           onReasonClick={intakeReasonJump(submitInput, pending)}
           submitLabel={t(intakeSubmitLabel(pickerlMode, odometerConfirm.needsConfirm, decision.takesOver))}
           onCreate={() => handleCreateOrder(undefined, false, false)}

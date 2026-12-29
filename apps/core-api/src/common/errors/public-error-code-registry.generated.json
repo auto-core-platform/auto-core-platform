@@ -4341,6 +4341,12 @@
       "public": true,
       "params": []
     },
+    "LOANER_HANDOVER_END_REQUIRED": {
+      "public": true,
+      "params": [
+        "plannedTo"
+      ]
+    },
     "LOANER_INVALID_HANDOVER_STATE": {
       "public": true,
       "params": []
@@ -4354,6 +4360,12 @@
     "LOANER_LICENCE_VALIDITY_REQUIRED": {
       "public": true,
       "params": []
+    },
+    "LOANER_LONG_PERIOD_CONFIRM_REQUIRED": {
+      "public": true,
+      "params": [
+        "maxDays"
+      ]
     },
     "LOANER_NON_TAXABLE_ACCOUNT_MISSING": {
       "public": true,

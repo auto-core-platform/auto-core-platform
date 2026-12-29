@@ -246,6 +246,7 @@ async function clearClosedLoanTexts(
       fee_waived_reason: null,
       terms_snapshot: Prisma.DbNull,
       daily_rate_reason: null,
+      contact_note: null,
     },
   });
   await tx.loanerProtocolSignature.deleteMany({

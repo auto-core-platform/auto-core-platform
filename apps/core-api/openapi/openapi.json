@@ -25120,6 +25120,46 @@
         ]
       }
     },
+    "/api/workshop/loaner-bookings/{id}/contact": {
+      "post": {
+        "operationId": "LoanerBookingsController_recordContact",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordLoanerContactDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerBookingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/loaner-bookings/{id}/no-show": {
       "post": {
         "operationId": "LoanerBookingsController_markNoShow",
@@ -93255,6 +93295,28 @@
           "licenceNoExpiry"
         ]
       },
+      "LoanerBookingContactDto": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "note"
+        ]
+      },
       "LoanerFeeCorrectionDto": {
         "type": "object",
         "properties": {
@@ -93608,6 +93670,16 @@
             "type": "string",
             "nullable": true
           },
+          "contact": {
+            "nullable": true,
+            "description": "Latest contact with the customer since the hand-over. Omitted without customer.read.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LoanerBookingContactDto"
+              }
+            ]
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -93856,6 +93928,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "confirmLongPeriod": {
+            "type": "boolean",
+            "description": "Confirms a loan longer than 14 days."
+          },
           "notes": {
             "type": "string"
           }
@@ -93888,6 +93964,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "confirmLongPeriod": {
+            "type": "boolean",
+            "description": "Confirms a loan longer than 14 days."
+          },
           "workshopOrderId": {
             "type": "object"
           },
@@ -93896,6 +93976,16 @@
           },
           "notes": {
             "type": "object"
+          }
+        }
+      },
+      "RecordLoanerContactDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "What was agreed, e.g. \"comes at 4 pm\"."
           }
         }
       },
@@ -93997,6 +94087,15 @@
               "OTHER"
             ],
             "description": "Required for a time more than 15 minutes back."
+          },
+          "plannedTo": {
+            "type": "string",
+            "format": "date-time",
+            "description": "New planned end; required when the hand-over is at or after the planned one."
+          },
+          "confirmLongPeriod": {
+            "type": "boolean",
+            "description": "Confirms a loan longer than 14 days."
           },
           "odometerOut": {
             "type": "number",
@@ -127605,7 +127704,8 @@
                 "workshopKpi",
                 "revenue",
                 "receivables",
-                "workshopSites"
+                "workshopSites",
+                "loanerOverdue"
               ]
             }
           }
@@ -127630,7 +127730,8 @@
               "workshopKpi",
               "revenue",
               "receivables",
-              "workshopSites"
+              "workshopSites",
+              "loanerOverdue"
             ]
           },
           "hidden": {

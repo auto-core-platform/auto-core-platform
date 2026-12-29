@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  assessLoanerPeriod,
+  assessLoanerPeriod, isEarlierReturn, needsLongPeriodConfirm, proposedHandOverEnd,
   defaultLoanerPeriod,
   loanerPeriodFromOrder,
   quickLoanerPeriod,
@@ -65,5 +65,30 @@ describe('assessLoanerPeriod', () => {
   it('flags more than 14 days', () => {
     expect(assessLoanerPeriod(local(at(10, 12)), local(at(25, 12, 1)), now)).toBe('tooLong')
     expect(assessLoanerPeriod(local(at(10, 12)), local(at(24, 12)), now)).toBeNull()
+  })
+
+  it('names a long loan before a past start, as the API asks for that confirmation', () => {
+    expect(assessLoanerPeriod(local(at(1, 12)), local(at(25, 12)), now)).toBe('tooLong')
+  })
+})
+
+describe('new return dates (AUT-4002)', () => {
+  const booked = { from: '2026-12-01T08:00', to: '2026-12-03T08:00' }
+
+  it('asks only when a loan gets longer than 14 days', () => {
+    const long = { from: booked.from, to: '2026-12-20T08:00' }
+    expect(needsLongPeriodConfirm(long, booked)).toBe(true)
+    expect(needsLongPeriodConfirm({ ...long, to: '2026-12-19T08:00' }, long)).toBe(false)
+    expect(needsLongPeriodConfirm({ ...booked, to: '2026-12-15T08:00' }, booked)).toBe(false)
+  })
+
+  it('counts an earlier minute as moved earlier', () => {
+    expect(isEarlierReturn('2026-12-02T08:00', booked.to)).toBe(true)
+    expect(isEarlierReturn(booked.to, booked.to)).toBe(false)
+  })
+
+  it('proposes the booked duration from now on the next quarter hour', () => {
+    const now = new Date('2026-12-10T10:07:00').getTime()
+    expect(proposedHandOverEnd(booked.from, booked.to, now)).toBe('2026-12-12T10:15')
   })
 })

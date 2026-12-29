@@ -12,6 +12,8 @@ import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { cn } from '@/lib/utils'
 import { availabilityPhase } from '../loaner-availability'
+import { LoanerLongPeriodConfirm } from '../LoanerLongPeriodConfirm'
+import { useLongLoanerPeriod } from '../use-long-period-confirmation'
 import { loanerRangeForOrder } from '../loaner-order-range'
 import { loanerVehicleOptionLabel } from '../loaner-vehicle-label'
 
@@ -55,9 +57,10 @@ function useOrderLoanerBooking(target: OrderLoanerBookTarget, onDone: () => void
     itemCount: freeVehicles.length,
   })
   const selected = freeVehicles.some((vehicle) => vehicle.id === vehicleId) ? vehicleId : null
+  const longPeriod = useLongLoanerPeriod(range)
 
   async function book() {
-    if (!selected || !fromIso || !toIsoValue) return
+    if (!selected || !fromIso || !toIsoValue || longPeriod.missing) return
     try {
       await createBooking.mutateAsync({
         loanerVehicleId: selected,
@@ -65,6 +68,7 @@ function useOrderLoanerBooking(target: OrderLoanerBookTarget, onDone: () => void
         workshopOrderId: target.orderId,
         plannedFrom: fromIso,
         plannedTo: toIsoValue,
+        confirmLongPeriod: longPeriod.long || undefined,
       })
       toast.success(t('loaner.toast.bookingCreated'))
       onDone()
@@ -85,8 +89,9 @@ function useOrderLoanerBooking(target: OrderLoanerBookTarget, onDone: () => void
     selected,
     select: setVehicleId,
     book,
-    canBook: Boolean(selected) && !createBooking.isPending,
+    canBook: [selected, !longPeriod.missing, !createBooking.isPending].every(Boolean),
     needsVehicle: !selected,
+    longPeriod,
   }
 }
 
@@ -159,7 +164,8 @@ const BOOK_REASON_ID = 'order-loaner-book-reason'
 function OrderLoanerBookDialogContent({ target, onClose }: { target: OrderLoanerBookTarget; onClose: () => void }) {
   const { t } = useTranslation('workshop')
   const booking = useOrderLoanerBooking(target, onClose)
-  const reasonText = booking.needsVehicle ? t('orderLoaner.reason.select') : null
+  const confirmReason = booking.longPeriod.missing ? t('loaner.longPeriod.required') : null
+  const reasonText = booking.needsVehicle ? t('orderLoaner.reason.select') : confirmReason
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -185,6 +191,9 @@ function OrderLoanerBookDialogContent({ target, onClose }: { target: OrderLoaner
               onChange={(to) => booking.changeRange({ to })}
             />
           </div>
+          {booking.longPeriod.long ? (
+            <LoanerLongPeriodConfirm id='order-loaner-long' checked={booking.longPeriod.confirmed} onChange={booking.longPeriod.setConfirmed} />
+          ) : null}
           <div className='space-y-2'>
             <p className='text-base font-medium md:text-sm'>{t('orderLoaner.freeVehicles')}</p>
             <FreeVehicles

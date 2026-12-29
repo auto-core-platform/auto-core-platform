@@ -202,6 +202,7 @@ export const ENTITY_ACTION_IDS = {
   loanerFeeInvoice: 'loanerFee.invoice',
   loanerFeeWaive: 'loanerFee.waive',
   loanerBookingEdit: 'loanerBooking.edit',
+  loanerBookingContact: 'loanerBooking.contact',
   loanerBookingProtocol: 'loanerBooking.protocol',
   loanerBookingCancel: 'loanerBooking.cancel',
   loanerBookingNoShow: 'loanerBooking.noShow',

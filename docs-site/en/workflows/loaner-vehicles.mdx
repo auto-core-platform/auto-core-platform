@@ -23,6 +23,8 @@ All standard workshop roles can browse the fleet. Booking details are usually ha
     If a return means more than 1,000 km per started loan day, the dialog asks (for example **91,000 km in 1 day, is that right?**). A typo in the last return can be fixed on the selected vehicle with **Correct return**: odometer, fuel level and damages, with a **Reason**. The old values stay visible in the booking note.
 
     **Time:** handover and return are filled with now. An earlier time is possible (for example the key box), a later one is not; more than 15 minutes back needs a **Reason**. The return is never before the handover, and loans of one car do not overlap. **Correct return** can change both times too: an open loan cost is calculated again. If it is already billed, the page shows the difference and changes no invoice.
+
+    **Period:** a new end is always in the future, also with **Edit** and **Extend**; an earlier end is called **Move earlier**. If the planned end has passed at handover, a **New return date** is required (a proposal is filled in). A loan longer than 14 days has to be confirmed.
   </Step>
   <Step title="Sign the record">
     **Loan terms:** under **Settings → Legal Entities → Loan terms**, adapt the sample text and **Approve** it (the sample has not been reviewed by a lawyer). Each approval is a new version; records already handed over keep their text. After saving the handover the customer signs on the device, or on paper. The **Record** button opens it from the work order, where the signed PDF is. After a return with new damage the record shows the deadline, and a reminder task is created.
@@ -37,6 +39,10 @@ All standard workshop roles can browse the fleet. Booking details are usually ha
     Use the loaner print view when you need a paper handover document for the customer.
   </Step>
 </Steps>
+
+## To do today
+
+The top of the page lists overdue returns, cars not picked up, today's returns and today's hand-outs, each with plate, customer and phone number. **Log call** saves the time, the person and a short note ("comes at 4 pm"). The dashboard shows the number of overdue loaners with a link to this page.
 
 <Tip>
 Loaner days can post as fee line items on the workshop invoice. Confirm pricing with your [labor](/en/settings/labor) and revenue setup before you invoice.

@@ -2755,7 +2755,7 @@
     "overdueNoPhone": "No phone number",
     "overdueOrderLink": "Open order",
     "notPickedUpTitle": "Not picked up",
-    "notPickedUpSince": "{{customer}} · since {{date}}",
+    "notPickedUpDue": "Pick-up was: {{date}}",
     "noShow": "No-show",
     "addDialogTitle": "Add loaner vehicle",
     "searchVehicle": "Search vehicle",
@@ -2874,7 +2874,8 @@
       },
       "returnOrderInvoiced": "Return saved. Order invoiced: the amount is in \"Still to be billed\".",
       "tankInvalid": "Tank size: a whole number from 1 to 300",
-      "rateReasonRequired": "Give a reason for the free loan"
+      "rateReasonRequired": "Give a reason for the free loan",
+      "returnMovedEarlier": "Return date moved earlier"
     },
     "availability": {
       "free": "Free",
@@ -2891,7 +2892,9 @@
       "newReturn": "New return date",
       "plusOneDay": "+1 day",
       "untilOrderEnd": "Until order end",
-      "invalidDate": "Return must be after the start"
+      "invalidDate": "Return must be after the start",
+      "shortenTitle": "Move return earlier",
+      "shorten": "Move earlier"
     },
     "handoverSummary": {
       "title": "At hand-over",
@@ -3180,6 +3183,22 @@
       "expired": "Licence expired",
       "expiredReason": "Driving licence expired"
     },
+    "today": {
+      "title": "To do today",
+      "empty": "Nothing open today.",
+      "loadFailed": "The list could not be loaded completely.",
+      "returns": "Due back today",
+      "handOuts": "To hand out today",
+      "returnDue": "Back by: {{date}}",
+      "handOutDue": "Pick-up: {{date}}"
+    },
+    "contact": {
+      "action": "Log call",
+      "note": "Agreed (optional)",
+      "placeholder": "e.g. comes at 4 pm",
+      "saved": "Call logged",
+      "done": "Called {{date}} · {{by}}"
+    },
     "pickerl": {
       "due": "Pickerl due {{month}}",
       "expired": "Pickerl expired {{month}}",
@@ -3192,6 +3211,15 @@
       "until": "Insurance until {{date}}",
       "expired": "Insurance expired {{date}}",
       "reminderTitle": "Insurance due"
+    },
+    "saveAnyway": "Save anyway",
+    "longPeriod": {
+      "confirm": "Confirm: longer than {{days}} days",
+      "required": "Confirm the long loan"
+    },
+    "handOverEnd": {
+      "label": "New return date *",
+      "passed": "Planned end was {{date}}"
     }
   },
   "taskList": {
@@ -4460,7 +4488,8 @@
     "warrantyApprovalBillDealer": "Refusal: dealer pays",
     "warrantyApprovalCreateClaim": "Create claim from approval",
     "warrantyApprovalOption": "Request of {{date}}",
-    "loanerAddCharges": "Add costs"
+    "loanerAddCharges": "Add costs",
+    "loanerContact": "Log call for loaner booking"
   },
   "payer": {
     "title": "Payer",
@@ -4857,8 +4886,10 @@
       "agentSupervision": "Agent Supervision",
       "revenue": "Revenue this month",
       "receivables": "Receivables",
-      "workshopSites": "Workshop by site"
-    }
+      "workshopSites": "Workshop by site",
+      "loanerOverdue": "Overdue loaners"
+    },
+    "loanerOverdue": "Overdue loaners"
   },
   "estimateQuote": {
     "title": "New estimate",
