@@ -33,14 +33,11 @@ import type { PickerlPlan } from '@/features/workshop/planner/planner-pickerl-pl
 import { PlannerPickerlType } from '@/components/workshop/planner/PlannerPickerlType'
 import { usePlannerVehiclePrefill } from '@/features/workshop/planner/usePlannerVehiclePrefill'
 import { usePlannerAppointmentTypeSelection } from '@/features/workshop/planner/usePlannerAppointmentTypes'
-import { PlannerTimeFields } from '@/components/workshop/planner/PlannerTimeFields'
 import { BringTimeFields } from '@/components/workshop/bring-time/BringTimeFields'
 import { useNewBookingInputs } from '@/features/workshop/bring-time/use-new-booking-inputs'
 import { PlannerScheduleNotes } from '@/components/workshop/planner/PlannerScheduleNotes'
 import { PlannerResourceFields } from '@/components/workshop/planner/PlannerResourceFields'
-import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
-import { PlannerSlotSuggestions } from '@/components/workshop/planner/PlannerSlotSuggestions'
-import { usePlannerSlotWish } from '@/features/workshop/planner/usePlannerSlotWish'
+import { PlannerWhenFields } from '@/components/workshop/planner/PlannerWhenFields'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
@@ -127,12 +124,6 @@ export function PlannerCreateSheet({
     startAt,
     setEndAt,
     setReportedIssue,
-  })
-
-  const wish = usePlannerSlotWish({
-    open, scheduledOrderId, viewDate, selection: typeSelection,
-    window: { startAt, endAt, openings, holidays, timezone },
-    setStartAt, setEndAt,
   })
 
   useEffect(() => {
@@ -285,30 +276,15 @@ export function PlannerCreateSheet({
 
           <PlannerPickerlType visible={pickerl.active} />
 
-          <PlannerDurationPicker
+          <PlannerWhenFields
             selection={typeSelection}
             scheduledOrderId={scheduledOrderId}
+            viewDate={viewDate}
+            bayId={bayId}
             window={{ startAt, endAt, openings, holidays, timezone }}
-            onEndChange={setEndAt}
-            picked={wish.picked}
-            onPick={wish.pick}
-          />
-          <PlannerSlotSuggestions
-            search={wish.search}
-            selected={{ bayId, startAt }}
-            onSelect={(slot) => {
-              setBayId(slot.bayId)
-              setStartAt(slot.startAt)
-              setEndAt(slot.endAt)
-            }}
-          />
-          <PlannerTimeFields
-            timezone={timezone}
-            startAt={startAt}
-            endAt={endAt}
-            disabled={timeLocked}
-            defaultDate={wish.defaultDate}
-            onStartChange={wish.changeStart}
+            timeLocked={timeLocked}
+            onBayChange={setBayId}
+            onStartChange={setStartAt}
             onEndChange={setEndAt}
           />
           <BringTimeFields hidden={!!scheduledOrderId} {...inputs.bringProps} startAt={startAt} timezone={timezone} />

@@ -39,11 +39,11 @@ function answer(patch: { slots?: typeof three; isError?: boolean } = { slots: th
 const lastSearch = () => vi.mocked(useWorkshopFreeSlots).mock.calls.map(([search]) => search).filter(Boolean).at(-1)
 
 function renderSheet(viewDate = VIEW_DATE) {
-  render(
+  const sheet = (open: boolean) => (
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
         <PlannerCreateSheet
-          open
+          open={open}
           onOpenChange={vi.fn()}
           prefill={null}
           bays={[{ id: 'bay-1', name: 'Bühne 1' }]}
@@ -53,8 +53,10 @@ function renderSheet(viewDate = VIEW_DATE) {
           viewDate={viewDate}
         />
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const view = render(sheet(true))
+  return { setOpen: (open: boolean) => view.rerender(sheet(open)) }
 }
 
 const field = (id: string) => document.getElementById(id) as HTMLInputElement
@@ -132,6 +134,16 @@ describe('PlannerCreateSheet next free times (AUT-4131)', () => {
     pick(copy.durationDay)
 
     expect(lastSearch()).toMatchObject({ durationMinutes: 480 })
+  })
+
+  it('WHEN the sheet is closed and opened again THEN no duration is picked', () => {
+    const { setOpen } = renderSheet()
+    pick(hours(3))
+
+    setOpen(false)
+    setOpen(true)
+
+    expect(screen.queryByTestId('planner-slot-suggestions')).not.toBeInTheDocument()
   })
 
   it('WHEN the viewed day is in the past THEN the search and the date start today', () => {

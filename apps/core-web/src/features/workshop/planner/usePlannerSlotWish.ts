@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { FreeSlotSearch } from '@/api/workshop-free-slots'
 import type { AppointmentType } from '@/api/online-booking'
 import type { components } from '@/api/generated/openapi'
@@ -14,7 +14,6 @@ const MIN_MINUTES = 15
 const MAX_MINUTES = 12 * 60
 
 type SlotWish = {
-  open: boolean
   /** Set while an existing order is scheduled: no view day and no suggestions then. */
   scheduledOrderId?: string
   viewDate?: string
@@ -47,11 +46,8 @@ function longestWorkdayMinutes(openings: WorkshopOpeningHour[]): number {
  * What the advisor asks for on the phone: a duration, chosen before any date, and the day the planner shows.
  * Gives the free slot search for it and the day the empty date fields start with.
  */
-export function usePlannerSlotWish({ open, scheduledOrderId, viewDate, selection, window, setStartAt, setEndAt }: SlotWish) {
+export function usePlannerSlotWish({ scheduledOrderId, viewDate, selection, window, setStartAt, setEndAt }: SlotWish) {
   const [picked, setPicked] = useState<PlannerDurationPreset | null>(null)
-  useEffect(() => {
-    if (!open) setPicked(null)
-  }, [open])
 
   const { startAt, endAt, openings, holidays, timezone } = window
   const typeMinutes = selection.types.find((type) => type.id === selection.typeId)?.defaultDurationMinutes
@@ -61,7 +57,7 @@ export function usePlannerSlotWish({ open, scheduledOrderId, viewDate, selection
   // Never a day in the past; ISO days compare as text.
   const today = formatLocalDate(new Date(), timezone)
   const fromDate = viewDate && viewDate > today ? viewDate : today
-  const newOrder = open && !scheduledOrderId
+  const newOrder = !scheduledOrderId
 
   const search: FreeSlotSearch | null =
     newOrder && minutes
