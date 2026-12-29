@@ -1,3 +1,4 @@
+import { loanerKeys } from './loaner-keys'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -55,6 +56,8 @@ export function useCreateVehicleInspectionRecord(vehicleId: string) {
       })
       queryClient.invalidateQueries({ queryKey: vehicleKeys.detail(vehicleId) })
       queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
+      // AUT-3997: loaner bookings and the fleet show the sticker of the car.
+      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
     },
   })
 }

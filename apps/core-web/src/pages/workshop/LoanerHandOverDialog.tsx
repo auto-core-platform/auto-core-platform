@@ -13,6 +13,8 @@ import { LoanerDamageSection } from './LoanerDamageSection'
 import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPrompt'
 import { toDamagePayload } from './loaner-damage'
 import { useLoanerHandoverDamage } from './use-loaner-handover-damage'
+import { LoanerHandOverPickerlHint } from './LoanerHandOverPickerlHint'
+import { useLoanerHandOverPickerl } from './use-loaner-handover-pickerl'
 import { LoanerFuelField } from './LoanerFuelField'
 import { LoanerLicenceField } from './LoanerProtocolFields'
 import { useLoanerHandOverOdometer } from './use-loaner-handover-odometer'
@@ -96,7 +98,8 @@ function LoanerHandOverDialogContent({
   ].some(Boolean)
   const discard = useLoanerDiscardGuard(dirty, onClose)
   const photoReason = usePhotoPendingReason(damage.capture.photoPending)
-  const blockedReason = drivers.blockedReason(photoReason)
+  const sticker = useLoanerHandOverPickerl(booking.id, time.iso, photoReason)
+  const blockedReason = drivers.blockedReason(sticker.blockedReason)
 
   async function save() {
     const next = validateLoanerProtocol({
@@ -141,6 +144,7 @@ function LoanerHandOverDialogContent({
           <DialogTitle>{t('loaner.handOverTitle')}</DialogTitle>
         </DialogHeader>
         <div className='space-y-4'>
+          <LoanerHandOverPickerlHint sticker={sticker} />
           <LoanerEarlyHandoverConfirm earlyHandover={earlyHandover} error={earlyError && !earlyHandover.confirmed} />
           <LoanerTimeField id='handover-time' label={t('loaner.time.handedOver')} time={time} />
           <LoanerHandOverOdometerField odometer={odometerField} error={errors.odometer} />

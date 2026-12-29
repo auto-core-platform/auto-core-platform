@@ -2,13 +2,14 @@ import { act, renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from './client'
+import { loanerKeys } from './loaner-keys'
 import { useCreateVehicleInspectionRecord } from './vehicle-inspection-records'
 import { vehicleKeys } from './vehicles'
 
 vi.mock('./client', () => ({ fetchWithAuth: vi.fn() }))
 
 describe('useCreateVehicleInspectionRecord', () => {
-  it('invalidates Pickerl due lists after saving a new record', async () => {
+  it('invalidates Pickerl due lists and the loaner queries after saving a new record', async () => {
     const queryClient = new QueryClient()
     const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
     vi.mocked(fetchWithAuth).mockResolvedValue({
@@ -35,5 +36,6 @@ describe('useCreateVehicleInspectionRecord', () => {
     expect(invalidateQueries).toHaveBeenCalledWith({
       queryKey: vehicleKeys.pickerlDueAll(),
     })
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: loanerKeys.all })
   })
 })

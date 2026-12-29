@@ -1019,6 +1019,7 @@
     "LOANER_ORDER_CUSTOMER_MISMATCH": "This workshop order belongs to a different customer.",
     "LOANER_ORDER_NOT_OPEN": "This workshop order is already completed, invoiced or cancelled.",
     "LOANER_PERIOD_END_IN_PAST": "The booking ends in the past. Please check the period.",
+    "LOANER_PICKERL_EXPIRED": "The Pickerl expired; hand-over was possible until {{validUntil}}.",
     "LOANER_PROTOCOL_ALREADY_SIGNED": "This protocol is already signed.",
     "LOANER_PROTOCOL_NOT_SIGNABLE": "Signing is only possible after the handover or return.",
     "LOANER_RATE_REASON_REQUIRED": "Please give a reason for a free loan.",

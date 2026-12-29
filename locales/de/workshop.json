@@ -2720,7 +2720,8 @@
       "affectedNone": "Keine offenen Reservierungen.",
       "confirmMaintenance": "In Werkstatt setzen",
       "confirmRetire": "Außer Dienst setzen",
-      "confirmRemove": "Entfernen"
+      "confirmRemove": "Entfernen",
+      "insuranceValidUntil": "Versicherung gültig bis"
     },
     "columns": {
       "name": "Name",
@@ -2728,7 +2729,8 @@
       "status": "Status",
       "atCustomer": "Bei Kunde",
       "returnDue": "Zurück am",
-      "nextReservation": "Nächste Reservierung"
+      "nextReservation": "Nächste Reservierung",
+      "due": "Termine"
     },
     "nextReservationRange": "{{from}} – {{to}}",
     "bookingsTitle": "Buchungen · {{name}}",
@@ -3133,6 +3135,19 @@
       "missing": "Angabe fehlt",
       "expired": "Führerschein abgelaufen",
       "expiredReason": "Führerschein abgelaufen"
+    },
+    "pickerl": {
+      "due": "Pickerl fällig {{month}}",
+      "expired": "Pickerl abgelaufen {{month}}",
+      "expiresDuringLoan": "Pickerl läuft in der Leihe ab {{month}}",
+      "handOverUntil": "Übergabe nur bis {{date}}",
+      "handOverClosed": "Übergabe gesperrt",
+      "blockedReason": "Pickerl abgelaufen: Übergabe gesperrt"
+    },
+    "insurance": {
+      "until": "Versicherung bis {{date}}",
+      "expired": "Versicherung abgelaufen {{date}}",
+      "reminderTitle": "Versicherung fällig"
     }
   },
   "taskList": {

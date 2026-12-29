@@ -1,3 +1,4 @@
+import { loanerKeys } from './loaner-keys'
 import { cardRequestInit, type CardRequestOptions } from '@/api/card-request-timeout'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
@@ -319,6 +320,8 @@ export function useUpdateVehicle() {
       return response.json()
     },
     onSuccess: (_data, variables) => {
+      // AUT-3997: first registration and the annual rule change the sticker shown for a loaner.
+      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
       // The helper reconciles the detail and list caches of an optimistic edit; the other projections refetch here.
       if (isVehicleUpdateOptimisticEligible(variables)) {
         queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
