@@ -3326,6 +3326,19 @@
     }
   },
   "taskLineEditor": {
+    "bearer": {
+      "label": "Cost bearer",
+      "aria": "Cost bearer {{name}}",
+      "share": "Customer pays %",
+      "shareAria": "Customer pays % {{name}}",
+      "shareError": "Number from 0 to 100",
+      "split": "Customer {{customer}} · {{bearer}} {{other}} net",
+      "asGoodwill": "A share counts as goodwill.",
+      "mark": "Customer {{percent}} %",
+      "off": "Cost split is off.",
+      "settings": "Open setting",
+      "ownerOnly": "Only an owner can switch it on."
+    },
     "mergedQty": "Quantity raised to {{qty}}",
     "feeGroup": "Standard fees",
     "feeAuto": "automatic",

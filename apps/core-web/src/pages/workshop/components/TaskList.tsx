@@ -706,6 +706,7 @@ export function toTaskLineItems(task: Pick<WorkshopTask, 'id' | 'lineItems'>): T
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
     costBearer: item.costBearer,
+    customerSharePct: item.customerSharePct,
     lineDiscountPercent: item.lineDiscountPercent,
     lineDiscountAmount: item.lineDiscountAmount,
     standardFeeId: item.standardFeeId,

@@ -38,6 +38,8 @@ export interface TaskLineItemInput {
   revenueAccountName?: string
   /** Kept on the optimistic row, so a line of another payer is not merged into while it saves. */
   costBearer?: WorkshopTaskLineItem['costBearer']
+  customerSharePct?: number | null
+  bearerEdited?: boolean
   /** Kept on the optimistic row, so a package text line is not flagged while it saves. */
   packageVersionId?: string | null
   taxRate?: number
@@ -77,6 +79,8 @@ export function buildUiLineItems(
     catalogItemId: item.catalogItemId ?? null,
     packageVersionId: item.packageVersionId,
     costBearer: item.costBearer,
+    customerSharePct: item.customerSharePct,
+    ...(item.bearerEdited ? { bearerEdited: true } : {}),
     taxRate: item.taxRate,
     taxReason: item.taxReason,
     standardFeeId: item.standardFeeId ?? undefined,
@@ -96,6 +100,11 @@ export function buildUiLineItems(
 
 function isClientTempLineItemId(id: string): boolean {
   return id.startsWith('tmp-') || id.startsWith('li-')
+}
+
+/** AUT-4062: untouched payers stay as stored, so a switched-off split does not refuse other edits. */
+function lineBearerFields({ bearerEdited, costBearer, customerSharePct }: TaskLineItemInput) {
+  return bearerEdited ? { costBearer: costBearer ?? null, customerSharePct: customerSharePct ?? null } : {}
 }
 
 /** Lines without a rate (new ones) leave it to the server's prefill. */
@@ -146,8 +155,8 @@ function newDeductionFields({
 export function buildApiLineItemsPayload(
   items: TaskLineItemInput[],
 ): ReplaceWorkshopTaskLineItemPayload[] {
-  return withoutCancelledLineItems(items).map(
-    ({
+  return withoutCancelledLineItems(items).map((item) => {
+    const {
       id,
       type,
       itemNo,
@@ -171,7 +180,7 @@ export function buildApiLineItemsPayload(
       deductionReason,
       revenueGroupId,
       isFixedPrice,
-    }) => {
+    } = item
       const payload: ReplaceWorkshopTaskLineItemPayload = {
         type,
         itemNo,
@@ -185,6 +194,7 @@ export function buildApiLineItemsPayload(
         ...lineVatFields({ taxRate, taxReason }),
         ...(lineDiscountPercent === undefined ? {} : { lineDiscountPercent }),
         ...(lineDiscountAmount === undefined ? {} : { lineDiscountAmount }),
+        ...lineBearerFields(item),
       }
 
       if (id && !isClientTempLineItemId(id)) {
@@ -199,8 +209,7 @@ export function buildApiLineItemsPayload(
       }
 
       return payload
-    },
-  )
+  })
 }
 
 function readSavedTask(updatedOrder: WorkshopOrder, taskId: string): WorkshopTask | undefined {

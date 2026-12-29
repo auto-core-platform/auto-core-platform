@@ -252,6 +252,52 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
     await createDraft(orderId).expect(400);
   });
 
+  it('AUT-4062: a goodwill line with 50 % customer share gives two drafts of 50.00 net', async () => {
+    await setFlag(true);
+    await asAdmin(api().put('/api/finance/cost-bearer-payers'))
+      .send({ cost_bearer: 'GOODWILL', payer_customer_id: importerId })
+      .expect(200);
+    const orderId = await completedOrder([{ unitPrice: 100 }]);
+    const task = await prisma.workshopTask.findFirstOrThrow({
+      where: { workshop_order_id: orderId },
+      include: { line_items: true },
+    });
+    await asAdmin(
+      api().patch(
+        `/api/workshop/orders/${orderId}/tasks/${task.id}/line-items`,
+      ),
+    )
+      .send({
+        expectedLineItemsVersion: task.line_items_version,
+        items: [
+          {
+            id: task.line_items[0].id,
+            type: 'LABOR',
+            itemNo: 'LAB-1',
+            description: 'Labor 1',
+            qty: 1,
+            unitPrice: 100,
+            costBearer: 'GOODWILL',
+            customerSharePct: 50,
+          },
+        ],
+      })
+      .expect(200);
+
+    await createDraft(orderId).expect(201);
+
+    const drafts = await prisma.invoice.findMany({
+      where: { workshop_order_id: orderId },
+      orderBy: { cost_bearer: 'asc' },
+    });
+    expect(
+      drafts.map((i) => [i.cost_bearer, i.status, i.total_net.toFixed(2)]),
+    ).toEqual([
+      ['CUSTOMER', 'DRAFT', '50.00'],
+      ['GOODWILL', 'DRAFT', '50.00'],
+    ]);
+  });
+
   it('blocks invoicing when no payer is configured for the cost bearer', async () => {
     await setFlag(true);
     await prisma.costBearerPayer.deleteMany({
