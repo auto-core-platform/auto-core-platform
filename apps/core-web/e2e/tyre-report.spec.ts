@@ -189,6 +189,21 @@ async function navigateToPlacement(page: Page, placement: 'order' | 'check-in' |
   await expect(page.getByTestId('tyre-wheel-layout')).toBeVisible()
 }
 
+/** The order page says the verdict and the lowest tread in one line; the report opens below it. */
+async function openOrderReport(page: Page) {
+  const row = page.getByTestId('order-tyres-row')
+  await expect(row).toContainText(deWorkshop.orderMeasurements.lowestTread.replace('{{mm}}', '3,5'))
+  await row.getByRole('button', { name: deWorkshop.orderMeasurements.show, exact: true }).click()
+  await expect(page.getByTestId('tyre-wheel-layout')).toBeVisible()
+}
+
+async function navigateToOrder(page: Page) {
+  const localeReady = waitForDeNamespace(page, 'workshop', 1000)
+  await new AutoCorePage(page, report.title).navigate(ORDER_PATH)
+  await localeReady
+  await openOrderReport(page)
+}
+
 function treadInput(scope: Locator | Page, position: keyof typeof report.positions) {
   return scope.getByRole('textbox', { name: `${report.positions[position]} ${report.treadLabel}`, exact: true })
 }
@@ -270,7 +285,7 @@ test.describe('Synthetic tyre reports', () => {
 
   test('work order maps a server DOT error to the wheel field and saves the corrected measurement', async ({ page }) => {
     const state = await mockTyreReport(page)
-    await navigateToPlacement(page, 'order')
+    await navigateToOrder(page)
     const dialog = await openMeasurement(page, 'workOrder')
     await fillMeasurement(dialog)
     const dot = dialog.getByRole('textbox', { name: `${report.axles.front} ${report.fields.dot}`, exact: true })
@@ -308,7 +323,7 @@ test.describe('Synthetic tyre reports', () => {
 
   test('full and legacy DOT identifiers are submitted unchanged', async ({ page }) => {
     const state = await mockTyreReport(page)
-    await navigateToPlacement(page, 'order')
+    await navigateToOrder(page)
     const dialog = await openMeasurement(page, 'workOrder')
     await fillMeasurement(dialog)
     await dialog.getByRole('button', { name: report.singleWheel, exact: true }).first().click()
@@ -419,7 +434,7 @@ test.describe('Synthetic tyre reports', () => {
     })
 
     const state = await mockTyreReport(page, 'ADMIN', false, false)
-    await navigateToPlacement(page, 'order')
+    await navigateToOrder(page)
     await page.waitForLoadState('networkidle')
 
     expect(api404s).toEqual([])
@@ -580,7 +595,7 @@ test.describe('Synthetic tyre reports', () => {
           })
         })
         await new AutoCorePage(page, localeReport.title).navigate(ORDER_PATH)
-        await expect(page.getByTestId('tyre-wheel-layout')).toBeVisible()
+        await openOrderReport(page)
         for (const [idx, item] of batch.entries()) {
           const card = page.getByTestId('tyre-wheel-layout').getByRole('article', {
             name: localeReport.positions[allPositions[idx]],
@@ -736,7 +751,7 @@ test.describe('Single tread value per wheel', () => {
   test('WHEN only the middle tread is entered THEN save omits inner and outer and the report shows the minimum', async ({ page }, testInfo) => {
     const state = await mockTyreReport(page)
     await page.setViewportSize({ width: 375, height: 812 })
-    await navigateToPlacement(page, 'order')
+    await navigateToOrder(page)
     const dialog = await openMeasurement(page, 'workOrder')
     const middle = treadInput(dialog, 'FL')
     await expect(middle).toHaveClass(/min-h-11/)

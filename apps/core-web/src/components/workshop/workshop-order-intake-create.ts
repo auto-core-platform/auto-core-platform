@@ -37,6 +37,8 @@ export type CreateOrderPayload = {
   expectedNotes?: string
   createPickerlTask?: boolean
   confirmPickerlOtherSite?: boolean
+  /** AUT-3922: the due §57a ticked at intake; the car is here. */
+  pickerlWithIntake?: boolean
   /** The advisor's decision on the vehicle's appointment (AUT-1955). */
   scheduledOrderId?: string
   createSeparate?: boolean

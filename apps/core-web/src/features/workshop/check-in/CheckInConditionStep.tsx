@@ -1,22 +1,17 @@
-import { useRef, useState } from 'react'
 import { createRetryCheckInUploadsAction } from '@/features/actions/page-control-actions'
 import { CheckInRegistryButton } from './CheckInRegistryButton'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { generateId } from '@/lib/id'
 import type { WorkshopCheckInMedia } from '@/api/workshop-check-in'
-import { describeWorkshopCheckInError } from './check-in-errors'
 import type { CheckInDraftPatch, CheckInDraftSnapshot } from './check-in-draft'
 import { CheckInDamageSection } from './CheckInDamageSection'
 import { CheckInPhotoGallery } from './CheckInPhotoGallery'
+import { CheckInPhotoPicker } from './CheckInPhotoPicker'
+import type { CheckInPhotoCapture } from './useCheckInPhotoCapture'
 import { CheckInRejectedPhotos } from './CheckInRejectedPhotos'
 import { withoutRejected } from './check-in-queued-photos'
 import { markedMediaIds } from './check-in-review-photos'
 import { useCheckInDamageEditor } from './useCheckInDamageEditor'
 import type { CheckInQueuedPhotoRecord } from './check-in-offline-store'
-
-const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp'
 
 type Props = {
   orderId: string
@@ -25,14 +20,13 @@ type Props = {
   expectedRevision: number
   media: WorkshopCheckInMedia[]
   localPreviewUrls: Record<string, string>
-  onRegisterPreview: (mediaId: string, objectUrl: string) => void
+  capture: CheckInPhotoCapture
+  /** Queued photos whose last upload attempt failed. */
+  failedUploadIds: string[]
   onPatch: (patch: CheckInDraftPatch) => void
   /** Calls `onGone` once the photo is gone, also while later refreshes still wait for the network. */
   onRemovePhoto: (mediaId: string, onGone: () => void) => Promise<boolean>
   removingPhotoIds: string[]
-  onRevisionBump: () => void
-  onMediaUploaded: (media: WorkshopCheckInMedia) => void
-  onQueuePhoto: (file: File, clientUploadId: string) => Promise<void>
   pendingUploadIds: string[]
   onRetryUploads: () => void
   /** Photos the API refused for good, and how to discard them. */
@@ -46,20 +40,16 @@ export function CheckInConditionStep({
   expectedRevision: _expectedRevision,
   media,
   localPreviewUrls,
-  onRegisterPreview,
+  capture,
+  failedUploadIds,
   onPatch,
   onRemovePhoto,
   removingPhotoIds,
-  onRevisionBump,
-  onMediaUploaded,
-  onQueuePhoto,
   pendingUploadIds,
   onRetryUploads,
   rejected,
 }: Props) {
   const { t } = useTranslation('workshop')
-  const [isCapturing, setIsCapturing] = useState(false)
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const damage = useCheckInDamageEditor({
     markers: draft.damage_markers,
     onPatch,
@@ -68,44 +58,13 @@ export function CheckInConditionStep({
     isPhotoAvailable: (id) => pendingUploadIds.includes(id) || media.some((item) => item.id === id),
   })
 
-  const handleCapture = async (file: File) => {
-    if (readOnly) {
-      return
-    }
-    const clientUploadId = generateId()
-    setIsCapturing(true)
-    try {
-      // The flow owns the URL: step 3 still shows it after this step is gone.
-      onRegisterPreview(clientUploadId, URL.createObjectURL(file))
-      await onQueuePhoto(file, clientUploadId)
-      // Selected only once it is queued, so a marker never points at a photo nobody holds.
-      damage.selectPhoto(clientUploadId)
-      onMediaUploaded({
-        id: clientUploadId,
-        purpose: 'CHECK_IN',
-        mime_type: file.type || 'image/jpeg',
-        size_bytes: file.size,
-        processing_status: 'PENDING',
-      })
-      onRevisionBump()
-      toast.success(t('checkIn.media.queued'))
-    } catch (error: unknown) {
-      const code =
-        error && typeof error === 'object' && 'code' in error
-          ? String((error as { code?: string }).code)
-          : ''
-      if (code === 'CHECK_IN_OFFLINE_QUOTA') {
-        toast.error(t('checkIn.offline.quotaExceeded'))
-      } else {
-        toast.error(describeWorkshopCheckInError(error))
-      }
-    } finally {
-      setIsCapturing(false)
-    }
-  }
+  /** One photo goes to the next damage marker; a whole series does not. */
+  const addPhotos = (files: File[]) =>
+    void capture.addPhotos(files, pendingUploadIds, files.length === 1 ? damage.selectPhoto : undefined)
 
   const removePhoto = (mediaId: string) => {
     damage.deselectPhoto(mediaId)
+    capture.forget(mediaId)
     void onRemovePhoto(mediaId, () => damage.dropPhoto(mediaId))
   }
 
@@ -117,33 +76,14 @@ export function CheckInConditionStep({
         <h2 id="check-in-photos-heading" className="text-xl font-semibold">
           {t('checkIn.steps.condition.photosTitle')}
         </h2>
-        <input
-          id="check-in-camera-input"
-          ref={fileInputRef}
-          type="file"
-          accept={PHOTO_ACCEPT}
-          capture="environment"
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden="true"
-          data-testid="check-in-camera-input"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            if (file) {
-              void handleCapture(file)
-            }
-            event.target.value = ''
-          }}
+        <CheckInPhotoPicker
+          orderId={orderId}
+          capture={capture}
+          readOnly={readOnly}
+          waitingIds={pendingUploadIds}
+          rejectedIds={rejected.photos.map((photo) => photo.clientUploadId)}
+          onFiles={addPhotos}
         />
-        <Button
-          data-action-exempt="ui-state"
-          type="button"
-          className="min-h-11"
-          disabled={readOnly || isCapturing}
-          onClick={() => fileInputRef.current?.click()}
-        >
-          {isCapturing ? t('checkIn.media.uploading') : t('checkIn.media.capture')}
-        </Button>
         {pendingUploadIds.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>{t('checkIn.media.pendingUploads', { count: pendingUploadIds.length })}</span>
@@ -169,6 +109,7 @@ export function CheckInConditionStep({
           assignedMediaIds={markedMediaIds(draft.damage_markers)}
           localPreviewUrls={localPreviewUrls}
           pendingUploadIds={pendingUploadIds}
+          failedUploadIds={failedUploadIds}
           selectedMediaIds={damage.form.mediaIds}
           removingMediaIds={removingPhotoIds}
           readOnly={readOnly}
@@ -181,7 +122,7 @@ export function CheckInConditionStep({
         editor={damage}
         markers={draft.damage_markers}
         readOnly={readOnly}
-        isCapturing={isCapturing}
+        isCapturing={capture.preparingIds.length === 1}
       />
     </div>
   )

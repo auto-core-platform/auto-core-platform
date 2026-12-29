@@ -7,7 +7,7 @@ import { WorkshopOrderDetails } from './WorkshopOrderDetails'
 import * as workshopApi from '@/api/workshop'
 import { deWorkshop } from '@/test/de-workshop'
 
-const actualHoursLabel = deWorkshop.taskLineEditor.actualHoursAria
+const actualHoursLabel = `${deWorkshop.taskLineEditor.actualHoursAria}: Labor line`
 import * as salesApi from '@/api/sales'
 import * as invoicesApi from '@/api/invoices'
 import * as authSessionApi from '@/api/auth-session'

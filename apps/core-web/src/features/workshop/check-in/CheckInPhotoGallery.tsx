@@ -17,6 +17,7 @@ type Props = {
   media: WorkshopCheckInMedia[]
   localPreviewUrls: Record<string, string>
   pendingUploadIds: string[]
+  failedUploadIds: string[]
   selectedMediaIds: string[]
   /** Photos a damage marker shows; the others are labelled. */
   assignedMediaIds: Set<string>
@@ -62,7 +63,7 @@ function PhotoThumbnail({ src, pendingUpload }: { src: string | undefined; pendi
 }
 
 export function CheckInPhotoGallery(props: Props) {
-  const { media, localPreviewUrls, pendingUploadIds, selectedMediaIds, assignedMediaIds, removingMediaIds, readOnly, onToggle } = props
+  const { media, localPreviewUrls, pendingUploadIds, failedUploadIds, selectedMediaIds, assignedMediaIds, removingMediaIds, readOnly, onToggle } = props
   const { t } = useTranslation('workshop')
   const removal = usePhotoRemoval(props)
   if (media.length === 0) return null
@@ -104,6 +105,11 @@ export function CheckInPhotoGallery(props: Props) {
                 className="absolute -right-2 -top-2 h-11 w-11 rounded-full bg-background"
                 aria-label={t('checkIn.media.removeOption', { index: index + 1 })}
               />
+            )}
+            {failedUploadIds.includes(item.id) && (
+              <span className="block text-xs text-destructive" data-testid="check-in-photo-failed">
+                {t('checkIn.media.uploadFailed')}
+              </span>
             )}
             {!assignedMediaIds.has(item.id) && (
               <span className="block text-xs text-muted-foreground" data-testid="check-in-photo-unassigned">

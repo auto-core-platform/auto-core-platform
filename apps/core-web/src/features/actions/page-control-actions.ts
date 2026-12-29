@@ -153,6 +153,18 @@ export function createRetryCheckInUploadsAction(
   }
 }
 
+/** `workOrder.retryCheckInPhotoSelection`: queues picked photos again that the device could not take. */
+export function createRetryCheckInPhotoSelectionAction(
+  t: TFunction<'workshop'>,
+): EntityActionDefinition<PageControlRecord, RunContext> {
+  return {
+    ...createRetryCheckInUploadsAction(t),
+    id: ENTITY_ACTION_IDS.workOrderRetryCheckInPhotoSelection,
+    label: t('checkIn.actions.retryPhotoSelection'),
+    paletteLabel: t('checkIn.actions.retryPhotoSelectionPalette'),
+  }
+}
+
 /** `workOrder.removeRejectedCheckInPhotos`: discards the queued photos the API refused. */
 export function createRemoveRejectedCheckInPhotosAction(
   t: TFunction<'workshop'>,

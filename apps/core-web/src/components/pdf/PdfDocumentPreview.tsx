@@ -28,7 +28,8 @@ export function PdfDocumentPreview({
 
   return (
     <div className='space-y-2'>
-      <div className='flex justify-end'>
+      {/* Beside the close button of the dialog, not under it. */}
+      <div className='flex justify-end pr-14'>
         {definitions.map((action) => (
           <RegistryActionButton key={action.id} action={action} record={NO_RECORD} runContext={context} access={access} />
         ))}

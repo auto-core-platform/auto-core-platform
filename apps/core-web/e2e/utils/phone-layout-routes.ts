@@ -413,6 +413,7 @@ const MORE_ROUTES: PhoneRoute[] = [
     mock: (page) =>
       answer(page, [
         ['/api/workshop/orders', createMockListResponse([workshopOrder])],
+        ['/api/workshop/planner/intake-day', { timezone: 'Europe/Vienna', orders: [] }],
         ['/api/workshop/planner', { timezone: 'Europe/Vienna', slotMinutes: 30, range: { from: '', to: '' }, bays: [], openings: [], holidays: [], bookings: [] }],
       ]),
     ready: h1,

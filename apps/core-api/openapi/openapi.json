@@ -18816,6 +18816,54 @@
         ]
       }
     },
+    "/api/workshop/planner/intake-day": {
+      "get": {
+        "operationId": "WorkshopPlannerController_getIntakeDay",
+        "parameters": [
+          {
+            "name": "bayId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeDayResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/planner/slots": {
       "get": {
         "operationId": "WorkshopPlannerController_listNextSlots",
@@ -31249,6 +31297,37 @@
           }
         },
         "summary": "Technical data and last visits of the task vehicle (no prices or contacts)",
+        "tags": [
+          "mechanic"
+        ]
+      }
+    },
+    "/api/mechanic/tasks/{taskId}/check-in": {
+      "get": {
+        "operationId": "MechanicController_getTaskCheckIn",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MechanicCheckInResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Vehicle state recorded at check-in (no signature or customer data)",
         "tags": [
           "mechanic"
         ]
@@ -81199,6 +81278,10 @@
             "type": "string",
             "description": "Reason for the visit as reported on the order; absent when empty."
           },
+          "loanerCar": {
+            "type": "boolean",
+            "description": "A loaner car is booked for the order."
+          },
           "warnings": {
             "description": "Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).",
             "type": "array",
@@ -81314,6 +81397,13 @@
           "carWithCustomer": {
             "type": "boolean",
             "description": "True while the customer has the car although the order stays open (AUT-4621); absent otherwise."
+          },
+          "reportedIssue": {
+            "type": "string"
+          },
+          "loanerCar": {
+            "type": "boolean",
+            "description": "A loaner car is booked for the order."
           }
         },
         "required": [
@@ -81394,6 +81484,70 @@
           "onlineRequests",
           "unassignedOrders",
           "unassignedTotal"
+        ]
+      },
+      "IntakeDayOrderDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "acceptedAt": {
+            "type": "string",
+            "description": "When the car was accepted (AUT-3923)."
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerCustomerDto"
+              }
+            ]
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/PlannerVehicleDto"
+          },
+          "reportedIssue": {
+            "type": "string"
+          },
+          "checkInOpen": {
+            "type": "boolean",
+            "description": "The check-in can still be done and is not completed."
+          },
+          "loanerCar": {
+            "type": "boolean",
+            "description": "A loaner car is booked for the order."
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "acceptedAt",
+          "vehicle",
+          "checkInOpen",
+          "loanerCar"
+        ]
+      },
+      "IntakeDayResponseDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IntakeDayOrderDto"
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "orders"
         ]
       },
       "PlannerFreeSlotDto": {
@@ -82026,8 +82180,24 @@
           "createNewCustomer": {
             "type": "boolean"
           },
+          "customerType": {
+            "type": "string",
+            "enum": [
+              "PRIVATE",
+              "COMPANY"
+            ]
+          },
+          "companyName": {
+            "type": "string",
+            "description": "Required for a new company customer"
+          },
+          "vatId": {
+            "type": "string",
+            "maxLength": 32
+          },
           "firstName": {
-            "type": "string"
+            "type": "string",
+            "description": "Required for a private customer; a company’s contact person"
           },
           "lastName": {
             "type": "string"
@@ -84297,6 +84467,10 @@
           "createPickerlTask": {
             "type": "boolean",
             "description": "Adds the §57a Begutachtung task and the tenant preparation checklist."
+          },
+          "pickerlWithIntake": {
+            "type": "boolean",
+            "description": "With createPickerlTask: the car is here (intake). Km and fuel stay required, no existing order is returned instead, and no task is added when an open order of the vehicle already has §57a."
           },
           "confirmPickerlOtherSite": {
             "type": "boolean",
@@ -98710,6 +98884,14 @@
       "CreateRegistrationIntakeOrderDto": {
         "type": "object",
         "properties": {
+          "createPickerlTask": {
+            "type": "boolean",
+            "description": "Adds the §57a Begutachtung task and the tenant preparation checklist."
+          },
+          "pickerlWithIntake": {
+            "type": "boolean",
+            "description": "With createPickerlTask: the car is here (intake). Km and fuel stay required, no existing order is returned instead, and no task is added when an open order of the vehicle already has §57a."
+          },
           "billToCustomerId": {
             "type": "string",
             "format": "uuid",
@@ -100909,6 +101091,87 @@
           "fuelType",
           "powerKw",
           "visits"
+        ]
+      },
+      "MechanicCheckInDamageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "zoneId": {
+            "type": "string",
+            "example": "BONNET"
+          },
+          "type": {
+            "type": "string",
+            "example": "SCRATCH"
+          },
+          "note": {
+            "type": "string"
+          },
+          "photoUrls": {
+            "description": "Short-lived signed read URLs of the damage photos.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "zoneId",
+          "type",
+          "note",
+          "photoUrls"
+        ]
+      },
+      "MechanicCheckInDto": {
+        "type": "object",
+        "properties": {
+          "warningLights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "keyCount": {
+            "type": "number"
+          },
+          "odometer": {
+            "type": "number",
+            "nullable": true
+          },
+          "damages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MechanicCheckInDamageDto"
+            }
+          }
+        },
+        "required": [
+          "warningLights",
+          "keyCount",
+          "odometer",
+          "damages"
+        ]
+      },
+      "MechanicCheckInResponseDto": {
+        "type": "object",
+        "properties": {
+          "checkIn": {
+            "nullable": true,
+            "description": "Null until the check-in is completed.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MechanicCheckInDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "checkIn"
         ]
       },
       "StartTaskDto": {

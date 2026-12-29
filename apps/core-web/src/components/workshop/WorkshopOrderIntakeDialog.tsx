@@ -55,6 +55,8 @@ import { IntakeCommitmentFields, useIntakeCommitments } from './IntakeCommitment
 import { newCustomerCallbackDefault } from '@/features/workshop/intake-commitments'
 import { useIntakeLoaner } from '@/features/workshop/intake-loaner'
 import { IntakeLoanerSection } from './IntakeLoanerSection'
+import { useIntakePickerl } from '@/features/workshop/use-intake-pickerl'
+import { IntakePickerlNotice } from './IntakePickerlNotice'
 import { ScheduledOrderChoiceField } from './ScheduledOrderChoiceField'
 import { useScheduledOrderDecision } from '@/features/workshop/scheduled-order-choice'
 import { useOdometerConfirm } from '@/features/workshop/use-odometer-confirm'
@@ -77,6 +79,7 @@ import { useCreatedOrderToast } from '@/pages/workshop/hooks/useCreatedOrderToas
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
 type ExistingCustomer = Customer & { vehicles: Vehicle[] }
+type IntakeCreatedOrder = { id: string; order_number?: string; tasks?: ReadonlyArray<{ is_pickerl?: boolean }> }
 
 function intakeSubmitLabel(pickerlMode: boolean, needsOdometerConfirmation: boolean, takesOver: boolean) {
   if (pickerlMode) return 'orderIntake.createPickerl'
@@ -161,6 +164,7 @@ export function WorkshopOrderIntakeDialog({
   const registration = useRegistrationOrderTarget()
   // The vehicle the order is created for without registering one: picked, or confirmed from the Zulassungsschein.
   const orderVehicle = activeTab === 'registration-document' ? registration.vehicle : selectedVehicle
+  const pickerl = useIntakePickerl({ tab: activeTab, pickerlMode, vehicle: orderVehicle })
   const ownerAssign = useIntakeOwnerAssign(selectedVehicle, setSelectedVehicle)
   // The callback number is prefilled from the customer the order will belong to (AUT-1962), also a new one (AUT-3928).
   const commitmentCustomerId = pickerlMode
@@ -256,6 +260,7 @@ export function WorkshopOrderIntakeDialog({
     blockOverride.reset()
     identity.reset()
     noticeTasks.reset()
+    pickerl.reset()
     loaner.setRequested(false)
     payer.reset()
     commitments.reset()
@@ -304,6 +309,7 @@ export function WorkshopOrderIntakeDialog({
     ...plannedOrderPayload(planned),
     ...texts.payload,
     ...blockOverride.overridePayload,
+    ...pickerl.payload,
   }
 
   const formSignature = JSON.stringify([newVehicle, newCustomer, customerMode, selectedCustomer?.id ?? null])
@@ -357,12 +363,13 @@ export function WorkshopOrderIntakeDialog({
       updateCustomerPhone: (id, phone) => updateCustomer.mutateAsync({ id, data: { phone } }),
       registerVehicle: (payload) => registerIntake.mutateAsync(payload) as Promise<ExistingVehicle>,
       createOrder: async (payload) => {
-        let order: { id: string; order_number?: string }
+        let order: IntakeCreatedOrder
         try {
-          const create: (values: typeof payload) => Promise<{ id: string; order_number?: string }> =
+          const create: (values: typeof payload) => Promise<IntakeCreatedOrder> =
             activeTab === 'registration-document' ? registration.createOrder : createOrder.mutateAsync
           order = await createOrderWithNoticeTasks(create, noticeTasks.attach)(payload)
           createdToast.remember(order)
+          pickerl.report(order)
         } catch (error) {
           decision.refetchOnDecisionRequired(error)
           throw error
@@ -455,6 +462,7 @@ export function WorkshopOrderIntakeDialog({
 
         <DialogBody className="space-y-4">
           {selectedVehicle?.id ? <VehicleNoticeBanner vehicleId={selectedVehicle.id} taskSelection={noticeTasks.selection} /> : null}
+          <IntakePickerlNotice {...pickerl.notice} />
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as IntakeTab)}>
             {!pickerlMode ? (
               <TabsList className="grid h-auto w-full grid-cols-1 sm:inline-flex sm:h-9 sm:w-auto">

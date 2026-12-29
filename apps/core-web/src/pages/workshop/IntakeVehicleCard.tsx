@@ -7,6 +7,7 @@ import type { LegacyOpenItemOverdueCustomer } from '@/api/useLegacyOpenItems'
 import { PaymentHintBadge } from '@/components/customers/OverdueInvoicesHint'
 import { IntakeActiveOrderLines, IntakeVehicleAction, isScheduledOrder } from './IntakeVehicleOrder'
 import { IntakeNoOwnerHint, type IntakeOwnerlessVehicle } from './IntakeAssignOwner'
+import { IntakePickerlLine } from './IntakePickerlLine'
 import { formatMakeModelYear, IntakeLastVisit, IntakePhoneLink, IntakePlate } from './IntakeVehicleFacts'
 
 type SearchVehicle = WorkshopSearchResponse['data']['vehicles'][number]
@@ -37,6 +38,7 @@ export function IntakeVehicleCard({ vehicle, canCreateOrder, canAssignOwner, onA
             {t('intakeDashboard.vin', { vin: vehicle.vin?.trim() || tCommon('placeholders.missing') })}
           </div>
           <IntakeLastVisit visit={vehicle.last_visit} />
+          <IntakePickerlLine due={vehicle.pickerl_due} />
           <IntakeActiveOrderLines orders={vehicle.active_orders} />
           {owner ? (
             <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm">

@@ -4,6 +4,7 @@ import { mockEstimateSignatureReads } from './utils/workshop-order-page-mocks'
 import { collectFlowErrors } from './helpers/flow-errors'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
+import { openEstimateVersionMenu } from './utils/workshop-order-page'
 
 const ORDER_ID = 'order-est-smoke'
 const ESTIMATES = `/api/workshop/orders/${ORDER_ID}/estimates`
@@ -220,7 +221,7 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
     await expect(page.getByTestId('estimate-version-1')).toContainText('per E-Mail')
 
     // 3. Revise: version 2 is a DRAFT, and version 1 stays listed.
-    await page.getByRole('button', { name: 'Neue Version erstellen' }).click()
+    await (await openEstimateVersionMenu(page, 1)).getByRole('menuitem', { name: 'Neue Version erstellen' }).click()
     await expect(page.getByTestId('estimate-version-2')).toContainText('Entwurf')
     await expect(page.getByTestId('estimate-version-1')).toContainText('Gesendet')
 
@@ -239,7 +240,7 @@ test.describe('Workshop order: Kostenvoranschlag', () => {
 
     // 6. The PDF stays downloadable from the card.
     const download = page.waitForEvent('download')
-    await page.getByTestId('estimate-version-2').getByRole('button', { name: 'PDF herunterladen' }).click()
+    await (await openEstimateVersionMenu(page, 2)).getByRole('menuitem', { name: 'PDF herunterladen' }).click()
     expect((await download).suggestedFilename()).toBe('kostenvoranschlag_kv_2026_0001_v2.pdf')
 
     // 7. A failed render shows a German message with a retry next to it, never the stored backend text.

@@ -48,7 +48,9 @@ describe('insertWorkshopOrder', () => {
 
     const { data } = tx.workshopOrder.create.mock.calls[0][0];
     expect(data.tenant_id).toBe('tenant-1');
-    expect(data.pickup_promised_at).toEqual(new Date('2026-12-10T16:00:00.000Z'));
+    expect(data.pickup_promised_at).toEqual(
+      new Date('2026-12-10T16:00:00.000Z'),
+    );
     expect(data.callback_phone).toBe('+43 660 1234567');
     expect(data.approval_limit_cents).toBe(20000);
   });
@@ -339,6 +341,56 @@ describe('attachPickerlTaskIfRequested', () => {
   });
 });
 
+describe('attachPickerlTaskIfRequested at intake (AUT-3922)', () => {
+  const order = { id: 'wo-1', vehicle_id: 'v-1' } as any;
+
+  it('adds no second §57a task while an open order of the vehicle has one', async () => {
+    const tx = {
+      workshopOrder: { findFirst: jest.fn().mockResolvedValue({ id: 'wo-0' }) },
+      workshopTask: { create: jest.fn() },
+    } as any;
+
+    await expect(
+      attachPickerlTaskIfRequested(tx, 'tenant-1', 'site-1', order, true, true),
+    ).resolves.toBe(order);
+    expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          vehicle_id: 'v-1',
+        }),
+      }),
+    );
+    expect(tx.workshopTask.create).not.toHaveBeenCalled();
+  });
+
+  it('adds the §57a task when no open order has one', async () => {
+    const tx = {
+      inspectionTemplate: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'tpl-1', title: 'Checklist', items: [] }),
+      },
+      workshopTask: { create: jest.fn().mockResolvedValue({ id: 'task-1' }) },
+      workshopInspection: { create: jest.fn().mockResolvedValue({}) },
+      workshopOrder: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        findFirstOrThrow: jest.fn().mockResolvedValue(order),
+      },
+    } as any;
+
+    await attachPickerlTaskIfRequested(
+      tx,
+      'tenant-1',
+      'site-1',
+      order,
+      true,
+      true,
+    );
+    expect(tx.workshopTask.create).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('attachAppointmentTypeTaskIfRequested (AUT-2077)', () => {
   const order = { id: 'wo-1' } as any;
   const reloaded = { id: 'wo-1', tasks: [{ title: 'Service' }] } as any;
@@ -346,7 +398,13 @@ describe('attachAppointmentTypeTaskIfRequested (AUT-2077)', () => {
   it('returns the order untouched without an appointment type', async () => {
     const tx = { workshopAppointmentType: { findFirst: jest.fn() } } as any;
     await expect(
-      attachAppointmentTypeTaskIfRequested(tx, 'tenant-1', 'site-1', order, undefined),
+      attachAppointmentTypeTaskIfRequested(
+        tx,
+        'tenant-1',
+        'site-1',
+        order,
+        undefined,
+      ),
     ).resolves.toBe(order);
     expect(tx.workshopAppointmentType.findFirst).not.toHaveBeenCalled();
   });
@@ -362,11 +420,19 @@ describe('attachAppointmentTypeTaskIfRequested (AUT-2077)', () => {
         }),
       },
       workshopTask: { create: jest.fn() },
-      workshopOrder: { findFirstOrThrow: jest.fn().mockResolvedValue(reloaded) },
+      workshopOrder: {
+        findFirstOrThrow: jest.fn().mockResolvedValue(reloaded),
+      },
     } as any;
 
     await expect(
-      attachAppointmentTypeTaskIfRequested(tx, 'tenant-1', 'site-1', order, 'type-1'),
+      attachAppointmentTypeTaskIfRequested(
+        tx,
+        'tenant-1',
+        'site-1',
+        order,
+        'type-1',
+      ),
     ).resolves.toBe(reloaded);
     expect(tx.workshopAppointmentType.findFirst).toHaveBeenCalledWith({
       where: { id: 'type-1', tenant_id: 'tenant-1', is_active: true },
@@ -388,7 +454,13 @@ describe('attachAppointmentTypeTaskIfRequested (AUT-2077)', () => {
       workshopTask: { create: jest.fn() },
     } as any;
     await expect(
-      attachAppointmentTypeTaskIfRequested(tx, 'tenant-1', 'site-1', order, 'type-x'),
+      attachAppointmentTypeTaskIfRequested(
+        tx,
+        'tenant-1',
+        'site-1',
+        order,
+        'type-x',
+      ),
     ).rejects.toThrow(NotFoundException);
     expect(tx.workshopTask.create).not.toHaveBeenCalled();
   });

@@ -17,6 +17,7 @@ import {
   LINE_COLUMNS,
   LINE_DISCOUNT_BELOW,
   LINE_DISCOUNT_LABEL,
+  LINE_MENU_TRIGGER,
   LINE_NUMBER,
   LINE_NUMBER_INSET,
   LINE_ROW,
@@ -26,7 +27,6 @@ import {
 } from './sales-order-line-layout'
 import { LinePartFacts, LineStateCell, useReleaseEntry } from './sales-order-line-cells'
 import { SalesOrderMoreMenu } from './SalesOrderMoreMenu'
-import { LINE_MENU_TRIGGER } from './SalesOrderLineMenu'
 import type { SalesOrderTotals } from './SalesOrderTotalsBar'
 import { formatQuantityLocalized } from '@/lib/format/display'
 import { formatLineDecimal } from '@/lib/line-decimal'

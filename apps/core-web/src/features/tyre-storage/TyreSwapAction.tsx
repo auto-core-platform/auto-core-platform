@@ -6,6 +6,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { canSwapTyreSets, createTyreSwapAction } from '@/features/actions/tyre-set-row-actions'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
+import { ROW_ACTION } from '@/components/document/DocumentRows'
 import { TyreSwapDialog } from './TyreSwapDialog'
 import type { SwapOrder } from './use-tyre-swap'
 
@@ -24,7 +25,7 @@ function TyreSwapActionForOrder({ order, sets }: Props) {
   return (
     <>
       <RegistryActionButton
-        className="min-h-11 sm:min-h-9"
+        className={ROW_ACTION}
         size="sm"
         action={createTyreSwapAction(t)}
         record={{ orderId: order.id, hasStoredSet }}

@@ -17,7 +17,7 @@ type TaskMechanicControlProps = {
 }
 
 /**
- * AUT-4739: who does the task. The mechanic of the order shows in grey, an own one in normal colour; changing
+ * AUT-4739: who does the task, a cell of the task table. Without an own mechanic it shows the one of the order; changing
  * takes the same right as the mechanic of the order.
  */
 export function TaskMechanicControl({ order, task }: TaskMechanicControlProps) {
@@ -31,15 +31,15 @@ export function TaskMechanicControl({ order, task }: TaskMechanicControlProps) {
   const mechanics = resources?.mechanics ?? []
   // Without `workshop.board.read` the names are unknown: never claim "unassigned" then.
   const nameFallback = effectiveId ? t('orderHeader.notSet') : t('orderHeader.unassigned')
+  const assignHint = effectiveId ? null : t('taskList.mechanic.assign')
   const name = mechanics.find((mechanic) => mechanic.id === effectiveId)?.name ?? nameFallback
-  const tone = ownId ? 'text-foreground' : 'text-muted-foreground'
+  const tone = effectiveId ? 'text-foreground' : 'text-muted-foreground'
   const editable = can(access, 'workshop.board.assign') && !isTaskMechanicLockedStatus(order.status)
   const label = t('taskList.mechanic.label')
   const ariaLabel = t('taskList.mechanic.aria', { name })
 
   return (
-    <div className="flex min-w-0 items-center gap-1.5 text-sm" data-testid={`task-mechanic-${task.id}`}>
-      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
+    <div className="inline-flex min-w-0 max-w-full items-center text-sm @min-[44rem]/lines:flex" data-testid={`task-mechanic-${task.id}`}>
       {editable ? (
         <InlineEditCommandPicker
           // No own mechanic is no option of the list, so the closed control shows the name of the order's one.
@@ -54,8 +54,8 @@ export function TaskMechanicControl({ order, task }: TaskMechanicControlProps) {
           pending={pendingTaskId === task.id}
           ariaLabel={ariaLabel}
           listLabel={label}
-          emptyText={name}
-          className={cn('h-8 w-auto min-w-0 max-w-full border-transparent bg-transparent px-2 hover:border-input', tone)}
+          emptyText={assignHint ?? name}
+          className={cn('h-8 w-auto @min-[44rem]/lines:-ml-2 @min-[44rem]/lines:max-w-[calc(100%+0.5rem)] min-w-0 max-w-full gap-1 border-transparent bg-transparent pl-2 pr-1 hover:border-input pointer-coarse:h-11', tone)}
           testId={`task-mechanic-picker-${task.id}`}
           onSave={(next) => change(task.id, next === LIKE_ORDER ? null : next)}
         />

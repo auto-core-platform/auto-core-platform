@@ -24,7 +24,8 @@ export function useRegistrationOrderTarget() {
   const createOrder = async ({ customerId: _customerId, vehicleId: _vehicleId, ...values }: CreateOrderPayload) => {
     if (!target) throw new Error('No confirmed registration document')
     const result = await mutation.mutateAsync({ id: target.intakeId, ...values })
-    return { id: result.workshopOrderId, order_number: undefined }
+    // AUT-3922: the endpoint returns no order, only whether the ticked §57a task was left out.
+    return { id: result.workshopOrderId, order_number: undefined, ...(result.pickerlTaskSkipped && { tasks: [] }) }
   }
 
   return { setTarget, vehicle, createOrder, pending: mutation.isPending }

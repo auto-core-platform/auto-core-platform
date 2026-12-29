@@ -18,7 +18,7 @@ function Harness({ onExpand }: { onExpand: (id: string) => void }) {
       <div data-testid="hash">{location.hash}</div>
       {expanded ? (
         <div data-workshop-task-editor={expanded}>
-          <input aria-label="Position suchen" />
+          <input data-line-entry="" aria-label="Position suchen" />
         </div>
       ) : null}
     </div>

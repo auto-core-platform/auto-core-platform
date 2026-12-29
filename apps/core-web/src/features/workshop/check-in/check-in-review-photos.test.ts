@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { CheckInQueuedPhotoRecord } from './check-in-offline-store'
 import { checkInFooterReason } from './check-in-complete-blocker'
 import {
+  checkInPhotoState,
   checkInPhotoBlock,
   liveSessionMedia,
   pendingCheckInPhotos,
@@ -47,5 +48,14 @@ describe('check-in review photos (AUT-3918)', () => {
     const input = { nextBlockedByChecklist: false, requiredChecksOpen: 0, reviewing: true, online: true, photoBlock: { kind: 'photosWaiting' as const, count: 1 } }
     expect(checkInFooterReason({ ...input, missingFields: ['name'] })).toEqual({ kind: 'complete', fields: ['name'] })
     expect(checkInFooterReason({ ...input, missingFields: [] })).toEqual({ kind: 'photosWaiting', count: 1 })
+  })
+})
+
+describe('picked photos that are not queued yet (AUT-3937)', () => {
+  const media = { isError: false, isLoading: false, refetch: () => undefined }
+
+  it('WHEN a picture of a series is still being prepared THEN completing waits for it', () => {
+    expect(checkInPhotoState([], media, ['photo-a', 'photo-b']).block).toEqual({ kind: 'photosWaiting', count: 2 })
+    expect(checkInPhotoState([], media).block).toBeNull()
   })
 })

@@ -4,6 +4,7 @@ import { workshopOrderDetailQueryOptions } from '@/api/workshop'
 import { requestEntityActionConfirm } from '@/features/actions/action-confirm-host'
 import { FinishOrderDialog, type FinishOrderDecision } from './FinishOrderDialog'
 import { blockingPartLines } from './part-blockers'
+import { isLineEntryPageOpen, settleLineEntries } from './settle-line-entries'
 import type { SafetyDefectAnswer } from './safety-defect/safety-answer'
 import { TaskPartsBlockedDialog } from './TaskPartsBlockedDialog'
 
@@ -17,12 +18,13 @@ function showInShell(element: ReturnType<typeof createElement>): void {
 }
 
 /** Announces the finish of the order in the app shell (AUT-2026). Resolves with the choice, or null when cancelled. */
-export function askFinishOrder(order: WorkshopOrder, taskId: string): Promise<FinishOrderDecision | null> {
+export function askFinishOrder(order: WorkshopOrder, taskId: string, openTaskIds?: string[]): Promise<FinishOrderDecision | null> {
   return new Promise((resolve) => {
     showInShell(
       createElement(FinishOrderDialog, {
         order,
         taskId,
+        openTaskIds,
         onDecision: (decision) => {
           showInShell(createElement(Fragment))
           resolve(decision)
@@ -58,6 +60,15 @@ export function askTaskPartsBlocked(order: WorkshopOrder, taskId: string): Promi
   })
 }
 
+const loadOrder = (orderId: string) => workshopOrderDetailQueryOptions(orderId).queryFn().catch(() => null)
+
+/** The order as it is once the page that shows it has saved everything; null when something is still open there. */
+async function settledOrder(order: WorkshopOrder): Promise<WorkshopOrder | null> {
+  if (!isLineEntryPageOpen(order.id)) return order
+  if (!(await settleLineEntries(order.id))) return null
+  return (await loadOrder(order.id)) ?? order
+}
+
 /**
  * Entry point of the command palette and the row menu, which only know ids: loads the order, asks when this status
  * change completes it. Resolves with the options to send, or null when the advisor cancelled.
@@ -66,14 +77,15 @@ export async function confirmFinishForTaskStatus(
   input: { orderId: string; taskId: string; status: WorkshopTaskStatus },
 ): Promise<{ notifyCustomer?: true; estimateOverrideReason?: string; safetyDefectAnswer?: SafetyDefectAnswer } | null> {
   if (input.status !== 'DONE') return {}
-  const order = await workshopOrderDetailQueryOptions(input.orderId).queryFn().catch(() => null)
+  const order = await loadOrder(input.orderId)
   if (!order) return {}
   if (!completesOrder(order.tasks ?? [], input.taskId, input.status)) {
     if (!hasBlockingParts(order, input.taskId)) return {}
     await askTaskPartsBlocked(order, input.taskId)
     return null
   }
-  const decision = await askFinishOrder(order, input.taskId)
+  const settled = await settledOrder(order)
+  const decision = settled && (await askFinishOrder(settled, input.taskId))
   if (!decision) return null
   return {
     ...(decision.notifyCustomer ? { notifyCustomer: true as const } : {}),

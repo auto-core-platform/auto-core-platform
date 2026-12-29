@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockVehicle, createMockWorkshopOrder } from './utils/mock-factories';
 import { DE_COMMON } from './helpers/de-common';
 import { deVehicleStock } from '../src/test/de-vehicleStock';
+import { openMoreDetails } from './utils/workshop-order-page'
 
 const PREP = deVehicleStock.stockPrepDialog;
 
@@ -121,8 +122,8 @@ for (const width of [1280, 375]) {
 
       await dialog.getByRole('button', { name: PREP.submit }).click();
       await expect(page).toHaveURL(/\/workshop\/orders\/wo-1$/);
-      // The promised end now lives in the Auftragsinfo card of the context column (no header meta line any more).
-      const aside = page.getByTestId('document-aside');
+      // The promised end is one of the further details of the order.
+      const aside = await openMoreDetails(page);
       await expect(aside.getByText('Zugesagter Termin', { exact: true })).toBeVisible();
       await expect(aside).toContainText(new RegExp(`\\b${due.getDate()}\\.`));
       await expect(page.getByText('Fiat').first()).toBeVisible();

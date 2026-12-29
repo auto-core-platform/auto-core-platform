@@ -43,7 +43,7 @@ describe('DocumentPageLayout', () => {
       </DocumentPageLayout>,
     )
     const grid = screen.getByTestId('document-main').parentElement!
-    expect(grid.className).toContain('@min-[64rem]/doc:grid-cols-[minmax(0,1fr)_16.5rem]')
+    expect(grid.className).toContain('@min-[64rem]/doc:grid-cols-[minmax(0,1fr)_18rem]')
     expect(grid.className).not.toContain('@min-[60rem]/doc:grid-cols-')
     expect(screen.getByTestId('document-aside').className).toContain('@min-[40rem]/doc:grid-cols-2')
   })

@@ -1,4 +1,4 @@
-import { WorkshopOrderStatus } from '@prisma/client';
+import { LoanerBookingStatus, WorkshopOrderStatus } from '@prisma/client';
 import type {
   PlannerBookingDto,
   PlannerUnassignedOrderDto,
@@ -15,6 +15,19 @@ import {
 } from './workshop-mechanic-hours.js';
 import { withMechanicOverlapWarnings } from './workshop-planner.mechanic-overlaps.js';
 import type { TimeWindow } from './workshop-planner.window.js';
+
+/** A loaner booking that still means "this customer gets a loaner car". */
+export function activeLoanerBookings(tenantId: string) {
+  return {
+    where: {
+      tenant_id: tenantId,
+      status: {
+        notIn: [LoanerBookingStatus.CANCELLED, LoanerBookingStatus.NO_SHOW],
+      },
+    },
+    select: { id: true },
+  };
+}
 
 /** The order fields the planner renders, loaded with customer, vehicle and mechanic. */
 export type PlannerBookableOrder = {
@@ -50,6 +63,8 @@ export type PlannerBookableOrder = {
   car_with_customer_since?: Date | null;
   /** LABOR positions by task; loaded for the grid only. */
   tasks?: MechanicTask[];
+  /** Only the active ones are loaded. */
+  loaner_bookings?: { id: string }[];
 };
 
 type PlannerVehicleRow = NonNullable<PlannerBookableOrder['vehicle']>;
@@ -94,7 +109,20 @@ export function buildUnassignedOrders(
       customer: toPlannerCustomer(order.customer),
       vehicle: order.vehicle ? toPlannerVehicle(order.vehicle) : null,
       ...(order.car_with_customer_since ? { carWithCustomer: true } : {}),
+      ...visitDetailsOf(order),
     }));
+}
+
+/** Concern and loaner car, as the day list shows them (AUT-3923). */
+function visitDetailsOf(
+  order: PlannerBookableOrder,
+): Pick<PlannerBookingDto, 'reportedIssue' | 'loanerCar'> {
+  return {
+    ...(order.reported_issue?.trim()
+      ? { reportedIssue: order.reported_issue.trim() }
+      : {}),
+    ...(order.loaner_bookings?.length ? { loanerCar: true } : {}),
+  };
 }
 
 /** Adds `tyreSets` only when the vehicle has stored sets; absent otherwise. */
@@ -173,9 +201,7 @@ function toPlannerBooking(
       ? { customerNotInformed: true }
       : {}),
     ...(order.car_with_customer_since ? { carWithCustomer: true } : {}),
-    ...(order.reported_issue?.trim()
-      ? { reportedIssue: order.reported_issue.trim() }
-      : {}),
+    ...visitDetailsOf(order),
   };
 }
 
@@ -225,7 +251,7 @@ function mechanicSharesOf(
   };
 }
 
-function toPlannerCustomer(
+export function toPlannerCustomer(
   customer: PlannerBookableOrder['customer'],
 ): PlannerCustomerDto | null {
   if (!customer) {
@@ -239,7 +265,9 @@ function toPlannerCustomer(
   };
 }
 
-function toPlannerVehicle(vehicle: PlannerVehicleRow): PlannerVehicleDto {
+export function toPlannerVehicle(
+  vehicle: PlannerVehicleRow,
+): PlannerVehicleDto {
   return {
     id: vehicle.id,
     make: vehicle.make,

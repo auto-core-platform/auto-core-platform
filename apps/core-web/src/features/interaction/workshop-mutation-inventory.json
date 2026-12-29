@@ -392,7 +392,7 @@
     },
     {
       "operationId": "workshop.order.ready-email.resend",
-      "owningHook": "WorkshopReadyEmailNotice",
+      "owningHook": "useReadyEmailResend",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Customer delivery resend triggers external email delivery."
     }

@@ -525,9 +525,18 @@ describe('lazy namespace first paint (AUT-945)', () => {
     cleanup()
     stripLazyNamespacesForTest()
 
-    render(<WorkshopOrderTyreSetsEmbed vehicleId="veh-1" />)
+    // On the work order the row appears with its sets; while they load there is no row.
+    vi.mocked(useTyreSetsByVehicle).mockReturnValue({
+      data: { data: [{ id: 'set-1', season: 'WINTER', status: 'IN_STORAGE', customerId: 'cust-1' }] },
+      isLoading: false,
+    } as never)
+    render(
+      <MemoryRouter>
+        <WorkshopOrderTyreSetsEmbed vehicleId="veh-1" />
+      </MemoryRouter>,
+    )
     expect(document.body.textContent).not.toMatch(/tyreStorage\.summary/)
-    await screen.findByText(deInventory.tyreStorage.summary.loading)
+    await screen.findByText(deInventory.tyreStorage.summary.title)
     cleanup()
     stripLazyNamespacesForTest()
 

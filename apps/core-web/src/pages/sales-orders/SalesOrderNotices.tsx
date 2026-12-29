@@ -76,7 +76,7 @@ export function SalesOrderNotices({ order, supply: { missing, retry } }: { order
     },
     { id: 'payer', applies: payerWarned, content: <SalesOrderBillToWarnings billTo={billTo} /> },
     ...missing.map((part) => ({ id: `missing-${part.item.id}`, applies: true, content: <MissingPart {...part} /> })),
-    { id: 'supply-unknown', applies: retry !== null, neutral: true, content: retry ? <SupplyUnknown onRetry={retry} /> : null },
+    { id: 'supply-unknown', applies: retry !== null, tone: 'info' as const, content: retry ? <SupplyUnknown onRetry={retry} /> : null },
     { id: 'supply-error', applies: Boolean(supplyFailed), content: <PartSupplyLoadError /> },
     { id: 'overdue', applies: Boolean(overdue.data?.has_overdue), content: <OverdueInvoicesHint customerId={customer.id} /> },
   ]

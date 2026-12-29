@@ -75,6 +75,8 @@ export const mechanicQueueKeys = {
     [...mechanicQueueKeys.all, "task", taskId, "checklist"] as const,
   vehicleFile: (taskId: string) =>
     [...mechanicQueueKeys.all, "task", taskId, "vehicle-file"] as const,
+  checkIn: (taskId: string) =>
+    [...mechanicQueueKeys.all, "task", taskId, "check-in"] as const,
 };
 
 type MechanicTaskStatus = MechanicQueueItem["taskStatus"];
@@ -278,6 +280,25 @@ export function useMechanicVehicleFile(taskId: string) {
         await throwHttpError(response, i18n.t("workshop:mechanic.taskDetail.vehicleFile.loadFailed"));
       }
       return response.json() as Promise<MechanicVehicleFile>;
+    },
+  });
+}
+
+export type MechanicCheckIn = components["schemas"]["MechanicCheckInDto"];
+
+/** AUT-3936: the vehicle state recorded at check-in; null until it is completed. */
+export function useMechanicCheckIn(taskId: string) {
+  return useQuery<MechanicCheckIn | null>({
+    queryKey: mechanicQueueKeys.checkIn(taskId),
+    queryFn: async () => {
+      const response = await fetchWithAuth(
+        `/api/mechanic/tasks/${encodeURIComponent(taskId)}/check-in`,
+      );
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t("workshop:mechanic.taskDetail.checkIn.loadFailed"));
+      }
+      const body = (await response.json()) as components["schemas"]["MechanicCheckInResponseDto"];
+      return body.checkIn ?? null;
     },
   });
 }
