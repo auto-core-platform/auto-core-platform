@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useWorkshopOrderIntakeChanges, type WorkshopOrderIntakeChange } from '@/api/workshop-intake-changes'
 import { Button } from '@/components/ui/button'
-import { INTAKE_VALUE_LABEL_KEY, intakeValueText } from '@/features/workshop/intake-values'
+import { HISTORY_LABEL_KEY, intakeValueText } from '@/features/workshop/intake-values'
 import { formatDateTime } from '@/lib/format'
 
 function HistoryEntry({ entry }: { entry: WorkshopOrderIntakeChange }) {
@@ -18,7 +18,7 @@ function HistoryEntry({ entry }: { entry: WorkshopOrderIntakeChange }) {
       </div>
       {entry.changes.map((change) => (
         <div key={change.field} className="break-words">
-          {t(INTAKE_VALUE_LABEL_KEY[change.field])}: {intakeValueText(change.field, change.before) ?? notSet}
+          {t(HISTORY_LABEL_KEY[change.field])}: {intakeValueText(change.field, change.before) ?? notSet}
           {' → '}
           {intakeValueText(change.field, change.after) ?? notSet}
         </div>
@@ -54,7 +54,7 @@ function HistoryList({ orderId }: { orderId: string }) {
   )
 }
 
-/** Who changed the intake values, from what to what. */
+/** Who changed the intake values, customer or vehicle, from what to what. */
 export function OrderIntakeHistory({ orderId }: { orderId: string }) {
   const { t } = useTranslation('workshop')
   const [open, setOpen] = React.useState(false)

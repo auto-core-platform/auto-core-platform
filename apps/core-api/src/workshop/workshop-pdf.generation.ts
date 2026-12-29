@@ -17,6 +17,8 @@ export type WorkshopPdfCacheFields = {
 export type WorkshopPdfCacheContext = {
   checkInContentSha256: string | null;
   checkInCompletedAt: Date | null;
+  /** Newest change of a task; writing a task does not touch the order. */
+  tasksUpdatedAt?: Date | null;
 };
 
 export const readCachedWorkshopPdfMetadata = (
@@ -44,6 +46,13 @@ export const readCachedWorkshopPdfMetadata = (
   if (
     context.checkInCompletedAt &&
     order.pdf_generated_at < context.checkInCompletedAt
+  ) {
+    return null;
+  }
+
+  if (
+    context.tasksUpdatedAt &&
+    order.pdf_generated_at < context.tasksUpdatedAt
   ) {
     return null;
   }
