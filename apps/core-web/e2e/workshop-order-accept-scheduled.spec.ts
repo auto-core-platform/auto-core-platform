@@ -147,7 +147,7 @@ test.describe('AUT-2626: Fahrzeug annehmen auf geplantem Auftrag', () => {
     const dialog = page.getByRole('dialog', { name: oi.titleTakeScheduled })
     const submit = dialog.getByRole('button', { name: oi.takeOrder, exact: true })
     await expect(submit).toBeDisabled()
-    await expect(dialog.getByText(oi.reason.odometer)).toBeVisible()
+    await expect(dialog.getByText(oi.blocked.customerFields.replace('{{fields}}', `${oi.odometerPlaceholder}, ${oi.fuelPlaceholder}`))).toBeVisible()
     await attach2836(page, testInfo, 'aut2836-accept-requires-km-de-375')
     await dialog.getByLabel('Kilometerstand (km)', { exact: true }).fill('45000')
     await expect(submit).toBeDisabled()

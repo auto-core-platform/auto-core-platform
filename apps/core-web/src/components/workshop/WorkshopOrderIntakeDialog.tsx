@@ -448,6 +448,8 @@ export function WorkshopOrderIntakeDialog({
       isOpen={open}
       onOpenChange={handleDialogOpenChange}
       extras={readDiscardInput}
+      // AUT-4044: closing a running create would still create the order and then jump to it.
+      isLocked={singleFlight.isBusy}
       fullScreenOnPhone
       className="flex flex-col overflow-hidden sm:max-w-4xl"
       {...contentDescriptionProps(pickerlMode)}
