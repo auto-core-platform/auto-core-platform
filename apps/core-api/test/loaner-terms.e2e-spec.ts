@@ -208,6 +208,7 @@ describe('Loaner terms and signed protocol (e2e)', () => {
 
   it('rejects roles without the permission with 403', async () => {
     const { app, basePrisma, tenant, siteId } = suite.context;
+    await approve().expect(201);
     const id = await handOver();
     const tech = await createRoleBearer(
       app,
@@ -232,6 +233,21 @@ describe('Loaner terms and signed protocol (e2e)', () => {
       tech,
     ).expect(403);
     await approve({}, sales).expect(403);
+    // Accounting may view the loan, but who drives is only for who may edit it.
+    const accounting = await createRoleBearer(
+      app,
+      basePrisma,
+      tenant,
+      siteId,
+      TenantMemberRole.ACCOUNTING,
+    );
+    const viewed = await protocol(id, accounting).expect(200);
+    expect(viewed.body.terms.text).not.toContain('Teststraße');
+    await api(
+      'get',
+      `/api/workshop/loaner-bookings/${id}/signatures/HANDOVER/pdf`,
+      accounting,
+    ).expect(403);
     await api(
       'get',
       `/api/workshop/loaner-terms?legalEntityId=${legalEntityId}`,

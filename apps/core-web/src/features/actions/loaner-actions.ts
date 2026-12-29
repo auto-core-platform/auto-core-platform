@@ -515,7 +515,8 @@ export function createLoanerProtocolPdfActions(
     kind: 'run',
     label: t(`loanerProtocol.pdfButton.${phase}`),
     icon: FileText,
-    isAllowed: (access) => can(access, 'loaner.booking.read'),
+    // The PDF names the drivers (AUT-3990).
+    isAllowed: (access) => can(access, 'loaner.booking.update'),
     isEnabled: (record) => record.signedPhases.includes(phase),
     run: async (record) => {
       try {
