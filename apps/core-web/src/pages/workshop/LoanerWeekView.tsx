@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { getLoanerBookingCustomerLabel, type LoanerBooking, type LoanerVehicle } from '@/api/loaner-vehicles'
 import { formatDateTime, formatIsoDatePartsLocalized } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { dayPeriod, isFleetVehicleBookable, weekBars, type WeekBar } from './loaner-fleet-finder'
+import { dayPeriod, isFleetVehicleBookable, weekBars, weekOrderBars, type WeekBar, type WeekOrderBar } from './loaner-fleet-finder'
 import { toLocalDateTimeInput, type LoanerPeriod } from './loaner-datetime'
 import { LoanerDueHints } from './LoanerDueHints'
 import { LoanerBookVehicleButton, type LoanerFleetButtonProps } from './LoanerBookVehicleButton'
@@ -60,8 +60,22 @@ function BookingBar({ bar, onSelect }: { bar: WeekBar; onSelect: () => void }) {
   )
 }
 
+function OrderBar({ bar }: { bar: WeekOrderBar }) {
+  const { t } = useTranslation('workshop')
+  const label = t('loaner.availability.openOrder', { orderNumber: bar.orderNumber })
+  return (
+    <p
+      title={label}
+      className='flex min-h-11 min-w-0 items-center rounded-md border bg-muted px-1 text-xs font-medium'
+      style={{ gridColumn: `${bar.first + 1} / ${bar.last + 2}` }}
+    >
+      <span className='truncate'>{label}</span>
+    </p>
+  )
+}
+
 /** The free days of one vehicle: a click opens the booking for that day. */
-function Gaps({ vehicle, bars, days, buttonProps, onBook }: Omit<WeekViewProps, 'vehicles' | 'bookings' | 'bookingsKnown' | 'onSelect'> & { vehicle: LoanerVehicle; bars: WeekBar[] }) {
+function Gaps({ vehicle, bars, days, buttonProps, onBook }: Omit<WeekViewProps, 'vehicles' | 'bookings' | 'bookingsKnown' | 'onSelect'> & { vehicle: LoanerVehicle; bars: { first: number; last: number }[] }) {
   const { t } = useTranslation('workshop')
   const dayLabel = useDayLabel()
   return days.map((day, index) => {
@@ -86,6 +100,7 @@ function Gaps({ vehicle, bars, days, buttonProps, onBook }: Omit<WeekViewProps, 
 function VehicleWeek({ vehicle, ...props }: Omit<WeekViewProps, 'vehicles'> & { vehicle: LoanerVehicle }) {
   const { t } = useTranslation('workshop')
   const bars = weekBars(props.bookings, vehicle.id, props.days)
+  const orderBars = weekOrderBars(vehicle, props.days)
   return (
     <li className={ROW_CLASS} data-testid={`loaner-week-row-${vehicle.id}`}>
       <div className='min-w-0 self-center'>
@@ -96,16 +111,19 @@ function VehicleWeek({ vehicle, ...props }: Omit<WeekViewProps, 'vehicles'> & { 
         <LoanerDueHints pickerl={vehicle.pickerl} insuranceValidUntil={vehicle.insuranceValidUntil} />
       </div>
       <div className={cn(GRID_CLASS, 'grid-flow-row-dense auto-rows-[2.75rem]')}>
-        {props.bookingsKnown && isFleetVehicleBookable(vehicle) ? <Gaps vehicle={vehicle} bars={bars} {...props} /> : null}
+        {props.bookingsKnown && isFleetVehicleBookable(vehicle) ? <Gaps vehicle={vehicle} bars={[...bars, ...orderBars]} {...props} /> : null}
         {bars.map((bar) => (
           <BookingBar key={bar.booking.id} bar={bar} onSelect={() => props.onSelect(vehicle.id)} />
+        ))}
+        {orderBars.map((bar) => (
+          <OrderBar key={bar.orderNumber} bar={bar} />
         ))}
       </div>
     </li>
   )
 }
 
-/** Vehicle × day for seven days: a bar per booking, a button per free day. */
+/** Vehicle × day for seven days: a bar per booking or open order, a button per free day. */
 export function LoanerWeekView({ vehicles, ...props }: WeekViewProps) {
   const { t } = useTranslation('workshop')
   const dayLabel = useDayLabel()

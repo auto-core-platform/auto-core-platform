@@ -136,3 +136,10 @@ describe('findBlockingBooking with several blockers', () => {
     expect(findBlockingBooking([early, late], 'v1', window, asOf)).toBe(late)
   })
 })
+
+describe('open workshop order (AUT-3996)', () => {
+  it('WHEN no booking blocks but an open order does THEN the kind is "order"', () => {
+    const item = { available: false, openOrderNumber: 'WA-1', vehicle: { status: 'AVAILABLE' } }
+    expect(availabilityKind(item, undefined, asOf)).toBe('order')
+  })
+})

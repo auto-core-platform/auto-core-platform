@@ -158,6 +158,17 @@ export class LoanerAvailabilityQueryDto {
   asOf?: string;
 }
 
+export class LoanerOpenOrderPeriodDto {
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty()
+  from!: Date;
+
+  @ApiPropertyOptional({ description: 'Missing: no known end.' })
+  to?: Date;
+}
+
 export class LoanerPickerlDto {
   @ApiProperty({ description: 'Sticker month, YYYY-MM.' })
   dueMonth!: string;
@@ -207,6 +218,18 @@ export class LoanerVehicleResponseDto {
   @ApiProperty()
   prepareAfterReturn!: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Open workshop order that keeps the car right now (fleet list).',
+  })
+  openOrderNumber?: string;
+
+  @ApiPropertyOptional({
+    type: () => [LoanerOpenOrderPeriodDto],
+    description: 'Times open workshop orders keep the car (fleet list).',
+  })
+  openOrderPeriods?: LoanerOpenOrderPeriodDto[];
+
   @ApiProperty()
   createdAt!: Date;
 
@@ -220,6 +243,11 @@ export class LoanerAvailabilityItemDto {
 
   @ApiProperty()
   available!: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Open workshop order that keeps the car in the period.',
+  })
+  openOrderNumber?: string;
 }
 
 export class LoanerAvailabilityResponseDto {

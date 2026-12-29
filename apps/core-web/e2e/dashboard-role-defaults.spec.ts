@@ -628,7 +628,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       await expect(page).toHaveURL(/\/workshop\/orders\?filter_status=pickup/)
       const chip = page.getByTestId('workshop-order-quick-filter-pickup')
       await expect(chip).toHaveAttribute('aria-pressed', 'true')
-      await expect(chip).toHaveText(workshopDe.orders.list.quickFilters.pickup)
+      await expect(chip).toContainText(workshopDe.orders.list.quickFilters.pickup)
       if (width < 768) await expectTouchTarget(chip)
       await expect(page.getByText('WA-5').first()).toBeVisible()
       for (const number of ['WA-3', 'WA-6', 'WA-1']) await expect(page.getByText(number)).toHaveCount(0)

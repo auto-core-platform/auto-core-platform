@@ -34,11 +34,11 @@ import {
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
-import { StatusBadge } from '@/components/status/StatusBadge'
 import { Badge } from '@/components/ui/badge'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { LoanerReturnDialog } from './LoanerReturnDialog'
 import { LoanerFleetOverview } from './LoanerFleetOverview'
+import { LoanerFleetStatus } from './LoanerFleetStatus'
 import { useLoanerFleetFinder } from './use-loaner-fleet-finder'
 import { withPeriodColumn } from './loaner-period-column'
 import type { LoanerPeriod } from './loaner-datetime'
@@ -151,7 +151,7 @@ export default function LoanerVehiclesPage() {
       accessorKey: 'status',
       meta: { mobile: 'status' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('loaner.columns.status')} />,
-      cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      cell: ({ row }) => <LoanerFleetStatus status={row.original.status} orderNumber={row.original.openOrderNumber} />,
     },
   ]
 
@@ -185,7 +185,7 @@ export default function LoanerVehiclesPage() {
     openContact: outDialogs.openContact,
   })
 
-  const tableColumns = withPeriodColumn(columns, { t, kinds: finder.kinds, buttonProps: fleetButtonProps, onBook: bookVehicle })
+  const tableColumns = withPeriodColumn(columns, { t, kinds: finder.kinds, orderNumbers: finder.orderNumbers, buttonProps: fleetButtonProps, onBook: bookVehicle })
 
   return (
     <div className='space-y-6'>
