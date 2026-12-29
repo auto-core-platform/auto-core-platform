@@ -40,6 +40,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import type { CreateLoanerBookingDto } from './dto/loaner-booking.dto.js';
 import type {
   HandOverLoanerBookingDto,
+  RecordLoanerContactDto,
   ReturnLoanerBookingDto,
   CorrectLoanerReturnDto,
   UpdateLoanerBookingDto,
@@ -77,6 +78,10 @@ import {
 import { ACTIVE_LOANER_BOOKING_STATUSES } from './loaner.constants.js';
 import { isEarlyLoanerHandover } from './loaner-early-handover.helpers.js';
 import {
+  assertLoanerHandOverEndGiven,
+  assertLongLoanerPeriodConfirmed,
+} from './loaner-period.rules.js';
+import {
   assertHandOverOdometerPlausible,
   assertReturnOdometerPlausible,
   findLoanerLastOdometer,
@@ -113,6 +118,7 @@ import {
   loanerVehicleOverdueException,
   loanerPeriodEndInPastException,
 } from './loaner.errors.js';
+import { recordLoanerContact } from './loaner-contact.helpers.js';
 import { resolveLoanerVehicleStatus } from './loaner-vehicle-status.helpers.js';
 import {
   isWorkshopOrderBilled,
@@ -631,6 +637,11 @@ export class LoanerVehiclesService {
     const plannedTo = this.parseDate(dto.plannedTo, 'plannedTo');
     this.assertPlannedRange(plannedFrom, plannedTo);
     this.assertPlannedEndNotPast(plannedTo);
+    assertLongLoanerPeriodConfirmed(
+      { from: plannedFrom, to: plannedTo },
+      null,
+      dto.confirmLongPeriod,
+    );
 
     const fleetVehicle = await this.findFleetVehicleOrThrow(
       tenantId,
@@ -845,6 +856,14 @@ export class LoanerVehiclesService {
       ? this.parseDate(dto.plannedTo, 'plannedTo')
       : existing.planned_to;
     this.assertPlannedRange(plannedFrom, plannedTo);
+    if (dto.plannedFrom !== undefined || dto.plannedTo !== undefined) {
+      this.assertPlannedEndNotPast(plannedTo);
+      assertLongLoanerPeriodConfirmed(
+        { from: plannedFrom, to: plannedTo },
+        { from: existing.planned_from, to: existing.planned_to },
+        dto.confirmLongPeriod,
+      );
+    }
     if (extendingHandedOver) {
       await this.assertExtensionFree(tenantId, siteId, existing, dto);
     }
@@ -961,6 +980,28 @@ export class LoanerVehiclesService {
     });
 
     return mapLoanerBooking(updated, await this.canReadCustomer());
+  }
+
+  async recordContact(id: string, dto: RecordLoanerContactDto) {
+    this.authorization.assertWriteAccess();
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    const recorded = await recordLoanerContact(this.prisma, {
+      tenantId,
+      siteId,
+      bookingId: id,
+      firebaseUid: this.tenantContext.getAuthenticatedUser()?.userId,
+      note: dto.note,
+    });
+    const booking = await this.findBookingOrThrow(tenantId, siteId, id);
+    if (!recorded) {
+      throw loanerInvalidHandoverStateException(
+        'Only reserved or handed-over loans take a contact note.',
+      );
+    }
+    return mapLoanerBooking(booking, await this.canReadCustomer());
   }
 
   async markNoShow(id: string) {
@@ -1087,6 +1128,8 @@ export class LoanerVehiclesService {
     if (early && !dto.confirmEarlyHandover) {
       throw loanerEarlyHandoverConfirmRequiredException(existing.planned_from);
     }
+    const newPlannedTo = this.resolveHandOverEnd(dto, existing, handedOverAt);
+    const plannedTo = newPlannedTo ?? existing.planned_to;
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
         await this.lockAndAssertStillHouseVehicle(
@@ -1103,12 +1146,12 @@ export class LoanerVehiclesService {
               to: null,
             })
           : handedOverAt;
-        if (early) {
+        if (early || newPlannedTo) {
           const conflict = await this.findOverlappingPeriod(tx, {
             tenantId,
             vehicleId: existing.loaner_vehicle_id,
             from: start,
-            to: existing.planned_to,
+            to: plannedTo,
             excludeBookingId: id,
           });
           if (conflict) {
@@ -1129,6 +1172,7 @@ export class LoanerVehiclesService {
             handover_entered_by_user_id: enteredById,
             handover_time_reason: dto.timeReason ?? null,
             ...(early && { planned_from: start }),
+            ...(newPlannedTo && { planned_to: newPlannedTo }),
             odometer_out: dto.odometerOut,
             fuel_out: dto.fuelOut,
             driver_licence_checked: true,
@@ -1189,6 +1233,28 @@ export class LoanerVehiclesService {
       this.rethrowLoanerConstraintIfNeeded(error);
       throw error;
     }
+  }
+
+  /** The new planned end entered at hand-over, checked; required once the old one has passed. */
+  private resolveHandOverEnd(
+    dto: HandOverLoanerBookingDto,
+    existing: { planned_from: Date; planned_to: Date },
+    handedOverAt: Date,
+  ): Date | undefined {
+    const next = dto.plannedTo
+      ? this.parseDate(dto.plannedTo, 'plannedTo')
+      : undefined;
+    assertLoanerHandOverEndGiven(handedOverAt, existing.planned_to, next);
+    if (!next) return undefined;
+    this.assertPlannedEndNotPast(next);
+    this.assertPlannedRange(handedOverAt, next);
+    assertLongLoanerPeriodConfirmed(
+      // The car leaves now: a late pickup does not count the days nobody had it.
+      { from: handedOverAt, to: next },
+      { from: existing.planned_from, to: existing.planned_to },
+      dto.confirmLongPeriod,
+    );
+    return next;
   }
 
   async listVehicleDamages(loanerVehicleId: string) {

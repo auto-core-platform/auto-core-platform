@@ -8,6 +8,7 @@ import {
   collectSiteRanked,
   documentPrefixFilter,
   documentNumberFilters,
+  tierFilter,
   tiersFor,
   type MatchTier,
   type ScoredRow,
@@ -18,7 +19,7 @@ import type {
   SearchProvider,
   SearchResult,
 } from '../search.types.js';
-import { customerMatchWhere } from './customer-match.js';
+import { customerMatchWhere, customerNameWhere } from './customer-match.js';
 import { customerLabel, joinParts } from './search-format.js';
 import { vehicleMatchWhere } from './vehicle-match.js';
 
@@ -48,6 +49,38 @@ type WorkshopOrderRow = {
   vehicle: { make: string; model: string; plate: string | null };
 };
 
+/** AUT-4024: "Bauer Astra": each word hits the customer name or the car; contains tier only. */
+function crossFieldWhere(
+  tenantId: string,
+  query: ParsedSearchQuery,
+  tier: MatchTier,
+): Prisma.WorkshopOrderWhereInput | null {
+  if (tier !== 'contains' || query.terms.length < 2) return null;
+  if (query.kind !== 'name' && query.kind !== 'plate') return null;
+  return {
+    AND: query.terms.map((term) => ({
+      OR: [
+        {
+          customer: {
+            ...customerNameWhere(tier, [term]),
+            tenant_id: tenantId,
+          },
+        },
+        {
+          vehicle: {
+            tenant_id: tenantId,
+            OR: [
+              { make: tierFilter(tier, term) },
+              { model: tierFilter(tier, term) },
+              { plate: tierFilter(tier, term) },
+            ],
+          },
+        },
+      ],
+    })),
+  };
+}
+
 function matchWhere(
   tenantId: string,
   query: ParsedSearchQuery,
@@ -65,6 +98,8 @@ function matchWhere(
   if (vehicle) or.push({ vehicle: { ...vehicle, tenant_id: tenantId } });
   const customer = customerMatchWhere(query, tier, restricted);
   if (customer) or.push({ customer: { ...customer, tenant_id: tenantId } });
+  const combined = crossFieldWhere(tenantId, query, tier);
+  if (combined) or.push(combined);
   return or.length > 0 ? { OR: or } : null;
 }
 

@@ -1336,6 +1336,13 @@
       "serverConfirmedReason": "Correcting a return only succeeds for the last return of the vehicle; the server checks the readings and updates the vehicle record."
     },
     {
+      "operationId": "loaner.recordContact",
+      "owningHook": "useRecordLoanerContact",
+      "sourceFile": "api/loaner-booking-contact.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server stamps the time and the person of the call and refuses bookings that are already closed."
+    },
+    {
       "operationId": "loaner.protocol.sign",
       "owningHook": "useSignLoanerProtocol",
       "sourceFile": "api/loaner-protocol.ts",

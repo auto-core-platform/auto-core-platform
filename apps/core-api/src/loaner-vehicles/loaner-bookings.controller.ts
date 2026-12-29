@@ -27,6 +27,7 @@ import {
   LoanerOverdueQueryDto,
   LoanerReturnCostPreviewDto,
   LoanerReturnCostPreviewQueryDto,
+  RecordLoanerContactDto,
   ReturnLoanerBookingDto,
   UpdateLoanerBookingDto,
 } from './dto/loaner-booking.dto.js';
@@ -93,6 +94,16 @@ export class LoanerBookingsController {
   @ApiCreatedResponse({ type: LoanerBookingResponseDto })
   cancel(@Param('id', ResourceIdPipe) id: string) {
     return this.loanerService.cancelBooking(id);
+  }
+
+  @Post(':id/contact')
+  @HttpCode(201)
+  @ApiCreatedResponse({ type: LoanerBookingResponseDto })
+  recordContact(
+    @Param('id', ResourceIdPipe) id: string,
+    @Body() dto: RecordLoanerContactDto,
+  ) {
+    return this.loanerService.recordContact(id, dto);
   }
 
   @Post(':id/no-show')

@@ -160,7 +160,7 @@ describe('LoanerReturnDialog return time (AUT-4628)', () => {
 })
 
 describe('LoanerHandOverDialog hand-over time (AUT-4628)', () => {
-  const booking = { id: 'b1', loanerVehicleId: 'lv1', plannedFrom: ago(48 * HOUR) }
+  const booking = { id: 'b1', loanerVehicleId: 'lv1', plannedFrom: ago(48 * HOUR), plannedTo: ago(-24 * HOUR) }
 
   it('sends the earlier time with its reason', async () => {
     mockApi()
