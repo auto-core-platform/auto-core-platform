@@ -644,3 +644,30 @@ describe('customer email templates (AUT-356 phase 3)', () => {
     });
   });
 });
+
+describe('moved-appointment email: promised pickup (AUT-4146)', () => {
+  it.each([
+    ['de', 'Die Abholung ist für den 09.12.2026, 16:00 Uhr zugesagt.'],
+    ['en', 'The promised pickup time is 09.12.2026, 16:00.'],
+  ] as const)('names it in %s only when one is given', (locale, sentence) => {
+    const input = {
+      recipientEmail: 'susi@example.at',
+      senderName: 'Autohaus Muster GmbH',
+      orderNumber: 'WO-2026-0010',
+      vehicleLabel: 'Audi A4',
+      previousStart: new Date('2026-12-07T07:00:00Z'),
+      newStart: new Date('2026-12-09T07:00:00Z'),
+      documentLocale: locale,
+    };
+
+    expect(
+      renderAppointmentRescheduledEmail({
+        ...input,
+        pickupAt: new Date('2026-12-09T15:00:00Z'),
+      }).text,
+    ).toContain(sentence);
+    expect(renderAppointmentRescheduledEmail(input).text).not.toContain(
+      sentence.slice(0, 20),
+    );
+  });
+});

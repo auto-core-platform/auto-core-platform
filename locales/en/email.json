@@ -49,6 +49,7 @@
     "appointmentRescheduled": {
       "subject": "Appointment change for order {{orderNumber}}",
       "body": "your workshop appointment for the vehicle {{vehicleLabel}} has been moved. The previous appointment was on {{previousStart}}, the new appointment is on {{newStart}}.",
+      "pickup": "The promised pickup time is {{pickupAt}}.",
       "footer": "We apologise for the change. {{contactSentence}}"
     },
     "pickupDelayed": {

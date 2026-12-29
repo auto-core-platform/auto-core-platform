@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import type { PlannerMove, RescheduleNoticeTarget } from './planner-reschedule-notice'
+import { PlannerPickupOffer } from './PlannerPickupOffer'
 
 // Both mean there is nothing left to tell the customer: a refresh drops the marker.
 const SETTLED_CODES = ['RESCHEDULE_NOTICE_NOT_PENDING', 'RESCHEDULE_NOTICE_NOT_SCHEDULED']
@@ -52,7 +53,8 @@ export function PlannerRescheduleNoticeDialog({
   const error = failed && failed.target === target ? failed.message : null
   const record = useRecordRescheduleNotice()
   const [undoing, setUndoing] = useState(false)
-  const busy = record.isPending || undoing
+  const [savingPickup, setSavingPickup] = useState(false)
+  const busy = record.isPending || undoing || savingPickup
   const move = target?.move
 
   const refresh = (orderId: string) =>
@@ -95,7 +97,7 @@ export function PlannerRescheduleNoticeDialog({
     <Dialog
       open={target !== null}
       onOpenChange={(open) => {
-        if (!open && !undoing) {
+        if (!open && !undoing && !savingPickup) {
           setFailed(null)
           onClose()
         }
@@ -118,6 +120,9 @@ export function PlannerRescheduleNoticeDialog({
           <Alert variant="destructive" data-testid="planner-reschedule-notice-error">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
+        ) : null}
+        {target ? (
+          <PlannerPickupOffer key={target.orderId} target={target} disabled={busy} onSaving={setSavingPickup} />
         ) : null}
         <div className="flex flex-col gap-2">
           {OPTIONS.map(({ decision, icon: Icon, labelKey }) => (

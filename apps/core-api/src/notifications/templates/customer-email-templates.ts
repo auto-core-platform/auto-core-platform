@@ -129,6 +129,8 @@ export interface AppointmentRescheduledInput extends CustomerMessageContext {
   previousStart: Date;
   /** The start the appointment moved to. */
   newStart: Date;
+  /** The promised pickup, when it still holds for the new appointment (AUT-4146). */
+  pickupAt?: Date;
 }
 
 export interface AppointmentConfirmationInput extends CustomerMessageContext {
@@ -478,6 +480,13 @@ export function renderAppointmentRescheduledEmail(
   const newStart = formatWorkshopEstimateValidUntil(
     requiredInstant('newStart', input.newStart),
   );
+  const pickup = input.pickupAt
+    ? [
+        t('customer.appointmentRescheduled.pickup', {
+          pickupAt: formatWorkshopEstimateValidUntil(input.pickupAt),
+        }),
+      ]
+    : [];
   const contactSentence = t('shared.contactSentence');
   return draft(
     input,
@@ -491,6 +500,7 @@ export function renderAppointmentRescheduledEmail(
           previousStart,
           newStart,
         }),
+        ...pickup,
         t('customer.appointmentRescheduled.footer', { contactSentence }),
       ],
     },

@@ -41,6 +41,8 @@ const ORDER_SELECT = {
   status: true,
   scheduled_start_at: true,
   bring_at: true,
+  scheduled_end_at: true,
+  pickup_promised_at: true,
   reschedule_notice_from_start_at: true,
   customer: {
     select: {

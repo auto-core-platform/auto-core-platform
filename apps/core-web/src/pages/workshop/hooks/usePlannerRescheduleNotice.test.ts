@@ -9,7 +9,7 @@ const booking = plannerBooking('0010', '08:00', '09:00', {
   customer: { id: 'c1', displayName: 'Susi Sorglos' },
 })
 
-const move: PlannerMove = { previousLabel: 'old', nextLabel: 'new', undo: vi.fn(), announce: vi.fn() }
+const move: PlannerMove = { previousLabel: 'old', nextLabel: 'new', undo: vi.fn(), announce: vi.fn(), recordPickup: vi.fn() }
 
 describe('usePlannerRescheduleNotice (AUT-2078)', () => {
   it('opens the dialog target once the server accepted a move to another time', () => {

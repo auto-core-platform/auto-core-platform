@@ -1155,6 +1155,12 @@
       "later": "Later",
       "before": "Old: {{slot}}",
       "after": "New: {{slot}}",
+      "pickup": {
+        "question": "Pickup was promised for {{previous}}. New: {{next}}?",
+        "adopt": "Use new pickup time",
+        "adopted": "New pickup promised: {{time}}",
+        "loadFailed": "Could not check the pickup time."
+      },
       "undo": "Undo the move",
       "error": "The choice could not be saved.",
       "saved": {

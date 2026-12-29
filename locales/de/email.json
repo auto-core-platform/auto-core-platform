@@ -49,6 +49,7 @@
     "appointmentRescheduled": {
       "subject": "Terminverschiebung zu Auftrag {{orderNumber}}",
       "body": "Ihr Werkstatttermin für das Fahrzeug {{vehicleLabel}} wurde verschoben. Der bisherige Termin war am {{previousStart}} Uhr, der neue Termin ist am {{newStart}} Uhr.",
+      "pickup": "Die Abholung ist für den {{pickupAt}} Uhr zugesagt.",
       "footer": "Wir bitten um Entschuldigung für die Änderung. {{contactSentence}}"
     },
     "pickupDelayed": {
