@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { SalesOrder } from '@/api/types'
 import { useCompanyCountry } from '@/components/customers/use-company-country'
@@ -25,7 +26,9 @@ type Field = 'customer' | 'billTo'
 /** The button stays at the end; a long payer address takes a second row. */
 const BAR = 'sm:flex-nowrap md:py-1 [&>dl]:gap-x-5 md:[&>dl]:gap-y-0.5'
 
-function FactLink({ to, children }: { to: string; children: ReactNode }) {
+/** A name that opens its record for members who may read it. */
+function FactLink({ to, allowed, children }: { to: string; allowed: boolean; children: ReactNode }) {
+  if (!allowed) return <span>{children}</span>
   return (
     <Button variant="link" className="h-auto max-w-full justify-start whitespace-normal p-0 text-left max-sm:min-h-11" asChild>
       <Link to={to}>{children}</Link>
@@ -65,6 +68,7 @@ function Payer({ customer, billTo }: { customer: SalesOrder['customer']; billTo:
 function useParties({ customer, vehicle, bill_to_customer: billTo }: SalesOrder): DocumentFact[] {
   const { t } = useTranslation('sales')
   const name = customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`
+  const access = useAccess()
   const contact = customer.email || customer.phone
   return [
     {
@@ -76,7 +80,7 @@ function useParties({ customer, vehicle, bill_to_customer: billTo }: SalesOrder)
         name
       ) : (
         <>
-          <FactLink to={`/customers/${customer.id}`}>{name}</FactLink>
+          <FactLink to={`/customers/${customer.id}`} allowed={can(access, 'customer.read')}>{name}</FactLink>
           {contact ? <Detail>{contact}</Detail> : null}
         </>
       ),
@@ -89,7 +93,7 @@ function useParties({ customer, vehicle, bill_to_customer: billTo }: SalesOrder)
             testId: 'sales-order-vehicle',
             value: (
               <>
-                <FactLink to={`/vehicles/${vehicle.id}`}>{vehicleOptionLabel(vehicle)}</FactLink>
+                <FactLink to={`/vehicles/${vehicle.id}`} allowed={can(access, 'vehicle.read')}>{vehicleOptionLabel(vehicle)}</FactLink>
                 {vehicle.vin ? <Detail>{t('orders.detail.vinLabel', { vin: vehicle.vin })}</Detail> : null}
               </>
             ),

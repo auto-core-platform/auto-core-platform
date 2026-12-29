@@ -119,13 +119,15 @@ function DocumentsSlot({ entries, extra }: { entries: PageAction[]; extra?: Reac
   return <LabelMenu entries={entries} label={t('recordPage.documents')} icon={FileText} below={extra} />
 }
 
-/** The menus of the title line; a reason that a step wants to be seen stands below them. */
-function HeaderSteps({ reasonOf, children }: { reasonOf?: PageAction; children: ReactNode }) {
-  if (!reasonOf) return children
+/** The menus of the title line; reasons that steps want to be seen stand below them. With several, each one names its step. */
+function HeaderSteps({ reasons, children }: { reasons: readonly PageAction[]; children: ReactNode }) {
+  if (reasons.length === 0) return children
   return (
     <div className="flex flex-col gap-1 sm:items-end">
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">{children}</div>
-      <DisabledReason id={pageReasonId(reasonOf.id)} reason={reasonOf.reason} />
+      {reasons.map(({ id, label, reason }) => (
+        <DisabledReason key={id} id={pageReasonId(id)} reason={reasons.length > 1 ? `${label}: ${reason}` : reason} />
+      ))}
     </div>
   )
 }
@@ -181,7 +183,7 @@ function RecordHeader(props: HeaderProps) {
       actions={
         <>
           {props.saveState}
-          <HeaderSteps reasonOf={placed.reasonOf}>
+          <HeaderSteps reasons={placed.reasons}>
             <DocumentsSlot entries={placed.documents} extra={props.documentsExtra} />
             <LabelMenu entries={placed.create} label={t('recordPage.create')} icon={Plus} />
             <DocumentMoreMenu entries={placed.more} triggerClassName={cn(HEADER_MENU, 'w-9 max-sm:min-w-11')} />
