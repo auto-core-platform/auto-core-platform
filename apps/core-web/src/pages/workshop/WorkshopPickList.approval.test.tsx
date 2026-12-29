@@ -9,6 +9,7 @@ import * as partLinesApi from '@/api/workshop-part-lines'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import { changeUiLanguage } from '@/lib/i18n'
 import { deWorkshop } from '@/test/de-workshop'
+import { pickListRow } from '@/test/pick-list-row'
 import WorkshopPickList from './WorkshopPickList'
 
 vi.mock('@/api/locations')
@@ -27,15 +28,8 @@ vi.mock('@/features/workshop/components/PickQueueHeaderActions', () => ({
 
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 
-const order = (id: string, approval: 'WAITING' | 'DECLINED' | null) => ({
-  id,
-  order_number: id,
-  status: 'IN_PROGRESS',
-  pick_stage: approval === 'DECLINED' ? 'RETURN' : null,
-  pick_approval: approval,
-  vehicle: { make: 'Skoda', model: 'Octavia', plate: 'W-1' },
-  tasks: [],
-})
+const order = (id: string, approval: 'WAITING' | 'DECLINED' | null) =>
+  pickListRow({ id, order_number: id, pick_stage: approval === 'DECLINED' ? 'RETURN' : null, pick_approval: approval })
 
 describe('WorkshopPickList KVA state (AUT-3875)', () => {
   beforeEach(async () => {
