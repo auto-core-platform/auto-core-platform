@@ -109,6 +109,15 @@ describe('DataTable list mode', () => {
     expect(within(first).getByText('WO-1')).toBeInTheDocument()
   })
 
+  it('gives a mobileWide field the full card width and keeps its label for screen readers (AUT-4033)', () => {
+    const wide: ColumnDef<Row> = { id: 'reason', accessorFn: () => 'Teile fehlen', header: 'Grund', meta: { mobile: 'additional', mobileWide: true } }
+    render(<Harness columns={[...baseColumns, wide]} data={rows.slice(0, 1)} />)
+
+    const label = screen.getByText('Grund', { selector: 'dt' })
+    expect(label).toHaveClass('sr-only')
+    expect(label.parentElement).toHaveClass('col-span-2')
+  })
+
   it('keeps the table from md upwards', () => {
     setViewport(1024)
     render(<Harness />)

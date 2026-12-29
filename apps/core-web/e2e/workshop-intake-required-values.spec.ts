@@ -6,6 +6,8 @@ import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
+const oi = deWorkshop.orderIntake
+
 /** AUT-2464: the intake dialog names why "Auftrag anlegen" is disabled and refuses out-of-range km and fuel. */
 const VEHICLE = {
   id: 'veh-1', year: 2020, make: 'Skoda', model: 'Octavia', vin: 'TMBJJ7NE0L0000001', plate: 'W-2464',
@@ -49,7 +51,9 @@ test.describe('AUT-2464: Auftrag anlegen nennt den Grund', () => {
       const create = dialog.getByRole('button', { name: 'Auftrag anlegen', exact: true })
       await expect(dialog.getByText('Kunde: Anna Muster')).toBeVisible()
       await expect(create).toBeDisabled()
-      await expect(page.getByTestId('disabled-reason')).toHaveText('Kilometerstand eingeben')
+      await expect(page.getByTestId('disabled-reason')).toHaveText(
+        oi.blocked.customerFields.replace('{{fields}}', `${oi.odometerPlaceholder}, ${oi.fuelPlaceholder}`),
+      )
       await create.scrollIntoViewIfNeeded()
       await testInfo.attach(`intake-disabled-reason-km-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await page.getByLabel('Kilometerstand (km)', { exact: true }).fill('84500')
@@ -213,6 +217,8 @@ test('AUT-3911: WHEN an order is taken in with Garantie THEN new work inherits i
   await json('/api/workshop/planner/intake-day', () => ({ timezone: 'Europe/Vienna', orders: [] }))
   await json('/api/workshop/orders/wo-3911/tasks/task-3911/labor-entries', () => [])
   await json('/api/vehicles/veh-123', () => createMockWorkshopOrder({}).vehicle)
+  // The order page looks up whether vehicle data can be fetched: no provider here.
+  await json('/api/vehicles/identity-lookup', () => ({ available: false, suggestion: null }))
   await json('/api/vehicles/veh-123/inspection-records', () => [])
   await json(/\/api\/vehicles\/veh-123\/notices.*/, () => ({ data: [] }))
   await json('/api/settings/catalog-providers', () => [])

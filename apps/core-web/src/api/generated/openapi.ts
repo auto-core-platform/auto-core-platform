@@ -26365,6 +26365,18 @@ export interface components {
             name: string;
             dayPart: components["schemas"]["LeaveDayPart"];
         };
+        WorkshopCapacityPendingLeaveDto: {
+            /**
+             * @description Open requests that cost hours.
+             * @example 1
+             */
+            count: number;
+            /**
+             * @description Hours approval would take from availableHours.
+             * @example 8.5
+             */
+            hours: number;
+        };
         WorkshopCapacityDayDto: {
             /**
              * Format: date
@@ -26415,6 +26427,8 @@ export interface components {
             absentMechanicNames: string[];
             /** @description Mechanics on booked leave that day with their day part. */
             absentMechanics?: components["schemas"]["WorkshopCapacityAbsentMechanicDto"][];
+            /** @description Leave requests awaiting a decision; availableHours still counts these mechanics in full. No names. */
+            pendingLeave?: components["schemas"]["WorkshopCapacityPendingLeaveDto"] | null;
         };
         WorkshopCapacityTotalsDto: {
             /** @example 171 */

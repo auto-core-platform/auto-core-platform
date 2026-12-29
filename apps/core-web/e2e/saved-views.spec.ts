@@ -12,6 +12,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockCustomer, createMockListResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { openListMenu } from './utils/list-menu'
 
 test.describe('Saved views mobile (AUT-940)', () => {
   test.use({ viewport: { width: 375, height: 812 } })
@@ -441,6 +442,7 @@ for (const locale of ['de'] as const) {
     test('help names the same save action as the button', async ({ page }) => {
       await page.setViewportSize({ width: 1400, height: 900 })
       await new AutoCorePage(page, '').navigate('/workshop/orders?search=Service')
+      await openListMenu(page)
       const save = page.getByRole('button', { name: saveName })
       await expect(save).toBeVisible()
       await expect(save).toContainText(common.savedViews.saveButton)
@@ -460,6 +462,7 @@ for (const locale of ['de'] as const) {
         await new AutoCorePage(page, '').navigate('/workshop/orders')
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
         await testInfo.attach('unfiltered-list', { body: await page.screenshot(), contentType: 'image/png' })
+        await openListMenu(page)
         const save = page.getByRole('button', { name: saveName })
         await expect(save).toBeVisible()
         if (width < 768) await expectTouchTarget(save)
@@ -488,6 +491,7 @@ for (const locale of ['de'] as const) {
           savedView({ id: 'personal-2', name: LONG_VIEW_NAME }),
         ])
         await new AutoCorePage(page, '').navigate('/workshop/orders')
+        await openListMenu(page)
         await page.getByRole('button', { name: menuName }).click()
         const menu = page.getByRole('dialog', { name: common.savedViews.menuTitle, exact: true })
         await expect(menu).toBeVisible()
@@ -537,6 +541,7 @@ for (const locale of ['de'] as const) {
         expect((await shareRequest).postDataJSON()).toEqual({ visibility: 'TENANT', version: 2 })
         await expect(renamed.getByText(common.savedViews.teamBadge, { exact: true })).toBeVisible()
         await page.keyboard.press('Escape')
+        await openListMenu(page)
         await page.getByRole('button', { name: menuName }).click()
         await expect(page.getByRole('dialog', { name: common.savedViews.menuTitle, exact: true })
           .getByRole('region', { name: common.savedViews.teamSection, exact: true })
@@ -564,6 +569,7 @@ test('without shared-view permission neither surface shares or edits a read-only
   const team = navigation.locator('[data-sidebar="menu-item"]').filter({ has: page.getByRole('link', { name: 'Teamaufträge Team', exact: true }) })
   await expect(team).toBeVisible()
   await expect(team.getByRole('button')).toHaveCount(0)
+  await openListMenu(page)
   await page.getByRole('button', {
     name: deCommon.savedViews.menuAria.replace('{{title}}', deWorkshop.orders.list.saveViewTitle),
   }).click()
@@ -670,6 +676,7 @@ test.describe('Save-view dialog layout and close control (AUT-880 / AUT-950)', (
       const common = scenario.locale === 'en' ? enCommon : deCommon
       const workshop = scenario.locale === 'en' ? enWorkshop : deWorkshop
       const triggerName = common.savedViews.saveAria.replace('{{title}}', workshop.orders.list.saveViewTitle)
+      await openListMenu(page)
       await page.getByRole('button', { name: triggerName }).click()
 
       const dialog = page.getByRole('dialog', { name: common.savedViews.title })

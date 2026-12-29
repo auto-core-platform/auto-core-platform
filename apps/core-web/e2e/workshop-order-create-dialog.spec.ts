@@ -99,7 +99,7 @@ for (const viewport of VIEWPORTS) {
       })
     }
 
-    test('WHEN the answer is pending THEN the button is locked with "Wird angelegt…" under it', async ({ page }, testInfo) => {
+    test('WHEN the answer is pending THEN the button is locked with "Wird angelegt…" under it and Escape keeps the dialog (AUT-4044)', async ({ page }, testInfo) => {
       let release: () => void = () => undefined
       const held = new Promise<void>((resolve) => { release = resolve })
       const { dialog } = await openCreateDialog(page, async (route) => {
@@ -110,6 +110,9 @@ for (const viewport of VIEWPORTS) {
 
       await expect(dialog.getByRole('button', { name: oi.createOrder })).toBeDisabled()
       await expect(dialog.getByTestId('disabled-reason')).toHaveText(oi.reason.creating)
+      await page.keyboard.press('Escape')
+      await expect(dialog.getByRole('button', { name: oi.cancel })).toBeDisabled()
+      await expect(page.getByRole('alertdialog')).toHaveCount(0)
       await expect(dialog).toBeVisible()
       await testInfo.attach(`order-create-pending-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       release()

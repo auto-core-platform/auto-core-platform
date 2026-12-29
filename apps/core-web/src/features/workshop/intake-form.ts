@@ -214,6 +214,20 @@ export function intakeSubmitReason(input: CanSubmitInput): IntakeSubmitReason | 
   return selectionReason(input) ?? intakeValuesReason(input)
 }
 
+/**
+ * AUT-4044: all empty required fields of the group `intakeSubmitReason` stopped at (new vehicle, or km and fuel),
+ * in form order. Customer fields are listed by `useIntakeCustomerIdentity`.
+ */
+export function missingIntakeFields(input: CanSubmitInput): Array<'vehicleId' | 'make' | 'model' | 'odometer' | 'fuel'> {
+  const reason = intakeSubmitReason(input)
+  if (reason === 'vehicleId' || reason === 'make' || reason === 'model') {
+    const { vin, plate, make, model } = input.newVehicle
+    const values = { vehicleId: vin.trim() || plate.trim(), make: make.trim(), model: model.trim() }
+    return (['vehicleId', 'make', 'model'] as const).filter((field) => !values[field])
+  }
+  return reason === 'odometer' && fuelReason(input) === 'fuel' ? ['odometer', 'fuel'] : []
+}
+
 export function canSubmitOrder(input: CanSubmitInput): boolean {
   return intakeSubmitReason(input) === null
 }
