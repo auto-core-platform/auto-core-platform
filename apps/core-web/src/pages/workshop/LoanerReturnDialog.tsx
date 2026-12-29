@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { LoanerBookingHeadline } from './LoanerBookingHeadline'
 import { LoanerDamageFollowUpDialog, useLoanerDamageFollowUp } from './LoanerDamageFollowUpDialog'
 import { LoanerDiscardPrompt, useLoanerDiscardGuard } from './LoanerDiscardPrompt'
 import { LoanerReturnFormFields } from './LoanerReturnFormFields'
@@ -18,6 +19,7 @@ import { LoanerTimeField } from './LoanerTimeField'
 import { useLoanerReturnBilling } from './use-loaner-return-billing'
 import { useLoanerReturnForm } from './use-loaner-return-form'
 import { useLoanerReturnSubmit } from './use-loaner-return-submit'
+import { useLoanerReturnTarget } from './use-loaner-return-target'
 import { useLoanerReturnTime } from './use-loaner-return-time'
 
 type Props = {
@@ -27,7 +29,8 @@ type Props = {
 
 /** Return protocol with the cost proposal (actual days x daily rate); the form state resets per booking. */
 export function LoanerReturnDialog({ booking, onClose }: Props) {
-  return <LoanerReturnDialogBody key={booking?.id ?? 'none'} booking={booking} onClose={onClose} />
+  const target = useLoanerReturnTarget(booking)
+  return <LoanerReturnDialogBody key={target?.id ?? 'none'} booking={target} onClose={onClose} />
 }
 
 function LoanerReturnDialogBody({ booking, onClose }: Props) {
@@ -59,6 +62,7 @@ function LoanerReturnDialogBody({ booking, onClose }: Props) {
         <DialogContent className='max-w-lg'>
           <DialogHeader>
             <DialogTitle>{t('loaner.returnTitle')}</DialogTitle>
+            {booking ? <LoanerBookingHeadline booking={booking} /> : null}
           </DialogHeader>
           <form className='space-y-4' noValidate onSubmit={handleSubmit}>
             {booking?.odometerOut !== undefined ? (

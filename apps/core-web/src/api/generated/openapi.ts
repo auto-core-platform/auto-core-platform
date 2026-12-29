@@ -7987,6 +7987,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-bookings/{id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LoanerBookingsController_recordContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/loaner-bookings/{id}/no-show": {
         parameters: {
             query?: never;
@@ -29713,6 +29729,12 @@ export interface components {
             licenceValidUntil: string | null;
             licenceNoExpiry: boolean;
         };
+        LoanerBookingContactDto: {
+            /** Format: date-time */
+            at: string;
+            by: string | null;
+            note: string | null;
+        };
         LoanerFeeCorrectionDto: {
             /** @enum {string} */
             outcome: "UPDATED" | "BILLED" | "MANUAL";
@@ -29812,6 +29834,8 @@ export interface components {
             /** @description Agreed daily rate incl. VAT; 0 = free. */
             dailyRateCents?: number | null;
             dailyRateReason?: string | null;
+            /** @description Latest contact with the customer since the hand-over. Omitted without customer.read. */
+            contact?: components["schemas"]["LoanerBookingContactDto"] | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -29890,6 +29914,8 @@ export interface components {
             plannedFrom: string;
             /** Format: date-time */
             plannedTo: string;
+            /** @description Confirms a loan longer than 14 days. */
+            confirmLongPeriod?: boolean;
             notes?: string;
         };
         UpdateLoanerBookingDto: {
@@ -29901,9 +29927,15 @@ export interface components {
             plannedFrom?: string;
             /** Format: date-time */
             plannedTo?: string;
+            /** @description Confirms a loan longer than 14 days. */
+            confirmLongPeriod?: boolean;
             workshopOrderId?: Record<string, never>;
             customerId?: string;
             notes?: Record<string, never>;
+        };
+        RecordLoanerContactDto: {
+            /** @description What was agreed, e.g. "comes at 4 pm". */
+            note?: string;
         };
         LoanerDamageInputDto: {
             /** @enum {string} */
@@ -29938,6 +29970,13 @@ export interface components {
              * @enum {string}
              */
             timeReason?: "KEY_BOX" | "FORGOTTEN" | "OTHER";
+            /**
+             * Format: date-time
+             * @description New planned end; required when the hand-over is at or after the planned one.
+             */
+            plannedTo?: string;
+            /** @description Confirms a loan longer than 14 days. */
+            confirmLongPeriod?: boolean;
             odometerOut: number;
             /** @description Confirms a reading far above the last known odometer of the vehicle. */
             confirmOdometerJump?: boolean;
@@ -40063,11 +40102,11 @@ export interface components {
             employeeRole?: "MECHANIC" | "SERVICE_ADVISOR" | "PARTS_CLERK" | "WORKSHOP_MANAGER" | "SALES" | "ACCOUNTING" | "APPRENTICE" | "DETAILER" | "OTHER";
         };
         DashboardHiddenCardsResponseDto: {
-            hidden: ("pickerl" | "gewaehrleistung" | "agedStock" | "agentSupervision" | "bookingRequests" | "leaveRequests" | "tyrePrepare" | "workshopKpi" | "revenue" | "receivables" | "workshopSites")[];
+            hidden: ("pickerl" | "gewaehrleistung" | "agedStock" | "agentSupervision" | "bookingRequests" | "leaveRequests" | "tyrePrepare" | "workshopKpi" | "revenue" | "receivables" | "workshopSites" | "loanerOverdue")[];
         };
         SetDashboardCardHiddenDto: {
             /** @enum {string} */
-            card: "pickerl" | "gewaehrleistung" | "agedStock" | "agentSupervision" | "bookingRequests" | "leaveRequests" | "tyrePrepare" | "workshopKpi" | "revenue" | "receivables" | "workshopSites";
+            card: "pickerl" | "gewaehrleistung" | "agedStock" | "agentSupervision" | "bookingRequests" | "leaveRequests" | "tyrePrepare" | "workshopKpi" | "revenue" | "receivables" | "workshopSites" | "loanerOverdue";
             hidden: boolean;
         };
         ImportDashboardWidgetItemDto: {
@@ -56308,6 +56347,31 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerBookingResponseDto"];
+                };
+            };
+        };
+    };
+    LoanerBookingsController_recordContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordLoanerContactDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {

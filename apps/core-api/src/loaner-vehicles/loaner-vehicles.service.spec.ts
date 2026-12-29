@@ -1133,7 +1133,8 @@ describe('LoanerVehiclesService', () => {
       loaner_vehicle_id: 'lv-1',
       status: 'RESERVED',
       planned_from: new Date('2020-01-01T08:00:00.000Z'),
-      planned_to: new Date('2020-01-02T08:00:00.000Z'),
+      // Still running: an ended reservation needs a new end at hand-over (AUT-4002).
+      planned_to: new Date(Date.now() + 86_400_000),
     };
 
     it.each([
@@ -1231,7 +1232,8 @@ describe('LoanerVehiclesService', () => {
         loaner_vehicle_id: 'lv-1',
         status: 'RESERVED',
         planned_from: new Date('2020-01-01T08:00:00.000Z'),
-        planned_to: new Date('2020-01-02T08:00:00.000Z'),
+        // Still running: an ended reservation needs a new end at hand-over (AUT-4002).
+        planned_to: new Date(Date.now() + 86_400_000),
         loaner_vehicle: { vehicle_id: 'v-1' },
       };
       const createMany = jest.fn().mockResolvedValue({ count: 1 });

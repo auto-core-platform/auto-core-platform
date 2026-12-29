@@ -120,3 +120,53 @@ test.describe('AUT-2033: workshop order list columns', () => {
     })
   })
 })
+
+test.describe('AUT-4026: the long workshop order list keeps its place', () => {
+  const ROWS = 200
+  const manyOrders = () =>
+    Array.from({ length: ROWS }, (_, index) =>
+      createMockWorkshopOrder({ id: `order-back-${index + 1}`, order_number: `WO-BACK-${index + 1}`, status: 'SCHEDULED' }),
+    )
+
+  test('WHEN row 120 is opened and the user goes back THEN the same row is at the same place and marked', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const problems = watchForErrors(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await setup(page, manyOrders())
+    const row = page.locator('tr[data-row-id="order-back-120"]')
+    await expect(page.locator('tr[data-table-row="true"]').first()).toBeVisible()
+    // Scroll the table as a user does, a few rows at a time, until row 120 is on screen.
+    await expect(async () => {
+      await page.evaluate(() => {
+        const box = document.querySelector('table')?.parentElement
+        if (box && !box.querySelector('[data-row-id="order-back-120"]')) box.scrollTop += 300
+      })
+      await expect(row).toBeVisible({ timeout: 100 })
+    }).toPass({ timeout: 60_000, intervals: [50] })
+    await row.scrollIntoViewIfNeeded()
+    // Read the place once it rests.
+    let previous = Number.NaN
+    await expect(async () => {
+      const before = previous
+      previous = (await row.boundingBox())!.y
+      expect(previous).toBe(before)
+    }).toPass()
+    const placeBefore = previous
+
+    await row.getByRole('link').first().click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/order-back-120$/)
+    // The detail page is on screen, so the list is really gone.
+    await expect(row).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: /WO-BACK-120/ }).first()).toBeVisible()
+    await page.goBack()
+
+    await expect(row).toHaveAttribute('data-returned', 'true')
+    await expect(row).toBeInViewport()
+    await expect(async () => {
+      expect(Math.abs((await row.boundingBox())!.y - placeBefore)).toBeLessThanOrEqual(4)
+    }).toPass()
+    // Without a backend the detail page's unmocked side panels answer 502; anything else counts.
+    expect(problems.filter((problem) => !problem.startsWith('502:') && !problem.includes('502 (Bad Gateway)'))).toEqual([])
+    await testInfo.attach('order-list-back-to-row-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

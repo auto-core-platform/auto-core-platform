@@ -281,6 +281,46 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     return handedOver
   }
 
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    test(`AUT-3999: WHEN a loan is overdue and a car was not picked up THEN both are called from the top without scrolling (${viewport.width}px)`, async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
+      const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
+      const withPhone = { ...mockBookings.data[0].customer, phone: '+43 664 1234567' }
+      const loanerVehicle = { id: 'loaner-1', siteId: 'site-1', displayName: 'Golf Ersatz', vehicle: mockFleet[0].vehicle }
+      const base = { ...mockBookings.data[0], customer: withPhone, loanerVehicle, contact: null }
+      const overdue = { ...base, id: 'booking-over', status: 'HANDED_OVER', plannedFrom: daysAgo(4), plannedTo: daysAgo(2), handedOverAt: daysAgo(4) }
+      const missed = { ...base, id: 'booking-missed', plannedFrom: daysAgo(1), plannedTo: daysAgo(-2) }
+
+      await page.setViewportSize(viewport)
+      await setupLoanerRoutes(page, [missed])
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/overdue'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [overdue] }) }),
+      )
+      await page.goto('/workshop/loaner-vehicles')
+
+      for (const testId of ['loaner-overdue-row', 'loaner-not-picked-up-row']) {
+        const row = page.getByTestId(testId)
+        await expect(row.getByText('W-LOAN 1 · VW Golf')).toBeInViewport()
+        await expect(row.getByRole('link', { name: 'Anrufen: +43 664 1234567' })).toBeInViewport()
+        await expect(row.getByRole('button', { name: 'Anruf vermerken' })).toBeVisible()
+      }
+      await testInfo.attach(`loaner-today-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      if (viewport.width === 390) {
+        await page.getByTestId('loaner-overdue-row').getByRole('button', { name: 'Anruf vermerken' }).click()
+        const dialog = page.getByRole('dialog', { name: 'Anruf vermerken' })
+        await expect(dialog.getByRole('button', { name: 'Speichern' })).toBeInViewport()
+        await testInfo.attach('loaner-contact-dialog-de-390', {
+          body: await page.screenshot({ animations: 'disabled' }),
+          contentType: 'image/png',
+        })
+      }
+      expect(errors).toEqual([])
+    })
+  }
+
   test('AUT-3997: WHEN the Pickerl expired and the insurance has ended THEN the list shows both (de, 375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const errors = trackErrors(page)
@@ -2281,13 +2321,21 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
   test.describe('extend a handed-over booking', () => {
     test.use({ locale: 'de-AT', timezoneId: 'Europe/Vienna' })
 
+    /** Days from now on a full minute, as a `datetime-local` field keeps it. */
+    function fromNow(days: number) {
+      return new Date(Math.floor(Date.now() / 60_000) * 60_000 + days * 24 * 3_600_000).toISOString()
+    }
+
     const handedOver = {
       ...mockBookings.data[0],
       status: 'HANDED_OVER',
       odometerOut: 15000,
       fuelOut: 80,
       driverLicenceChecked: true,
-      handedOverAt: '2026-10-10T09:00:00.000Z',
+      // Relative to the run: a new return date must lie in the future (AUT-4002).
+      plannedFrom: fromNow(-1),
+      plannedTo: fromNow(2),
+      handedOverAt: fromNow(-1),
     }
     const LOANER_API = /\/api\/workshop\/loaner-/
 
@@ -2351,9 +2399,48 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       })
       await page.getByRole('dialog').getByRole('button', { name: 'Verlängern' }).click()
 
-      await expect.poll(() => patchBody?.plannedTo).toBe('2026-10-13T18:00:00.000Z')
+      await expect.poll(() => patchBody?.plannedTo).toBe(new Date(Date.parse(handedOver.plannedTo) + 24 * 3_600_000).toISOString())
       expect(Object.keys(patchBody ?? {})).toEqual(['plannedTo'])
       await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(errors).toEqual([])
+    })
+
+    test('AUT-4002: WHEN the new return is earlier THEN it is named and saved as moved earlier (de, 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const errors = watchErrors(page)
+      let patchBody: Record<string, unknown> | undefined
+      await setupHandedOver(page, () => false)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1'), async (route) => {
+        if (route.request().method() !== 'PATCH') {
+          await route.fallback()
+          return
+        }
+        patchBody = route.request().postDataJSON() as Record<string, unknown>
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ...handedOver, plannedTo: patchBody.plannedTo }),
+        })
+      })
+
+      await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+      await page.getByRole('button', { name: 'Verlängern', exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      const field = dialog.getByLabel('Neues Rückgabedatum')
+      // One day before the booked end, in the browser's local time.
+      const earlier = await field.evaluate((input: HTMLInputElement) => {
+        const date = new Date(input.value)
+        date.setDate(date.getDate() - 1)
+        date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
+        return date.toISOString().slice(0, 16)
+      })
+      await field.fill(earlier)
+      await expect(dialog.getByRole('heading', { name: 'Rückgabe vorverlegen' })).toBeVisible()
+      await testInfo.attach('loaner-return-move-earlier-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: 'Vorverlegen' }).click()
+
+      await expect(page.getByText('Rückgabetermin vorverlegt')).toBeVisible()
+      expect(Date.parse(String(patchBody?.plannedTo))).toBeLessThan(Date.parse(handedOver.plannedTo))
       expect(errors).toEqual([])
     })
 
