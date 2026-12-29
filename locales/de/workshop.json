@@ -1746,6 +1746,7 @@
     "deleteTask": "Aufgabe löschen",
     "deleting": "Wird gelöscht…",
     "fieldSaveFailed": "{{record}}: {{field}} nicht gespeichert, vorheriger Wert wiederhergestellt.",
+    "saveAgain": "Erneut speichern",
     "fieldLabels": {
       "workshopNote": "Hinweis an die Werkstatt",
       "notes": "Interne Notizen",
