@@ -1110,11 +1110,27 @@
       "move": "Termin verschieben"
     },
     "extend": {
-      "trigger": "Ende von {{order}} ändern",
+      "trigger": "Dauer von {{order}} ändern",
       "plus30": "+30 Min",
       "plus60": "+1 Std",
       "untilClose": "Bis Betriebsschluss",
-      "plusDay": "+1 Tag"
+      "plusDay": "+1 Tag",
+      "title": "Dauer ändern",
+      "minus30": "−30 Min",
+      "minus30_running": "−30 Min (läuft)",
+      "minus30_minimum": "−30 Min (mind. 30 Min)",
+      "chooseEnd": "Ende wählen",
+      "endDate": "Enddatum",
+      "endTime": "Endzeit",
+      "save": "Ende speichern",
+      "until": "bis {{time}}",
+      "afterPickup": "Ende liegt nach der zugesagten Abholung ({{time}}).",
+      "endReason": {
+        "missing": "Datum und Zeit eingeben",
+        "unchanged": "Neues Ende wählen",
+        "tooShort": "Mindestens 30 Minuten",
+        "running": "Auftrag läuft: nur späteres Ende"
+      }
     },
     "rescheduleNotice": {
       "title": "Kunde informieren",
@@ -1157,7 +1173,10 @@
       "change": "Mechaniker ändern",
       "without": "Ohne Mechaniker",
       "anyway": "Trotzdem verschieben",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "awayDescriptionDuration": "Dauer von {{orderNumber}} trotzdem ändern?",
+      "overlapDescriptionDuration": "Überschneidung mit Auftrag {{other}}. Dauer von {{orderNumber}} trotzdem ändern?",
+      "anywayDuration": "Trotzdem ändern"
     },
     "rows": {
       "label": "Zeilen",

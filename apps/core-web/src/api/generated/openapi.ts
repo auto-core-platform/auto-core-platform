@@ -26706,6 +26706,8 @@ export interface components {
             customerWaits?: boolean;
             /** @description Key drop (AUT-4622). */
             keyDrop?: boolean;
+            /** @description Pickup time promised to the customer; absent when none was promised. */
+            pickupPromisedAt?: string;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle: components["schemas"]["PlannerVehicleDto"];
             /** @description True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise. */

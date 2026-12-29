@@ -83117,6 +83117,10 @@
             "type": "boolean",
             "description": "Key drop (AUT-4622)."
           },
+          "pickupPromisedAt": {
+            "type": "string",
+            "description": "Pickup time promised to the customer; absent when none was promised."
+          },
           "customer": {
             "nullable": true,
             "type": "object",

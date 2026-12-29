@@ -1059,6 +1059,113 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2073-extend-menu-at-close-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  async function recordPatches(page: Page) {
+    const bodies: Array<Record<string, unknown>> = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/0011'), async (route) => {
+      if (route.request().method() === 'PATCH') bodies.push(route.request().postDataJSON())
+      await route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
+    })
+    return bodies
+  }
+
+  test('AUT-4140: WHEN a booking is extended into the mechanic\'s next order or past closing THEN the planner asks first at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const consoleErrors = collectBrowserErrors(page)
+    const patches = await recordPatches(page)
+    const lukas = { mechanicId: 'mech-1', mechanicName: 'Lukas' }
+    await openLayout(page, 'day', [
+      { ...layoutBooking('0011', monday, '06:00', '07:30'), ...lukas },
+      { ...layoutBooking('0012', monday, '07:45', '09:00'), ...lukas, bayId: BAY_ID },
+      layoutBooking('0013', monday, '13:00', '14:30'),
+    ])
+
+    await page.getByTestId('planner-extend-0011').click()
+    await page.getByRole('menuitem', { name: '+30 Min' }).click()
+    const mechanicDialog = page.getByTestId('planner-move-mechanic-dialog')
+    await expect(mechanicDialog).toContainText('WO-2026-0012')
+    expect(patches).toEqual([])
+    await testInfo.attach('aut-4140-extend-into-next-order-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await mechanicDialog.getByRole('button', { name: 'Trotzdem ändern' }).click()
+    await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0]).toMatchObject({ scheduledEndAt: `${monday}T08:00:00.000Z` })
+
+    await page.getByTestId('planner-extend-0013').click()
+    await page.getByRole('menuitem', { name: '+1 Std' }).click()
+    const hoursDialog = page.getByTestId('planner-outside-hours-dialog')
+    await expect(hoursDialog).toContainText('07:30–17:00')
+    await testInfo.attach('aut-4140-extend-past-close-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await hoursDialog.getByRole('button', { name: 'Abbrechen' }).click()
+    await expect(hoursDialog).toBeHidden()
+    expect(patches).toHaveLength(1)
+    expect(consoleErrors).toEqual([])
+  })
+
+  test('AUT-4140: WHEN a booking is shortened by 30 minutes THEN the end moves back and a missed pickup is named at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const consoleErrors = collectBrowserErrors(page)
+    const patches = await recordPatches(page)
+    // Pickup promised for 08:30 local, the shortened end is still 09:00 local.
+    await openLayout(page, 'day', [
+      { ...layoutBooking('0011', monday, '06:00', '07:30'), pickupPromisedAt: `${monday}T06:30:00.000Z` },
+    ])
+
+    await page.getByTestId('planner-extend-0011').click()
+    await page.getByRole('menuitem', { name: '−30 Min' }).click()
+
+    await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0]).toMatchObject({
+      scheduledStartAt: `${monday}T06:00:00.000Z`,
+      scheduledEndAt: `${monday}T07:00:00.000Z`,
+    })
+    const hint = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: 'Ende liegt nach der zugesagten Abholung' })
+    await expect(hint).toContainText('17.08.2026, 08:30')
+    // Sonner fades the toast in: wait until it is fully opaque before the screenshot.
+    await expect.poll(() => hint.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-4140-shorten-pickup-hint-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-4140: WHEN "Ende wählen" is opened THEN date and time of the end can be typed at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const consoleErrors = collectBrowserErrors(page)
+    await openLayout(page, 'day', [layoutBooking('0011', monday, '06:00', '07:30')])
+
+    await page.getByTestId('planner-extend-0011').click()
+    await page.getByRole('menuitem', { name: 'Ende wählen' }).click()
+
+    await expect(page.getByTestId('planner-end-dialog')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ende speichern' })).toBeDisabled()
+    await expect(page.getByTestId('disabled-reason')).toHaveText('Neues Ende wählen')
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-4140-choose-end-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-4140: WHEN the right edge of a card is dragged on desktop THEN the end snaps to the dropped time', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const consoleErrors = collectBrowserErrors(page)
+    const patches = await recordPatches(page)
+    await openLayout(page, 'day', [layoutBooking('0011', monday, '06:00', '07:30')])
+
+    const handle = page.getByTestId('planner-resize-0011')
+    const from = (await handle.boundingBox())!
+    // 10:00–10:30 local is the slot column starting 08:00Z: its left edge is the new end.
+    const slot = (await page.getByTestId(`planner-slot-${secondBay.id}__${monday}T08:30:00.000Z`).boundingBox())!
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(slot.x + 2, from.y + from.height / 2, { steps: 5 })
+    await expect(handle).toContainText('bis 10:30')
+    await page.mouse.up()
+
+    await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0]).toMatchObject({
+      scheduledStartAt: `${monday}T06:00:00.000Z`,
+      scheduledEndAt: `${monday}T08:30:00.000Z`,
+    })
+    await expect(page.getByText(/WO-2026-0011 verschoben:/)).toBeVisible()
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-4140-edge-drag-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('AUT-2061: WHEN a week card is dropped on the closed Sunday THEN nothing moves and the closed-day hint shows', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 812 })
     const orderPath = '/api/workshop/orders/0011'

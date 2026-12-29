@@ -171,7 +171,7 @@ function DayBookingLanes({
         return (
           <React.Fragment key={booking.orderId}>
             <PlannerBookingBlock booking={booking} conflict={conflictOf(booking)} style={position} timezone={timezone} date={date} />
-            <PlannerExtendMenu booking={booking} dayEnd={dayEnd} style={position} />
+            <PlannerExtendMenu booking={booking} dayEnd={dayEnd} style={position} timezone={timezone} />
           </React.Fragment>
         )
       })}
@@ -213,6 +213,8 @@ function DroppableSlot({
       type="button"
       ref={setNodeRef}
       data-testid={droppableId}
+      data-slot-start={startIso}
+      data-slot-end={slot.end.toISOString()}
       data-past={isPast ? 'true' : undefined}
       data-break={slot.isBreak ? 'true' : undefined}
       disabled={isBlocked}
