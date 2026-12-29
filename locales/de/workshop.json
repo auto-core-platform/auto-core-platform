@@ -1107,7 +1107,13 @@
       "free_other": "{{hours}} h frei · {{count}} Aufträge",
       "unassign": "Zuweisung entfernen",
       "informCustomer": "Kunde informieren",
-      "move": "Termin verschieben"
+      "move": "Termin verschieben",
+      "busy": "belegt {{from}}–{{to}}",
+      "busyDescription": "Überschneidung mit Auftrag {{other}}. {{orderNumber}} trotzdem zuweisen?",
+      "assignAnyway": "Trotzdem zuweisen",
+      "assigned": "{{name}} zugewiesen",
+      "removed": "{{name}} entfernt",
+      "undo": "Rückgängig"
     },
     "extend": {
       "trigger": "Ende von {{order}} ändern",
@@ -1345,8 +1351,7 @@
       "title": "Teileanforderungen",
       "assign": "Artikel zuordnen",
       "requestedText": "Angefordert: {{text}}",
-      "stockLine": "Bestand: {{count}}",
-      "noStock": "Kein Bestand",
+      "stockLine": "{{onHand}} im Regal, {{free}} frei",
       "location": "Lagerplatz: {{location}}",
       "searchPlaceholder": "Artikel suchen…",
       "assigned": "Artikel zugeordnet.",
@@ -1358,6 +1363,11 @@
         "cancelled": "Storniert (7 Tage)"
       },
       "cancelledAt": "storniert {{date}}",
+      "noMatch": "Kein passender Artikel. Suchtext ändern.",
+      "typeToSearch": "Suchtext eingeben.",
+      "undone": "Anforderung wiederhergestellt.",
+      "undoFailed": "Rückgängig fehlgeschlagen.",
+      "searchFailed": "Suche fehlgeschlagen.",
       "exclude": "Ausnehmen",
       "excluded": "Ausgenommen (Fremdteil/Kosten).",
       "undo": "Rückgängig",

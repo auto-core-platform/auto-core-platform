@@ -189,6 +189,10 @@ export class InventoryItemResponseDto {
   @ApiProperty()
   quantity_available!: number;
 
+  /** Shelf stock at the active site, reserved pieces included; list rows only. */
+  @ApiProperty({ required: false })
+  quantity_on_hand?: number;
+
   @ApiProperty({
     required: false,
     description:

@@ -25,7 +25,6 @@ import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.consta
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { WorkshopAppointmentTypeAccessGuard } from './workshop-appointment-type-access.guard.js';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
-import { WorkshopOrderResponseDto } from './dto/workshop-response.dto.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { DryRunSupported } from '../dry-run/dry-run.decorators.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
@@ -41,6 +40,7 @@ import {
   WorkshopOrdersCappedCountQueryDto,
   WorkshopPickListQueryDto,
 } from './dto/index.js';
+import { WorkshopPickListRowDto } from './dto/pick-list-response.dto.js';
 import { ReopenWorkshopOrderResponseDto } from './dto/reopen-cancelled-workshop-order.dto.js';
 import { WorkshopBillingPreviewDto } from './dto/workshop-billing-preview.dto.js';
 import { WorkshopOrderListService } from './workshop-order-list.service.js';
@@ -169,7 +169,7 @@ export class WorkshopOrdersController {
       'Orders with open pick quantity at the active site, filtered, sorted and paged server-side (AUT-2051)',
   })
   @ApiWorkshopPaginationQueries()
-  @ApiPaginatedResponse(WorkshopOrderResponseDto)
+  @ApiPaginatedResponse(WorkshopPickListRowDto)
   pickList(@Query() query: WorkshopPickListQueryDto) {
     return this.intakeService.pickList({
       search: query.search,

@@ -9,15 +9,16 @@ import { WorkshopPartRequestsService } from './workshop-part-requests.service.js
 
 describe('WorkshopPartRequestsService', () => {
   const tx = {
+    auditLog: { create: jest.fn(), findFirst: jest.fn() },
     invoiceItem: { findFirst: jest.fn() },
     workshopTaskLineItem: {
-      findMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
       findFirstOrThrow: jest.fn(),
+      deleteMany: jest.fn(),
       updateMany: jest.fn(),
     },
     workshopTask: { updateMany: jest.fn() },
-    auditLog: { create: jest.fn() },
     workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
     catalogItem: {
       findFirst: jest.fn(),
@@ -74,6 +75,7 @@ describe('WorkshopPartRequestsService', () => {
           workshop_order: {
             id: 'wo-1',
             order_number: 'WO-2026-0003',
+            vehicle: { make: 'VW', model: 'Golf', plate: 'W-123AB' },
             mechanic: null,
           },
         },
@@ -95,6 +97,8 @@ describe('WorkshopPartRequestsService', () => {
         lineItemId: 'li-1',
         orderId: 'wo-1',
         orderNumber: 'WO-2026-0003',
+        vehicleName: 'VW Golf',
+        plate: 'W-123AB',
         taskId: 't-1',
         taskTitle: '§57a',
         itemNo: 'WB-1009-BOS',

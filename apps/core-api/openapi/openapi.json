@@ -20055,7 +20055,7 @@
                         "data": {
                           "type": "array",
                           "items": {
-                            "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                            "$ref": "#/components/schemas/WorkshopPickListRowDto"
                           }
                         }
                       }
@@ -20936,6 +20936,30 @@
           }
         },
         "summary": "Link a part request to a catalog article so it can be picked",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/part-requests/{lineItemId}/assign/undo": {
+      "post": {
+        "operationId": "WorkshopController_undoPartRequestAssignment",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request is open again."
+          }
+        },
+        "summary": "Undo the article assignment of a part request",
         "tags": [
           "Workshop"
         ]
@@ -57569,6 +57593,9 @@
           "quantity_available": {
             "type": "number"
           },
+          "quantity_on_hand": {
+            "type": "number"
+          },
           "availability_clamped": {
             "type": "boolean",
             "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
@@ -57799,6 +57826,9 @@
             ]
           },
           "quantity_available": {
+            "type": "number"
+          },
+          "quantity_on_hand": {
             "type": "number"
           },
           "availability_clamped": {
@@ -88192,6 +88222,195 @@
           "meta"
         ]
       },
+      "WorkshopPickListVehicleDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "year",
+          "plate"
+        ]
+      },
+      "WorkshopPickListQuantityDto": {
+        "type": "object",
+        "properties": {
+          "picked": {
+            "type": "number"
+          },
+          "required": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "picked",
+          "required"
+        ]
+      },
+      "WorkshopPickListStagingDto": {
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "number",
+            "description": "Lines already staged or issued."
+          },
+          "total": {
+            "type": "number",
+            "description": "Pickable lines without the cancelled ones."
+          },
+          "started": {
+            "type": "number",
+            "description": "Lines with something in the box, not fully staged yet."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "partial",
+              "ready"
+            ]
+          },
+          "quantity": {
+            "description": "Only for a single pickable line that is staged in part.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopPickListQuantityDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "done",
+          "total",
+          "started",
+          "state"
+        ]
+      },
+      "WorkshopPickListProgressDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "number",
+            "description": "Lines still to do."
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "open",
+          "total"
+        ]
+      },
+      "WorkshopPickListRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "INVOICED",
+              "CANCELLED"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ],
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Company or person name; null for dealer stock."
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/WorkshopPickListVehicleDto"
+          },
+          "mechanic_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduled_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "staging_location_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "box_to_return": {
+            "type": "boolean",
+            "description": "Cancelled or stopped: the box only has to be put back."
+          },
+          "pick_stage": {
+            "type": "string",
+            "enum": [
+              "PLANNED",
+              "RETURN"
+            ],
+            "nullable": true
+          },
+          "pick_approval": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "DECLINED"
+            ],
+            "nullable": true
+          },
+          "staging": {
+            "$ref": "#/components/schemas/WorkshopPickListStagingDto"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/WorkshopPickListProgressDto"
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "priority",
+          "customer_name",
+          "vehicle",
+          "mechanic_name",
+          "scheduled_start_at",
+          "staging_location_id",
+          "box_to_return",
+          "pick_stage",
+          "pick_approval",
+          "staging",
+          "progress"
+        ]
+      },
       "LastOdometerResponseDto": {
         "type": "object",
         "properties": {
@@ -89403,6 +89622,14 @@
           "orderNumber": {
             "type": "string"
           },
+          "vehicleName": {
+            "type": "string",
+            "description": "Make and model, empty when unknown."
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
           "taskId": {
             "type": "string"
           },
@@ -89453,6 +89680,8 @@
           "lineItemId",
           "orderId",
           "orderNumber",
+          "vehicleName",
+          "plate",
           "taskId",
           "taskTitle",
           "itemNo",

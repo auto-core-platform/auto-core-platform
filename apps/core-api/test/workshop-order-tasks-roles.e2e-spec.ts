@@ -798,7 +798,8 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         return (
           res.body.data as {
             id: string;
-            tasks: { lineItems: { id: string }[] }[];
+            staging: { quantity?: { picked: number; required: number } };
+            progress: { open: number; total: number };
           }[]
         ).find((order) => order.id === line.orderId);
       };
@@ -853,11 +854,10 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
         bin: [3, 1],
         tote: [2, 0],
       });
-      expect(
-        (await pickListRow())?.tasks.flatMap((task) => task.lineItems),
-      ).toEqual([
-        expect.objectContaining({ id: line.lineId, qty: 3, pickedQty: 2 }),
-      ]);
+      expect(await pickListRow()).toMatchObject({
+        staging: { quantity: { picked: 2, required: 3 } },
+        progress: { open: 1, total: 1 },
+      });
       expect(await availabilityOf(line.orderId, line.lineId)).toMatchObject({
         reserved: '1',
         shortage: '0',
