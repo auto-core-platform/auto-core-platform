@@ -9,7 +9,7 @@ import { can } from '@/access/access'
 import { createLoanerProtocolPdfActions } from '@/features/actions/loaner-actions'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
 import { LoanerPrintSignature } from './loaner-print-sections'
 import { LoanerSignDialog } from './LoanerSignDialog'
 import { LoanerDeductibleBox } from './loaner-terms-summary'
@@ -18,6 +18,18 @@ const SIGN_PARAM = 'sign'
 
 export function LoanerPrintDeductible({ protocol }: { protocol: LoanerProtocol | undefined }) {
   return <LoanerDeductibleBox terms={protocol?.terms ?? null} />
+}
+
+/** On paper the deductible gets its own box to tick before the signature line. */
+function PaperDeductibleTick({ cents }: { cents: number | null | undefined }) {
+  const { t } = useTranslation('workshop')
+  if (!cents) return null
+  return (
+    <p className='flex items-start gap-2 text-sm font-medium' data-testid='loaner-paper-deductible'>
+      <span aria-hidden className='mt-0.5 inline-block h-4 w-4 shrink-0 border-2 border-foreground' />
+      {t('loanerProtocol.acknowledge', { amount: formatCurrency(cents / 100) })}
+    </p>
+  )
 }
 
 /** Signature of one phase: paper lines, "sign now", or who signed with the stored PDF. */
@@ -56,6 +68,7 @@ export function LoanerPrintSignatureArea({
 
   return (
     <>
+      {phase === 'HANDOVER' ? <PaperDeductibleTick cents={protocol?.terms?.deductibleCents} /> : null}
       <LoanerPrintSignature label={label} />
       {signable && protocol && can(access, 'loaner.booking.hand_over') ? (
         <Button asChild className='min-h-11 print:hidden'>

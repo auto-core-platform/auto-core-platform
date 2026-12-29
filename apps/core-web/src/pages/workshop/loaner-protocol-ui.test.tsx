@@ -91,10 +91,12 @@ describe('loaner protocol UI (AUT-3992)', () => {
       </MemoryRouter>
     )
     const { rerender } = render(area([]))
+    expect(screen.getByTestId('loaner-paper-deductible')).toHaveTextContent('1.000,00')
     expect(screen.getByRole('link', { name: texts.signButton.HANDOVER })).toHaveAttribute('href', '/?sign=HANDOVER')
 
     rerender(area([{ phase: 'HANDOVER', signedByName: 'Erika Muster', signedAt: new Date().toISOString() }]))
     expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.queryByTestId('loaner-paper-deductible')).toBeNull()
     expect(screen.getByRole('button', { name: /PDF/ })).toBeInTheDocument()
   })
 
