@@ -3739,6 +3739,87 @@ describe('WorkshopKpiReportsService.getReport attendance', () => {
       expect(report.totals.clocked_hours).toBeNull();
     });
 
+    const task = (
+      type: 'LABOR' | 'PART',
+      quantity: string,
+      clockedBy: string[],
+    ) => ({
+      mechanic_id: null,
+      labor_entries: clockedBy.map((id) => worked(id, '2026-03-02')),
+      line_items: [line(type, type, quantity)],
+    });
+    /** An invoiced order of 4 h labor, 400.00 net, plus the clocked entries of its tasks. */
+    const invoiced = (tasks: Array<ReturnType<typeof task>>) => ({
+      closedEntries: tasks.flatMap((entry) => entry.labor_entries),
+      invoices: [
+        {
+          id: 'invoice-1',
+          date: new Date('2026-03-03T10:00:00.000Z'),
+          total_net: new Prisma.Decimal('400.00'),
+          workshop_order: { id: 'order-1', mechanic_id: null, tasks },
+          items: [
+            invoiceItem('4', '100.00', '400.00', lineId('LABOR', 'LABOR')),
+          ],
+        },
+      ],
+    });
+    const revenueOnly = {
+      ...hidden,
+      net_revenue: '400.00',
+      closed_orders: 1,
+      utilisation_clocked_hours: null,
+    };
+    const sales = (data: ReportFixture) =>
+      reportService(data).service.getReport(range, { mechanicDetail: false });
+
+    it('shows SALES invoiced labor of three mechanics', async () => {
+      const report = await sales({
+        ...fixture(mechanics, 'SALES', []),
+        ...invoiced([task('LABOR', '4', mechanics)]),
+      });
+
+      expect(report.totals).toMatchObject({
+        figures_hidden: false,
+        sold_hours: '4.00',
+        labor_net_revenue: '400.00',
+      });
+    });
+
+    it('does not count people who clocked on a task without labor lines as behind the sold figures', async () => {
+      const report = await sales({
+        ...fixture(mechanics, 'SALES', []),
+        ...invoiced([
+          task('LABOR', '4', ['m1']),
+          task('PART', '1', ['m2', 'm3']),
+        ]),
+      });
+
+      expect(report.totals).toMatchObject(revenueOnly);
+      expect(report.data[0]).toMatchObject(revenueOnly);
+    });
+
+    it.each([
+      ['one mechanic and two without productive share', ['m1'], ['a1', 'a2']],
+      ['three mechanics and one without productive share', mechanics, ['a1']],
+    ])('hides the clocked figures of %s', async (_name, productive, others) => {
+      const data = fixture(mechanics, 'SALES', []);
+      const report = await sales({
+        ...data,
+        employees: [
+          ...data.employees,
+          ...others.map((id) => ({
+            id,
+            name: id,
+            is_active: true,
+            role: 'ADMIN' as const,
+          })),
+        ],
+        ...invoiced([task('LABOR', '4', [...productive, ...others])]),
+      });
+
+      expect(report.totals).toMatchObject(revenueOnly);
+    });
+
     it('hides the figures from the owner while the evaluation is off and returns no mechanic rows', async () => {
       const { service, prisma } = reportService(
         fixture(['m1'], 'OWNER', ['2026-03-02']),

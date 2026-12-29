@@ -20,9 +20,9 @@ describe('enoughPeople (AUT-3975)', () => {
   const week2 = '2026-11-09';
 
   it('hides one and two people and shows three', () => {
-    const one = people([['worked', week1, ['a']]]);
-    const two = people([['worked', week1, ['a', 'b']]]);
-    const three = people([['worked', week1, ['a', 'b', 'c']]]);
+    const one = people([['productive', week1, ['a']]]);
+    const two = people([['productive', week1, ['a', 'b']]]);
+    const three = people([['productive', week1, ['a', 'b', 'c']]]);
     expect(enoughPeople(one, [week1])).toBe(false);
     expect(enoughPeople(two, [week1])).toBe(false);
     expect(enoughPeople(three, [week1])).toBe(true);
@@ -34,8 +34,8 @@ describe('enoughPeople (AUT-3975)', () => {
 
   it('hides the whole range when one week in it has a single worker', () => {
     const data = people([
-      ['worked', week1, ['a', 'b', 'c']],
-      ['worked', week2, ['a']],
+      ['productive', week1, ['a', 'b', 'c']],
+      ['productive', week2, ['a']],
     ]);
     expect(enoughPeople(data, [week1])).toBe(true);
     expect(enoughPeople(data, [week2])).toBe(false);
@@ -44,8 +44,8 @@ describe('enoughPeople (AUT-3975)', () => {
 
   it('checks a week cut by a month boundary per month', () => {
     const data = people([
-      ['worked', '2026-11-30', ['a']],
-      ['worked', '2026-12-01', ['a', 'b', 'c']],
+      ['productive', '2026-11-30', ['a']],
+      ['productive', '2026-12-01', ['a', 'b', 'c']],
     ]);
     expect(enoughPeople(data, ['2026-12-01'])).toBe(true);
     expect(enoughPeople(data, ['2026-11-30', '2026-12-01'])).toBe(false);
@@ -53,9 +53,22 @@ describe('enoughPeople (AUT-3975)', () => {
 
   it('hides sold figures of one person even when three clocked', () => {
     const data = people([
-      ['worked', week1, ['a', 'b', 'c']],
+      ['productive', week1, ['a', 'b', 'c']],
       ['sold', week1, ['a']],
     ]);
     expect(enoughPeople(data, [week1])).toBe(false);
+  });
+
+  it('hides when one or two of the clocked people have no productive share, or are the only ones', () => {
+    const advisor = people([
+      ['productive', week1, ['a', 'b', 'c']],
+      ['nonProductive', week1, ['d']],
+    ]);
+    const oneMechanic = people([
+      ['productive', week1, ['a']],
+      ['nonProductive', week1, ['b', 'c', 'd']],
+    ]);
+    expect(enoughPeople(advisor, [week1])).toBe(false);
+    expect(enoughPeople(oneMechanic, [week1])).toBe(false);
   });
 });

@@ -910,6 +910,8 @@ describe('WorkshopKpiReportsPage person figures (AUT-3975)', () => {
     render(<MemoryRouter initialEntries={[url]}><WorkshopKpiReportsPage /></MemoryRouter>)
   }
 
+  const escapedThinClocked = deReports.workshopKpi.thinClocked.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
   it('shows total revenue and orders and says why the other fields are empty', () => {
     accessRole.current = 'SALES'
     try {
@@ -921,6 +923,9 @@ describe('WorkshopKpiReportsPage person figures (AUT-3975)', () => {
       expect(screen.getByTestId('kpi-tile-sold')).toHaveTextContent('—')
       expect(screen.getByRole('columnheader', { name: deReports.workshopKpi.laborPerformance.columns.netRevenue })).toBeInTheDocument()
       expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
+      // The reason is too few people, never too little clocked time.
+      expect(screen.queryByRole('button', { name: new RegExp(escapedThinClocked) })).not.toBeInTheDocument()
+      expect(screen.getByTestId('kpi-tile-productivity')).toHaveTextContent('—')
     } finally {
       accessRole.current = 'ADMIN'
     }

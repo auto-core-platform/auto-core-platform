@@ -526,9 +526,15 @@ function addClockedHours(
     );
     if (clippedEnd <= clippedStart) continue;
     const day = localDateForInstant(clippedStart, buckets.timezone);
-    addWorkedPerson(buckets, entry.employee_id, clippedStart, clippedEnd);
     const productive =
       (stateOn(buckets, entry.employee_id, day)?.productive_percent ?? 0) > 0;
+    addWorkedPerson(
+      buckets,
+      entry.employee_id,
+      clippedStart,
+      clippedEnd,
+      productive,
+    );
     for (const split of clockedSplits(buckets, clippedStart, clippedEnd)) {
       const accumulator = bucketFor(buckets, entry.employee_id, split.period);
       if (accumulator) addHours(accumulator, split.hours, productive);

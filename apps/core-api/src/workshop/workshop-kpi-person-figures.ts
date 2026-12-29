@@ -14,7 +14,11 @@ import type { WorkshopKpiReportRowDto } from './dto/workshop-kpi-reports.dto.js'
 /** AUT-3975: performance figures need at least this many people behind them. */
 const MIN_PEOPLE = 3;
 
-export type PersonBasis = 'worked' | 'available' | 'sold';
+/**
+ * Clocked people are split by productive share: utilisation counts productive time only, so
+ * each group must be large enough alone, or its hours can be read or subtracted.
+ */
+export type PersonBasis = 'productive' | 'nonProductive' | 'available' | 'sold';
 
 /**
  * Who stands behind the figures, per slice of one calendar week within one month. Week rows,
@@ -36,7 +40,12 @@ export function addPerson(
   const key = sliceKey(isoDate);
   let slice = people.get(key);
   if (!slice) {
-    slice = { worked: new Set(), available: new Set(), sold: new Set() };
+    slice = {
+      productive: new Set(),
+      nonProductive: new Set(),
+      available: new Set(),
+      sold: new Set(),
+    };
     people.set(key, slice);
   }
   slice[basis].add(employeeId);
@@ -48,20 +57,22 @@ type PeopleBuckets = {
   mechanics: ReadonlyMap<string, unknown>;
 };
 
-/** Every local day a clocked interval touches counts its employee as having worked. */
+/** Every local day a clocked interval touches counts its employee as having clocked. */
 export function addWorkedPerson(
   buckets: PeopleBuckets,
   employeeId: string,
   start: Date,
   end: Date,
+  productive: boolean,
 ): void {
+  const basis = productive ? 'productive' : 'nonProductive';
   const first = localDateForInstant(start, buckets.timezone);
   const last = localDateForInstant(
     new Date(end.getTime() - 1),
     buckets.timezone,
   );
   for (const date of enumerateDates(first, last)) {
-    addPerson(buckets.people, 'worked', date, employeeId);
+    addPerson(buckets.people, basis, date, employeeId);
   }
 }
 
@@ -83,7 +94,9 @@ export function addSoldPeople(
     order.tasks.flatMap((task) => task.labor_entries),
     (employeeId) => buckets.mechanics.has(employeeId),
   );
-  for (const [employeeId] of weights) {
+  for (const [employeeId, weight] of weights) {
+    // Clocked on a task without labor lines: nothing of the sold figures is theirs.
+    if (weight.isZero()) continue;
     addPerson(buckets.people, 'sold', isoDate, employeeId);
   }
 }
@@ -118,9 +131,7 @@ export function enoughPeople(
 ): boolean {
   const sizes = [...new Set(dates.map(sliceKey))].flatMap((key) => {
     const slice = people.get(key);
-    return slice
-      ? [slice.worked.size, slice.available.size, slice.sold.size]
-      : [];
+    return slice ? Object.values(slice).map((group) => group.size) : [];
   });
   return (
     sizes.some((size) => size >= MIN_PEOPLE) &&

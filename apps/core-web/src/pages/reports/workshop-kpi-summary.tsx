@@ -104,7 +104,7 @@ export function KpiTiles({
   }
   const items = [
     ['utilisation', t('workshopKpi.tiles.utilisation'), number(totals?.utilisation_percent, ' %', missing)],
-    ['productivity', t('workshopKpi.tiles.productivity'), <ClockedRatioValue key="p" value={totals?.productivity_percent} formatted={number(totals?.productivity_percent, ' %', missing)} missing={missing} />],
+    ['productivity', t('workshopKpi.tiles.productivity'), <ClockedRatioValue hidden={totals?.figures_hidden} key="p" value={totals?.productivity_percent} formatted={number(totals?.productivity_percent, ' %', missing)} missing={missing} />],
     ['sold', t('workshopKpi.tiles.sold'), number(totals?.sold_hours, ' h', missing)],
     totals?.figures_hidden
       ? (['netRevenue', t('workshopKpi.tiles.netRevenue'), money(totals.net_revenue, missing)] as const)
@@ -218,7 +218,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
             {!periodGrouped && !unassigned && <p className="text-xs text-muted-foreground">{period}</p>}
             <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
               <CardValue label={label.utilisation} value={number(row.utilisation_percent, ' %', missing)} delta={<>{delta('utilisation')}<KpiRowTargetBadge metric="utilisation" value={row.utilisation_percent} /></>} />
-              <CardValue label={label.productivity} value={<ClockedRatioValue value={row.productivity_percent} formatted={number(row.productivity_percent, ' %', missing)} missing={missing} />} delta={<>{delta('productivity')}<KpiRowTargetBadge metric="productivity" value={row.productivity_percent} /></>} />
+              <CardValue label={label.productivity} value={<ClockedRatioValue hidden={row.figures_hidden} value={row.productivity_percent} formatted={number(row.productivity_percent, ' %', missing)} missing={missing} />} delta={<>{delta('productivity')}<KpiRowTargetBadge metric="productivity" value={row.productivity_percent} /></>} />
               <CardValue label={label.sold} value={number(row.sold_hours, ' h', missing)} delta={delta('sold')} />
               <CardValue label={label.clocked} value={number(row.clocked_hours, ' h', missing)} />
               <CardValue label={label.laborNet} value={money(row.labor_net_revenue, missing)} delta={delta('laborNet')} />
@@ -238,7 +238,7 @@ export function LaborCards({ report, previousReport, isLoading, missing }: { rep
                 value={<OpenEntriesCell row={row} entries={report.open_labor_entries} timezone={report.meta.timezone} />}
               />
               <CardValue label={label.effectiveHourlyRate} value={money(row.effective_hourly_rate, missing)} />
-              <CardValue label={label.revenuePerClockedHour} value={<ClockedRatioValue value={row.revenue_per_clocked_hour} formatted={money(row.revenue_per_clocked_hour, missing)} missing={missing} />} />
+              <CardValue label={label.revenuePerClockedHour} value={<ClockedRatioValue hidden={row.figures_hidden} value={row.revenue_per_clocked_hour} formatted={money(row.revenue_per_clocked_hour, missing)} missing={missing} />} />
             </dl>
           </li>
         )
