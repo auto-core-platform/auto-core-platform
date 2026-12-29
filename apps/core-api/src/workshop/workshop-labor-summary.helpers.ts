@@ -121,6 +121,25 @@ export function sumTrackedHoursByTask(
   );
 }
 
+/** Start of every running (not yet ended) clocked entry per task, so the client can count it up to now (AUT-4060). */
+export function runningStartsByTask(
+  entries: readonly {
+    workshop_task_id: string;
+    started_at: Date;
+    ended_at: Date | null;
+  }[],
+): Map<string, string[]> {
+  const startsByTask = new Map<string, string[]>();
+  for (const entry of entries) {
+    if (entry.ended_at !== null) continue;
+    startsByTask.set(entry.workshop_task_id, [
+      ...(startsByTask.get(entry.workshop_task_id) ?? []),
+      entry.started_at.toISOString(),
+    ]);
+  }
+  return startsByTask;
+}
+
 /**
  * "Ist" of one task (AUT-2468): manually entered actual hours of its LABOR lines win;
  * without any manual value the clocked time is shown. Display only, never used for pricing.

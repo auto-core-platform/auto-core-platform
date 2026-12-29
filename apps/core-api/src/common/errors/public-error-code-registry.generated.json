@@ -7412,6 +7412,26 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_DOCUMENT_FILE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_MOVE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_EQUIPMENT_OPTION_INVALID": {
       "public": false,
       "params": []
@@ -9178,6 +9198,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_NOT_ONLY_INTERNAL_WORK": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_NOT_OPEN": {
       "public": true,
       "params": []
@@ -9191,6 +9215,10 @@
       "params": [
         "lastOdometer"
       ]
+    },
+    "WORKSHOP_ORDER_ONLY_INTERNAL_WORK": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_ORDER_PARTS_INCOMPLETE": {
       "public": true,

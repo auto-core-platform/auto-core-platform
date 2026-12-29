@@ -10,6 +10,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import type {
+  PayerAvailabilityDto,
   PayerProposalDto,
   WarrantyPayerOptionsDto,
 } from './dto/warranty-payer-options.dto.js';
@@ -94,6 +95,49 @@ export class WarrantyPayerOptionsService {
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
   ) {}
+
+  /**
+   * AUT-3911: whether a warranty or goodwill payer is on file, asked at intake before an order exists.
+   * A new car has no make on file yet, so any payer row of the bearer then counts.
+   */
+  async getAvailability(
+    bearer: CostBearer,
+    vehicleId?: string,
+  ): Promise<PayerAvailabilityDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    return this.prisma.$transaction(async (tx) => {
+      if (!vehicleId) {
+        const row = await tx.costBearerPayer.findFirst({
+          where: { tenant_id: tenantId, cost_bearer: bearer },
+          select: { id: true },
+        });
+        return { status: row ? 'OK' : 'MISSING' };
+      }
+      const vehicle = await tx.vehicle.findFirst({
+        where: { id: vehicleId, tenant_id: tenantId },
+        select: { make_brand_id: true },
+      });
+      if (!vehicle) throw new NotFoundException('Vehicle not found');
+      const book = await loadPayerBook(tx, {
+        tenantId,
+        siteId,
+        vehicleId,
+        brandId: vehicle.make_brand_id,
+      });
+      try {
+        book.propose(bearer);
+        return { status: 'OK' };
+      } catch (error) {
+        if (!(error instanceof ConflictException)) throw error;
+        const code = (error.getResponse() as { code?: string }).code;
+        return {
+          status:
+            code === 'COST_BEARER_PAYER_AMBIGUOUS' ? 'AMBIGUOUS' : 'MISSING',
+        };
+      }
+    });
+  }
 
   async getOptions(orderId: string): Promise<WarrantyPayerOptionsDto> {
     const tenantId = await this.tenantContext.getTenantId();

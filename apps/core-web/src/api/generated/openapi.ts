@@ -2935,6 +2935,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/payer-availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvoicesController_getPayerAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/workshop-orders/{orderId}/close-internal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["InvoicesController_closeInternalOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/drafts": {
         parameters: {
             query?: never;
@@ -7510,6 +7542,86 @@ export interface paths {
             cookie?: never;
         };
         get: operations["WorkshopController_payerApprovalDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_listDocuments"];
+        put?: never;
+        post: operations["WorkshopController_uploadDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["WorkshopController_deleteDocument"];
+        options?: never;
+        head?: never;
+        patch: operations["WorkshopController_setDocumentCategory"];
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/documents/{documentId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_restoreDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/documents/{documentId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_documentContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/photos/{mediaId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_orderPhotoContent"];
         put?: never;
         post?: never;
         delete?: never;
@@ -22348,6 +22460,8 @@ export interface components {
             total_gross: string;
             /** @description No payer is configured for a draft yet. */
             payer_missing: boolean;
+            /** @description Who is billed for this cost bearer, as far as known. */
+            payer_names: string[];
         };
         OrderCostBearerSummaryDto: {
             split_invoicing: boolean;
@@ -22383,6 +22497,16 @@ export interface components {
             task_payers: components["schemas"]["TaskPayerDto"][];
             /** @description Customers marked as possible payers, offered first. */
             possible_payers: components["schemas"]["PossiblePayerDto"][];
+        };
+        PayerAvailabilityDto: {
+            /** @enum {string} */
+            status: "OK" | "MISSING" | "AMBIGUOUS";
+        };
+        InternalOrderCloseDto: {
+            /** Format: uuid */
+            orderId: string;
+            /** @enum {string} */
+            status: "INVOICED";
         };
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
@@ -27324,6 +27448,8 @@ export interface components {
              * @description Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to.
              */
             billToCustomerId?: string | null;
+            /** @description Who pays new tasks of the order. Other than CUSTOMER needs split invoicing. */
+            defaultCostBearer?: components["schemas"]["CostBearer"];
             /** Format: uuid */
             vehicleId: string;
             purpose?: components["schemas"]["WorkshopOrderPurpose"];
@@ -27569,6 +27695,8 @@ export interface components {
             lineItems: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             /** @description Closed clocked time of the task in hours (AUT-2468). Order and order-edit responses; display, never billed. Feeds labor_summary.totals.actual_hours when no actual hours were entered; efficiency and cost use manual hours only. */
             trackedHours?: number;
+            /** @description Start times of the running clocked entries of the task (AUT-4060). Not part of trackedHours; clients count them up to now. */
+            runningStartedAt?: string[];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -27679,6 +27807,11 @@ export interface components {
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
             /** @enum {string} */
             purpose: "CUSTOMER_REPAIR" | "STOCK_PREP";
+            /**
+             * @description AUT-3911: who pays the new tasks of the order.
+             * @enum {string}
+             */
+            default_cost_bearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
             /**
              * @description KVA state of the newest estimate version; set on list rows and the order detail (AUT-1927, AUT-2035).
              * @enum {string|null}
@@ -29534,6 +29667,38 @@ export interface components {
         };
         WorkshopPayerApprovalResponseDto: {
             orderId: string;
+        };
+        VehicleDocumentDto: {
+            id: string;
+            /** @enum {string} */
+            category: "REPORT" | "INSURANCE" | "PHOTO" | "OTHER";
+            fileName: string;
+            mimeType: string;
+            sizeBytes: number;
+            /** Format: date-time */
+            uploadedAt: string;
+            uploadedBy: string | null;
+            /** Format: date-time */
+            deletedAt: string | null;
+            deletedBy: string | null;
+        };
+        WorkshopOrderPhotoDto: {
+            id: string;
+            /** @enum {string} */
+            source: "CHECK_IN" | "TASK";
+            taskTitle: string | null;
+            mimeType: string;
+            /** Format: date-time */
+            uploadedAt: string;
+            uploadedBy: string | null;
+        };
+        WorkshopOrderDocumentsDto: {
+            documents: components["schemas"]["VehicleDocumentDto"][];
+            photos: components["schemas"]["WorkshopOrderPhotoDto"][];
+        };
+        SetVehicleDocumentCategoryDto: {
+            /** @enum {string} */
+            category: "REPORT" | "INSURANCE" | "PHOTO" | "OTHER";
         };
         RecordRescheduleNoticeDto: {
             /**
@@ -31954,6 +32119,8 @@ export interface components {
              * @description Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to.
              */
             billToCustomerId?: string | null;
+            /** @description Who pays new tasks of the order. Other than CUSTOMER needs split invoicing. */
+            defaultCostBearer?: components["schemas"]["CostBearer"];
             scheduledStartAt?: string;
             scheduledEndAt?: string;
             /** @description Pickup time promised to the customer (ISO 8601). */
@@ -47196,6 +47363,49 @@ export interface operations {
             };
         };
     };
+    InvoicesController_getPayerAvailability: {
+        parameters: {
+            query: {
+                cost_bearer: "WARRANTY" | "GOODWILL";
+                vehicle_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayerAvailabilityDto"];
+                };
+            };
+        };
+    };
+    InvoicesController_closeInternalOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalOrderCloseDto"];
+                };
+            };
+        };
+    };
     InvoicesController_createDraft: {
         parameters: {
             query?: never;
@@ -55671,6 +55881,166 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+        };
+    };
+    WorkshopController_listDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderDocumentsDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_uploadDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @enum {string} */
+                    category?: "REPORT" | "INSURANCE" | "PHOTO" | "OTHER";
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleDocumentDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_deleteDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopController_setDocumentCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVehicleDocumentCategoryDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopController_restoreDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WorkshopController_documentContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                };
+            };
+        };
+    };
+    WorkshopController_orderPhotoContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                mediaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
                 };
             };
         };
