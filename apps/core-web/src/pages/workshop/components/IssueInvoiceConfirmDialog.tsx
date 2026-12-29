@@ -151,7 +151,10 @@ function IssueFailureNotes({
   )
 }
 
-/** Cancel, the draft preview and the issue button with the reason that locks it. */
+/**
+ * Cancel, the draft preview and the issue button with the reason that locks it. On a phone cancel and preview
+ * share one row, so the preview does not push "Abbrechen" down under the toast of a refused issue.
+ */
 function IssueConfirmFooter({
   isIssuing,
   zeroReason,
@@ -160,12 +163,13 @@ function IssueConfirmFooter({
 }: Pick<IssueInvoiceConfirmDialogProps, 'isIssuing' | 'previewButton' | 'onConfirm'> & { zeroReason: string | null }) {
   const { t } = useTranslation(['workshop', 'common'])
   return (
-    <AlertDialogFooter>
-      <AlertDialogCancel disabled={isIssuing} className='max-sm:min-h-11'>
+    <AlertDialogFooter className='max-sm:grid max-sm:grid-cols-2 max-sm:gap-2'>
+      {/* Without a preview cancel keeps the whole row. */}
+      <AlertDialogCancel disabled={isIssuing} className='max-sm:mt-0 max-sm:min-h-11 max-sm:[&:nth-last-child(2)]:col-span-2'>
         {t('common:actions.cancel')}
       </AlertDialogCancel>
       {previewButton}
-      <div className='flex flex-col gap-1'>
+      <div className='flex flex-col gap-1 max-sm:order-first max-sm:col-span-2'>
         <Button
           type='button'
           className='max-sm:min-h-11'

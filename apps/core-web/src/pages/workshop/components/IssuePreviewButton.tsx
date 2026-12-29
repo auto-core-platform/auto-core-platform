@@ -12,7 +12,7 @@ export function IssuePreviewButton({ binding, disabled }: { binding: WorkOrderDe
       page={draft.page}
       variant='outline'
       showIcon={false}
-      className='max-sm:mt-2 max-sm:min-h-11 sm:ml-2'
+      className='max-sm:min-h-11 sm:ml-2'
       loading={draft.previewPending}
       aria-busy={draft.previewPending}
       disabled={disabled}
