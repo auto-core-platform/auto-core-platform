@@ -76,7 +76,9 @@ describe('PartSuccessorNotice (AUT-4058)', () => {
 
   it('WHEN the part is superseded THEN the line names the successor with stock and bin', async () => {
     renderWithOrder(notice())
-    expect(await screen.findByText('Ersetzt durch 06J-115-561-B · Bestand 25 · Fach A-01')).toBeTruthy()
+    expect((await screen.findByTestId('part-successor-line-1')).textContent).toBe(
+      'Ersetzt durch 06J-115-561-B · Bestand 25 · Fach A-01Durch Nachfolger ersetzen',
+    )
   })
 
   it('WHEN "Durch Nachfolger ersetzen" is clicked THEN the successor takes the line in one save', async () => {
@@ -122,8 +124,9 @@ describe('PartSuccessorNotice (AUT-4058)', () => {
 
   it('WHEN the pick drawer shows the line THEN it names the successor and offers the step', async () => {
     renderWithOrder(<PickLineSuccessor order={order} lineId="line-1" ordered={0} />)
-    expect(await screen.findByText('Ersetzt durch 06J-115-561-B · Bestand 25 · Fach A-01')).toBeTruthy()
-    expect(await button()).toBeTruthy()
+    expect((await screen.findByTestId('part-successor-line-1')).textContent).toBe(
+      'Ersetzt durch 06J-115-561-B · Bestand 25 · Fach A-01Durch Nachfolger ersetzen',
+    )
   })
 
   it('WHEN a quantity of the line is on order THEN the pick drawer offers no replacement', async () => {

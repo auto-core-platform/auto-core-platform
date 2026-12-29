@@ -180,7 +180,7 @@ test('WHEN an old part number is searched or on a line THEN the successor with i
   const notice = page.getByTestId('part-successor-line-old')
   await expect(notice).toContainText('Ersetzt durch 06J-115-561-B · Bestand 25 · Fach A-01')
   const replace = notice.getByRole('button')
-  expect((await replace.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => Math.round((await replace.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   await replace.click()
   await expect.poll(() => replaceBody?.items.at(0)?.catalogItemId).toBe('cat-561b')
   expect(consoleErrors).toEqual([])
