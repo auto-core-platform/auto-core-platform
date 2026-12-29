@@ -34,6 +34,7 @@ import { buildPayerProposal } from './workshop-payer-proposal.js';
 import { normalizeWorkshopOrder } from './workshop-order.helpers.js';
 import {
   computeWorkshopLaborSummary,
+  runningStartsByTask,
   sumTrackedHoursByTask,
 } from './workshop-labor-summary.helpers.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
@@ -70,6 +71,7 @@ import {
 } from './workshop-pick-approval.js';
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 
+import { VehicleDocumentService } from '../vehicle-document/vehicle-document.service.js';
 import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import {
   loadOrderApprovalLimitCheck,
@@ -91,6 +93,7 @@ export class WorkshopIntakeService {
   private readonly defaultLocations?: CatalogItemDefaultLocationService;
   private readonly estimateSignatures?: WorkshopEstimateSignatureService;
   private readonly bookingNotifications: OnlineBookingNotificationService;
+  private readonly vehicleDocuments?: VehicleDocumentService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -106,6 +109,7 @@ export class WorkshopIntakeService {
     @Optional() auditService?: AuditService,
     @Optional() defaultLocations?: CatalogItemDefaultLocationService,
     @Optional() estimateSignatures?: WorkshopEstimateSignatureService,
+    @Optional() vehicleDocuments?: VehicleDocumentService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -120,6 +124,7 @@ export class WorkshopIntakeService {
     this.auditService = auditService;
     this.defaultLocations = defaultLocations;
     this.estimateSignatures = estimateSignatures;
+    this.vehicleDocuments = vehicleDocuments;
   }
 
   private getServices(): WorkshopIntakeServices {
@@ -136,6 +141,7 @@ export class WorkshopIntakeService {
       defaultLocations: this.defaultLocations,
       estimateSignatures: this.estimateSignatures,
       bookingNotifications: this.bookingNotifications,
+      vehicleDocuments: this.vehicleDocuments,
     };
   }
 
@@ -315,6 +321,7 @@ export class WorkshopIntakeService {
       tasks: Array<
         NonNullable<T['tasks']>[number] & {
           trackedHours: number;
+          runningStartedAt: string[];
           has_pickerl_checklist: boolean;
         }
       >;
@@ -328,16 +335,15 @@ export class WorkshopIntakeService {
       { tenantId, entityType: ImportEntityType.OPEN_WORKSHOP_ORDER },
       [{ id: order.id }],
     );
-    const trackedHours = sumTrackedHoursByTask(
-      await services.prisma.laborEntry.findMany({
-        where: {
-          tenant_id: tenantId,
-          workshop_task_id: { in: orderTasks.map((task) => task.id) },
-          ended_at: { not: null },
-        },
-        select: { workshop_task_id: true, started_at: true, ended_at: true },
-      }),
-    );
+    const laborEntries = await services.prisma.laborEntry.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_task_id: { in: orderTasks.map((task) => task.id) },
+      },
+      select: { workshop_task_id: true, started_at: true, ended_at: true },
+    });
+    const trackedHours = sumTrackedHoursByTask(laborEntries);
+    const runningStarts = runningStartsByTask(laborEntries);
     const withChecklist = await findTaskIdsWithPickerlChecklist(
       services.prisma,
       tenantId,
@@ -374,6 +380,7 @@ export class WorkshopIntakeService {
       tasks: orderTasks.map((task) => ({
         ...task,
         trackedHours: trackedHours.get(task.id) ?? 0,
+        runningStartedAt: runningStarts.get(task.id) ?? [],
         has_pickerl_checklist: withChecklist.has(task.id),
       })),
     };

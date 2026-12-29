@@ -435,7 +435,7 @@ function assertPartiesChangeable(order: PartyOrder): void {
 export interface ExecutePartyChangeParams {
   services: Pick<
     WorkshopIntakeServices,
-    'prisma' | 'auditService' | 'tenantContext'
+    'prisma' | 'auditService' | 'tenantContext' | 'vehicleDocuments'
   >;
   tenantId: string;
   siteId: string;
@@ -565,17 +565,28 @@ export async function executePartyChange(params: ExecutePartyChangeParams) {
     throw new Error('AuditService is required to change customer or vehicle');
   }
   const where = { id, tenant_id: tenantId, site_id: siteId };
-  return services.prisma.$transaction(async (tx) => {
-    await lockWorkshopOrderForUpdate(tx, tenantId, id);
-    const order = await tx.workshopOrder.findFirstOrThrow({ where });
-    assertPartiesChangeable(order);
-    const changed = changedParties(order, dto);
-    if (changed.customerId !== undefined || changed.vehicleId !== undefined) {
-      await writeParties(tx, params, order, changed);
-    }
-    return tx.workshopOrder.findFirstOrThrow({
-      where,
-      include: ORDER_WITH_INVOICE_RELATIONS,
+  const change = (repoint?: (tx: Db) => Promise<void>) =>
+    services.prisma.$transaction(async (tx) => {
+      await lockWorkshopOrderForUpdate(tx, tenantId, id);
+      const order = await tx.workshopOrder.findFirstOrThrow({ where });
+      assertPartiesChangeable(order);
+      const changed = changedParties(order, dto);
+      if (changed.customerId !== undefined || changed.vehicleId !== undefined) {
+        await writeParties(tx, params, order, changed);
+        await repoint?.(tx);
+      }
+      return tx.workshopOrder.findFirstOrThrow({
+        where,
+        include: ORDER_WITH_INVOICE_RELATIONS,
+      });
     });
-  });
+  if (dto.vehicleId === undefined) return change();
+  if (!services.vehicleDocuments) {
+    throw new Error('VehicleDocumentService is required to change the vehicle');
+  }
+  // AUT-4038: the order's files follow it to the other vehicle.
+  return services.vehicleDocuments.withFilesMoved(
+    { tenantId, vehicleId: dto.vehicleId, workshopOrderId: id },
+    change,
+  );
 }
