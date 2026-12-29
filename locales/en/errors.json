@@ -2131,6 +2131,7 @@
     "WORKSHOP_ORDER_WORK_STARTED": "Work has started. Use “Stop work” instead.",
     "WORKSHOP_PACKAGE_NO_VALID_VERSION": "No package version is valid for this vehicle today.",
     "WORKSHOP_PARTS_RETURN_LOCATION_REQUIRED": "No active return bin found for staged parts. Please select a storage bin.",
+    "WORKSHOP_PART_ASSIGNMENT_NOT_UNDOABLE": "The part was already picked or ordered. Undo is no longer possible.",
     "WORKSHOP_PART_NOT_ISSUED": "No issue to undo.",
     "WORKSHOP_PART_NOT_STAGED": "Nothing staged for this part. Pick it first.",
     "WORKSHOP_PART_REQUEST_NOT_OPEN": "This part request is no longer open.",

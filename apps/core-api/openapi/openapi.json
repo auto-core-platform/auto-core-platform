@@ -20941,6 +20941,30 @@
         ]
       }
     },
+    "/api/workshop/part-requests/{lineItemId}/assign/undo": {
+      "post": {
+        "operationId": "WorkshopController_undoPartRequestAssignment",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request is open again."
+          }
+        },
+        "summary": "Undo the article assignment of a part request",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/part-requests/{lineItemId}/pick-exclusion": {
       "post": {
         "operationId": "WorkshopController_setPartPickExclusion",
@@ -57508,6 +57532,9 @@
           "quantity_available": {
             "type": "number"
           },
+          "quantity_on_hand": {
+            "type": "number"
+          },
           "availability_clamped": {
             "type": "boolean",
             "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
@@ -57738,6 +57765,9 @@
             ]
           },
           "quantity_available": {
+            "type": "number"
+          },
+          "quantity_on_hand": {
             "type": "number"
           },
           "availability_clamped": {
@@ -89342,6 +89372,14 @@
           "orderNumber": {
             "type": "string"
           },
+          "vehicleName": {
+            "type": "string",
+            "description": "Make and model, empty when unknown."
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
           "taskId": {
             "type": "string"
           },
@@ -89392,6 +89430,8 @@
           "lineItemId",
           "orderId",
           "orderNumber",
+          "vehicleName",
+          "plate",
           "taskId",
           "taskTitle",
           "itemNo",
