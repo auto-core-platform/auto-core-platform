@@ -2285,6 +2285,8 @@ test.describe('Blueprint: Workshop Planner', () => {
     await mockJson(page, '/api/online-booking/requests/summary', { count: 0, nextExpiresAt: null })
     await mockJson(page, '/api/online-booking/requests', { items: [] })
     await setupPlannerRoutes(page)
+    // AUT-4131: a chosen duration or type asks for the next free times.
+    await mockJson(page, '/api/workshop/planner/slots', { timezone: 'Europe/Vienna', durationMinutes: 120, workdayMinutes: 570, slots: [], hasMore: false })
     const typeRequests: string[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/appointment-types'), (route) => {
       typeRequests.push(route.request().url())
@@ -2719,7 +2721,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
 
     // Negative: whatever blocks the sheet, a disabled planner button always has a visible reason line.
-    test(`AUT-2480: no disabled planner button is without a reason line at ${width}px`, async ({ page }) => {
+    test(`AUT-2480: no disabled planner button is without a reason line at ${width}px`, async ({ page }, testInfo) => {
       await mockShellRoutes(page)
       await page.setViewportSize({ width, height: 812 })
       await setupPlannerRoutes(page)
@@ -2730,6 +2732,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       await expectReasonUnderButton(submit, reasons.filter({ hasText: P.createSheet.reason.vehicle }), P.createSheet.reason.vehicle)
       // One line for the submit button, none for the duration buttons: they work without a date (AUT-4131).
       await expect(reasons).toHaveCount(1)
+      await testInfo.attach(`aut-2480-planner-blank-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
