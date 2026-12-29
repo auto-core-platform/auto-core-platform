@@ -706,6 +706,49 @@ describe('Open loaner cost (e2e)', () => {
     expect(Number(issued.total_gross)).toBe(89);
   });
 
+  it.each(['GOODWILL', 'WARRANTY'])(
+    'invoices the customer charges of a loan whose days are %s, and keeps the days',
+    async (bearer) => {
+      await prisma.financeSettings.upsert({
+        where: { tenant_id: tenant.tenantId },
+        update: { split_invoicing_enabled: true },
+        create: {
+          tenant_id: tenant.tenantId,
+          fiscal_year_start_month: 1,
+          next_invoice_number: 1,
+          invoice_prefix: 'RE-{YYYY}-',
+          workshop_order_prefix: 'WO-{YYYY}-',
+          split_invoicing_enabled: true,
+        },
+      });
+      await setUpCharges();
+      const id = await handOver();
+      await returnLoan(id, {
+        costBearer: bearer,
+        feeReason: 'Vom Haus getragen',
+      }).expect(201);
+      await addCharges(id, [{ kind: 'TOLL', amountCents: 900 }]).expect(201);
+      await expect(openFees()).resolves.toMatchObject([
+        {
+          costBearer: bearer,
+          customerBillable: true,
+          amountCents: DAILY_RATE_CENTS + 900,
+          houseAmountCents: DAILY_RATE_CENTS,
+        },
+      ]);
+
+      await invoiceFee(id).expect(201);
+
+      await expect(openFees()).resolves.toMatchObject([
+        {
+          costBearer: bearer,
+          customerBillable: false,
+          amountCents: DAILY_RATE_CENTS,
+        },
+      ]);
+    },
+  );
+
   it('refuses a fine without the notice and a cost of another tenant', async () => {
     await setUpCharges();
     const id = await handOver();

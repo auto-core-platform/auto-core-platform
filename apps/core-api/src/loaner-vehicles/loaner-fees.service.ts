@@ -54,6 +54,37 @@ const feeInclude = (tenantId: string) => ({
   },
 });
 
+/** Amounts and bearer of one open loan. Further charges are always borne by the customer. */
+function describeOpenCost(
+  row: {
+    fee_quantity_days: number | null;
+    fee_unit_price_cents: number | null;
+    fee_cost_bearer: CostBearer | null;
+    charges: readonly { amount_cents: number }[];
+  },
+  rentalOpen: boolean,
+  withAmounts: boolean,
+) {
+  const rentalCents = rentalOpen
+    ? (row.fee_quantity_days ?? 0) * (row.fee_unit_price_cents ?? 0)
+    : 0;
+  const costBearer =
+    (rentalOpen ? row.fee_cost_bearer : null) ?? CostBearer.CUSTOMER;
+  const house = costBearer !== CostBearer.CUSTOMER;
+  return {
+    costBearer,
+    customerBillable: !house || row.charges.length > 0,
+    ...(withAmounts && {
+      amountCents: row.charges.reduce(
+        (sum, charge) => sum + charge.amount_cents,
+        rentalCents,
+      ),
+      // Days the house or the manufacturer bears, apart from the customer's charges.
+      ...(house && { houseAmountCents: rentalCents }),
+    }),
+  };
+}
+
 /** The loaner cost that did not go onto a workshop order: list it, invoice it once, or waive it. */
 const LOANER_FEE_CREDIT_REASON =
   'Automatic: loaner fee for a use that already happened';
@@ -96,20 +127,9 @@ export class LoanerFeesService {
     return {
       data: rows.map((row) => {
         const open = rentalOpen.has(row.id);
-        const rentalCents = open
-          ? (row.fee_quantity_days ?? 0) * (row.fee_unit_price_cents ?? 0)
-          : 0;
         return {
           booking: mapLoanerBooking(row, canReadCustomer),
-          ...(canReadCustomer && {
-            amountCents: row.charges.reduce(
-              (sum, charge) => sum + charge.amount_cents,
-              rentalCents,
-            ),
-          }),
-          // Further charges are always borne by the customer.
-          costBearer:
-            (open ? row.fee_cost_bearer : null) ?? CostBearer.CUSTOMER,
+          ...describeOpenCost(row, open, canReadCustomer),
         };
       }),
     };

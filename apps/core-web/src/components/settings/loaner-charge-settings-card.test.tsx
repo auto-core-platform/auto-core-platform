@@ -59,6 +59,20 @@ describe('LoanerChargeSettingsCard (AUT-3993)', () => {
     })
   })
 
+  it('saves the changed tax type of one cost kind', async () => {
+    renderCard()
+    const fine = await screen.findByRole('combobox', { name: 'Strafe' })
+    fireEvent.click(fine)
+    fireEvent.click(screen.getByRole('option', { name: 'Normalsteuersatz' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Leihwagen-Kosten speichern' }))
+
+    await waitFor(() => expect(put()).toBeDefined())
+    expect(JSON.parse(String(put()?.[1]?.body))).toEqual({
+      ...stored,
+      taxTypes: { ...stored.taxTypes, FINE: 'STANDARD' },
+    })
+  })
+
   it('refuses an amount that is none', async () => {
     renderCard()
     fireEvent.change(await screen.findByLabelText('Literpreis (€, inkl. USt)'), { target: { value: 'abc' } })

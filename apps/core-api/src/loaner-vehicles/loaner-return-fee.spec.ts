@@ -569,6 +569,72 @@ describe('LoanerVehiclesService.returnBooking further charges (AUT-3993)', () =>
     expect(handling.revenue_group_name).toBeUndefined();
   });
 
+  // The tax table of the ticket: every kind in both countries.
+  it.each(
+    (
+      [
+        ['AT', 20],
+        ['DE', 19],
+      ] as const
+    ).flatMap(([country, standard]) =>
+      (
+        [
+          ['FUEL', standard],
+          ['EXTRA_KM', standard],
+          ['CLEANING', standard],
+          ['TOLL', standard],
+          ['FINE', 0],
+          ['FINE_HANDLING', standard],
+          ['DAMAGE', 0],
+        ] as const
+      ).map(([kind, rate]) => ({ country, kind, rate })),
+    ),
+  )('books $kind at $rate % in $country', async ({ country, kind, rate }) => {
+    const { service, lineCreate, tx } = setup({ orderId: 'o-1' });
+    tx.site.findFirst.mockResolvedValue({
+      legal_entity: { country_iso: country },
+    });
+
+    await service.returnBooking('b-1', {
+      ...dto,
+      charges: [{ kind, amountCents: 3600, attachmentDataUrl: notice }],
+    });
+
+    const line = lineCreate.mock.calls[1][0].data;
+    expect(Number(line.tax_rate)).toBe(rate);
+    expect(line.tax_reason).toBe(rate === 0 ? 'Schadenersatz' : undefined);
+    expect(line.revenue_group_name).toBe(
+      rate === 0 ? 'Nicht steuerbar' : undefined,
+    );
+  });
+
+  it('books a kind with the tax type stored in the settings', async () => {
+    const { service, lineCreate, tx } = setup({ orderId: 'o-1' });
+    tx.loanerChargeSettings.findFirst.mockResolvedValue({
+      non_taxable_revenue_group_id: 7,
+      tax_types: { FINE: 'STANDARD', TOLL: 'NON_TAXABLE' },
+    });
+
+    await service.returnBooking('b-1', {
+      ...dto,
+      charges: [
+        { kind: 'FINE', amountCents: 3600, attachmentDataUrl: notice },
+        { kind: 'TOLL', amountCents: 900 },
+      ],
+    });
+
+    const [fine, toll] = lineCreate.mock.calls
+      .slice(1)
+      .map(([call]) => call.data);
+    expect(fine.description).toBe('Weiterverrechnete Strafe');
+    expect(Number(fine.tax_rate)).toBe(20);
+    expect(fine.tax_reason).toBeUndefined();
+    expect(toll.description).toBe(
+      'Maut (nicht steuerbar, Schadenersatz)',
+    );
+    expect(Number(toll.tax_rate)).toBe(0);
+  });
+
   it('keeps the charges open without a workshop order', async () => {
     const { service, lineCreate, tx } = setup({ orderId: null });
 

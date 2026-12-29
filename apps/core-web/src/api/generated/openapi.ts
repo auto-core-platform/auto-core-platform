@@ -31624,8 +31624,15 @@ export interface components {
             booking: components["schemas"]["LoanerBookingResponseDto"];
             /** @description Amount incl. VAT; omitted without customer.read. */
             amountCents?: number;
-            /** @enum {string} */
+            /**
+             * @description Bearer of the open days; CUSTOMER once only charges are open.
+             * @enum {string}
+             */
             costBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+            /** @description Something can be invoiced to the customer: open charges, or open days the customer bears. */
+            customerBillable: boolean;
+            /** @description Days not borne by the customer, part of amountCents; omitted without customer.read. */
+            houseAmountCents?: number;
         };
         OpenLoanerFeeListDto: {
             data: components["schemas"]["OpenLoanerFeeDto"][];

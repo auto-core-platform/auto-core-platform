@@ -261,6 +261,80 @@ describe('Stop started work on a workshop order (AUT-3202 e2e)', () => {
     expect(items.map((item) => Number(item.quantity))).toEqual([1.5]);
   });
 
+  /** A loaner fine that already sits on the order as its own line (AUT-3993). */
+  async function addLoanerChargeLine(orderId: string, taskId: string) {
+    const car = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Fabia',
+        year: 2022,
+      },
+    });
+    const loaner = await prisma.loanerVehicle.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        vehicle_id: car.id,
+        display_name: 'Pool Fabia',
+      },
+    });
+    const booking = await prisma.loanerBooking.create({
+      data: {
+        tenant_id: tenantId,
+        loaner_vehicle_id: loaner.id,
+        customer_id: customerId,
+        workshop_order_id: orderId,
+        planned_from: new Date(Date.now() - 2 * HOUR_MS),
+        planned_to: new Date(Date.now() - HOUR_MS),
+        status: 'RETURNED',
+      },
+    });
+    const line = await prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: taskId,
+        type: 'FEE',
+        part_execution_status: null,
+        item_no: 'LEIH',
+        description: 'Maut',
+        quantity: 1,
+        unit_price: 10,
+        tax_rate: 20,
+      },
+    });
+    await prisma.loanerCharge.create({
+      data: {
+        tenant_id: tenantId,
+        booking_id: booking.id,
+        kind: 'TOLL',
+        description: 'Maut',
+        amount_cents: 1200,
+        tax_type: 'STANDARD',
+        tax_rate: 20,
+        fee_line_item_id: line.id,
+      },
+    });
+    return line.id;
+  }
+
+  it('WHEN time is billed THEN a loaner charge line survives and is invoiced', async () => {
+    const { orderId, taskId } = await startedOrder();
+    const lineId = await addLoanerChargeLine(orderId, taskId);
+
+    await abort(orderId, billTime).expect(200);
+
+    const { task } = await stateOf(orderId);
+    expect(task.line_items.map((line) => line.id)).toContain(lineId);
+    const invoice = await staffPost(
+      `/api/workshop/orders/${orderId}/create-invoice`,
+    ).expect(201);
+    const items = await prisma.invoiceItem.findMany({
+      where: { invoice_id: (invoice.body as { id: string }).id },
+    });
+    expect(items.map((item) => item.description)).toContain('Maut');
+  });
+
   it('WHEN time is billed THEN a priced part without a catalog article is cancelled and not invoiced', async () => {
     const { orderId, taskId } = await startedOrder();
     await prisma.workshopTaskLineItem.updateMany({

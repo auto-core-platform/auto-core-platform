@@ -265,6 +265,44 @@ describe('LoanerFeesService open charges (AUT-3993)', () => {
     });
   });
 
+  it.each([
+    ['goodwill days with a charge', 'GOODWILL', [fine], true, 2 * 3900],
+    ['warranty days with a charge', 'WARRANTY', [fine], true, 2 * 3900],
+    ['goodwill days alone', 'GOODWILL', [], false, 2 * 3900],
+    ['customer days alone', 'CUSTOMER', [], true, undefined],
+  ] as const)(
+    'says whether %s can be invoiced',
+    async (_case, bearer, charges, billable, house) => {
+      const booking = {
+        ...listed(),
+        fee_cost_bearer: bearer,
+        charges: [...charges],
+      };
+      const { service, prisma } = setup(
+        SalesOrderStatus.CANCELLED,
+        'AT',
+        undefined,
+        booking,
+      );
+      prisma.loanerBooking.findMany.mockImplementation(
+        ({ select }: { select?: unknown }) =>
+          Promise.resolve(select ? [{ id: booking.id }] : [booking]),
+      );
+      Object.assign(service, {
+        authorization: { assertReadAccess: jest.fn() },
+        tenantContext: {
+          getTenantId: () => Promise.resolve('t-1'),
+          getAuthenticatedUser: () => ({ role: 'ADMIN' }),
+        },
+      });
+
+      const { data } = await service.listOpen();
+
+      expect(data[0].customerBillable).toBe(billable);
+      expect(data[0].houseAmountCents).toBe(house);
+    },
+  );
+
   it('waives the days and every open charge together', async () => {
     const booking = listed();
     const { service, prisma, salesOrders } = setup(

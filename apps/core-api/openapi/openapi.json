@@ -99988,12 +99988,22 @@
               "WARRANTY",
               "GOODWILL",
               "INTERNAL"
-            ]
+            ],
+            "description": "Bearer of the open days; CUSTOMER once only charges are open."
+          },
+          "customerBillable": {
+            "type": "boolean",
+            "description": "Something can be invoiced to the customer: open charges, or open days the customer bears."
+          },
+          "houseAmountCents": {
+            "type": "number",
+            "description": "Days not borne by the customer, part of amountCents; omitted without customer.read."
           }
         },
         "required": [
           "booking",
-          "costBearer"
+          "costBearer",
+          "customerBillable"
         ]
       },
       "OpenLoanerFeeListDto": {
