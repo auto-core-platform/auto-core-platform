@@ -455,6 +455,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 50000,
         fuelOut: 80,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(201);
 
@@ -487,7 +488,12 @@ describe('Loaner vehicles (e2e)', () => {
       request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ fuelOut: 80, driverLicenceChecked: true, ...body });
+        .send({
+          fuelOut: 80,
+          driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+          ...body,
+        });
     moveClockToStart(first);
     await handOver(first.id, { odometerOut: 18000 }).expect(201);
     await request(app.getHttpServer())
@@ -546,6 +552,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut,
         fuelOut: 80,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       }).expect(201);
       return booking;
     }
@@ -631,6 +638,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 10150,
         fuelOut: 75,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       }).expect(201);
     });
 
@@ -780,7 +788,12 @@ describe('Loaner vehicles (e2e)', () => {
       await request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ odometerOut: 100, fuelOut: 80, driverLicenceChecked: true })
+        .send({
+          odometerOut: 100,
+          fuelOut: 80,
+          driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+        })
         .expect(201);
       const returned = await request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${booking.id}/return`)
@@ -868,6 +881,7 @@ describe('Loaner vehicles (e2e)', () => {
           odometerOut: 100,
           fuelOut: 80,
           driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
           newDamages: [{ zone: 'ROOF', note: 'Delle Dach' }],
         })
         .expect(201);
@@ -955,6 +969,7 @@ describe('Loaner vehicles (e2e)', () => {
           odometerOut: 150,
           fuelOut: 80,
           driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
           newDamages: [{ zone: 'FRONT', note }],
         })
         .expect(201);
@@ -1039,6 +1054,7 @@ describe('Loaner vehicles (e2e)', () => {
           odometerOut: 100,
           fuelOut: 80,
           driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
           newDamages: Array.from({ length: 5 }, () => ({
             zone: 'ROOF',
             note: 'Delle',
@@ -1219,6 +1235,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 1000,
         fuelOut: 50,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(201);
 
@@ -1249,6 +1266,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 2000,
         fuelOut: 60,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(201);
 
@@ -1441,6 +1459,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 1000,
         fuelOut: 80,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       }).expect(201);
       return booking;
     }
@@ -1522,6 +1541,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 1200,
         fuelOut: 50,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
         timeReason: 'FORGOTTEN',
       };
       const tooEarly = await post(`${next.id}/hand-over`, {
@@ -1795,7 +1815,12 @@ describe('Loaner vehicles (e2e)', () => {
       await request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ odometerOut: 1000, fuelOut: 50, driverLicenceChecked: true })
+        .send({
+          odometerOut: 1000,
+          fuelOut: 50,
+          driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+        })
         .expect(201);
     }
 
@@ -1868,6 +1893,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 1000,
         fuelOut: 50,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(201);
 
@@ -2086,6 +2112,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 4000,
         fuelOut: 70,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(201);
 
@@ -2116,6 +2143,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 5000,
         fuelOut: 65,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(201);
 
@@ -2166,7 +2194,12 @@ describe('Loaner vehicles (e2e)', () => {
       request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ odometerOut, fuelOut: 70, driverLicenceChecked: true });
+        .send({
+          odometerOut,
+          fuelOut: 70,
+          driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+        });
     const patchVehicle = (data: Record<string, unknown>) =>
       request(app.getHttpServer())
         .patch(`/api/workshop/loaner-vehicles/${loanerVehicleId}`)
@@ -2209,7 +2242,12 @@ describe('Loaner vehicles (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${booking.id}/hand-over`)
       .set('Authorization', `Bearer ${authToken}`)
-      .send({ odometerOut: 5000, fuelOut: 70, driverLicenceChecked: true })
+      .send({
+        odometerOut: 5000,
+        fuelOut: 70,
+        driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+      })
       .expect(201);
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${booking.id}/return`)
@@ -2228,6 +2266,7 @@ describe('Loaner vehicles (e2e)', () => {
       odometerOut: 5000,
       fuelOut: 80,
       driverLicenceChecked: true,
+      drivers: [{ isCustomer: true, licenceNoExpiry: true }],
     };
     const handOver = (id: string, body: Record<string, unknown>) =>
       request(app.getHttpServer())
@@ -2321,6 +2360,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 3000,
         fuelOut: 70,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(201);
 
@@ -2332,6 +2372,7 @@ describe('Loaner vehicles (e2e)', () => {
         odometerOut: 3100,
         fuelOut: 60,
         driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
       })
       .expect(409);
 
@@ -2349,7 +2390,12 @@ describe('Loaner vehicles (e2e)', () => {
     await request(app.getHttpServer())
       .post(`/api/workshop/loaner-bookings/${first.id}/hand-over`)
       .set('Authorization', `Bearer ${authToken}`)
-      .send({ odometerOut: 3000, fuelOut: 70, driverLicenceChecked: true })
+      .send({
+        odometerOut: 3000,
+        fuelOut: 70,
+        driverLicenceChecked: true,
+        drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+      })
       .expect(201);
 
     const rejected = await request(app.getHttpServer())
@@ -2768,7 +2814,12 @@ describe('Loaner vehicles (e2e)', () => {
       await request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${created.id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ odometerOut: 1000, fuelOut: 80, driverLicenceChecked: true })
+        .send({
+          odometerOut: 1000,
+          fuelOut: 80,
+          driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+        })
         .expect(201);
       return created;
     }
@@ -2895,7 +2946,12 @@ describe('Loaner vehicles (e2e)', () => {
       await request(app.getHttpServer())
         .post(`/api/workshop/loaner-bookings/${created.id}/hand-over`)
         .set('Authorization', `Bearer ${authToken}`)
-        .send({ odometerOut: 1000, fuelOut: 50, driverLicenceChecked: true })
+        .send({
+          odometerOut: 1000,
+          fuelOut: 50,
+          driverLicenceChecked: true,
+          drivers: [{ isCustomer: true, licenceNoExpiry: true }],
+        })
         .expect(201);
       const idsOverdue = async () => {
         const res = await request(app.getHttpServer())

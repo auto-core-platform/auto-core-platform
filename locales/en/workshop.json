@@ -3110,6 +3110,26 @@
         "beforeHandover": "Is before the handover",
         "reason": "Choose a reason"
       }
+    },
+    "drivers": {
+      "driver": "Driver",
+      "additional": "Additional driver {{number}}",
+      "customerDrives": "Customer drives",
+      "name": "Name",
+      "street": "Street",
+      "zip": "Postcode",
+      "city": "City",
+      "country": "Country",
+      "validUntil": "Valid until",
+      "noExpiry": "No expiry date",
+      "licenceClass": "Class",
+      "add": "Add another driver",
+      "remove": "Remove driver",
+      "abroad": "Trip abroad allowed",
+      "countries": "Countries",
+      "missing": "Entry missing",
+      "expired": "Licence expired",
+      "expiredReason": "Driving licence expired"
     }
   },
   "taskList": {
@@ -3811,7 +3831,15 @@
     "newAtReturn": "New at return",
     "noNewDamages": "No new damage",
     "photos": "Damage photos",
-    "photoLoading": "Loading photo …"
+    "photoLoading": "Loading photo …",
+    "driversSection": "Drivers",
+    "additionalDriver": "Additional driver: {{name}}",
+    "licenceClass": "Class {{value}}",
+    "validUntil": "valid until {{date}}",
+    "noExpiry": "no expiry date",
+    "licenceDeleted": "Licence data deleted",
+    "driverDeleted": "Name deleted",
+    "abroad": "Trip abroad allowed"
   },
   "checkIn": {
     "absent": {
