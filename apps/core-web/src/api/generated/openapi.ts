@@ -6905,6 +6905,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/pick-scan-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_lookupPickScanCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/pick-parts": {
         parameters: {
             query?: never;
@@ -27871,6 +27887,8 @@ export interface components {
             onOrderQty?: number;
             /** @description EAN of the linked catalog item (order detail and pick list); used to match scanner input. */
             ean?: string | null;
+            /** @description OE numbers of the linked catalog item, upper case without separators (order detail and pick list); used to match scanner input. */
+            oemCodes?: string[];
             unitPrice: number;
             /** @description Line discount in percent (AUT-4354); absent without one. */
             lineDiscountPercent?: number;
@@ -28838,6 +28856,13 @@ export interface components {
             totes: components["schemas"]["WorkshopStagingToteDto"][];
             /** Format: uuid */
             suggestedLocationId: string | null;
+        };
+        WorkshopPickScanPartDto: {
+            name: string;
+            brand: string | null;
+        };
+        WorkshopPickScanCodeResponseDto: {
+            part: components["schemas"]["WorkshopPickScanPartDto"] | null;
         };
         PickWorkshopPartsLineDto: {
             /** Format: uuid */
@@ -54991,6 +55016,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopStagingTotesResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_lookupPickScanCode: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Article behind a scanned code, null when unknown. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPickScanCodeResponseDto"];
                 };
             };
         };

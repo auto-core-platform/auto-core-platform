@@ -267,6 +267,14 @@ export class WorkshopTaskLineItemResponseDto {
   })
   ean?: string | null;
 
+  @ApiProperty({
+    type: [String],
+    required: false,
+    description:
+      'OE numbers of the linked catalog item, upper case without separators (order detail and pick list); used to match scanner input.',
+  })
+  oemCodes?: string[];
+
   @ApiProperty()
   unitPrice!: number;
 

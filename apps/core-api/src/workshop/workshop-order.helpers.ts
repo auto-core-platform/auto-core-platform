@@ -261,6 +261,7 @@ function onOrderQuantityField(line: LineWithReservations) {
 type LineWithCatalogItem = {
   catalog_item?: {
     ean: string | null;
+    oem_normalized?: string[];
     unit: string;
     cost_price?: Prisma.Decimal | null;
   } | null;
@@ -291,10 +292,17 @@ function belowCostField(
   return cost != null && price.gt(0) && net.lt(cost) ? { belowCost: true } : {};
 }
 
-/** AUT-2052/2057: EAN and unit of the linked catalog item (order detail only), for scan matching and pick quantities. */
+/** AUT-2052/2057/4097: EAN, OE codes and unit of the linked catalog item (order detail only), for scan matching and pick quantities. */
 function catalogItemFields(line: LineWithCatalogItem) {
   return line.catalog_item
-    ? { ean: line.catalog_item.ean, unit: line.catalog_item.unit }
+    ? {
+        ean: line.catalog_item.ean,
+        unit: line.catalog_item.unit,
+        // Left out of the JSON for an article without OE numbers.
+        oemCodes: line.catalog_item.oem_normalized?.length
+          ? line.catalog_item.oem_normalized
+          : undefined,
+      }
     : {};
 }
 

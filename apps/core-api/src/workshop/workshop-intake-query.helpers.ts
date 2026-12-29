@@ -262,6 +262,7 @@ export function buildOrderDetailInclude(tenantId: string) {
               select: {
                 unit: true,
                 ean: true,
+                oem_normalized: true,
                 cost_price: true,
                 is_starter_battery: true,
               },

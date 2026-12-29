@@ -54,6 +54,10 @@ import {
   WorkshopStagingTotesResponseDto,
   WorkshopTaskResponseDto,
 } from './dto/index.js';
+import {
+  WorkshopPickScanCodeQueryDto,
+  WorkshopPickScanCodeResponseDto,
+} from './dto/workshop-pick-scan-lookup.dto.js';
 import { WorkshopDeductionAccountDto } from './dto/workshop-deduction-account.dto.js';
 import { WorkshopPartSuccessorsResponseDto } from './dto/workshop-part-successors.dto.js';
 import * as line from './workshop-catalog-line.service.js';
@@ -376,6 +380,20 @@ export class WorkshopOrderTasksController {
   getStagingTotes(@Param('id') orderId: string) {
     this.logAction('getStagingTotes');
     return this.pickPartsService.getStagingTotes(orderId);
+  }
+
+  @Get('orders/:id/pick-scan-code')
+  @ApiOperation({ operationId: 'WorkshopController_lookupPickScanCode' })
+  @ApiOkResponse({
+    description: 'Article behind a scanned code, null when unknown.',
+    type: WorkshopPickScanCodeResponseDto,
+  })
+  lookupPickScanCode(
+    @Param('id') orderId: string,
+    @Query() query: WorkshopPickScanCodeQueryDto,
+  ) {
+    this.logAction('lookupPickScanCode');
+    return this.pickPartsService.lookupScanCode(orderId, query.code);
   }
 
   @Post('orders/:id/pick-parts')
