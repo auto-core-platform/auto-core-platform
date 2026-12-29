@@ -192,6 +192,7 @@ describe('PartSupplyService', () => {
         },
       ],
       missingLineIds: [],
+      stock: [],
     });
   });
 
@@ -205,6 +206,7 @@ describe('PartSupplyService', () => {
     await expect(service.forWorkshopOrder('wo-1', NOW)).resolves.toEqual({
       lines: [],
       missingLineIds: [],
+      stock: [],
     });
   });
 
@@ -221,6 +223,7 @@ describe('PartSupplyService', () => {
       await expect(service.forSalesOrder('so-1', NOW)).resolves.toEqual({
         lines: [],
         missingLineIds: [],
+      stock: [],
       });
     },
   );

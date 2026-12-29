@@ -3317,7 +3317,7 @@
       "FEE": "Add “{{text}}” as fee"
     },
     "freeText": "Free text, not in stock",
-    "stock": "Stock: {{qty}}",
+    "stockFree": "{{free}} of {{total}} free",
     "searching": "Searching...",
     "qtyPlaceholder": "Qty",
     "hoursPlaceholder": "Hours",
@@ -3413,6 +3413,9 @@
     "hoursUnit": "h",
     "partInStock": "In stock",
     "partMissing": "Not in stock",
+    "partReserved": "Reserved",
+    "partPartial": "Partial · {{qty}} short",
+    "partShort": "{{qty}} short",
     "partOrdered": "Ordered",
     "enterPriceAria": "No price, enter price: {{name}}",
     "colTotal": "Total",
@@ -3547,6 +3550,12 @@
     "difference": "Difference"
   },
   "partSupply": {
+    "order": "Order",
+    "transfer": "Transfer",
+    "siteFree": "{{site}} {{qty}} free",
+    "orderAria": "Order missing part {{name}}",
+    "transferAria": "Transfer {{name}} from {{site}}",
+    "otherSitesFailed": "Other sites not loaded.",
     "orderedFrom": "Ordered from {{vendor}}",
     "arrives": "due {{date}}",
     "noDate": "no date",

@@ -341,9 +341,12 @@ export class CatalogService {
             },
             select: {
               quantity_on_hand: true,
+              quantity_reserved: true,
               location: {
                 select: {
                   code: true,
+                  type: true,
+                  deletedAt: true,
                 },
               },
             },
@@ -405,7 +408,12 @@ export class CatalogService {
       brand: { name: string } | null;
       stocks: Array<{
         quantity_on_hand: Prisma.Decimal;
-        location: { code: string };
+        quantity_reserved: Prisma.Decimal;
+        location: {
+          code: string;
+          type: LocationType;
+          deletedAt: Date | null;
+        };
       }>;
     }>,
     masterParts: Array<{
@@ -424,6 +432,7 @@ export class CatalogService {
       description: string;
       brand: string | null;
       quantityOnHand: number;
+      quantityFree: number;
       binLocation: string | null;
       costPrice: number | null;
       retailPrice: number | null;
@@ -441,6 +450,23 @@ export class CatalogService {
         (sum, stock) => sum + Number(stock.quantity_on_hand),
         0,
       );
+      // Free as the reservation counts it: bins only, each at least 0.
+      const quantityFree = item.stocks
+        .filter(
+          ({ location }) =>
+            location.type === LocationType.bin && !location.deletedAt,
+        )
+        .reduce(
+          (sum, stock) =>
+            sum.add(
+              Prisma.Decimal.max(
+                stock.quantity_on_hand.sub(stock.quantity_reserved),
+                0,
+              ),
+            ),
+          new Prisma.Decimal(0),
+        )
+        .toNumber();
       const preferredLocation = item.stocks.find(
         (stock) => Number(stock.quantity_on_hand) > 0,
       );
@@ -453,6 +479,7 @@ export class CatalogService {
         ...discontinuedMark(item),
         brand: item.brand?.name ?? null,
         quantityOnHand,
+        quantityFree,
         binLocation: preferredLocation?.location.code ?? null,
         costPrice: item.cost_price === null ? null : Number(item.cost_price),
         retailPrice: Number(item.retail_price),
@@ -476,6 +503,7 @@ export class CatalogService {
         description: part.description,
         brand: part.brand,
         quantityOnHand: 0,
+        quantityFree: 0,
         binLocation: null,
         costPrice: null,
         retailPrice: null,

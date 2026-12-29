@@ -21,7 +21,7 @@ import {
   toSupplyOrders,
 } from './part-supply.mapper.js';
 import { isSalesQuote } from '../sales/helpers/sales-quote.helpers.js';
-import { findMissingPartLineIds } from '../workshop/workshop-missing-parts.js';
+import { findOpenPartStock } from '../workshop/workshop-missing-parts.js';
 
 function workshopSelect(tenantId: string) {
   return {
@@ -35,6 +35,7 @@ function workshopSelect(tenantId: string) {
             type: true,
             part_execution_status: true,
             catalog_item_id: true,
+            quantity: true,
             parts_reservations: {
               where: {
                 tenant_id: tenantId,
@@ -142,13 +143,14 @@ export class PartSupplyService {
         return toSupplyLine(line.id, toSupplyOrders(items, now), transfers);
       }),
     );
-    const missing = await findMissingPartLineIds(
-      this.prisma,
-      tenantId,
-      siteId,
-      [{ id: orderId, tasks: order.tasks }],
+    const stock = await findOpenPartStock(this.prisma, tenantId, siteId, {
+      id: orderId,
+      tasks: order.tasks,
+    });
+    const missingLineIds = stock.flatMap((line) =>
+      line.state === 'RESERVED' ? [] : [line.lineId],
     );
-    return { lines, missingLineIds: [...missing] };
+    return { lines, missingLineIds, stock };
   }
 
   async forSalesOrder(
@@ -189,6 +191,6 @@ export class PartSupplyService {
       : order.items.flatMap((item) =>
           toSupplyLine(item.id, toSupplyOrders(item.purchase_order_items, now)),
         );
-    return { lines, missingLineIds: [] };
+    return { lines, missingLineIds: [], stock: [] };
   }
 }

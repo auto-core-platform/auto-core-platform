@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { Prisma } from '@prisma/client';
 import {
   findMissingPartLineIds,
+  findOpenPartStock,
   withMissingPartLineIds,
 } from './workshop-missing-parts.js';
 
@@ -139,6 +140,68 @@ describe('findMissingPartLineIds (AUT-4742)', () => {
       order([line('pick', 'PENDING_PICK')], 'IN_PROGRESS', 'CANCELLED'),
     ]);
     expect(rows.map((row) => row.missingPartLineIds.size)).toEqual([0, 0]);
+    expect(client.workshopTaskLineItem.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('findOpenPartStock (AUT-4057)', () => {
+  /** A line of 2 with `held` of it already reserved. */
+  function withReservation(onShelf: number, held: number) {
+    const client = db(onShelf);
+    client.workshopTaskLineItem.findMany.mockResolvedValue([
+      {
+        id: 'pick',
+        catalog_item_id: 'item-1',
+        workshop_task: { workshop_order_id: 'o1' },
+        quantity: new Prisma.Decimal(2),
+        parts_reservations: held
+          ? [
+              {
+                kind: 'ON_HAND',
+                status: 'OPEN',
+                quantity: new Prisma.Decimal(held),
+                quantity_received: new Prisma.Decimal(0),
+                quantity_returned: new Prisma.Decimal(0),
+              },
+            ]
+          : [],
+      },
+    ]);
+    return client;
+  }
+
+  const stockOf = (client: ReturnType<typeof db>, status = 'PENDING_PICK') =>
+    findOpenPartStock(
+      client as never,
+      't1',
+      's1',
+      order([line('pick', status)]),
+    );
+
+  it.each([
+    ['held for the line', 0, 2, 'RESERVED', 0],
+    ['half held, nothing free', 0, 1, 'PARTIAL', 1],
+    ['half free on the shelf', 1, 0, 'PARTIAL', 1],
+    ['nothing held or free', 0, 0, 'MISSING', 2],
+  ])('a part %s', async (_name, onShelf, held, state, missingQty) => {
+    await expect(stockOf(withReservation(onShelf, held))).resolves.toEqual([
+      { lineId: 'pick', state, missingQty },
+    ]);
+  });
+
+  it('leaves out a part that free stock covers without a reservation', async () => {
+    await expect(stockOf(withReservation(5, 0))).resolves.toEqual([]);
+  });
+
+  it('names a requested part as missing without reading stock', async () => {
+    const client = db(5);
+    const requested = {
+      ...line('req', 'REQUESTED'),
+      quantity: new Prisma.Decimal(3),
+    };
+    await expect(
+      findOpenPartStock(client as never, 't1', 's1', order([requested])),
+    ).resolves.toEqual([{ lineId: 'req', state: 'MISSING', missingQty: 3 }]);
     expect(client.workshopTaskLineItem.findMany).not.toHaveBeenCalled();
   });
 });

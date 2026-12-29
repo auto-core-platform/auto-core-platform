@@ -1,7 +1,9 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
+import type { TFunction } from 'i18next'
 import { motion } from 'framer-motion'
 import { Package, Receipt, SlidersHorizontal, Trash2, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import type { PartLineStock } from '@/api/part-supply'
 import { useUndoIssueWorkshopPartLine } from '@/api/workshop-part-lines'
 import type { WorkshopLineItemType } from '@/api/types'
 import { DocumentMoreMenu, type MenuEntry } from '@/components/document/DocumentMoreMenu'
@@ -23,6 +25,7 @@ import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
+import { PartShortage } from '@/features/part-supply/PartShortage'
 import { PartBlockerList, PartStepButton } from '@/features/workshop/components/PartBlockerList'
 import { UndoIssueBinDialog } from '@/features/workshop/components/UndoIssueBinDialog'
 import { partBlockerAction, partBlockerLabel } from '@/features/workshop/part-blockers'
@@ -238,13 +241,21 @@ function LaborState({ item, readOnly, lineError, updates }: CellProps) {
   )
 }
 
+function stockWord({ state, missingQty }: PartLineStock, t: TFunction<['workshop', 'enums']>): { text: string; look: string } {
+  if (state === 'RESERVED') return { text: t('workshop:taskLineEditor.partReserved'), look: 'text-info' }
+  const key = state === 'PARTIAL' ? 'workshop:taskLineEditor.partPartial' : 'workshop:taskLineEditor.partShort'
+  return { text: t(key, { qty: formatNumber(missingQty) }), look: 'text-warning' }
+}
+
 /** An open part says why it is open, as far as the site knows. */
 function usePartSupplyWord(item: TaskLineItem): { text: string; look: string } | null {
-  const { t } = useTranslation('workshop')
+  const { t } = useTranslation(['workshop', 'enums'])
   const supply = usePartSupplyState()
   if (item.partExecutionStatus !== 'REQUESTED' && item.partExecutionStatus !== 'PENDING_PICK') return null
   if ((supply?.lines.get(item.id)?.orders.length ?? 0) > 0) return { text: t('taskLineEditor.partOrdered'), look: 'text-info' }
   if (!supply?.missingLineIds) return null
+  const stock = supply.stock.get(item.id)
+  if (stock) return stockWord(stock, t)
   if (supply.missingLineIds.has(item.id)) return { text: t('taskLineEditor.partMissing'), look: 'text-warning' }
   return item.catalogItemId ? { text: t('taskLineEditor.partInStock'), look: 'text-info' } : null
 }
@@ -458,6 +469,7 @@ export function TaskLineRow({ merged, mixedVat, ...line }: TaskLineRowProps) {
         </div>
         <LineMeta item={item} mixedVat={mixedVat} onEnterPrice={cell.readOnly ? undefined : enterPrice} />
         <LineNotes item={item} />
+        {line.readOnly ? null : <PartShortage item={item} orderId={line.orderId} />}
       </div>
       <div role="cell" className="min-w-0">
         <CardLabel>{t('taskLineEditor.colQty')}</CardLabel>

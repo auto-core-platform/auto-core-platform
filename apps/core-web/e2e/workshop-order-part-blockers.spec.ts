@@ -323,3 +323,55 @@ for (const viewport of [
     })
   })
 }
+
+test.describe('Workshop order: stock of a part line (AUT-4057, 375px)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN parts are in stock, reserved and missing THEN each line says which and the missing one offers order and transfer', async ({ page }, testInfo) => {
+    const lines = [
+      { id: 'l-in', itemNo: 'OF-1025-VAL', description: 'Ölfilter' },
+      { id: 'l-res', itemNo: 'WB-1034-BOS', description: 'Wischerblatt' },
+      { id: 'l-miss', itemNo: 'AF-1012-HEL', description: 'Luftfilter' },
+    ].map((line) => ({ ...partLine('PENDING_PICK'), ...line, qty: 1, catalogItemId: `cat-${line.id}` }))
+    const order = buildOrder('PENDING_PICK')
+    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    await mockOrder(page, 'PENDING_PICK')
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
+      route.fulfill(json({ ...order, tasks: [{ ...order.tasks[0], lineItems: lines }] })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/part-supply`), (route) =>
+      route.fulfill(
+        json({
+          lines: [],
+          missingLineIds: ['l-miss'],
+          stock: [
+            { lineId: 'l-res', state: 'RESERVED', missingQty: 0 },
+            { lineId: 'l-miss', state: 'MISSING', missingQty: 1 },
+          ],
+        }),
+      ),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/cat-l-miss/stock-other-sites'), (route) =>
+      route.fulfill(json([{ site_id: 'site-grz', site_code: 'GRZ', site_name: 'Graz', quantity_available: 6 }])),
+    )
+    const problems = watchFlowErrors(page)
+    await openOrder(page)
+    const toggle = page.locator('[data-workshop-task-row]').filter({ hasText: 'Bremsen vorne' }).locator('button[aria-expanded]').first()
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+
+    const row = (id: string) => page.locator(`[data-line-item-id="${id}"]`)
+    await expect(row('l-in')).toContainText('Im Lager')
+    await expect(row('l-res')).toContainText('Reserviert')
+    await expect(row('l-miss')).toContainText('Fehlt 1')
+    await expect(row('l-miss')).toContainText('Graz 6 frei')
+    await expect(page.getByTestId('line-shortage')).toHaveCount(1)
+    const orderLink = row('l-miss').getByRole('link', { name: 'Fehlteil Luftfilter bestellen' })
+    const transfer = row('l-miss').getByRole('button', { name: 'Luftfilter aus Graz umlagern' })
+    for (const target of [orderLink, transfer]) expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    await expect(orderLink).toHaveAttribute('href', '/purchase-orders/shortages')
+    expect(problems).toEqual([])
+    await row('l-miss').scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-4057-line-stock-states-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

@@ -59,7 +59,7 @@ function choiceOf(option: LineOption, text: string, t: TFunction<'workshop'>): R
           aside={
             <>
               <div>{formatCurrency(part.retailPrice ?? 0)}</div>
-              <div>{t('taskLineEditor.stock', { qty: formatNumber(part.quantityOnHand) })}</div>
+              <div>{t('taskLineEditor.stockFree', { free: formatNumber(part.quantityFree), total: formatNumber(part.quantityOnHand) })}</div>
             </>
           }
         />

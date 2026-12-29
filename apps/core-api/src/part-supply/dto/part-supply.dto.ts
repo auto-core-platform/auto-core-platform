@@ -49,6 +49,24 @@ export class PartSupplyLineDto {
   transfers!: PartSupplyTransferDto[];
 }
 
+export class PartLineStockDto {
+  @ApiProperty()
+  lineId!: string;
+
+  @ApiProperty({
+    enum: ['RESERVED', 'PARTIAL', 'MISSING'],
+    description:
+      'RESERVED: held for the line. PARTIAL: only part is covered. MISSING: nothing is.',
+  })
+  state!: 'RESERVED' | 'PARTIAL' | 'MISSING';
+
+  @ApiProperty({
+    description:
+      'Quantity neither reservation nor free stock of the site covers.',
+  })
+  missingQty!: number;
+}
+
 export class PartSupplyDto {
   @ApiProperty({
     type: [PartSupplyLineDto],
@@ -62,4 +80,11 @@ export class PartSupplyDto {
       'Open part lines that free stock of the site cannot cover (requested or on order); empty for sales orders.',
   })
   missingLineIds!: string[];
+
+  @ApiProperty({
+    type: [PartLineStockDto],
+    description:
+      'Where open part lines of a work order stand (AUT-4057); empty for sales orders.',
+  })
+  stock!: PartLineStockDto[];
 }

@@ -29,6 +29,7 @@ export function PartSupplyProvider({
     () => ({
       lines: new Map((data?.lines ?? []).map((line) => [line.lineId, markAfterPromised(line, promisedAt)])),
       missingLineIds: data && !isError && !isPlaceholderData ? new Set(data.missingLineIds) : null,
+      stock: new Map(data && !isError && !isPlaceholderData ? (data.stock ?? []).map((line) => [line.lineId, line]) : []),
       isError,
       retry: () => void refetch(),
     }),
