@@ -42,6 +42,7 @@ export interface TaskLineItemInput {
   customerSharePct?: number | null
   bearerEdited?: boolean
   priceEdited?: boolean
+  discountEdited?: boolean
   /** Kept on the optimistic row, so a package text line is not flagged while it saves. */
   packageVersionId?: string | null
   taxRate?: number
@@ -67,6 +68,7 @@ export type UiTaskLineItem = WorkshopTaskLineItem & {
   /** AUT-4062: kept until the save answers, so a following edit sends the payer again. */
   bearerEdited?: boolean
   priceEdited?: boolean
+  discountEdited?: boolean
 }
 
 export function buildUiLineItems(
@@ -91,6 +93,7 @@ export function buildUiLineItems(
     customerSharePct: item.customerSharePct,
     bearerEdited: item.bearerEdited,
     priceEdited: item.priceEdited,
+    discountEdited: item.discountEdited,
     taxRate: item.taxRate,
     taxReason: item.taxReason,
     standardFeeId: item.standardFeeId ?? undefined,

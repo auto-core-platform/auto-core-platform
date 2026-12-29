@@ -1000,6 +1000,30 @@ describe('useWorkshopTaskLineItems', () => {
       expect(sent[1]).toMatchObject({ unitPrice: 90 })
     })
 
+    it('sends the new price with a discount entered during the save', async () => {
+      const sent = await overlapping(
+        [() => [payer('WARRANTY')], change({ lineDiscountPercent: 10 })],
+        [repriced, repriced],
+      )
+
+      expect(sent[1]).toMatchObject({ unitPrice: 70, lineDiscountPercent: 10 })
+    })
+
+    it('keeps a discount whose own save failed, with the new price', async () => {
+      const sent = await overlapping(
+        [() => [payer('WARRANTY')], change({ lineDiscountPercent: 10 }), change({ qty: 3 })],
+        [repriced, null, repriced],
+      )
+
+      expect(sent[2]).toMatchObject({ qty: 3, unitPrice: 70, lineDiscountPercent: 10 })
+    })
+
+    it('takes the new discount with a price typed during the save', async () => {
+      const sent = await overlapping([() => [payer('WARRANTY')], change({ unitPrice: 90 })], [repriced, repriced])
+
+      expect(sent[1]).toMatchObject({ unitPrice: 90, lineDiscountPercent: 5 })
+    })
+
     it('keeps a typed price whose own save failed', async () => {
       const sent = await overlapping(
         [() => [payer('WARRANTY')], change({ unitPrice: 90 }), change({ qty: 3 })],
