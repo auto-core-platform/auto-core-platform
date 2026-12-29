@@ -311,7 +311,7 @@ export default function SalesOrderDetail() {
   const { t } = useTranslation('sales')
   const salesLocaleReady = useSalesLocaleReady()
   const { id } = useParams<{ id: string }>()
-  const { data: order, isLoading, error, refetch, isFetching } = useSalesOrder(id!, { live: true })
+  const { data: order, isLoading, isPending, error, refetch, isFetching } = useSalesOrder(id!, { live: true })
   useDocumentTitle(order?.order_number)
   usePageBreadcrumbs({
     listPath: APP_ROUTE_PATHS.salesOrders,
@@ -326,7 +326,7 @@ export default function SalesOrderDetail() {
   }
   return (
     <RecordState
-      query={{ data: order, isPending: isLoading, isFetching, error: loadError(error), refetch }}
+      query={{ data: order, isPending, isFetching, error: loadError(error), refetch }}
       back={{ to: APP_ROUTE_PATHS.salesOrders, label: t('orders.detail.backAria') }}
       notFound={t('orders.detail.notFound')}
       failed={t('orders.detail.loadFailed')}

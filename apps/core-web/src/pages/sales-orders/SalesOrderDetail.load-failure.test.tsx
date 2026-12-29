@@ -1,11 +1,11 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
+import { onlineManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SalesOrderDetail from './SalesOrderDetail'
 import { accessForRole } from '@/access/test-access'
 import { createAppQueryClient } from '@/api/query-client'
-import { salesOrderKeys } from '@/api/sales-orders'
+import { salesOrderDetailQueryOptions, salesOrderKeys } from '@/api/sales-orders'
 import { deSales } from '@/test/de-sales'
 import deCommon from '../../../../../locales/de/common.json' with { type: 'json' }
 import deErrors from '../../../../../locales/de/errors.json' with { type: 'json' }
@@ -14,8 +14,8 @@ import deErrors from '../../../../../locales/de/errors.json' with { type: 'json'
 const orderRequest = vi.hoisted(() => vi.fn<() => Promise<Response>>())
 vi.mock('@/api/client', async (original) => ({
   ...(await original<typeof import('@/api/client')>()),
-  fetchWithAuth: (input: RequestInfo | URL) =>
-    String(input).endsWith('/api/sales-orders/so-1') ? orderRequest() : new Promise<Response>(() => {}),
+  fetchWithAuth: (input: RequestInfo | URL, init?: RequestInit) =>
+    !init?.method && String(input).endsWith('/api/sales-orders/so-1') ? orderRequest() : new Promise<Response>(() => {}),
 }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 
@@ -33,8 +33,7 @@ const order = {
 const answer = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }))
 const failure = (status: number) => answer(status, { statusCode: status, code: `HTTP_${status}`, message: 'diagnostic' })
 
-function open(): QueryClient {
-  const client = createAppQueryClient()
+function open(client: QueryClient = createAppQueryClient()): QueryClient {
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/sales-orders/so-1']}>
@@ -54,7 +53,10 @@ const backLink = () => screen.getByRole('link', { name: deSales.orders.detail.ba
 
 describe('SalesOrderDetail when the order does not load', () => {
   beforeEach(() => orderRequest.mockReset())
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    onlineManager.setOnline(true)
+  })
 
   it('says "not found" for a 404 and leads back to the list, without a second try', async () => {
     orderRequest.mockImplementation(() => failure(404))
@@ -71,6 +73,27 @@ describe('SalesOrderDetail when the order does not load', () => {
   ])('says the order could not be loaded after %s, and a second try shows it', async (_name, respond) => {
     orderRequest.mockImplementation(respond)
     open()
+
+    expect(await screen.findByText(deSales.orders.detail.loadFailed, undefined, afterRetry)).toBeInTheDocument()
+    expect(screen.queryByText(deSales.orders.detail.notFound)).toBeNull()
+    expect(backLink()).toHaveAttribute('href', '/sales-orders')
+
+    orderRequest.mockImplementation(() => answer(200, order))
+    fireEvent.click(retryButton()!)
+
+    expect(await screen.findByRole('heading', { name: order.order_number })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['the page is opened', () => {}],
+    // What the list does on hover or press: the page joins this request.
+    ['the list has started its prefetch', (client: QueryClient) => void client.prefetchQuery(salesOrderDetailQueryOptions(order.id))],
+  ])('says the order could not be loaded when the browser is offline and %s, and a second try shows it', async (_name, before) => {
+    onlineManager.setOnline(false)
+    orderRequest.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')))
+    const client = createAppQueryClient()
+    before(client)
+    open(client)
 
     expect(await screen.findByText(deSales.orders.detail.loadFailed, undefined, afterRetry)).toBeInTheDocument()
     expect(screen.queryByText(deSales.orders.detail.notFound)).toBeNull()

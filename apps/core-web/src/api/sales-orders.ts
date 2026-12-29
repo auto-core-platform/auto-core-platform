@@ -79,6 +79,9 @@ export function salesOrderDetailQueryOptions(id: string) {
         },
         staleTime: DETAIL_PREFETCH_STALE_MS,
         gcTime: DETAIL_PREFETCH_GC_MS,
+        // Without a network the request fails and the page says so, instead of waiting paused.
+        // Set here, not on the page: the page joins a prefetch of the list that is still running.
+        networkMode: 'always' as const,
     }
 }
 
@@ -94,8 +97,6 @@ export function useSalesOrder(id: string, options?: { live?: boolean }) {
     return useQuery<SalesOrder>({
         ...salesOrderDetailQueryOptions(id),
         enabled: !!id,
-        // Without a network the request fails and the page says so, instead of waiting paused.
-        networkMode: 'always',
         refetchOnReconnect: true,
         ...(options?.live ? { staleTime: 0, refetchInterval: liveRefetchInterval } : {}),
     })
