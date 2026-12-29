@@ -1,6 +1,4 @@
 export const workshopDefaults: Readonly<Record<string, unknown>> = {
-  // AUT-3999: the dashboard card for overdue loaners.
-  '/api/workshop/loaner-bookings/overdue': { data: [] },
   // AUT-4738: an open amount and no payment way, so "Abrechnen und kassieren" is not offered.
   '/api/invoices/workshop-orders/:id/checkout': {
     siteId: '',
@@ -20,6 +18,9 @@ export const workshopDefaults: Readonly<Record<string, unknown>> = {
   '/api/reports/workshop-kpi-person-report': {
     enabled: true, basis: 'WORKS_AGREEMENT', enabled_at: null, enabled_by_name: null, countries: ['AT'],
   },
+
+  // AUT-3999: the dashboard card for overdue loaners.
+  '/api/workshop/loaner-bookings/overdue': { data: [] },
 
   // The order page asks for the invoice surcharge (AUT-4048).
   '/api/workshop/orders/:id/billing-preview': { shop_supplies: null },
