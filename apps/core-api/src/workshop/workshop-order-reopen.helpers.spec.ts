@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { WorkshopOrderStatus } from '@prisma/client';
 import { executeReopenCancelledOrder } from './workshop-order-reopen.helpers.js';
 
@@ -25,15 +25,22 @@ const snapshot = {
 function createServices(options: {
   status?: WorkshopOrderStatus;
   snapshot?: unknown;
-  bayTaken?: boolean;
+  bayError?: Error;
+  withoutWindow?: boolean;
   reserved?: boolean;
 }) {
   const restored = {
     id: 'wo-1',
-    status: WorkshopOrderStatus.SCHEDULED,
+    status: options.withoutWindow
+      ? WorkshopOrderStatus.INTAKE
+      : WorkshopOrderStatus.SCHEDULED,
     bay_id: 'bay-1',
-    scheduled_start_at: new Date(Date.now() + 86_400_000),
-    scheduled_end_at: new Date(Date.now() + 90_000_000),
+    scheduled_start_at: options.withoutWindow
+      ? null
+      : new Date(Date.now() + 86_400_000),
+    scheduled_end_at: options.withoutWindow
+      ? null
+      : new Date(Date.now() + 90_000_000),
     tasks: [],
   };
   const tx = {
@@ -52,9 +59,7 @@ function createServices(options: {
     .fn()
     .mockResolvedValue(options.reserved ?? true);
   const assertBayFreeForOrder = jest.fn(async () => {
-    if (options.bayTaken) {
-      throw new ConflictException({ code: 'WORKSHOP_BAY_OCCUPIED' });
-    }
+    if (options.bayError) throw options.bayError;
   });
   const appendInTx = jest.fn();
   const services = {
@@ -94,9 +99,12 @@ function createServices(options: {
     services: services as never,
     tx,
     tryReservePartLine,
+    assertBayFreeForOrder,
     appendInTx,
   };
 }
+
+const bayConflict = (code: string) => new ConflictException({ code });
 
 describe('executeReopenCancelledOrder (AUT-4028)', () => {
   it('restores status and lines, reserves again and writes event and audit', async () => {
@@ -139,7 +147,7 @@ describe('executeReopenCancelledOrder (AUT-4028)', () => {
 
   it('names a taken bay and missing stock instead of failing', async () => {
     const { services, tx } = createServices({
-      bayTaken: true,
+      bayError: bayConflict('WORKSHOP_BAY_OCCUPIED'),
       reserved: false,
     });
 
@@ -151,6 +159,49 @@ describe('executeReopenCancelledOrder (AUT-4028)', () => {
     ]);
     expect(tx.workshopOrder.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: { bay_id: null } }),
+    );
+  });
+
+  it.each([
+    [
+      'held by an online request',
+      bayConflict('WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST'),
+    ],
+    [
+      'held by an online request, without details',
+      bayConflict('WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_NO_DETAILS'),
+    ],
+    ['deactivated', new NotFoundException('Bay bay-1 not found')],
+  ])('drops and names a bay that is %s', async (_case, bayError) => {
+    const { services, tx } = createServices({ bayError });
+
+    const { conflicts } = await executeReopenCancelledOrder(services, 'wo-1');
+
+    expect(conflicts.bayName).toBe('Lift 2');
+    expect(tx.workshopOrder.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { bay_id: null } }),
+    );
+  });
+
+  it('checks the bay of a checked-in order without a time window', async () => {
+    const { services, assertBayFreeForOrder } = createServices({
+      withoutWindow: true,
+      bayError: bayConflict('WORKSHOP_BAY_OCCUPIED'),
+    });
+
+    const { conflicts } = await executeReopenCancelledOrder(services, 'wo-1');
+
+    expect(assertBayFreeForOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ orderId: 'wo-1', bayId: 'bay-1' }),
+    );
+    expect(conflicts.bayName).toBe('Lift 2');
+  });
+
+  it('fails when the bay check breaks for another reason', async () => {
+    const { services } = createServices({ bayError: new Error('db down') });
+
+    await expect(executeReopenCancelledOrder(services, 'wo-1')).rejects.toThrow(
+      'db down',
     );
   });
 

@@ -256,6 +256,107 @@ describe('Pick list: planned orders and boxes to put back (AUT-4079) (e2e)', () 
     await pick(fixture, freeTote.id).expect(201);
   });
 
+  /** Reserves the line, cancels the order and leaves it ready to be reopened (AUT-4028). */
+  async function cancelReservedOrder() {
+    const fixture = await createPlannedOrder(tomorrow());
+    await api()
+      .post('/api/parts-reservations')
+      .set('Authorization', bearer())
+      .send({
+        workshopTaskLineItemId: fixture.lineId,
+        quantity: 1,
+        locationId: binId,
+      })
+      .expect(201);
+    await api()
+      .post(`/api/workshop/orders/${fixture.orderId}/cancel`)
+      .set('Authorization', bearer())
+      .send({ reason: 'DUPLICATE' })
+      .expect(200);
+    expect(await partState(fixture)).toEqual({
+      quantity: 0,
+      status: 'CANCELLED',
+      reservations: [],
+      reserved: 0,
+    });
+    return fixture;
+  }
+
+  /** The part line, its active reservations and the reserved stock of its catalog item. */
+  async function partState(fixture: Fixture) {
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: fixture.lineId, tenant_id: tenantId },
+    });
+    const reservations = await prisma.partsReservation.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: fixture.lineId,
+        status: 'OPEN',
+      },
+    });
+    const stock = await prisma.inventoryStock.findFirstOrThrow({
+      where: {
+        tenant_id: tenantId,
+        catalog_item_id: line.catalog_item_id!,
+        location_id: binId,
+      },
+    });
+    return {
+      quantity: line.quantity.toNumber(),
+      status: line.part_execution_status,
+      reservations: reservations.map((row) => row.quantity.toNumber()),
+      reserved: stock.quantity_reserved.toNumber(),
+    };
+  }
+
+  const reopen = (fixture: Fixture) =>
+    api()
+      .post(`/api/workshop/orders/${fixture.orderId}/reopen-cancelled`)
+      .set('Authorization', bearer())
+      .expect(200);
+
+  it('reserves the parts again when a cancellation is taken back (AUT-4028)', async () => {
+    const fixture = await cancelReservedOrder();
+
+    const res = await reopen(fixture);
+
+    expect(res.body.conflicts.parts).toEqual([]);
+    expect(await partState(fixture)).toEqual({
+      quantity: 1,
+      status: 'PENDING_PICK',
+      reservations: [1],
+      reserved: 1,
+    });
+  });
+
+  it('brings the order back and names a part whose stock was taken meanwhile (AUT-4028)', async () => {
+    const fixture = await cancelReservedOrder();
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { id: fixture.lineId, tenant_id: tenantId },
+    });
+    await prisma.inventoryStock.updateMany({
+      where: {
+        tenant_id: tenantId,
+        catalog_item_id: line.catalog_item_id!,
+        location_id: binId,
+      },
+      data: { quantity_on_hand: 0 },
+    });
+
+    const res = await reopen(fixture);
+
+    expect(res.body.order.status).toBe('SCHEDULED');
+    expect(res.body.conflicts.parts).toEqual([
+      { description: 'Brake pad', quantity: 1 },
+    ]);
+    expect(await partState(fixture)).toEqual({
+      quantity: 1,
+      status: 'PENDING_PICK',
+      reservations: [],
+      reserved: 0,
+    });
+  });
+
   it('reports the box of a cancelled order until the desk confirms it', async () => {
     const fixture = await createPlannedOrder(tomorrow());
     await pick(fixture).expect(201);

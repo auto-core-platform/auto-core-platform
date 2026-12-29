@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   AuditActorType,
   AuditLogAction,
@@ -9,6 +9,11 @@ import {
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { replanNoticesForReopenedOrder } from '../vehicle/vehicle-notice-order-completion.js';
 import type { ReopenWorkshopOrderConflictsDto } from './dto/reopen-cancelled-workshop-order.dto.js';
+import {
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
+  WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
+  WORKSHOP_BAY_OCCUPIED_CODE,
+} from './workshop-booking-holds.js';
 import { syncLinkedCoreLines } from './workshop-core-lines.js';
 import { appendWorkshopOrderStatusChangedDomainEvent } from './workshop-domain-event.helpers.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
@@ -37,13 +42,21 @@ function unavailable(): ConflictException {
   });
 }
 
-function isBayConflict(error: unknown): boolean {
+const BAY_TAKEN_CODES = new Set<string | undefined>([
+  WORKSHOP_BAY_OCCUPIED_CODE,
+  WORKSHOP_BAY_HELD_BY_ONLINE_REQUEST_CODE,
+  WORKSHOP_BAY_HELD_NO_DETAILS_CODE,
+]);
+
+/** Occupied, held by an online request, or deactivated meanwhile (the check answers "not found"). */
+function isBayUnavailable(error: unknown): boolean {
+  if (error instanceof NotFoundException) return true;
   if (!(error instanceof ConflictException)) return false;
   const body = error.getResponse() as { code?: string };
-  return body.code === 'WORKSHOP_BAY_OCCUPIED';
+  return BAY_TAKEN_CODES.has(body.code);
 }
 
-/** A bay that is taken meanwhile is named and dropped; the appointment time stays. */
+/** A bay that is unavailable meanwhile is named and dropped; the appointment time stays. */
 async function recheckAppointment(
   services: WorkshopIntakeServices,
   tx: Prisma.TransactionClient,
@@ -53,12 +66,13 @@ async function recheckAppointment(
 ): Promise<
   Pick<ReopenWorkshopOrderConflictsDto, 'bayName' | 'appointmentPast'>
 > {
-  const { bay_id, scheduled_start_at, scheduled_end_at } = order;
+  const { bay_id, scheduled_start_at } = order;
   const appointmentPast =
     order.status === WorkshopOrderStatus.SCHEDULED &&
     scheduled_start_at != null &&
     scheduled_start_at.getTime() < Date.now();
-  if (!bay_id || !scheduled_start_at || !scheduled_end_at) {
+  // An order without a time window still holds its bay, so only a missing bay skips the check.
+  if (!bay_id) {
     return { bayName: null, appointmentPast };
   }
   try {
@@ -69,7 +83,7 @@ async function recheckAppointment(
     });
     return { bayName: null, appointmentPast };
   } catch (error: unknown) {
-    if (!isBayConflict(error)) throw error;
+    if (!isBayUnavailable(error)) throw error;
     await tx.workshopOrder.updateMany({
       where: {
         id: target.orderId,
