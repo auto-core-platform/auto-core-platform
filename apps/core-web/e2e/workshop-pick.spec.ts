@@ -2144,6 +2144,61 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     expect(failedApi).toEqual([]);
   });
 
+  // AUT-4100: partial quantities and open parts; 12 positions fit on one A6 page, 15 continue with the order number.
+  test('prints the tote slip with partial quantities on A6 and continues after 12 positions', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const flowErrors = trackFlowErrors(page);
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    const partLine = (index: number) => ({
+      ...mockedOrder.tasks[0].lineItems[0],
+      id: `line-${index}`,
+      itemNo: `06J-115-403-${index}`,
+      description: `Bremsscheibe Vorderachse ${index}`,
+      qty: 3,
+      pickedQty: 1,
+    });
+    let positions = 15;
+    await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), (route) =>
+      route.fulfill({
+        json: {
+          ...mockedOrder,
+          scheduled_start_at: '2026-03-12T07:00:00.000Z',
+          tasks: [{ ...mockedOrder.tasks[0], lineItems: Array.from({ length: positions }, (_, index) => partLine(index + 1)) }],
+        },
+      }),
+    );
+    const slipUrl = `/workshop/pick-list/${mockedOrder.id}/tote-slip?mechanic=Max+Mechaniker&tote=TOTE-001&stagedBy=Lisa+Lager`;
+    // Width and height in points of every page; A6 is 298 x 420.
+    const pdfPageSizes = async () =>
+      [...(await page.pdf({ preferCSSPageSize: true })).toString('latin1').matchAll(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/g)]
+        .map(([, width, height]) => `${Math.round(Number(width))}x${Math.round(Number(height))}`);
+
+    await page.goto(slipUrl);
+    const sheets = page.getByTestId('tote-slip-page');
+    await expect(sheets).toHaveCount(2);
+    await expect(sheets.first().getByRole('cell', { name: /^1 von 3/ })).toHaveCount(12);
+    await expect(sheets.first()).toContainText('Noch offen: 2');
+    await expect(sheets.last()).toContainText(mockedOrder.order_number);
+    await expect(sheets.last()).toContainText('Seite 2 von 2');
+    await expect(page.getByRole('img', { name: DE_WORKSHOP.toteSlip.qrAlt })).toBeVisible();
+    await testInfo.attach('pick-tote-slip-partial-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+    expect(await pdfPageSizes()).toEqual(['298x420', '298x420']);
+    await testInfo.attach('pick-tote-slip-15-positions-pdf', {
+      body: await page.pdf({ preferCSSPageSize: true }),
+      contentType: 'application/pdf',
+    });
+
+    positions = 12;
+    await page.reload();
+    await expect(sheets).toHaveCount(1);
+    expect(await pdfPageSizes()).toEqual(['298x420']);
+    expect(flowErrors.consoleErrors).toEqual([]);
+    expect(flowErrors.failedResponses).toEqual([]);
+  });
+
   test('tote slip shows the empty state when nothing is staged', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     const { mockedOrder } = await mockPickQueueBaseRoutes(page);
