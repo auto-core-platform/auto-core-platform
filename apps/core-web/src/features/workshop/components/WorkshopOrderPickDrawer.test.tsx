@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render as renderBare, screen, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkshopOrderPickDrawer } from './WorkshopOrderPickDrawer'
 import { toast } from 'sonner'
@@ -41,6 +42,8 @@ vi.mock('react-router-dom', async (importOriginal) => ({
   useNavigate: () => navigateMock,
 }))
 
+// The order number in the head is a link: every render needs a router.
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: MemoryRouter })
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 const createQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
@@ -152,9 +155,7 @@ describe('WorkshopOrderPickDrawer', () => {
     mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false })
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <MemoryRouter>
-          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
-        </MemoryRouter>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
       </QueryClientProvider>,
     )
     const scanInput = screen.getByTestId('pick-scan-input')
@@ -195,9 +196,7 @@ describe('WorkshopOrderPickDrawer', () => {
     } as never)
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <MemoryRouter>
-          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
-        </MemoryRouter>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
       </QueryClientProvider>,
     )
     const scan = (code: string) => {
@@ -240,9 +239,7 @@ describe('WorkshopOrderPickDrawer', () => {
     Element.prototype.scrollIntoView = vi.fn()
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <MemoryRouter>
-          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
-        </MemoryRouter>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
       </QueryClientProvider>,
     )
     act(() => vi.runAllTimers())
@@ -306,11 +303,9 @@ describe('WorkshopOrderPickDrawer', () => {
       })
       mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: { lines: [entry] } } as never)
       render(
-        <MemoryRouter>
-          <QueryClientProvider client={createQueryClient()}>
-            <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
-          </QueryClientProvider>
-        </MemoryRouter>,
+        <QueryClientProvider client={createQueryClient()}>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </QueryClientProvider>
       )
     }
 
@@ -606,9 +601,7 @@ describe('WorkshopOrderPickDrawer', () => {
     function renderDrawer() {
       render(
         <QueryClientProvider client={createQueryClient()}>
-          <MemoryRouter>
-            <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
-          </MemoryRouter>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
         </QueryClientProvider>,
       )
     }
@@ -783,7 +776,7 @@ describe('WorkshopOrderPickDrawer', () => {
     const renderEmpty = () => {
       mocked(locationsApi.useLocations).mockReturnValue({ data: [], isLoading: false })
       mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('', 2), isLoading: false })
-      render(
+      renderBare(
         <QueryClientProvider client={createQueryClient()}>
           <MemoryRouter initialEntries={['/workshop/pick-list?q=1']}>
             <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
@@ -844,9 +837,7 @@ describe('WorkshopOrderPickDrawer saved draft (AUT-4082)', () => {
   const openDrawer = () =>
     render(
       <QueryClientProvider client={createQueryClient()}>
-        <MemoryRouter>
-          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
-        </MemoryRouter>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
       </QueryClientProvider>,
     )
   const quantity = () => screen.getByLabelText(qtyLabel)
@@ -966,5 +957,91 @@ describe('WorkshopOrderPickDrawer saved draft (AUT-4082)', () => {
 
     expect(quantity()).toHaveValue('2')
     expect(discardButton()).not.toBeInTheDocument()
+  })
+})
+
+// AUT-4095: the head of the drawer says which car the parts are for.
+describe('WorkshopOrderPickDrawer header', () => {
+  const todayAtTen = () => {
+    const date = new Date()
+    date.setHours(10, 0, 0, 0)
+    return date.toISOString()
+  }
+  const vehicle = { plate: 'W-11147T', make: 'Opel', model: 'Astra', year: 2019 }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.localStorage.clear()
+    mocked(locationsApi.useLocations).mockReturnValue({
+      data: [{ id: 'tote-1', code: 'TOTE-01', name: 'Primary Tote', type: 'staging_tote' }],
+      isLoading: false,
+    })
+    mocked(workshopApi.useWorkshopPickAvailability).mockReturnValue({ data: { lines: [] } } as never)
+    mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({ data: undefined } as never)
+    mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+  })
+
+  afterEach(cleanup)
+
+  function openWith(order: Record<string, unknown>, { mechanicName, path = '/workshop/pick-list', onOpenChange = vi.fn() }: {
+    mechanicName?: string
+    path?: string
+    onOpenChange?: (open: boolean) => void
+  } = {}) {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isLoading: false })
+    renderBare(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter initialEntries={[path]}>
+          <WorkshopOrderPickDrawer orderId='order-1' open mechanicName={mechanicName} onOpenChange={onOpenChange} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    return onOpenChange
+  }
+
+  const headerLine = () => screen.getByTestId('pick-drawer-vehicle-line')
+  const orderLink = () => screen.getByRole('link', { name: 'WO-2026-0001' })
+
+  it('names plate, vehicle, mechanic and appointment in one line', () => {
+    openWith({ ...createOrder(''), vehicle, mechanic_name: 'Lukas Hofer', scheduled_start_at: todayAtTen() })
+
+    expect(headerLine()).toHaveTextContent('W-11147T · 2019 Opel Astra · Lukas Hofer · Heute 10:00')
+  })
+
+  it('takes the mechanic of the queue row and leaves out what the order has not got', () => {
+    openWith({ ...createOrder(''), vehicle }, { mechanicName: 'Lukas Hofer' })
+
+    expect(headerLine().textContent).toBe('W-11147T · 2019 Opel Astra · Lukas Hofer')
+  })
+
+  it('shows no line when the order has none of the four facts', () => {
+    openWith(createOrder(''))
+
+    expect(screen.queryByTestId('pick-drawer-vehicle-line')).not.toBeInTheDocument()
+  })
+
+  it('leads from the order number to the order without closing the queue drawer first', () => {
+    const onOpenChange = openWith(createOrder(''))
+
+    expect(orderLink()).toHaveAttribute('href', '/workshop/orders/order-1')
+    fireEvent.click(orderLink())
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it('closes the drawer when the order number is used on the order itself', () => {
+    const onOpenChange = openWith(createOrder(''), { path: '/workshop/orders/order-1' })
+
+    fireEvent.click(orderLink())
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('names a chosen tote only once', () => {
+    mocked(stagingTotesApi.useWorkshopStagingTotes).mockReturnValue({
+      data: { totes: [], suggestedLocationId: 'tote-1' },
+    } as never)
+    openWith({ ...createOrder(''), staging_location_id: null, stagingLocationId: null })
+
+    expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
+    expect(screen.getAllByText(/TOTE-01/)).toHaveLength(1)
   })
 })

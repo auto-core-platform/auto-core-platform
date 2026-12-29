@@ -15,6 +15,7 @@ import { useAccess } from '@/access/use-access'
 import type { StorageLocation } from '@/api/locations'
 import type { WorkshopPickAvailabilityLine } from '@/api/workshop'
 import { PickLineStock, PickSortToggle, usePickLineOrder } from '@/features/workshop/components/PickLineStock'
+import { PickDrawerOrderBadges, PickDrawerVehicleLine } from '@/features/workshop/components/PickDrawerOrderHeader'
 import { PickLineSuccessor } from '@/features/workshop/components/PickLineSuccessor'
 import { SuccessorPalette } from '@/features/workshop/SuccessorPalette'
 import type { WorkshopOrder } from '@/api/types'
@@ -448,24 +449,7 @@ function PickToteField({ assignedId, isLoading, ...picker }: PickToteFieldProps)
       ) : null}
       {!isInitialLoad && assignedId ? <AssignedToteBox tote={selectedTote} /> : null}
       {!isInitialLoad && !assignedId ? <PickTotePicker {...picker} /> : null}
-      {selectedTote && !assignedId ? (
-        <p className='text-xs text-muted-foreground'>
-          {t('pick.drawer.selectedTote', { code: selectedTote.code })}
-        </p>
-      ) : null}
     </div>
-  )
-}
-
-function PickDrawerOrderBadges({ orderNumber, statusLabel }: { orderNumber: string | undefined; statusLabel: string }) {
-  if (!orderNumber) return null
-  return (
-    <>
-      <Badge variant='outline'>{orderNumber}</Badge>
-      <Badge variant='outline' className='max-w-full whitespace-normal text-left break-words'>
-        {statusLabel}
-      </Badge>
-    </>
   )
 }
 
@@ -709,13 +693,14 @@ function WorkshopOrderPickDrawerBody({
               {t('pick.drawer.title')}
             </SheetTitle>
             <div className='mt-2 flex flex-wrap items-center gap-2'>
-              <PickDrawerOrderBadges orderNumber={order?.order_number} statusLabel={statusLabel} />
+              <PickDrawerOrderBadges order={order} statusLabel={statusLabel} onClose={() => onOpenChange(false)} />
               <PickDrawerLinesBadge
                 isOrderLoading={isOrderLoading}
                 hasOrder={Boolean(order)}
                 requiredLineCount={requiredLineCount}
               />
             </div>
+            <PickDrawerVehicleLine order={order} mechanicName={mechanicName} />
           </div>
 
           <div className='flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0'>

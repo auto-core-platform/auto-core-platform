@@ -956,6 +956,37 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   }
 
+  // AUT-4095: the head of the drawer says which car the parts are for.
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 768, height: 1024 },
+    { width: 1280, height: 800 },
+  ] as const) {
+    test(`names the car, mechanic and appointment in the drawer head at ${viewport.width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+      const appointment = new Date();
+      appointment.setHours(10, 0, 0, 0);
+      Object.assign(mockedOrder, { mechanic_name: 'Lukas Hofer', scheduled_start_at: appointment.toISOString() });
+      const errors = collectWorkshopFlowErrors(page);
+
+      await page.goto('/workshop/pick-list');
+      await page.getByText(mockedOrder.order_number).first().click();
+
+      const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+      const line = dialog.getByTestId('pick-drawer-vehicle-line');
+      await expect(line).toContainText(mockedOrder.vehicle.plate);
+      await expect(line).toContainText('Lukas Hofer · Heute 10:00');
+      await expect(line).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByRole('link', { name: mockedOrder.order_number })).toBeInViewport({ ratio: 1 });
+      await testInfo.attach(`aut-4095-pick-drawer-head-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      expect(errors).toEqual([]);
+    });
+  }
+
   // AUT-4081: a real browser would read "1.200" in a number field as 1.2.
   test('books a typed "1.200" as 1200 pieces at 375px', async ({ page }, testInfo) => {
     const flowErrors = trackFlowErrors(page);

@@ -1251,7 +1251,6 @@
       "noToteHint": "Behälter unter Einstellungen → Lagerorte anlegen.",
       "createTote": "Behälter anlegen",
       "noToteNoAccess": "Behälter beim Admin anfragen.",
-      "selectedTote": "Gewählter Behälter {{code}}",
       "assignedTote": "Zugeordnet: {{tote}}",
       "toteOccupied": "belegt: {{order}}",
       "toteOccupiedError": "Behälter von {{order}} belegt. Anderen wählen.",
