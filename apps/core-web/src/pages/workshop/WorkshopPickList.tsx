@@ -24,6 +24,7 @@ import { OrderPriorityBadge } from '@/components/workshop/OrderPriorityBadge'
 import { PickQueueWhenFilter } from '@/features/workshop/components/PickQueueWhenFilter'
 import { usePickBoxReturn } from '@/features/workshop/use-pick-box-return'
 import { usePickQueueWhen } from '@/features/workshop/use-pick-queue-when'
+import { pickQueueLoadState } from '@/features/workshop/pick-queue-load-state'
 
 /** Up to 1024 px the table columns do not fit next to the sidebar: rows are cards with every value in view (AUT-4102). */
 const LIST_BELOW_WIDTH = 1025
@@ -49,15 +50,14 @@ export default function WorkshopPickList() {
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { setPagination } = tableState
   const [when, setWhen] = usePickQueueWhen(() => setPagination((current) => ({ ...current, pageIndex: 0 })))
-  const { data: responseData, isLoading, isError, refetch } = useWorkshopPickList(queryParams, when)
+  const pickList = useWorkshopPickList(queryParams, when)
+  const { data: responseData, isLoading } = pickList
 
   const pageOrderIds = useMemo(() => (responseData?.data ?? []).map((order) => order.id), [responseData])
   const { data: shortages } = useWorkshopPickShortages(pageOrderIds, can(access, 'workshop.parts.pick'))
   const shortageIds = useMemo(() => new Set(shortages?.shortageOrderIds ?? []), [shortages])
 
   const rows = useMemo(() => (responseData?.data ?? []).map(toPickQueueRow), [responseData])
-  // "All staged" needs an empty queue: not one empty day or an empty page past the end (AUT-4103).
-  const isQueueClear = !isError && when === 'all' && responseData?.meta?.total === 0
 
   const waitingBoxes = useMemo(
     () => rows.filter((row) => row.boxToReturn).map((row) => ({ orderId: row.id, orderNo: row.orderNo })),
@@ -249,12 +249,7 @@ export default function WorkshopPickList() {
           saveViewTitle={t('pick.queue.saveViewTitle')}
           pageCount={responseData?.meta?.pageCount ?? 1}
           isLoading={isLoading}
-          // A failed load is not an empty queue (AUT-4103): the empty text needs an answer from the API.
-          isError={isError}
-          hasUsableData={responseData !== undefined}
-          fetchErrorMessage={isError ? t('pick.queue.loadFailed') : undefined}
-          onRetry={() => void refetch()}
-          emptyState={isQueueClear ? { message: t('pick.queue.allStaged') } : undefined}
+          {...pickQueueLoadState(t, pickList, when)}
           searchPlaceholder={t('pick.queue.searchPlaceholder')}
           rowBehaviour={{
             // Read-only roles cannot pick: no click target without a reaction (the drawer renders nothing for them).
