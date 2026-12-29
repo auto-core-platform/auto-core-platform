@@ -21353,6 +21353,55 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/pick-lines/{lineId}/not-found": {
+      "post": {
+        "operationId": "WorkshopController_reportPickNotFound",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportPickNotFoundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reports that a bin holds less than the system says: frees the reservation, flags the bin for a recount.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickNotFoundResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/pick-box-returned": {
       "post": {
         "operationId": "WorkshopController_confirmPickBoxReturned",
@@ -63712,6 +63761,12 @@
           "description": {
             "type": "string"
           },
+          "notFoundBin": {
+            "type": "string",
+            "nullable": true,
+            "example": "Fach 05",
+            "description": "Bin where the picker did not find the part (AUT-4108)."
+          },
           "lineQuantity": {
             "type": "string",
             "example": "4.000"
@@ -63848,6 +63903,7 @@
           "workshopTaskLineItemId",
           "itemNo",
           "description",
+          "notFoundBin",
           "lineQuantity",
           "consumedQuantity",
           "activeCommitment",
@@ -89741,6 +89797,93 @@
         "required": [
           "lineId",
           "released"
+        ]
+      },
+      "ReportPickNotFoundDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Bin the picker looked into."
+          },
+          "countedQuantity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "How many are really there."
+          }
+        },
+        "required": [
+          "locationId",
+          "countedQuantity"
+        ]
+      },
+      "PickNotFoundBinDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentName": {
+            "type": "string",
+            "nullable": true
+          },
+          "available": {
+            "type": "string",
+            "example": "2"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "parentName",
+          "available"
+        ]
+      },
+      "PickNotFoundResponseDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedQuantity": {
+            "type": "string",
+            "example": "3",
+            "description": "On-hand quantity of the bin at the time of the report."
+          },
+          "countNumber": {
+            "type": "string",
+            "example": "INV-2026-0007",
+            "description": "Stock count that holds the bin for a recount."
+          },
+          "otherBins": {
+            "description": "Other bins of the site with free stock of the article.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickNotFoundBinDto"
+            }
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "locationId",
+          "expectedQuantity",
+          "countNumber",
+          "otherBins"
         ]
       },
       "WorkshopStagingToteDto": {

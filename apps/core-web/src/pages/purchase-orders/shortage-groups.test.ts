@@ -9,6 +9,7 @@ const shortage = (overrides: Partial<PartsShortage>): PartsShortage => ({
   workshopTaskLineItemId: 'line-1',
   itemNo: 'BP-1',
   description: 'Bremsbeläge',
+  notFoundBin: null,
   lineQuantity: '1',
   consumedQuantity: '0',
   activeCommitment: '0',

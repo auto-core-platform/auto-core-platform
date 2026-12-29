@@ -1331,6 +1331,22 @@
         "cancelled": "Cancelled (7 days)"
       },
       "cancelledAt": "cancelled {{date}}"
+    },
+    "notFound": {
+      "action": "Not found",
+      "title": "{{itemNo}} not in {{bin}}",
+      "question": "How many are there?",
+      "invalid": "Enter 0 or more",
+      "report": "Report",
+      "failed": "Report failed",
+      "reported": "Reported. Recount {{count}}",
+      "correct": "Correct stock to {{qty}}",
+      "corrected": "Stock corrected",
+      "correctFailed": "Correction failed",
+      "note": "Not found · order {{order}} · {{bin}}",
+      "useBin": "Use {{bin}} ({{qty}})",
+      "order": "Order",
+      "done": "Done"
     }
   },
   "orders": {
@@ -5976,7 +5992,7 @@
   },
   "sort": {
     "failed": "Change not saved."
-    },
+  },
   "missingWork": {
     "title": "What is missing?",
     "noLine": "{{clocked}} h clocked, no labor",

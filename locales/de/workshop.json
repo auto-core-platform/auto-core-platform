@@ -1331,6 +1331,22 @@
         "cancelled": "Storniert (7 Tage)"
       },
       "cancelledAt": "storniert {{date}}"
+    },
+    "notFound": {
+      "action": "Nicht gefunden",
+      "title": "{{itemNo}} nicht in {{bin}}",
+      "question": "Wie viele sind da?",
+      "invalid": "Menge ab 0 eingeben",
+      "report": "Melden",
+      "failed": "Melden fehlgeschlagen",
+      "reported": "Gemeldet. Nachzählung {{count}}",
+      "correct": "Bestand auf {{qty}} korrigieren",
+      "corrected": "Bestand korrigiert",
+      "correctFailed": "Korrektur fehlgeschlagen",
+      "note": "Nicht gefunden · Auftrag {{order}} · {{bin}}",
+      "useBin": "{{bin}} nehmen ({{qty}})",
+      "order": "Bestellen",
+      "done": "Fertig"
     }
   },
   "orders": {
@@ -5976,7 +5992,7 @@
   },
   "sort": {
     "failed": "Änderung nicht gespeichert."
-    },
+  },
   "missingWork": {
     "title": "Was fehlt noch?",
     "noLine": "{{clocked}} h gestempelt, keine Arbeit",

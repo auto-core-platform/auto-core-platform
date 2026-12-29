@@ -6855,6 +6855,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/pick-lines/{lineId}/not-found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_reportPickNotFound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/pick-box-returned": {
         parameters: {
             query?: never;
@@ -20835,6 +20851,11 @@ export interface components {
             workshopTaskLineItemId: string;
             itemNo: string;
             description: string;
+            /**
+             * @description Bin where the picker did not find the part (AUT-4108).
+             * @example Fach 05
+             */
+            notFoundBin: string | null;
             /** @example 4.000 */
             lineQuantity: string;
             /** @example 1.500 */
@@ -28798,6 +28819,42 @@ export interface components {
              * @example 4
              */
             released: string;
+        };
+        ReportPickNotFoundDto: {
+            /**
+             * Format: uuid
+             * @description Bin the picker looked into.
+             */
+            locationId: string;
+            /** @description How many are really there. */
+            countedQuantity: number;
+        };
+        PickNotFoundBinDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            parentName: string | null;
+            /** @example 2 */
+            available: string;
+        };
+        PickNotFoundResponseDto: {
+            /** Format: uuid */
+            catalogItemId: string;
+            /** Format: uuid */
+            locationId: string;
+            /**
+             * @description On-hand quantity of the bin at the time of the report.
+             * @example 3
+             */
+            expectedQuantity: string;
+            /**
+             * @description Stock count that holds the bin for a recount.
+             * @example INV-2026-0007
+             */
+            countNumber: string;
+            /** @description Other bins of the site with free stock of the article. */
+            otherBins: components["schemas"]["PickNotFoundBinDto"][];
         };
         WorkshopStagingToteDto: {
             /** Format: uuid */
@@ -54897,6 +54954,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReleaseOrderedPickLineResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_reportPickNotFound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportPickNotFoundDto"];
+            };
+        };
+        responses: {
+            /** @description Reports that a bin holds less than the system says: frees the reservation, flags the bin for a recount. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickNotFoundResponseDto"];
                 };
             };
         };

@@ -1229,5 +1229,11 @@
     "en": "The files changed at the same time. Please try again.",
     "de": "Die Dateien wurden gleichzeitig geändert. Bitte erneut versuchen.",
     "public": true
+  },
+  "PICK_NOT_FOUND_NOTHING_MISSING": {
+    "en": "The bin holds no less than that.",
+    "de": "Das Fach hat nicht weniger als das.",
+    "public": true,
+    "params": []
   }
 }

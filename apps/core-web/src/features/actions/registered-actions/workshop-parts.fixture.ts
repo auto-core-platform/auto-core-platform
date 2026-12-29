@@ -6,6 +6,7 @@ import {
 } from '../parts-shortage-actions'
 import {
   createWorkshopPartLineIssueAction,
+  createWorkshopPartLineNotFoundAction,
   createWorkshopPartLineReplaceSuccessorAction,
   createWorkshopPartLineReturnStagedAction,
   createWorkshopPartLineTakeFromStockAction,
@@ -21,6 +22,7 @@ export const registeredWorkshopPartsActions = () => [
   createPartsShortageTransferAction({ label: 'Transfer', entries: [] }),
   createToteSlipPrintAction('Print'),
   createWorkshopPartLineIssueAction({ label: 'Issue', entries: [] }),
+  createWorkshopPartLineNotFoundAction({ label: 'Not found', entries: [] }),
   createWorkshopPartLineReplaceSuccessorAction({ label: 'Replace with successor', entries: [] }),
   createWorkshopPartLineReturnStagedAction({ label: 'Return to stock', entries: [] }),
   createWorkshopPartLineTakeFromStockAction({ label: 'Take from stock', entries: [] }),

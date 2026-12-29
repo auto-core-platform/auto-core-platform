@@ -97,6 +97,7 @@ export const DE_WORKSHOP = {
   pick: {
     queue: deWorkshop.pick.queue,
     drawer: deWorkshop.pick.drawer,
+    notFound: deWorkshop.pick.notFound,
     requests: deWorkshop.pick.requests,
   },
   warranty: {
