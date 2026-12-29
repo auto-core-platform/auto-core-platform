@@ -203,6 +203,7 @@ export class WorkshopEstimateApprovalService {
         audit: this.audit,
         domainEventStore: this.domainEventStore,
         confirmations: this.confirmations,
+        partialApprovals: this.partialApprovals,
         traceId: this.requestContext.getTraceId(),
       },
       scope,

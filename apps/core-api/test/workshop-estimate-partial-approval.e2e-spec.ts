@@ -506,8 +506,8 @@ describe('Partial estimate approval (e2e, AUT-3886)', () => {
       .send(body)
       .expect(200);
 
-  /** The declined oil change is offered again with a new price, sent and approved by phone. */
-  async function offerAgainAndApprove(orderId: string, oilId: string) {
+  /** The advisor adds the labour of the declined oil change to the order again. */
+  async function offerAgain(orderId: string, oilId: string) {
     const task = await taskOf(oilId);
     await api()
       .patch(`/api/workshop/orders/${orderId}/tasks/${oilId}/line-items`)
@@ -525,6 +525,11 @@ describe('Partial estimate approval (e2e, AUT-3886)', () => {
         ],
       })
       .expect(200);
+  }
+
+  /** The declined oil change is offered again with a new price, sent and approved by phone. */
+  async function offerAgainAndApprove(orderId: string, oilId: string) {
+    await offerAgain(orderId, oilId);
     const created = await api()
       .post(`/api/workshop/orders/${orderId}/estimates/revisions`)
       .set(adminAuth())
@@ -547,6 +552,51 @@ describe('Partial estimate approval (e2e, AUT-3886)', () => {
       })
       .expect(201);
   }
+
+  it('WHEN declined work is offered again and the phone answer to a finding approves it THEN it is open work again', async () => {
+    const sent = await sentEstimate();
+    await approve(sent.rawToken, ['2']).expect(200);
+    await offerAgain(sent.orderId, sent.oilId);
+    const finding = await prisma.agentProposal.create({
+      data: {
+        tenant_id: tenantId,
+        trace_id: randomUUID(),
+        action_type: 'workshop_order.mechanic_finding',
+        payload_json: {
+          workshop_order_id: sent.orderId,
+          workshop_task_id: sent.brakesId,
+          site_id: siteId,
+          finding: { text: 'Bremsscheiben verschlissen', media: [] },
+        },
+        preview_json: { execution_context: { site_id: siteId } },
+        tier: 'PROPOSE',
+        status: 'PENDING',
+      },
+    });
+
+    await api()
+      .post(
+        `/api/workshop/orders/${sent.orderId}/findings/${finding.id}/phone-approval`,
+      )
+      .set(adminAuth())
+      .send({
+        expected_total_gross: '256.08',
+        amount_gross: '256.08',
+        customer_name: 'Anna Beispiel',
+        channel: 'PHONE',
+      })
+      .expect(201);
+
+    expect(await taskOf(sent.oilId)).toMatchObject({
+      status: 'NOT_STARTED',
+      customer_declined_at: null,
+    });
+    const onVehicle = await api()
+      .get(`/api/workshop/vehicles/${sent.vehicleId}/declined-work`)
+      .set(adminAuth())
+      .expect(200);
+    expect(onVehicle.body).toEqual([]);
+  });
 
   it('WHEN work is declined before it starts and a task is edited THEN the order status stays', async () => {
     const sent = await sentEstimate();

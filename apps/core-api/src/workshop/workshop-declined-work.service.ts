@@ -110,7 +110,12 @@ export class WorkshopDeclinedWorkService {
         status: true,
         declined_task_ids: true,
         snapshot: true,
-        approvals: { select: { decided_at: true }, take: 1 },
+        // A withdrawn answer stays on the version (AUT-3892); its date is not the decline's.
+        approvals: {
+          where: { revoked_at: null },
+          select: { decided_at: true },
+          take: 1,
+        },
         estimate: {
           select: {
             estimate_number: true,
