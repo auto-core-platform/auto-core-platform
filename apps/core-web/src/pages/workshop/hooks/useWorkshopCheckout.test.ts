@@ -558,6 +558,17 @@ describe('useWorkshopCheckout', () => {
       expect(result.current.issueDialogProps.open).toBe(opens)
     })
 
+    it('blocks issuing while a total discount or final price entry is refused', () => {
+      const { result } = checkoutWithDraft()
+
+      act(() => result.current.footerProps.onInvoiceDiscountInvalid?.(true))
+      expect(result.current.invalidDiscount).toBe(true)
+      expect(result.current.footerProps.issueBlocked).toBe('invalidDiscount')
+
+      act(() => result.current.footerProps.onInvoiceDiscountInvalid?.(false))
+      expect(result.current.invalidDiscount).toBe(false)
+    })
+
     it('keeps the server totals after a line discount was saved on a draft with an invoice discount', () => {
       const item = {
         id: 'i1',

@@ -290,3 +290,69 @@ for (const width of [1280, 375]) {
     })
   })
 }
+
+test.describe('Checkout discount validation (AUT-4063) at 375px', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 900 })
+  })
+
+  const range = copy.discountRange.replace('{{max}}', '100 %')
+  const issue = (page: Page) => page.getByRole('button', { name: copy.issue, exact: true })
+
+  async function expectRefused(page: Page, value: string) {
+    const field = page.getByRole('textbox', { name: taskField })
+    await field.fill(value)
+    await expect(field).toHaveAttribute('aria-invalid', 'true')
+    await expect(field).toHaveAccessibleDescription(range)
+    await field.blur()
+  }
+
+  test('WHEN abc, -5 or 150 is entered without a draft THEN creating the draft is blocked at once', async ({ page }) => {
+    const world = newWorld()
+    const errors = flowErrors(page)
+    await mockWorld(page, world)
+    await openCheckout(page)
+
+    for (const value of ['abc', '-5', '150']) {
+      await expectRefused(page, value)
+      await expect(createDraft(page)).toBeDisabled()
+      await expect(createDraft(page)).toHaveAccessibleDescription(copy.disabledInvalidDiscount)
+    }
+    expect(await pageOverflow(page)).toBe(0)
+    await page.getByRole('textbox', { name: taskField }).scrollIntoViewIfNeeded()
+    await test.info().attach('aut-4063-invalid-discount-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('textbox', { name: taskField }).fill('10')
+    await expect(createDraft(page)).toBeEnabled()
+    expect(world.patches).toEqual([])
+    expect(errors()).toEqual([])
+  })
+
+  test('WHEN 150 is entered on a draft THEN issuing is blocked and nothing is sent, and 10,5 is stored', async ({ page }) => {
+    const world = newWorld({ draft: true })
+    const errors = flowErrors(page)
+    await mockWorld(page, world)
+    await openCheckout(page)
+
+    await expectRefused(page, '150')
+    await expect(issue(page)).toBeDisabled()
+    await expect(issue(page)).toHaveAccessibleDescription(copy.disabledInvalidDiscount)
+    expect(world.patches).toEqual([])
+
+    const field = page.getByRole('textbox', { name: taskField })
+    await field.fill('10,5')
+    await field.blur()
+    await expect.poll(() => world.percent).toBe(10.5)
+    await expect(field).not.toHaveAttribute('aria-invalid')
+    await expect(issue(page)).toBeEnabled()
+    await expect(gross(page)).toContainText('537,00')
+    await test.info().attach('aut-4063-comma-discount-stored-de-375', {
+      body: await page.screenshot({ animations: 'disabled' }),
+      contentType: 'image/png',
+    })
+    expect(errors()).toEqual([])
+  })
+})

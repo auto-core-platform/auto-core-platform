@@ -124,6 +124,7 @@ const REVOKE_ERROR_CODES = [
   'ESTIMATE_DECISION_CHANGED',
   'ESTIMATE_DECISION_NOT_LATEST',
   'ESTIMATE_DECISION_ORDER_COMPLETED',
+  'ESTIMATE_DECISION_PARTIAL',
   'ESTIMATE_ROLE_FORBIDDEN',
 ] as const
 
@@ -192,6 +193,8 @@ export interface DecisionFormValues {
   reaction: CustomerReaction | ''
   decidedAt: string
   proof: ReturnType<typeof counterProofOf>
+  /** AUT-3886: the tasks the customer left out. */
+  declinedKeys?: string[]
 }
 
 /** The request body: optional parts are left out, never sent empty. */
@@ -205,6 +208,7 @@ export function buildDecisionBody(values: DecisionFormValues) {
     ...(values.proof ?? {}),
     ...(values.reaction !== '' ? { customer_reaction: values.reaction } : {}),
     ...(values.decidedAt !== '' ? { decided_at: new Date(values.decidedAt).toISOString() } : {}),
+    ...(values.declinedKeys?.length ? { declined_task_keys: values.declinedKeys } : {}),
   }
 }
 
@@ -215,7 +219,7 @@ export function isNoteAcceptable(note: string, proofGiven: boolean): boolean {
 }
 
 /** Why a dialog cannot be saved yet (workshop, `estimateDecision.blocked.*`), in the order of the fields. */
-export type EstimateFormBlocker = 'decision' | 'channel' | 'reaction' | 'amount' | 'counter' | 'noteMissing' | 'noteTooLong'
+export type EstimateFormBlocker = 'decision' | 'channel' | 'reaction' | 'amount' | 'counter' | 'noteMissing' | 'noteTooLong' | 'tasks'
 
 function noteBlocker(note: string, proofGiven: boolean): EstimateFormBlocker | null {
   if (isNoteAcceptable(note, proofGiven)) return null
@@ -229,9 +233,12 @@ export function decisionBlocker(form: {
   note: string
   noteOptional: boolean
   counterUsable: boolean
+  /** AUT-3886: every task of the estimate is unticked. */
+  nothingSelected?: boolean
 }): EstimateFormBlocker | null {
   if (form.decision === '') return 'decision'
   if (form.channel === '') return 'channel'
+  if (form.nothingSelected) return 'tasks'
   if (!form.amountMatches) return 'amount'
   if (!form.counterUsable) return 'counter'
   return noteBlocker(form.note, form.noteOptional)
@@ -264,6 +271,10 @@ const RECORD_DECISION_ERROR_CODES = [
   'ESTIMATE_DECISION_CONFLICT',
   'ESTIMATE_ORDER_CLOSED',
   'ESTIMATE_ROLE_FORBIDDEN',
+  'ESTIMATE_TASK_ALREADY_STARTED',
+  'ESTIMATE_TASK_MANDATORY',
+  'ESTIMATE_SELECTION_EMPTY',
+  'ESTIMATE_SELECTION_INVALID',
 ] as const
 
 const OVERRUN_NOTICE_ERROR_CODES = [

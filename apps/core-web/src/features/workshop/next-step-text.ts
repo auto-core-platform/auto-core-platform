@@ -31,6 +31,7 @@ const TEXTS: { [K in NextStep['kind']]: (t: Translate, step: StepOf<K>, context:
   PARTS_TO_PICK: (t, step) => t('nextStep.partsToPick', { count: step.count }),
   PARTS_OPEN: (t, step) => t('nextStep.partsOpen', { count: step.count }),
   READY_FOR_BILLING: (t) => t('nextStep.readyForBilling'),
+  FINISH_PENDING: (t) => t('nextStep.finishPending'),
   WORK_RUNNING: (t, step) => t('nextStep.workRunning', { done: step.done, total: step.total }),
   NO_TASKS: (t) => t('nextStep.noTasks'),
   WAITING_FOR_ARRIVAL: (t) => t('nextStep.waitingForArrival'),

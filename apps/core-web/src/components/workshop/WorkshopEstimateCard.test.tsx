@@ -334,6 +334,13 @@ describe('WorkshopEstimateCard', () => {
     expect(screen.getByTestId('approval-limit-line').textContent).toContain('Rückfrage nötig')
   })
 
+  it('names the approved part next to the sent total of a partly approved version (AUT-3886)', () => {
+    store.versions = [sentVersion('v1', 1, { status: 'APPROVED', total_gross: '280.07', approved_total_gross: '160.08' })]
+    renderCard()
+
+    expect(screen.getByText(/· freigegeben/).textContent).toContain('160,08')
+  })
+
   it('offers creation on an open order without an estimate, and no PDF or send controls', () => {
     renderCard('INTAKE')
 

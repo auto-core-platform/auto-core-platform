@@ -60,6 +60,7 @@ function probes(
         probe(tx.vehicleNotice),
         probe(tx.vehicleValuationSnapshot),
         probe(tx.vehicleMedia),
+        probe(tx.vehicleDocument),
         probe(tx.vehicleListing),
         probe(tx.staffTask),
         probe(tx.pickerlContactLog),

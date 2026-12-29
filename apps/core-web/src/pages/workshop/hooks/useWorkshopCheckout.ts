@@ -24,6 +24,7 @@ import { getCheckoutBlockReason, getCheckoutCapabilities, hasCreditedInvoice } f
 import { useCheckoutInvoiceLink } from './useDraftInvoiceMaintenance'
 import { useCheckoutBilling } from './useCheckoutBilling'
 import { useCheckoutDiscountPersistence } from './useCheckoutDiscountPersistence'
+import { gateInvalidDiscount, hasInvalidDiscount } from '../components/checkout-discount-errors'
 
 export interface UseWorkshopCheckoutOptions {
   order: WorkshopOrder | undefined
@@ -97,7 +98,7 @@ export function useWorkshopCheckout({
 
   const {
     canCreateDraftInCheckout: orderAllowsDraft,
-    canIssueInvoiceInCheckout,
+    canIssueInvoiceInCheckout: orderAllowsIssue,
     isInvoicedWithLinkedInvoice,
     hasIssuedInvoice,
     primaryCheckoutActionLabel,
@@ -114,7 +115,15 @@ export function useWorkshopCheckout({
 
   const draftBlockReason = getCheckoutBlockReason({ orderStatus: order?.status, activeInvoiceId, invoiceStatus, tasks })
 
-  const canCreateDraftInCheckout = orderAllowsDraft && draftBlockReason?.kind !== 'noLines'
+  const customerBlock = invoiceBlockOf(order)
+  const invalidDiscount =
+    discounts.invalidInvoiceDiscount || hasInvalidDiscount(groupedCheckoutTasks, discounts.taskDiscountOverrides, isLocked)
+  const gate = gateInvalidDiscount(invalidDiscount, {
+    canCreate: orderAllowsDraft && draftBlockReason?.kind !== 'noLines',
+    canIssue: orderAllowsIssue,
+    issueBlocked: issueBlock.blockedBy(customerBlock.blockLevel),
+  })
+  const canCreateDraftInCheckout = gate.canCreate
 
   const handlers = createWorkshopCheckoutEventHandlers({
     navigate,
@@ -126,7 +135,7 @@ export function useWorkshopCheckout({
     setIssueMissingFields: issueConfirm.setMissingFields,
     setIssueNumberTaken: issueConfirm.setNumberTaken,
     canCreateDraftInCheckout,
-    canIssueInvoiceInCheckout,
+    canIssueInvoiceInCheckout: gate.canIssue,
     orderId: order?.id,
     createDraftInvoice,
     estimateGate,
@@ -151,7 +160,6 @@ export function useWorkshopCheckout({
     invoiceDiscountSettled: discountSave.invoiceDiscountSettled,
   })
 
-  const customerBlock = invoiceBlockOf(order)
   const { footerProps } = buildWorkshopCheckoutChrome({
     isCheckoutOpen,
     activeInvoiceId,
@@ -162,7 +170,7 @@ export function useWorkshopCheckout({
     isLocked,
     canCreateDraftInCheckout,
     draftBlockReason,
-    canIssueInvoiceInCheckout,
+    canIssueInvoiceInCheckout: orderAllowsIssue,
     createDraftPending: createDraftInvoice.isPending,
     issuePending: issueInvoice.isPending,
     groupedCheckoutTasks,
@@ -174,7 +182,7 @@ export function useWorkshopCheckout({
     customerBlockLevel: customerBlock.blockLevel,
     customerBlockReason: customerBlock.blockReason,
     onIssueOverrideChange: issueBlock.setOverride,
-    issueBlocked: issueBlock.blockedBy(customerBlock.blockLevel),
+    issueBlocked: gate.issueBlocked,
     payer: issueBlock.payer,
     overrideKey: checkoutCustomerKey(order),
     onCommitDiscounts: discountSave.requestSave,
@@ -198,7 +206,10 @@ export function useWorkshopCheckout({
     lineDiscountOverrides: discounts.lineDiscountOverrides,
     primaryCheckoutActionLabel,
     canCreateDraftInCheckout,
-    canIssueInvoiceInCheckout,
+    /** What the order allows; an invalid discount only blocks the actions, so no hint of the page jumps. */
+    canIssueInvoiceInCheckout: orderAllowsIssue,
+    /** AUT-4063: "Abrechnen und kassieren" creates and issues too, so it is blocked with this. */
+    invalidDiscount,
     createDraftPending: createDraftInvoice.isPending,
     /** Stores typed discounts on the new draft; "Abrechnen und kassieren" creates it with this too (AUT-4738). */
     createDraftInvoice,
@@ -249,6 +260,7 @@ export function useWorkshopCheckout({
       orderInvoices: order?.invoices,
       onRetryVatRates: vatRates.onRetry,
       onSaveInvoiceDiscount: discountSave.saveInvoiceDiscount,
+      onInvoiceDiscountInvalid: discounts.setInvalidInvoiceDiscount,
     },
   }
 }
@@ -270,7 +282,10 @@ function useCheckoutDiscountDraft() {
   const [expandedTaskGroups, setExpandedTaskGroups] = useState<Record<string, boolean>>({})
   const [taskDiscountOverrides, setTaskDiscountOverrides] = useState<Record<string, string>>({})
   const [lineDiscountOverrides, setLineDiscountOverrides] = useState<Record<string, DiscountState>>({})
+  const [invalidInvoiceDiscount, setInvalidInvoiceDiscount] = useState(false)
   return {
+    invalidInvoiceDiscount,
+    setInvalidInvoiceDiscount,
     expandedTaskGroups,
     setExpandedTaskGroups,
     taskDiscountOverrides,

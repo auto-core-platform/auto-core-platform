@@ -21,9 +21,12 @@ const draft = (over: Partial<Invoice> = {}) =>
     ...over,
   }) as Invoice
 
+const onInvalid = vi.fn()
+
 function show(invoice: Invoice | null, { locked = false, saved = true } = {}) {
   const onSave = vi.fn().mockResolvedValue(saved)
-  render(<CheckoutInvoiceDiscount invoice={invoice} locked={locked} onSave={onSave} />)
+  onInvalid.mockClear()
+  render(<CheckoutInvoiceDiscount invoice={invoice} locked={locked} onSave={onSave} onInvalid={onInvalid} />)
   return onSave
 }
 
@@ -82,6 +85,20 @@ describe('CheckoutInvoiceDiscount (AUT-4064)', () => {
     await Promise.resolve()
     expect(onSave).toHaveBeenCalled()
     expect(priceField()).toHaveValue('999')
+  })
+
+  it('WHEN an entry is invalid THEN the invoice buttons are blocked until it is corrected', () => {
+    show(draft())
+    type(discountField(), '150')
+    expect(onInvalid).toHaveBeenLastCalledWith(true)
+    fireEvent.change(discountField(), { target: { value: '15' } })
+    expect(onInvalid).toHaveBeenLastCalledWith(false)
+  })
+
+  it('WHEN the server refuses a price THEN the invoice buttons are blocked', async () => {
+    show(draft(), { saved: false })
+    type(priceField(), '999')
+    await vi.waitFor(() => expect(onInvalid).toHaveBeenLastCalledWith(true))
   })
 
   it('WHEN there is no draft yet THEN one line says from when the fields apply', () => {

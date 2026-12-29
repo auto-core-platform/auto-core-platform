@@ -5,3 +5,7 @@
 export function isRepeatedClick(click: { detail: number; timeStamp: number }, changedAt: number): boolean {
   return click.detail > 1 || (click.detail === 1 && click.timeStamp < changedAt)
 }
+
+/** Controls inside a row keep their own click; only a click on plain row content acts on the row. */
+export const ROW_CLICK_IGNORE =
+  'a, button, input, select, textarea, label, [role="button"], [role="checkbox"], [role="combobox"], [contenteditable="true"]'

@@ -17,7 +17,7 @@ export function linesToSend(
 }
 
 /** The values a user can change on a fee line. */
-const USER_FIELDS = ['qty', 'unitPrice', 'grossUnitPrice', 'description', 'taxRate', 'taxReason'] as const
+const USER_FIELDS = ['qty', 'unitPrice', 'grossUnitPrice', 'description', 'taxRate', 'taxReason', 'costBearer', 'customerSharePct'] as const
 
 /** A cleared kind (undefined) and a stored 0 are the same: no discount (AUT-3889). */
 const DISCOUNT_FIELDS = ['lineDiscountPercent', 'lineDiscountAmount'] as const

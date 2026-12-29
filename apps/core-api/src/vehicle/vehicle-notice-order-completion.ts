@@ -103,6 +103,8 @@ export async function completeNoticesForOrder(
       tenant_id: tenantId,
       workshop_order_id: orderId,
       status: WorkshopTaskStatus.DONE,
+      // AUT-3886: a recall the customer declined was not carried out.
+      customer_declined_at: null,
     },
     select: { title: true },
   });
@@ -160,7 +162,7 @@ export async function reopenNoticesAfterCompletionUndo(
   }
 }
 
-/** Releases the notices planned by a campaign task that is being deleted, so they can be planned again. */
+/** Releases the notices planned by a campaign task that is deleted or declined, so they can be planned again. */
 export async function releaseNoticesForDeletedTask(
   tx: Prisma.TransactionClient,
   tenantId: string,

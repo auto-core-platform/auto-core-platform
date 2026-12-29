@@ -8,13 +8,13 @@ import { useTranslation } from 'react-i18next'
 import { CostBearerTotals } from './CostBearerTotals'
 import { CheckoutInvoiceDiscount } from './CheckoutInvoiceDiscount'
 import type { UpdateInvoiceDiscountPayload } from '@/api/invoices'
+import { CheckoutDiscountInput } from './CheckoutDiscountInput'
 import { UnpricedLinesNote } from './UnpricedLinesNote'
 import { unpricedCheckoutLines } from './unpriced-lines'
 import type { CostBearerView } from './cost-bearer-view'
 import type { TFunction } from 'i18next'
 import { ChevronDown, ChevronRight, X } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -72,12 +72,14 @@ export interface CheckoutSummaryProps {
   onIssueInvoice: () => void
   onReopenTask: (taskId: string) => void
   /** A task state (AUT-4051) also shows its reason under the button; `true` is the customer block. */
-  issueBlocked?: boolean | 'openTasks' | 'notCompleted' | 'noLines' | 'payerReferences'
+  issueBlocked?: boolean | 'openTasks' | 'notCompleted' | 'noLines' | 'payerReferences' | 'invalidDiscount'
   /** AUT-4047: set when others than the customer pay a part of the order. */
   costBearers?: CostBearerView | null
   orderInvoices?: WorkshopInvoiceSummary[]
   /** AUT-4064: stores the invoice discount or final price on the draft. */
   onSaveInvoiceDiscount?: (payload: UpdateInvoiceDiscountPayload) => Promise<boolean>
+  /** True while the total discount or final price shows a refused entry: it blocks the invoice buttons. */
+  onInvoiceDiscountInvalid?: (invalid: boolean) => void
 }
 
 /** The page passes the registry binding next to the props the checkout hook builds. */
@@ -172,11 +174,17 @@ const ISSUE_REASON_ID = 'checkout-issue-disabled-reason'
 function useIssueBlockText(kind: CheckoutSummaryProps['issueBlocked']): string | null {
   const { t } = useTranslation('workshop')
   if (typeof kind !== 'string') return null
+  if (kind === 'invalidDiscount') return t('checkoutSummary.disabledInvalidDiscount')
   if (kind === 'noLines') return t('checkoutSummary.draftDisabledNoLines')
   if (kind === 'payerReferences') return t('payerApproval.issueDisabled')
   return kind === 'openTasks'
     ? t('checkoutSummary.issueDisabledOpenTasks')
     : t('checkoutSummary.issueDisabledNotCompleted')
+}
+
+/** The reasons that also hold back creating the draft, not only issuing it. */
+function blocksDraft(kind: CheckoutSummaryProps['issueBlocked']): boolean {
+  return kind === 'noLines' || kind === 'invalidDiscount'
 }
 
 /** "Rechnungsentwurf anlegen" until an invoice exists, then "Rechnung ausstellen" for a draft. */
@@ -192,7 +200,7 @@ function CheckoutPrimaryInvoiceButton({
   issueBlocked,
 }: PrimaryButtonProps) {
   const creating = !activeInvoiceId
-  const reason = useIssueBlockText(creating && issueBlocked !== 'noLines' ? false : issueBlocked)
+  const reason = useIssueBlockText(creating && !blocksDraft(issueBlocked) ? false : issueBlocked)
   if (!creating && fetchedInvoice?.status !== 'DRAFT') return null
   const pending = creating ? createPending : issuePending
   return (
@@ -514,21 +522,15 @@ export function CheckoutSummary(
                       </TableCell>
                       <TableCell>
                         <div className='flex justify-end'>
-                          <div className='flex items-center gap-2'>
-                            <span className='relative'>
-                            <Input
-                              value={taskDiscountPercent}
-                              onChange={(e) => onTaskDiscountValueChange(task.id, e.target.value)}
-                              className='h-8 w-full min-w-0 pr-6 text-right max-md:h-11 md:w-[110px]'
-                              data-checkout-discount=''
-                              inputMode='decimal'
-                              placeholder='0'
-                              aria-label={t('checkoutSummary.taskDiscountFor', { task: task.title })}
-                              disabled={isLocked || !lines.some(takesDiscount)}
-                            />
-                            <span aria-hidden='true' className='pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground'>%</span>
-                            </span>
-                          </div>
+                          <CheckoutDiscountInput
+                            value={taskDiscountPercent}
+                            onChange={(e) => onTaskDiscountValueChange(task.id, e.target.value)}
+                            className='pr-6'
+                            mode='PERCENTAGE'
+                            percentSuffix
+                            aria-label={t('checkoutSummary.taskDiscountFor', { task: task.title })}
+                            disabled={isLocked || !lines.some(takesDiscount)}
+                          />
                         </div>
                       </TableCell>
                       <TableCell className='text-right font-semibold max-md:ml-auto'>
@@ -553,7 +555,7 @@ export function CheckoutSummary(
                           {formatCurrency(line.lineItem.unitPrice)}
                         </TableCell>
                         <TableCell className={cn('max-md:order-last max-md:basis-full', mobileLabel)} data-label={t('checkoutSummary.colDiscount')}>
-                          <div className='flex justify-end gap-2'>
+                          <div className='flex items-start justify-end gap-2'>
                             <Select
                               value={line.discount.type ?? 'NONE'}
                               onValueChange={(value) => onLineDiscountTypeChange(line.rowKey, value)}
@@ -568,13 +570,11 @@ export function CheckoutSummary(
                                 <SelectItem value='FLAT_AMOUNT'>EUR</SelectItem>
                               </SelectContent>
                             </Select>
-                          <Input
+                          <CheckoutDiscountInput
                             value={line.discount.value}
                             onChange={(e) => onLineDiscountValueChange(line.rowKey, e.target.value)}
-                            className='h-8 w-full min-w-0 text-right max-md:h-11 md:w-[110px]'
-                            data-checkout-discount=''
-                            inputMode='decimal'
-                            placeholder='0'
+                            mode={line.discount.type}
+                            lineAmount={line.baseAmount}
                             disabled={isLocked || !takesDiscount(line)}
                           />
                         </div>
@@ -592,7 +592,7 @@ export function CheckoutSummary(
           </Table>
         </div>
 
-        <CheckoutInvoiceDiscount invoice={fetchedInvoice} locked={isLocked} onSave={props.onSaveInvoiceDiscount} />
+        <CheckoutInvoiceDiscount invoice={fetchedInvoice} locked={isLocked} onSave={props.onSaveInvoiceDiscount} onInvalid={props.onInvoiceDiscountInvalid} />
         <CheckoutTotals {...props} />
     </section>
   )

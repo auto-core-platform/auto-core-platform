@@ -20,6 +20,8 @@ import { needsCustomerNotice } from './workshop-estimate-overrun-tracking.helper
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import type { SiteEstimateVersionListRow } from './workshop-estimate-version-site-list.read.types.js';
 import { toMoney } from '../invoices/invoice-snapshot-v2.helpers.js';
+import { selectEstimate } from './workshop-estimate-selection.js';
+import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 
 /** What the estimates list shows next to an approved estimate (AUT-1928). */
 export type EstimateListDeviation = {
@@ -125,28 +127,44 @@ export function computeEstimateDeviation(params: {
 export type VersionSnapshotReader = {
   findMany: (args: {
     where: { tenant_id: string; id: { in: string[] } };
-    select: { id: true; snapshot: true };
-  }) => Promise<Array<{ id: string; snapshot: Prisma.JsonValue }>>;
+    select: { id: true; snapshot: true; declined_task_ids: true };
+  }) => Promise<
+    Array<{
+      id: string;
+      snapshot: Prisma.JsonValue;
+      declined_task_ids?: string[];
+    }>
+  >;
 };
+
+/** `approvedGross` is set after a partial approval, where the sent total is not what was approved. */
+type ListBaseline = SentEstimateContent & { approvedGross?: Prisma.Decimal };
 
 async function loadBaselines(
   versions: VersionSnapshotReader | undefined,
   approved: SiteEstimateVersionListRow[],
   tenantId: string,
-): Promise<Map<string, SentEstimateContent>> {
-  const result = new Map<string, SentEstimateContent>();
+): Promise<Map<string, ListBaseline>> {
+  const result = new Map<string, ListBaseline>();
   if (!versions || approved.length === 0) return result;
   const found = await versions.findMany({
     where: { tenant_id: tenantId, id: { in: approved.map((row) => row.id) } },
-    select: { id: true, snapshot: true },
+    select: { id: true, snapshot: true, declined_task_ids: true },
   });
   for (const version of found) {
     const snapshot =
-      version.snapshot as unknown as Partial<SentEstimateContent> | null;
+      version.snapshot as unknown as WorkshopEstimateSnapshot | null;
     if (snapshot?.lines && snapshot.totals) {
+      const { lines, totals } = selectEstimate(
+        snapshot,
+        version.declined_task_ids,
+      );
       result.set(version.id, {
-        lines: snapshot.lines,
-        totals: snapshot.totals,
+        lines,
+        totals,
+        ...(version.declined_task_ids?.length
+          ? { approvedGross: toMoney(totals.total_gross) }
+          : {}),
       });
     }
   }
@@ -240,7 +258,7 @@ export async function loadEstimateDeviations(
     result.set(
       row.id,
       computeEstimateDeviation({
-        approvedGross: row.total_gross,
+        approvedGross: baselines.get(row.id)?.approvedGross ?? row.total_gross,
         currentGross,
         thresholdPct,
         overrun: row.overrun,

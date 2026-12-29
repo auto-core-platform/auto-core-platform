@@ -1833,6 +1833,10 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_DECISION_PARTIAL": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_DECISION_TIME_INVALID": {
       "public": true,
       "params": []
@@ -1917,6 +1921,14 @@
       "public": true,
       "params": []
     },
+    "ESTIMATE_SELECTION_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_SELECTION_INVALID": {
+      "public": true,
+      "params": []
+    },
     "ESTIMATE_SEND_CHANNEL_CONFLICT": {
       "public": true,
       "params": []
@@ -1926,6 +1938,14 @@
       "params": []
     },
     "ESTIMATE_SEND_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_TASK_ALREADY_STARTED": {
+      "public": true,
+      "params": []
+    },
+    "ESTIMATE_TASK_MANDATORY": {
       "public": true,
       "params": []
     },
@@ -7415,6 +7435,26 @@
       "params": []
     },
     "VEHICLE_DEPOSIT_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_FILE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_MOVE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_DOCUMENT_TYPE_UNSUPPORTED": {
       "public": true,
       "params": []
     },
