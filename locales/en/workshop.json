@@ -1080,8 +1080,14 @@
       "duration": "Duration",
       "durationHours": "{{hours}} h",
       "durationDay": "Full day",
-      "durationNeedsStart": "Choose a start time first.",
       "durationMinutes": "{{minutes}} min",
+      "suggestions": {
+        "title": "Next free times",
+        "loading": "Searching free times …",
+        "error": "Free times not loaded.",
+        "retry": "Search again",
+        "empty": "No free time found."
+      },
       "pickerlType": "§57a inspection",
       "pickerlOrderExists": "§57a order {{orderNumber}} already exists. Not saved.",
       "unknownBayTitle": "Bay not available",

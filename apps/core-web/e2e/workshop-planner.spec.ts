@@ -91,6 +91,11 @@ test.describe('Blueprint: Workshop Planner', () => {
       })
     })
 
+    // AUT-4131: a chosen duration or type asks for the next free times.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner/slots'), (route) =>
+      route.fulfill({ json: { timezone: planner.timezone, durationMinutes: 120, workdayMinutes: 570, slots: [], hasMore: false } }),
+    )
+
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), async (route) => {
       await route.fulfill({
         status: 200,
@@ -2555,33 +2560,6 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2077-duration-full-day-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  for (const width of [1280, 375]) {
-    test(`AUT-2654: WHEN no start time is chosen THEN the locked duration buttons say why (${width})`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: width === 375 ? 800 : 900 })
-      await openCreateWithVehicle(page, 'SALES', appointmentTypes)
-      const dialog = page.getByRole('dialog')
-      const reason = dialog.getByTestId('disabled-reason').filter({ hasText: P.createSheet.durationNeedsStart })
-      await expect(reason).toHaveCount(0)
-      await expect(page.getByRole('button', { name: P.createSheet.durationDay })).toBeEnabled()
-
-      await dialog.locator('#planner-start').fill('')
-      await dialog.locator('#planner-start-time').fill('')
-
-      await expect(reason).toHaveCount(1)
-      await expect(reason).toBeVisible()
-      for (const name of [P.createSheet.durationDay, P.createSheet.durationHours.replace('{{hours}}', '4')]) {
-        const button = page.getByRole('button', { name })
-        await expect(button).toBeDisabled()
-        await expect(button).toHaveAttribute('aria-describedby', 'planner-duration-reason')
-      }
-      await testInfo.attach(`aut-2654-duration-needs-start-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-
-      await fillPlannerWindow(dialog, 'start', '2026-08-21T09:30')
-      await expect(reason).toHaveCount(0)
-      await expect(page.getByRole('button', { name: P.createSheet.durationDay })).toBeEnabled()
-    })
-  }
-
   test('AUT-2077: WHEN the tenant has no appointment types THEN only the quick durations show', async ({ page }, testInfo) => {
     await openCreateWithVehicle(page, 'SALES', [])
     await expect(page.locator('#planner-appointment-type')).toHaveCount(0)
@@ -2951,7 +2929,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
 
     // Negative: whatever blocks the sheet, a disabled planner button always has a visible reason line.
-    test(`AUT-2480: no disabled planner button is without a reason line at ${width}px`, async ({ page }) => {
+    test(`AUT-2480: no disabled planner button is without a reason line at ${width}px`, async ({ page }, testInfo) => {
       await mockShellRoutes(page)
       await page.setViewportSize({ width, height: 812 })
       await setupPlannerRoutes(page)
@@ -2960,9 +2938,9 @@ test.describe('Blueprint: Workshop Planner', () => {
       const submit = dialog.getByRole('button', { name: P.createSheet.createButton, exact: true }).filter({ visible: true })
       const reasons = dialog.getByTestId('disabled-reason').filter({ visible: true })
       await expectReasonUnderButton(submit, reasons.filter({ hasText: P.createSheet.reason.vehicle }), P.createSheet.reason.vehicle)
-      // One line for the submit button, one for the locked duration group (AUT-2654), none per button.
-      await expect(reasons).toHaveCount(2)
-      await expect(reasons.filter({ hasText: P.createSheet.durationNeedsStart })).toHaveCount(1)
+      // One line for the submit button, none for the duration buttons: they work without a date (AUT-4131).
+      await expect(reasons).toHaveCount(1)
+      await testInfo.attach(`aut-2480-planner-blank-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 
