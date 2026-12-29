@@ -4,10 +4,11 @@ import type { TFunction } from 'i18next'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ADVANCE_STATUS_MUTATION_KEY } from '@/api/sales-orders'
+import { useAccess } from '@/access/use-access'
 import type { SalesOrder } from '@/api/types'
 import { menuEntry } from '@/components/document/DocumentMoreMenu'
 import { useRecordActions, type PageAction, type PageStep } from '@/components/page/page-actions'
-import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { createSalesOrderPrintActions } from '@/features/actions/sales-order-print-actions'
 import {
   createSalesOrderAdvanceStatusAction,
@@ -17,6 +18,7 @@ import {
   createSalesOrderRowActions,
   type SalesOrderRowActionContext,
 } from '@/features/actions/sales-order-row-actions'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { useStableRun } from '@/features/actions/use-stable-run'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
@@ -29,6 +31,11 @@ import { useSalesOrderCancel } from './useSalesOrderCancel'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
+const NO_STEPS: EntityActionDefinition<SalesOrder, SalesOrderRowActionContext>[] = []
+const NO_IDS: string[] = []
+/** The bar runs them, so they are no steps here; Cmd+K knows them from the list of orders. */
+const INVOICE_IDS = [ENTITY_ACTION_IDS.salesOrderCreateInvoice, ENTITY_ACTION_IDS.salesOrderCreatePartialInvoice]
+
 type OrderStep = PageStep<SalesOrder, SalesOrderRowActionContext>
 
 type Situation = {
@@ -37,6 +44,8 @@ type Situation = {
   checkout: SalesOrderCheckoutStep
   /** The lines are being saved or are not valid: nothing is billed from this state. */
   pending: boolean
+  /** The invoice is being created. */
+  invoicing: boolean
   /** Only the lines: a quote cannot go out from this state. */
   editorBlocked: boolean
   onCreateInvoice: (order: SalesOrder) => void
@@ -113,7 +122,8 @@ export function useSalesOrderSteps(order: SalesOrder, situation: Situation) {
     ],
     [t, advancing, cancel.action],
   )
-  const shared = { record: order, context, name: order.order_number }
+  const shared = { record: order, context, name: order.order_number, busy: situation.invoicing || advancing }
+  usePublishCurrentRecordActions('sales_order', order, NO_STEPS, context, useAccess(), order.order_number, situation.invoicing ? INVOICE_IDS : NO_IDS)
   const billingActions = useRecordActions('sales_order', { ...shared, steps: billing })
   const otherActions = useRecordActions('sales_order', { ...shared, steps: others })
   const quoteActions = useSalesQuoteSteps(order, situation.editorBlocked)

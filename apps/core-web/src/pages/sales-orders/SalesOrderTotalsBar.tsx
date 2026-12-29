@@ -25,6 +25,7 @@ import { formatIsoDatePartsLocalized } from '@/lib/format/display'
 import { formatCurrency } from '@/lib/utils'
 import { type Outstanding, type SalesOrderMainAction, type SalesOrderMainActionKind } from './sales-order-main-action'
 import { saveOfUnsavedOrder } from './sales-order-edit-flush'
+import type { LinesBlock } from './SalesOrderLinesEditor'
 import type { OrderSupply } from './sales-order-line-state'
 import type { TaxSummary } from './sales-order-tax'
 import { useAmountDue } from './use-amount-due'
@@ -52,6 +53,8 @@ export interface SalesOrderBarActions {
   openDownPaymentId: string | null
   /** The lines are being saved or are not valid: nothing goes out from this state. */
   pending: boolean
+  /** Why the lines hold back the main action. */
+  linesBlock: LinesBlock | null
   /** The order is being confirmed and its supplier order prepared. */
   confirming: boolean
   onCreateInvoice: (order: SalesOrder) => void
@@ -220,7 +223,20 @@ function isInvoiceRefused({ bill_to_customer: payer, customer }: SalesOrder): bo
   return isCustomerBlocked((payer ?? customer).block_level)
 }
 
-function useReason(order: SalesOrder, { next, supply }: SalesOrderBarActions): string | null {
+/** These only open another page and work with unsaved lines as well. */
+const OPENS_PAGE: ReadonlyArray<SalesOrderMainActionKind | null> = ['openSupplierOrder', 'openDownPayment', 'recordPayment', null]
+
+/** Lines that wait for the member hold back every main action; a running save passes by itself and is not worth a line. */
+const heldByLines = ({ next, linesBlock }: SalesOrderBarActions) => (linesBlock === 'saving' || OPENS_PAGE.includes(next.main) ? null : linesBlock)
+
+function useReason(order: SalesOrder, actions: SalesOrderBarActions): string | null {
+  const { t } = useTranslation('sales')
+  const nextReason = useNextReason(order, actions)
+  const held = heldByLines(actions)
+  return held ? t(`orders.detail.next.reason.lines.${held}`) : nextReason
+}
+
+function useNextReason(order: SalesOrder, { next, supply }: SalesOrderBarActions): string | null {
   const { t, i18n } = useTranslation('sales')
   if (next.reason === 'onTheWay' && supply.kind === 'ordered') {
     const day = supply.overdueSince ?? supply.expected

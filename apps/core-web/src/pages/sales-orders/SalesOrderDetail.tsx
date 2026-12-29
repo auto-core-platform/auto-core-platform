@@ -37,7 +37,7 @@ import { SalesOrderSupplyContext } from './sales-order-supply-context'
 import { salesOrderDisplayStatus, salesQuoteValidUntil } from './sales-quote'
 import { SalesOrderCheckoutDialog } from './SalesOrderCheckoutDialog'
 import { SalesOrderInvoiceCard } from './SalesOrderInvoiceCard'
-import { isSalesOrderEditable, SalesOrderLinesEditor, SalesOrderLockedNotice } from './SalesOrderLinesEditor'
+import { isSalesOrderEditable, SalesOrderLinesEditor, SalesOrderLockedNotice, type LinesBlock } from './SalesOrderLinesEditor'
 import { useSalesOrderNotices } from './use-sales-order-notices'
 import { SalesOrderParties } from './SalesOrderParties'
 import { SalesOrderPickAllButton } from './SalesOrderPickAllButton'
@@ -66,7 +66,7 @@ function useSalesOrderDescription(order: SalesOrder): string {
 
 type LinesProps = {
   order: SalesOrder
-  onBlockedChange: (blocked: boolean) => void
+  onBlockedChange: (blocked: LinesBlock | null) => void
   saveSlot: HTMLElement | null
   renderTotals: (totals: SalesOrderTotals) => ReactNode
 }
@@ -226,12 +226,13 @@ function useSalesOrderSide(order: SalesOrder, ordering: CounterOrdering, orderIs
 function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
   const { createInvoice, handingOffInvoice } = useSalesOrderActions()
-  const { editorBlocked, setEditorBlocked, createInvoiceAfterSave, createPartialInvoiceAfterSave } =
+  const { linesBlock, setLinesBlock, createInvoiceAfterSave, createPartialInvoiceAfterSave } =
     useSalesOrderInvoiceAfterSave(createInvoice)
   // The line editor knows the live totals and the save state; it draws them at their place on the page.
   const [saveSlot, setSaveSlot] = useState<HTMLElement | null>(null)
   const [totalsSlot, setTotalsSlot] = useState<HTMLElement | null>(null)
   const isQuote = isSalesQuoteStatus(order.status)
+  const editorBlocked = linesBlock !== null
   const pending = handingOffInvoice || editorBlocked
   const supply = useSalesOrderSupply(order)
   const ordering = useCounterOrdering(order.id, !isQuote)
@@ -251,6 +252,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
               preparedOrderId: supply.preparedOrderId,
               openDownPaymentId,
               pending,
+              linesBlock,
               confirming: confirmAndOrder.running,
               onCreateInvoice: createInvoiceAfterSave,
               onCreatePartialInvoice: createPartialInvoiceAfterSave,
@@ -266,6 +268,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
     next,
     checkout,
     pending,
+    invoicing: handingOffInvoice,
     editorBlocked,
     onCreateInvoice: createInvoiceAfterSave,
     onCreatePartialInvoice: createPartialInvoiceAfterSave,
@@ -289,7 +292,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
       >
         <SalesOrderItemsWithPicking
           order={order}
-          onBlockedChange={setEditorBlocked}
+          onBlockedChange={setLinesBlock}
           saveSlot={saveSlot}
           renderTotals={renderTotals}
         />

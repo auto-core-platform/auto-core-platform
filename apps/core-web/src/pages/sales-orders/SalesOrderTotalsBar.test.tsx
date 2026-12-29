@@ -36,6 +36,7 @@ const barActions = (overrides: Partial<SalesOrderBarActions>): SalesOrderBarActi
   checkout: { action: createSalesOrderCheckoutAction(i18n.getFixedT('de', 'sales')), record: { id: 'so-1' }, context: { run: vi.fn() }, reason: null },
   openDownPaymentId: null,
   pending: false,
+  linesBlock: null,
   confirming: false,
   onCreateInvoice: vi.fn(),
   onCreatePartialInvoice: vi.fn(),
@@ -182,6 +183,18 @@ describe('SalesOrderTotalsBar (AUT-4741)', () => {
     show({ next: { main: 'confirmAndOrder', beside: null, reason: null }, confirming: true })
     expect(main().querySelector('button')).toBeDisabled()
     expect(main().querySelector('.animate-spin')).toBeInTheDocument()
+  })
+
+  it.each(['conflict', 'failed', 'invalid'] as const)('WHEN the lines are held back (%s) THEN the button says why', (linesBlock) => {
+    show({ ...ORDER_PARTS, pending: true, linesBlock })
+    expect(main().querySelector('button')).toHaveAccessibleDescription(next.reason.lines[linesBlock])
+  })
+
+  it('WHEN a save runs, or the step only opens a page, THEN nothing is said about the lines', () => {
+    const { rerender } = show({ ...ORDER_PARTS, pending: true, linesBlock: 'saving' })
+    expect(main().querySelector('button')).not.toHaveAccessibleDescription()
+    rerender(tree({ next: { main: 'openSupplierOrder', beside: null, reason: 'notSent' }, linesBlock: 'invalid', preparedOrderId: 'po-1' }))
+    expect(main().querySelector('a')).toHaveAccessibleDescription(next.reason.notSent)
   })
 
   it('WHEN edits are still being saved THEN the main action waits', () => {

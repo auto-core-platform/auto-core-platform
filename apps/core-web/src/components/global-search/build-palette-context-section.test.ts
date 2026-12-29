@@ -95,7 +95,7 @@ function buildSection(role: TestRole, record: TyreSet = tyreSet, query = '') {
 afterEach(cleanup)
 
 describe('vendor palette context (AUT-1836)', () => {
-  function vendorSection(linkedRecordsCount: number, mounted: PaletteContextAction[] = []) {
+  function vendorSection(linkedRecordsCount: number, mounted: PaletteContextAction[] = [], blocked: string[] = []) {
     const navigate = vi.fn()
     const vendor = { id: 'vendor-1', name: 'Hella', linked_records_count: linkedRecordsCount } as never
     return buildPaletteContextSection(
@@ -106,8 +106,15 @@ describe('vendor palette context (AUT-1836)', () => {
       translations,
       { vendor: { navigate, onDelete: vi.fn() } } as never,
       mounted,
+      blocked,
     )
   }
+
+  it('offers no step of its own that the open page has blocked', () => {
+    const ids = vendorSection(0, [], [ENTITY_ACTION_IDS.vendorDelete])?.items.map((item) => item.id)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.vendorDelete)
+    expect(ids).not.toEqual([])
+  })
 
   it('lists a step once that the open page offers too, and adds what only the page has', () => {
     const own = vendorSection(0)!.items

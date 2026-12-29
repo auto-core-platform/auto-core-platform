@@ -63,18 +63,26 @@ function toPageAction<TRecord, TContext>(step: PageStep<TRecord, TContext>, reco
  */
 export function useRecordActions<TRecord extends { id: string }, TContext>(
   entity: GlobalSearchRecordRef['entity'],
-  { record, context, steps, name }: {
+  { record, context, steps, name, busy = false }: {
     record: TRecord
     context: TContext
     /** Keep it in a `useMemo`: a new list is published to Cmd+K again. */
     steps: readonly PageStep<TRecord, TContext>[]
     /** Number or name of the record in Cmd+K. */ name: string
+    /** One step of the record is running: until it is done, none of these can start, neither on the page nor in Cmd+K. */
+    busy?: boolean
   },
 ): PageAction[] {
   const access = useAccess()
-  const runnable = useMemo(() => steps.filter((step) => !step.loading && !step.reason).map((step) => step.action), [steps])
-  usePublishCurrentRecordActions(entity, record, runnable, context, access, name)
-  return steps.flatMap((step) => toPageAction(step, record, context, access))
+  const { runnable, blocked } = useMemo(() => {
+    const isBlocked = (step: PageStep<TRecord, TContext>) => Boolean(busy || step.loading || step.reason)
+    return {
+      runnable: steps.filter((step) => !isBlocked(step)).map((step) => step.action),
+      blocked: steps.filter(isBlocked).map((step) => step.action.id),
+    }
+  }, [steps, busy])
+  usePublishCurrentRecordActions(entity, record, runnable, context, access, name, blocked)
+  return steps.flatMap((step) => toPageAction(step, record, context, access)).map((action) => (busy ? { ...action, disabled: true } : action))
 }
 
 /** At most one main step: the first one offered. A second one, or one beside an own main button, moves to "⋯". */
@@ -86,6 +94,6 @@ export function placePageActions(actions: readonly PageAction[], hasOwnMain = fa
   const mains = at('main')
   const main = hasOwnMain ? undefined : mains[0]
   const more = [...mains.filter((entry) => entry !== main), ...at('more')]
-  const reasonOf = actions.find((entry) => entry.reasonOnPage && entry.reason)
-  return { main, reasonOf, status: at('status'), documents: at('documents'), create: at('new'), more: [...more.filter((entry) => !entry.danger), ...more.filter((entry) => entry.danger)] }
+  const reasons = actions.filter((entry) => entry.reasonOnPage && entry.reason)
+  return { main, reasons, status: at('status'), documents: at('documents'), create: at('new'), more: [...more.filter((entry) => !entry.danger), ...more.filter((entry) => entry.danger)] }
 }

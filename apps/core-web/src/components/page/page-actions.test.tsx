@@ -40,6 +40,23 @@ describe('useRecordActions', () => {
     expect(published.mock.calls[0]?.[2]).toEqual([send])
   })
 
+  it('tells Ctrl+K which steps are blocked, but not the ones that only wait for unsaved input', () => {
+    stepsOf([
+      { place: 'main', action: action('a.send'), reason: 'Keine Adresse' },
+      { place: 'more', action: action('a.run'), loading: true },
+      { place: 'more', action: action('a.save'), pending: true },
+    ])
+    expect(published.mock.calls[0]?.[6]).toEqual(['a.send', 'a.run'])
+  })
+
+  it('starts no step, on the page or in Ctrl+K, while one of the record is running', () => {
+    const steps: PageStep<Item, undefined>[] = [{ place: 'main', action: action('a.send') }, { place: 'more', action: action('a.save'), pending: true }]
+    const { result } = renderHook(() => useRecordActions('invoice', { record, context: undefined, steps, name: 'R-1', busy: true }))
+    expect(result.current.map((entry) => entry.disabled)).toEqual([true, true])
+    expect(published.mock.calls[0]?.[2]).toEqual([])
+    expect(published.mock.calls[0]?.[6]).toEqual(['a.send', 'a.save'])
+  })
+
   it('marks a step red that ends something', () => {
     expect(stepsOf([{ place: 'status', action: action('a.cancel'), danger: true }])[0]).toMatchObject({ danger: true })
   })
