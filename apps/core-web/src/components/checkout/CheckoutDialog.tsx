@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FinanceLocaleGate } from '@/components/finance/FinanceLocaleGate'
@@ -26,6 +26,14 @@ type Props = {
   issuedInvoice: IssuedInvoice | null
   issueInvoice: IssueInvoice
   onClose: () => void
+  /** Under the amounts: what else the confirmation leaves behind (AUT-4738). */
+  notice?: ReactNode
+  /** Why the confirmation cannot run now; the notice says what to do. */
+  blockedReason?: string | null
+  /** The last step, once the money is taken or booked. */
+  afterPayment?: ReactNode
+  /** Runs when the dialog is left through its last step. */
+  onDone?: () => void
 }
 
 type Checkout = ReturnType<typeof useCheckout>
@@ -171,21 +179,24 @@ function disabledReason(t: ReturnType<typeof useTranslation<'finance'>>['t'], at
   return blocker ? t(`settlement.transfer.disabled.${blocker}`) : null
 }
 
-function ConfirmStep({ summary, checkout }: { summary: CheckoutSummary; checkout: Checkout }) {
+type ConfirmProps = { summary: CheckoutSummary; checkout: Checkout } & Pick<Props, 'notice' | 'blockedReason'>
+
+function ConfirmStep({ summary, checkout, notice, blockedReason }: ConfirmProps) {
   const { t } = useTranslation('finance')
   const reasonId = useId()
   const atRegister = summary.paymentWay === 'REGISTER'
-  const reason = disabledReason(t, atRegister, checkout)
+  const reason = blockedReason || disabledReason(t, atRegister, checkout)
   return (
     <form
       className="space-y-3"
       noValidate
       onSubmit={(event) => {
         event.preventDefault()
-        checkout.confirm()
+        if (!blockedReason) checkout.confirm()
       }}
     >
       <Amounts summary={summary} amountToPay={checkout.amountToPay} />
+      {notice}
       <Progress checkout={checkout} />
       {atRegister ? (
         <RegisterChoice summary={summary} checkout={checkout} />
@@ -209,7 +220,7 @@ function ConfirmStep({ summary, checkout }: { summary: CheckoutSummary; checkout
   )
 }
 
-function DoneStep({ checkout, onClose }: { checkout: Checkout; onClose: () => void }) {
+function DoneStep({ checkout, onClose, afterPayment }: { checkout: Checkout; onClose: () => void; afterPayment?: ReactNode }) {
   const { t } = useTranslation('finance')
   const invoice = checkout.invoice!
   const key = checkout.outcome?.kind === 'open' ? 'checkout.issuedOpen' : 'checkout.paid'
@@ -217,6 +228,7 @@ function DoneStep({ checkout, onClose }: { checkout: Checkout; onClose: () => vo
     <div className="space-y-3">
       <p role="status" className="font-medium">{t(key, { number: invoice.number })}</p>
       <InvoiceLink to={invoicePath(APP_ROUTE_PATHS.salesInvoiceDetail, invoice.id)} label={t('checkout.openInvoice')} />
+      {afterPayment}
       <DialogFooter>
         <Button type="button" className="min-h-11" data-action-exempt="ui-state" onClick={onClose}>
           {t('register.receipt.done')}
@@ -226,27 +238,34 @@ function DoneStep({ checkout, onClose }: { checkout: Checkout; onClose: () => vo
   )
 }
 
-function CheckoutContent({ siteId, summary, issuedInvoice, issueInvoice, onClose }: Props) {
+function CheckoutContent({ siteId, summary, issuedInvoice, issueInvoice, onClose, notice, blockedReason, afterPayment, onDone }: Props) {
   const { t } = useTranslation('finance')
   const checkout = useCheckout({ siteId, summary, issuedInvoice, issueInvoice })
   // A register payment is left only once its receipt was printed or offered.
   const [finishable, setFinishable] = useState(false)
   const { outcome } = checkout
   const locked = checkout.busy || (outcome?.kind === 'receipt' && !finishable)
+  const finish = () => {
+    onDone?.()
+    onClose()
+  }
 
-  let body = <ConfirmStep summary={summary} checkout={checkout} />
+  let body = <ConfirmStep summary={summary} checkout={checkout} notice={notice} blockedReason={blockedReason} />
   if (outcome?.kind === 'receipt') {
     body = (
-      <RegisterReceiptStep
-        siteId={siteId}
-        payment={outcome.payment}
-        customerEmail={summary.recipientEmail}
-        onDone={onClose}
-        onFinishable={() => setFinishable(true)}
-      />
+      <>
+        {afterPayment}
+        <RegisterReceiptStep
+          siteId={siteId}
+          payment={outcome.payment}
+          customerEmail={summary.recipientEmail}
+          onDone={finish}
+          onFinishable={() => setFinishable(true)}
+        />
+      </>
     )
   } else if (outcome) {
-    body = <DoneStep checkout={checkout} onClose={onClose} />
+    body = <DoneStep checkout={checkout} onClose={finish} afterPayment={afterPayment} />
   }
 
   return (

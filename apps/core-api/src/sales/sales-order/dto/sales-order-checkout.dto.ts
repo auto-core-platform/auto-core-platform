@@ -1,13 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { RegisterPaymentRegisterDto } from '../../../cash-register/payment/dto/register-payment.dto.js';
-
-/** How cash and card are taken for the order's company (AUT-4731). */
-export const CHECKOUT_PAYMENT_WAYS = [
-  'REGISTER',
-  'EXTERNAL_KASSE',
-  'SIGNED',
-] as const;
-export type CheckoutPaymentWay = (typeof CHECKOUT_PAYMENT_WAYS)[number];
+import {
+  CHECKOUT_PAYMENT_WAYS,
+  CheckoutInvoiceDto,
+  type CheckoutPaymentWay,
+} from '../../../invoices/checkout/checkout.dto.js';
 
 export const CHECKOUT_BLOCKERS = [
   'CUSTOMER_BLOCKED',
@@ -16,15 +13,6 @@ export const CHECKOUT_BLOCKERS = [
   'NO_REGISTER',
 ] as const;
 export type CheckoutBlocker = (typeof CHECKOUT_BLOCKERS)[number];
-
-export class CheckoutInvoiceDto {
-  @ApiProperty() id!: string;
-  @ApiProperty({ type: String, nullable: true }) number!: string | null;
-  @ApiProperty({
-    enum: ['DRAFT', 'FINALIZED', 'ISSUED', 'PAID', 'CANCELLED'],
-  })
-  status!: string;
-}
 
 export class SalesOrderCheckoutDto {
   @ApiProperty() recipientName!: string;

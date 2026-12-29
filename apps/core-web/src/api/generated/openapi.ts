@@ -16457,6 +16457,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/workshop-orders/{orderId}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What "Abrechnen und kassieren" does for a workshop order: customer share, payment way, open drafts and checks (AUT-4738) */
+        get: operations["WorkshopOrderCheckoutController_checkout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -39668,6 +39685,36 @@ export interface components {
             /** @enum {string|null} */
             blocker: "CUSTOMER_BLOCKED" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER" | null;
             invoice: components["schemas"]["CheckoutInvoiceDto"] | null;
+        };
+        WorkshopCheckoutOpenDraftDto: {
+            costBearer: components["schemas"]["CostBearer"];
+            /** @description Gross, two decimals. */
+            gross: string;
+        };
+        WorkshopOrderCheckoutDto: {
+            /** @description The order's site; its register takes cash. */
+            siteId: string;
+            recipientName: string;
+            recipientEmail: string | null;
+            /** @description The customer's share before down payments. */
+            gross: string;
+            /** @description Down payments the invoice deducts. */
+            downPayments: string;
+            /** @description Open amount of the customer. */
+            amountToPay: string;
+            /**
+             * @description Null: the company takes no cash or card in ACP.
+             * @enum {string|null}
+             */
+            paymentWay: "REGISTER" | "EXTERNAL_KASSE" | "SIGNED" | null;
+            registers: components["schemas"]["RegisterPaymentRegisterDto"][];
+            blockers: ("PARTS_INCOMPLETE" | "ESTIMATE_NOT_APPROVED" | "EXTRA_WORK_UNCONFIRMED" | "PAYER_MISSING" | "CUSTOMER_BLOCKED" | "ORDER_NUMBER_MISSING" | "APPROVAL_MISSING" | "CUSTOMER_DATA_INCOMPLETE" | "BILL_TO_CHANGED" | "DRAFT_STALE" | "DRAFT_BEARER_MISSING" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER")[];
+            /** @description The customer's invoice of this billing round. */
+            invoice: components["schemas"]["CheckoutInvoiceDto"] | null;
+            /** @description Creating the drafts is still to be done. */
+            createsDrafts: boolean;
+            /** @description Warranty and goodwill invoices that stay drafts. */
+            openDrafts: components["schemas"]["WorkshopCheckoutOpenDraftDto"][];
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -71099,6 +71146,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesOrderCheckoutDto"];
+                };
+            };
+        };
+    };
+    WorkshopOrderCheckoutController_checkout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderCheckoutDto"];
                 };
             };
         };
