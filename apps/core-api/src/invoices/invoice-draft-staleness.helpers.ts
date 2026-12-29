@@ -76,6 +76,7 @@ type DraftForCheck = {
   claim_group?: string | null;
   global_discount_type?: DraftItemRow['line_discount_type'];
   global_discount_value?: Prisma.Decimal | null;
+  global_discount_target_gross?: Prisma.Decimal | null;
   items: DraftItemRow[];
 };
 
@@ -407,6 +408,7 @@ export async function executeRegenerateDraftInvoice(
     withDiscounts,
     draft.global_discount_type,
     draft.global_discount_value,
+    draft.global_discount_target_gross,
   );
   assertWorkshopInvoiceNotBelowZero(totals.totalGross);
   const defaults = await loadDefaultRevenueGroups(tx, tenantId);

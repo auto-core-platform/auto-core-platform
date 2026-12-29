@@ -508,5 +508,73 @@ describe('useWorkshopCheckout', () => {
       expect(result.current.isCheckoutOpen).toBe(false)
       expect(reopenSpy).toHaveBeenCalledWith('task-1')
     })
+
+  describe('invoice discount and final price (AUT-4064)', () => {
+    const draft = (over: Record<string, unknown> = {}) => ({
+      id: 'inv-draft-1',
+      status: 'DRAFT',
+      items: [],
+      total_net: '250.00',
+      total_tax: '50.00',
+      total_gross: '300.00',
+      ...over,
+    })
+    const linkedOrder = { ...baseOrder, invoice: { id: 'inv-draft-1' } } as WorkshopOrder
+
+    const checkoutWithDraft = (over?: Record<string, unknown>) => {
+      vi.mocked(salesApi.useInvoice).mockReturnValue({
+        data: draft(over),
+        isLoading: false,
+      } as unknown as ReturnType<typeof salesApi.useInvoice>)
+      return renderHook(() => useWorkshopCheckout({ order: linkedOrder }))
+    }
+
+    it.each([
+      { saved: true, opens: true },
+      { saved: false, opens: false },
+    ])('issuing waits for the running discount save (saved: $saved)', async ({ saved, opens }) => {
+      let finish!: () => void
+      mockUpdateDiscount.mockReturnValue(
+        new Promise<void>((resolve, reject) => {
+          finish = () => (saved ? resolve() : reject(new Error('refused')))
+        }),
+      )
+      const { result } = checkoutWithDraft()
+
+      let asked!: Promise<void>
+      await act(async () => {
+        void result.current.footerProps.onSaveInvoiceDiscount?.({ targetGross: 300 })
+      })
+      await act(async () => {
+        asked = Promise.resolve(result.current.requestIssueInvoice())
+      })
+      expect(result.current.issueDialogProps.open).toBe(false)
+
+      await act(async () => {
+        finish()
+        await asked
+      })
+      expect(mockUpdateDiscount).toHaveBeenCalledWith({ invoiceId: 'inv-draft-1', payload: { targetGross: 300 } })
+      expect(result.current.issueDialogProps.open).toBe(opens)
+    })
+
+    it('keeps the server totals after a line discount was saved on a draft with an invoice discount', () => {
+      const item = {
+        id: 'i1',
+        workshop_task_line_item_id: 'line-1',
+        quantity: '1',
+        unit_price: '500',
+        tax_rate: '20',
+        line_discount_type: null,
+        line_discount_value: null,
+      }
+      const { result } = checkoutWithDraft({ items: [item], global_discount_type: 'FLAT_AMOUNT' })
+
+      act(() => result.current.handleLineDiscountValueChange('task-1:line-1', ''))
+
+      expect(result.current.checkoutGrossTotal).toBe(300)
+      expect(result.current.checkoutDiscountTotal).toBe(250)
+    })
+  })
   })
 })

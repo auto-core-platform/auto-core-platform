@@ -485,6 +485,37 @@ function computeGrossPriceRounding(
   );
 }
 
+/** VAT rounding leaves at most a few cents; a larger gap means the lines changed since the price was agreed. */
+const AGREED_PRICE_TOLERANCE = new Prisma.Decimal('0.05');
+
+/**
+ * AUT-4064: what the rounding row adds so that the invoice states the agreed final price. Down payment
+ * deductions are money already paid and do not count towards that price.
+ */
+function computeAgreedPriceRounding(
+  lines: readonly InvoiceBilledLineInput[],
+  netForLine: (id: string) => Prisma.Decimal | undefined,
+  agreedGross: Prisma.Decimal | null | undefined,
+): Prisma.Decimal {
+  const none = new Prisma.Decimal(0);
+  if (!agreedGross) return none;
+  const billed = lines.filter((line) => !line.discountExempt);
+  const gap = buildTaxBreakdown(
+    billed.map((line) => ({
+      taxRate: line.taxRate,
+      net: (netForLine(line.id) ?? none).toDecimalPlaces(
+        2,
+        Prisma.Decimal.ROUND_HALF_UP,
+      ),
+      coreTax: coreTax(line.coreValueNet, line.taxRate),
+    })),
+  ).reduce(
+    (rest, bucket) => rest.sub(bucket.gross),
+    agreedGross.sub(computeGrossPriceRounding(billed, netForLine)),
+  );
+  return gap.abs().lte(AGREED_PRICE_TOLERANCE) ? gap : none;
+}
+
 /** AUT-3338: the lines of an issued snapshot that deduct a down payment. */
 export function downPaymentLineIds(snapshot: unknown): Set<string> {
   const lines = (snapshot as { down_payments?: { line_id: string }[] } | null)
@@ -586,6 +617,7 @@ export function computeStandardInvoiceTotals(
   lines: readonly InvoiceBilledLineInput[],
   globalDiscountType: DiscountType | null = null,
   globalDiscountValue: Prisma.Decimal | null = null,
+  agreedGross: Prisma.Decimal | null = null,
 ): StandardInvoiceTotals {
   const amounts = computeStandardInvoiceBilledLineAmounts(
     lines,
@@ -599,9 +631,9 @@ export function computeStandardInvoiceTotals(
     totalNet = totalNet.add(toMoney(bucket.net));
     totalTax = totalTax.add(toMoney(bucket.tax));
   }
-  const roundingAmount = computeInvoiceRounding(
-    lines,
-    (id) => amounts.get(id)?.net,
+  const netForLine = (id: string) => amounts.get(id)?.net;
+  const roundingAmount = computeInvoiceRounding(lines, netForLine).add(
+    computeAgreedPriceRounding(lines, netForLine, agreedGross),
   );
   return {
     totalNet,
@@ -857,7 +889,10 @@ function withoutLeftoverCents(
 }
 
 function buildSnapshotAmounts(
-  invoice: Pick<Invoice, 'tax_mode' | 'total_gross'>,
+  invoice: Pick<
+    Invoice,
+    'tax_mode' | 'total_gross' | 'global_discount_target_gross'
+  >,
   items: InvoiceSnapshotV2Item[],
   lineAllocations: LineAllocationInput[],
   netByLine: ReadonlyMap<string, Prisma.Decimal>,
@@ -895,8 +930,16 @@ function buildSnapshotAmounts(
     (sum, bucket) => sum.add(toMoney(bucket.tax)),
     new Prisma.Decimal(0),
   );
-  const roundingAmount = computeInvoiceRounding(lineAllocations, (id) =>
-    netByLine.get(id),
+  const netForLine = (id: string) => netByLine.get(id);
+  const roundingAmount = computeInvoiceRounding(
+    lineAllocations,
+    netForLine,
+  ).add(
+    computeAgreedPriceRounding(
+      lineAllocations,
+      netForLine,
+      invoice.global_discount_target_gross,
+    ),
   );
   return {
     tax_breakdown: taxBreakdown,

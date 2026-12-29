@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
-import { useUpdateInvoiceDiscount } from '@/api/invoices'
+import { useUpdateInvoiceDiscount, type UpdateInvoiceDiscountPayload } from '@/api/invoices'
 import { invoiceKeys } from '@/api/sales'
 import type { Invoice } from '@/api/types'
 import { useUnsavedLeaveGuard } from '@/hooks/useUnsavedLeaveGuard'
@@ -69,6 +69,7 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
   const { mutateAsync: saveDiscounts } = useUpdateInvoiceDiscount()
   const state = useRef<CheckoutDiscountState | null>(null)
   const queue = useRef<Promise<boolean>>(Promise.resolve(true))
+  const invoiceDiscountRun = useRef<Promise<boolean> | null>(null)
   useEffect(() => {
     state.current = latest
   })
@@ -149,6 +150,34 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
 
   const requestSave = useRequestedSave(save)
 
+  /** AUT-4064: line discounts first, as the server computes the final price from the stored lines. */
+  const saveInvoiceDiscount = useCallback(
+    (payload: UpdateInvoiceDiscountPayload) => {
+      void save()
+      const run = queue.current.then(async (linesSaved) => {
+        const invoiceId = state.current?.invoiceId
+        if (!linesSaved || !invoiceId) return false
+        try {
+          await saveDiscounts({ invoiceId, payload })
+          return true
+        } catch (error: unknown) {
+          toast.error(getErrorMessage(error, t('checkout.toast.discountSaveFailed')))
+          return false
+        }
+      })
+      queue.current = run
+      invoiceDiscountRun.current = run
+      void run.finally(() => {
+        if (invoiceDiscountRun.current === run) invoiceDiscountRun.current = null
+      })
+      return run
+    },
+    [save, saveDiscounts, t],
+  )
+
+  /** Issuing waits for a running invoice discount; false when it was refused. */
+  const invoiceDiscountSettled = useCallback(() => invoiceDiscountRun.current ?? Promise.resolve(true), [])
+
   /** The server keeps stored discounts per line: save first, then place the ones for newly added lines. */
   const saveAround = async (action: () => Promise<void>) => {
     if (!(await save())) return
@@ -164,6 +193,8 @@ export function useCheckoutDiscountPersistence(latest: CheckoutDiscountState) {
     save,
     saveForIssue,
     requestSave,
+    saveInvoiceDiscount,
+    invoiceDiscountSettled,
     saveToNewDrafts,
     saveAround,
     leaveDialogProps,

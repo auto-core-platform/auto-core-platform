@@ -1,0 +1,111 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Invoice } from '@/api/types'
+import { i18n } from '@/lib/i18n'
+import enWorkshop from '../../../../../../locales/en/workshop.json'
+import { registerGermanUiForTests } from '@/test/german-ui'
+import { CheckoutInvoiceDiscount } from './CheckoutInvoiceDiscount'
+
+registerGermanUiForTests()
+
+afterEach(cleanup)
+
+const draft = (over: Partial<Invoice> = {}) =>
+  ({
+    id: 'inv-1',
+    status: 'DRAFT',
+    tax_mode: 'STANDARD',
+    total_gross: '360.00',
+    global_discount_type: null,
+    global_discount_value: null,
+    ...over,
+  }) as Invoice
+
+function show(invoice: Invoice | null, { locked = false, saved = true } = {}) {
+  const onSave = vi.fn().mockResolvedValue(saved)
+  render(<CheckoutInvoiceDiscount invoice={invoice} locked={locked} onSave={onSave} />)
+  return onSave
+}
+
+const discountField = () => screen.getByRole('textbox', { name: 'Rabatt gesamt' })
+const priceField = () => screen.getByRole('textbox', { name: 'Endpreis brutto' })
+
+function type(field: HTMLElement, value: string) {
+  fireEvent.change(field, { target: { value } })
+  fireEvent.blur(field)
+}
+
+describe('CheckoutInvoiceDiscount (AUT-4064)', () => {
+  it('WHEN a percentage is entered THEN it is saved as the invoice discount', () => {
+    const onSave = show(draft())
+    type(discountField(), '7,5')
+    expect(onSave).toHaveBeenCalledWith({ globalDiscountType: 'PERCENTAGE', globalDiscountValue: 7.5 })
+  })
+
+  it('WHEN a final price is entered and Enter pressed THEN the target gross is saved', () => {
+    const onSave = show(draft())
+    fireEvent.change(priceField(), { target: { value: '€ 300' } })
+    fireEvent.keyDown(priceField(), { key: 'Enter' })
+    expect(onSave).toHaveBeenCalledWith({ targetGross: 300 })
+  })
+
+  it('WHEN the draft stores a EUR discount THEN the field shows it, and emptying it removes it', () => {
+    const onSave = show(draft({ global_discount_type: 'FLAT_AMOUNT', global_discount_value: '12.50' }))
+    expect(discountField()).toHaveValue('12,5')
+    expect(screen.getByRole('combobox', { name: 'Art des Gesamtrabatts' })).toHaveTextContent('€')
+    type(discountField(), '')
+    expect(onSave).toHaveBeenCalledWith({ globalDiscountType: null, globalDiscountValue: null })
+  })
+
+  it('WHEN nothing is typed THEN leaving the fields saves nothing', () => {
+    const onSave = show(draft())
+    fireEvent.blur(discountField())
+    fireEvent.blur(priceField())
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Rabatt gesamt', '150'],
+    ['Rabatt gesamt', 'abc'],
+    ['Endpreis brutto', '0'],
+    ['Endpreis brutto', '1,234'],
+  ])('WHEN "%s" gets "%s" THEN an error shows and nothing is saved', (name, value) => {
+    const onSave = show(draft())
+    type(screen.getByRole('textbox', { name }), value)
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the save is refused THEN the typed price stays in the field', async () => {
+    const onSave = show(draft(), { saved: false })
+    type(priceField(), '999')
+    await Promise.resolve()
+    expect(onSave).toHaveBeenCalled()
+    expect(priceField()).toHaveValue('999')
+  })
+
+  it('WHEN there is no draft yet THEN one line says from when the fields apply', () => {
+    show(null)
+    expect(screen.getByTestId('checkout-invoice-discount-later')).toHaveTextContent(
+      'Gesamtrabatt und Endpreis ab Rechnungsentwurf',
+    )
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['locked', draft(), true],
+    ['issued', draft({ status: 'ISSUED' }), false],
+    ['not standard-taxed', draft({ tax_mode: 'MARGIN_SCHEME' }), false],
+  ])('WHEN the invoice is %s THEN no fields show', (_name, invoice, locked) => {
+    show(invoice, { locked })
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('has English texts', async () => {
+    i18n.addResourceBundle('en', 'workshop', enWorkshop, true, true)
+    await i18n.changeLanguage('en')
+    show(draft())
+    expect(screen.getByRole('textbox', { name: 'Total discount' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Final gross price' })).toBeInTheDocument()
+  })
+})

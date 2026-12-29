@@ -19,6 +19,7 @@ export type EInvoiceFactSource = {
   cost_bearer?: CostBearer | null;
   global_discount_type: DiscountType | null;
   global_discount_value: Prisma.Decimal | null;
+  global_discount_target_gross?: Prisma.Decimal | null;
   items: {
     id: string;
     gross_unit_price: Prisma.Decimal | null;
@@ -165,6 +166,11 @@ export async function loadEInvoiceFacts(
         ? {
             type: invoice.global_discount_type,
             value: invoice.global_discount_value.toFixed(2),
+            ...(invoice.global_discount_target_gross
+              ? {
+                  targetGross: invoice.global_discount_target_gross.toFixed(2),
+                }
+              : {}),
           }
         : null,
   };

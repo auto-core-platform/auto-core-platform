@@ -48,7 +48,12 @@ export type EInvoiceFrozenFacts = {
   grossUnitPrices: Readonly<Record<string, string>>;
   /** AUT-4545: agreed gross line discounts by snapshot line ID; only vehicle sales have them. */
   lineDiscountGross?: Readonly<Record<string, string>>;
-  globalDiscount: { type: DiscountType; value: string } | null;
+  globalDiscount: {
+    type: DiscountType;
+    value: string;
+    /** AUT-4064: agreed final price, absent without one. */
+    targetGross?: string;
+  } | null;
 };
 
 export type EInvoiceAddress = {
@@ -200,10 +205,15 @@ type CoreInput = [
   lines: InvoiceBilledLineInput[],
   discountType: DiscountType | null,
   discountValue: Prisma.Decimal | null,
+  agreedGross: Prisma.Decimal | null,
 ];
 
 function assertLinesMatch(snapshot: EInvoiceSnapshot, core: CoreInput): void {
-  const amounts = computeStandardInvoiceBilledLineAmounts(...core);
+  const amounts = computeStandardInvoiceBilledLineAmounts(
+    core[0],
+    core[1],
+    core[2],
+  );
   for (const item of snapshot.items) {
     if (amounts.get(item.id)?.net.toFixed(2) !== item.net) {
       mismatch(`net of line ${item.id}`);
@@ -217,7 +227,11 @@ function assertBucketsMatch(
 ): void {
   const key = (bucket: { rate: string; net: string; tax: string }) =>
     `${bucket.rate}/${bucket.net}/${bucket.tax}`;
-  const expected = computeStandardInvoiceTaxBreakdown(...core).map(key);
+  const expected = computeStandardInvoiceTaxBreakdown(
+    core[0],
+    core[1],
+    core[2],
+  ).map(key);
   if (expected.join() !== tax_breakdown.map(key).join()) {
     mismatch('VAT breakdown');
   }
@@ -250,6 +264,7 @@ function reconcileWithCore({
     ),
     discount?.type ?? null,
     discount ? new Prisma.Decimal(discount.value) : null,
+    discount?.targetGross ? new Prisma.Decimal(discount.targetGross) : null,
   ];
   assertLinesMatch(snapshot, core);
   assertBucketsMatch(snapshot, core);

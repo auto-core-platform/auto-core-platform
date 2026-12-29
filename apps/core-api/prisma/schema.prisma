@@ -6745,6 +6745,8 @@ model Invoice {
 
   global_discount_type  DiscountType?
   global_discount_value Decimal?      @db.Decimal(10, 2)
+  /// AUT-4064: agreed final price; the cent VAT rounding cannot reach goes into the rounding row.
+  global_discount_target_gross Decimal? @db.Decimal(10, 2)
 
   total_net   Decimal @db.Decimal(10, 2)
   total_tax   Decimal @db.Decimal(10, 2)

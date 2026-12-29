@@ -148,6 +148,7 @@ export function useWorkshopCheckout({
     setLineDiscountOverrides: discounts.setLineDiscountOverrides,
     onReopenTask,
     requestDiscountSave: discountSave.requestSave,
+    invoiceDiscountSettled: discountSave.invoiceDiscountSettled,
   })
 
   const customerBlock = invoiceBlockOf(order)
@@ -242,7 +243,13 @@ export function useWorkshopCheckout({
     handleLineDiscountTypeChange: handlers.handleLineDiscountTypeChange,
     handleLineDiscountValueChange: handlers.handleLineDiscountValueChange,
     handleReopenTask: handlers.handleReopenTask,
-    footerProps: { ...footerProps, costBearers: billing.costBearers, orderInvoices: order?.invoices, onRetryVatRates: vatRates.onRetry },
+    footerProps: {
+      ...footerProps,
+      costBearers: billing.costBearers,
+      orderInvoices: order?.invoices,
+      onRetryVatRates: vatRates.onRetry,
+      onSaveInvoiceDiscount: discountSave.saveInvoiceDiscount,
+    },
   }
 }
 
