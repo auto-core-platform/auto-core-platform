@@ -62,6 +62,29 @@ describe('workshop order view tabs with counts (AUT-4033)', () => {
     rects.mockRestore()
   })
 
+  it('leaves the row alone when the counts of the same view are reloaded', () => {
+    const box = (left: number, width: number) => ({ left, right: left + width, width }) as DOMRect
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return this.hasAttribute('data-toolbar-scroll') ? box(0, 300) : box(400, 100)
+    })
+    const counted = (count: number) =>
+      Object.fromEntries(Object.keys(labels).map((key) => [key, { count, isCapped: false }]))
+    const tabs = (counts: ReturnType<typeof counted>) => (
+      <div data-toolbar-scroll>
+        <WorkshopOrderQuickFilters active="pickup" counts={counts} onSelect={() => {}} t={t} />
+      </div>
+    )
+    const { container, rerender } = render(tabs(counted(5)))
+    const row = container.querySelector('[data-toolbar-scroll]')!
+    expect(row.scrollLeft).toBe(200)
+
+    row.scrollLeft = 40
+    rerender(tabs({}))
+    rerender(tabs(counted(2)))
+    expect(row.scrollLeft).toBe(40)
+    rects.mockRestore()
+  })
+
   it('counts every view with the search and keeps the other numbers when one request fails', async () => {
     vi.mocked(fetchCursorListCount).mockImplementation(async (path: string) => {
       if (path.includes('readyForPickup')) throw new Error('offline')

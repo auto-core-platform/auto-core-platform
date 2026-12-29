@@ -48,12 +48,18 @@ function ViewCount({ count }: { count: CappedListCount | undefined }) {
   )
 }
 
-/** Brings the pressed view into the sideways-scrolling row of the phone, on load and on change (AUT-4033). */
+/**
+ * Brings the pressed view into the sideways-scrolling row of the phone, on load and on change (AUT-4033). Once the
+ * counts are there it leaves the row alone: a filter reloads them, and scrolling then would move its open list away.
+ */
 function usePressedViewInSight(active: WorkshopOrderQuickFilter | undefined, counts: WorkshopOrderViewCounts) {
   const groupRef = useRef<HTMLDivElement>(null)
   // Counts widen the tabs when they arrive, so the position is checked again.
   const shownCounts = WORKSHOP_ORDER_QUICK_FILTERS.map((key) => counts[key]?.count).join()
+  const allCounted = WORKSHOP_ORDER_QUICK_FILTERS.every((key) => counts[key])
+  const placed = useRef<WorkshopOrderQuickFilter>(undefined)
   useEffect(() => {
+    if (active && placed.current === active) return
     const pressed = groupRef.current?.querySelector('[aria-pressed="true"]')
     const row = groupRef.current?.closest('[data-toolbar-scroll]')
     if (!pressed || !row) return
@@ -61,8 +67,9 @@ function usePressedViewInSight(active: WorkshopOrderQuickFilter | undefined, cou
     const view = row.getBoundingClientRect()
     // From 768 px on the row has no box of its own and nothing scrolls.
     if (view.width === 0) return
+    if (allCounted) placed.current = active
     row.scrollLeft += tab.left < view.left ? tab.left - view.left : Math.max(0, tab.right - view.right)
-  }, [active, shownCounts])
+  }, [active, shownCounts, allCounted])
   return groupRef
 }
 
