@@ -15,7 +15,7 @@ function setup(error: unknown, candidates: typeof lines = lines) {
     error,
     orderId: 'order-1',
     lines: candidates,
-    texts: { conflict: 'conflict', notFound: 'notFound', failed: 'failed' },
+    texts: { conflict: 'conflict', notFound: 'notFound', failed: 'failed', noAnswer: 'noAnswer' },
     queryClient: { invalidateQueries: vi.fn() } as unknown as PickFailureContext['queryClient'],
     onClose: vi.fn(),
     onLineError: vi.fn(),
@@ -118,5 +118,26 @@ describe('marking the failed line', () => {
       apiError(422, { statusCode: 422, code: 'WORKSHOP_PICK_QUANTITY_NOT_WHOLE', itemNo: 'OIL-1', unit: 'pcs' }),
     )
     expect(context.onLineError).toHaveBeenCalledWith(expect.objectContaining({ lineId: 'line-1', available: null }))
+  })
+})
+
+describe('handlePickFailure without an answer (AUT-4083)', () => {
+  it('asks to check the booking instead of marking a row or retrying', () => {
+    const onLineError = vi.fn()
+    const onClose = vi.fn()
+
+    handlePickFailure({
+      error: new TypeError('Failed to fetch'),
+      orderId: 'order-1',
+      lines: [],
+      texts: { conflict: 'conflict', notFound: 'notFound', failed: 'failed', noAnswer: 'noAnswer' },
+      queryClient: { invalidateQueries: vi.fn() } as unknown as PickFailureContext['queryClient'],
+      onClose,
+      onLineError,
+    })
+
+    expect(toast.error).toHaveBeenCalledWith('noAnswer')
+    expect(onClose).not.toHaveBeenCalled()
+    expect(onLineError).not.toHaveBeenCalled()
   })
 })

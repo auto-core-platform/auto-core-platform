@@ -679,5 +679,103 @@ describe('WorkshopOrderPickDrawer', () => {
       expect(screen.queryByRole('link', { name: deWorkshop.pick.drawer.createTote })).not.toBeInTheDocument()
     })
   })
-})
 
+  // AUT-4083: without network the confirmed pick waits in the open drawer, visibly and cancellably.
+  describe('without network', () => {
+    let online = true
+    let onLine: { mockRestore: () => void }
+    const setOnline = (value: boolean) => {
+      online = value
+      window.dispatchEvent(new Event(value ? 'online' : 'offline'))
+    }
+
+    beforeEach(async () => {
+      online = true
+      onLine = vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
+      await changeUiLanguage('de')
+      mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder('tote-1'), isLoading: false })
+    })
+
+    afterEach(() => onLine.mockRestore())
+
+    async function confirmOffline(mutateAsync = vi.fn().mockResolvedValue({}), onOpenChange = vi.fn()) {
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={onOpenChange} />
+        </QueryClientProvider>,
+      )
+      await act(async () => {
+        setOnline(false)
+      })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+      return { mutateAsync, onOpenChange }
+    }
+
+    const reconnect = () => act(async () => setOnline(true))
+
+    it('says at once that it books later and locks the drawer', async () => {
+      const { mutateAsync } = await confirmOffline()
+
+      expect(screen.getByRole('status')).toHaveTextContent(deWorkshop.pick.drawer.waitingForNetwork)
+      expect(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm })).toBeDisabled()
+      expect(screen.getByLabelText(qtyLabel)).toBeDisabled()
+      expect(screen.getAllByRole('button', { name: deWorkshop.pick.drawer.cancel })).toHaveLength(1)
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('books once on reconnect and names order and tote', async () => {
+      const { mutateAsync, onOpenChange } = await confirmOffline()
+
+      await reconnect()
+      await reconnect()
+
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+      expect(toast.success).toHaveBeenCalledWith('WO-2026-0001 in Kiste TOTE-01 nachgebucht.', expect.anything())
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+
+    it('books nothing after Abbrechen and keeps the quantities', async () => {
+      const { mutateAsync } = await confirmOffline()
+
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.cancel }))
+      await reconnect()
+
+      expect(mutateAsync).not.toHaveBeenCalled()
+      expect(screen.queryByText(deWorkshop.pick.drawer.waitingForNetwork)).not.toBeInTheDocument()
+      expect(screen.getByLabelText(qtyLabel)).toHaveValue(2)
+    })
+
+    it('asks before the drawer closes and drops the booking on Verwerfen', async () => {
+      const { mutateAsync, onOpenChange } = await confirmOffline()
+
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      expect(onOpenChange).not.toHaveBeenCalled()
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Verwerfen' }))
+      await reconnect()
+
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('says that a sent but unanswered pick has to be checked and does not send it again', async () => {
+      const mutateAsync = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+      mocked(workshopApi.usePickWorkshopParts).mockReturnValue({ mutateAsync, isPending: false })
+      render(
+        <QueryClientProvider client={createQueryClient()}>
+          <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+        </QueryClientProvider>,
+      )
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+      })
+      await reconnect()
+
+      expect(toast.error).toHaveBeenCalledWith(deWorkshop.pick.drawer.noAnswer)
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
+  })
+})

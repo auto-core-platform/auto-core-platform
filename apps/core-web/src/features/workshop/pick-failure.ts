@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { workshopKeys } from '@/api/workshop'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { normalizeApiError } from '@/api/api-error'
+import { isNetworkError } from '@/api/network-error'
 import type { WorkshopRequiredPartLine } from '@/features/workshop/pick-utils'
 
 export interface PickLineError {
@@ -52,8 +53,8 @@ export interface PickFailureContext {
   error: unknown
   orderId: string
   lines: WorkshopRequiredPartLine[]
-  /** Translated fallbacks for conflict, missing order and any other failure. */
-  texts: { conflict: string; notFound: string; failed: string }
+  /** Translated fallbacks for conflict, missing order, lost answer and any other failure. */
+  texts: { conflict: string; notFound: string; failed: string; noAnswer: string }
   queryClient: QueryClient
   onClose: () => void
   onLineError: (error: PickLineError & { text: string }) => void
@@ -71,6 +72,8 @@ function handlePickConflict({ error, orderId, texts, queryClient }: PickFailureC
 /** Reports a failed pick: conflicts refetch, a missing order closes the drawer, a short line is marked in its row. */
 export function handlePickFailure(context: PickFailureContext) {
   const { error, lines, texts } = context
+  // AUT-4083: sent but unanswered may be booked all the same, so it is never sent again on its own.
+  if (isNetworkError(error)) return void toast.error(texts.noAnswer)
   const status = getErrorStatus(error)
   if (status === 409) return handlePickConflict(context)
   if (status === 404) {
