@@ -80,6 +80,15 @@ export class WorkshopPickAvailabilityPurchaseOrderDto {
 
   @ApiProperty({ example: 'PO-2026-0007' })
   number!: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    example: '2026-12-22',
+    description: 'Expected delivery day of the purchase order.',
+  })
+  expectedDeliveryDate!: string | null;
 }
 
 export class ReleaseOrderedPickLineResponseDto {
@@ -122,9 +131,16 @@ export class WorkshopPickAvailabilityLineDto {
   @ApiProperty({
     example: '4',
     description:
-      'Quantity bound to an open requisition or purchase order. Not pickable until released (AUT-2762).',
+      'Quantity bound to an open requisition or purchase order, without delivered pieces. Not pickable until released (AUT-2762).',
   })
   ordered!: string;
+
+  @ApiProperty({
+    example: '1',
+    description:
+      'Part of `ordered` that is only requisitioned: no purchase order yet.',
+  })
+  requested!: string;
 
   @ApiProperty({
     example: '4',

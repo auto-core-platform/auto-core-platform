@@ -5,6 +5,7 @@ import {
   formatPickLocation,
   getPickLineReason,
   getPickableQuantity,
+  splitOrderedQuantity,
   sortLinesByLocation,
 } from './pick-availability'
 
@@ -16,6 +17,7 @@ const entry = (overrides: Partial<WorkshopPickAvailabilityLine> = {}): WorkshopP
   available: '0',
   ordered: '0',
   releasable: '0',
+  requested: '0',
   purchaseOrder: null,
   location: null,
   ...overrides,
@@ -83,5 +85,13 @@ describe('ordered quantity (AUT-2762)', () => {
     expect(canTakeFromStock(entry({ ordered: '4', releasable: '4', available: '0' }))).toBe(false)
     expect(canTakeFromStock(entry({ ordered: '4', releasable: '0', available: '20' }))).toBe(false)
     expect(canTakeFromStock(entry({ ordered: '4', releasable: '4', available: '20' }))).toBe(true)
+  })
+})
+
+describe('splitOrderedQuantity (AUT-4112)', () => {
+  it('keeps a bare requisition out of the ordered quantity', () => {
+    expect(splitOrderedQuantity(entry({ ordered: '1', requested: '1' }))).toEqual({ requested: 1, onOrder: 0 })
+    expect(splitOrderedQuantity(entry({ ordered: '1.3', requested: '0.1' }))).toEqual({ requested: 0.1, onOrder: 1.2 })
+    expect(splitOrderedQuantity(undefined)).toEqual({ requested: 0, onOrder: 0 })
   })
 })

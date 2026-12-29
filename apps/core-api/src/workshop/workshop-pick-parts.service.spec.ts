@@ -1007,6 +1007,7 @@ describe('WorkshopPickPartsService', () => {
           available,
           ordered: '0',
           releasable: '0',
+          requested: '0',
           purchaseOrder: null,
           location: hasLocation
             ? {
@@ -1138,7 +1139,12 @@ describe('WorkshopPickPartsService', () => {
 
     const result = await service.getPickAvailability('wo-1');
 
-    expect(result.lines[0]).toMatchObject({ ordered: '4', releasable: '0' });
+    // AUT-4112: the two received pieces are no longer on order.
+    expect(result.lines[0]).toMatchObject({
+      remaining: '2',
+      ordered: '2',
+      releasable: '0',
+    });
   });
 
   it.each([

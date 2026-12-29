@@ -10,6 +10,7 @@ const line = (id: string, itemNo: string, openQuantity: number): WorkshopPickDra
   description: itemNo,
   requiredQuantity: openQuantity,
   pickedQuantity: 0,
+  consumedQuantity: 0,
   openQuantity,
   displayOpenQuantity: openQuantity,
 })

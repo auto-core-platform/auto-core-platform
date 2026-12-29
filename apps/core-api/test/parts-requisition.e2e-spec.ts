@@ -1669,6 +1669,19 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(sibling.status).toBe('OPEN');
     });
 
+    it('reports a requisition without purchase order as requested, not ordered (AUT-4112)', async () => {
+      const sheet = await postRequisitionSheet(fixture, [
+        { lineId: fixture.lineId, quantity: 1 },
+      ]);
+      expect(sheet.status).toBe(201);
+
+      await expectPickAvailability(fixture, {
+        ordered: '1',
+        requested: '1',
+        purchaseOrder: null,
+      });
+    });
+
     it('keeps a partially received slice ORDERED until the receipt is complete', async () => {
       // Partial receipts are fractional, so the item must not be counted in whole pieces.
       await fixture.prisma.catalogItem.update({
@@ -1694,6 +1707,21 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       expect(partial.status).toBe('ORDERED');
       expect(partial.quantity_received).toEqual(new Prisma.Decimal('0.5'));
       expect(partial.tote_cost_basis).toEqual(new Prisma.Decimal(10));
+
+      // AUT-4112: the delivered half is no longer on order.
+      await fixture.prisma.purchaseOrder.update({
+        where: { id: purchaseOrderId },
+        data: { expected_delivery_date: new Date('2026-12-22') },
+      });
+      await expectPickAvailability(fixture, {
+        remaining: '0.5',
+        ordered: '0.5',
+        requested: '0',
+        purchaseOrder: expect.objectContaining({
+          id: purchaseOrderId,
+          expectedDeliveryDate: '2026-12-22',
+        }),
+      });
 
       await request(app.getHttpServer())
         .post(`/api/purchase-orders/${purchaseOrderId}/receive`)
@@ -2144,6 +2172,21 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       throw new Error(`Requisition response did not include line ${lineId}.`);
     }
     return line.reservationId;
+  }
+
+  async function expectPickAvailability(
+    reservationFixture: ReservationFixture,
+    expected: Record<string, unknown>,
+  ) {
+    const availability = await request(app.getHttpServer())
+      .get(
+        `/api/workshop/orders/${reservationFixture.orderId}/pick-availability`,
+      )
+      .set('Authorization', `Bearer ${reservationFixture.authToken}`)
+      .expect(200);
+    expect(availability.body.lines).toEqual([
+      expect.objectContaining(expected),
+    ]);
   }
 
   async function createAllocatedPurchaseOrder(

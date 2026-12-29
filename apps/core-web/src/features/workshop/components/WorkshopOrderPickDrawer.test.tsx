@@ -52,23 +52,23 @@ const render = (ui: ReactElement) => renderBare(ui, { wrapper: MemoryRouter })
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>
 const createQueryClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-function createTask(lineQty: number, pickedQty?: number) {
+function createTask(lineQty: number, pickedQty?: number, consumedQty?: number) {
   return {
     id: 'task-1',
     title: 'Inspect',
     lineItems: [
-      { id: 'line-1', type: 'PART', catalogItemId: 'catalog-1', itemNo: 'PART-001', description: 'Air filter', qty: lineQty, ...(pickedQty === undefined ? {} : { pickedQty }) },
+      { id: 'line-1', type: 'PART', catalogItemId: 'catalog-1', itemNo: 'PART-001', description: 'Air filter', qty: lineQty, ...(pickedQty === undefined ? {} : { pickedQty }), ...(consumedQty === undefined ? {} : { consumedQty }) },
     ],
   }
 }
 
-function createOrder(tote: string, lineQty = 2, status = 'IN_PROGRESS', pickedQty?: number) {
+function createOrder(tote: string, lineQty = 2, status = 'IN_PROGRESS', pickedQty?: number, consumedQty?: number) {
   return {
     id: 'order-1',
     order_number: 'WO-2026-0001',
     status,
     customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Ada', last_name: 'Lovelace' },
-    tasks: [createTask(lineQty, pickedQty)],
+    tasks: [createTask(lineQty, pickedQty, consumedQty)],
     staging_location_id: tote,
     stagingLocationId: tote,
   }
@@ -293,6 +293,30 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(screen.getByLabelText(qtyLabel)).toHaveValue('1')
   })
 
+  it.each([
+    [0, 1],
+    [1, 0],
+  ])('separates "Entnommen" %i from "Bereitgelegt" %i (AUT-4112)', (consumedQty, staged) => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: createOrder('tote-1', 2, 'IN_PROGRESS', 1, consumedQty),
+      isLoading: false,
+    })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    const row = screen.getByLabelText(qtyLabel).closest('tr') as HTMLElement
+    expect(row).toHaveTextContent(`${deWorkshop.pick.drawer.colPicked}: ${staged} `)
+    const consumed = within(row).queryByTestId('pick-line-consumed')
+    if (consumedQty > 0) {
+      expect(consumed).toHaveTextContent(`${deWorkshop.pick.drawer.consumed}: 1`)
+    } else {
+      expect(consumed).toBeNull()
+    }
+  })
+
   describe('ordered lines (AUT-2762)', () => {
     const orderedEntry = (overrides: Record<string, unknown> = {}) => ({
       workshopTaskLineItemId: 'line-1',
@@ -403,6 +427,29 @@ describe('WorkshopOrderPickDrawer', () => {
 
       expect(screen.getByTestId('pick-line-ordered')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: deWorkshop.pick.drawer.takeFromStock })).toBeNull()
+    })
+
+    it('shows a requisition without purchase order as "Bedarf gemeldet", not "Bestellt" (AUT-4112)', () => {
+      renderOrdered(orderedEntry({ ordered: '1', requested: '1', purchaseOrder: null }))
+
+      expect(screen.getByTestId('pick-line-requested')).toHaveTextContent(
+        deWorkshop.pick.drawer.requested.replace('{{qty}}', '1'),
+      )
+      expect(screen.queryByTestId('pick-line-ordered')).toBeNull()
+    })
+
+    it('shows the outstanding quantity with the delivery day (AUT-4112)', () => {
+      renderOrdered(
+        orderedEntry({
+          ordered: '1',
+          purchaseOrder: { id: 'po-1', number: 'PO-2026-0007', expectedDeliveryDate: '2026-12-22' },
+        }),
+      )
+
+      expect(screen.getByTestId('pick-line-ordered')).toHaveTextContent(
+        `${deWorkshop.pick.drawer.ordered.replace('{{qty}}', '1')} · PO-2026-0007 · ${deWorkshop.pick.drawer.expected.replace('{{date}}', '22.12.')}`,
+      )
+      expect(screen.queryByTestId('pick-line-requested')).toBeNull()
     })
 
     it('prefills the open quantity again once nothing is ordered', () => {
