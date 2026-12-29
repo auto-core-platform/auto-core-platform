@@ -96,9 +96,10 @@ describe('useOrderPartLinePalette', () => {
 
     await waitFor(() => expect(getSelectionPaletteSection()).not.toBeNull())
     const items = getSelectionPaletteSection()!.items
-    expect(items.map((item) => item.label)).toEqual(['Zurück ins Lager'])
+    // AUT-4106: what lies ready can be issued already, the rest stays in picking.
+    expect(items.map((item) => item.label)).toEqual(['Entnehmen', 'Zurück ins Lager'])
 
-    act(() => items[0]!.children![0]!.onSelect())
+    act(() => items[1]!.children![0]!.onSelect())
 
     expect(result.current.returnTarget?.line.id).toBe('partly')
     expect(partLinesApi.useReturnStagedWorkshopPartLine).not.toHaveBeenCalled()

@@ -157,6 +157,7 @@ export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
     appointment_type: { name: string };
   } | null;
   invoices?: WorkshopOrderInvoiceSummary[];
+  stagingLocation?: { code: string | null } | null;
   loaner_bookings?: Prisma.LoanerBookingGetPayload<{
     include: {
       loaner_vehicle: {
@@ -414,6 +415,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
     intake_snapshot,
     cancel_snapshot,
     mileage_before_intake,
+    stagingLocation,
     ...rest
   } = order;
   void mileage_before_intake;
@@ -426,6 +428,8 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
       ),
       'payer_approval_recorded_at',
     ),
+    // AUT-4106: the job tote is named where staged parts are shown (order detail).
+    ...(stagingLocation ? { stagingToteCode: stagingLocation.code } : {}),
     intakeUndoOffered: Boolean(intake_snapshot),
     cancelReopenOffered: Boolean(cancel_snapshot),
     ...orderTaxRateFields(site),

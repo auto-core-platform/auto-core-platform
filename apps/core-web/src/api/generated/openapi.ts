@@ -28171,6 +28171,8 @@ export interface components {
             /** @description AUT-3894: the order against the intake approval limit (order detail); null without a limit or once a cost estimate was approved. */
             approvalLimitCheck?: components["schemas"]["WorkshopApprovalLimitCheckDto"] | null;
             staging_location_id?: string | null;
+            /** @description Code of the job tote (order detail). */
+            stagingToteCode?: string | null;
             stagingLocationId?: string | null;
             customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
             /** @description Payer (Rechnungsempfänger) when different from the customer. */
@@ -33116,6 +33118,12 @@ export interface components {
             partExecutionStatus?: "REQUESTED" | "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             /** @description True while this part line is not yet issued and blocks completing the task. */
             blocksCompletion: boolean;
+            /** @description Unit of the linked catalog item. */
+            unit?: string;
+            /** @description Quantity lying ready in the job tote, when above zero. */
+            stagedQty?: number;
+            /** @description Quantity already issued, when above zero. */
+            consumedQty?: number;
         };
         MechanicLatestFindingDto: {
             /** Format: uuid */

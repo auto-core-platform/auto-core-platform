@@ -87746,6 +87746,11 @@
             "type": "string",
             "nullable": true
           },
+          "stagingToteCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code of the job tote (order detail)."
+          },
           "stagingLocationId": {
             "type": "string",
             "nullable": true
@@ -104698,6 +104703,18 @@
           "blocksCompletion": {
             "type": "boolean",
             "description": "True while this part line is not yet issued and blocks completing the task."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of the linked catalog item."
+          },
+          "stagedQty": {
+            "type": "number",
+            "description": "Quantity lying ready in the job tote, when above zero."
+          },
+          "consumedQty": {
+            "type": "number",
+            "description": "Quantity already issued, when above zero."
           }
         },
         "required": [
