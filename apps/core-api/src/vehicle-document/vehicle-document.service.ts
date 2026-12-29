@@ -1,7 +1,14 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import type { Prisma, VehicleDocumentCategory } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { lockWorkshopOrderForUpdate } from '../workshop/workshop-check-in-lock.helpers.js';
 import {
   prepareDocumentFile,
   type VehicleDocumentUpload,
@@ -17,6 +24,14 @@ export type VehicleDocumentScope = {
 };
 
 type StoredAt = { bucket: string; key: string };
+
+type Move = { id: string; from: StoredAt; to: StoredAt };
+
+/** How often a change that ran into a parallel one starts over before it gives up. */
+const ATTEMPTS = 3;
+
+/** A file of the order appeared or moved between the copy and the transaction. */
+class FilesChanged extends Error {}
 
 const PERSON = { select: { firstName: true, lastName: true, email: true } };
 
@@ -82,38 +97,73 @@ export class VehicleDocumentService {
   ): Promise<VehicleDocumentDto> {
     const prepared = await prepareDocumentFile(file);
     const id = randomUUID();
-    const stored = await this.storage.store({
-      tenantId: scope.tenantId,
-      vehicleId: scope.vehicleId,
-      documentId: id,
-      extension: prepared.extension,
-      bytes: prepared.bytes,
-      contentType: prepared.mimeType,
-    });
-    try {
-      const row = await this.prisma.vehicleDocument.create({
+    let { vehicleId } = scope;
+    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+      const stored = await this.storage.store({
+        tenantId: scope.tenantId,
+        vehicleId,
+        documentId: id,
+        extension: prepared.extension,
+        bytes: prepared.bytes,
+        contentType: prepared.mimeType,
+      });
+      let written: Row | { movedTo: string };
+      try {
+        written = await this.write(
+          { ...scope, vehicleId },
+          {
+            id,
+            category:
+              category ??
+              (prepared.mimeType === 'image/jpeg' ? 'PHOTO' : 'OTHER'),
+            file_name: prepared.fileName,
+            mime_type: prepared.mimeType,
+            size_bytes: prepared.bytes.length,
+            storage_bucket: stored.bucket,
+            storage_key: stored.key,
+            uploaded_by_user_id: actorUserId,
+          },
+        );
+      } catch (error) {
+        await this.discard([stored]);
+        throw error;
+      }
+      if (!('movedTo' in written)) return toDto(written);
+      await this.discard([stored]);
+      vehicleId = written.movedTo;
+    }
+    throw moveConflict();
+  }
+
+  /**
+   * Writes the row under the order lock, so a vehicle change either sees it or has already happened. In that case
+   * nothing is written and the file has to be stored under the new vehicle.
+   */
+  private write(
+    scope: VehicleDocumentScope,
+    data: Omit<
+      Prisma.VehicleDocumentUncheckedCreateInput,
+      'tenant_id' | 'vehicle_id' | 'workshop_order_id'
+    >,
+  ): Promise<Row | { movedTo: string }> {
+    const { tenantId, vehicleId, workshopOrderId } = scope;
+    return this.prisma.$transaction(async (tx) => {
+      await lockWorkshopOrderForUpdate(tx, tenantId, workshopOrderId);
+      const order = await tx.workshopOrder.findFirstOrThrow({
+        where: { id: workshopOrderId, tenant_id: tenantId },
+        select: { vehicle_id: true },
+      });
+      if (order.vehicle_id !== vehicleId) return { movedTo: order.vehicle_id };
+      return tx.vehicleDocument.create({
         data: {
-          id,
-          tenant_id: scope.tenantId,
-          vehicle_id: scope.vehicleId,
-          workshop_order_id: scope.workshopOrderId,
-          category:
-            category ??
-            (prepared.mimeType === 'image/jpeg' ? 'PHOTO' : 'OTHER'),
-          file_name: prepared.fileName,
-          mime_type: prepared.mimeType,
-          size_bytes: prepared.bytes.length,
-          storage_bucket: stored.bucket,
-          storage_key: stored.key,
-          uploaded_by_user_id: actorUserId,
+          ...data,
+          tenant_id: tenantId,
+          vehicle_id: vehicleId,
+          workshop_order_id: workshopOrderId,
         },
         include: WITH_PEOPLE,
       });
-      return toDto(row);
-    } catch (error) {
-      await this.discard([stored]);
-      throw error;
-    }
+    });
   }
 
   async setCategory(
@@ -166,8 +216,8 @@ export class VehicleDocumentService {
 
   /**
    * Takes an order's files along to another vehicle (AUT-4038). The objects lie below the vehicle's media prefix,
-   * so they are copied first; `change` writes the new places in its transaction, and the old objects go afterwards.
-   * Deleted entries move too, they can still be restored.
+   * so they are copied first; `change` writes the new places in its transaction with `repoint`. The old objects go
+   * only once that was committed, otherwise the copies go. Deleted entries move too, they can still be restored.
    */
   async withFilesMoved<T>(
     target: VehicleDocumentScope,
@@ -175,31 +225,55 @@ export class VehicleDocumentService {
       repoint: (tx: Prisma.TransactionClient) => Promise<void>,
     ) => Promise<T>,
   ): Promise<T> {
-    const moves = await this.copyToVehicle(target);
-    let result: T;
-    try {
-      result = await change(async (tx) => {
-        for (const { id, to } of moves) {
-          await tx.vehicleDocument.updateMany({
-            where: { id, tenant_id: target.tenantId },
-            data: {
-              vehicle_id: target.vehicleId,
-              storage_bucket: to.bucket,
-              storage_key: to.key,
-            },
-          });
-        }
-      });
-    } catch (error) {
-      await this.discard(moves.map((move) => move.to));
-      throw error;
+    for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
+      const moves = await this.copyToVehicle(target);
+      let repointed = false;
+      let result: T;
+      try {
+        result = await change(async (tx) => {
+          await this.repoint(tx, target, moves);
+          repointed = true;
+        });
+      } catch (error) {
+        await this.discard(moves.map((move) => move.to));
+        if (error instanceof FilesChanged) continue;
+        throw error;
+      }
+      await this.discard(
+        moves.map((move) => (repointed ? move.from : move.to)),
+      );
+      return result;
     }
-    await this.discard(moves.map((move) => move.from));
-    return result;
+    throw moveConflict();
   }
 
-  private async copyToVehicle(target: VehicleDocumentScope) {
-    const { tenantId, vehicleId, workshopOrderId } = target;
+  /** Runs under the order lock: every file left on another vehicle must be one of the copies. */
+  private async repoint(
+    tx: Prisma.TransactionClient,
+    target: VehicleDocumentScope,
+    moves: Move[],
+  ): Promise<void> {
+    const rows = await tx.vehicleDocument.findMany({
+      where: elsewhere(target),
+      select: { id: true, storage_key: true },
+    });
+    const copied = new Map(moves.map((move) => [move.id, move]));
+    for (const row of rows) {
+      const move = copied.get(row.id);
+      if (move?.from.key !== row.storage_key) throw new FilesChanged();
+      await tx.vehicleDocument.updateMany({
+        where: { id: row.id, tenant_id: target.tenantId },
+        data: {
+          vehicle_id: target.vehicleId,
+          storage_bucket: move.to.bucket,
+          storage_key: move.to.key,
+        },
+      });
+    }
+  }
+
+  private async copyToVehicle(target: VehicleDocumentScope): Promise<Move[]> {
+    const { tenantId, vehicleId } = target;
     // An unknown vehicle gets no objects; the change itself refuses it.
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { id: vehicleId, tenant_id: tenantId },
@@ -207,20 +281,17 @@ export class VehicleDocumentService {
     });
     if (!vehicle) return [];
     const rows = await this.prisma.vehicleDocument.findMany({
-      where: {
-        tenant_id: tenantId,
-        workshop_order_id: workshopOrderId,
-        vehicle_id: { not: vehicleId },
-      },
+      where: elsewhere(target),
     });
-    const moves: { id: string; from: StoredAt; to: StoredAt }[] = [];
+    const moves: Move[] = [];
     try {
       for (const row of rows) {
         const from = { bucket: row.storage_bucket, key: row.storage_key };
         const to = await this.storage.store({
           tenantId,
           vehicleId,
-          documentId: row.id,
+          // A key of its own: a parallel change must never remove another one's copy.
+          documentId: `${row.id}-${randomUUID()}`,
           extension: row.mime_type === 'application/pdf' ? 'pdf' : 'jpg',
           bytes: await this.storage.read(from),
           contentType: row.mime_type,
@@ -263,6 +334,22 @@ export class VehicleDocumentService {
       workshop_order_id: scope.workshopOrderId,
     };
   }
+}
+
+/** The files of the order that are not on the target vehicle yet. */
+function elsewhere(target: VehicleDocumentScope) {
+  return {
+    tenant_id: target.tenantId,
+    workshop_order_id: target.workshopOrderId,
+    vehicle_id: { not: target.vehicleId },
+  };
+}
+
+function moveConflict(): ConflictException {
+  return new ConflictException({
+    code: 'VEHICLE_DOCUMENT_MOVE_CONFLICT',
+    message: 'The files changed at the same time. Please try again.',
+  });
 }
 
 function documentNotFound(): NotFoundException {

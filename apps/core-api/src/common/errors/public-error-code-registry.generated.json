@@ -7416,6 +7416,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_DOCUMENT_MOVE_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "VEHICLE_DOCUMENT_NOT_FOUND": {
       "public": true,
       "params": []

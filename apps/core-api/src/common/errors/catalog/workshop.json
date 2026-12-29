@@ -1202,5 +1202,10 @@
     "en": "File not found. Reload the page.",
     "de": "Die Datei wurde nicht gefunden. Bitte die Seite neu laden.",
     "public": true
+  },
+  "VEHICLE_DOCUMENT_MOVE_CONFLICT": {
+    "en": "The files changed at the same time. Please try again.",
+    "de": "Die Dateien wurden gleichzeitig geändert. Bitte erneut versuchen.",
+    "public": true
   }
 }
